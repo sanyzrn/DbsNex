@@ -330,6 +330,87 @@ void main() {
       tester.getRect(mark).center.dx,
       greaterThan(tester.getRect(line).center.dx),
     );
+    // Exercise the same orbit on the full-width word, media and fallback tiles.
+    final marked = [
+      short,
+      checklist,
+      photo,
+      video,
+      voice,
+      link,
+      archive,
+      pdf,
+      unseenPdf,
+    ];
+    final due = DateTime.now().toUtc().add(const Duration(hours: 3));
+    for (final note in marked) {
+      for (final (name, color) in [
+        ('first', '#008080'),
+        ('second', '#B34747'),
+        ('third', '#6060CC'),
+      ]) {
+        await h.db.addTag(noteId: note.id, name: name, color: color);
+      }
+      await h.db.setUrgent(note.id, true);
+      await h.db.setDueAt(note.id, due);
+      await h.db.attachmentAdd(
+        note.id,
+        kind: AttachmentKind.file,
+        mediaUri: '${h.mediaDir}/attached.txt',
+        mediaHash: 'attached',
+      );
+    }
+    expect(await h.services.pinNote(short.id), isTrue);
+    await h.services.refreshTimeline();
+    await tester.pumpAndSettle();
+
+    List<Rect> markerRects(Finder card) {
+      Rect rect(String key) =>
+          tester.getRect(inside(card, find.byKey(ValueKey(key))));
+      final circle = rect('note-main-circle');
+      return [
+        for (var i = 0; i < 3; i++)
+          rect('note-tag-dot-$i').shift(-circle.center),
+        for (final status in ['attachment', 'urgent', 'reminder'])
+          rect('note-status-orbit-$status').shift(-circle.center),
+      ];
+    }
+
+    for (final (locale, direction) in [
+      ('fa', TextDirection.rtl),
+      ('en', TextDirection.ltr),
+    ]) {
+      await h.preferences.setLocale(locale);
+      await h.preferences.setCardDensity(NexCardDensity.compact);
+      await tester.pumpAndSettle();
+      final compact = markerRects(card(short));
+      await h.preferences.setCardDensity(NexCardDensity.readable);
+      await tester.pumpAndSettle();
+      for (final note in marked) {
+        final tile = wide(note);
+        expect(Directionality.of(tester.element(tile)), direction);
+        expect(inside(tile, find.byIcon(Icons.push_pin)), findsNothing);
+        final actual = markerRects(tile);
+        for (var i = 0; i < actual.length; i++) {
+          expect(actual[i].center.dx, closeTo(compact[i].center.dx, 0.01));
+          expect(actual[i].center.dy, closeTo(compact[i].center.dy, 0.01));
+          expect(actual[i].width, closeTo(compact[i].width, 0.01));
+        }
+      }
+    }
+
+    expect(
+      tester.widget<NexNoteGridCard>(wide(short)).note.pinnedAt,
+      isNotNull,
+    );
+    await h.preferences.setTimelineGrid(true);
+    await tester.pumpAndSettle();
+    final gridPinned = find.byKey(ValueKey('grid-${short.id}'));
+    expect(inside(gridPinned, find.byIcon(Icons.push_pin)), findsOneWidget);
+    expect(
+      inside(gridPinned, find.byKey(const ValueKey('note-leading-orbit'))),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 }

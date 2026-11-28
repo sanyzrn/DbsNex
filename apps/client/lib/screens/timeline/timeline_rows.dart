@@ -194,6 +194,7 @@ class _RowInputs {
     required this.expanded,
     required this.selected,
     required this.ringing,
+    required this.primary,
     required this.anchored,
     required this.spotlighted,
     required this.landed,
@@ -212,6 +213,7 @@ class _RowInputs {
   final bool expanded;
   final bool? selected;
   final bool ringing;
+  final bool primary;
   final bool anchored;
   final bool spotlighted;
   final bool landed;
@@ -230,6 +232,7 @@ class _RowInputs {
       expanded == other.expanded &&
       selected == other.selected &&
       ringing == other.ringing &&
+      primary == other.primary &&
       anchored == other.anchored &&
       spotlighted == other.spotlighted &&
       landed == other.landed &&

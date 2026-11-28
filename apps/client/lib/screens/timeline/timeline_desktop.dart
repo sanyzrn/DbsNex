@@ -33,6 +33,17 @@ extension _TimelineDesktop on TimelineScreenState {
                     itemCount: group.notes.length,
                     itemBuilder: (context, i) {
                       final note = group.notes[i];
+                      final card = NexDesktopNoteCard(
+                        note: note,
+                        strings: strings,
+                        onTap: () => _tapNote(note),
+                        selected: _selecting
+                            ? _selected.contains(note.id)
+                            : null,
+                        ringing: widget.services.ringing.value.contains(
+                          note.id,
+                        ),
+                      );
                       return NexTapGuarded(
                         controller: _guard,
                         child: NoteContextMenu(
@@ -40,17 +51,9 @@ extension _TimelineDesktop on TimelineScreenState {
                           entriesBuilder: (menuContext, width) =>
                               _holdEntries(note, menuContext, width),
                           onHold: _selecting ? () => _pickNote(note) : null,
-                          child: NexDesktopNoteCard(
-                            note: note,
-                            strings: strings,
-                            onTap: () => _tapNote(note),
-                            selected: _selecting
-                                ? _selected.contains(note.id)
-                                : null,
-                            ringing: widget.services.ringing.value.contains(
-                              note.id,
-                            ),
-                          ),
+                          child: group.echoes.contains(note.id)
+                              ? card
+                              : _viewedCard(note, card, radius: NexRadius.md),
                         ),
                       );
                     },

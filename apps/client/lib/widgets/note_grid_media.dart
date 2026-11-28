@@ -25,6 +25,7 @@ class _MediaTile extends StatefulWidget {
     required this.edge,
     required this.metrics,
     required this.previewWidth,
+    required this.listMarkers,
     required this.strings,
     required this.selected,
     required this.ringing,
@@ -41,6 +42,7 @@ class _MediaTile extends StatefulWidget {
   final BorderSide edge;
   final NexGridMetrics metrics;
   final double? previewWidth;
+  final bool listMarkers;
   final NexCardStrings strings;
   final bool? selected;
   final bool ringing;
@@ -251,6 +253,7 @@ class _MediaTileState extends State<_MediaTile> {
     final metrics = widget.metrics;
     const ink = Colors.white;
     final muted = Colors.white.withValues(alpha: 0.82);
+    const ground = Color(0xFF2A2A2A);
     final caption =
         text ??
         [
@@ -312,7 +315,8 @@ class _MediaTileState extends State<_MediaTile> {
                       disc: metrics.disc,
                       selected: widget.selected,
                       ringing: widget.ringing,
-                      label: widget.strings.selectLabel,
+                      strings: widget.strings,
+                      orbitGround: widget.listMarkers ? ground : null,
                       onPick: widget.onLeadingTap,
                     ),
                     const Spacer(),
@@ -360,8 +364,9 @@ class _MediaTileState extends State<_MediaTile> {
                       note: note,
                       strings: widget.strings,
                       roomForBoth: metrics.showKind,
-                      ground: const Color(0xFF2A2A2A),
+                      ground: ground,
                       muted: muted,
+                      listMarkers: widget.listMarkers,
                     ),
                   ],
                 ),

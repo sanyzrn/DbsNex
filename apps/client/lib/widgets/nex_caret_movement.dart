@@ -213,23 +213,44 @@ TextPosition? nexVisualCaretInLayout(
   required TextPosition? Function(Offset) positionAt,
 }) {
   final current = rectForCaret(from);
+  if (!current.isFinite || current.height <= 0) return null;
   final y = current.center.dy;
   final originX = current.left;
   final direction = forward ? 1.0 : -1.0;
-  // A glyph is narrower than this even at the largest text scale; the bound
-  // only stops a search that found nothing from walking the whole line.
-  final limit = math.max(48.0, current.height * 2);
-  for (var distance = 1.0; distance <= limit; distance += 1.0) {
-    final found = positionAt(Offset(originX + direction * distance, y));
-    if (found == null || found.offset == from.offset) continue;
-    final target = _nearestCaret(
-      rectForCaret,
-      found.offset,
-      originX: originX,
-      line: current,
-      forward: forward,
-    );
-    if (target != null) return target;
+  final limit = math.max(96.0, current.height * 4);
+
+  int? offsetAt(double distance) =>
+      positionAt(Offset(originX + direction * distance, y))?.offset;
+
+  // A wide glyph or tab can keep returning the original offset for many
+  // pixels. Refine each observed transition so coarser probes still land on
+  // the first caret, including narrow characters after wide ones.
+  var previousDistance = 0.0;
+  int? previousOffset = from.offset;
+  for (var distance = 1.0; distance <= limit;) {
+    final offset = offsetAt(distance);
+    if (offset != previousOffset) {
+      for (var probe = previousDistance + 1; probe <= distance; probe++) {
+        final next = probe == distance ? offset : offsetAt(probe);
+        if (next == previousOffset) continue;
+        previousOffset = next;
+        if (next == null || next == from.offset) continue;
+        final target = _nearestCaret(
+          rectForCaret,
+          next,
+          originX: originX,
+          line: current,
+          forward: forward,
+        );
+        if (target != null) return target;
+      }
+    }
+    previousDistance = distance;
+    distance += distance < 8
+        ? 1
+        : distance < 24
+        ? 2
+        : 4;
   }
   return null;
 }

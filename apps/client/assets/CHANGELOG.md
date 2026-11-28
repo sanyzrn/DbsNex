@@ -10,6 +10,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Converter: honest messages and a colour of its own.** A well-formed date outside the years this module covers (1900 to 2100) now says so, instead of being told it was mistyped; a units answer shows what one of the other unit is worth; the hero wears the module's own teal like every other module; Done puts the keyboard away; a screen reader hears what the hero is; and a kept conversion can be put back from its row's menu ("Show again").
 
+## v2.9.6
+
+- **Smoother text selection.** Select text in Persian and English, with clearer highlights and handles that can move across paragraphs.
+- **Formatting from the selection menu.** Formatting now lives beside Cut, Copy and Paste in the selection menu. Formatting a note supports Undo and Redo.
+- **A clearer writing surface.** Notes have a distinct writing surface, and the editor does less layout work on long notes.
+- **Birthdays & occasions, kept sharper.** Find a date by name — or by the note the gift ideas live in — with search in the bar; Persian letters are folded, so the Arabic yeh finds the Persian one. Saving a name that already keeps the same day asks once before the date is kept twice. The kind's colours are deepened wherever white words sit on them, so every card, calendar band and «today» pill reads clearly in daylight; a row and the hero now each read as one line to a screen reader. Two more reminder lead times — two weeks and 30 days before — join the choices, and a reminder kept at one of them shows its choice. A remembrance's name never goes on the home tile: the next date that may be named leads it, and one neutral line when every date is a remembrance.
+
 ## v2.9.5
 
 - **Independent paragraph direction.** Persian and English paragraphs now keep their own alignment while writing or editing notes, checklists, AI chat and multiline module fields. Moving the caret or selecting across paragraphs no longer flips the entire field.

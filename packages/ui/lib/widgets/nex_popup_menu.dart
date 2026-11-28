@@ -323,6 +323,7 @@ class NexPopupMenuButton<T> extends StatelessWidget {
     this.elevation,
     this.popUpAnimationStyle,
     this.borderRadius,
+    this.requestFocus,
   });
 
   final PopupMenuItemBuilder<T> itemBuilder;
@@ -340,6 +341,7 @@ class NexPopupMenuButton<T> extends StatelessWidget {
   final double? elevation;
   final AnimationStyle? popUpAnimationStyle;
   final BorderRadius? borderRadius;
+  final bool? requestFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -356,6 +358,7 @@ class NexPopupMenuButton<T> extends StatelessWidget {
       onOpened: onOpened,
       onSelected: onSelected,
       onCanceled: onCanceled,
+      requestFocus: requestFocus,
       tooltip: tooltip,
       icon: icon,
       enabled: enabled,

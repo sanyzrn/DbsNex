@@ -126,6 +126,7 @@ class NexNoteGridCard extends StatelessWidget {
     this.ringing = false,
     this.photos,
     this.previewWidth,
+    this.listMarkers = false,
     this.onToggleItem,
   });
 
@@ -140,6 +141,9 @@ class NexNoteGridCard extends StatelessWidget {
   /// Set by the full-width list. Words wrap to content, media keep a frame
   /// and use this width for their decode budget.
   final double? previewWidth;
+
+  /// Uses the circular list markers on a Readable full-width tile.
+  final bool listMarkers;
 
   /// Ticks or unticks a checklist's item, by its place in the list (2.8.2).
   /// Without it the items are only shown.
@@ -213,6 +217,8 @@ class NexNoteGridCard extends StatelessWidget {
           : '${l10n.code} · $kind',
       content.title.isNotEmpty ? content.title : content.body,
       if (note.isUrgent) strings.urgentLabel,
+      if (listMarkers && note.attachmentCount > 0)
+        strings.attachedLabel(note.attachmentCount),
       if (note.dueAt case final due?)
         strings.dueDescription?.call(due, note.dueRepeat) ??
             strings.dueLabel?.call(due, note.dueRepeat) ??
@@ -272,7 +278,8 @@ class NexNoteGridCard extends StatelessWidget {
                   disc: metrics.disc,
                   selected: selected,
                   ringing: ringing,
-                  label: strings.selectLabel,
+                  strings: strings,
+                  orbitGround: listMarkers ? from : null,
                   onPick: onLeadingTap,
                   preview: !inline
                       ? null
@@ -304,6 +311,7 @@ class NexNoteGridCard extends StatelessWidget {
                   roomForBoth: metrics.showKind,
                   ground: from,
                   muted: muted,
+                  listMarkers: listMarkers,
                 ),
               ],
             ),
@@ -327,6 +335,7 @@ class NexNoteGridCard extends StatelessWidget {
               edge: edge,
               metrics: metrics,
               previewWidth: previewWidth,
+              listMarkers: listMarkers,
               strings: strings,
               selected: selected,
               ringing: ringing,
@@ -350,8 +359,9 @@ class _Top extends StatelessWidget {
     required this.disc,
     required this.selected,
     required this.ringing,
-    required this.label,
+    required this.strings,
     required this.onPick,
+    this.orbitGround,
     this.preview,
   });
 
@@ -363,7 +373,8 @@ class _Top extends StatelessWidget {
   final double disc;
   final bool? selected;
   final bool ringing;
-  final String label;
+  final NexCardStrings strings;
+  final Color? orbitGround;
   final VoidCallback? onPick;
   final Widget? preview;
 
@@ -371,20 +382,23 @@ class _Top extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final marks = <Widget>[
-      if (note.attachmentCount > 0)
-        Icon(Icons.attach_file, size: 15, color: muted),
-      if (note.pinnedAt != null) Icon(Icons.push_pin, size: 15, color: muted),
-      // The list card's own urgent mark, so urgency looks the same in both
-      // views.
-      if (note.isUrgent)
-        Icon(
-          key: const ValueKey('note-urgent-mark'),
-          Icons.local_fire_department_outlined,
-          size: 17,
-          color: scheme.error,
-        ),
-    ];
+    final marks = orbitGround != null
+        ? const <Widget>[]
+        : <Widget>[
+            if (note.attachmentCount > 0)
+              Icon(Icons.attach_file, size: 15, color: muted),
+            if (note.pinnedAt != null)
+              Icon(Icons.push_pin, size: 15, color: muted),
+            // The list card's own urgent mark, so urgency looks the same in both
+            // views.
+            if (note.isUrgent)
+              Icon(
+                key: const ValueKey('note-urgent-mark'),
+                Icons.local_fire_department_outlined,
+                size: 17,
+                color: scheme.error,
+              ),
+          ];
     return Row(
       children: [
         _Mark(
@@ -393,8 +407,10 @@ class _Top extends StatelessWidget {
           size: disc,
           selected: selected,
           ringing: ringing,
-          label: label,
+          label: strings.selectLabel,
           onTap: onPick,
+          orbitStrings: strings,
+          orbitGround: orbitGround,
         ),
         if (preview case final content?) ...[
           const SizedBox(width: NexSpacing.contentGap),
@@ -437,9 +453,11 @@ class _Foot extends StatelessWidget {
     required this.roomForBoth,
     required this.ground,
     required this.muted,
+    required this.listMarkers,
   });
 
   final Color muted;
+  final bool listMarkers;
 
   /// The tile's wash, which the reminder's words are read on.
   final Color ground;
@@ -457,8 +475,11 @@ class _Foot extends StatelessWidget {
     final scheme = theme.colorScheme;
     final small = theme.textTheme.labelSmall?.copyWith(color: muted);
     final due = note.dueAt;
+    final full = due == null
+        ? null
+        : strings.dueLabel?.call(due, note.dueRepeat);
     Widget? reminder;
-    if (due != null) {
+    if (due != null && (!listMarkers || full != null)) {
       // The list card's colours: a reminder still ahead in the accent, one
       // that has already rung in the quiet outline.
       final upcoming =
@@ -470,7 +491,6 @@ class _Foot extends StatelessWidget {
         base,
         Color.alphaBlend(base.withValues(alpha: 0.12), ground),
       );
-      final full = strings.dueLabel?.call(due, note.dueRepeat);
       final short = strings.dueCompactLabel?.call(due, note.dueRepeat);
       reminder = ExcludeSemantics(
         child: Container(
@@ -483,17 +503,18 @@ class _Foot extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                note.dueClears
-                    ? Icons.auto_delete_outlined
-                    : note.dueRepeat == NoteRepeat.once
-                    ? Icons.notifications_active_outlined
-                    : Icons.repeat_rounded,
-                size: 13,
-                color: color,
-              ),
+              if (!listMarkers)
+                Icon(
+                  note.dueClears
+                      ? Icons.auto_delete_outlined
+                      : note.dueRepeat == NoteRepeat.once
+                      ? Icons.notifications_active_outlined
+                      : Icons.repeat_rounded,
+                  size: 13,
+                  color: color,
+                ),
               if (full != null) ...[
-                const SizedBox(width: 4),
+                if (!listMarkers) const SizedBox(width: 4),
                 Flexible(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
@@ -553,7 +574,7 @@ class _Foot extends StatelessWidget {
         ),
       );
     }
-    final tags = note.tags.take(3).toList();
+    final tags = listMarkers ? const <Tag>[] : note.tags.take(3).toList();
     final tagDots = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -615,6 +636,8 @@ class _Mark extends StatelessWidget {
     required this.ringing,
     required this.label,
     required this.onTap,
+    required this.orbitStrings,
+    required this.orbitGround,
   });
 
   final Note note;
@@ -624,6 +647,8 @@ class _Mark extends StatelessWidget {
   final bool ringing;
   final String label;
   final VoidCallback? onTap;
+  final NexCardStrings orbitStrings;
+  final Color? orbitGround;
 
   @override
   Widget build(BuildContext context) {
@@ -657,8 +682,18 @@ class _Mark extends StatelessWidget {
           ? NexNoteCardGlyph(note, size: glyphSize, color: ink)
           : Icon(icon, size: glyphSize, color: ink),
     );
+    final markedDisc = switch (orbitGround) {
+      final ground? => NexNoteMarkerOrbit(
+        note: note,
+        strings: orbitStrings,
+        backgroundColor: ground,
+        side: size,
+        child: disc,
+      ),
+      null => disc,
+    };
     final tap = onTap;
-    if (tap == null) return disc;
+    if (tap == null) return markedDisc;
     // A touch target of at least 40 even where the disc is smaller.
     final target = math.max(_gridPickTarget, size);
     return Semantics(
@@ -672,7 +707,7 @@ class _Mark extends StatelessWidget {
         radius: target / 2 + 2,
         child: SizedBox.square(
           dimension: target,
-          child: Center(child: disc),
+          child: Center(child: markedDisc),
         ),
       ),
     );

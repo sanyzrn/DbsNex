@@ -27,6 +27,7 @@ extension _TimelineListCards on TimelineScreenState {
       expanded: expanded,
       selected: _selecting ? _selected.contains(note.id) : null,
       ringing: widget.services.ringing.value.contains(note.id),
+      primary: primary,
       anchored: _spotlightId == note.id && primary,
       spotlighted: _spotlightId == note.id && _spotlightReady,
       landed: landedId == note.id,
@@ -93,6 +94,7 @@ extension _TimelineListCards on TimelineScreenState {
             ringing: ringing,
             photos: _tilePhotos,
             previewWidth: constraints.maxWidth,
+            listMarkers: true,
             onToggleItem:
                 interactive && !_selecting && note.type == NoteType.checklist
                 ? (index) => unawaited(
