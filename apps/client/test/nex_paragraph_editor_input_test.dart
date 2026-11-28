@@ -54,17 +54,17 @@ void main() {
   Editor engine(WidgetTester tester) =>
       tester.widget<SuperEditor>(find.byType(SuperEditor)).editor;
 
-  List<ParagraphComponentViewModel> laidOut(WidgetTester tester) => [
-    for (final element in find.byType(ParagraphComponent).evaluate())
-      (element.widget as ParagraphComponent).viewModel,
+  List<TextComponent> laidOut(WidgetTester tester) => [
+    for (final element in find.byType(TextComponent).evaluate())
+      (element.widget as TextComponent),
   ];
 
-  List<TextDirection> directions(WidgetTester tester) => [
+  List<TextDirection?> directions(WidgetTester tester) => [
     for (final line in laidOut(tester)) line.textDirection,
   ];
 
   List<TextAlign?> alignments(WidgetTester tester) => [
-    for (final line in laidOut(tester)) line.textAlignment,
+    for (final line in laidOut(tester)) line.textAlign,
   ];
 
   Future<void> press(
@@ -180,6 +180,21 @@ void main() {
     // neither waits for the caret to move.
     expect(directions(tester), [TextDirection.rtl, TextDirection.ltr]);
     expect(alignments(tester), [TextAlign.right, TextAlign.left]);
+  });
+
+  testWidgets('IME CRLF and CR keep the caret before the existing suffix', (
+    tester,
+  ) async {
+    final controller = await pump(
+      tester,
+      text: 'سلامWorld',
+      selection: const TextSelection.collapsed(offset: 4),
+    );
+    insertThroughIme(tester, imeClientGetter(), '\r\nHello\r');
+    await tester.pumpAndSettle();
+    expect(controller.text, 'سلام\nHello\nWorld');
+    expect(controller.selection, const TextSelection.collapsed(offset: 11));
+    expect(laidOut(tester), hasLength(3));
   });
 
   testWidgets('backspace at the start of a paragraph joins it to the one '

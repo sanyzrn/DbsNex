@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/keyboard_dismisser.dart';
@@ -186,6 +187,56 @@ void main() {
     );
     await tester.tap(find.byIcon(Icons.search));
     expect(taps, 1);
+  });
+
+  testWidgets('arrows and shift select visually in a Persian search query', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'سلام دنیا');
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fa'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 320,
+              child: NexSearchPill(
+                controller: controller,
+                focusNode: focus,
+                searching: true,
+                onTap: focus.requestFocus,
+                onChanged: (_) {},
+                onClear: controller.clear,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    controller.selection = const TextSelection.collapsed(offset: 2);
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(controller.selection, const TextSelection.collapsed(offset: 1));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(controller.selection.baseOffset, 1);
+    expect(controller.selection.extentOffset, 2);
+    expect(focus.hasFocus, isTrue);
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText))
+          .magnifierConfiguration,
+      TextMagnifier.adaptiveMagnifierConfiguration,
+    );
   });
 
   testWidgets('one tap on the hint focuses the search field', (tester) async {

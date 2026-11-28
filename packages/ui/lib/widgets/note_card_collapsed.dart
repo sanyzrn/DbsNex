@@ -66,16 +66,17 @@ class _CardStatusMarks extends StatelessWidget {
     required this.strings,
     required this.backgroundColor,
     required this.due,
+    required this.side,
   });
 
   final Note note;
   final NexCardStrings strings;
   final Color backgroundColor;
   final DateTime? due;
+  final double side;
 
   @override
   Widget build(BuildContext context) {
-    final side = NexCardDensity.of(context).leading;
     final radius = side / 2;
     final full = due == null
         ? null
@@ -129,7 +130,7 @@ class _CardStatusMarks extends StatelessWidget {
         ),
     ];
 
-    final markSize = _noteStatusBadgeSize(context, badges.length);
+    final markSize = _noteStatusBadgeSize(side, badges.length);
     // Preserve the existing spacing angles; only the badge centres move
     // to the main circle's exact circumference.
     final statusRadius = radius - markSize / 2;

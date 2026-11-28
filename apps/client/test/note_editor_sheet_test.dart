@@ -156,6 +156,31 @@ void main() {
     );
   });
 
+  testWidgets('only the sheet handle owns the swipe to discard', (
+    tester,
+  ) async {
+    await open(tester, initial: 'original note');
+    await replaceNote(tester, 'changed note');
+
+    await tester.fling(
+      find.byType(NexParagraphEditor),
+      const Offset(0, 130),
+      900,
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySubtype<AlertDialog>(), findsNothing);
+    expect(find.byType(NoteEditorSheet), findsOneWidget);
+
+    await tester.fling(
+      find.byKey(const ValueKey('nex-sheet-swipe-handle')),
+      const Offset(0, 130),
+      900,
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySubtype<AlertDialog>(), findsOneWidget);
+    expect(controllerOf(tester).text, 'changed note');
+  });
+
   testWidgets('the shared note and caption editor opens the caret at the end', (
     tester,
   ) async {
@@ -163,6 +188,23 @@ void main() {
     final controller = controllerOf(tester);
     expect(controller.selection.isCollapsed, isTrue);
     expect(controller.selection.baseOffset, controller.text.length);
+  });
+
+  testWidgets('tapping editor surface padding focuses the note', (
+    tester,
+  ) async {
+    await open(tester, initial: 'سلام Nex');
+    final editor = tester.widget<NexParagraphEditor>(
+      find.byType(NexParagraphEditor),
+    );
+    final focus = editor.focusNode!;
+    focus.unfocus();
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
+    final surface = find.byKey(const ValueKey('note-editor-surface'));
+    await tester.tapAt(tester.getTopLeft(surface) + const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
   });
 
   testWidgets('a caller can place the caret where its flow needs it', (
@@ -284,6 +326,31 @@ void main() {
     );
     expect(find.textContaining('too long to edit'), findsOneWidget);
     expect(find.text('Edited by AI'), findsNothing);
+  });
+
+  testWidgets('an AI rewrite uses LF for mixed line endings and keeps Undo', (
+    tester,
+  ) async {
+    await enableAi();
+    await open(
+      tester,
+      initial: 'Original draft',
+      client: replying('سلام\r\n\r\nSecond line\rLast line'),
+    );
+    await tester.tap(find.text('Fix writing'));
+    await tester.pumpAndSettle();
+
+    const expected = 'سلام\n\nSecond line\nLast line';
+    final controller = controllerOf(tester);
+    expect(controller.text, expected);
+    expect(
+      controller.selection,
+      TextSelection.collapsed(offset: expected.length),
+    );
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'Original draft');
   });
 
   testWidgets('a rewrite that comes back empty leaves the note alone', (

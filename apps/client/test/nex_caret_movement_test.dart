@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/widgets/nex_caret_movement.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
 import 'package:super_editor/super_editor.dart';
+import 'package:super_editor/super_editor_test.dart' show SuperEditorInspector;
 
 /// Horizontal arrows move where the eye moves, not where the string goes.
 ///
@@ -64,6 +66,36 @@ void main() {
     await tester.pump();
   }
 
+  for (final forward in [true, false]) {
+    test(
+      'a wide glyph followed by a narrow one steps once, forward=$forward',
+      () {
+        final direction = forward ? 1 : -1;
+        var probes = 0;
+        final target = nexVisualCaretInLayout(
+          const TextPosition(offset: 0),
+          forward: forward,
+          rectForCaret: (position) => Rect.fromLTWH(
+            direction * [0.0, 71.0, 73.0][position.offset],
+            0,
+            2,
+            20,
+          ),
+          positionAt: (point) {
+            probes++;
+            final distance = direction * point.dx;
+            return TextPosition(
+              offset: distance < 70 ? 0 : (distance < 72 ? 1 : 2),
+            );
+          },
+        );
+
+        expect(target, const TextPosition(offset: 1));
+        expect(probes, lessThan(35));
+      },
+    );
+  }
+
   testWidgets('a Persian paragraph moves the way it is drawn', (tester) async {
     // «سلام hello» in a right-to-left field. The Persian letters run from the
     // right edge toward the left, so the right arrow goes *back* in the
@@ -71,10 +103,7 @@ void main() {
     // movement did the opposite.
     final controller = await pump(tester, 'سلام hello');
     expect(
-      tester
-          .widget<ParagraphComponent>(find.byType(ParagraphComponent))
-          .viewModel
-          .textDirection,
+      tester.widget<TextComponent>(find.byType(TextComponent)).textDirection,
       TextDirection.rtl,
     );
 
@@ -117,10 +146,7 @@ void main() {
     // character, as it does in any right-to-left text.
     final controller = await pump(tester, 'hello سلام');
     expect(
-      tester
-          .widget<ParagraphComponent>(find.byType(ParagraphComponent))
-          .viewModel
-          .textDirection,
+      tester.widget<TextComponent>(find.byType(TextComponent)).textDirection,
       TextDirection.ltr,
     );
 
@@ -179,7 +205,7 @@ void main() {
 
   DocumentComponent editor(WidgetTester tester) {
     final editor = tester.widget<SuperEditor>(find.byType(SuperEditor));
-    final layout = editor.documentLayoutKey!.currentState! as DocumentLayout;
+    final layout = SuperEditorInspector.findDocumentLayout();
     final node = editor.editor.document.first;
     return layout.getComponentByNodeId(node.id)!;
   }
@@ -413,8 +439,8 @@ void main() {
     expect(controller.selection.baseOffset, greaterThanOrEqualTo(5));
     expect(
       tester
-          .widgetList<ParagraphComponent>(find.byType(ParagraphComponent))
-          .map((paragraph) => paragraph.viewModel.textDirection),
+          .widgetList<TextComponent>(find.byType(TextComponent))
+          .map((paragraph) => paragraph.textDirection),
       [TextDirection.rtl, TextDirection.ltr],
     );
     expect(

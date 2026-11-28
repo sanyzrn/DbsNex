@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'nex_caret_movement.dart';
 
 /// How tall the search field's sliver is: the field itself plus its padding.
 const nexSearchHeaderExtent = nexMinTapTarget + NexSpacing.md * 2;
@@ -228,31 +229,30 @@ class NexSearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    return _pill(context, l10n, scheme);
+    return _pill(context, l10n, scheme, _hintWidth(context, l10n.searchHint));
   }
 
   /// "Search notes…" when the field has room for all of it, "Search" when
   /// it does not. Measured rather than guessed: the same field is wide in
   /// English and tight in Persian, whose invitation is half as long again.
-  String _hintFor(BuildContext context, AppLocalizations l10n, double width) {
+  double _hintWidth(BuildContext context, String hint) {
     final painter = TextPainter(
-      text: TextSpan(
-        text: l10n.searchHint,
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
+      text: TextSpan(text: hint, style: Theme.of(context).textTheme.bodyMedium),
       textDirection: Directionality.of(context),
+      locale: Localizations.maybeLocaleOf(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    final fits = painter.width <= width;
+    final width = painter.width;
     painter.dispose();
-    return fits ? l10n.searchHint : l10n.search;
+    return width;
   }
 
   Widget _pill(
     BuildContext context,
     AppLocalizations l10n,
     ColorScheme scheme,
+    double hintWidth,
   ) => TweenAnimationBuilder<double>(
     tween: Tween(end: searching ? 1 : 0),
     duration: NexMotion.of(context, NexMotion.enter),
@@ -271,7 +271,7 @@ class NexSearchPill extends StatelessWidget {
             ),
         ],
       ),
-      child: _pillAt(context, l10n, scheme, focus),
+      child: _pillAt(context, l10n, scheme, focus, hintWidth),
     ),
   );
 
@@ -280,6 +280,7 @@ class NexSearchPill extends StatelessWidget {
     AppLocalizations l10n,
     ColorScheme scheme,
     double focus,
+    double hintWidth,
   ) => NexGlassSurface(
     blur: false,
     borderRadius: BorderRadius.circular(NexRadius.pill),
@@ -333,54 +334,58 @@ class NexSearchPill extends StatelessWidget {
                     child: LayoutBuilder(
                       builder: (context, box) => NexAutoDirection(
                         controller: controller,
-                        builder: (context, direction) => TextField(
-                          controller: controller,
-                          selectionWidthStyle: BoxWidthStyle.tight,
-                          contextMenuBuilder: nexReadingMenu,
-                          textDirection: direction,
-                          textAlign: TextAlign.start,
-                          focusNode: focusNode,
-                          onTap: onTap,
-                          onChanged: onChanged,
-                          onSubmitted: onSubmitted,
-                          textInputAction: TextInputAction.search,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                          // The caret is one of the few places the accent is
-                          // spent: it means the app is listening.
-                          cursorColor: scheme.primary,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            // The app's InputDecorationTheme frames, fills
-                            // and pads every field, which is right for a
-                            // form and wrong here: the pill around this row
-                            // is already the surface, so the theme drew a
-                            // second rounded box inside it with the search
-                            // icon stranded outside it.
-                            //
-                            // Every one of these has to be named. `border`
-                            // is only the fallback: `InputDecorator` paints
-                            // `enabledBorder ?? border` at rest and
-                            // `focusedBorder ?? border` while focused, and
-                            // `applyDefaults` fills a null one from the
-                            // theme — which sets both. So `border: none`
-                            // alone removed nothing, and the inner box went
-                            // on showing in exactly the two states the
-                            // field is ever in: a soft outline at rest and
-                            // an accent one under the caret, each drawn
-                            // inside the pill's own matching edge.
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
-                            filled: false,
-                            contentPadding: EdgeInsets.zero,
-                            // The whole invitation where it fits, the one
-                            // word where it does not: beside the wordmark on
-                            // a narrow phone, "Search notes…" was cut off
-                            // mid-word.
-                            hintText: _hintFor(context, l10n, box.maxWidth),
+                        builder: (context, direction) => NexVisualCaretKeys(
+                          child: TextField(
+                            controller: controller,
+                            selectionWidthStyle: BoxWidthStyle.tight,
+                            contextMenuBuilder: nexReadingMenu,
+                            textDirection: direction,
+                            textAlign: TextAlign.start,
+                            focusNode: focusNode,
+                            onTap: onTap,
+                            onChanged: onChanged,
+                            onSubmitted: onSubmitted,
+                            textInputAction: TextInputAction.search,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            // The caret is one of the few places the accent is
+                            // spent: it means the app is listening.
+                            cursorColor: scheme.primary,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              // The app's InputDecorationTheme frames, fills
+                              // and pads every field, which is right for a
+                              // form and wrong here: the pill around this row
+                              // is already the surface, so the theme drew a
+                              // second rounded box inside it with the search
+                              // icon stranded outside it.
+                              //
+                              // Every one of these has to be named. `border`
+                              // is only the fallback: `InputDecorator` paints
+                              // `enabledBorder ?? border` at rest and
+                              // `focusedBorder ?? border` while focused, and
+                              // `applyDefaults` fills a null one from the
+                              // theme — which sets both. So `border: none`
+                              // alone removed nothing, and the inner box went
+                              // on showing in exactly the two states the
+                              // field is ever in: a soft outline at rest and
+                              // an accent one under the caret, each drawn
+                              // inside the pill's own matching edge.
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding: EdgeInsets.zero,
+                              // The whole invitation where it fits, the one
+                              // word where it does not: beside the wordmark on
+                              // a narrow phone, "Search notes…" was cut off
+                              // mid-word.
+                              hintText: hintWidth <= box.maxWidth
+                                  ? l10n.searchHint
+                                  : l10n.search,
+                            ),
                           ),
                         ),
                       ),

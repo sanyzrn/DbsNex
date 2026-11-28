@@ -592,16 +592,17 @@ class _ArcTagDots extends StatelessWidget {
     required this.tags,
     required this.strings,
     required this.backgroundColor,
+    required this.side,
   });
 
   final List<Tag> tags;
   final NexCardStrings strings;
   final Color backgroundColor;
+  final double side;
 
   @override
   Widget build(BuildContext context) {
     final shown = tags.take(nexMaxTagsPerNote).toList();
-    final side = NexCardDensity.of(context).leading;
     // Clear separation for three dots, even at compact density.
     const dotDiameter = 10.0;
     const colorDiameter = 7.5;
@@ -1141,16 +1142,15 @@ Offset _noteOrbitCenter(double side, double angle, {required bool upper}) {
 }
 
 /// With three statuses, fit their full hit areas inside the leading square.
-double _noteStatusBadgeSize(BuildContext context, int count) {
-  final density = NexCardDensity.of(context);
-  final normal = switch (density) {
-    NexCardDensity.compact => 14.0,
-    NexCardDensity.standard => 16.0,
-    NexCardDensity.readable => 18.0,
-  };
+double _noteStatusBadgeSize(double side, int count) {
+  final normal = side <= NexCardDensity.compact.leading
+      ? 14.0
+      : side <= NexCardDensity.standard.leading
+      ? 16.0
+      : 18.0;
   // Three badges need a little breathing room around the lower arc,
   // including the compact 40px circle. Larger badges remain unchanged.
-  return count == 3 ? math.min(normal, density.leading / 3 - 2) : normal;
+  return count == 3 ? math.min(normal, side / 3 - 2) : normal;
 }
 
 class _LeadingMarkers extends StatelessWidget {
@@ -1172,7 +1172,6 @@ class _LeadingMarkers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = NexCardDensity.of(context).leading;
     final leading = selected != null
         ? _PickMark(
             picked: selected!,
@@ -1182,6 +1181,38 @@ class _LeadingMarkers extends StatelessWidget {
         : ringing
         ? const _RingingBell()
         : _Leading(note: note);
+    return NexNoteMarkerOrbit(
+      note: note,
+      strings: strings,
+      backgroundColor: backgroundColor,
+      side: NexCardDensity.of(context).leading,
+      showDue: showDue,
+      child: leading,
+    );
+  }
+}
+
+/// List-card tag dots and statuses around a circular leading icon.
+class NexNoteMarkerOrbit extends StatelessWidget {
+  const NexNoteMarkerOrbit({
+    super.key,
+    required this.note,
+    required this.strings,
+    required this.backgroundColor,
+    required this.side,
+    required this.child,
+    this.showDue = true,
+  });
+
+  final Note note;
+  final NexCardStrings strings;
+  final Color backgroundColor;
+  final double side;
+  final bool showDue;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     final hasStatuses =
         (showDue && note.dueAt != null) ||
         note.attachmentCount > 0 ||
@@ -1197,7 +1228,7 @@ class _LeadingMarkers extends StatelessWidget {
             key: const ValueKey('note-main-circle'),
             child: KeyedSubtree(
               key: const ValueKey('note-main-circle-paint'),
-              child: leading,
+              child: child,
             ),
           ),
           if (note.tags.isNotEmpty)
@@ -1205,6 +1236,7 @@ class _LeadingMarkers extends StatelessWidget {
               tags: note.tags,
               strings: strings,
               backgroundColor: backgroundColor,
+              side: side,
             ),
           if (hasStatuses)
             _CardStatusMarks(
@@ -1212,8 +1244,8 @@ class _LeadingMarkers extends StatelessWidget {
               strings: strings,
               backgroundColor: backgroundColor,
               due: showDue ? note.dueAt : null,
+              side: side,
             ),
-          // Pin badge is temporarily hidden. Pinning and Pinned group remain.
         ],
       ),
     );
