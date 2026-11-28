@@ -99,7 +99,7 @@ class ConverterHistory extends StatelessWidget {
   }
 }
 
-enum _HistoryAction { star, unstar, remove }
+enum _HistoryAction { restore, star, unstar, remove }
 
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
@@ -155,6 +155,9 @@ class _HistoryRow extends StatelessWidget {
               ),
               onSelected: (action) {
                 switch (action) {
+                  case _HistoryAction.restore:
+                    onOpen();
+                    break;
                   case _HistoryAction.star:
                     onStar(true);
                     break;
@@ -167,6 +170,13 @@ class _HistoryRow extends StatelessWidget {
                 }
               },
               itemBuilder: (context) => [
+                // What a tap on the row does, in the menu too: some only find
+                // it here, and a screen reader reads it as an action.
+                nexMenuItem(
+                  value: _HistoryAction.restore,
+                  icon: Icons.replay_rounded,
+                  label: strings(context, 'restore'),
+                ),
                 if (entry.starred)
                   nexMenuItem(
                     value: _HistoryAction.unstar,

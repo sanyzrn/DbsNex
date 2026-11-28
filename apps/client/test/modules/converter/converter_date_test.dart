@@ -315,4 +315,151 @@ void main() {
       expect(solar('hello world now'), isNull);
     });
   });
+
+  group('why a typed date is not one (2.9.5 audit)', () {
+    test('a real day outside the years this module covers', () {
+      expect(
+        ConverterDate.parse('1850/01/01', ConverterCalendar.gregorian),
+        isNull,
+      );
+      expect(
+        converterParseDate('1850/01/01', ConverterCalendar.gregorian).problem,
+        ConverterDateProblem.outOfRange,
+      );
+      expect(
+        converterParseDate('2101/01/01', ConverterCalendar.gregorian).problem,
+        ConverterDateProblem.outOfRange,
+      );
+      expect(
+        converterParseDate(
+          '999999999/01/01',
+          ConverterCalendar.gregorian,
+        ).problem,
+        ConverterDateProblem.outOfRange,
+      );
+      expect(
+        converterParseDate('999999999/01/01', ConverterCalendar.solar).problem,
+        ConverterDateProblem.outOfRange,
+      );
+      // A Jalali year this far out is the same complaint.
+      expect(
+        converterParseDate('1500/01/01', ConverterCalendar.solar).problem,
+        ConverterDateProblem.outOfRange,
+      );
+      expect(
+        converterParseDate('1900/01/01', ConverterCalendar.lunar).problem,
+        ConverterDateProblem.outOfRange,
+      );
+    });
+
+    test('a day its own calendar does not have', () {
+      expect(
+        converterParseDate('1405/13/01', ConverterCalendar.solar).problem,
+        ConverterDateProblem.notADate,
+      );
+      expect(
+        converterParseDate('1405/08/31', ConverterCalendar.solar).problem,
+        ConverterDateProblem.notADate,
+      );
+      expect(
+        converterParseDate('hello', ConverterCalendar.solar).problem,
+        ConverterDateProblem.notADate,
+      );
+      expect(
+        converterParseDate('', ConverterCalendar.gregorian).problem,
+        ConverterDateProblem.notADate,
+      );
+    });
+
+    test('a good day answers no problem', () {
+      final read = converterParseDate('1405/08/22', ConverterCalendar.solar);
+      expect(read.problem, isNull);
+      expect(read.date!.numeric, '1405/08/22');
+    });
+  });
+
+  group('the age a form asks for (2.9.5 audit)', () {
+    ConverterDate solarOf(int y, int m, int d) =>
+        ConverterDate(ConverterCalendar.solar, y, m, d);
+
+    test('a Persian birthdate, counted in the Persian calendar', () {
+      final birth = solarOf(1365, 11, 27);
+      final today = solarOf(1405, 8, 22);
+      expect(converterAgeBetween(birth, today), (
+        years: 39,
+        months: 8,
+        days: 25,
+      ));
+      expect(birth.daysUntil(today), 14515);
+    });
+
+    test('months of thirty days keep their day', () {
+      expect(converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 11, 25)), (
+        years: 0,
+        months: 3,
+        days: 3,
+      ));
+      expect(converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 8, 22)), (
+        years: 0,
+        months: 0,
+        days: 0,
+      ));
+    });
+
+    test('mixed calendars count in the first calendar', () {
+      final birth = solarOf(1365, 11, 27);
+      final today = solarOf(1405, 8, 22);
+      expect(
+        converterAgeBetween(
+          birth,
+          today.inCalendar(ConverterCalendar.gregorian)!,
+        ),
+        converterAgeBetween(birth, today),
+      );
+    });
+
+    test('either way round gives the same span', () {
+      expect(
+        converterAgeBetween(solarOf(1405, 11, 25), solarOf(1405, 8, 22)),
+        converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 11, 25)),
+      );
+    });
+
+    test('a month that has no 31st carries the day, in the Gregorian', () {
+      ConverterDate gregorian(int y, int m, int d) =>
+          ConverterDate(ConverterCalendar.gregorian, y, m, d);
+      expect(
+        converterAgeBetween(gregorian(2026, 1, 31), gregorian(2026, 3, 1)),
+        (years: 0, months: 1, days: 1),
+      );
+      // 29 February lands on the 28th a year it cannot keep.
+      expect(
+        converterAgeBetween(gregorian(2024, 2, 29), gregorian(2025, 2, 28)),
+        (years: 1, months: 0, days: 0),
+      );
+      expect(
+        converterAgeBetween(gregorian(2026, 12, 31), gregorian(2027, 1, 1)),
+        (years: 0, months: 0, days: 1),
+      );
+      expect(
+        converterAgeBetween(gregorian(2026, 6, 15), gregorian(2026, 11, 29)),
+        (years: 0, months: 5, days: 14),
+      );
+    });
+
+    test('lunar ages count lunar months', () {
+      ConverterDate lunar(int y, int m, int d) =>
+          ConverterDate(ConverterCalendar.lunar, y, m, d);
+      expect(converterAgeBetween(lunar(1447, 9, 1), lunar(1448, 6, 2)), (
+        years: 0,
+        months: 9,
+        days: 1,
+      ));
+      expect(converterAgeBetween(lunar(1446, 1, 1), lunar(1448, 12, 29)), (
+        years: 2,
+        months: 11,
+        days: 28,
+      ));
+    });
+  });
 }

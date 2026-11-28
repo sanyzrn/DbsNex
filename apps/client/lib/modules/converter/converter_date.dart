@@ -17,6 +17,16 @@ enum ConverterCalendar { solar, gregorian, lunar }
 const converterFirstCivilYear = 1900;
 const converterLastCivilYear = 2100;
 
+/// Why a typed date is not one.
+enum ConverterDateProblem {
+  /// Not a date in any form this field reads.
+  notADate,
+
+  /// A real day of its own calendar, but outside the years this module
+  /// covers — a different complaint from a mistyped one.
+  outOfRange,
+}
+
 /// One day, named in one calendar.
 ///
 /// A day is only worth having when it exists in its own calendar *and* inside
@@ -61,45 +71,11 @@ class ConverterDate {
   /// in Persian or English (`۲۷ بهمن ۱۳۶۵`, `16 Feb 1987`). The year is the
   /// part with three or more digits, or past 31; with neither, year first,
   /// as the field's hint shows.
-  static ConverterDate? parse(String text, ConverterCalendar calendar) {
-    var latin = converterLatinDigits(text)
-        .replaceAll('\u060C', ' ')
-        .replaceAll(',', ' ');
-    // Names first, before the separators split «ربیع الاول» or "Rabi I" in
-    // two: each becomes one token, `@3`, that the split leaves whole.
-    for (final (index, pattern) in _monthPatterns(calendar).indexed) {
-      latin = latin.replaceAll(pattern, ' @${index + 1} ');
-    }
-    final parts = latin
-        .trim()
-        .split(RegExp(r'[/\-.\s]+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.length != 3) return null;
-    int? year, month, day;
-    if (parts[1].startsWith('@')) {
-      month = int.tryParse(parts[1].substring(1));
-      final a = int.tryParse(parts[0]);
-      final b = int.tryParse(parts[2]);
-      if (a == null || b == null) return null;
-      final yearFirst = parts[0].length >= 3 || a > 31;
-      year = yearFirst ? a : b;
-      day = yearFirst ? b : a;
-    } else {
-      final numbers = [for (final part in parts) int.tryParse(part)];
-      if (numbers.any((n) => n == null)) return null;
-      final dayFirst =
-          parts[0].length <= 2 &&
-          numbers[0]! <= 31 &&
-          (parts[2].length >= 3 || numbers[2]! > 31);
-      year = dayFirst ? numbers[2] : numbers[0];
-      month = numbers[1];
-      day = dayFirst ? numbers[0] : numbers[2];
-    }
-    if (year == null || month == null || day == null) return null;
-    final candidate = ConverterDate(calendar, year, month, day);
-    return candidate.civilDay == null ? null : candidate;
-  }
+  ///
+  /// A day this module cannot place answers nothing rather than a guess;
+  /// [converterParseDate] tells the field which of the two things went wrong.
+  static ConverterDate? parse(String text, ConverterCalendar calendar) =>
+      converterParseDate(text, calendar).date;
 
   /// One pattern per month of [calendar], matching any of its names as a
   /// whole word: any case; a space, half-space or hyphen inside a name, or
@@ -147,6 +123,8 @@ class ConverterDate {
   /// The same day as a local civil date — the day the phone's clock and the
   /// rest of the app count in — or null when it does not exist here.
   DateTime? get civilDay {
+    // Guard huge input before DateTime or calendar arithmetic runs.
+    if (year < 1 || year > 3177) return null;
     switch (calendar) {
       case ConverterCalendar.gregorian:
         if (month < 1 || month > 12) return null;
@@ -178,6 +156,29 @@ class ConverterDate {
       day.year < converterFirstCivilYear || day.year > converterLastCivilYear
       ? null
       : day;
+
+  /// Whether the day exists in its own calendar — month 1–12 and a real day
+  /// of that month — whatever the civil years this module covers. A day that
+  /// exists but has no civil day is outside the range, not mistyped.
+  bool get existsInOwnCalendar {
+    if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+    // Gregorian and tabular lunar month lengths repeat on fixed cycles.
+    // For Jalali dates beyond the algorithm, check possible month lengths.
+    final length = switch (calendar) {
+      ConverterCalendar.gregorian => DateTime(
+        (year - 1) % 400 + 2001,
+        month + 1,
+        0,
+      ).day,
+      ConverterCalendar.solar when year > 3177 => month <= 6 ? 31 : 30,
+      ConverterCalendar.solar => monthLength,
+      ConverterCalendar.lunar => converterLunarMonthDays(
+        (year - 1) % 30 + 1,
+        month,
+      ),
+    };
+    return day <= length;
+  }
 
   /// How many days this month has in its own calendar.
   int get monthLength => switch (calendar) {
@@ -242,6 +243,121 @@ class ConverterDate {
 
   @override
   String toString() => '${calendar.name} $numeric';
+}
+
+/// A typed date read in [calendar]: the day itself, or why there is none.
+///
+/// [ConverterDate.parse] answers only whether there is a day; this one also
+/// says which of the two things went wrong, so a day this module does not
+/// cover (1900–2100) is not told it was mistyped.
+({ConverterDate? date, ConverterDateProblem? problem}) converterParseDate(
+  String text,
+  ConverterCalendar calendar,
+) {
+  var latin = converterLatinDigits(text)
+      .replaceAll('\u060C', ' ')
+      .replaceAll(',', ' ');
+  // Names first, before the separators split «ربیع الاول» or "Rabi I" in
+  // two: each becomes one token, `@3`, that the split leaves whole.
+  for (final (index, pattern) in ConverterDate._monthPatterns(
+    calendar,
+  ).indexed) {
+    latin = latin.replaceAll(pattern, ' @${index + 1} ');
+  }
+  final parts = latin
+      .trim()
+      .split(RegExp(r'[/\-.\s]+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.length != 3) {
+    return (date: null, problem: ConverterDateProblem.notADate);
+  }
+  int? year, month, day;
+  if (parts[1].startsWith('@')) {
+    month = int.tryParse(parts[1].substring(1));
+    final a = int.tryParse(parts[0]);
+    final b = int.tryParse(parts[2]);
+    if (a == null || b == null) {
+      return (date: null, problem: ConverterDateProblem.notADate);
+    }
+    final yearFirst = parts[0].length >= 3 || a > 31;
+    year = yearFirst ? a : b;
+    day = yearFirst ? b : a;
+  } else {
+    final numbers = [for (final part in parts) int.tryParse(part)];
+    if (numbers.any((n) => n == null)) {
+      return (date: null, problem: ConverterDateProblem.notADate);
+    }
+    final dayFirst =
+        parts[0].length <= 2 &&
+        numbers[0]! <= 31 &&
+        (parts[2].length >= 3 || numbers[2]! > 31);
+    year = dayFirst ? numbers[2] : numbers[0];
+    month = numbers[1];
+    day = dayFirst ? numbers[0] : numbers[2];
+  }
+  if (year == null || month == null || day == null) {
+    return (date: null, problem: ConverterDateProblem.notADate);
+  }
+  final candidate = ConverterDate(calendar, year, month, day);
+  if (candidate.civilDay != null) return (date: candidate, problem: null);
+  return (
+    date: null,
+    problem: candidate.existsInOwnCalendar
+        ? ConverterDateProblem.outOfRange
+        : ConverterDateProblem.notADate,
+  );
+}
+
+/// Whole years, months and days from [from] to [to] — the age a form asks
+/// for, counted in the calendar both dates are in, so a Persian birthdate
+/// reads a Persian age. Both dates are counted in the first date's calendar;
+/// either order within that calendar gives the same span.
+///
+/// A day the month does not have is carried, not dropped: one month on from
+/// 31 Ordibehesht lands on 31 Khordad, or on 30 Khordad when that is the
+/// last day — the same clamping rule the grown-up libraries use — so the
+/// days left are never negative.
+({int years, int months, int days}) converterAgeBetween(
+  ConverterDate from,
+  ConverterDate to,
+) {
+  // A day this module cannot place has no age to count.
+  if (from.civilDay == null || to.civilDay == null) {
+    return (years: 0, months: 0, days: 0);
+  }
+  var start = from;
+  var end = to.inCalendar(from.calendar)!;
+  if ((start.daysUntil(end) ?? 0) < 0) {
+    final earlier = end;
+    end = start;
+    start = earlier;
+  }
+  // [start] moved [months] whole months, its day clamped to the month it
+  // lands in.
+  ConverterDate movedBy(int months) {
+    final index = start.year * 12 + (start.month - 1) + months;
+    final year = index ~/ 12;
+    final month = index % 12 + 1;
+    final length = ConverterDate(start.calendar, year, month, 1).monthLength;
+    return ConverterDate(
+      start.calendar,
+      year,
+      month,
+      start.day > length ? length : start.day,
+    );
+  }
+
+  var months = (end.year - start.year) * 12 + (end.month - start.month);
+  var anchor = movedBy(months);
+  var days = anchor.daysUntil(end);
+  if (days != null && days < 0) {
+    months--;
+    anchor = movedBy(months);
+    days = anchor.daysUntil(end);
+  }
+  if (days == null) return (years: 0, months: 0, days: 0);
+  return (years: months ~/ 12, months: months % 12, days: days);
 }
 
 /// Month names the field reads, in each calendar's order.

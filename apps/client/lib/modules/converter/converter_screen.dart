@@ -598,15 +598,21 @@ class _ConverterScreenState extends State<ConverterScreen> {
                     headline: outcome.headline,
                     caption: outcome.caption,
                     chips: outcome.chips,
+                    // The headline alone — a number, a date — does not say
+                    // what it is; this does, once, to a screen reader.
+                    semanticsLabel: '${outcome.eyebrow}: ${outcome.headline}',
                   ),
                   if (outcome.note != null) ConverterNote(text: outcome.note!),
                   const SizedBox(height: NexSpacing.md),
                 ],
-                // Dates, units or sizes: one fades into the next (2.8.2).
-                // Their fields belong to this screen, so nothing typed goes
-                // with the view that leaves.
+                // Dates, units or sizes: one fades into the next (2.8.2),
+                // its height easing to the new one rather than jumping — the
+                // tabs are of very different heights. Their fields belong
+                // to this screen, so nothing typed goes with the view that
+                // leaves.
                 NexSegmentSwap(
                   selection: _tab,
+                  resize: true,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: _content(context),
@@ -644,7 +650,12 @@ class _ConverterScreenState extends State<ConverterScreen> {
       ConverterDatesView(
         calendar: _dateCalendar,
         controller: _dateField,
-        errorText: _date == null ? converterText(context, 'dateInvalid') : null,
+        errorText: converterDateErrorText(
+          context,
+          _dateField.text,
+          _date,
+          _dateCalendar,
+        ),
         onCalendar: _setCalendar,
         onChanged: _dateChanged,
         onToday: _useToday,

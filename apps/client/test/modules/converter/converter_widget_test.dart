@@ -102,16 +102,38 @@ void main() {
     expect(find.byKey(const ValueKey('converter-hero')), findsNothing);
   });
 
+  testWidgets('a well-formed day outside the covered years says that', (
+    tester,
+  ) async {
+    await pump(tester, solar: false);
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-date')),
+      '1850/01/01',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'That date is outside the years this module covers (1900 to 2100).',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Write the date as year/month/day.'), findsNothing);
+    expect(find.byKey(const ValueKey('converter-hero')), findsNothing);
+  });
+
   testWidgets('units follow the typing, with no Convert button', (
     tester,
   ) async {
     await pump(tester);
     await openUnits(tester);
     expect(find.text('3.2808 ft'), findsOneWidget);
+    // The pair read the other way sits under it, for the way back.
+    expect(find.text('1 ft = 0.3048 m'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('converter-category-mass')));
     await tester.pumpAndSettle();
     expect(find.text('2.2046 lb'), findsOneWidget);
+    expect(find.text('1 lb = 0.4536 kg'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('converter-value')), '70');
     await tester.pumpAndSettle();
@@ -254,6 +276,38 @@ void main() {
     expect(await store.list('recent'), hasLength(1));
   });
 
+  testWidgets("'Show again' in a row's menu puts the conversion back", (
+    tester,
+  ) async {
+    await converterRemember(
+      store,
+      ConverterEntry(
+        id: '',
+        tab: ConverterTab.units,
+        label: 'stale',
+        payload: {'cat': 'mass', 'from': 'kg', 'to': 'pound', 'value': '70'},
+        at: DateTime.now(),
+      ),
+    );
+    await pump(tester);
+    await openUnits(tester);
+    // The value field starts at the default 1, not the stored 70.
+    final before = tester.widget<TextField>(
+      find.byKey(const ValueKey('converter-value')),
+    );
+    expect(before.controller!.text, '1');
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show again'));
+    await tester.pumpAndSettle();
+    final after = tester.widget<TextField>(
+      find.byKey(const ValueKey('converter-value')),
+    );
+    expect(after.controller!.text, '70');
+    expect(find.text('154.3236 lb'), findsOneWidget);
+  });
+
   testWidgets('starring puts the conversion in the starred list', (
     tester,
   ) async {
@@ -279,6 +333,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Days between two dates'), findsOneWidget);
     expect(find.text('The same day.'), findsOneWidget);
+    // The two ends are named now, so the sheet reads as From and To.
+    expect(find.text('From'), findsOneWidget);
+    expect(find.text('To'), findsOneWidget);
     // Both ends set, so the count does not depend on the day the test runs
     // (it assumed "today" was 22 Aban 1405 and failed the next day).
     await tester.enterText(
@@ -291,12 +348,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('3 days'), findsOneWidget);
+    // A span under a month is the count alone.
+    expect(find.byKey(const ValueKey('converter-days-age')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('converter-sheet-close')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('converter-add-days')));
     await tester.pumpAndSettle();
     expect(find.text('A date, plus or minus days'), findsOneWidget);
+    expect(find.text('All three calendars'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('converter-add-start')),
       '1405/08/22',
@@ -311,6 +371,85 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('2 Azar 1405'), findsWidgets);
+  });
+
+  testWidgets('the days between are also read as an age', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('converter-days-between')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-from')),
+      '1365/11/27',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-to')),
+      '1405/08/22',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('14515 days'), findsOneWidget);
+    expect(find.text('In years, months and days'), findsOneWidget);
+    expect(find.text('39 years, 8 months, 25 days'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-from')),
+      '1404/08/21',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-to')),
+      '1405/09/22',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 year, 1 month, 1 day'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('converter-sheet-close')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('one day is not "1 days"', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('converter-days-between')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-from')),
+      '1405/08/22',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-to')),
+      '1405/08/23',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('One day.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('converter-sheet-close')));
+    await tester.pumpAndSettle();
+    // The other way round, one day earlier.
+    await tester.tap(find.byKey(const ValueKey('converter-days-between')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-from')),
+      '1405/08/23',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-to')),
+      '1405/08/22',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('One day earlier.'), findsOneWidget);
+  });
+
+  testWidgets('the age line reads in Persian', (tester) async {
+    await pump(tester, locale: const Locale('fa'));
+    await tester.tap(find.byKey(const ValueKey('converter-days-between')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-from')),
+      '۱۳۶۵/۱۱/۲۷',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('converter-days-to')),
+      '۱۴۰۵/۰۸/۲۲',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('۱۴۵۱۵ روز'), findsOneWidget);
+    expect(find.text('به سال، ماه و روز'), findsOneWidget);
+    expect(find.text('۳۹ سال و ۸ ماه و ۲۵ روز'), findsOneWidget);
   });
 
   testWidgets('sizes show the measurement beside the number', (tester) async {

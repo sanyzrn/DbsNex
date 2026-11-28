@@ -62,6 +62,7 @@ void main() {
         'cheques',
         'assets',
         'family_fund',
+        'converter',
       ];
       final accents = <String, Color>{};
       await tester.pumpWidget(

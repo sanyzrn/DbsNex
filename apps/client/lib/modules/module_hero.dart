@@ -49,6 +49,10 @@ const _moduleHues = <String, double>{
   'assets': 112,
   // 2.8.4: a warm magenta between Occasions and Medicine.
   'family_fund': 324,
+  // 2.9.5 audit: the teal Converter declares (NexHue.teal), between the
+  // maintenance amber and the medicine rose. Its hero had been falling back
+  // to the theme's primary, so the module read as no colour of its own.
+  'converter': 176,
 };
 
 /// The top of a module's home page: one large, calm statement of where things

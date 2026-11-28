@@ -63,6 +63,30 @@ String converterWeekdayName(BuildContext context, DateTime day) =>
 String converterDateNumeric(BuildContext context, ConverterDate date) =>
     nexDigits(date.numeric, persian: converterIsPersian(context));
 
+/// «۳۸ سال و ۲ ماه و ۴ روز» / «38 years, 2 months, 4 days» — an age as a
+/// person reads it. Parts that are zero are left out, so a span of whole
+/// days never says «0 سال».
+String converterAgeLine(
+  BuildContext context,
+  ({int years, int months, int days}) age,
+) {
+  final parts = <String>[
+    if (age.years > 0)
+      converterText(context, age.years == 1 ? 'ageYear' : 'ageYears', {
+        'n': age.years,
+      }),
+    if (age.months > 0)
+      converterText(context, age.months == 1 ? 'ageMonth' : 'ageMonths', {
+        'n': age.months,
+      }),
+    if (age.days > 0)
+      converterText(context, age.days == 1 ? 'ageDay' : 'ageDays', {
+        'n': age.days,
+      }),
+  ];
+  return parts.join(converterText(context, 'ageJoiner'));
+}
+
 /// A number as this module writes every number.
 String converterNumberText(
   BuildContext context,

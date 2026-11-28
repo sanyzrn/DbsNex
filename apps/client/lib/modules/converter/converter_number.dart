@@ -33,15 +33,38 @@ String converterLatinDigits(String text) {
 /// Empty input, a lone sign, two decimal points and letters all answer null:
 /// the screen then shows nothing rather than a guess, which is what a person
 /// typing «12.» halfway through a number needs.
+///
+/// The comma is a decimal separator too — «۲,۵» — because that is the key a
+/// Persian or Arabic keyboard puts where an English one has the point, and
+/// the Arabic comma «،» serves the same role. A comma is a grouping
+/// separator only in a valid grouping form such as «1,234,567» or
+/// «1,234.5». Reject malformed grouping instead of guessing a value.
 double? converterParseNumber(String raw) {
-  final text = converterLatinDigits(raw)
+  var text = converterLatinDigits(raw)
       .replaceAll('\u2212', '-')
       .replaceAll('\u066B', '.')
-      // «۲/۵» is how two and a half is often written in Iran, and the slash
-      // is where some Persian keyboards put the decimal key (2.7.1).
+      .replaceAll('\u060C', ',')
+      // «۲/۵» is another decimal spelling used in Iran.
       .replaceAll('/', '.')
-      .replaceAll(RegExp(r'[\u066C\u060C,_\s\u00A0]'), '')
-      .trim();
+      .replaceAll(RegExp(r'[_\s\u00A0]'), '');
+  if (text.contains('\u066C')) {
+    // The Arabic thousands mark is unambiguous; validate its grouping.
+    if (!RegExp(r'^[+-]?[1-9]\d{0,2}(?:\u066C\d{3})+(?:[.,]\d*)?$')
+        .hasMatch(text)) {
+      return null;
+    }
+    text = text.replaceAll('\u066C', '').replaceAll(',', '.');
+  } else if (text.contains(',')) {
+    final grouped = RegExp(r'^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d*)?$');
+    final decimal = RegExp(r'^[+-]?(?:\d+,\d*|,\d+)$');
+    if (grouped.hasMatch(text)) {
+      text = text.replaceAll(',', '');
+    } else if (decimal.hasMatch(text)) {
+      text = text.replaceFirst(',', '.');
+    } else {
+      return null;
+    }
+  }
   if (text.isEmpty) return null;
   if (!RegExp(r'^[+-]?(\d+(\.\d*)?|\.\d+)$').hasMatch(text)) return null;
   final value = double.tryParse(text);

@@ -27,6 +27,26 @@ Future<void> converterShowAddDays(
   builder: (_) => _AddDaysSheet(calendar: calendar, initial: initial),
 );
 
+/// The complaint a typed date earns, when it earns one: nothing while the
+/// field is empty, the years-it-does-not-cover message for a day that is a
+/// real one of its calendar but outside them, and the mistyped message
+/// otherwise. One rule for the screen and both sheets.
+String? converterDateErrorText(
+  BuildContext context,
+  String text,
+  ConverterDate? parsed,
+  ConverterCalendar calendar,
+) {
+  if (parsed != null || text.trim().isEmpty) return null;
+  return converterText(context, switch (converterParseDate(
+    text,
+    calendar,
+  ).problem) {
+    ConverterDateProblem.outOfRange => 'dateOutOfRange',
+    _ => 'dateInvalid',
+  });
+}
+
 /// The padding both sheets share: their margin, and room for the keyboard
 /// when a field has focus.
 EdgeInsetsGeometry _sheetPadding(BuildContext context) =>
@@ -129,11 +149,22 @@ class _DaysBetweenSheetState extends State<_DaysBetweenSheet> {
     final result = switch (days) {
       null => '—',
       0 => strings(context, 'daysSameDay'),
+      1 => strings(context, 'oneDayBetween'),
       final count when count > 0 => strings(context, 'daysBetweenResult', {
         'n': count,
       }),
+      -1 => strings(context, 'oneDayEarlier'),
       final count => strings(context, 'daysEarlier', {'n': -count}),
     };
+    // The same span the way a form asks for it — «۳۸ سال و ۲ ماه و ۴ روز» —
+    // counted in the calendar the two dates are in. A span that has not
+    // reached a month is the count above; a reversed pair is not an age.
+    final age = days == null || days <= 0
+        ? null
+        : converterAgeBetween(first!, second!);
+    final ageLine = age == null || (age.years == 0 && age.months == 0)
+        ? null
+        : converterAgeLine(context, age);
     return Padding(
       padding: _sheetPadding(context),
       child: SingleChildScrollView(
@@ -144,6 +175,7 @@ class _DaysBetweenSheetState extends State<_DaysBetweenSheet> {
             _sheetTitle(context, strings(context, 'daysBetweenTitle')),
             ConverterDateField(
               fieldKey: const ValueKey('converter-days-from'),
+              label: strings(context, 'daysBetweenFrom'),
               controller: _from,
               onChanged: (_) => _changed(),
               onPick: () => _pick(
@@ -152,11 +184,17 @@ class _DaysBetweenSheetState extends State<_DaysBetweenSheet> {
                 controller: _from,
                 onChanged: _changed,
               ),
-              errorText: first == null ? strings(context, 'dateInvalid') : null,
+              errorText: converterDateErrorText(
+                context,
+                _from.text,
+                first,
+                widget.calendar,
+              ),
             ),
             const SizedBox(height: NexSpacing.sm),
             ConverterDateField(
               fieldKey: const ValueKey('converter-days-to'),
+              label: strings(context, 'daysBetweenTo'),
               controller: _to,
               onChanged: (_) => _changed(),
               onPick: () => _pick(
@@ -165,9 +203,12 @@ class _DaysBetweenSheetState extends State<_DaysBetweenSheet> {
                 controller: _to,
                 onChanged: _changed,
               ),
-              errorText: second == null
-                  ? strings(context, 'dateInvalid')
-                  : null,
+              errorText: converterDateErrorText(
+                context,
+                _to.text,
+                second,
+                widget.calendar,
+              ),
             ),
             const SizedBox(height: NexSpacing.lg),
             Text(
@@ -175,6 +216,14 @@ class _DaysBetweenSheetState extends State<_DaysBetweenSheet> {
               key: const ValueKey('converter-days-result'),
               style: theme.textTheme.headlineSmall,
             ),
+            if (ageLine != null) ...[
+              const SizedBox(height: NexSpacing.sm),
+              ConverterInfoRow(
+                key: const ValueKey('converter-days-age'),
+                label: strings(context, 'ageLabel'),
+                value: ageLine,
+              ),
+            ],
             ConverterNote(text: strings(context, 'daysBetweenNote')),
             const SizedBox(height: NexSpacing.sm),
             _closeButton(context),
@@ -243,6 +292,7 @@ class _AddDaysSheetState extends State<_AddDaysSheet> {
             _sheetTitle(context, strings(context, 'addDaysTitle')),
             ConverterDateField(
               fieldKey: const ValueKey('converter-add-start'),
+              label: strings(context, 'addDaysStart'),
               controller: _start,
               onChanged: (_) => _changed(),
               onPick: () => _pick(
@@ -251,9 +301,12 @@ class _AddDaysSheetState extends State<_AddDaysSheet> {
                 controller: _start,
                 onChanged: _changed,
               ),
-              errorText: start == null && _start.text.trim().isNotEmpty
-                  ? strings(context, 'dateInvalid')
-                  : null,
+              errorText: converterDateErrorText(
+                context,
+                _start.text,
+                start,
+                widget.calendar,
+              ),
             ),
             const SizedBox(height: NexSpacing.sm),
             TextField(
@@ -262,6 +315,8 @@ class _AddDaysSheetState extends State<_AddDaysSheet> {
               onChanged: (_) => _changed(),
               keyboardType: const TextInputType.numberWithOptions(signed: true),
               textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
               decoration: InputDecoration(
                 labelText: strings(context, 'addDaysCount'),
                 errorText: whole == null
@@ -292,6 +347,11 @@ class _AddDaysSheetState extends State<_AddDaysSheet> {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: NexSpacing.md),
+              NexShelfHeading(
+                icon: Icons.date_range_outlined,
+                title: strings(context, 'allCalendars'),
+              ),
+              const SizedBox(height: NexSpacing.xs),
               for (final calendar in ConverterCalendar.values)
                 if (result.inCalendar(calendar) case final other?)
                   ConverterInfoRow(
