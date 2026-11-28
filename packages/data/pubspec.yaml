@@ -20,7 +20,7 @@ hooks:
         default: sqlite3
 
 dependencies:
-  archive: ^4.6.0
+  archive: ^4.7.1
   crypto: ^3.0.6
   http: ^1.2.2
   # The arrow is inverted: data now depends on core, not the reverse. Core owns
