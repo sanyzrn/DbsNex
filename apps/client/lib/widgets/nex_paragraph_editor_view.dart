@@ -334,147 +334,6 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     );
   }
 
-  List<ContextMenuButtonItem> _buildSelectionMenuItems(BuildContext context) {
-    final selection = _composer.selection;
-    final hasExpandedSelection = selection != null && !selection.isCollapsed;
-    final canEdit = !widget.readOnly && widget.enabled;
-    final items = <ContextMenuButtonItem>[
-      if (hasExpandedSelection && canEdit)
-        ContextMenuButtonItem(
-          type: ContextMenuButtonType.cut,
-          onPressed: () {
-            _hideToolbars();
-            unawaited(_copySelection(cut: true));
-          },
-        ),
-      if (hasExpandedSelection)
-        ContextMenuButtonItem(
-          type: ContextMenuButtonType.copy,
-          onPressed: () {
-            _hideToolbars();
-            unawaited(_copySelection(cut: false));
-          },
-        ),
-      if (canEdit)
-        ContextMenuButtonItem(
-          type: ContextMenuButtonType.paste,
-          onPressed: () {
-            _hideToolbars();
-            unawaited(_pasteClipboard());
-          },
-        ),
-      if (_knownText.isNotEmpty)
-        ContextMenuButtonItem(
-          type: ContextMenuButtonType.selectAll,
-          onPressed: () {
-            _selectAll();
-          },
-        ),
-    ];
-
-    if (widget.formatting && canEdit && hasExpandedSelection) {
-      final l10n = Localizations.of<AppLocalizations>(
-        context,
-        AppLocalizations,
-      );
-      if (l10n != null) {
-        items.addAll(
-          nexFormatMenuItems(
-            l10n,
-            onCommand: (command) {
-              _hideToolbars();
-              unawaited(_format(command));
-            },
-          ),
-        );
-      }
-    }
-    return items;
-  }
-
-  Widget _buildMobileToolbar(
-    BuildContext context,
-    Key mobileToolbarKey,
-    Object focalPoint,
-  ) {
-    // Super Editor positions the toolbar alongside its selection handles.
-    // Give its follower a compact child that fits above or below the selection.
-    return ValueListenableBuilder(
-      valueListenable: _composer.selectionNotifier,
-      builder: (context, _, _) {
-        final items = _buildSelectionMenuItems(context);
-        if (items.isEmpty) return const SizedBox.shrink();
-        final standard = items.where(
-          (item) => item.type != ContextMenuButtonType.custom,
-        );
-        final formatting = items.where(
-          (item) => item.type == ContextMenuButtonType.custom,
-        );
-        final theme = Theme.of(context);
-        return Material(
-          key: mobileToolbarKey,
-          color: theme.colorScheme.surfaceContainerHigh,
-          elevation: 5,
-          borderRadius: BorderRadius.circular(NexRadius.md),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: math.max(0, MediaQuery.sizeOf(context).width - 24),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    primary: false,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final item in standard)
-                          TextButton(
-                            onPressed: item.onPressed,
-                            child: Text(
-                              AdaptiveTextSelectionToolbar.getButtonLabel(
-                                context,
-                                item,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (formatting.isNotEmpty)
-                  PopupMenuButton<ContextMenuButtonItem>(
-                    tooltip: AppLocalizations.of(context).formatMenu,
-                    requestFocus: false,
-                    onSelected: (item) => item.onPressed?.call(),
-                    itemBuilder: (context) => [
-                      for (final item in formatting)
-                        PopupMenuItem(value: item, child: Text(item.label!)),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _showDesktopContextMenu(Offset globalPosition) {
-    final items = _buildSelectionMenuItems(context);
-    if (items.isEmpty) return;
-    _contextMenuController.show(
-      context: context,
-      contextMenuBuilder: (menuContext) =>
-          AdaptiveTextSelectionToolbar.buttonItems(
-            anchors: TextSelectionToolbarAnchors(primaryAnchor: globalPosition),
-            buttonItems: items,
-          ),
-    );
-  }
-
   Widget _buildEditor(BuildContext context) {
     final theme = Theme.of(context);
     final body =
@@ -539,7 +398,7 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
                   caretStyle: CaretStyle(
                     width: 2,
                     color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(1),
+                    borderRadius: BorderRadius.circular(NexRadius.xs),
                   ),
                   displayCaretWithExpandedSelection: false,
                 ),
@@ -616,6 +475,7 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       ),
     );
     return Semantics(
+      label: widget.decoration.labelText ?? widget.decoration.hintText,
       textField: true,
       readOnly: widget.readOnly,
       enabled: widget.enabled,
