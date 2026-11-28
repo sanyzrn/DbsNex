@@ -147,6 +147,14 @@ ConverterOutcome? converterUnitsOutcome(
     toId: toId,
     value: 1,
   );
+  // The pair read the other way — the number the person going the other way
+  // next will want, beside the one they came for.
+  final back = converterConvertUnit(
+    category: category,
+    fromId: toId,
+    toId: fromId,
+    value: 1,
+  );
   final fromLabel = converterUnitLabel(context, from);
   final toLabel = converterUnitLabel(context, to);
   final fromAfter = converterUnitAfterNumber(context, from);
@@ -170,7 +178,14 @@ ConverterOutcome? converterUnitsOutcome(
       'factor': converterNumberText(context, one ?? 0),
       'to': toAfter,
     }),
-    chips: const [],
+    chips: [
+      if (back != null)
+        converterText(context, 'unitBaseLine', {
+          'from': toAfter,
+          'factor': converterNumberText(context, back),
+          'to': fromAfter,
+        }),
+    ],
     copyText: '$inputText = $answer',
     label: '$inputText = $answer',
     payload: {

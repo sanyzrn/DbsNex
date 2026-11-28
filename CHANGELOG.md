@@ -4,6 +4,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Converter: exact age between two dates.** The days-between sheet now also reads the span as years, months and days, counted in the calendar the dates are in — a Persian birthdate reads a Persian age, the way forms and school enrolment ask for it. One day no longer says "1 days", and the two ends of the sum are labelled From and To.
+
+- **Converter: the comma reads as a decimal separator.** Typing 2,5 now means two and a half — the key a Persian or Arabic keyboard puts where an English one has the point — wherever it is not plainly the grouping form 1,234, which still reads as one number. Reading "2,5" as 25 was a silent tenfold error.
+
+- **Converter: honest messages and a colour of its own.** A well-formed date outside the years this module covers (1900 to 2100) now says so, instead of being told it was mistyped; a units answer shows what one of the other unit is worth; the hero wears the module's own teal like every other module; Done puts the keyboard away; a screen reader hears what the hero is; and a kept conversion can be put back from its row's menu ("Show again").
+
 ## v2.9.5
 
 - **Independent paragraph direction.** Persian and English paragraphs now keep their own alignment while writing or editing notes, checklists, AI chat and multiline module fields. Moving the caret or selecting across paragraphs no longer flips the entire field.

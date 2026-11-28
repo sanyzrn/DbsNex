@@ -22,12 +22,40 @@ void main() {
       expect(converterParseNumber('5.'), 5);
     });
 
+    test('a comma is the decimal separator a Persian keyboard gives', () {
+      expect(converterParseNumber('2,5'), 2.5);
+      expect(converterParseNumber('0,5'), 0.5);
+      expect(converterParseNumber('-2,5'), -2.5);
+      expect(converterParseNumber('12,34'), 12.34);
+      // In Persian and Arabic digits, and the Arabic comma.
+      expect(converterParseNumber('۲,۵'), 2.5);
+      expect(converterParseNumber('2،5'), 2.5);
+      expect(converterParseNumber('٢,٥'), 2.5);
+      expect(converterParseNumber(' 2,5 '), 2.5);
+      expect(converterParseNumber('0,125'), 0.125);
+      expect(converterParseNumber(',5'), 0.5);
+      expect(converterParseNumber('1٬234,5'), 1234.5);
+    });
+
+    test('unless it is plainly the grouping separator', () {
+      expect(converterParseNumber('1,234'), 1234);
+      expect(converterParseNumber('1,234,567'), 1234567);
+      // A point present says which of the two the comma is.
+      expect(converterParseNumber('1,234.5'), 1234.5);
+      expect(converterParseNumber('1\u066C234'), 1234);
+      expect(converterParseNumber('1٬234.5'), 1234.5);
+    });
+
     test('anything that is not a number answers null', () {
       expect(converterParseNumber(''), isNull);
       expect(converterParseNumber('   '), isNull);
       expect(converterParseNumber('.'), isNull);
       expect(converterParseNumber('-'), isNull);
       expect(converterParseNumber('1.2.3'), isNull);
+      expect(converterParseNumber('1,2,3'), isNull);
+      expect(converterParseNumber('12,34.5'), isNull);
+      expect(converterParseNumber('1.2,3'), isNull);
+      expect(converterParseNumber('1٬2'), isNull);
       expect(converterParseNumber('12abc'), isNull);
       expect(converterParseNumber('1e9'), isNull);
       expect(converterParseNumber('١٢٣x'), isNull);

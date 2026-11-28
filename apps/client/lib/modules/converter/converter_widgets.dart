@@ -19,6 +19,7 @@ class ConverterDateField extends StatelessWidget {
     required this.onPick,
     this.errorText,
     this.fieldKey,
+    this.label,
   });
 
   final TextEditingController controller;
@@ -26,6 +27,10 @@ class ConverterDateField extends StatelessWidget {
   final Future<void> Function() onPick;
   final String? errorText;
   final Key? fieldKey;
+
+  /// The field's own name — «از تاریخ» for the first of two — in place of
+  /// the generic one when the sheet it is in needs to say which is which.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -41,8 +46,12 @@ class ConverterDateField extends StatelessWidget {
             // A date is a number: it reads left to right even in a Persian
             // screen, and the digits themselves are whatever was typed.
             textDirection: TextDirection.ltr,
+            textInputAction: TextInputAction.done,
+            // Done puts the keyboard away: the answer it was hiding is
+            // already on the screen.
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
             decoration: InputDecoration(
-              labelText: converterText(context, 'dateFieldLabel'),
+              labelText: label ?? converterText(context, 'dateFieldLabel'),
               hintText: converterText(context, 'dateFieldHint'),
               errorText: errorText,
             ),

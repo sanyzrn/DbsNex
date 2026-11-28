@@ -109,6 +109,10 @@ class ConverterUnitsView extends StatelessWidget {
             // A quantity is a number: left to right in both languages, while
             // the digits around it follow the reader.
             textDirection: TextDirection.ltr,
+            textInputAction: TextInputAction.done,
+            // Done puts the keyboard away: the answer it was covering has
+            // been on the screen since the first keystroke.
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
             decoration: InputDecoration(
               labelText: strings(context, 'valueLabel'),
               errorText: errorText,

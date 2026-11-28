@@ -4,7 +4,7 @@ Dates between the three calendars Iranians live by, units, and the sizes on a
 clothing label — all of it on the phone, none of it over the network.
 
 Module id `converter`, hue `NexHue.teal`, icon `Icons.swap_horiz_rounded`.
-It ships as **Soon**: it is registered in `nexModules`, and it is not in
+Available since 2.7.0: registered in `nexModules` and in
 `nexAvailableModuleIds`.
 
 ## What it does
@@ -12,8 +12,10 @@ It ships as **Soon**: it is registered in `nexModules`, and it is not in
 **Dates.** Type a date in any of the three calendars and read it in the other
 two at once, with the weekday. The calendar chips switch which one the field is
 written in without losing the day. Two sums live behind their own buttons:
-the days between two dates, and a date plus or minus a number of days. The
-date picker opens in the calendar you are on.
+the days between two dates — now with the span as years, months and days,
+the age a form asks for, counted in the calendar the dates are in — and a
+date plus or minus a number of days. The date picker opens in the calendar you
+are on.
 
 - Solar Hijri and Gregorian come from the app (`nexPersianDate`,
   `nexGregorianDate`), so the converter can never disagree with the rest of Nex
@@ -42,7 +44,11 @@ number for clothes (+1 on shoes, as shops quote it), the metric ISO number for
 rings.
 
 Numbers are typed in Latin, Persian or Arabic digits, with `.` or `٫` or `,` as
-the separator, and are answered in the digits of the language the app is in.
+the separator — a comma is the decimal separator when it is not plainly the
+grouping form `1,234`, because that is the key a Persian or Arabic keyboard
+puts where an English one has the point — and are answered in the digits of
+the language the app is in. A well-formed day the module does not cover
+(1900–2100) is told so in its own words, rather than that it was mistyped.
 
 ## Records
 
@@ -108,8 +114,9 @@ the record times.
 
 **One screen, three tabs, one hero.** The answer is always the hero at the top;
 the fields below it only choose what to answer. A conversion is kept as a
-recent once typing pauses for 900 ms, not per keystroke — and never on a tab
-switch, because a tab is not a conversion.
+recent once typing pauses for 1500 ms, not per keystroke — and never on a tab
+switch, because a tab is not a conversion. The hero carries the module's own
+teal (`_moduleHues['converter']`), the same hue every other module has.
 
 ## Research
 
@@ -153,17 +160,23 @@ Sizes:
 2. Type a date — `1405/08/22`, `2026-11-13`, `13.11.2026`: any separator, in
    Persian, Arabic or Latin digits. The other two calendars appear above with
    the weekday. The chips switch the field to another calendar.
-3. **Days between** opens two dates and gives the count; **A date, plus or
-   minus days** shifts a date and shows the result in all three calendars. A
-   minus sign goes before the number of days.
-4. **Units**: pick a category, a unit on each side, type a number. **Swap**
-   turns the pair around. Units marked *approximate* show the value they assume.
+3. **Days between** opens two dates and gives the count — and the same span
+   as years, months and days, the age a form asks for, counted in the calendar
+   the dates are in; **A date, plus or minus days** shifts a date and shows
+   the result in all three calendars. A minus sign goes before the number of
+   days.
+4. **Units**: pick a category, a unit on each side, type a number — the
+   decimal separator can be `.` or `٫` or `,` (`2,5` is two and a half;
+   `1,234` is a thousand). **Swap** turns the pair around, and the chip under
+   the answer says what one of the other unit is worth. Units marked
+   *approximate* show the value they assume.
 5. **Sizes**: pick a chart, the system you know, and the size. Every other
    system and the body measurement follow.
 6. Everything you convert is kept under **Recent**; the star at the top keeps
    the current conversion under **Starred**. Tapping a kept conversion puts it
-   back; the row menu stars it or removes it, and **Undo** brings it back. The
-   copy button copies the whole conversion, answer included.
+   back — **Show again** in the row's menu does the same — and the menu stars
+   it or removes it, with **Undo** to bring it back. The copy button copies
+   the whole conversion, answer included.
 
 ### فارسی
 
@@ -172,22 +185,43 @@ Sizes:
 ۲. تاریخ را بنویسید — `۱۴۰۵/۰۸/۲۲` یا `2026-11-13` — با هر جداکننده‌ای و با
    رقم فارسی، عربی یا لاتین. دو تقویم دیگر با روز هفته بالای صفحه می‌آیند و
    نشانه‌ها تقویم نوشتن را عوض می‌کنند.
-۳. **روزهای میان دو تاریخ** فاصله را می‌دهد؛ **یک تاریخ، به‌اضافه یا منهای
-   روز** تاریخ را جابه‌جا می‌کند و نتیجه را در هر سه تقویم نشان می‌دهد. علامت
-   منفی پیش از شمار روزها می‌آید.
-۴. **واحدها**: دسته، واحد هر دو سو و یک عدد. **جابه‌جایی** دو سو را عوض
-   می‌کند. واحدهای *تقریبی* مقداری را که فرض شده نشان می‌دهند.
+۳. **روزهای میان دو تاریخ** فاصله را می‌دهد و همان فاصله را به سال، ماه و روز —
+   سن به شکل فرم‌ها — در تقویمی که دو تاریخ در آن‌اند می‌گوید؛ **یک تاریخ،
+   به‌اضافه یا منهای روز** تاریخ را جابه‌جا می‌کند و نتیجه را در هر سه تقویم
+   نشان می‌دهد. علامت منفی پیش از شمار روزها می‌آید.
+۴. **واحدها**: دسته، واحد هر دو سو و یک عدد — جداکنندهٔ اعشار می‌تواند `.` یا
+   `٫` یا `,` باشد (`۲,۵` یعنی دو و نیم؛ `1,234` یعنی هزار و دویست و سی‌وچهار).
+   **جابه‌جایی** دو سو را عوض می‌کند و زیر پاسخ نوشته می‌شود که یک واحدِ سوی
+   دیگر چند می‌ارزد. واحدهای *تقریبی* مقداری را که فرض شده نشان می‌دهند.
 ۵. **اندازه‌ها**: جدول، دستگاهی که می‌شناسید و اندازه را انتخاب کنید؛ بقیهٔ
    دستگاه‌ها و اندازهٔ بدن می‌آید.
 ۶. هر چه تبدیل کنید در **اخیر** می‌ماند و ستارهٔ بالای صفحه تبدیل جاری را در
-   **ستاره‌دار** نگه می‌دارد. با زدن روی هر ردیف، تبدیل به خانه‌ها برمی‌گردد؛
-   منوی ردیف آن را ستاره می‌کند یا برمی‌دارد، و **واگرد** برمی‌گرداندش. دکمهٔ
-   رونوشت کل تبدیل را با پاسخ رونوشت می‌کند.
+   **ستاره‌دار** نگه می‌دارد. با زدن روی هر ردیف، تبدیل به خانه‌ها برمی‌گردد —
+   **نمایش دوباره** در منوی ردیف همین کار را می‌کند — و منو آن را ستاره می‌کند
+   یا برمی‌دارد، با **واگرد** برای برگرداندن. دکمهٔ رونوشت کل تبدیل را با پاسخ
+   رونوشت می‌کند.
 
 ## Changelog
 
 ### English
 
+- **2.9.5 audit: the age a form asks for.** The days between two dates are
+  also read as years, months and days, counted in the calendar the dates are
+  in — a Persian birthdate reads a Persian age. The two ends of the sum are
+  labelled, and one day says "One day", not "1 days".
+- **2.9.5 audit: the comma is a decimal separator.** «۲,۵» reads two and a
+  half — the key a Persian or Arabic keyboard puts where the point is —
+  where it is not plainly the grouping form `1,234`, which still reads as one
+  number.
+- **2.9.5 audit: the years this module does not cover, said so.** A
+  well-formed day outside 1900–2100 now says that, instead of being told it
+  was mistyped; the empty field is no longer told anything.
+- **2.9.5 audit: the hero wears its teal.** The hero, badge and marks use the
+  teal the module declares, like every other module, instead of the theme's
+  primary; the pair read the other way sits under a units answer; Done puts
+  the keyboard away on every field; a screen reader hears what the hero is;
+  the tab change eases its height; **Show again** in a row's menu puts the
+  conversion back.
 - **New module.** Dates across the solar, Gregorian and lunar calendars, with
   days between and date arithmetic; units in six categories, Iranian units
   included; eight size charts for clothes, shoes and rings.
@@ -198,6 +232,21 @@ Sizes:
 
 ### فارسی
 
+- **بازبینی ۲.۹.۵: سن به شکل فرم‌ها.** فاصلهٔ دو تاریخ به سال، ماه و روز هم
+  گفته می‌شود، در همان تقویمی که دو تاریخ در آن‌اند — تاریخ تولد فارسی، سن
+  فارسی می‌دهد. دو سرِ فاصله نام دارند و «یک روز» دیگر به شکل «۱ روزها» نوشته
+  نمی‌شود.
+- **بازبینی ۲.۹.۵: ویرگول، جداکنندهٔ اعشار.** «۲,۵» دو و نیم خوانده می‌شود —
+  همان کلیدی که کیبورد فارسی و عربی جای نقطه می‌گذارد — هر جا که به شکل
+  گروه‌بندیِ آشکارِ `1,234` نباشد، که همچنان یک عدد خوانده می‌شود.
+- **بازبینی ۲.۹.۵: سال‌های بیرون از پوشش، با نام خودش.** تاریخ درستِ بیرون از
+  ۱۹۰۰ تا ۲۱۰۰ حالا همین را می‌گوید، نه اینکه گفته شود اشتباه تایپ شده؛
+  فیلد خالی هم دیگر تذکری نمی‌گیرد.
+- **بازبینی ۲.۹.۵: سبزآبیِ خود ماژول.** هرو، نشان و نشانه‌ها از سبزآبیِ خودِ
+  ماژول پیروی می‌کنند، مثل بقیهٔ ماژول‌ها، نه رنگ اصلی پوسته؛ زیر پاسخ واحدها
+  نوشته می‌شود که یک واحدِ سوی دیگر چند می‌ارزد؛ کلید Done کیبورد را می‌بندد؛
+  صفحه‌خوان می‌شنود که هرو چیست؛ جابه‌جایی زبانه‌ها با نرمی انجام می‌شود؛ و
+  **نمایش دوباره** در منوی ردیف، تبدیل را به خانه‌ها برمی‌گرداند.
 - **ماژول تازه.** تاریخ در تقویم‌های شمسی، میلادی و قمری، با فاصلهٔ دو تاریخ و
   جمع و تفریق روز؛ واحدها در شش دسته، با واحدهای ایرانی؛ هشت جدول اندازه برای
   پوشاک، کفش و انگشتر.
@@ -208,18 +257,14 @@ Sizes:
 
 ## Platform requests
 
-1. **A hue for the hero.** `NexModuleHero` reads `_moduleHues` in
-   `lib/modules/module_kit/*`; it has no `'converter'` key, so the hero falls
-   back to the theme's primary colour instead of `NexHue.teal`. Add
-   `'converter': 176` beside the other entries.
-2. **Two counts in `test/module_preview_test.dart`.** The suite counts the
-   stored add-ons as twelve and asserts `hasLength(12)` in "all modules default
-   off, including the twelve add-ons" and "three add-ons are back, the other
-   nine are Soon; their code stays". Registering `ConverterModule()` makes it
-   thirteen, so those two tests now fail on the count and nothing else (3,622
-   tests, 2 failures, both this assertion). The module author may not touch a
-   file outside `lib/modules/converter/` and `test/modules/converter/`; the fix
-   is `hasLength(13)`, plus the wording of the two titles.
+1. **Applied at the 2.9.5 audit.** `'converter': 176` now sits in
+   `_moduleHues` in `lib/modules/module_hero.dart`, so the hero wears the
+   teal the module declares (`NexHue.teal`) instead of the theme's primary,
+   and `converter` joined the V-06 contrast guard in
+   `test/visual_audit_guards_test.dart` with the other eighteen.
+2. **Settled before this audit.** `test/module_preview_test.dart` now counts
+   the stored add-ons as eighteen, Converter among them; the two failures
+   this README used to name are gone.
 3. **Nothing else.** The module needs no new service, no table, no permission
    and no network. It reads and writes only its own records through
    `NexModuleStore`.
@@ -243,9 +288,15 @@ size and on a 360 dp-wide phone. The module gate
 (`test/module_kit_test.dart`) passes, with the converter tests: 116 tests, all
 passing.
 
-Full suite: 3,622 tests in 10m43s, **2 failures**, both
-`test/module_preview_test.dart` counting the stored add-ons as twelve when the
-registry now holds thirteen (see *Platform requests*). No other test fails.
+Full suite: 3,622 tests in 10m43s, 2 failures, both the stale
+`test/module_preview_test.dart` counts named under *Platform requests*, which
+that suite has since corrected to eighteen. No other test fails.
+
+The 2.9.5 audit's changes (the age line, the comma rule, the out-of-range
+message, the hue, and the rest of its changelog) were authored outside a
+Flutter environment: their arithmetic was verified by an exact replication of
+the algorithms, and the patch verified with `git apply --check`, but the
+commands above were **not re-run for them** — run them before merging.
 
 The tests that touch records and the screen need a real `libsqlite3`; on a
 machine whose only copy is `libsqlite3.so.0`, point `LD_LIBRARY_PATH` at a
