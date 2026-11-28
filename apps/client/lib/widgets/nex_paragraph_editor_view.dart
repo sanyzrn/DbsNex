@@ -380,6 +380,8 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
           controller: _androidControls,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
+            // The secondary-click listener is not an accessible tap target.
+            excludeFromSemantics: true,
             onSecondaryTapUp: (details) =>
                 _showDesktopContextMenu(details.globalPosition),
             child: SuperEditor(
