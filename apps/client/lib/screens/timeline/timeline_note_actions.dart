@@ -542,14 +542,8 @@ extension _TimelineNoteActions on TimelineScreenState {
   Future<void> _openNoteById(String noteId) async {
     final known = _model.byId(noteId);
     if (known != null) return _openNote(known);
-    await nexShowSheet<DetailResult>(
-      context: context,
-      builder: (_) => NoteDetailSheet(
-        services: widget.services,
-        preferences: widget.preferences,
-        noteId: noteId,
-      ),
-    );
+    await _showTimelineNote(noteId);
+    if (!mounted) return;
     // Opened and closed after a "remove when done" reminder rang (2.8.4).
     if (await widget.services.clearAnswered(noteId)) return;
     await widget.services.refreshTimeline();
@@ -604,16 +598,11 @@ extension _TimelineNoteActions on TimelineScreenState {
     bool edit = false,
     NexHoldAction? run,
   }) async {
-    final result = await nexShowSheet<DetailResult>(
-      context: context,
-      builder: (_) => NoteDetailSheet(
-        editOnOpen: edit,
-        runOnOpen: run,
-        services: widget.services,
-        preferences: widget.preferences,
-        noteId: note.id,
-        initialNote: note,
-      ),
+    final result = await _showTimelineNote(
+      note.id,
+      note: note,
+      edit: edit,
+      run: run,
     );
     if (!mounted) return;
     if (result == DetailResult.deleted) {
@@ -633,5 +622,41 @@ extension _TimelineNoteActions on TimelineScreenState {
     await widget.services.refreshTimeline();
     // TimelineModel refreshes tag usage from the timeline stream itself.
     if (mounted && _searching) await _search.run();
+  }
+
+  Future<DetailResult?> _showTimelineNote(
+    String id, {
+    Note? note,
+    bool edit = false,
+    NexHoldAction? run,
+  }) async {
+    Future<Object?>? closed;
+    final result = await nexShowSheet<DetailResult>(
+      context: context,
+      builder: (sheetContext) {
+        closed ??= ModalRoute.of(sheetContext)?.completed;
+        return NoteDetailSheet(
+          editOnOpen: edit,
+          runOnOpen: run,
+          services: widget.services,
+          preferences: widget.preferences,
+          noteId: id,
+          initialNote: note,
+        );
+      },
+    );
+    // Let the sheet clear the card before the accent starts to fade in.
+    unawaited(
+      _markAfterSheetCloses(result == DetailResult.deleted ? null : id, closed),
+    );
+    return result;
+  }
+
+  Future<void> _markAfterSheetCloses(
+    String? id,
+    Future<Object?>? closed,
+  ) async {
+    await closed;
+    if (mounted) _lastViewed.mark(id);
   }
 }
