@@ -117,10 +117,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.text('Write the date as year/month/day.'),
-      findsNothing,
-    );
+    expect(find.text('Write the date as year/month/day.'), findsNothing);
     expect(find.byKey(const ValueKey('converter-hero')), findsNothing);
   });
 

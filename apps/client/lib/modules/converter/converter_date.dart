@@ -165,12 +165,17 @@ class ConverterDate {
     // Gregorian and tabular lunar month lengths repeat on fixed cycles.
     // For Jalali dates beyond the algorithm, check possible month lengths.
     final length = switch (calendar) {
-      ConverterCalendar.gregorian =>
-        DateTime((year - 1) % 400 + 2001, month + 1, 0).day,
+      ConverterCalendar.gregorian => DateTime(
+        (year - 1) % 400 + 2001,
+        month + 1,
+        0,
+      ).day,
       ConverterCalendar.solar when year > 3177 => month <= 6 ? 31 : 30,
       ConverterCalendar.solar => monthLength,
-      ConverterCalendar.lunar =>
-        converterLunarMonthDays((year - 1) % 30 + 1, month),
+      ConverterCalendar.lunar => converterLunarMonthDays(
+        (year - 1) % 30 + 1,
+        month,
+      ),
     };
     return day <= length;
   }
@@ -254,7 +259,9 @@ class ConverterDate {
       .replaceAll(',', ' ');
   // Names first, before the separators split «ربیع الاول» or "Rabi I" in
   // two: each becomes one token, `@3`, that the split leaves whole.
-  for (final (index, pattern) in ConverterDate._monthPatterns(calendar).indexed) {
+  for (final (index, pattern) in ConverterDate._monthPatterns(
+    calendar,
+  ).indexed) {
     latin = latin.replaceAll(pattern, ' @${index + 1} ');
   }
   final parts = latin

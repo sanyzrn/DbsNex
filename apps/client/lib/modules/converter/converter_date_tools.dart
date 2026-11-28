@@ -38,13 +38,13 @@ String? converterDateErrorText(
   ConverterCalendar calendar,
 ) {
   if (parsed != null || text.trim().isEmpty) return null;
-  return converterText(
-    context,
-    switch (converterParseDate(text, calendar).problem) {
-      ConverterDateProblem.outOfRange => 'dateOutOfRange',
-      _ => 'dateInvalid',
-    },
-  );
+  return converterText(context, switch (converterParseDate(
+    text,
+    calendar,
+  ).problem) {
+    ConverterDateProblem.outOfRange => 'dateOutOfRange',
+    _ => 'dateInvalid',
+  });
 }
 
 /// The padding both sheets share: their margin, and room for the keyboard

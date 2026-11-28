@@ -331,8 +331,10 @@ void main() {
         ConverterDateProblem.outOfRange,
       );
       expect(
-        converterParseDate('999999999/01/01', ConverterCalendar.gregorian)
-            .problem,
+        converterParseDate(
+          '999999999/01/01',
+          ConverterCalendar.gregorian,
+        ).problem,
         ConverterDateProblem.outOfRange,
       );
       expect(
@@ -383,22 +385,25 @@ void main() {
     test('a Persian birthdate, counted in the Persian calendar', () {
       final birth = solarOf(1365, 11, 27);
       final today = solarOf(1405, 8, 22);
-      expect(
-        converterAgeBetween(birth, today),
-        (years: 39, months: 8, days: 25),
-      );
+      expect(converterAgeBetween(birth, today), (
+        years: 39,
+        months: 8,
+        days: 25,
+      ));
       expect(birth.daysUntil(today), 14515);
     });
 
     test('months of thirty days keep their day', () {
-      expect(
-        converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 11, 25)),
-        (years: 0, months: 3, days: 3),
-      );
-      expect(
-        converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 8, 22)),
-        (years: 0, months: 0, days: 0),
-      );
+      expect(converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 11, 25)), (
+        years: 0,
+        months: 3,
+        days: 3,
+      ));
+      expect(converterAgeBetween(solarOf(1405, 8, 22), solarOf(1405, 8, 22)), (
+        years: 0,
+        months: 0,
+        days: 0,
+      ));
     });
 
     test('mixed calendars count in the first calendar', () {
@@ -445,14 +450,16 @@ void main() {
     test('lunar ages count lunar months', () {
       ConverterDate lunar(int y, int m, int d) =>
           ConverterDate(ConverterCalendar.lunar, y, m, d);
-      expect(
-        converterAgeBetween(lunar(1447, 9, 1), lunar(1448, 6, 2)),
-        (years: 0, months: 9, days: 1),
-      );
-      expect(
-        converterAgeBetween(lunar(1446, 1, 1), lunar(1448, 12, 29)),
-        (years: 2, months: 11, days: 28),
-      );
+      expect(converterAgeBetween(lunar(1447, 9, 1), lunar(1448, 6, 2)), (
+        years: 0,
+        months: 9,
+        days: 1,
+      ));
+      expect(converterAgeBetween(lunar(1446, 1, 1), lunar(1448, 12, 29)), (
+        years: 2,
+        months: 11,
+        days: 28,
+      ));
     });
   });
 }

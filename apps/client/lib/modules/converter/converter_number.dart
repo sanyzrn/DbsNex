@@ -49,9 +49,8 @@ double? converterParseNumber(String raw) {
       .replaceAll(RegExp(r'[_\s\u00A0]'), '');
   if (text.contains('\u066C')) {
     // The Arabic thousands mark is unambiguous; validate its grouping.
-    if (!RegExp(
-      r'^[+-]?[1-9]\d{0,2}(?:\u066C\d{3})+(?:[.,]\d*)?$',
-    ).hasMatch(text)) {
+    if (!RegExp(r'^[+-]?[1-9]\d{0,2}(?:\u066C\d{3})+(?:[.,]\d*)?$')
+        .hasMatch(text)) {
       return null;
     }
     text = text.replaceAll('\u066C', '').replaceAll(',', '.');
