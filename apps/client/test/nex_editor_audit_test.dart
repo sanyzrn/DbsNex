@@ -366,6 +366,99 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.text, '**_hello_** world');
     });
+    Future<void> controlKey(
+      LogicalKeyboardKey key,
+      PhysicalKeyboardKey physical,
+    ) async {
+      // The web event format accepts Unicode logical keys independently
+      // of the physical scan code. The Android test key map is US-only.
+      const control = LogicalKeyboardKey.controlLeft;
+      await simulateKeyDownEvent(control, platform: 'web');
+      try {
+        await simulateKeyDownEvent(key, platform: 'web', physicalKey: physical);
+        await simulateKeyUpEvent(key, platform: 'web', physicalKey: physical);
+      } finally {
+        await simulateKeyUpEvent(control, platform: 'web');
+      }
+    }
+
+    testWidgets(
+      'Persian shortcuts use physical keys, Latin shortcuts use letters',
+      (tester) async {
+        final controller = await pumpEditor(
+          tester,
+          text: 'سلام دنیا',
+          selection: const TextSelection(baseOffset: 0, extentOffset: 4),
+        );
+
+        // A remapped Latin B must still format. A Latin letter on the
+        // physical B key must keep its own meaning.
+        await controlKey(LogicalKeyboardKey.keyF, PhysicalKeyboardKey.keyB);
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام دنیا');
+        await controlKey(LogicalKeyboardKey.keyB, PhysicalKeyboardKey.keyF);
+        await tester.pumpAndSettle();
+        expect(controller.text, '**سلام** دنیا');
+
+        await controlKey(
+          const LogicalKeyboardKey(0x0630),
+          PhysicalKeyboardKey.keyB,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام دنیا');
+
+        await controlKey(
+          const LogicalKeyboardKey(0x0647),
+          PhysicalKeyboardKey.keyI,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.text, '_سلام_ دنیا');
+      },
+    );
+
+    testWidgets('Persian hardware shortcuts copy, cut and paste a selection', (
+      tester,
+    ) async {
+      final controller = await pumpEditor(
+        tester,
+        text: 'سلام دنیا',
+        selection: const TextSelection(baseOffset: 0, extentOffset: 4),
+      );
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map<Object?, Object?>)['text'] as String;
+        }
+        if (call.method == 'Clipboard.getData') return {'text': copied};
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await controlKey(
+        const LogicalKeyboardKey(0x0632),
+        PhysicalKeyboardKey.keyC,
+      );
+      await tester.pumpAndSettle();
+      expect(copied, 'سلام');
+      expect(controller.text, 'سلام دنیا');
+
+      await controlKey(
+        const LogicalKeyboardKey(0x0637),
+        PhysicalKeyboardKey.keyX,
+      );
+      await tester.pumpAndSettle();
+      expect(controller.text, ' دنیا');
+
+      await controlKey(
+        const LogicalKeyboardKey(0x0631),
+        PhysicalKeyboardKey.keyV,
+      );
+      await tester.pumpAndSettle();
+      expect(controller.text, 'سلام دنیا');
+    });
   });
 
   group('NoteEditorSheet UI/UX refinements', () {

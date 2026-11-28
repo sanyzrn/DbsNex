@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/widgets/nex_caret_movement.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
 import 'package:super_editor/super_editor.dart';
 import 'package:super_editor/super_editor_test.dart' show SuperEditorInspector;
@@ -63,6 +64,36 @@ void main() {
     await tester.sendKeyEvent(key);
     if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pump();
+  }
+
+  for (final forward in [true, false]) {
+    test(
+      'a wide glyph followed by a narrow one steps once, forward=$forward',
+      () {
+        final direction = forward ? 1 : -1;
+        var probes = 0;
+        final target = nexVisualCaretInLayout(
+          const TextPosition(offset: 0),
+          forward: forward,
+          rectForCaret: (position) => Rect.fromLTWH(
+            direction * [0.0, 71.0, 73.0][position.offset],
+            0,
+            2,
+            20,
+          ),
+          positionAt: (point) {
+            probes++;
+            final distance = direction * point.dx;
+            return TextPosition(
+              offset: distance < 70 ? 0 : (distance < 72 ? 1 : 2),
+            );
+          },
+        );
+
+        expect(target, const TextPosition(offset: 1));
+        expect(probes, lessThan(35));
+      },
+    );
   }
 
   testWidgets('a Persian paragraph moves the way it is drawn', (tester) async {

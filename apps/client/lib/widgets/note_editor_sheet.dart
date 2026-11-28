@@ -225,10 +225,12 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
         outputLanguage: widget.preferences.aiOutputLanguage,
       );
 
+  static final _rewriteLineEnding = RegExp(r'\r\n?');
+
   Future<void> _apply(NexRewriteStyle style) async {
     if (_running != null) return;
     final original = _text.value;
-    final before = original.text.trim();
+    final before = original.text.trim().replaceAll(_rewriteLineEnding, '\n');
     if (before.isEmpty) return;
     setState(() => _running = style);
     final adapter = _adapter();
@@ -262,9 +264,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
       );
       return;
     }
-    // Copied to a final before the closure below reads it: a nullable local
-    // that is assigned more than once is not promoted inside one.
-    final result = edited;
+    final result = edited.replaceAll(_rewriteLineEnding, '\n');
     if (result.trim() == before) {
       // Said out loud rather than left as a button that did nothing. "Fix
       // writing" on text with nothing wrong with it is a success, and silence

@@ -328,6 +328,31 @@ void main() {
     expect(find.text('Edited by AI'), findsNothing);
   });
 
+  testWidgets('an AI rewrite uses LF for mixed line endings and keeps Undo', (
+    tester,
+  ) async {
+    await enableAi();
+    await open(
+      tester,
+      initial: 'Original draft',
+      client: replying('سلام\r\n\r\nSecond line\rLast line'),
+    );
+    await tester.tap(find.text('Fix writing'));
+    await tester.pumpAndSettle();
+
+    const expected = 'سلام\n\nSecond line\nLast line';
+    final controller = controllerOf(tester);
+    expect(controller.text, expected);
+    expect(
+      controller.selection,
+      TextSelection.collapsed(offset: expected.length),
+    );
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'Original draft');
+  });
+
   testWidgets('a rewrite that comes back empty leaves the note alone', (
     tester,
   ) async {

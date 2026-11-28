@@ -168,7 +168,7 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     if (!modifier || keyboard.isAltPressed || keyboard.isShiftPressed) {
       return ExecutionInstruction.continueExecution;
     }
-    final key = keyEvent.logicalKey;
+    final key = _shortcutKey(keyEvent);
     if (key == LogicalKeyboardKey.keyB) {
       unawaited(_format(NexFormatCommand.bold));
       return ExecutionInstruction.haltExecution;
@@ -191,18 +191,42 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
         keyboard.isAltPressed) {
       return ExecutionInstruction.continueExecution;
     }
-    switch (keyEvent.logicalKey) {
+    switch (_shortcutKey(keyEvent)) {
       case LogicalKeyboardKey.keyX:
-        unawaited(_copySelection(cut: true));
+        if (!widget.readOnly && widget.enabled) {
+          unawaited(_copySelection(cut: true));
+        }
       case LogicalKeyboardKey.keyC:
         unawaited(_copySelection(cut: false));
       case LogicalKeyboardKey.keyV:
-        unawaited(_pasteClipboard());
+        if (!widget.readOnly && widget.enabled) {
+          unawaited(_pasteClipboard());
+        }
       default:
         return ExecutionInstruction.continueExecution;
     }
     _hideToolbars();
     return ExecutionInstruction.haltExecution;
+  }
+
+  static final _nonLatinLetter = RegExp(
+    r'^(?!\p{Script=Latin})\p{L}$',
+    unicode: true,
+  );
+
+  /// On layouts such as Persian the letter sent for a shortcut can be
+  /// non-Latin. Keep the logical key on Latin layouts, including Dvorak.
+  static LogicalKeyboardKey _shortcutKey(KeyEvent event) {
+    final key = event.logicalKey;
+    if (!_nonLatinLetter.hasMatch(key.keyLabel)) return key;
+    return switch (event.physicalKey) {
+      PhysicalKeyboardKey.keyB => LogicalKeyboardKey.keyB,
+      PhysicalKeyboardKey.keyI => LogicalKeyboardKey.keyI,
+      PhysicalKeyboardKey.keyX => LogicalKeyboardKey.keyX,
+      PhysicalKeyboardKey.keyC => LogicalKeyboardKey.keyC,
+      PhysicalKeyboardKey.keyV => LogicalKeyboardKey.keyV,
+      _ => key,
+    };
   }
 
   ExecutionInstruction _handleHorizontalArrow({

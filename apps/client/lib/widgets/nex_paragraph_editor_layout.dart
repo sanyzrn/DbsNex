@@ -157,15 +157,32 @@ class _NexParagraphHighlightPainter extends CustomPainter {
   final Locale? locale;
   final TextSelection selection;
   final Color color;
+  late final Paint _paint = Paint()..color = color;
+
+  // The engine also draws a selection if TextComponent.textSelection is set.
+  // This painter owns the highlight so only the levelled geometry is painted.
+  double? _cachedWidth;
+  Path? _cachedPath;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (text.isEmpty || !size.width.isFinite || size.width <= 0) return;
+    if (_cachedWidth != size.width) {
+      _cachedPath = _buildHighlightPath(size.width);
+      _cachedWidth = size.width;
+    }
+    final path = _cachedPath;
+    if (path != null) {
+      canvas.drawPath(path, _paint);
+    }
+  }
+
+  Path? _buildHighlightPath(double width) {
     final clamped = TextSelection(
       baseOffset: selection.baseOffset.clamp(0, text.length),
       extentOffset: selection.extentOffset.clamp(0, text.length),
     );
-    if (clamped.isCollapsed) return;
+    if (clamped.isCollapsed) return null;
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: textDirection,
@@ -174,22 +191,22 @@ class _NexParagraphHighlightPainter extends CustomPainter {
       locale: locale,
     );
     try {
-      painter.layout(minWidth: size.width, maxWidth: size.width);
+      painter.layout(minWidth: width, maxWidth: width);
       final boxes = painter.getBoxesForSelection(
         clamped,
         boxHeightStyle: BoxHeightStyle.tight,
         boxWidthStyle: BoxWidthStyle.tight,
       );
-      if (boxes.isEmpty) return;
+      if (boxes.isEmpty) return null;
       final rects = nexLevelSelectionRects([
         for (final box in boxes) box.toRect(),
       ]);
-      if (rects.isEmpty) return;
+      if (rects.isEmpty) return null;
       final path = Path();
       for (final rect in rects) {
         path.addRect(rect);
       }
-      canvas.drawPath(path, Paint()..color = color);
+      return path;
     } finally {
       painter.dispose();
     }
