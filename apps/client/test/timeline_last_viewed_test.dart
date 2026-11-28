@@ -135,8 +135,9 @@ void main() {
       expect(tester.getRect(highlight(second.id)), rect.deflate(2));
       expect(anyHighlight(), findsOneWidget);
 
-      await tester.tap(find.byKey(ValueKey('note-pick-${second.id}')));
+      await tester.tap(find.byKey(ValueKey('pick-shield-${second.id}')));
       await tester.pumpAndSettle();
+      expect(tester.getRect(highlight(second.id)), rect);
       await open('Never viewed');
       expect(highlight(second.id, skipOffstage: false), findsOneWidget);
       dismiss();

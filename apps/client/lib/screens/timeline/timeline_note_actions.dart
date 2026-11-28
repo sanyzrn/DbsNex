@@ -630,19 +630,22 @@ extension _TimelineNoteActions on TimelineScreenState {
     bool edit = false,
     NexHoldAction? run,
   }) async {
+    final details = NoteDetailSheet(
+      editOnOpen: edit,
+      runOnOpen: run,
+      services: widget.services,
+      preferences: widget.preferences,
+      noteId: id,
+      initialNote: note,
+    );
     Future<Object?>? closed;
     final result = await nexShowSheet<DetailResult>(
       context: context,
       builder: (sheetContext) {
+        // ModalRoute.of observes route status. Reuse the sheet when another
+        // route covers it or goes away so an unchanged note stays untouched.
         closed ??= ModalRoute.of(sheetContext)?.completed;
-        return NoteDetailSheet(
-          editOnOpen: edit,
-          runOnOpen: run,
-          services: widget.services,
-          preferences: widget.preferences,
-          noteId: id,
-          initialNote: note,
-        );
+        return details;
       },
     );
     // Let the sheet clear the card before the accent starts to fade in.
