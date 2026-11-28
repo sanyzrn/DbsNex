@@ -190,6 +190,23 @@ void main() {
     expect(controller.selection.baseOffset, controller.text.length);
   });
 
+  testWidgets('tapping editor surface padding focuses the note', (
+    tester,
+  ) async {
+    await open(tester, initial: 'سلام Nex');
+    final editor = tester.widget<NexParagraphEditor>(
+      find.byType(NexParagraphEditor),
+    );
+    final focus = editor.focusNode!;
+    focus.unfocus();
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
+    final surface = find.byKey(const ValueKey('note-editor-surface'));
+    await tester.tapAt(tester.getTopLeft(surface) + const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+  });
+
   testWidgets('a caller can place the caret where its flow needs it', (
     tester,
   ) async {

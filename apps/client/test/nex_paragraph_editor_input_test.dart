@@ -182,6 +182,21 @@ void main() {
     expect(alignments(tester), [TextAlign.right, TextAlign.left]);
   });
 
+  testWidgets('IME CRLF and CR keep the caret before the existing suffix', (
+    tester,
+  ) async {
+    final controller = await pump(
+      tester,
+      text: 'سلامWorld',
+      selection: const TextSelection.collapsed(offset: 4),
+    );
+    insertThroughIme(tester, imeClientGetter(), '\r\nHello\r');
+    await tester.pumpAndSettle();
+    expect(controller.text, 'سلام\nHello\nWorld');
+    expect(controller.selection, const TextSelection.collapsed(offset: 11));
+    expect(laidOut(tester), hasLength(3));
+  });
+
   testWidgets('backspace at the start of a paragraph joins it to the one '
       'above', (tester) async {
     final controller = await pump(

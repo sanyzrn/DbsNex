@@ -53,7 +53,12 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         const ClearComposingRegionRequest(),
         InsertTextRequest(
           documentPosition: _composer.selection?.extent ?? target,
-          textToInsert: pasted,
+          textToInsert: pasted.contains('\r')
+              ? pasted.replaceAll(
+                  _NexParagraphEditorState._paragraphBreak,
+                  '\n',
+                )
+              : pasted,
           attributions: const {},
         ),
       ]);
@@ -62,13 +67,19 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
     }
   }
 
-  bool _canFinishClipboardEdit(Editor editor, TextEditingValue value) =>
-      mounted &&
-      identical(editor, _editor) &&
-      !widget.readOnly &&
-      widget.enabled &&
-      _focus.hasFocus &&
-      widget.controller.value == value;
+  bool _canFinishClipboardEdit(Editor editor, TextEditingValue value) {
+    if (!mounted ||
+        !identical(editor, _editor) ||
+        widget.readOnly ||
+        !widget.enabled ||
+        !_focus.hasFocus) {
+      return false;
+    }
+    final current = widget.controller.value;
+    return current.text == value.text &&
+        current.selection == value.selection &&
+        (current.composing == value.composing || current.composing.isCollapsed);
+  }
 
   void _selectAll() {
     final first = _document.firstOrNull;
@@ -249,50 +260,55 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
           (item) => item.type == ContextMenuButtonType.custom,
         );
         final theme = Theme.of(context);
-        return Material(
-          key: mobileToolbarKey,
-          color: theme.colorScheme.surfaceContainerHigh,
-          elevation: 5,
-          borderRadius: BorderRadius.circular(NexRadius.md),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: math.max(0, MediaQuery.sizeOf(context).width - 24),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    primary: false,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final item in standard)
-                          TextButton(
-                            onPressed: item.onPressed,
-                            child: Text(
-                              AdaptiveTextSelectionToolbar.getButtonLabel(
-                                context,
-                                item,
+        return TextFieldTapRegion(
+          child: Material(
+            key: mobileToolbarKey,
+            color: theme.colorScheme.surfaceContainerHigh,
+            elevation: 5,
+            borderRadius: BorderRadius.circular(NexRadius.md),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, MediaQuery.sizeOf(context).width - 24),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      primary: false,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final item in standard)
+                            TextButton(
+                              onPressed: item.onPressed,
+                              child: Text(
+                                AdaptiveTextSelectionToolbar.getButtonLabel(
+                                  context,
+                                  item,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                if (formatting.isNotEmpty)
-                  NexPopupMenuButton<ContextMenuButtonItem>(
-                    tooltip: AppLocalizations.of(context).formatMenu,
-                    requestFocus: false,
-                    onSelected: (item) => item.onPressed?.call(),
-                    itemBuilder: (context) => [
-                      for (final item in formatting)
-                        nexMenuItem(value: item, label: item.label!),
-                    ],
-                  ),
-              ],
+                  if (formatting.isNotEmpty)
+                    NexPopupMenuButton<ContextMenuButtonItem>(
+                      tooltip: Localizations.of<AppLocalizations>(
+                        context,
+                        AppLocalizations,
+                      )?.formatMenu,
+                      requestFocus: false,
+                      onSelected: (item) => item.onPressed?.call(),
+                      itemBuilder: (context) => [
+                        for (final item in formatting)
+                          nexMenuItem(value: item, label: item.label!),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         );

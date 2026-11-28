@@ -14,136 +14,9 @@ import '../l10n/app_localizations.dart';
 import 'nex_caret_movement.dart';
 import 'text_format_menu.dart';
 
+part 'nex_paragraph_editor_layout.dart';
 part 'nex_paragraph_editor_selection.dart';
 part 'nex_paragraph_editor_view.dart';
-
-/// Resolves every paragraph's direction once, from the paragraphs' own text,
-/// and hands it to each paragraph component as it is laid out.
-///
-/// The map is rebuilt whenever the text changes; a node the map has not seen
-/// yet (the second half of a split) falls back to the same neighbour walk for
-/// that one node, so a relayout that runs before the map is refreshed is still
-/// right — just not cached.
-///
-/// Super Editor's own paragraph builder decides direction from the paragraph's
-/// **first character**: anything outside a right-to-left block answers left to
-/// right. That is wrong in both directions for real notes — a paragraph that
-/// opens with a product name («Nex را باز کن») would be laid out left to right,
-/// and a paragraph of Persian digits («۱۲۳») would be laid out right to left
-/// although digits carry no direction at all (UAX #9, classes EN and AN, which
-/// P2 skips).
-///
-/// Nex's rule is the one the rest of the app reads by: the paragraph's own first
-/// **strong** character, and when it has none — empty, digits, punctuation — the
-/// nearest paragraph before it that does, then the nearest after, then the
-/// surface's own direction. It is the rule the field's caret used to follow for
-/// only one paragraph at a time; here every paragraph follows it at once, and
-/// none of them depends on the caret.
-class _NexParagraphComponentBuilder extends ParagraphComponentBuilder {
-  _NexParagraphComponentBuilder(this.resolver);
-
-  final _NexDirectionResolver resolver;
-  Color highlightColor = Colors.transparent;
-  TextStyle textStyle = const TextStyle(fontSize: 16);
-
-  @override
-  SingleColumnLayoutComponentViewModel? createViewModel(
-    Document document,
-    DocumentNode node,
-  ) {
-    if (node is! ParagraphNode) return null;
-    final direction = resolver.directionOf(document, node);
-    // Construct the view model directly instead of calling super.createViewModel,
-    // which scans every paragraph with Super Editor's own direction heuristic
-    // only for us to discard and overwrite it.
-    return ParagraphComponentViewModel(
-      nodeId: node.id,
-      text: node.text,
-      textStyleBuilder: (_) => textStyle,
-      textDirection: direction,
-      // Alignment is the paragraph's own side, not the document's: a per-
-      // paragraph direction with one shared alignment would put a Persian
-      // paragraph on the left of an English note, which is the bug this file
-      // exists to remove.
-      textAlignment: direction == TextDirection.rtl
-          ? TextAlign.right
-          : TextAlign.left,
-      selectionColor: Colors.transparent,
-      highlightWhenEmpty: false,
-    );
-  }
-
-  @override
-  Widget? createComponent(
-    SingleColumnDocumentComponentContext componentContext,
-    SingleColumnLayoutComponentViewModel componentViewModel,
-  ) {
-    if (componentViewModel is! ParagraphComponentViewModel) return null;
-    // Nex paragraphs have no block indentation. Use their text component
-    // directly so opening a long note doesn't lay out a row per paragraph.
-    final child = TextComponent(
-      key: componentContext.componentKey,
-      text: componentViewModel.text,
-      textStyleBuilder: componentViewModel.textStyleBuilder,
-      textDirection: componentViewModel.textDirection,
-      textAlign: componentViewModel.textAlignment,
-      textScaler: componentViewModel.textScaler,
-      underlines: componentViewModel.createUnderlines(),
-      selectionColor: Colors.transparent,
-    );
-    final selection = componentViewModel.selection;
-    if (selection == null || selection.isCollapsed || highlightColor.a == 0) {
-      return child;
-    }
-    return _NexParagraphHighlight(
-      text: componentViewModel.text.toPlainText(),
-      style: textStyle,
-      textDirection: componentViewModel.textDirection,
-      textAlign: componentViewModel.textAlignment,
-      selection: selection,
-      color: highlightColor,
-      child: child,
-    );
-  }
-}
-
-/// The per-document direction cache behind [_NexParagraphComponentBuilder].
-///
-/// One instance lives as long as the state, so a relayout caused by a
-/// selection or a drag reads the map instead of walking the document again.
-/// It is rebuilt only when the text changes — once per edit, not once per
-/// paragraph and certainly not once per frame.
-class _NexDirectionResolver {
-  Map<String, TextDirection> directions = const {};
-
-  /// The interface's direction, used only when no paragraph in the document
-  /// carries a strong character of its own.
-  TextDirection fallback = TextDirection.ltr;
-
-  TextDirection directionOf(Document document, DocumentNode node) =>
-      directions[node.id] ?? _walk(document, node);
-
-  TextDirection _walk(Document document, DocumentNode node) {
-    final own = _strongDirection(node);
-    if (own != null) return own;
-    var before = document.getNodeBeforeById(node.id);
-    while (before != null) {
-      final direction = _strongDirection(before);
-      if (direction != null) return direction;
-      before = document.getNodeBeforeById(before.id);
-    }
-    var after = document.getNodeAfterById(node.id);
-    while (after != null) {
-      final direction = _strongDirection(after);
-      if (direction != null) return direction;
-      after = document.getNodeAfterById(after.id);
-    }
-    return fallback;
-  }
-
-  static TextDirection? _strongDirection(DocumentNode node) =>
-      node is TextNode ? nexDirectionOf(node.text.toPlainText()) : null;
-}
 
 /// Edits a plain string as one document with an independent bidi layout for
 /// every paragraph. The document has one IME connection and stores line
@@ -327,6 +200,12 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   @override
   void didUpdateWidget(NexParagraphEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if ((widget.readOnly && !oldWidget.readOnly) ||
+        (!widget.enabled && oldWidget.enabled)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (widget.readOnly || !widget.enabled)) _hideToolbars();
+      });
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
@@ -411,7 +290,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       ..clear()
       ..add(FunctionalEditReaction(modifyContent: _normalizeEdit));
     _knownText = text;
-    _resolver.directions = directions;
+    _resolver
+      ..hasStrongDirection = first != null
+      ..directions = directions;
     _document.addListener(_onDocumentChanged);
     // The composer's own listeners hear about composing regions and
     // interaction mode; the selection is published on its notifier. Listening
@@ -513,6 +394,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     for (final id in leadingNeutralNodes) {
       result[id] = leadingDirection;
     }
+    _resolver.hasStrongDirection = first != null;
     return result;
   }
 
@@ -662,32 +544,81 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
         .whereType<NodeDocumentChange>()
         .map((change) => change.nodeId)
         .toSet();
-    TextSelection? selectionBeforeSplit;
+    if (changedIds.isEmpty) return;
+    _normalizeParagraphs(dispatcher, changedIds);
+    _enforceLength(dispatcher);
+  }
+
+  static final _paragraphBreak = RegExp(r'\r\n?|\n');
+
+  void _normalizeParagraphs(
+    RequestDispatcher dispatcher,
+    Iterable<String> changedIds,
+  ) {
+    final breaks = <String, List<RegExpMatch>>{};
     for (final id in changedIds) {
       final node = _document.getNodeById(id);
       if (node is! ParagraphNode) continue;
-      final text = node.text.toPlainText();
-      if (!text.contains('\n')) continue;
-      selectionBeforeSplit ??= _absoluteSelection();
-      _splitParagraph(dispatcher, id, text);
+      final matches = _paragraphBreak
+          .allMatches(node.text.toPlainText())
+          .toList();
+      if (matches.isNotEmpty) breaks[id] = matches;
     }
-    if (selectionBeforeSplit != null) {
-      _moveSelection(dispatcher, selectionBeforeSplit);
+    if (breaks.isEmpty) return;
+    final selection = _absoluteSelection();
+    final composing = _absoluteComposing();
+    final removed = <int>[];
+    if (breaks.values.any(
+      (matches) => matches.any((m) => m.end - m.start == 2),
+    )) {
+      var offset = 0;
+      for (final node in _document) {
+        for (final match in breaks[node.id] ?? const <RegExpMatch>[]) {
+          if (match.end - match.start == 2) removed.add(offset + match.end - 1);
+        }
+        offset += (node is TextNode ? node.text.length : 0) + 1;
+      }
     }
-    if (changedIds.isNotEmpty) _enforceLength(dispatcher);
+
+    // Each separator becomes a single logical newline. Re-anchor offsets
+    // originally measured against CRLF pairs before the nodes were split.
+    int normalized(int offset) =>
+        offset - removed.takeWhile((index) => index < offset).length;
+    for (final entry in breaks.entries) {
+      _splitParagraph(dispatcher, entry.key, entry.value);
+    }
+    if (selection != null) {
+      _moveSelection(
+        dispatcher,
+        selection.copyWith(
+          baseOffset: normalized(selection.baseOffset),
+          extentOffset: normalized(selection.extentOffset),
+        ),
+      );
+    }
+    if (composing.isValid) {
+      dispatcher.execute([
+        ChangeComposingRegionRequest(
+          DocumentRange(
+            start: _positionAt(normalized(composing.start)),
+            end: _positionAt(normalized(composing.end)),
+          ),
+        ),
+      ]);
+    }
   }
 
-  void _splitParagraph(RequestDispatcher dispatcher, String id, String text) {
-    for (
-      var offset = text.lastIndexOf('\n');
-      offset >= 0;
-      offset = offset == 0 ? -1 : text.lastIndexOf('\n', offset - 1)
-    ) {
+  void _splitParagraph(
+    RequestDispatcher dispatcher,
+    String id,
+    List<RegExpMatch> breaks,
+  ) {
+    for (final lineBreak in breaks.reversed) {
       final newId = Editor.createNodeId();
       dispatcher.execute([
         SplitParagraphRequest(
           nodeId: id,
-          splitPosition: TextPosition(offset: offset),
+          splitPosition: TextPosition(offset: lineBreak.start),
           newNodeId: newId,
           replicateExistingMetadata: false,
         ),
@@ -699,7 +630,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
             ),
             end: DocumentPosition(
               nodeId: newId,
-              nodePosition: const TextNodePosition(offset: 1),
+              nodePosition: TextNodePosition(
+                offset: lineBreak.end - lineBreak.start,
+              ),
             ),
           ),
         ),
@@ -764,16 +697,14 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
           attributions: const {},
         ),
     ]);
-    // Length enforcement can reach this branch from inside the edit reaction.
-    // Normalize the inserted paragraphs here so it also works in that case.
-    if (replacement.contains('\n')) {
-      final node = _document.getNodeById(at.nodeId)! as ParagraphNode;
-      _splitParagraph(dispatcher, node.id, node.text.toPlainText());
-    }
     final selection = after.selection.isValid
         ? after.selection
         : TextSelection.collapsed(offset: after.text.length);
     _moveSelection(dispatcher, selection);
+    // Length enforcement can reach this branch from inside the edit reaction.
+    if (_paragraphBreak.hasMatch(replacement)) {
+      _normalizeParagraphs(dispatcher, [at.nodeId]);
+    }
   }
 
   void _moveSelection(RequestDispatcher dispatcher, TextSelection selection) {

@@ -324,29 +324,38 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
         scheme.primary,
         scheme.primary.withValues(alpha: 0.05),
       ],
-      child: ListenableBuilder(
-        listenable: _focus,
-        builder: (context, child) => AnimatedContainer(
-          key: const ValueKey('note-editor-surface'),
-          duration: NexMotion.of(context, NexMotion.fast),
-          curve: NexMotion.curve,
-          padding: const EdgeInsets.all(NexSpacing.sm),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(NexRadius.md),
-            border: Border.all(
-              color: _focus.hasFocus ? scheme.primary : scheme.outlineVariant,
+      child: TextFieldTapRegion(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          excludeFromSemantics: true,
+          onTap: _running == null ? _focus.requestFocus : null,
+          child: ListenableBuilder(
+            listenable: _focus,
+            builder: (context, child) => AnimatedContainer(
+              key: const ValueKey('note-editor-surface'),
+              duration: NexMotion.of(context, NexMotion.fast),
+              curve: NexMotion.curve,
+              padding: const EdgeInsets.all(NexSpacing.sm),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(NexRadius.md),
+                border: Border.all(
+                  color: _focus.hasFocus
+                      ? scheme.primary
+                      : scheme.outlineVariant,
+                ),
+              ),
+              child: child,
+            ),
+            child: NexParagraphEditor(
+              key: _fieldKey,
+              controller: _text,
+              focusNode: _focus,
+              autofocus: true,
+              readOnly: _running != null,
+              formatting: true,
             ),
           ),
-          child: child,
-        ),
-        child: NexParagraphEditor(
-          key: _fieldKey,
-          controller: _text,
-          focusNode: _focus,
-          autofocus: true,
-          readOnly: _running != null,
-          formatting: true,
         ),
       ),
     );

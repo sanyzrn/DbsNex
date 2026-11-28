@@ -347,8 +347,9 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       height: body.height ?? 1.5,
     );
     final direction = Directionality.of(context);
-    if (_resolver.fallback != direction || _resolver.directions.isEmpty) {
-      _resolver.fallback = direction;
+    final fallbackChanged = _resolver.fallback != direction;
+    _resolver.fallback = direction;
+    if (fallbackChanged && !_resolver.hasStrongDirection) {
       _resolver.directions = _resolveDirections();
     }
     final highlightColor = theme.colorScheme.primary.withValues(alpha: 0.22);
@@ -356,8 +357,7 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       ..highlightColor = highlightColor
       ..textStyle = style;
     final stylesheet = _stylesheetFor(style);
-    // Selection highlights are painted per paragraph via [_NexParagraphHighlight]
-    // using `nexLevelSelectionRects` and a single non-overlapping Path fill.
+    // A custom layer paints the paragraph selection once.
     const selectionStyle = SelectionStyles(
       selectionColor: Colors.transparent,
       highlightEmptyTextBlocks: false,
@@ -514,116 +514,6 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       ),
     );
   }
-}
-
-/// Paints a single non-overlapping, row-levelled selection highlight behind a
-/// [TextComponent] so mixed Persian/Latin runs and line-height multipliers
-/// never produce overlapping alpha bands or jagged box heights.
-class _NexParagraphHighlight extends StatelessWidget {
-  const _NexParagraphHighlight({
-    required this.text,
-    required this.style,
-    required this.textDirection,
-    required this.textAlign,
-    required this.selection,
-    required this.color,
-    required this.child,
-  });
-
-  final String text;
-  final TextStyle style;
-  final TextDirection textDirection;
-  final TextAlign textAlign;
-  final TextSelection selection;
-  final Color color;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _NexParagraphHighlightPainter(
-        text: text,
-        style: style,
-        textDirection: textDirection,
-        textAlign: textAlign,
-        textScaler: MediaQuery.textScalerOf(context),
-        locale: Localizations.maybeLocaleOf(context),
-        selection: selection,
-        color: color,
-      ),
-      child: child,
-    );
-  }
-}
-
-class _NexParagraphHighlightPainter extends CustomPainter {
-  _NexParagraphHighlightPainter({
-    required this.text,
-    required this.style,
-    required this.textDirection,
-    required this.textAlign,
-    required this.textScaler,
-    required this.locale,
-    required this.selection,
-    required this.color,
-  });
-
-  final String text;
-  final TextStyle style;
-  final TextDirection textDirection;
-  final TextAlign textAlign;
-  final TextScaler textScaler;
-  final Locale? locale;
-  final TextSelection selection;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (text.isEmpty || selection.isCollapsed || size.width <= 0) return;
-    final clamped = TextSelection(
-      baseOffset: selection.baseOffset.clamp(0, text.length),
-      extentOffset: selection.extentOffset.clamp(0, text.length),
-    );
-    if (clamped.isCollapsed) return;
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: textDirection,
-      textAlign: textAlign,
-      textScaler: textScaler,
-      locale: locale,
-    );
-    try {
-      painter.layout(minWidth: size.width, maxWidth: size.width);
-      final boxes = painter.getBoxesForSelection(
-        clamped,
-        boxHeightStyle: BoxHeightStyle.tight,
-        boxWidthStyle: BoxWidthStyle.tight,
-      );
-      if (boxes.isEmpty) return;
-      final rects = nexLevelSelectionRects([
-        for (final box in boxes) box.toRect(),
-      ]);
-      if (rects.isEmpty) return;
-      final path = Path();
-      for (final rect in rects) {
-        path.addRect(rect);
-      }
-      canvas.drawPath(path, Paint()..color = color);
-    } finally {
-      painter.dispose();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_NexParagraphHighlightPainter old) =>
-      old.text != text ||
-      old.style != style ||
-      old.textDirection != textDirection ||
-      old.textAlign != textAlign ||
-      old.textScaler != textScaler ||
-      old.locale != locale ||
-      old.selection != selection ||
-      old.color != color;
 }
 
 class _NexImeActions extends DeltaTextInputClientDecorator {

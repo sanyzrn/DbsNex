@@ -157,70 +157,123 @@ void main() {
       expect(controller.text, 'one **two** three');
     });
 
-    testWidgets('cut across paragraphs makes one undoable edit', (
+    testWidgets('expanding selection preserves the paragraph render parents', (
       tester,
     ) async {
-      final controller = await pumpEditor(
-        tester,
-        text: 'سلام دنیا\nHello world',
-        selection: const TextSelection(baseOffset: 5, extentOffset: 15),
+      final controller = await pumpEditor(tester, text: 'سلام\nEnglish');
+      List<RenderObject?> parents() => find
+          .byType(TextComponent)
+          .evaluate()
+          .map((element) => element.renderObject!.parent)
+          .toList();
+      final before = parents();
+      expect(before, hasLength(2));
+      controller.selection = const TextSelection(
+        baseOffset: 1,
+        extentOffset: 9,
       );
-      String? copied;
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map<Object?, Object?>)['text'] as String;
-        }
-        return null;
-      });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-      );
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
-      expect(copied, 'دنیا\nHello');
-      expect(controller.text, 'سلام  world');
-      expect(controller.selection, const TextSelection.collapsed(offset: 5));
-      tester.widget<SuperEditor>(find.byType(SuperEditor)).editor.undo();
-      await tester.pumpAndSettle();
-      expect(controller.text, 'سلام دنیا\nHello world');
+      expect(parents(), orderedEquals(before));
     });
 
-    testWidgets('paste replaces a mixed selection and undo restores it', (
-      tester,
-    ) async {
-      const initial = 'سلام دنیا\nHello world';
-      final controller = await pumpEditor(
-        tester,
-        text: initial,
-        selection: const TextSelection(baseOffset: 15, extentOffset: 5),
-      );
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.getData') {
-          return {'text': 'Nex\nآزمایش'};
-        }
-        return null;
-      });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-      );
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pumpAndSettle();
-      expect(controller.text, 'سلام Nex\nآزمایش world');
-      final editor = tester
-          .widget<SuperEditor>(find.byType(SuperEditor))
-          .editor;
-      editor.undo();
-      await tester.pumpAndSettle();
-      expect(controller.text, initial);
-      expect(editor.composer.selection, isNotNull);
-      expect(tester.testTextInput.isVisible, isTrue);
-    });
+    testWidgets(
+      'multiline cut remains undoable when the IME ends composition',
+      (tester) async {
+        final controller = await pumpEditor(
+          tester,
+          text: 'سلام دنیا\nHello world',
+          selection: const TextSelection(baseOffset: 5, extentOffset: 15),
+        );
+        final editor = tester
+            .widget<SuperEditor>(find.byType(SuperEditor))
+            .editor;
+        final node = editor.document.first.id;
+        editor.execute([
+          ChangeComposingRegionRequest(
+            DocumentRange(
+              start: DocumentPosition(
+                nodeId: node,
+                nodePosition: const TextNodePosition(offset: 5),
+              ),
+              end: DocumentPosition(
+                nodeId: node,
+                nodePosition: const TextNodePosition(offset: 9),
+              ),
+            ),
+          ),
+        ]);
+        expect(controller.value.composing, const TextRange(start: 5, end: 9));
+        String? copied;
+        final pending = Completer<void>();
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            copied =
+                (call.arguments as Map<Object?, Object?>)['text'] as String;
+            await pending.future;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(copied, 'دنیا\nHello');
+        editor.execute([const ClearComposingRegionRequest()]);
+        expect(controller.value.composing, TextRange.empty);
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام  world');
+        expect(controller.selection, const TextSelection.collapsed(offset: 5));
+        editor.undo();
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام دنیا\nHello world');
+      },
+    );
+
+    testWidgets(
+      'paste normalizes CRLF and CR in a mixed selection, with undo',
+      (tester) async {
+        const initial = 'سلام دنیا\nHello world';
+        final controller = await pumpEditor(
+          tester,
+          text: initial,
+          selection: const TextSelection(baseOffset: 15, extentOffset: 5),
+        );
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.getData') {
+            return {'text': 'Nex\r\nآزمایش\rپایان'};
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام Nex\nآزمایش\nپایان world');
+        final editor = tester
+            .widget<SuperEditor>(find.byType(SuperEditor))
+            .editor;
+        editor.undo();
+        await tester.pumpAndSettle();
+        expect(controller.text, initial);
+        expect(editor.composer.selection, isNotNull);
+        expect(tester.testTextInput.isVisible, isTrue);
+      },
+    );
 
     testWidgets('cut leaves text intact when the selection moves mid-copy', (
       tester,

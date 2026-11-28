@@ -297,7 +297,14 @@ Future<void> nexPrivateCopy(
   } catch (_) {
     return;
   }
-  if (!cut || canCut?.call() == false || controller.value != value) return;
+  if (!cut || canCut?.call() == false) return;
+  final current = controller.value;
+  if (current.text != value.text ||
+      current.selection != value.selection ||
+      (current.composing != value.composing &&
+          !current.composing.isCollapsed)) {
+    return;
+  }
   final text = range.textBefore(value.text) + range.textAfter(value.text);
   controller.value = TextEditingValue(
     text: text,

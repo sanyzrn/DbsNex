@@ -428,6 +428,23 @@ void main() {
     expect(controller.text, 'hello world');
   });
 
+  test('private cut survives the IME ending composition', () async {
+    final controller = TextEditingController.fromValue(
+      const TextEditingValue(
+        text: 'سلام دنیا',
+        selection: TextSelection(baseOffset: 0, extentOffset: 4),
+        composing: TextRange(start: 0, end: 4),
+      ),
+    );
+    addTearDown(controller.dispose);
+    final clipboard = Completer<void>();
+    final cut = nexPrivateCopy(controller, (_) => clipboard.future, cut: true);
+    controller.clearComposing();
+    clipboard.complete();
+    await cut;
+    expect(controller.text, ' دنیا');
+  });
+
   test(
     'a change made while the copy was in flight keeps the newer text',
     () async {
