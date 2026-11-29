@@ -4,16 +4,34 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Security toolbox: the recovery phone is a key too.** The account checklist asks a fifth question — the recovery phone and its SIM — because in Iran a stolen number receives the very codes that sign into banks and services. Each checklist now counts only the checks a service still offers, so an option the service does not give no longer reads as something left undone, and the quick view's bar agrees.
+## v2.9.7
 
-- **Security toolbox: when a number suddenly loses signal.** A new case in the response guide walks the first steps of a possible SIM ownership transfer: regain the number through the operator's own official channels, call the bank on the number printed on the card at once, and know the verified reporting route — online reports to the FATA cyber police (csirc.policefata.ir), whose 096380 cyber emergency line may coordinate with banks to restrict suspicious transfers.
+- **Placeholders that sit on the line you type on.** Hints in every field — the capture sheet first among them — now share the first line's baseline and side, including a left-to-right field inside a Persian interface.
 
-- **Security toolbox: honest bytes in Text converters.** A live line under the input counts the real size in bytes as you type — most Persian letters use two bytes, and the old limit line only explained itself after a failed conversion — and past the limit the convert button steps back and says why, instead of trying and failing.
+- **Selection handles that follow the text.** In a Persian note the start handle is on the right and the end handle on the left, both on the line they select and with a full-size touch target. Dragging extends the selection correctly through Persian, English and mixed paragraphs.
+
+- **A calmer selection toolbar.** Cut, Copy, Paste and Select all are icons that never scroll sideways, formatting has a tidy overflow menu, and the toolbar follows the interface's direction in every Nex theme.
+
+- **Only the commands that apply.** Paste appears only when the clipboard holds words, Select all disappears once everything is selected, and formatting is offered only over a real selection.
+
+- **Menus that lift off the page.** Every floating menu — a note's hold menu, the item sheet's More actions, a link's context menu and a page's ⋮ menu — now shares one raised, outlined surface over a quiet scrim, with a soft shadow and a short fade in and out.
+
+- **One caret, in the field you are typing in.** Moving between fields — in Prompt Studio or any other form — puts the previous field's caret, handles and toolbar away instead of leaving every editor blinking at once.
+
+- **The right keyboard for every field.** One-line titles and names offer Done instead of Enter, multi-line editors keep Enter for a line break, and number, date, link and email fields ask for the keys they need.
+
+
 - **Converter: exact age between two dates.** The days-between sheet now also reads the span as years, months and days, counted in the calendar the dates are in — a Persian birthdate reads a Persian age, the way forms and school enrolment ask for it. One day no longer says "1 days", and the two ends of the sum are labelled From and To.
 
 - **Converter: the comma reads as a decimal separator.** Typing 2,5 now means two and a half — the key a Persian or Arabic keyboard puts where an English one has the point — wherever it is not plainly the grouping form 1,234, which still reads as one number. Reading "2,5" as 25 was a silent tenfold error.
 
 - **Converter: honest messages and a colour of its own.** A well-formed date outside the years this module covers (1900 to 2100) now says so, instead of being told it was mistyped; a units answer shows what one of the other unit is worth; the hero wears the module's own teal like every other module; Done puts the keyboard away; a screen reader hears what the hero is; and a kept conversion can be put back from its row's menu ("Show again").
+
+- **Security toolbox account checklists.** Review the recovery number and SIM for each account. Progress counts only the checks that apply.
+
+- **Security toolbox incident guide.** Find the steps to take if you suspect someone has taken over your mobile number.
+
+- **Security toolbox text conversion.** See the UTF-8 byte count as you type. Conversion is disabled when the input exceeds the limit.
 
 ## v2.9.6
 

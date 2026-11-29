@@ -77,14 +77,9 @@ records, telemetry or history.
   for one component (plus is not a form-encoded space). A changed input/mode clears
   stale output. Reverse conversion never silently truncates oversized output.
   The screen clears both directions on focus loss/disposal and has no drafts.
-- The response guide's fourth case covers a number that suddenly lost signal:
-  a possible SIM ownership transfer, one possible account-takeover
-  route in Iran, on which SMS one-time codes for banks arrive on that number. Its
-  steps name only generic official channels (the operator's own app, stores
-  and support; the bank's number printed on the card) plus the verified
-  national reporting route — csirc.policefata.ir for online reports and the
-  096380 cyber emergency line, which may coordinate with banks to restrict suspicious transfers. Naming a route is not a promise of
-  investigation, and no scam-verification service is implied.
+- The response guide covers a suspected SIM swap. It points to the operator
+  and bank for immediate help, and to policefata.ir and 096380 for reporting
+  online fraud in Iran.
 
 ## 4. Research (verified 2026-11-16; the two Iranian sources verified 2026-11-29)
 
@@ -120,11 +115,10 @@ records, telemetry or history.
   https://mci.ir/blog/post/unauthorized-transfer-of-simcard
   https://mci.ir/blog/post/transferring-sim-ownership
   The checklist's wording stays operator-neutral.
-- Iranian Cyber Police (FATA) reporting services, verified 2026-11-29:
-  https://policefata.ir (services menu: ثبت گزارش مردمی; 096380 cyber
-  emergency center) and the online report portal csirc.policefata.ir, per
-  https://www.zoomit.ir/tech-iran/404620-cyberpolice-submitting-complaint
-  (updated 2026-10). No endorsement or verification service is implied.
+- Iranian Cyber Police reporting routes, as announced by FATA through Tasnim:
+  https://www.tasnimnews.ir/fa/news/1404/12/24/3541032
+- FTC SIM-swap recovery and prevention:
+  https://consumer.ftc.gov/consumer-alerts/2019/10/sim-swap-scams-how-protect-yourself
 
 ## 5. Guide / راهنما
 

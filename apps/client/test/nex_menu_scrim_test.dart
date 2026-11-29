@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/hold_menu.dart';
+import 'package:nex_client/widgets/note_context_menu.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+/// Every floating menu wears the same surface, in every visual style:
+/// a 10% scrim behind it, elevation 8 with the soft menu shadow and a
+/// hairline `outlineVariant` edge in light, dark and minimal, and the glass
+/// surface (zero elevation, no extra edge) in the glass style.
+void main() {
+  ThemeData themeFor(String mode) {
+    switch (mode) {
+      case 'light':
+        return nexLightTheme();
+      case 'dark':
+        return nexDarkTheme();
+      case 'minimal':
+        final base = nexLightTheme();
+        final style = base.extension<NexVisualStyle>()!;
+        return base.copyWith(extensions: [style.copyWith(minimal: true)]);
+      case 'glass':
+        return nexLightTheme(liquidGlass: true);
+    }
+    throw ArgumentError(mode);
+  }
+
+  const modes = ['light', 'dark', 'minimal', 'glass'];
+
+  Widget app(String mode, Widget home) => MaterialApp(
+    theme: themeFor(mode),
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: home,
+  );
+
+  /// A route puts its scrim on a [ModalBarrier]; the hold menu paints it in
+  /// an overlay instead, so both count.
+  bool hasScrim(WidgetTester tester) =>
+      tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .any((barrier) => barrier.color == nexMenuScrim) ||
+      tester
+          .widgetList<ColoredBox>(find.byType(ColoredBox))
+          .any((box) => box.color == nexMenuScrim);
+
+  /// The menu's own surface: the only rounded one carrying the menu shadow.
+  Material menuSurface(WidgetTester tester) => tester
+      .widgetList<Material>(find.byType(Material))
+      .firstWhere(
+        (material) =>
+            material.shadowColor == nexMenuShadow &&
+            material.shape is RoundedRectangleBorder,
+      );
+
+  void expectSurface(WidgetTester tester, String mode) {
+    final theme = themeFor(mode);
+    final scheme = theme.colorScheme;
+    final glass = mode == 'glass';
+    final flat = glass || mode == 'minimal';
+    final surface = menuSurface(tester);
+    final shape = surface.shape! as RoundedRectangleBorder;
+
+    expect(hasScrim(tester), isTrue, reason: '$mode has no menu scrim');
+    expect(
+      surface.elevation,
+      flat ? 0 : nexMenuElevation,
+      reason: '$mode menu has the wrong elevation',
+    );
+    expect(surface.shadowColor, nexMenuShadow);
+    expect(
+      surface.color,
+      glass ? Colors.transparent : scheme.surfaceContainerHigh,
+      reason: '$mode menu is not on the shared surface colour',
+    );
+    if (glass) {
+      expect(shape.side, BorderSide.none);
+    } else {
+      expect(shape.side.width, 0.5);
+      expect(shape.side.color, scheme.outlineVariant.withValues(alpha: 0.5));
+    }
+  }
+
+  Future<void> dismiss(WidgetTester tester) async {
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+  }
+
+  for (final mode in modes) {
+    testWidgets('the hold menu shares one surface — $mode', (tester) async {
+      await tester.pumpWidget(
+        app(
+          mode,
+          Scaffold(
+            body: Center(
+              child: NoteContextMenu(
+                entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+                child: const SizedBox(
+                  width: 200,
+                  height: 160,
+                  child: Center(child: Text('note')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.text('note'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsOneWidget);
+      expectSurface(tester, mode);
+      await dismiss(tester);
+      expect(find.text('Copy'), findsNothing);
+    });
+
+    testWidgets('the link context menu shares one surface — $mode', (
+      tester,
+    ) async {
+      String? chosen;
+      await tester.pumpWidget(
+        app(
+          mode,
+          Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => nexShowContextMenu<String>(
+                    context: context,
+                    position: const RelativeRect.fromLTRB(20, 80, 20, 400),
+                    items: [
+                      nexMenuItem(
+                        value: 'open',
+                        icon: Icons.open_in_new,
+                        label: 'Open link',
+                      ),
+                    ],
+                  ).then((value) => chosen = value),
+                  child: const Text('link'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open link'), findsOneWidget);
+      expectSurface(tester, mode);
+      // The scrim is behind the menu: a menu line still receives its tap.
+      await tester.tap(find.text('Open link'));
+      await tester.pumpAndSettle();
+      expect(chosen, 'open');
+      expect(find.text('Open link'), findsNothing);
+    });
+
+    testWidgets('the More actions menu shares one surface — $mode', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          mode,
+          Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => nexShowMenuAbove<String>(
+                    context: context,
+                    items: [
+                      nexMenuItem(
+                        value: 'share',
+                        icon: Icons.ios_share,
+                        label: 'Share',
+                      ),
+                    ],
+                  ),
+                  child: const Text('More'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share'), findsOneWidget);
+      expectSurface(tester, mode);
+      await dismiss(tester);
+      expect(find.text('Share'), findsNothing);
+    });
+
+    testWidgets('page overflow menus share one surface — $mode', (
+      tester,
+    ) async {
+      String? chosen;
+      await tester.pumpWidget(
+        app(
+          mode,
+          Scaffold(
+            appBar: AppBar(
+              actions: [
+                NexPopupMenuButton<String>(
+                  tooltip: 'More actions',
+                  itemBuilder: (context) => [
+                    nexMenuItem(
+                      value: 'edit',
+                      icon: Icons.edit_outlined,
+                      label: 'Edit',
+                    ),
+                  ],
+                  onSelected: (value) => chosen = value,
+                  child: const Padding(
+                    padding: EdgeInsets.all(NexSpacing.sm),
+                    child: Icon(Icons.more_vert),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      expectSurface(tester, mode);
+      // The scrim is behind the menu: a menu line still receives its tap.
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(chosen, 'edit');
+      expect(find.text('Edit'), findsNothing);
+    });
+  }
+}

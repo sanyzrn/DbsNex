@@ -66,6 +66,11 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
   bool _isOpen = false;
   bool _ducking = false;
 
+  /// The dimming behind the open menu, and its fade. A paint-only layer: the
+  /// [MenuAnchor]'s own outside-tap region still receives taps, and the layer
+  /// is removed after the fade-out so closing is not a cut.
+  final _scrim = NexMenuScrimController();
+
   void _open([Offset? position]) {
     if (widget.onHold case final hold?) {
       hold();
@@ -73,15 +78,26 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
     }
     final builder = widget.entriesBuilder;
     if (builder == null) {
-      if (widget.entries.isNotEmpty) _controller.open(position: position);
+      if (widget.entries.isNotEmpty) {
+        _showScrim();
+        _controller.open(position: position);
+      }
       return;
     }
-    final entries = builder(context, context.size!.width);
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final entries = builder(context, box.size.width);
     setState(() => _resolved = entries);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && entries.isNotEmpty) _controller.open(position: position);
+      if (!mounted || entries.isEmpty) return;
+      _showScrim();
+      _controller.open(position: position);
     });
   }
+
+  void _showScrim() => _scrim.show(context);
+
+  void _hideScrim() => _scrim.hide();
 
   /// The screen's tap rule (W4.5), or one of this menu's own where the screen
   /// has none. The card the menu was opened from sits inside the menu's own
@@ -122,11 +138,13 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
         _ducking = false;
       });
     }
+    _hideScrim();
     _guard.closed(this);
   }
 
   @override
   void dispose() {
+    _scrim.dispose();
     _ownGuard.dispose();
     super.dispose();
   }
@@ -185,7 +203,7 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
           subtitle: entry.subtitle,
         ),
     ];
-    return MenuAnchor(
+    final menu = MenuAnchor(
       controller: _controller,
       // A tap outside closes the menu and does nothing else, like the date
       // heading's menu (a modal popup). Without this the same tap went on to
@@ -199,7 +217,16 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
         ),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: WidgetStatePropertyAll(
-          glass || context.nexVisualStyle.minimal ? 0 : 3,
+          glass || context.nexVisualStyle.minimal ? 0 : nexMenuElevation,
+        ),
+        shadowColor: const WidgetStatePropertyAll(nexMenuShadow),
+        side: WidgetStatePropertyAll(
+          glass
+              ? BorderSide.none
+              : BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  width: 0.5,
+                ),
         ),
         padding: WidgetStatePropertyAll(
           glass
@@ -282,5 +309,6 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
       ),
       child: widget.child,
     );
+    return _scrim.wrap(menu);
   }
 }

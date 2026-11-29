@@ -421,10 +421,10 @@ void main() {
       find.textContaining('Open the real service independently'),
       findsNothing,
     );
-    // The official reporting route for Iranian readers is part of the last
-    // step, never a promise of investigation.
-    await revealSecurity(t, find.textContaining('csirc.policefata.ir'));
-    expect(find.textContaining('csirc.policefata.ir'), findsOneWidget);
+    // The last step gives the website and the cyber emergency number.
+    await revealSecurity(t, find.textContaining('policefata.ir'));
+    expect(find.textContaining('policefata.ir'), findsOneWidget);
+    expect(find.textContaining('096380'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

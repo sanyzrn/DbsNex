@@ -216,7 +216,7 @@ void main() {
       await enterNexText(t, input, 'ش' * 5000);
       await t.pump();
       expect(
-        find.text('Over the 8192-byte limit. Shorten the text to convert it.'),
+        find.text('10000 of 8192 bytes. Shorten the text to convert it.'),
         findsOneWidget,
       );
       expect(button()?.onPressed, isNull);

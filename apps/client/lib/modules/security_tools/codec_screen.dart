@@ -118,7 +118,8 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
     final s = securityStrings;
     final empty = _input.text.isEmpty;
     final limitStyle = _overLimit
-        ? TextStyle(color: Theme.of(context).colorScheme.error)
+        ? Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.error)
         : Theme.of(context).textTheme.bodySmall;
     return Scaffold(
       appBar: NexAppBar(title: Text(s(context, 'codecTitle'))),
@@ -198,9 +199,7 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
           Text(
             empty
                 ? s(context, 'codecLimit', {'n': TextConversion.maxBytes})
-                : _overLimit
-                ? s(context, 'codecOverLimit', {'max': TextConversion.maxBytes})
-                : s(context, 'codecBytes', {
+                : s(context, _overLimit ? 'codecOverLimit' : 'codecBytes', {
                     'used': _bytes,
                     'max': TextConversion.maxBytes,
                   }),
@@ -223,7 +222,8 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
           if (_failed)
             Text(
               s(context, 'codecError'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           if (_result != null)
             NexPanel(
