@@ -216,4 +216,57 @@ void main() {
     expect(p.history.length, 10);
     expect(p.history.first['future'], true);
   });
+
+  group('library search and tags', () {
+    test('Persian and Arabic-Indic digits fold to the same search text', () {
+      final p = PromptEntry('a', {
+        'title': 'نسخهٔ 3',
+        'body': 'پارامتر 12 را تنظیم کن',
+      });
+      expect(p.matches('۱۲'), isTrue);
+      expect(p.matches('٣'), isTrue);
+      expect(p.matches('نسخهٔ ۳'), isTrue);
+    });
+    test('zero-width joiners and tatweel are folded away', () {
+      final p = PromptEntry('a', {'title': 'می‌روم', 'body': 'کتـــاب'});
+      expect(p.matches('میروم'), isTrue);
+      expect(p.matches('کتاب'), isTrue);
+    });
+    test('tags are read defensively: trimmed, bounded, never null', () {
+      expect(PromptEntry('a', {}).tags, isEmpty);
+      expect(PromptEntry('a', {'tags': 'work'}).tags, isEmpty);
+      final messy = PromptEntry('a', {
+        'tags': [' work ', 3, '', for (var i = 0; i < 20; i++) 'tag$i'],
+      });
+      expect(messy.tags.first, 'work');
+      expect(messy.tags.length, 12);
+      expect(messy.tags.contains(''), isFalse);
+    });
+    test('a tag alone finds its prompt, folded once into the search text', () {
+      final p = PromptEntry('a', {
+        'title': 'x',
+        'body': 'y',
+        'tags': ['SQL'],
+      });
+      expect(p.matches('sql'), isTrue);
+      expect(
+        PromptEntry('a', {'title': 'x', 'body': 'y'}).matches('sql'),
+        isFalse,
+      );
+    });
+    test('lastChangedAt reads updatedAt and falls back to the epoch', () {
+      expect(
+        PromptEntry('a', {
+          'title': 't',
+          'body': 'b',
+          'updatedAt': '2026-11-01T09:00:00.000Z',
+        }).lastChangedAt,
+        DateTime.parse('2026-11-01T09:00:00.000Z'),
+      );
+      expect(
+        PromptEntry('a', {'title': 't', 'body': 'b'}).lastChangedAt,
+        DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    });
+  });
 }

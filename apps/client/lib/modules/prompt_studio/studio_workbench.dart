@@ -7,6 +7,7 @@ import 'package:nex_client/modules/module_api.dart';
 import 'prompt_model.dart';
 import 'studio_editor.dart';
 import 'studio_guard.dart';
+import 'studio_lab.dart';
 import 'studio_repository.dart';
 import 'studio_strings.dart';
 
@@ -469,6 +470,21 @@ class _StudioWorkbenchState extends State<StudioWorkbench> {
         appBar: NexAppBar(
           title: Text(widget.entry.title),
           actions: [
+            IconButton(
+              key: const ValueKey('studio-lab-open'),
+              onPressed: _busy || _failed
+                  ? null
+                  : () => unawaited(
+                      Navigator.of(context).push<void>(
+                        NexPageRoute(
+                          builder: (_) =>
+                              StudioLab(repo: widget.repo, entry: widget.entry),
+                        ),
+                      ),
+                    ),
+              tooltip: s(context, 'lab'),
+              icon: const Icon(Icons.science_outlined),
+            ),
             IconButton(
               key: const ValueKey('studio-preset-save'),
               onPressed: _busy || _failed ? null : _savePreset,

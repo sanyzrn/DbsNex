@@ -8,22 +8,7 @@ import 'studio_guard.dart';
 import 'studio_repository.dart';
 import 'studio_strings.dart';
 
-bool _insertAtCaret(TextEditingController controller, String text) {
-  final selection = controller.selection;
-  final start = selection.isValid
-      ? selection.start.clamp(0, controller.text.length)
-      : controller.text.length;
-  final end = selection.isValid
-      ? selection.end.clamp(start, controller.text.length)
-      : start;
-  final next = controller.text.replaceRange(start, end, text);
-  if (next.length > 50000) return false;
-  controller.value = TextEditingValue(
-    text: next,
-    selection: TextSelection.collapsed(offset: start + text.length),
-  );
-  return true;
-}
+part 'studio_editor_sheets.dart';
 
 String blankSyntax({
   required String name,
@@ -48,6 +33,15 @@ String blankSyntax({
     '{{$name${optional ? '?' : ''}=$defaultValue}}',
   StudioSlotKind.text => '{{$name${optional ? '?' : ''}}}',
 };
+
+/// The before/after values of the fields touched by one command.
+class _Step {
+  const _Step(this.label, this.before, this.after);
+
+  final String label;
+  final Map<String, TextEditingValue> before;
+  final Map<String, TextEditingValue> after;
+}
 
 class StudioEditor extends StatefulWidget {
   const StudioEditor({
@@ -76,6 +70,31 @@ class _StudioEditorState extends State<StudioEditor> {
   late bool _details = widget.entry != null;
   late final _copyId = widget.repo.store.newId();
   Timer? _preview;
+
+  /// The undo stack for structural changes, most recent last. Bounded so a
+  /// long editing session cannot grow it without end.
+  static const _stepLimit = 30;
+  final List<_Step> _steps = [];
+  final TextEditingController _find = TextEditingController();
+  final TextEditingController _replaceWith = TextEditingController();
+  final FocusNode _bodyFocus = FocusNode();
+
+  /// Whether only the text and the actions that act on it are shown.
+  bool _focus = false;
+
+  /// Enters or leaves focus mode. Entering puts the caret in the body — the
+  /// whole point is to write — and keeps it there; leaving rebuilds the form
+  /// around what was written. The draft never knows the difference: only the
+  /// controllers hold the text, and they are the same in both modes.
+  void _setFocus(bool value) {
+    if (_focus == value) return;
+    setState(() => _focus = value);
+    if (value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _bodyFocus.requestFocus();
+      });
+    }
+  }
 
   PromptTemplate _template = PromptTemplate('');
   @override
@@ -153,7 +172,124 @@ class _StudioEditorState extends State<StudioEditor> {
     for (final field in _fields.values) {
       field.dispose();
     }
+    _find.dispose();
+    _replaceWith.dispose();
+    _bodyFocus.dispose();
     super.dispose();
+  }
+
+  bool get _canUndo =>
+      _steps.isNotEmpty &&
+      _steps.last.after.entries.every(
+        (edit) => _fields[edit.key]!.text == edit.value.text,
+      );
+
+  void _undoStep() {
+    // A structural snapshot is safe only while all the affected fields
+    // still contain its result. Ordinary typing keeps its own undo history.
+    if (!_canUndo) return;
+    final step = _steps.removeLast();
+    for (final field in step.before.entries) {
+      _fields[field.key]!.value = field.value;
+    }
+    setState(() {});
+    _bodyFocus.requestFocus();
+  }
+
+  bool _applyEdits(String label, Map<String, TextEditingValue> edits) {
+    final after = {
+      for (final field in edits.entries)
+        if (field.value.text != _fields[field.key]!.text)
+          field.key: field.value,
+    };
+    if (after.isEmpty) return false;
+    if (!_canUndo) _steps.clear();
+    _steps.add(
+      _Step(label, {
+        for (final name in after.keys)
+          name: _fields[name]!.value.copyWith(composing: TextRange.empty),
+      }, after),
+    );
+    if (_steps.length > _stepLimit) _steps.removeAt(0);
+    for (final field in after.entries) {
+      _fields[field.key]!.value = field.value;
+    }
+    setState(() {});
+    return true;
+  }
+
+  bool _applyBody(String next, int caret, String label) {
+    if (next.length > 50000) {
+      _setEditorError('bodyTooLong');
+      return false;
+    }
+    return _applyEdits(label, {
+      'body': TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: caret.clamp(0, next.length)),
+      ),
+    });
+  }
+
+  void _setEditorError(String key) =>
+      setState(() => _error = studioStrings(context, key));
+
+  // --- Find & replace ----------------------------------------------------
+
+  /// The literal, case-sensitive matches of [find] in the body. No regex, no
+  /// folding: what the person sees is what is found, so Persian and English
+  /// text — or the two mixed in one body — behave exactly the same.
+  int _matchCount(String find) {
+    if (find.isEmpty) return 0;
+    final text = _fields['body']!.text;
+    var count = 0;
+    var index = text.indexOf(find);
+    while (index >= 0) {
+      count++;
+      index = text.indexOf(find, index + find.length);
+    }
+    return count;
+  }
+
+  /// Replaces once (from the caret, wrapping round) or everywhere. Every
+  /// outcome is exactly one undo step, whatever the count.
+  void _applyReplace(String find, String replacement, bool all) {
+    if (find.isEmpty) return;
+    final controller = _fields['body']!;
+    final text = controller.text;
+    if (!text.contains(find)) {
+      nexShowBanner(
+        context,
+        message: studioStrings(context, 'noMatch'),
+        kind: NexBannerKind.failed,
+      );
+      return;
+    }
+    if (all) {
+      final count = _matchCount(find);
+      if (text.length + count * (replacement.length - find.length) > 50000) {
+        _setEditorError('bodyTooLong');
+        return;
+      }
+      final next = text.replaceAll(find, replacement);
+      if (_applyBody(next, 0, studioStrings(context, 'replaceAll')) &&
+          mounted) {
+        nexShowBanner(
+          context,
+          message: studioStrings(context, 'replacedAll', {'n': count}),
+        );
+      }
+      return;
+    }
+    final from = controller.selection.isValid ? controller.selection.end : 0;
+    var index = text.indexOf(find, from);
+    if (index < 0) index = text.indexOf(find); // round, like every editor
+    if (index < 0) return;
+    _applyBody(
+      text.replaceRange(index, index + find.length, replacement),
+      index + replacement.length,
+      studioStrings(context, 'replaceOne'),
+    );
   }
 
   Future<void> _save({bool asCopy = false}) async {
@@ -212,9 +348,18 @@ class _StudioEditorState extends State<StudioEditor> {
       final chosen = await _blockSheet(blocks);
       if (chosen == null || !mounted) return;
       final controller = _fields['body']!;
-      if (!_insertAtCaret(controller, chosen.body)) {
-        setState(() => _error = studioStrings(context, 'required'));
-      }
+      final selection = controller.selection;
+      final start = selection.isValid
+          ? selection.start.clamp(0, controller.text.length)
+          : controller.text.length;
+      final end = selection.isValid
+          ? selection.end.clamp(start, controller.text.length)
+          : start;
+      _applyBody(
+        controller.text.replaceRange(start, end, chosen.body),
+        start + chosen.body.length,
+        studioStrings(context, 'insertBlock'),
+      );
     } catch (_) {
       if (mounted) {
         nexShowBanner(
@@ -262,159 +407,6 @@ class _StudioEditorState extends State<StudioEditor> {
           ],
         ),
       );
-
-  Future<void> _addBlank() async {
-    final s = studioStrings;
-    final name = TextEditingController();
-    final defaultOrChoices = TextEditingController();
-    var kind = StudioSlotKind.text;
-    var optional = false;
-    String? error;
-    final syntax = await nexShowSheet<String>(
-      context: context,
-      dismissible: false,
-      swipeToClose: true,
-      builder: (sheet) => StatefulBuilder(
-        builder: (c, setSheet) => SingleChildScrollView(
-          padding: const EdgeInsets.all(NexSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                s(c, 'insertBlank'),
-                style: Theme.of(c).textTheme.titleLarge,
-              ),
-              const SizedBox(height: NexSpacing.md),
-              NexAutoDirection(
-                controller: name,
-                builder: (c, direction) => TextField(
-                  controller: name,
-                  autofocus: true,
-                  textDirection: direction,
-                  decoration: InputDecoration(
-                    labelText: s(c, 'blankName'),
-                    hintText: s(c, 'blankNameHint'),
-                  ),
-                ),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              Text(s(c, 'blankKind'), style: Theme.of(c).textTheme.titleSmall),
-              const SizedBox(height: NexSpacing.sm),
-              NexAdaptiveSegments<StudioSlotKind>(
-                segments: [
-                  for (final (value, key) in [
-                    (StudioSlotKind.text, 'blankKindText'),
-                    (StudioSlotKind.multiline, 'blankKindMultiline'),
-                    (StudioSlotKind.number, 'blankKindNumber'),
-                    (StudioSlotKind.choice, 'blankKindChoice'),
-                    (StudioSlotKind.multi, 'blankKindMulti'),
-                  ])
-                    ButtonSegment(value: value, label: Text(s(c, key))),
-                ],
-                selected: {kind},
-                onSelectionChanged: (v) => setSheet(() => kind = v.first),
-              ),
-              if (kind == StudioSlotKind.choice ||
-                  kind == StudioSlotKind.multi) ...[
-                const SizedBox(height: NexSpacing.md),
-                NexAutoDirection(
-                  controller: defaultOrChoices,
-                  builder: (c, direction) => TextField(
-                    controller: defaultOrChoices,
-                    textDirection: direction,
-                    decoration: InputDecoration(
-                      labelText: s(c, 'blankChoices'),
-                      hintText: s(c, 'blankChoicesHint'),
-                    ),
-                  ),
-                ),
-              ] else ...[
-                const SizedBox(height: NexSpacing.md),
-                NexAutoDirection(
-                  controller: defaultOrChoices,
-                  builder: (c, direction) => TextField(
-                    controller: defaultOrChoices,
-                    textDirection: direction,
-                    decoration: InputDecoration(
-                      labelText: s(c, 'blankDefault'),
-                      hintText: s(c, 'blankDefaultHint'),
-                    ),
-                  ),
-                ),
-              ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(s(c, 'blankOptional')),
-                value: optional,
-                onChanged: (v) => setSheet(() => optional = v),
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              if (error != null)
-                Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(c).colorScheme.error),
-                ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: Text(s(c, 'blankCancel')),
-                  ),
-                  const SizedBox(width: NexSpacing.sm),
-                  FilledButton(
-                    onPressed: () {
-                      final blankName = name.text.trim();
-                      final extra = defaultOrChoices.text.trim();
-                      final candidate = blankSyntax(
-                        name: blankName,
-                        kind: kind,
-                        optional: optional,
-                        defaultValue: extra,
-                        choices: extra
-                            .split('|')
-                            .map((part) => part.trim())
-                            .toList(),
-                      );
-                      final template = PromptTemplate(candidate);
-                      final slot = template.slots[blankName];
-                      if (slot == null ||
-                          slot.kind != kind ||
-                          slot.optional != optional ||
-                          template.matches.singleOrNull?.end !=
-                              candidate.length ||
-                          template.matches.singleOrNull?.start != 0) {
-                        setSheet(() => error = s(c, 'blankInvalid'));
-                        return;
-                      }
-                      if (template.numericIssues({
-                        blankName: slot.defaultValue,
-                      }).isNotEmpty) {
-                        setSheet(
-                          () =>
-                              error = s(c, 'numberIssue', {'name': blankName}),
-                        );
-                        return;
-                      }
-                      Navigator.pop(c, candidate);
-                    },
-                    child: Text(s(c, 'blankAdd')),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    name.dispose();
-    defaultOrChoices.dispose();
-    if (syntax == null || !mounted) return;
-    if (!_insertAtCaret(_fields['body']!, syntax)) {
-      setState(() => _error = studioStrings(context, 'required'));
-    }
-  }
 
   Future<void> _saveSelectionAsBlock() async {
     final controller = _fields['body']!;
@@ -511,105 +503,24 @@ class _StudioEditorState extends State<StudioEditor> {
     }
   }
 
-  /// Preview an earlier body against the editor before loading it as a draft.
-  Future<void> _history() async {
-    final revisions = widget.entry?.history ?? [];
-    final chosen = await nexShowSheet<Map<String, Object?>>(
-      context: context,
-      builder: (c) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.all(NexSpacing.md),
-        children: [
-          Text(studioStrings(c, 'historyHint')),
-          if (revisions.isEmpty) Text(studioStrings(c, 'historyEmpty')),
-          for (final r in revisions)
-            ListTile(
-              title: Text(
-                (r['name'] is String && (r['name'] as String).isNotEmpty)
-                    ? studioStrings(c, 'versionNamed', {'name': r['name']})
-                    : (r['title'] as String),
-              ),
-              subtitle: Text(
-                r['body'] as String,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => Navigator.pop(c, r),
-            ),
-        ],
-      ),
-    );
-    if (chosen == null || !mounted) return;
-    final changedLines = promptDiff(
-      chosen['body'] as String,
-      _fields['body']!.text,
-    ).where((line) => line.kind != StudioDiffKind.equal).toList();
-    final confirm = await nexShowDialog<bool>(
-      context: context,
-      builder: (c) => NexAlertDialog(
-        title: Text(studioStrings(c, 'versionDiff')),
-        scrollable: true,
-        content: NexDialogBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(studioStrings(c, 'historyHint')),
-              const SizedBox(height: NexSpacing.sm),
-              if (changedLines.isEmpty)
-                Text(studioStrings(c, 'versionSameBody')),
-              for (final line in changedLines.take(40))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: NexSpacing.xs),
-                  child: NexTextDirection(
-                    text: line.text,
-                    child: Text(
-                      '${line.kind == StudioDiffKind.added ? '+' : '−'} ${line.text}',
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              if (changedLines.length > 40)
-                Text(
-                  studioStrings(c, 'versionMoreLines', {
-                    'n': changedLines.length - 40,
-                  }),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(AppLocalizations.of(c).cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(studioStrings(c, 'restore')),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted) return;
-    for (final key in _fields.keys) {
-      if (chosen[key] is String) _fields[key]!.text = chosen[key] as String;
-    }
-    _template = PromptTemplate(_fields['body']!.text);
-    setState(() {});
-  }
-
   Widget _field(String key, int limit, {int lines = 1}) => Padding(
     padding: const EdgeInsets.only(bottom: NexSpacing.md),
     child: NexTextField(
       key: ValueKey('studio-$key'),
       controller: _fields[key]!,
-      minLines: lines,
-      maxLines: key == 'body' ? 16 : lines,
+      focusNode: key == 'body' ? _bodyFocus : null,
+      minLines: key == 'body' && _focus ? null : lines,
+      maxLines: key == 'body' ? (_focus ? null : 16) : lines,
+      expands: key == 'body' && _focus,
       maxLength: limit,
       enableIMEPersonalizedLearning: false,
+      onChanged: (_) {
+        if (_steps.isNotEmpty && !_canUndo) setState(_steps.clear);
+      },
       decoration: InputDecoration(
-        counterText: studioStrings(context, 'limit', {'n': limit}),
+        counterText: _focus && key == 'body'
+            ? null
+            : studioStrings(context, 'limit', {'n': limit}),
         labelText: studioStrings(context, key == 'title' ? 'entryTitle' : key),
       ),
     ),
@@ -634,6 +545,34 @@ class _StudioEditorState extends State<StudioEditor> {
                   : 'new',
             ),
           ),
+          actions: [
+            IconButton(
+              key: const ValueKey('studio-undo'),
+              tooltip: !_canUndo
+                  ? s(context, 'undo')
+                  : s(context, 'undoAction', {'action': _steps.last.label}),
+              icon: const Icon(Icons.undo),
+              onPressed: _canUndo ? _undoStep : null,
+            ),
+            IconButton(
+              key: const ValueKey('studio-find'),
+              tooltip: s(context, 'findReplace'),
+              icon: const Icon(Icons.find_replace),
+              onPressed: this._findAndReplace,
+            ),
+            if (_focus)
+              IconButton(
+                key: const ValueKey('studio-focus-exit'),
+                tooltip: s(context, 'focusExit'),
+                icon: const Icon(Icons.close_fullscreen),
+                onPressed: () => _setFocus(false),
+              ),
+            TextButton(
+              key: const ValueKey('studio-save-top'),
+              onPressed: _saving ? null : _save,
+              child: Text(s(context, 'save')),
+            ),
+          ],
         ),
         body: _failed
             ? NexEmptyState(
@@ -646,147 +585,189 @@ class _StudioEditorState extends State<StudioEditor> {
               )
             : AbsorbPointer(
                 absorbing: _loading || _saving,
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    NexSpacing.md,
-                    NexSpacing.md,
-                    NexSpacing.md,
-                    NexSpacing.xl + nexBottomInset(context),
-                  ),
-                  children: [
-                    _field('title', 100),
-                    Text(
-                      s(context, 'syntax'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    _field('body', 50000, lines: 6),
-                    Text(
-                      s(
-                        context,
-                        _template.slotCount == 1 ? 'slotOne' : 'slots',
-                        {'n': _template.slotCount},
-                      ),
-                    ),
-                    Wrap(
-                      spacing: NexSpacing.sm,
-                      children: [
-                        TextButton.icon(
-                          key: const ValueKey('studio-insert'),
-                          onPressed: _pickBlock,
-                          icon: const Icon(Icons.extension_outlined),
-                          label: Text(s(context, 'insertBlock')),
-                        ),
-                        TextButton.icon(
-                          key: const ValueKey('studio-blank'),
-                          onPressed: _addBlank,
-                          icon: const Icon(Icons.data_object_outlined),
-                          label: Text(s(context, 'insertBlank')),
-                        ),
-                        if (widget.entry != null)
-                          TextButton.icon(
-                            onPressed: _history,
-                            icon: const Icon(Icons.history),
-                            label: Text(s(context, 'history')),
-                          ),
-                        TextButton.icon(
-                          key: const ValueKey('studio-save-block'),
-                          onPressed: _saveSelectionAsBlock,
-                          icon: const Icon(Icons.bookmark_add_outlined),
-                          label: Text(s(context, 'saveAsBlock')),
-                        ),
-                      ],
-                    ),
-                    if (_template.diagnostics.isNotEmpty) ...[
-                      const SizedBox(height: NexSpacing.sm),
-                      NexPanel(
-                        title: s(context, 'diagnosticsTitle'),
-                        icon: Icons.info_outline,
+                child: _focus
+                    ? Padding(
+                        padding: const EdgeInsets.all(NexSpacing.md),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final d in _template.diagnostics)
-                              Text(
-                                d.kind == StudioDiagnosticKind.conflict
-                                    ? s(context, 'slotConflict', {
-                                        'name': d.name,
-                                      })
-                                    : s(context, 'slotMalformed', {
-                                        'snippet': d.snippet,
-                                      }),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                            Expanded(child: _field('body', 50000)),
+                            ..._editorFeedback(context),
                           ],
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: NexSpacing.md),
-                    Text(
-                      s(context, 'statsLabel', {
-                        'chars': bodyText.characters.length,
-                        'words': bodyText.trim().isEmpty
-                            ? 0
-                            : bodyText.trim().split(RegExp(r'\s+')).length,
-                        'lines': bodyText.isEmpty
-                            ? 0
-                            : '\n'.allMatches(bodyText).length + 1,
-                      }),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: NexSpacing.md),
-                    NexMoreDetails(
-                      open: _details,
-                      onChanged: (v) {
-                        setState(() => _details = v);
-                        _draft.changed();
-                      },
-                      title: s(context, 'details'),
-                      child: Column(
+                      )
+                    : ListView(
+                        padding: EdgeInsets.fromLTRB(
+                          NexSpacing.md,
+                          NexSpacing.md,
+                          NexSpacing.md,
+                          NexSpacing.xl + nexBottomInset(context),
+                        ),
                         children: [
-                          _field('category', 40),
-                          _field('notes', 2000, lines: 3),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(s(context, 'blockLabel')),
-                            value: _block,
-                            onChanged: (v) {
-                              setState(() => _block = v);
-                              _draft.changed();
-                            },
+                          if (!_focus) ...[
+                            _field('title', 100),
+                            Text(
+                              s(context, 'syntax'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: NexSpacing.sm),
+                          ],
+                          Row(
+                            children: [
+                              Text(
+                                s(context, 'body'),
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                key: const ValueKey('studio-focus'),
+                                tooltip: s(context, 'focusMode'),
+                                icon: const Icon(Icons.open_in_full),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _setFocus(true),
+                              ),
+                            ],
                           ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(s(context, 'favorite')),
-                            value: _favorite,
-                            onChanged: (v) {
-                              setState(() => _favorite = v);
-                              _draft.changed();
-                            },
+                          _field('body', 50000, lines: 6),
+                          Text(
+                            s(
+                              context,
+                              _template.slotCount == 1 ? 'slotOne' : 'slots',
+                              {'n': _template.slotCount},
+                            ),
                           ),
+                          if (!_focus) ...[
+                            Wrap(
+                              spacing: NexSpacing.sm,
+                              children: [
+                                TextButton.icon(
+                                  key: const ValueKey('studio-insert'),
+                                  onPressed: _pickBlock,
+                                  icon: const Icon(Icons.extension_outlined),
+                                  label: Text(s(context, 'insertBlock')),
+                                ),
+                                TextButton.icon(
+                                  key: const ValueKey('studio-blank'),
+                                  onPressed: this._addBlank,
+                                  icon: const Icon(Icons.data_object_outlined),
+                                  label: Text(s(context, 'insertBlank')),
+                                ),
+                                if (widget.entry != null)
+                                  TextButton.icon(
+                                    onPressed: this._history,
+                                    icon: const Icon(Icons.history),
+                                    label: Text(s(context, 'history')),
+                                  ),
+                                TextButton.icon(
+                                  key: const ValueKey('studio-save-block'),
+                                  onPressed: _saveSelectionAsBlock,
+                                  icon: const Icon(Icons.bookmark_add_outlined),
+                                  label: Text(s(context, 'saveAsBlock')),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (_template.diagnostics.isNotEmpty) ...[
+                            const SizedBox(height: NexSpacing.sm),
+                            NexPanel(
+                              title: s(context, 'diagnosticsTitle'),
+                              icon: Icons.info_outline,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (final d in _template.diagnostics)
+                                    Text(
+                                      d.kind == StudioDiagnosticKind.conflict
+                                          ? s(context, 'slotConflict', {
+                                              'name': d.name,
+                                            })
+                                          : s(context, 'slotMalformed', {
+                                              'snippet': d.snippet,
+                                            }),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: NexSpacing.md),
+                          Text(
+                            s(context, 'statsLabel', {
+                              'chars': bodyText.characters.length,
+                              'words': bodyText.trim().isEmpty
+                                  ? 0
+                                  : bodyText
+                                        .trim()
+                                        .split(RegExp(r'\s+'))
+                                        .length,
+                              'lines': bodyText.isEmpty
+                                  ? 0
+                                  : '\n'.allMatches(bodyText).length + 1,
+                            }),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          if (!_focus) ...[
+                            const SizedBox(height: NexSpacing.md),
+                            NexMoreDetails(
+                              open: _details,
+                              onChanged: (v) {
+                                setState(() => _details = v);
+                                _draft.changed();
+                              },
+                              title: s(context, 'details'),
+                              child: Column(
+                                children: [
+                                  _field('category', 40),
+                                  _field('notes', 2000, lines: 3),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(s(context, 'blockLabel')),
+                                    value: _block,
+                                    onChanged: (v) {
+                                      setState(() => _block = v);
+                                      _draft.changed();
+                                    },
+                                  ),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(s(context, 'favorite')),
+                                    value: _favorite,
+                                    onChanged: (v) {
+                                      setState(() => _favorite = v);
+                                      _draft.changed();
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          ..._editorFeedback(context),
+                          if (!_focus) ...[
+                            FilledButton(
+                              key: const ValueKey('studio-save'),
+                              onPressed: _save,
+                              child: Text(s(context, 'save')),
+                            ),
+                          ],
                         ],
                       ),
-                    ),
-                    if (_error != null)
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    FilledButton(
-                      key: const ValueKey('studio-save'),
-                      onPressed: _save,
-                      child: Text(s(context, 'save')),
-                    ),
-                    if (_conflicted)
-                      TextButton(
-                        onPressed: () => _save(asCopy: true),
-                        child: Text(s(context, 'duplicate')),
-                      ),
-                  ],
-                ),
               ),
       ),
     );
   }
+
+  List<Widget> _editorFeedback(BuildContext context) => [
+    if (_error case final String message)
+      Text(
+        message,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+    if (_conflicted)
+      TextButton(
+        onPressed: () => _save(asCopy: true),
+        child: Text(studioStrings(context, 'duplicate')),
+      ),
+  ];
 }

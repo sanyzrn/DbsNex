@@ -7,6 +7,8 @@ import 'prompt_model.dart';
 
 class StudioConflict implements Exception {}
 
+class StudioRunLimitReached implements Exception {}
+
 /// One queue shared by every route in this module session. Fresh-body checks
 /// prevent an editor or Undo overwriting a later change.
 ///
@@ -32,6 +34,9 @@ class StudioRepository {
   ) => _serial(() async {
     final prior = await store.get('entry', id);
     if (!_sameEntry(prior, expected)) throw StudioConflict();
+    // A version of the *text* is kept only when the text fields this save
+    // actually carries differ. Keys the save does not carry — a tag-only or
+    // flag-only save — must not fabricate a revision with unchanged text.
     final changed =
         prior != null &&
         [
@@ -39,23 +44,35 @@ class StudioRepository {
           'body',
           'category',
           'notes',
-        ].any((key) => prior[key] != fields[key]);
+        ].any((key) => fields.containsKey(key) && prior[key] != fields[key]);
     await store.put('entry', id, {
       ...?prior,
       ...fields,
       'v': 1,
       'updatedAt': DateTime.now().toIso8601String(),
+      if (changed) 'versionId': store.newId(),
       if (changed)
         'history': [
           {
             ...promptRevision(prior),
             if (prior['historyName'] case final String name) 'name': name,
             'at': prior['updatedAt'],
+            'versionId': promptVersionId(prior['versionId']),
           },
-          ...(prior['history'] is List
-                  ? prior['history'] as List
-                  : const <Object?>[])
-              .take(9),
+          for (final (index, item) in PromptEntry(
+            id,
+            prior,
+          ).storedHistory.take(9).indexed)
+            if (item is Map<String, Object?>)
+              {
+                ...item,
+                'versionId': promptVersionId(
+                  item['versionId'],
+                  historyIndex: index,
+                ),
+              }
+            else
+              item,
         ],
     });
   });
@@ -73,7 +90,8 @@ class StudioRepository {
       for (final field in raw.entries)
         if (field.key != 'uses' &&
             field.key != 'lastUsedAt' &&
-            field.key != 'presets')
+            field.key != 'presets' &&
+            field.key != 'runs')
           field.key: field.value,
     };
     return jsonEncode(content(left)) == jsonEncode(content(right));
@@ -109,6 +127,35 @@ class StudioRepository {
       for (final item in presets.entries)
         if (item.key case final String id) id: item.value,
   };
+
+  Future<void> addRun(String id, Map<String, Object?> run) =>
+      _saveRuns(id, (runs) {
+        if (runs.length >= studioRunLimit) throw StudioRunLimitReached();
+        return [...runs, run];
+      });
+
+  Future<void> deleteRun(String id, String runId) => _saveRuns(
+    id,
+    (runs) => [
+      for (final run in runs)
+        if (run is! Map || run['id'] != runId) run,
+    ],
+  );
+
+  // Update the latest list inside the queue so parallel actions retain each
+  // other's work and fields from newer builds survive unchanged.
+  Future<void> _saveRuns(
+    String id,
+    List<Object?> Function(List<Object?>) update,
+  ) => _serial(() async {
+    final prior = await store.get('entry', id);
+    if (prior == null) throw StudioConflict();
+    final runs = switch (prior['runs']) {
+      final List<Object?> value => value,
+      _ => const <Object?>[],
+    };
+    await store.put('entry', id, {...prior, 'runs': update(runs)});
+  });
 
   /// Records one use of [id] — what Copy runs, and what "most used" sorts
   /// by. Only the counter fields are written; the text is merged through
