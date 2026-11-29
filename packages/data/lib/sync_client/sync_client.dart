@@ -182,12 +182,17 @@ class SyncClient implements SyncPort {
       // most outboxes are almost entirely notes, so this keeps the common
       // case at one request without leaving a large tag backlog uncovered on
       // its own.
+      final acknowledgedTags = <Tag>[];
       try {
         for (var i = 0; i < batchCount; i++) {
+          final batchTags = i < tagBatches.length
+              ? tagBatches[i]
+              : const <Tag>[];
           final push = await _push(
             notes: i < noteBatches.length ? noteBatches[i] : const [],
-            tags: i < tagBatches.length ? tagBatches[i] : const [],
+            tags: batchTags,
           );
+          acknowledgedTags.addAll(batchTags);
           merged.addAll(push.merged);
           tagRemap.addAll(push.tagRemap);
           mediaDeduped.addAll(push.mediaDeduped);
@@ -228,7 +233,7 @@ class SyncClient implements SyncPort {
       // Fold this device's tag ids into the server's canonical ones before the
       // pull, so the note↔tag joins arriving below resolve against rows that
       // exist locally.
-      final pushedTags = {for (final tag in pendingTags) tag.id: tag};
+      final pushedTags = {for (final tag in acknowledgedTags) tag.id: tag};
       final dirtyTags = {
         for (final tag in repo.listPendingTags())
           if (pushedTags[tag.id] case final old?)
@@ -241,10 +246,12 @@ class SyncClient implements SyncPort {
         ]);
       }
       final remapped = {for (final entry in tagRemap) entry.clientId};
-      repo.markTagsSynced([
-        for (final tag in pendingTags)
-          if (!remapped.contains(tag.id)) tag.id,
-      ], expected: pushedTags);
+      if (acknowledgedTags.isNotEmpty) {
+        repo.markTagsSynced([
+          for (final tag in acknowledgedTags)
+            if (!remapped.contains(tag.id)) tag.id,
+        ], expected: pushedTags);
+      }
     }
 
     // The server looked at its own disk and named the hashes it lacks the
