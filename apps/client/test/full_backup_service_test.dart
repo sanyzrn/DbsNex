@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:nex_ai/cloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -12,6 +13,7 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/full_backup.dart';
 import 'package:nex_client/platform/vault_store.dart';
 import 'package:nex_client/platform/vault_files.dart';
+
 import 'support/in_process_db.dart';
 
 class _Paths extends PathProviderPlatform {
@@ -26,6 +28,7 @@ class _Paths extends PathProviderPlatform {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    // Exercise authenticated recovery through the same service the UI uses.
     'complete backup restores library and settings together and clears recovery journal',
     () async {
       final root = Directory.systemTemp.createTempSync('nex-full-service-');
@@ -126,18 +129,23 @@ void main() {
             .value('password'),
         'changed-vault-secret',
       );
+      const storage = FlutterSecureStorage();
+      await storage.write(key: VaultStore.storageKey, value: '{broken-main');
+      await storage.write(key: VaultStore.draftKey, value: '{broken-draft');
+      await expectLater(vault.read(), throwsFormatException);
+
       final result = await services.restoreFullBackup(
         File(backup),
         key,
         allowVaultRestore: true,
       );
+      expect(result.error, isNull);
       expect(
         (await vault.read()).entries
             .singleWhere((e) => e.kind == VaultKind.password)
             .value('password'),
         'original-vault-secret',
       );
-      expect(result.error, isNull);
       final restoredId = (await vault.read()).entries
           .singleWhere((e) => e.kind == VaultKind.message)
           .value('file');

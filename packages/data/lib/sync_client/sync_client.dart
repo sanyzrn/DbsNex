@@ -163,9 +163,8 @@ class SyncClient implements SyncPort {
     final rejected = <String>[];
     final mediaWanted = <String>{};
 
-    // Set when the push was refused without the network being the reason.
-    // Thrown *after* the pull, so a poisoned outbox entry costs the device
-    // its sending but never its receiving.
+    // A server refusal is reported after receiving remote changes. A broken
+    // connection stops the cycle after accounting for earlier acknowledgements.
     (Object, StackTrace)? pushFailure;
 
     // An empty outbox skips the push entirely: the request it used to send
@@ -182,31 +181,26 @@ class SyncClient implements SyncPort {
       // most outboxes are almost entirely notes, so this keeps the common
       // case at one request without leaving a large tag backlog uncovered on
       // its own.
+      final pushedTags = <String, Tag>{};
       try {
         for (var i = 0; i < batchCount; i++) {
+          final batchTags = i < tagBatches.length
+              ? tagBatches[i]
+              : const <Tag>[];
           final push = await _push(
             notes: i < noteBatches.length ? noteBatches[i] : const [],
-            tags: i < tagBatches.length ? tagBatches[i] : const [],
+            tags: batchTags,
           );
+          for (final tag in batchTags) {
+            pushedTags[tag.id] = tag;
+          }
           merged.addAll(push.merged);
           tagRemap.addAll(push.tagRemap);
           mediaDeduped.addAll(push.mediaDeduped);
           rejected.addAll(push.rejected);
           mediaWanted.addAll(push.mediaWanted);
         }
-      } on TimeoutException {
-        // The network is not answering. A pull behind this would only double
-        // how long the database worker — which runs one command at a time —
-        // sits blocked behind this cycle, with the same nothing to show.
-        rethrow;
-      } on SocketException {
-        rethrow;
       } catch (error, stack) {
-        // The server spoke and said no (a status, a body it should not have,
-        // a contract it broke). That says nothing about the pull, and a
-        // device with a poisoned outbox entry must not stop receiving over
-        // it: the pull below still runs, then the push failure is rethrown
-        // so the caller reports the outbox, not a phantom success.
         pushFailure = (error, stack);
       }
 
@@ -228,23 +222,31 @@ class SyncClient implements SyncPort {
       // Fold this device's tag ids into the server's canonical ones before the
       // pull, so the note↔tag joins arriving below resolve against rows that
       // exist locally.
-      final pushedTags = {for (final tag in pendingTags) tag.id: tag};
-      final dirtyTags = {
-        for (final tag in repo.listPendingTags())
-          if (pushedTags[tag.id] case final old?)
-            if (old.name != tag.name || old.color != tag.color) tag.id,
-      };
-      if (tagRemap.isNotEmpty) {
+      final remapped = {for (final entry in tagRemap) entry.clientId};
+      if (remapped.isNotEmpty) {
+        final dirtyTags = {
+          for (final tag in repo.listPendingTags())
+            if (pushedTags[tag.id] case final old?)
+              if (old.name != tag.name || old.color != tag.color) tag.id,
+        };
         repo.applyTagRemap([
           for (final pair in tagRemap)
-            if (!dirtyTags.contains(pair.clientId)) pair,
+            if (pushedTags.containsKey(pair.clientId) &&
+                !dirtyTags.contains(pair.clientId))
+              pair,
         ]);
       }
-      final remapped = {for (final entry in tagRemap) entry.clientId};
-      repo.markTagsSynced([
-        for (final tag in pendingTags)
-          if (!remapped.contains(tag.id)) tag.id,
-      ], expected: pushedTags);
+      repo.markTagsSynced(
+        pushedTags.keys.where((id) => !remapped.contains(id)),
+        expected: pushedTags,
+      );
+    }
+
+    if (pushFailure case (final error, final stack)
+        when error is TimeoutException || error is SocketException) {
+      // Skip the pull when the connection is down so the database worker
+      // can serve other commands without waiting for another timeout.
+      Error.throwWithStackTrace(error, stack);
     }
 
     // The server looked at its own disk and named the hashes it lacks the
