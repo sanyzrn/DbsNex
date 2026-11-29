@@ -193,7 +193,7 @@ jobs:
         working-directory: packages/${{ matrix.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
         with:
           sdk: "3.13.7"
       # sqlite3 Dart FFI needs the system library (packages/data uses
@@ -235,7 +235,7 @@ jobs:
         working-directory: packages/data
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
         with:
           sdk: "3.13.7"
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
@@ -454,7 +454,7 @@ jobs:
       # there. This job builds debug, where lint does not run, so 17 worked
       # here while every release build died in lintVitalAnalyzeRelease; a CI
       # that does not match the release toolchain cannot catch that.
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -744,7 +744,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/backend/package-lock.json
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
         with:
           sdk: "3.13.7"
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
@@ -926,7 +926,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
         with:
           sdk: "3.13.7"
       - name: Check changed maintained sources
