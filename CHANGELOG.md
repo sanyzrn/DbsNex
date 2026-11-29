@@ -18,6 +18,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Easier text selection and formatting.** Selection handles sit below the text, a regular tap returns to the caret, and the formatting menu stays reachable above the keyboard.
 
+- **Last-viewed card highlight.** The outline clears when you leave Nex and stays cleared when you come back.
+
 ## v2.9.7
 
 - **Placeholders that sit on the line you type on.** Hints in every field — the capture sheet first among them — now share the first line's baseline and side, including a left-to-right field inside a Persian interface.

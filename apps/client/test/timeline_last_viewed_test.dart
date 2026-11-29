@@ -145,6 +145,37 @@ void main() {
       expect(highlight(third.id), findsOneWidget);
       expect(anyHighlight(), findsOneWidget);
 
+      final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+      lifecycle(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(highlight(third.id), findsOneWidget);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.paused);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(anyHighlight(), findsNothing);
+
+      // A Back gesture followed immediately by Home can leave the detail
+      // animation in flight. That old visit must not restore the outline.
+      await open('Never viewed');
+      dismiss();
+      await tester.pump();
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.paused);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(anyHighlight(), findsNothing);
+
+      await open('Never viewed');
+      dismiss();
+      await tester.pumpAndSettle();
+      expect(highlight(third.id), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await tester.pumpWidget(h.app());

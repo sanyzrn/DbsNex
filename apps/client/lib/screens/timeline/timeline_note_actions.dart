@@ -659,7 +659,18 @@ extension _TimelineNoteActions on TimelineScreenState {
     String? id,
     Future<Object?>? closed,
   ) async {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
+      return;
+    }
+    final epoch = _lastViewed.backgroundEpoch;
     await closed;
-    if (mounted) _lastViewed.mark(id);
+    // A closing animation from before the app went to the background must
+    // not bring back the outline after the user returns.
+    if (mounted && epoch == _lastViewed.backgroundEpoch) {
+      _lastViewed.mark(id);
+    }
   }
 }

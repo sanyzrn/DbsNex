@@ -708,6 +708,7 @@ class TimelineScreenState extends State<TimelineScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _lastViewed.clearOnBackground();
       _aiSummaryWake?.cancel();
       _ringingSync?.cancel();
       _greetingRollover?.cancel();
