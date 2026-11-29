@@ -122,15 +122,25 @@ with the toolbar's labels checked as tooltips rather than visible text.
 
 ## 5. Floating menu separation
 
-The card's hold menu (`MenuAnchor`) and the detail sheet's More actions menu
-(`nexShowMenuAbove`) share three values in `packages/ui/lib/widgets/nex_popup_menu.dart`:
-`nexMenuScrim` (10% black), `nexMenuShadow` and `nexMenuElevation` (8). The
-hold menu inserts a `ModalBarrier` overlay entry before the menu opens, so it
-sits behind the panel, fades in over `NexMotion.fast` and fades out before the
-entry is removed. The More actions route uses the same scrim as its
-`barrierColor`, with a fade and a 0.98-to-1 scale over the same duration. Both
-surfaces carry an `outlineVariant` hairline in every visual style except
-liquid glass, which already draws its own edge; no backdrop blur is added.
+Four menu families share three values in
+`packages/ui/lib/widgets/nex_popup_menu.dart`: `nexMenuScrim` (10% black),
+`nexMenuShadow` and `nexMenuElevation` (8). They are the card's hold menu
+(`MenuAnchor`), the detail sheet's More actions (`nexShowMenuAbove`), a link's
+context menu (`nexShowContextMenu`) and a page's ⋮ menu
+(`NexPopupMenuButton`).
+
+The hold menu paints the scrim in an overlay layer above the page but below
+its panel, wrapped in `IgnorePointer`: it only paints, so the menu's rows and
+the `MenuAnchor`'s outside-tap region keep receiving taps. The three
+route-backed menus push a transparent `DialogRoute` whose `barrierColor` is
+the same scrim *before* their own route, so the scrim is route-owned, sits
+under the panel, and fades in and out with the platform animation. The scrim
+route is popped only once it is the route on top, after the menu above it has
+closed.
+
+All four surfaces carry an `outlineVariant` hairline and elevation 8 in light,
+dark and minimal; liquid glass keeps its own edge and stays flat. No backdrop
+blur is added, so the scrim costs one rectangle to paint.
 
 ## 6. Caret and focus lifecycle
 
@@ -160,8 +170,9 @@ paragraph fields where Enter inserts a line break.
 Regression tests: `test/nex_editor_focus_test.dart` (one caret across two
 editors, selection preserved across focus changes),
 `test/nex_text_field_keyboard_test.dart` (text/Done, multiline/Newline,
-specialised keys, explicit action), `test/nex_menu_scrim_test.dart` (scrim,
-elevation and dismissal for both menus), and a Prompt Studio case in
+specialised keys, explicit action), `test/nex_menu_scrim_test.dart` (all four
+menu families in light, dark, minimal and glass: scrim, surface colour,
+elevation, hairline, and a row that still takes its tap), and a Prompt Studio case in
 `test/modules/prompt_studio/studio_widget_test.dart` that reads the real title
 and body IME configuration.
 

@@ -14,7 +14,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Only the commands that apply.** Paste appears only when the clipboard holds words, Select all disappears once everything is selected, and formatting is offered only over a real selection.
 
-- **Menus that lift off the page.** A note's hold menu and the item sheet's More actions now sit on a raised, outlined surface over a quiet scrim, with a soft shadow and a short fade in and out.
+- **Menus that lift off the page.** Every floating menu — a note's hold menu, the item sheet's More actions, a link's context menu and a page's ⋮ menu — now shares one raised, outlined surface over a quiet scrim, with a soft shadow and a short fade in and out.
 
 - **One caret, in the field you are typing in.** Moving between fields — in Prompt Studio or any other form — puts the previous field's caret, handles and toolbar away instead of leaving every editor blinking at once.
 

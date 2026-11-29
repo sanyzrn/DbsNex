@@ -53,10 +53,13 @@ Working convention:
   overflow menu on the shared menu surface. No horizontal scrolling, labels as
   tooltips and semantics, direction-aware order, themed shadow, outline, corner
   and spacing.
-- The note hold menu and the detail sheet's More actions menu share a 10% black
-  scrim, an elevation-8 shadow with a hairline outline, and a short fade. The
-  scrim is a plain barrier — no backdrop blur. The hold menu's scrim is an
-  overlay entry inserted before the menu so it fades out with the menu.
+- Every floating menu — the note hold menu, the detail sheet's More actions,
+  link context menus (`nexShowContextMenu`) and page ⋮ menus
+  (`NexPopupMenuButton`) — shares a 10% black scrim, an elevation-8 shadow with
+  a hairline outline, and a short fade. The scrim is a plain layer — no
+  backdrop blur. The hold menu paints it in a tap-transparent overlay entry;
+  the route-backed menus push a transparent `DialogRoute` with the scrim as its
+  barrier before their own route, so it sits under the panel and fades with it.
 - A caret layer that follows the editor's focus node, so only the focused field
   paints a caret and runs a blink timer. Losing focus also puts away Android's
   handles, collapsed handle, magnifier and toolbar. The layer stays in the
@@ -71,7 +74,10 @@ Working convention:
   hidden when the whole document is already selected; formatting only over an
   expanded selection. The clipboard is asked on a selection's first expansion,
   not per caret move.
-- Validation: `test/nex_text_input_polish_test.dart` (placeholder baseline in
+- Validation: `test/nex_menu_scrim_test.dart` (all four menu families in
+  light, dark, minimal and glass: scrim, surface colour, elevation, hairline,
+  and that a menu row still takes its tap);
+  `test/nex_text_input_polish_test.dart` (placeholder baseline in
   Persian, fixed-LTR hint direction, RTL/LTR handle sides, Paste availability,
   Select all suppression); the existing editor, input, audit, field and format
   menu suites; full-app analysis. No device was available, so soft-keyboard

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -68,12 +66,10 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
   bool _isOpen = false;
   bool _ducking = false;
 
-  /// The dimming behind the open menu, and its fade. Inserted before the
-  /// [MenuAnchor]'s own overlay entry so the menu paints above it; removed
-  /// after the fade-out so closing is not a cut.
-  OverlayEntry? _scrim;
-  final _scrimVisible = ValueNotifier<bool>(false);
-  Timer? _scrimRemoval;
+  /// The dimming behind the open menu, and its fade. A paint-only layer: the
+  /// [MenuAnchor]'s own outside-tap region still receives taps, and the layer
+  /// is removed after the fade-out so closing is not a cut.
+  final _scrim = NexMenuScrimController();
 
   void _open([Offset? position]) {
     if (widget.onHold case final hold?) {
@@ -97,44 +93,9 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
     });
   }
 
-  void _showScrim() {
-    if (!mounted) return;
-    _scrimRemoval?.cancel();
-    if (_scrim == null) {
-      final label = MaterialLocalizations.of(context).modalBarrierDismissLabel;
-      _scrim = OverlayEntry(
-        builder: (context) => ValueListenableBuilder<bool>(
-          valueListenable: _scrimVisible,
-          builder: (context, visible, _) => IgnorePointer(
-            ignoring: !visible,
-            child: AnimatedOpacity(
-              opacity: visible ? 1 : 0,
-              duration: NexMotion.fast,
-              curve: NexMotion.curve,
-              child: ModalBarrier(
-                color: nexMenuScrim,
-                dismissible: true,
-                onDismiss: _controller.close,
-                semanticsLabel: label,
-              ),
-            ),
-          ),
-        ),
-      );
-      Overlay.of(context).insert(_scrim!);
-    }
-    _scrimVisible.value = true;
-  }
+  void _showScrim() => _scrim.show(context);
 
-  void _hideScrim() {
-    if (_scrim == null) return;
-    _scrimVisible.value = false;
-    _scrimRemoval?.cancel();
-    _scrimRemoval = Timer(NexMotion.fast, () {
-      _scrim?.remove();
-      _scrim = null;
-    });
-  }
+  void _hideScrim() => _scrim.hide();
 
   /// The screen's tap rule (W4.5), or one of this menu's own where the screen
   /// has none. The card the menu was opened from sits inside the menu's own
@@ -181,10 +142,7 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
 
   @override
   void dispose() {
-    _scrimRemoval?.cancel();
-    _scrim?.remove();
-    _scrim = null;
-    _scrimVisible.dispose();
+    _scrim.dispose();
     _ownGuard.dispose();
     super.dispose();
   }

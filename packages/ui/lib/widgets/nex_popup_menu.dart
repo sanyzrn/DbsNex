@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -85,6 +86,68 @@ const nexMenuShadow = Color(0x38000000);
 /// flat against a busy page, and still light enough to stay a menu.
 const nexMenuElevation = 8.0;
 
+/// The scrim that sits under the hold menu, with its fade.
+///
+/// The hold menu has no modal route of its own to set a barrier colour on, so
+/// this inserts a paint layer into the same overlay before the menu is opened,
+/// then fades it out on close before removing the entry. Menus that do own a
+/// route (a link context menu, a page's ⋮ menu) put the scrim in a transparent
+/// route below their own instead, so the platform route owns the fade.
+///
+/// The layer only paints and never takes a tap: a menu's own outside-tap
+/// handling (the MenuAnchor's tap region, a popup route's barrier) is what
+/// dismisses it. A layer allowed to take taps could otherwise sit above the
+/// menu and swallow the menu's own rows.
+class NexMenuScrimController {
+  NexMenuScrimController();
+
+  OverlayEntry? _entry;
+  final _visible = ValueNotifier<bool>(false);
+  Timer? _removal;
+
+  void show(BuildContext context) {
+    if (!context.mounted) return;
+    _removal?.cancel();
+    if (_entry == null) {
+      _entry = OverlayEntry(
+        builder: (context) => ValueListenableBuilder<bool>(
+          valueListenable: _visible,
+          builder: (context, visible, _) => IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: NexMotion.fast,
+              curve: NexMotion.curve,
+              child: const ColoredBox(
+                color: nexMenuScrim,
+                child: SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+      Overlay.of(context).insert(_entry!);
+    }
+    _visible.value = true;
+  }
+
+  void hide() {
+    if (_entry == null) return;
+    _visible.value = false;
+    _removal?.cancel();
+    _removal = Timer(NexMotion.fast, () {
+      _entry?.remove();
+      _entry = null;
+    });
+  }
+
+  void dispose() {
+    _removal?.cancel();
+    _entry?.remove();
+    _entry = null;
+    _visible.dispose();
+  }
+}
+
 /// A dropdown field's list is a menu too: the same corners and surface as
 /// every other, set with these two on `DropdownButton` and
 /// `DropdownButtonFormField` (their own defaults are a square canvas).
@@ -141,31 +204,82 @@ PopupMenuItem<T> nexMenuItem<T>({
   ),
 );
 
+/// A transparent route whose only child is [nexMenuScrim], pushed below a
+/// menu that owns its own route. The platform route drives the scrim's fade,
+/// so the menu keeps its own barrier, animations and keyboard handling.
+DialogRoute<void> _nexMenuScrimRoute(BuildContext context) {
+  final navigator = Navigator.of(context);
+  final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  return DialogRoute<void>(
+    context: context,
+    themes: themes,
+    barrierColor: nexMenuScrim,
+    barrierDismissible: false,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    useSafeArea: false,
+    animationStyle: AnimationStyle(
+      duration: NexMotion.of(context, NexMotion.fast),
+      curve: NexMotion.curve,
+      reverseCurve: NexMotion.exitCurve,
+    ),
+    builder: (_) => const SizedBox.shrink(),
+  );
+}
+
+/// Pops [route] once it is the route on top, so the scrim fades after the menu
+/// above it has finished closing rather than cutting out underneath it.
+void _popScrimWhenTop(NavigatorState navigator, Route<void> route) {
+  if (!route.isActive) return;
+  if (route.isCurrent) {
+    navigator.pop();
+    return;
+  }
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => _popScrimWhenTop(navigator, route),
+  );
+  WidgetsBinding.instance.scheduleFrame();
+}
+
 /// The same floating material and corners as the card's hold menu, at a
-/// pointer position rather than a button. A single blur surrounds all rows.
+/// pointer position rather than a button.
 Future<T?> nexShowContextMenu<T>({
   required BuildContext context,
   required RelativeRect position,
   required List<PopupMenuEntry<T>> items,
-}) {
+}) async {
   final glass = context.nexVisualStyle.liquidGlass;
-  return showMenu<T>(
-    context: context,
-    position: position,
-    constraints: nexMenuConstraints,
-    color: glass
-        ? Colors.transparent
-        : Theme.of(context).colorScheme.surfaceContainerHigh,
-    surfaceTintColor: Colors.transparent,
-    elevation: glass || context.nexVisualStyle.minimal ? 0 : 3,
-    menuPadding: glass
-        ? EdgeInsets.zero
-        : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(NexRadius.lg),
-    ),
-    items: glass ? [_GlassMenuGroup<T>(entries: items)] : items,
-  );
+  final minimal = context.nexVisualStyle.minimal;
+  final scheme = Theme.of(context).colorScheme;
+  final navigator = Navigator.of(context);
+  final scrim = _nexMenuScrimRoute(context);
+  // The scrim route is pushed first, so its barrier sits under the menu route.
+  navigator.push(scrim);
+  try {
+    return await showMenu<T>(
+      context: context,
+      position: position,
+      constraints: nexMenuConstraints,
+      color: glass ? Colors.transparent : scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: nexMenuShadow,
+      elevation: glass || minimal ? 0 : nexMenuElevation,
+      menuPadding: glass
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        side: glass
+            ? BorderSide.none
+            : BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+                width: 0.5,
+              ),
+      ),
+      items: glass ? [_GlassMenuGroup<T>(entries: items)] : items,
+    );
+  } finally {
+    _popScrimWhenTop(navigator, scrim);
+  }
 }
 
 /// Opens a menu above a bottom toolbar, aligned with its trailing edge.
@@ -350,7 +464,7 @@ class _MenuAboveLayout extends SingleChildLayoutDelegate {
 }
 
 /// One bounded glass surface around a menu, rather than one blur per entry.
-class NexPopupMenuButton<T> extends StatelessWidget {
+class NexPopupMenuButton<T> extends StatefulWidget {
   const NexPopupMenuButton({
     super.key,
     required this.itemBuilder,
@@ -391,47 +505,100 @@ class NexPopupMenuButton<T> extends StatelessWidget {
   final bool? requestFocus;
 
   @override
+  State<NexPopupMenuButton<T>> createState() => _NexPopupMenuButtonState<T>();
+}
+
+class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
+  DialogRoute<void>? _scrim;
+  NavigatorState? _navigator;
+
+  void _showScrim() {
+    if (_scrim?.isActive ?? false) return;
+    final navigator = Navigator.of(context);
+    _navigator = navigator;
+    _scrim = _nexMenuScrimRoute(context);
+    navigator.push(_scrim!);
+  }
+
+  void _hideScrim() {
+    final route = _scrim;
+    final navigator = _navigator;
+    _scrim = null;
+    _navigator = null;
+    if (route != null && navigator != null) {
+      _popScrimWhenTop(navigator, route);
+    }
+  }
+
+  @override
+  void dispose() {
+    final route = _scrim;
+    if (route?.isActive ?? false) route!.navigator?.removeRoute(route);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final glass = context.nexVisualStyle.liquidGlass;
+    final minimal = context.nexVisualStyle.minimal;
     final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(NexRadius.lg);
     // The card's hold menu is the reference: the same width, corners, surface,
-    // shadow and padding unless a caller has a reason to differ.
+    // scrim, shadow and hairline unless a caller has a reason to differ.
     return PopupMenuButton<T>(
       constraints: nexMenuConstraints,
       popUpAnimationStyle:
-          popUpAnimationStyle ??
+          widget.popUpAnimationStyle ??
           AnimationStyle(duration: NexMotion.standard, curve: NexMotion.curve),
-      initialValue: glass ? null : initialValue,
-      onOpened: onOpened,
-      onSelected: onSelected,
-      onCanceled: onCanceled,
-      requestFocus: requestFocus,
-      tooltip: tooltip,
-      icon: icon,
-      enabled: enabled,
-      padding: padding,
-      offset: offset,
-      position: position,
+      initialValue: glass ? null : widget.initialValue,
+      onOpened: () {
+        _showScrim();
+        widget.onOpened?.call();
+      },
+      onSelected: (value) {
+        _hideScrim();
+        widget.onSelected?.call(value);
+      },
+      onCanceled: () {
+        _hideScrim();
+        widget.onCanceled?.call();
+      },
+      requestFocus: widget.requestFocus,
+      tooltip: widget.tooltip,
+      icon: widget.icon,
+      enabled: widget.enabled,
+      padding: widget.padding,
+      offset: widget.offset,
+      position: widget.position,
       color: glass
           ? Colors.transparent
-          : (color ?? scheme.surfaceContainerHigh),
+          : (widget.color ?? scheme.surfaceContainerHigh),
       surfaceTintColor: Colors.transparent,
-      elevation: glass || context.nexVisualStyle.minimal ? 0 : (elevation ?? 3),
+      shadowColor: nexMenuShadow,
+      elevation: glass || minimal ? 0 : (widget.elevation ?? nexMenuElevation),
       shape:
-          shape ??
+          widget.shape ??
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.lg),
+            borderRadius: radius,
+            side: glass
+                ? BorderSide.none
+                : BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                    width: 0.5,
+                  ),
           ),
-      borderRadius: borderRadius,
+      borderRadius: widget.borderRadius,
       menuPadding: glass
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
       itemBuilder: (context) {
-        final entries = itemBuilder(context);
+        final entries = widget.itemBuilder(context);
         if (!glass || entries.isEmpty) return entries;
-        return [_GlassMenuGroup<T>(entries: entries, selected: initialValue)];
+        return [
+          _GlassMenuGroup<T>(entries: entries, selected: widget.initialValue),
+        ];
       },
-      child: child,
+      child: widget.child,
     );
   }
 }

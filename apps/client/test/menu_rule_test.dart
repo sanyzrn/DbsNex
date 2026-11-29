@@ -76,7 +76,9 @@ void main() {
     final surface = tester
         .widgetList<Material>(find.byType(Material))
         .firstWhere(
-          (m) => m.shape is RoundedRectangleBorder && m.elevation == 3,
+          (m) =>
+              m.shape is RoundedRectangleBorder &&
+              m.elevation == nexMenuElevation,
         );
     expect(
       (surface.shape! as RoundedRectangleBorder).borderRadius,
