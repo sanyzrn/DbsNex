@@ -1,9 +1,11 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/modules/security_tools/secret_math.dart';
 import 'package:nex_client/modules/security_tools/link_math.dart';
 import 'package:nex_client/modules/security_tools/account_model.dart';
+import 'package:nex_client/modules/security_tools/security_shared.dart';
 
 void main() {
   test(
@@ -219,6 +221,72 @@ void main() {
       expect(a.next, 'mfa');
       expect(SecurityAccount('bad', {'checks': 42}).valid, false);
       expect(SecurityAccount('bad', {'checks': 42}).done, 0);
+    },
+  );
+  test('the recovery phone is a fifth check, and an offered-away check leaves the counts', () {
+    // An older record, written before the phone check existed: the phone
+    // reads as not reviewed, never as done, and nothing else changes.
+    final older = SecurityAccount('a', {
+      'v': 1,
+      'label': 'Email',
+      'checks': {
+        'unique': 'done',
+        'mfa': 'done',
+        'recovery': 'done',
+        'sessions': 'done',
+      },
+    });
+    expect(older.state('phone'), 'unknown');
+    expect(older.next, 'phone');
+    expect(older.done, 4);
+    expect(older.reviewable, 5);
+    // A check the service does not offer is never counted as left to do.
+    final offeredAway = SecurityAccount('b', {
+      'v': 1,
+      'label': 'Email',
+      'checks': {
+        'unique': 'done',
+        'mfa': 'unavailable',
+        'recovery': 'unavailable',
+        'sessions': 'unavailable',
+        'phone': 'unavailable',
+      },
+    });
+    expect(offeredAway.done, 1);
+    expect(offeredAway.reviewable, 1);
+    expect(offeredAway.next, isNull);
+  });
+  test(
+    'summarize offers the alias alone, and only for a readable checklist',
+    () {
+      ModuleRecord record(
+        Map<String, Object?> body, {
+        String kind = 'account',
+      }) => ModuleRecord(
+        module: 'security_tools',
+        kind: kind,
+        id: 'a',
+        body: body,
+        updatedAt: DateTime(2026, 11, 29),
+      );
+      final summary = SecurityShared.summarize(
+        record({
+          'v': 1,
+          'label': 'Personal email',
+          'checks': {'mfa': 'done'},
+        }),
+      );
+      expect(summary!.title, 'Personal email');
+      expect(summary.detail, isNull);
+      expect(summary.private, isTrue);
+      expect(SecurityShared.summarize(record({'v': 1, 'checks': 42})), isNull);
+      expect(SecurityShared.summarize(record({'v': 1, 'label': ' '})), isNull);
+      expect(
+        SecurityShared.summarize(
+          record({'v': 1, 'label': 'Email'}, kind: 'draft'),
+        ),
+        isNull,
+      );
     },
   );
 }

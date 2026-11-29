@@ -184,4 +184,47 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets(
+    'the byte counter follows Persian input and stops an oversized one',
+    (t) async {
+      final h = await NexTestHarness.create(name: 'security_codec_bytes_');
+      addTearDown(h.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SecurityCodecScreen(),
+        ),
+      );
+      await settleSecurity(t);
+      final input = find.byKey(const ValueKey('security-codec-input'));
+      final run = find.byKey(const ValueKey('security-codec-run'));
+      FilledButton? button() => t.widget<FilledButton>(
+        find.byKey(const ValueKey('security-codec-run')),
+      );
+      // Nothing to convert while the input is empty.
+      expect(button()?.onPressed, isNull);
+      // Persian is two bytes a letter: four letters are eight bytes, and
+      // the limit line counts them instead of guessing from characters.
+      await enterNexText(t, input, 'سلام');
+      await t.pump();
+      expect(find.text('8 of 8192 bytes so far.'), findsOneWidget);
+      expect(button()?.onPressed, isNotNull);
+      // Past the byte limit the button steps back and the line says why,
+      // in the field's own words, before anything is converted.
+      await enterNexText(t, input, 'ش' * 5000);
+      await t.pump();
+      expect(
+        find.text('Over the 8192-byte limit. Shorten the text to convert it.'),
+        findsOneWidget,
+      );
+      expect(button()?.onPressed, isNull);
+      await revealSecurity(t, run);
+      await t.tap(run, warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('security-codec-output')), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
 }

@@ -230,7 +230,7 @@ class _SecurityHomeState extends State<SecurityHome> {
                               ? s(context, 'invalid')
                               : a.next == null
                               ? s(context, 'reviewed')
-                              : '${s(context, 'progress', {'n': a.done})} · ${s(context, 'next', {'item': s(context, a.next!)})}',
+                              : '${s(context, 'progress', {'n': a.done, 'total': a.reviewable})} · ${s(context, 'next', {'item': s(context, a.next!)})}',
                         ),
                         onTap: _busy ? null : () => _edit(a),
                         trailing: NexPopupMenuButton<String>(

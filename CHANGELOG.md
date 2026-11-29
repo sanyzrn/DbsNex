@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Security toolbox: the recovery phone is a key too.** The account checklist asks a fifth question — the recovery phone and its SIM — because in Iran a stolen number receives the very codes that sign into banks and services. Each checklist now counts only the checks a service still offers, so an option the service does not give no longer reads as something left undone, and the quick view's bar agrees.
+
+- **Security toolbox: when a number suddenly loses signal.** A new case in the response guide walks the first steps of a possible SIM ownership transfer: regain the number through the operator's own official channels, call the bank on the number printed on the card at once, and know the verified reporting route — online reports to the FATA cyber police (csirc.policefata.ir), whose 096380 cyber emergency line may coordinate with banks to restrict suspicious transfers.
+
+- **Security toolbox: honest bytes in Text converters.** A live line under the input counts the real size in bytes as you type — most Persian letters use two bytes, and the old limit line only explained itself after a failed conversion — and past the limit the convert button steps back and says why, instead of trying and failing.
 - **Converter: exact age between two dates.** The days-between sheet now also reads the span as years, months and days, counted in the calendar the dates are in — a Persian birthdate reads a Persian age, the way forms and school enrolment ask for it. One day no longer says "1 days", and the two ends of the sum are labelled From and To.
 
 - **Converter: the comma reads as a decimal separator.** Typing 2,5 now means two and a half — the key a Persian or Arabic keyboard puts where an English one has the point — wherever it is not plainly the grouping form 1,234, which still reads as one number. Reading "2,5" as 25 was a silent tenfold error.

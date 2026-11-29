@@ -14,13 +14,19 @@ class _SecurityIncidentScreenState extends State<SecurityIncidentScreen> {
   @override
   Widget build(BuildContext context) {
     final s = securityStrings;
-    final steps = [
-      'trustedRoute',
-      if (_case == 'sharedPassword') 'changeExposed',
-      if (_case != 'openedOnly') 'revoke',
-      if (_case == 'openedOnly') 'downloads',
-      'contact',
-    ];
+    // A SIM moved to someone else's name is the one case where the first
+    // move is not with the service: the number itself has to be recovered,
+    // and every code it receives is compromised until it is back.
+    final steps = switch (_case) {
+      'simTakeover' => const ['simBlock', 'simBanks', 'revoke', 'contact'],
+      _ => [
+        'trustedRoute',
+        if (_case == 'sharedPassword') 'changeExposed',
+        if (_case != 'openedOnly') 'revoke',
+        if (_case == 'openedOnly') 'downloads',
+        'contact',
+      ],
+    };
     return Scaffold(
       appBar: NexAppBar(title: Text(s(context, 'incident'))),
       body: ListView(
@@ -37,7 +43,12 @@ class _SecurityIncidentScreenState extends State<SecurityIncidentScreen> {
             spacing: NexSpacing.sm,
             runSpacing: NexSpacing.sm,
             children: [
-              for (final key in ['sharedPassword', 'sharedCode', 'openedOnly'])
+              for (final key in [
+                'sharedPassword',
+                'sharedCode',
+                'openedOnly',
+                'simTakeover',
+              ])
                 ChoiceChip(
                   label: Text(s(context, key)),
                   selected: _case == key,

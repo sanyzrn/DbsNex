@@ -16,12 +16,7 @@ void main() {
   const duesPending = <String>{};
 
   /// Modules without a `summarize` line per record yet.
-  const summaryPending = {
-    'converter',
-    'prompt_studio',
-    'security_tools',
-    'smoke_free',
-  };
+  const summaryPending = {'converter', 'prompt_studio', 'smoke_free'};
 
   final folders = Directory(p.join('lib', 'modules'))
       .listSync()
