@@ -29,7 +29,7 @@ class NexTextField extends StatefulWidget {
     this.autofocus = false,
     this.enabled = true,
     this.readOnly = false,
-    this.keyboardType = TextInputType.multiline,
+    this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.sentences,
     this.onChanged,
@@ -67,7 +67,17 @@ class NexTextField extends StatefulWidget {
   final bool autofocus;
   final bool enabled;
   final bool readOnly;
-  final TextInputType keyboardType;
+
+  /// The keys a field asks for.
+  ///
+  /// Null follows the field's shape: a single-line field gets the ordinary
+  /// text keyboard, and a paragraph field the multiline one. Callers that
+  /// need digits, a URL or an email address say so.
+  final TextInputType? keyboardType;
+
+  /// The keyboard's action key. Null is Done for one line and Newline for a
+  /// paragraph, the same rule `TextField` applies, so a title can never grow
+  /// a line break that it would then discard.
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onChanged;
@@ -112,12 +122,23 @@ class _NexTextFieldState extends State<NexTextField> {
 
   final _nativeKey = GlobalKey();
 
+  bool _isSingleLine(NexTextField field) =>
+      !field.expands && field.maxLines == 1;
+
+  TextInputType _keyboardTypeOf(NexTextField field) =>
+      field.keyboardType ??
+      (_isSingleLine(field) ? TextInputType.text : TextInputType.multiline);
+
+  TextInputAction _actionOf(NexTextField field) =>
+      field.textInputAction ??
+      (_isSingleLine(field) ? TextInputAction.done : TextInputAction.newline);
+
   bool _usesParagraphs(NexTextField field) =>
-      field.maxLines != 1 &&
+      !_isSingleLine(field) &&
       field.textDirection == null &&
       !field.monospace &&
       field.onCopy == null &&
-      field.keyboardType == TextInputType.multiline &&
+      _keyboardTypeOf(field) == TextInputType.multiline &&
       (field.inputFormatters?.isEmpty ?? true);
 
   @override
@@ -160,8 +181,8 @@ class _NexTextFieldState extends State<NexTextField> {
       autofocus: widget.autofocus,
       enabled: widget.enabled,
       readOnly: widget.readOnly,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction ?? TextInputAction.newline,
+      keyboardType: _keyboardTypeOf(widget),
+      textInputAction: _actionOf(widget),
       textCapitalization: widget.textCapitalization,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
@@ -196,8 +217,8 @@ class _NexTextFieldState extends State<NexTextField> {
       autofocus: widget.autofocus,
       enabled: widget.enabled,
       readOnly: widget.readOnly,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction,
+      keyboardType: _keyboardTypeOf(widget),
+      textInputAction: _actionOf(widget),
       textCapitalization: widget.textCapitalization,
       onChanged: widget.onChanged,
       inputFormatters: widget.inputFormatters,

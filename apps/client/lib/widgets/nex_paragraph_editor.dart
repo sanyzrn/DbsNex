@@ -126,6 +126,10 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   final _localFocus = FocusNode(debugLabel: 'Nex prose editor');
   FocusNode get _focus => widget.focusNode ?? _localFocus;
 
+  /// The node [_focus] answered with when the listener was added. A widget
+  /// may swap its focus node; the old one must stop hearing from this state.
+  FocusNode? _watchedFocus;
+
   TextStyle? _lastStyle;
   Stylesheet? _stylesheet;
   _FieldHeightCache? _heightCache;
@@ -197,9 +201,40 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     ];
     _build(widget.controller.text, widget.controller.selection);
     widget.controller.addListener(_onControllerChanged);
+    _watchFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _askClipboard();
     });
+  }
+
+  void _watchFocus() {
+    if (identical(_watchedFocus, _focus)) return;
+    _watchedFocus?.removeListener(_onFocusChanged);
+    _watchedFocus = _focus;
+    _watchedFocus!.addListener(_onFocusChanged);
+  }
+
+  /// Puts away what a field should not show once it loses the keyboard.
+  ///
+  /// The caret itself is handled inside the editor's own layer (see
+  /// `_NexCaretLayer`), which follows the focus node without rebuilding the
+  /// document. This listener only puts the handles, magnifier and toolbar
+  /// away, so switching fields does not leave a second selection lying on
+  /// the page.
+  void _onFocusChanged() {
+    if (!mounted) return;
+    if (_focus.hasFocus) {
+      _androidControls.blinkCaret();
+      return;
+    }
+    _androidControls
+      ..doNotBlinkCaret()
+      ..hideToolbar()
+      ..hideCollapsedHandle()
+      ..hideExpandedHandles()
+      ..hideMagnifier();
+    _iosControls.hideToolbar();
+    _contextMenuController.remove();
   }
 
   @override
@@ -238,6 +273,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
         if (mounted && (widget.readOnly || !widget.enabled)) _hideToolbars();
       });
     }
+    if (oldWidget.focusNode != widget.focusNode) _watchFocus();
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
@@ -250,6 +286,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   @override
   void dispose() {
     _contextMenuController.remove();
+    _watchedFocus?.removeListener(_onFocusChanged);
     widget.controller.removeListener(_onControllerChanged);
     _scroll.dispose();
     _androidControls.dispose();

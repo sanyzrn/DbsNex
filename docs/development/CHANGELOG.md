@@ -53,6 +53,20 @@ Working convention:
   overflow menu on the shared menu surface. No horizontal scrolling, labels as
   tooltips and semantics, direction-aware order, themed shadow, outline, corner
   and spacing.
+- The note hold menu and the detail sheet's More actions menu share a 10% black
+  scrim, an elevation-8 shadow with a hairline outline, and a short fade. The
+  scrim is a plain barrier — no backdrop blur. The hold menu's scrim is an
+  overlay entry inserted before the menu so it fades out with the menu.
+- A caret layer that follows the editor's focus node, so only the focused field
+  paints a caret and runs a blink timer. Losing focus also puts away Android's
+  handles, collapsed handle, magnifier and toolbar. The layer stays in the
+  document overlay list (swapping builders mid-frame tears an element out) and
+  renders an empty box while unfocused.
+- `NexTextField` now derives the keyboard from the field's shape: one line gets
+  `TextInputType.text` and `TextInputAction.done`, a paragraph keeps multiline
+  and newline, and an explicit value always wins. Prompt Studio's title and
+  category, the habit unit and the security account label are single-line; the
+  body and notes keep Enter for a line break.
 - Paste is offered only after `Clipboard.hasStrings` says yes; Select all is
   hidden when the whole document is already selected; formatting only over an
   expanded selection. The clipboard is asked on a selection's first expansion,

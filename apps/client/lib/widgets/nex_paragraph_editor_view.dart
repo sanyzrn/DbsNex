@@ -463,13 +463,16 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
                 const SuperEditorIosHandlesDocumentLayerBuilder(),
                 const SuperEditorAndroidToolbarFocalPointDocumentLayerBuilder(),
                 const SuperEditorAndroidHandlesDocumentLayerBuilder(),
-                DefaultCaretOverlayBuilder(
+                // Only the focused field draws a caret. An inactive editor
+                // keeps its selection in the controller, but has no caret
+                // and no blink timer while another field has the keyboard.
+                _NexCaretOverlayBuilder(
+                  focusNode: _focus,
                   caretStyle: CaretStyle(
                     width: 2,
                     color: theme.colorScheme.primary,
                     borderRadius: BorderRadius.circular(NexRadius.xs),
                   ),
-                  displayCaretWithExpandedSelection: false,
                 ),
               ],
               imeConfiguration: _NexImeConfiguration(
@@ -590,6 +593,64 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       ),
     );
   }
+}
+
+/// Draws the caret only while [focusNode] holds the keyboard.
+///
+/// The layer stays in the document's overlay list — swapping an overlay
+/// builder in and out while focus moves tears an element out mid-frame — but
+/// an inactive editor's layer is an empty box. That also disposes the blink
+/// controller, so an unfocused field neither paints a caret nor ticks one.
+class _NexCaretOverlayBuilder implements SuperEditorLayerBuilder {
+  const _NexCaretOverlayBuilder({
+    required this.focusNode,
+    required this.caretStyle,
+  });
+
+  final FocusNode focusNode;
+  final CaretStyle caretStyle;
+
+  @override
+  ContentLayerWidget build(
+    BuildContext context,
+    SuperEditorContext editContext,
+  ) => _NexCaretLayer(
+    focusNode: focusNode,
+    composer: editContext.composer,
+    documentLayout: editContext.documentLayout,
+    caretStyle: caretStyle,
+  );
+}
+
+class _NexCaretLayer extends ContentLayerStatelessWidget {
+  const _NexCaretLayer({
+    required this.focusNode,
+    required this.composer,
+    required this.documentLayout,
+    required this.caretStyle,
+  });
+
+  final FocusNode focusNode;
+  final DocumentComposer composer;
+  final DocumentLayout documentLayout;
+  final CaretStyle caretStyle;
+
+  @override
+  Widget doBuild(
+    BuildContext context,
+    Element? contentElement,
+    RenderObject? contentLayout,
+  ) => ListenableBuilder(
+    listenable: focusNode,
+    builder: (context, _) => focusNode.hasFocus
+        ? CaretDocumentOverlay(
+            composer: composer,
+            documentLayoutResolver: () => documentLayout,
+            caretStyle: caretStyle,
+            displayCaretWithExpandedSelection: false,
+          )
+        : const SizedBox.shrink(),
+  );
 }
 
 /// Reports the first text line's baseline to an enclosing [InputDecorator],

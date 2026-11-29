@@ -14,6 +14,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Only the commands that apply.** Paste appears only when the clipboard holds words, Select all disappears once everything is selected, and formatting is offered only over a real selection.
 
+- **Menus that lift off the page.** A note's hold menu and the item sheet's More actions now sit on a raised, outlined surface over a quiet scrim, with a soft shadow and a short fade in and out.
+
+- **One caret, in the field you are typing in.** Moving between fields — in Prompt Studio or any other form — puts the previous field's caret, handles and toolbar away instead of leaving every editor blinking at once.
+
+- **The right keyboard for every field.** One-line titles and names offer Done instead of Enter, multi-line editors keep Enter for a line break, and number, date, link and email fields ask for the keys they need.
+
 
 - **Converter: exact age between two dates.** The days-between sheet now also reads the span as years, months and days, counted in the calendar the dates are in — a Persian birthdate reads a Persian age, the way forms and school enrolment ask for it. One day no longer says "1 days", and the two ends of the sum are labelled From and To.
 

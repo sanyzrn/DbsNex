@@ -107,9 +107,11 @@ void main() {
       );
       expect(superEditor.stylesheet.rules, hasLength(1));
 
-      final caretOverlay = superEditor.documentOverlayBuilders
-          .whereType<DefaultCaretOverlayBuilder>()
-          .single;
+      // The caret layer is the app's own now: it paints only for the focused
+      // field, but the style it paints is still the theme's accent.
+      final caretOverlay = tester.widget<CaretDocumentOverlay>(
+        find.byType(CaretDocumentOverlay),
+      );
       expect(caretOverlay.caretStyle.color, theme.colorScheme.primary);
       expect(caretOverlay.displayCaretWithExpandedSelection, isFalse);
     });

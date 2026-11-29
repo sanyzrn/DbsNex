@@ -70,6 +70,21 @@ class NexMenuEntryContent extends StatelessWidget {
 /// no two menus are two widths.
 const nexMenuConstraints = BoxConstraints(minWidth: 180, maxWidth: 320);
 
+/// The quiet dimming between a floating menu and the content behind it.
+///
+/// 10% black is enough to pull the menu forward without turning the screen
+/// into a dialog; it is a plain translucent layer, not a backdrop blur, so it
+/// costs one rectangle to paint.
+const nexMenuScrim = Color(0x1A000000);
+
+/// The shadow a floating menu casts. Soft and low-opacity, so the edge reads
+/// as lifted rather than outlined.
+const nexMenuShadow = Color(0x38000000);
+
+/// A menu's elevation. Higher than the old 3, which left the surface almost
+/// flat against a busy page, and still light enough to stay a menu.
+const nexMenuElevation = 8.0;
+
 /// A dropdown field's list is a menu too: the same corners and surface as
 /// every other, set with these two on `DropdownButton` and
 /// `DropdownButtonFormField` (their own defaults are a square canvas).
@@ -171,10 +186,29 @@ Future<T?> nexShowMenuAbove<T>({
     context: context,
     useRootNavigator: false,
     anchorPoint: anchorPoint,
-    barrierColor: Colors.transparent,
+    barrierColor: nexMenuScrim,
     barrierDismissible: true,
     barrierLabel: localizations.modalBarrierDismissLabel,
     transitionDuration: NexMotion.of(context, NexMotion.fast),
+    // A short fade and a barely-there rise: the menu arrives instead of
+    // appearing, and the scrim fades with it because the route drives both.
+    transitionBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: NexMotion.curve,
+        reverseCurve: NexMotion.exitCurve,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.98, end: 1).animate(curved),
+          alignment: Directionality.of(context) == TextDirection.rtl
+              ? Alignment.bottomLeft
+              : Alignment.bottomRight,
+          child: child,
+        ),
+      );
+    },
     pageBuilder: (dialogContext, _, _) {
       final media = MediaQuery.of(dialogContext);
       final screen = MediaQuery.of(navigator.overlay!.context);
@@ -227,8 +261,21 @@ Future<T?> nexShowMenuAbove<T>({
                 );
                 return Material(
                   color: glass ? Colors.transparent : color,
-                  elevation: glass || context.nexVisualStyle.minimal ? 0 : 3,
-                  shape: RoundedRectangleBorder(borderRadius: borderRadius),
+                  surfaceTintColor: Colors.transparent,
+                  shadowColor: nexMenuShadow,
+                  elevation: glass || context.nexVisualStyle.minimal
+                      ? 0
+                      : nexMenuElevation,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: borderRadius,
+                    side: glass
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant
+                                .withValues(alpha: 0.5),
+                            width: 0.5,
+                          ),
+                  ),
                   clipBehavior: glass ? Clip.none : Clip.antiAlias,
                   child: glass
                       ? NexGlassSurface(

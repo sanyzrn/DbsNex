@@ -598,6 +598,10 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
                   NexTextField(
                     key: const ValueKey('habit-field-unit'),
                     controller: _unit,
+                    // One line, one Done key: a unit of measure is a label,
+                    // not a paragraph.
+                    minLines: 1,
+                    maxLines: 1,
                     textCapitalization: TextCapitalization.none,
                     decoration: InputDecoration(
                       labelText: strings(context, 'unitLabel'),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -66,6 +68,13 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
   bool _isOpen = false;
   bool _ducking = false;
 
+  /// The dimming behind the open menu, and its fade. Inserted before the
+  /// [MenuAnchor]'s own overlay entry so the menu paints above it; removed
+  /// after the fade-out so closing is not a cut.
+  OverlayEntry? _scrim;
+  final _scrimVisible = ValueNotifier<bool>(false);
+  Timer? _scrimRemoval;
+
   void _open([Offset? position]) {
     if (widget.onHold case final hold?) {
       hold();
@@ -73,13 +82,57 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
     }
     final builder = widget.entriesBuilder;
     if (builder == null) {
-      if (widget.entries.isNotEmpty) _controller.open(position: position);
+      if (widget.entries.isNotEmpty) {
+        _showScrim();
+        _controller.open(position: position);
+      }
       return;
     }
     final entries = builder(context, context.size!.width);
     setState(() => _resolved = entries);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && entries.isNotEmpty) _controller.open(position: position);
+      if (!mounted || entries.isEmpty) return;
+      _showScrim();
+      _controller.open(position: position);
+    });
+  }
+
+  void _showScrim() {
+    if (!mounted) return;
+    _scrimRemoval?.cancel();
+    if (_scrim == null) {
+      final label = MaterialLocalizations.of(context).modalBarrierDismissLabel;
+      _scrim = OverlayEntry(
+        builder: (context) => ValueListenableBuilder<bool>(
+          valueListenable: _scrimVisible,
+          builder: (context, visible, _) => IgnorePointer(
+            ignoring: !visible,
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: NexMotion.fast,
+              curve: NexMotion.curve,
+              child: ModalBarrier(
+                color: nexMenuScrim,
+                dismissible: true,
+                onDismiss: _controller.close,
+                semanticsLabel: label,
+              ),
+            ),
+          ),
+        ),
+      );
+      Overlay.of(context).insert(_scrim!);
+    }
+    _scrimVisible.value = true;
+  }
+
+  void _hideScrim() {
+    if (_scrim == null) return;
+    _scrimVisible.value = false;
+    _scrimRemoval?.cancel();
+    _scrimRemoval = Timer(NexMotion.fast, () {
+      _scrim?.remove();
+      _scrim = null;
     });
   }
 
@@ -122,11 +175,16 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
         _ducking = false;
       });
     }
+    _hideScrim();
     _guard.closed(this);
   }
 
   @override
   void dispose() {
+    _scrimRemoval?.cancel();
+    _scrim?.remove();
+    _scrim = null;
+    _scrimVisible.dispose();
     _ownGuard.dispose();
     super.dispose();
   }
@@ -199,7 +257,16 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
         ),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: WidgetStatePropertyAll(
-          glass || context.nexVisualStyle.minimal ? 0 : 3,
+          glass || context.nexVisualStyle.minimal ? 0 : nexMenuElevation,
+        ),
+        shadowColor: const WidgetStatePropertyAll(nexMenuShadow),
+        side: WidgetStatePropertyAll(
+          glass
+              ? BorderSide.none
+              : BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  width: 0.5,
+                ),
         ),
         padding: WidgetStatePropertyAll(
           glass
