@@ -268,7 +268,28 @@ class VaultStore {
   Future<Map<String, dynamic>> backup() async => (await read()).toJson();
   Future<void> restore(Map<String, dynamic> value) {
     final next = VaultSnapshot.fromJson(value);
-    return _change((_) => next);
+    return _queue(() async {
+      Object? draftRevision;
+      try {
+        draftRevision = (await _readDraft())?['revision'];
+      } on FormatException {
+        draftRevision = null;
+      } on TypeError {
+        draftRevision = null;
+      }
+      final encoded = jsonEncode({
+        ...next.toJson(),
+        'draftRevision': draftRevision,
+      });
+      if (encoded.length > 8 * 1024 * 1024) {
+        throw const FormatException('Vault too large');
+      }
+      await _storage.write(key: storageKey, value: encoded);
+      if (await _storage.read(key: storageKey) != encoded) {
+        throw StateError('Vault write could not be verified');
+      }
+      await _storage.delete(key: draftKey);
+    });
   }
 
   static VaultEntry empty(VaultKind kind) => VaultEntry(
