@@ -75,6 +75,8 @@ class VaultFiles {
   }
 
   Future<String> _generateKey() async {
+    final existing = await _storage.read(key: keyName);
+    if (existing != null && existing.isNotEmpty) return existing;
     final random = Random.secure();
     final key = base64Url.encode([
       for (var i = 0; i < 32; i++) random.nextInt(256),
