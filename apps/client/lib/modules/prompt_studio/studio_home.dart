@@ -25,6 +25,7 @@ class _StudioHomeState extends State<StudioHome> {
   bool _loading = true, _failed = false, _busy = false;
   Timer? _searchDelay;
   int _filter = 0, _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +76,7 @@ class _StudioHomeState extends State<StudioHome> {
       ),
     ),
   );
+
   Future<void> _action(Future<void> Function() action) async {
     if (_busy || !mounted) return;
     setState(() => _busy = true);
@@ -125,6 +127,15 @@ class _StudioHomeState extends State<StudioHome> {
       );
       _hideUndo = handle?.hide;
     });
+  }
+
+  List<PromptEntry> _duplicates() {
+    final byBody = <String, List<PromptEntry>>{};
+    for (final e in _items) {
+      if (e.block || !e.valid) continue;
+      byBody.putIfAbsent(e.body, () => []).add(e);
+    }
+    return [for (final group in byBody.values) ...group.skip(1)];
   }
 
   Widget _tile(PromptEntry entry) => Padding(
@@ -203,6 +214,7 @@ class _StudioHomeState extends State<StudioHome> {
       ),
     ),
   );
+
   @override
   Widget build(BuildContext context) {
     final s = studioStrings;
@@ -217,6 +229,9 @@ class _StudioHomeState extends State<StudioHome> {
                   : e.block),
         )
         .toList();
+    final dupes = _filter == 0 && _search.text.isEmpty
+        ? _duplicates()
+        : const <PromptEntry>[];
     return Scaffold(
       appBar: NexAppBar(title: Text(s(context, 'title'))),
       floatingActionButton: _loading || _failed
@@ -298,6 +313,17 @@ class _StudioHomeState extends State<StudioHome> {
                         ),
                       for (final entry in visible) _tile(entry),
                       if (_filter != 2 && _search.text.isEmpty) ...[
+                        if (dupes.isNotEmpty) ...[
+                          const SizedBox(height: NexSpacing.md),
+                          NexShelfHeading(
+                            icon: Icons.content_copy_outlined,
+                            title: s(context, 'dupesFound', {
+                              'n': dupes.length,
+                            }),
+                          ),
+                          const SizedBox(height: NexSpacing.sm),
+                          for (final e in dupes) _tile(e),
+                        ],
                         const SizedBox(height: NexSpacing.md),
                         NexShelfHeading(
                           icon: Icons.lightbulb_outline,

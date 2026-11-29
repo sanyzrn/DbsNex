@@ -4,6 +4,9 @@
 
 An offline personal library, reusable blocks, deliberate double-brace variables,
 live filled preview, favorites, category/text search and ten earlier text versions.
+Typed blanks support optional values, longer text, numbers, choices and defaults.
+The workbench supports saved values and sharing. The library groups duplicate
+text, and the version history can preview changes before loading an older version.
 Starters create editable drafts only; no sample records are silently saved.
 The home separates prompts, favorites and blocks. Prompt use opens the workbench;
 blocks open their editor. The editor can insert a snapshot of another block and
@@ -18,6 +21,10 @@ snapshots of text fields and flags, with `at`). Unknown top-level fields survive
 fresh edits. Invalid records remain visible for repair or confirmed deletion.
 An edit plus its prior version is one record write, not a multi-write transaction.
 
+Optional workbench fields on the entry are `uses` (int), `lastUsedAt` (ISO timestamp)
+and `presets` (a map of IDs to names and saved values). They follow the entry in
+backup, confirmed deletion and Undo. Copy and Share update the usage counters.
+
 Kind `draft`: shared `NexModuleFormDraft` v1 envelope. `entry:<creation-key>:new` / `entry:<id>`
 checkpoint editors separately for prompts, blocks, each starter and each duplicate source; `fill:<entry-id>` checkpoints unfinished values independently of the
 saved prompt. Copying successfully clears that checkpoint for the next visit.
@@ -31,6 +38,12 @@ block editing and offer Retry. Drafts travel through existing local backups.
   are ordinary text. Up to 24 distinct variables, names up to 40 characters.
   Names are case-sensitive; repeated trimmed names share one value. Values are
   literal, single-pass replacements, never executed or recursively expanded.
+- Blank specs: `?` optional, `*` longer text, `#` number, `=default`
+  pre-filled, `=[a|b]` one choice, `+=[a|b]` several joined with ", ". Markers
+  combine (`{{notes?*}}`). Conflicting specs for one name keep the first and
+  are reported in the editor; unreadable specs stay literal and are diagnosed.
+  Plain v1 blanks keep the same syntax. Number validation reads Persian and
+  Arabic-Indic digits and leaves the original formatting in the filled text.
 - Required blanks block Copy. Filled values never rewrite the saved source.
   Clearing values asks explicitly. A copy uses the platform clipboard API only
   from a tap; no automatic transmission or clipboard reading.
@@ -81,10 +94,7 @@ live preview, favorites and earlier versions, with offline drafts.
 
 ## 7. Platform requests / rollout
 
-The module remains Soon and cannot be installed/opened through normal rollout
-until owner device review. Only minimal registry/plan integration and its catalog-count assertions are
-changed outside the module. The catalog contract explicitly checks the new
-module is registered and still Soon; the rollout list is unchanged.
+The module is available through the normal rollout.
 The current module API has no AI provider/generation interface: AI improvement,
 execution and comparison need a separately reviewed consent-aware platform API.
 No fake Improve button, network workaround or direct provider access is added.

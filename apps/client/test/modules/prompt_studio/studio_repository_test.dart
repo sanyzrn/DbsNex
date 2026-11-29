@@ -62,6 +62,25 @@ void main() {
     expect(await store.get('entry', 'a'), old);
     await expectLater(repo.undo('a', raw), throwsA(isA<StudioConflict>()));
   });
+  test(
+    'markUsed counts uses, stamps the time and preserves every field',
+    () async {
+      await repo.save('a', null, fields);
+      final before = (await store.get('entry', 'a'))!;
+      await repo.markUsed('a');
+      await repo.markUsed('a');
+      final after = (await store.get('entry', 'a'))!;
+      expect(after['uses'], 2);
+      expect(after['lastUsedAt'], isA<String>());
+      expect(after['title'], before['title']);
+      expect(after['body'], before['body']);
+      expect(after['updatedAt'], before['updatedAt']);
+      // A missing record is a no-op, never a crash.
+      await repo.markUsed('gone');
+      expect(await store.get('entry', 'gone'), isNull);
+    },
+  );
+
   test('failed queued operations do not poison later saves', () async {
     await expectLater(
       repo.save('a', {'wrong': true}, fields),
@@ -70,5 +89,38 @@ void main() {
     await repo.save('a', null, fields);
     expect((await store.list('entry')).length, 1);
     expect(await NexModuleStore(h.services, 'parking').list('entry'), isEmpty);
+  });
+
+  test('usage-only updates do not invalidate edits or deletes', () async {
+    await repo.save('a', null, fields);
+    final original = (await store.get('entry', 'a'))!;
+    await repo.markUsed('a');
+    await repo.save('a', original, {...fields, 'title': 'Revised'});
+    final revised = (await store.get('entry', 'a'))!;
+    expect(revised['uses'], 1);
+    expect(revised['title'], 'Revised');
+    await repo.markUsed('a');
+    final deleted = await repo.delete(PromptEntry('a', revised));
+    expect(deleted['uses'], 2);
+    expect(await store.get('entry', 'a'), isNull);
+  });
+
+  test('value sets survive editing and follow deletion and Undo', () async {
+    await repo.save('a', null, fields);
+    final original = (await store.get('entry', 'a'))!;
+    final preset = {
+      'name': 'Work',
+      'values': {'name': 'Nex'},
+    };
+    await repo.putPreset('a', 'work', preset);
+    await repo.save('a', original, {...fields, 'title': 'Revised'});
+    expect(await repo.presets('a'), {'work': preset});
+    final revised = (await store.get('entry', 'a'))!;
+    final deleted = await repo.delete(PromptEntry('a', revised));
+    expect(await repo.presets('a'), isEmpty);
+    await repo.undo('a', deleted);
+    expect(await repo.presets('a'), {'work': preset});
+    await repo.putPreset('a', 'work', null);
+    expect(await repo.presets('a'), isEmpty);
   });
 }

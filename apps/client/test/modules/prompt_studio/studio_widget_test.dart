@@ -91,6 +91,53 @@ void main() {
     'future': true,
   };
 
+  testWidgets('Next blank focuses text, choices and invalid numbers', (
+    t,
+  ) async {
+    await store.put('entry', 'p', {
+      ...body(),
+      'body': '{{name}} {{tone=[Formal|Warm]}} {{count#}}',
+    });
+    await home(t);
+    await t.tap(find.text('My prompt'));
+    await settleStudio(t);
+
+    final next = find.byKey(const ValueKey('studio-next'));
+    final name = find.byKey(const ValueKey('fill-name'));
+    final count = find.byKey(const ValueKey('fill-count'));
+    final formal = find.widgetWithText(ChoiceChip, 'Formal');
+    await revealStudio(t, next);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(t.widget<NexTextField>(name).focusNode!.hasFocus, isTrue);
+
+    await enterNexText(t, name, 'Nex');
+    await revealStudio(t, next);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(t.widget<ChoiceChip>(formal).focusNode!.hasFocus, isTrue);
+
+    await t.tap(formal);
+    await revealStudio(t, count);
+    await enterNexText(t, count, 'NaN');
+    await t.pumpAndSettle();
+    expect(find.text('count needs a number'), findsOneWidget);
+    await revealStudio(t, next);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(t.widget<NexTextField>(count).focusNode!.hasFocus, isTrue);
+
+    await enterNexText(t, count, '۱۲٫۵');
+    await t.pumpAndSettle();
+    expect(find.text('count needs a number'), findsNothing);
+    expect(
+      t
+          .widget<SelectableText>(find.byKey(const ValueKey('studio-preview')))
+          .data,
+      'Nex Formal ۱۲٫۵',
+    );
+  });
+
   testWidgets('starters are explicit drafts, never automatically saved data', (
     t,
   ) async {
@@ -224,7 +271,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey('studio-copy')));
       await settleStudio(t);
       expect(copied, preview.data);
-      expect(await store.get('entry', 'p'), original);
+      // Copying counts a use; the prompt's own words never change.
+      final used = (await store.get('entry', 'p'))!;
+      expect(used['title'], original['title']);
+      expect(used['body'], original['body']);
+      expect(used['uses'], 1);
+      expect(used['lastUsedAt'], isA<String>());
       expect(await store.get('draft', 'fill:p'), isNull);
       final field = find.byKey(const ValueKey('fill-name'));
       final controller = t.widget<NexTextField>(field).controller;
@@ -313,9 +365,12 @@ void main() {
       await settleStudio(t);
       await t.tap(find.text('Version 1'));
       await settleStudio(t);
+      expect(find.text('What changed'), findsOneWidget);
+      expect(find.text('− Earlier text'), findsOneWidget);
       expect((await store.get('entry', 'p'))!['body'], raw['body']);
       await t.tap(find.widgetWithText(FilledButton, 'Load into editor'));
       await settleStudio(t);
+      await revealStudio(t, find.byKey(const ValueKey('studio-body')));
       expect(
         t
             .widget<NexTextField>(find.byKey(const ValueKey('studio-body')))
