@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show BoxHeightStyle, BoxWidthStyle;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
+import 'package:follow_the_leader/follow_the_leader.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_ui/widgets/nex_selection_highlight.dart'
@@ -14,6 +17,7 @@ import '../l10n/app_localizations.dart';
 import 'nex_caret_movement.dart';
 import 'text_format_menu.dart';
 
+part 'nex_paragraph_editor_handles.dart';
 part 'nex_paragraph_editor_layout.dart';
 part 'nex_paragraph_editor_selection.dart';
 part 'nex_paragraph_editor_view.dart';
@@ -126,6 +130,15 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   Stylesheet? _stylesheet;
   _FieldHeightCache? _heightCache;
 
+  /// The first line's baseline, measured once per style, scale, locale and
+  /// direction rather than on every keystroke. `InputDecorator` asks for it
+  /// while laying the hint out.
+  TextStyle? _baselineStyle;
+  TextScaler? _baselineScaler;
+  Locale? _baselineLocale;
+  TextDirection? _baselineDirection;
+  double? _baselineValue;
+
   bool get _isField =>
       widget.asField || widget.minLines != null || widget.maxLines != null;
 
@@ -158,6 +171,19 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   /// caller asked for.
   bool _rebuilding = false;
 
+  /// Whether the clipboard holds words, as far as the last ask went.
+  /// `null` means it has not been asked yet; Paste waits for a yes.
+  bool? _clipboardHasText;
+  int _clipboardRequest = 0;
+  bool _selectionExpanded = false;
+
+  /// Records a clipboard answer and redraws the toolbar that offers Paste.
+  /// Kept on the state because an extension cannot call `setState`.
+  void _setClipboardState(bool has) {
+    if (!mounted || has == _clipboardHasText) return;
+    setState(() => _clipboardHasText = has);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -171,6 +197,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     ];
     _build(widget.controller.text, widget.controller.selection);
     widget.controller.addListener(_onControllerChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _askClipboard();
+    });
   }
 
   @override
@@ -190,6 +219,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     _androidControls = SuperEditorAndroidControlsController(
       controlsColor: color,
       toolbarBuilder: _buildMobileToolbar,
+      // Direction-neutral handles: the platform's pair assumes left-to-right
+      // and looks reversed over Persian text (see the handles part).
+      expandedHandlesBuilder: _buildExpandedHandles,
     );
     _iosControls = SuperEditorIosControlsController(
       handleColor: color,
@@ -407,6 +439,11 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       return;
     }
     _syncController(widget.controller.value.copyWith(selection: selection));
+    // A toolbar is about to appear (or has just grown): ask whether there is
+    // something to paste, once per transition rather than per caret move.
+    final expanded = !selection.isCollapsed;
+    if (expanded && !_selectionExpanded) _askClipboard();
+    _selectionExpanded = expanded;
   }
 
   void _onCompositionChanged() {

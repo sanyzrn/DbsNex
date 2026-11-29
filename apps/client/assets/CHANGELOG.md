@@ -4,6 +4,17 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.7
+
+- **Placeholders that sit on the line you type on.** Hints in every field — the capture sheet first among them — now share the first line's baseline and side, including a left-to-right field inside a Persian interface.
+
+- **Selection handles that follow the text.** In a Persian note the start handle is on the right and the end handle on the left, both on the line they select and with a full-size touch target. Dragging extends the selection correctly through Persian, English and mixed paragraphs.
+
+- **A calmer selection toolbar.** Cut, Copy, Paste and Select all are icons that never scroll sideways, formatting has a tidy overflow menu, and the toolbar follows the interface's direction in every Nex theme.
+
+- **Only the commands that apply.** Paste appears only when the clipboard holds words, Select all disappears once everything is selected, and formatting is offered only over a real selection.
+
+
 - **Converter: exact age between two dates.** The days-between sheet now also reads the span as years, months and days, counted in the calendar the dates are in — a Persian birthdate reads a Persian age, the way forms and school enrolment ask for it. One day no longer says "1 days", and the two ends of the sum are labelled From and To.
 
 - **Converter: the comma reads as a decimal separator.** Typing 2,5 now means two and a half — the key a Persian or Arabic keyboard puts where an English one has the point — wherever it is not plainly the grouping form 1,234, which still reads as one number. Reading "2,5" as 25 was a silent tenfold error.

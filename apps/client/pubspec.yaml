@@ -3,7 +3,7 @@ description: >-
   Nex client. A single Flutter app target that builds to Android, Windows and
   (later) iOS — see ADR-024.
 publish_to: "none"
-version: 2.9.6
+version: 2.9.7
 
 environment:
   sdk: ^3.13.0
@@ -49,6 +49,10 @@ dependencies:
   # to the dev release because 0.2.x predates the document-IME rewrite that
   # this integration depends on.
   super_editor: 0.3.0-dev.52
+  # The editor's drag handles and toolbar follow a selection rect through a
+  # `LeaderLink`; the package is already resolved through super_editor, and
+  # the app's own handles use it directly.
+  follow_the_leader: ^0.5.3
   # Verifies a downloaded installer against the release's SHA256SUMS asset.
   # Already resolved transitively (http depends on it); declared directly
   # because app_update.dart now imports it.

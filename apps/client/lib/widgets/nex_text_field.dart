@@ -183,7 +183,12 @@ class _NexTextFieldState extends State<NexTextField> {
       key: _nativeKey,
       controller: widget.controller,
       focusNode: widget.focusNode,
-      decoration: widget.decoration,
+      // A fixed-direction field's hint is laid out on the side its text
+      // starts, not on the interface's side. `InputDecorator` reads this
+      // instead of the ambient direction for exactly that reason.
+      decoration: direction == null
+          ? widget.decoration
+          : widget.decoration.copyWith(hintTextDirection: direction),
       style: monoStyle,
       minLines: widget.expands ? null : widget.minLines,
       maxLines: widget.expands ? null : widget.maxLines,

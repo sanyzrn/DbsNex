@@ -120,12 +120,19 @@ void main() {
       await selectNexWord(tester, 5);
       final toolbar = find.byKey(DocumentKeys.mobileToolbar);
       expect(toolbar, findsOneWidget);
-      for (final label in ['Cut', 'Copy', 'Paste', 'Select all']) {
+      // Icons carry the four editing commands; their labels are the tooltips
+      // and the words a screen reader speaks. Paste stays off because the
+      // clipboard is empty, which is the point of asking before offering it.
+      for (final label in ['Cut', 'Copy', 'Select all']) {
         expect(
-          find.descendant(of: toolbar, matching: find.text(label)),
+          find.descendant(of: toolbar, matching: find.byTooltip(label)),
           findsOneWidget,
         );
       }
+      expect(
+        find.descendant(of: toolbar, matching: find.byTooltip('Paste')),
+        findsNothing,
+      );
       await tester.tap(find.byTooltip('Formatting'));
       await tester.pumpAndSettle();
       for (final label in [
@@ -293,7 +300,7 @@ void main() {
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
       await selectNexWord(tester, 5);
-      await tester.tap(find.text('Cut'));
+      await tester.tap(find.byTooltip('Cut'));
       await tester.pump();
       controller.selection = const TextSelection(
         baseOffset: 8,
