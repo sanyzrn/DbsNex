@@ -51,19 +51,13 @@ class VaultFiles {
   final FlutterSecureStorage _storage;
   final Future<Directory> Function() _root;
 
-  /// The key generation in flight, if one is. The read-then-write in
-  /// [_key] was a check-then-act race: two first calls together each read
-  /// "no key", each made one, and the second write won — leaving whatever
-  /// the first had already sealed unreadable forever, under a key nobody
-  /// held any more (SEC-03). A single shared flight — across every
-  /// [VaultFiles], because they share the store — makes the first caller
-  /// the only writer, and everyone else its reader.
+  /// One read-or-create operation at a time across all vault file instances.
+  /// Starting the flight before reading prevents a delayed empty read from
+  /// replacing a key another caller already used to encrypt a file.
   static Future<String>? _keyFlight;
 
   Future<String> _key() async {
-    final existing = await _storage.read(key: keyName);
-    if (existing != null && existing.isNotEmpty) return existing;
-    final flight = _keyFlight ??= _generateKey();
+    final flight = _keyFlight ??= _readOrCreateKey();
     try {
       return await flight;
     } finally {
@@ -74,7 +68,7 @@ class VaultFiles {
     }
   }
 
-  Future<String> _generateKey() async {
+  Future<String> _readOrCreateKey() async {
     final existing = await _storage.read(key: keyName);
     if (existing != null && existing.isNotEmpty) return existing;
     final random = Random.secure();

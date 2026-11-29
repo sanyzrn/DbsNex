@@ -22,6 +22,19 @@ String nexFormatCommandLabel(AppLocalizations l10n, NexFormatCommand command) =>
       NexFormatCommand.clear => l10n.formatClear,
     };
 
+/// The glyph a format command is known by, shared by every menu that offers
+/// one. Icons carry the command in a narrow overflow menu where a full label
+/// would not fit; the label stays beside it in the app's menu rows.
+IconData nexFormatCommandIcon(NexFormatCommand command) => switch (command) {
+  NexFormatCommand.bold => Icons.format_bold,
+  NexFormatCommand.italic => Icons.format_italic,
+  NexFormatCommand.mono => Icons.code,
+  NexFormatCommand.strikethrough => Icons.format_strikethrough,
+  NexFormatCommand.quote => Icons.format_quote,
+  NexFormatCommand.link => Icons.link,
+  NexFormatCommand.clear => Icons.format_clear,
+};
+
 /// Builds the seven formatting [ContextMenuButtonItem]s in canonical order so
 /// native `TextField`s and `NexParagraphEditor` offer identical selection menus.
 List<ContextMenuButtonItem> nexFormatMenuItems(

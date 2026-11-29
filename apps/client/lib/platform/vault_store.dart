@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 
@@ -114,15 +117,13 @@ class VaultStore {
   static const storageKey = 'nex.private_vault.v1';
   static const draftKey = 'nex.private_vault.draft.v1';
   final FlutterSecureStorage _storage;
-  static Future<void>? _writes;
+  static Future<void>? _operations;
 
-  Future<VaultSnapshot> read() async {
-    final pending = _writes;
-    if (pending != null) await pending;
-    return _read();
-  }
+  // Both storage slots must be read together while no save or restore runs.
+  Future<VaultSnapshot> read() =>
+      _queue(() async => (await _readState()).snapshot);
 
-  Future<VaultSnapshot> _read() async {
+  Future<({VaultSnapshot snapshot, String? draftRevision})> _readState() async {
     final raw = await _storage.read(key: storageKey);
     if (raw != null && raw.length > 8 * 1024 * 1024) {
       throw const FormatException('Vault too large');
@@ -131,22 +132,30 @@ class VaultStore {
     final snapshot = main == null
         ? const VaultSnapshot([], null)
         : VaultSnapshot.fromJson(main);
-    final draft = await _readDraft();
-    if (draft == null || draft['revision'] == main?['draftRevision']) {
-      return snapshot;
+    final draftRaw = await _storage.read(key: draftKey);
+    if (draftRaw == null) return (snapshot: snapshot, draftRevision: null);
+    final consumed = main?['draftRevision'];
+    if (consumed is String &&
+        consumed.startsWith(_draftDigestPrefix) &&
+        consumed == _draftDigest(draftRaw)) {
+      return (snapshot: snapshot, draftRevision: consumed);
     }
-    final value = draft['draft'];
-    return VaultSnapshot(
-      snapshot.entries,
-      value == null
-          ? null
-          : VaultEntry.fromJson(Map<String, dynamic>.from(value as Map)),
+    final draft = _decodeDraft(draftRaw);
+    return (
+      snapshot: draft.revision == consumed
+          ? snapshot
+          : VaultSnapshot(snapshot.entries, draft.entry),
+      draftRevision: draft.revision,
     );
   }
 
-  Future<Map<String, dynamic>?> _readDraft() async {
-    final raw = await _storage.read(key: draftKey);
-    if (raw == null) return null;
+  static const _draftDigestPrefix = 'sha256:';
+
+  // A restore consumes the exact old draft even when its JSON is unreadable.
+  static String _draftDigest(String raw) =>
+      '$_draftDigestPrefix${sha256.convert(utf8.encode(raw))}';
+
+  static ({String revision, VaultEntry? entry}) _decodeDraft(String raw) {
     if (raw.length > 1024 * 1024) {
       throw const FormatException('Draft too large');
     }
@@ -154,19 +163,27 @@ class VaultStore {
     if (value['version'] != 1 || value['revision'] is! String) {
       throw const FormatException('Invalid vault draft');
     }
-    if (value['draft'] != null) {
-      VaultEntry.fromJson(Map<String, dynamic>.from(value['draft'] as Map));
-    }
-    return value;
+    final draft = value['draft'];
+    return (
+      revision: value['revision'] as String,
+      entry: draft == null
+          ? null
+          : VaultEntry.fromJson(Map<String, dynamic>.from(draft as Map)),
+    );
   }
 
-  Future<void> _queue(Future<void> Function() write) {
-    final result = (_writes ?? Future<void>.value()).then((_) => write());
-    final tail = result.catchError((Object _) {});
-    _writes = tail;
+  Future<T> _queue<T>(Future<T> Function() operation) {
+    final result = (_operations ?? Future<void>.value()).then(
+      (_) => operation(),
+    );
+    final tail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _operations = tail;
     unawaited(
       tail.then((_) {
-        if (identical(_writes, tail)) _writes = null;
+        if (identical(_operations, tail)) _operations = null;
       }),
     );
     return result;
@@ -174,22 +191,27 @@ class VaultStore {
 
   Future<void> _change(VaultSnapshot Function(VaultSnapshot) apply) =>
       _queue(() async {
-        final next = apply(await _read());
-        // One verified write commits both entries and the consumed draft
-        // revision. A crash cannot resurrect an older draft after saving.
-        final encoded = jsonEncode({
-          ...next.toJson(),
-          'draftRevision': (await _readDraft())?['revision'],
-        });
-        if (encoded.length > 8 * 1024 * 1024) {
-          throw const FormatException('Vault too large');
-        }
+        final old = await _readState();
+        final next = apply(old.snapshot);
         VaultSnapshot.fromJson(next.toJson());
-        await _storage.write(key: storageKey, value: encoded);
-        if (await _storage.read(key: storageKey) != encoded) {
-          throw StateError('Vault write could not be verified');
-        }
+        await _writeSnapshot(next, old.draftRevision);
       });
+
+  // Commit the vault and its consumed draft together. A separate cleanup
+  // write could fail after an otherwise successful save or restore.
+  Future<void> _writeSnapshot(VaultSnapshot snapshot, String? revision) async {
+    final encoded = jsonEncode({
+      ...snapshot.toJson(),
+      'draftRevision': revision,
+    });
+    if (encoded.length > 8 * 1024 * 1024) {
+      throw const FormatException('Vault too large');
+    }
+    await _storage.write(key: storageKey, value: encoded);
+    if (await _storage.read(key: storageKey) != encoded) {
+      throw StateError('Vault write could not be verified');
+    }
+  }
 
   Future<void> save(VaultEntry entry) => _change(
     (old) => VaultSnapshot([
@@ -266,29 +288,56 @@ class VaultStore {
     }
   });
   Future<Map<String, dynamic>> backup() async => (await read()).toJson();
+
+  /// Captures both encrypted-store values for the local restore undo journal.
+  /// Raw values allow a backup to repair corrupt JSON without losing rollback.
+  Future<Map<String, String?>> snapshotForRecovery() => _queue(
+    () async => {
+      'main': await _storage.read(key: storageKey),
+      'draft': await _storage.read(key: draftKey),
+    },
+  );
+
+  /// Replays the local journal. Bootstrap retains it until both values are
+  /// verified, so an interrupted replay can be retried on the next launch.
+  Future<void> restoreRecoverySnapshot(Map<String, String?> snapshot) =>
+      _queue(() async {
+        if (!snapshot.containsKey('main') || !snapshot.containsKey('draft')) {
+          throw const FormatException('Invalid vault recovery snapshot');
+        }
+        final values = {
+          storageKey: snapshot['main'],
+          draftKey: snapshot['draft'],
+        };
+        for (final entry in values.entries) {
+          final value = entry.value;
+          if (value == null) {
+            await _storage.delete(key: entry.key);
+          } else {
+            await _storage.write(key: entry.key, value: value);
+          }
+          if (await _storage.read(key: entry.key) != value) {
+            throw StateError('Vault rollback could not be verified');
+          }
+        }
+      });
+
   Future<void> restore(Map<String, dynamic> value) {
     final next = VaultSnapshot.fromJson(value);
     return _queue(() async {
-      Object? draftRevision;
-      try {
-        draftRevision = (await _readDraft())?['revision'];
-      } on FormatException {
-        draftRevision = null;
-      } on TypeError {
-        draftRevision = null;
+      final draftRaw = await _storage.read(key: draftKey);
+      await _writeSnapshot(
+        next,
+        draftRaw == null ? null : _draftDigest(draftRaw),
+      );
+      if (draftRaw != null) {
+        try {
+          await _storage.delete(key: draftKey);
+        } on PlatformException {
+          // The verified snapshot already ignores this draft. A cleanup
+          // error must not turn a committed restore into a reported failure.
+        }
       }
-      final encoded = jsonEncode({
-        ...next.toJson(),
-        'draftRevision': draftRevision,
-      });
-      if (encoded.length > 8 * 1024 * 1024) {
-        throw const FormatException('Vault too large');
-      }
-      await _storage.write(key: storageKey, value: encoded);
-      if (await _storage.read(key: storageKey) != encoded) {
-        throw StateError('Vault write could not be verified');
-      }
-      await _storage.delete(key: draftKey);
     });
   }
 
@@ -377,9 +426,8 @@ bool validVaultExpiry(String raw) {
     return n != null && n >= 1 && n <= 12;
   }
 
-  final monthFirst = RegExp(
-    r'^(\d{1,2})\s*/\s*(\d{2}|\d{4})$',
-  ).firstMatch(value);
+  final monthFirst = RegExp(r'^(\d{1,2})\s*/\s*(\d{2}|\d{4})$')
+      .firstMatch(value);
   if (monthFirst != null && month(monthFirst[1]!)) return true;
   final yearFirst = RegExp(r'^(\d{2}|\d{4})\s*/\s*(\d{2})$').firstMatch(value);
   return yearFirst != null && month(yearFirst[2]!);
@@ -424,9 +472,9 @@ bool vaultEntryDiffers(VaultEntry entry, VaultEntry? original) {
 }
 
 bool validVaultIban(String raw) {
-  final value = vaultLatinDigits(
-    raw,
-  ).replaceAll(RegExp(r'\s'), '').toUpperCase();
+  final value = vaultLatinDigits(raw)
+      .replaceAll(RegExp(r'\s'), '')
+      .toUpperCase();
   if (!RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$').hasMatch(value)) return false;
   if (value.startsWith('IR') && value.length != 26) return false;
   final rearranged = value.substring(4) + value.substring(0, 4);

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/platform/full_backup.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/vault_store.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -276,15 +278,31 @@ void main() {
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'backup-key'),
     );
     final key = FullBackup.newKey();
-    final backup = await h.services.exportFullBackup(key, includeModel: false);
+    final backup = await h.services.exportFullBackup(
+      key,
+      includeModel: false,
+      includeVault: true,
+    );
     await h.services.updateNote(note.id, 'Newer live edit');
     await h.preferences.setAiProvider(
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'live-key'),
     );
     await h.preferences.setDisplayName('Newer live profile');
+    const secureStorage = FlutterSecureStorage();
+    await secureStorage.write(
+      key: VaultStore.storageKey,
+      value: '{broken-main',
+    );
+    await secureStorage.write(key: VaultStore.draftKey, value: '{broken-draft');
+    final originalVault = await VaultStore().snapshotForRecovery();
     storage.failCredential = true;
-    final result = await h.services.restoreFullBackup(File(backup), key);
+    final result = await h.services.restoreFullBackup(
+      File(backup),
+      key,
+      allowVaultRestore: true,
+    );
     expect(result.error, isNotNull);
+    expect((await VaultStore().read()).entries, isEmpty);
     final undo = (await h.preferences.pendingRestoreRecovery())!;
     expect(undo['modelId'], isA<String>());
     // The same recovery sequence bootstrap performs before opening any worker.
@@ -293,9 +311,8 @@ void main() {
       mediaDir: h.mediaDir,
       backupFile: undo['library'] as String,
     );
-    await h.preferences.restoreSettings(
-      Map<String, dynamic>.from(undo['settings'] as Map),
-    );
+    await h.preferences.restoreRecoverySettings(undo);
+    expect(await VaultStore().snapshotForRecovery(), originalVault);
     await h.preferences.finishRestoreRecovery();
     final reopened = NexDatabase.open(h.dbPath);
     expect(

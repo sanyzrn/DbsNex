@@ -7,6 +7,7 @@ import 'package:nex_client/modules/prompt_studio/studio_editor.dart';
 import 'package:nex_client/modules/prompt_studio/studio_home.dart';
 import 'package:nex_client/modules/prompt_studio/studio_repository.dart';
 import 'package:nex_client/widgets/focus_reveal.dart';
+import 'package:super_editor/super_editor.dart';
 
 import '../../support/nex_harness.dart';
 import '../../support/text_input.dart';
@@ -427,5 +428,38 @@ void main() {
       reason: 'the field box, not only the caret, has to stay in view',
     );
     await t.pumpWidget(const SizedBox());
+  });
+
+  // The keyboard follows the field: a title is one line and submits, while
+  // the body keeps Enter for a line break. Both used to ask for the multiline
+  // keyboard, because that was `NexTextField`'s default for every shape.
+  testWidgets('the title asks for Done and the body keeps Enter', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StudioEditor(repo: StudioRepository(store)),
+      ),
+    );
+    await settleStudio(t);
+
+    final title = find.byKey(const ValueKey('studio-title'));
+    await revealStudio(t, title);
+    final titleField = t.widget<TextField>(
+      find.descendant(of: title, matching: find.byType(TextField)),
+    );
+    expect(titleField.keyboardType, TextInputType.text);
+    expect(titleField.textInputAction, TextInputAction.done);
+
+    final body = find.byKey(const ValueKey('studio-body'));
+    await revealStudio(t, body);
+    final bodyEditor = t.widget<SuperEditor>(
+      find.descendant(of: body, matching: find.byType(SuperEditor)),
+    );
+    expect(
+      bodyEditor.imeConfiguration?.keyboardActionButton,
+      TextInputAction.newline,
+    );
   });
 }

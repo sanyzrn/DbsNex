@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/module_api.dart';
+import 'package:nex_client/modules/security_tools/incident_screen.dart';
 import 'package:nex_client/modules/security_tools/security_home.dart';
 import 'package:nex_client/modules/security_tools/secret_screen.dart';
 
@@ -387,4 +388,43 @@ void main() {
       expect((await store.list('account')).length, 1);
     },
   );
+  testWidgets('the recovery phone is asked as a fifth self-reported check', (
+    t,
+  ) async {
+    await home(t);
+    await t.tap(find.byKey(const ValueKey('security-add')));
+    await settleSecurity(t);
+    await enterNexText(
+      t,
+      find.byKey(const ValueKey('security-label')),
+      'Personal email',
+    );
+    await choose(t, 'phone', 'Done');
+    await save(t);
+    final raw = (await store.list('account')).single.body;
+    expect((raw['checks'] as Map)['phone'], 'done');
+    expect((raw['checks'] as Map)['unique'], 'unknown');
+    expect(find.text('1 action confirmed'), findsOneWidget);
+  });
+  testWidgets('the SIM case leads with the operator and the bank', (t) async {
+    await t.pumpWidget(app(const SecurityIncidentScreen()));
+    await settleSecurity(t);
+    final choice = find.text('My number lost signal');
+    await revealSecurity(t, choice);
+    await t.tap(choice);
+    await t.pumpAndSettle();
+    await revealSecurity(t, find.textContaining('Regain your number'));
+    expect(find.textContaining('Regain your number'), findsOneWidget);
+    expect(find.textContaining('Protect your bank access'), findsOneWidget);
+    // The other cases' first step stays out of this one's way.
+    expect(
+      find.textContaining('Open the real service independently'),
+      findsNothing,
+    );
+    // The last step gives the website and the cyber emergency number.
+    await revealSecurity(t, find.textContaining('policefata.ir'));
+    expect(find.textContaining('policefata.ir'), findsOneWidget);
+    expect(find.textContaining('096380'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }
