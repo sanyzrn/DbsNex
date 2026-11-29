@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
@@ -16,6 +18,12 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
   TextCodec _mode = TextCodec.base64;
   bool _decode = false, _failed = false;
   String? _result;
+
+  // The byte limit is UTF-8 bytes, and most Persian letters use two bytes,
+  // so counting characters would understate it. The counter shows the real
+  // size as it is typed, and the limit line below says what it is.
+  int _bytes = 0;
+  bool get _overLimit => _bytes > TextConversion.maxBytes;
 
   @override
   void initState() {
@@ -42,10 +50,12 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
     setState(() {
       _result = null;
       _failed = false;
+      _bytes = 0;
     });
   }
 
   void _run() {
+    if (_input.text.isEmpty || _overLimit) return;
     FocusManager.instance.primaryFocus?.unfocus();
     try {
       final text = TextConversion.run(_input.text, _mode, decode: _decode);
@@ -86,24 +96,31 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
     // Round-trip only when the full output fits; never silently truncate it.
     try {
       TextConversion.run(text, _mode, decode: !_decode);
-      _input.text = text;
-      setState(() {
-        _decode = !_decode;
-        _result = null;
-        _failed = false;
-      });
     } catch (_) {
       nexShowBanner(
         context,
         message: securityStrings(context, 'codecSwapError'),
         kind: NexBannerKind.failed,
       );
+      return;
     }
+    _input.text = text;
+    setState(() {
+      _decode = !_decode;
+      _result = null;
+      _failed = false;
+      _bytes = utf8.encode(text).length;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final s = securityStrings;
+    final empty = _input.text.isEmpty;
+    final limitStyle = _overLimit
+        ? Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.error)
+        : Theme.of(context).textTheme.bodySmall;
     return Scaffold(
       appBar: NexAppBar(title: Text(s(context, 'codecTitle'))),
       body: ListView(
@@ -175,17 +192,23 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
             onChanged: (_) => setState(() {
               _result = null;
               _failed = false;
+              _bytes = utf8.encode(_input.text).length;
             }),
           ),
           const SizedBox(height: NexSpacing.sm),
           Text(
-            s(context, 'codecLimit', {'n': TextConversion.maxBytes}),
-            style: Theme.of(context).textTheme.bodySmall,
+            empty
+                ? s(context, 'codecLimit', {'n': TextConversion.maxBytes})
+                : s(context, _overLimit ? 'codecOverLimit' : 'codecBytes', {
+                    'used': _bytes,
+                    'max': TextConversion.maxBytes,
+                  }),
+            style: limitStyle,
           ),
           const SizedBox(height: NexSpacing.md),
           FilledButton.icon(
             key: const ValueKey('security-codec-run'),
-            onPressed: _run,
+            onPressed: empty || _overLimit ? null : _run,
             icon: const Icon(Icons.transform),
             label: Text(s(context, 'codecRun')),
           ),
@@ -199,7 +222,8 @@ class _SecurityCodecScreenState extends State<SecurityCodecScreen>
           if (_failed)
             Text(
               s(context, 'codecError'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           if (_result != null)
             NexPanel(

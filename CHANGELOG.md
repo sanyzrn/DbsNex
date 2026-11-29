@@ -27,6 +27,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Converter: honest messages and a colour of its own.** A well-formed date outside the years this module covers (1900 to 2100) now says so, instead of being told it was mistyped; a units answer shows what one of the other unit is worth; the hero wears the module's own teal like every other module; Done puts the keyboard away; a screen reader hears what the hero is; and a kept conversion can be put back from its row's menu ("Show again").
 
+- **Security toolbox account checklists.** Review the recovery number and SIM for each account. Progress counts only the checks that apply.
+
+- **Security toolbox incident guide.** Find the steps to take if you suspect someone has taken over your mobile number.
+
+- **Security toolbox text conversion.** See the UTF-8 byte count as you type. Conversion is disabled when the input exceeds the limit.
+
 ## v2.9.6
 
 - **Smoother text selection.** Select text in Persian and English, with clearer highlights and handles that can move across paragraphs.
