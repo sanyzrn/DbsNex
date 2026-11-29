@@ -161,6 +161,14 @@ class _StudioLabState extends State<StudioLab> {
 
   Future<void> _recordRun() async {
     final s = studioStrings;
+    if (_runs.length >= studioRunLimit) {
+      nexShowBanner(
+        context,
+        message: s(context, 'runLimit', {'n': studioRunLimit}),
+        kind: NexBannerKind.failed,
+      );
+      return;
+    }
     final versions = _versions;
     _runOutput.clear();
     _runNote.clear();

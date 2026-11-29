@@ -558,7 +558,7 @@ class _StudioEditorState extends State<StudioEditor> {
               key: const ValueKey('studio-find'),
               tooltip: s(context, 'findReplace'),
               icon: const Icon(Icons.find_replace),
-              onPressed: this._findAndReplace,
+              onPressed: _findAndReplace,
             ),
             if (_focus)
               IconButton(
@@ -648,13 +648,13 @@ class _StudioEditorState extends State<StudioEditor> {
                                 ),
                                 TextButton.icon(
                                   key: const ValueKey('studio-blank'),
-                                  onPressed: this._addBlank,
+                                  onPressed: _addBlank,
                                   icon: const Icon(Icons.data_object_outlined),
                                   label: Text(s(context, 'insertBlank')),
                                 ),
                                 if (widget.entry != null)
                                   TextButton.icon(
-                                    onPressed: this._history,
+                                    onPressed: _history,
                                     icon: const Icon(Icons.history),
                                     label: Text(s(context, 'history')),
                                   ),
