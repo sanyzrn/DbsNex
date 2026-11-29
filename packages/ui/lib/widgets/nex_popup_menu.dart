@@ -86,64 +86,62 @@ const nexMenuShadow = Color(0x38000000);
 /// flat against a busy page, and still light enough to stay a menu.
 const nexMenuElevation = 8.0;
 
-/// The scrim that sits under the hold menu, with its fade.
-///
-/// The hold menu has no modal route of its own to set a barrier colour on, so
-/// this inserts a paint layer into the same overlay before the menu is opened,
-/// then fades it out on close before removing the entry. Menus that do own a
-/// route (a link context menu, a page's ⋮ menu) put the scrim in a transparent
-/// route below their own instead, so the platform route owns the fade.
-///
-/// The layer only paints and never takes a tap: a menu's own outside-tap
-/// handling (the MenuAnchor's tap region, a popup route's barrier) is what
-/// dismisses it. A layer allowed to take taps could otherwise sit above the
-/// menu and swallow the menu's own rows.
+/// Paints the hold menu scrim through a portal attached to the same route
+/// as its MenuAnchor. Opening this portal first puts the menu above the dim.
 class NexMenuScrimController {
-  NexMenuScrimController();
-
-  OverlayEntry? _entry;
-  final _visible = ValueNotifier<bool>(false);
+  final _portal = OverlayPortalController();
+  final _visible = ValueNotifier(false);
   Timer? _removal;
+  Duration _duration = NexMotion.fast;
 
-  void show(BuildContext context) {
-    if (!context.mounted) return;
-    _removal?.cancel();
-    if (_entry == null) {
-      _entry = OverlayEntry(
-        builder: (context) => ValueListenableBuilder<bool>(
-          valueListenable: _visible,
-          builder: (context, visible, _) => IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: visible ? 1 : 0,
-              duration: NexMotion.fast,
-              curve: NexMotion.curve,
-              child: const ColoredBox(
-                color: nexMenuScrim,
-                child: SizedBox.expand(),
-              ),
-            ),
+  Widget wrap(Widget child) => OverlayPortal(
+    controller: _portal,
+    overlayChildBuilder: (context) => ValueListenableBuilder<bool>(
+      valueListenable: _visible,
+      builder: (context, visible, _) => IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: _duration,
+          curve: NexMotion.curve,
+          child: const ColoredBox(
+            color: nexMenuScrim,
+            child: SizedBox.expand(),
           ),
         ),
-      );
-      Overlay.of(context).insert(_entry!);
+      ),
+    ),
+    child: child,
+  );
+
+  void show(BuildContext context) {
+    _removal?.cancel();
+    _removal = null;
+    _duration = NexMotion.of(context, NexMotion.fast);
+    final alreadyShowing = _portal.isShowing;
+    _portal.show();
+    if (alreadyShowing || _duration == Duration.zero) {
+      _visible.value = true;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && _portal.isShowing && _removal == null) {
+          _visible.value = true;
+        }
+      });
     }
-    _visible.value = true;
   }
 
   void hide() {
-    if (_entry == null) return;
+    if (!_portal.isShowing) return;
     _visible.value = false;
     _removal?.cancel();
-    _removal = Timer(NexMotion.fast, () {
-      _entry?.remove();
-      _entry = null;
+    _removal = Timer(_duration, () {
+      _portal.hide();
+      _removal = null;
     });
   }
 
   void dispose() {
     _removal?.cancel();
-    _entry?.remove();
-    _entry = null;
     _visible.dispose();
   }
 }
@@ -226,18 +224,20 @@ DialogRoute<void> _nexMenuScrimRoute(BuildContext context) {
   );
 }
 
-/// Pops [route] once it is the route on top, so the scrim fades after the menu
-/// above it has finished closing rather than cutting out underneath it.
-void _popScrimWhenTop(NavigatorState navigator, Route<void> route) {
-  if (!route.isActive) return;
-  if (route.isCurrent) {
-    navigator.pop();
-    return;
-  }
-  WidgetsBinding.instance.addPostFrameCallback(
-    (_) => _popScrimWhenTop(navigator, route),
-  );
-  WidgetsBinding.instance.scheduleFrame();
+/// Closes the scrim after the menu pop and its action have settled. If the
+/// action opened another route, remove the scrim underneath that route.
+void _closeMenuScrim(Route<void> route) {
+  final binding = WidgetsBinding.instance;
+  binding.addPostFrameCallback((_) {
+    final navigator = route.navigator;
+    if (navigator == null || !navigator.mounted || !route.isActive) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
+  });
+  binding.ensureVisualUpdate();
 }
 
 /// The same floating material and corners as the card's hold menu, at a
@@ -278,7 +278,7 @@ Future<T?> nexShowContextMenu<T>({
       items: glass ? [_GlassMenuGroup<T>(entries: items)] : items,
     );
   } finally {
-    _popScrimWhenTop(navigator, scrim);
+    _closeMenuScrim(scrim);
   }
 }
 
@@ -510,30 +510,23 @@ class NexPopupMenuButton<T> extends StatefulWidget {
 
 class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
   DialogRoute<void>? _scrim;
-  NavigatorState? _navigator;
 
   void _showScrim() {
     if (_scrim?.isActive ?? false) return;
     final navigator = Navigator.of(context);
-    _navigator = navigator;
     _scrim = _nexMenuScrimRoute(context);
     navigator.push(_scrim!);
   }
 
   void _hideScrim() {
     final route = _scrim;
-    final navigator = _navigator;
     _scrim = null;
-    _navigator = null;
-    if (route != null && navigator != null) {
-      _popScrimWhenTop(navigator, route);
-    }
+    if (route != null) _closeMenuScrim(route);
   }
 
   @override
   void dispose() {
-    final route = _scrim;
-    if (route?.isActive ?? false) route!.navigator?.removeRoute(route);
+    _hideScrim();
     super.dispose();
   }
 

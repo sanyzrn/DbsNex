@@ -9,14 +9,8 @@ part of 'nex_paragraph_editor.dart';
 /// start sat *inside* the selection, the one for the end outside it, and a
 /// finger dragged the selection the way the drawing did not suggest.
 ///
-/// These handles are direction-neutral on purpose. Each one is a circle with a
-/// short stem placed directly under the edge it belongs to, whichever side of
-/// the line that edge is on. The range is still the document's own upstream
-/// and downstream positions, so a mixed-direction note keeps its boundaries;
-/// the drawing simply stops assuming which side is which. The touch target is
-/// the whole 44 × 44 square around the handle, so a drag starts where the
-/// finger expects it to and the magnifier — which follows the finger — lands
-/// over the same edge.
+/// Each circle is centered on its endpoint's visual edge. The 44 × 44 touch
+/// target lets a drag start from the same edge the magnifier follows.
 extension _NexParagraphHandles on _NexParagraphEditorState {
   Widget _buildExpandedHandles(
     BuildContext context, {
@@ -29,50 +23,59 @@ extension _NexParagraphHandles on _NexParagraphEditorState {
     required bool shouldShow,
   }) {
     if (!shouldShow) return const SizedBox.shrink();
-    final rtl = _selectionStartsRightToLeft(context);
-    return Stack(
-      children: [
-        _NexDragHandle(
-          handleKey: upstreamHandleKey,
-          focalPoint: upstreamFocalPoint,
-          gestureDelegate: upstreamGestureDelegate,
-          color: Theme.of(context).colorScheme.primary,
-          // The start of a selection points outward: left in Latin, right in
-          // Persian. The edge, not the middle of the character, is where the
-          // finger expects the start handle.
-          edge: rtl ? Alignment.centerRight : Alignment.centerLeft,
-        ),
-        _NexDragHandle(
-          handleKey: downstreamHandleKey,
-          focalPoint: downstreamFocalPoint,
-          gestureDelegate: downstreamGestureDelegate,
-          color: Theme.of(context).colorScheme.primary,
-          edge: rtl ? Alignment.centerLeft : Alignment.centerRight,
-        ),
-      ],
+    return ValueListenableBuilder(
+      valueListenable: _composer.selectionNotifier,
+      builder: (context, selection, _) {
+        if (selection == null || selection.isCollapsed) {
+          return const SizedBox.shrink();
+        }
+        final (startRtl, endRtl) = _selectionEndpointsRightToLeft(
+          context,
+          selection.normalize(_document),
+        );
+        final color = Theme.of(context).colorScheme.primary;
+        return Stack(
+          children: [
+            _NexDragHandle(
+              handleKey: upstreamHandleKey,
+              focalPoint: upstreamFocalPoint,
+              gestureDelegate: upstreamGestureDelegate,
+              color: color,
+              edge: startRtl ? Alignment.centerRight : Alignment.centerLeft,
+            ),
+            _NexDragHandle(
+              handleKey: downstreamHandleKey,
+              focalPoint: downstreamFocalPoint,
+              gestureDelegate: downstreamGestureDelegate,
+              color: color,
+              edge: endRtl ? Alignment.centerLeft : Alignment.centerRight,
+            ),
+          ],
+        );
+      },
     );
   }
 
-  /// Whether the selection starts in a right-to-left paragraph.
-  ///
-  /// The whole range follows its first paragraph's direction, the same rule
-  /// the layout uses, so a Latin line inside a Persian note still has the
-  /// start handle on its left side.
-  bool _selectionStartsRightToLeft(BuildContext context) {
-    final selection = _composer.selection;
-    if (selection == null) {
-      return Directionality.of(context) == TextDirection.rtl;
+  /// Whether the normalized start and end of the selection sit in
+  /// right-to-left paragraphs, resolved independently per endpoint node.
+  (bool, bool) _selectionEndpointsRightToLeft(
+    BuildContext context,
+    DocumentRange normalized,
+  ) {
+    final ambientRtl = Directionality.of(context) == TextDirection.rtl;
+    bool nodeRtl(String nodeId) {
+      final node = _document.getNodeById(nodeId);
+      return node == null
+          ? ambientRtl
+          : _resolver.directionOf(_document, node) == TextDirection.rtl;
     }
-    final start = selection.normalize(_document).start;
-    final node = _document.getNodeById(start.nodeId);
-    return node == null
-        ? Directionality.of(context) == TextDirection.rtl
-        : _resolver.directionOf(_document, node) == TextDirection.rtl;
+
+    return (nodeRtl(normalized.start.nodeId), nodeRtl(normalized.end.nodeId));
   }
 }
 
-/// One drag handle: a stem and a ball hanging under the selection edge,
-/// centred on the edge, with a generous invisible touch area.
+/// One drag handle: a direction-neutral ball centred on the selection edge,
+/// with a generous 44 × 44 invisible touch area.
 class _NexDragHandle extends StatelessWidget {
   const _NexDragHandle({
     required this.handleKey,
@@ -99,6 +102,7 @@ class _NexDragHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gestureSettings = MediaQuery.maybeOf(context)?.gestureSettings;
     return Follower.withOffset(
       link: focalPoint,
       // The endpoint's edge is the leader; the handle's own centre is the
@@ -108,13 +112,20 @@ class _NexDragHandle extends StatelessWidget {
       leaderAnchor: edge,
       followerAnchor: Alignment.center,
       showWhenUnlinked: false,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: gestureDelegate.onTapDown,
-        onTap: gestureDelegate.onTap,
+      child: TextFieldTapRegion(
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
           gestures: <Type, GestureRecognizerFactory>{
+            TapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                  TapGestureRecognizer.new,
+                  (TapGestureRecognizer instance) {
+                    instance
+                      ..onTapDown = gestureDelegate.onTapDown
+                      ..onTap = gestureDelegate.onTap
+                      ..gestureSettings = gestureSettings;
+                  },
+                ),
             _NexHandlePanGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<
                   _NexHandlePanGestureRecognizer
@@ -126,7 +137,8 @@ class _NexDragHandle extends StatelessWidget {
                     ..onStart = gestureDelegate.onPanStart
                     ..onUpdate = gestureDelegate.onPanUpdate
                     ..onEnd = gestureDelegate.onPanEnd
-                    ..onCancel = gestureDelegate.onPanCancel;
+                    ..onCancel = gestureDelegate.onPanCancel
+                    ..gestureSettings = gestureSettings;
                 }),
           },
           child: SizedBox(
@@ -155,7 +167,8 @@ class _NexHandlePanGestureRecognizer extends PanGestureRecognizer {
     double? deviceTouchSlop,
   ) =>
       globalDistanceMoved.abs() >
-          computeHitSlop(pointerDeviceKind, gestureSettings) ||
+          (deviceTouchSlop ??
+              computeHitSlop(pointerDeviceKind, gestureSettings)) ||
       super.hasSufficientGlobalDistanceToAccept(
         pointerDeviceKind,
         deviceTouchSlop,

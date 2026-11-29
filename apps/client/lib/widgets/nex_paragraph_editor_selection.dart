@@ -2,14 +2,29 @@ part of 'nex_paragraph_editor.dart';
 
 extension _NexParagraphSelection on _NexParagraphEditorState {
   void _hideToolbars() {
-    _androidControls.hideToolbar();
-    _iosControls.hideToolbar();
+    if (_controlsColor != null) {
+      _androidControls.hideToolbar();
+      _iosControls.hideToolbar();
+    }
     _contextMenuController.remove();
+  }
+
+  void _hideControls() {
+    _hideToolbars();
+    if (_controlsColor == null) return;
+    _androidControls
+      ..hideCollapsedHandle()
+      ..hideExpandedHandles()
+      ..hideMagnifier();
+    _iosControls.hideMagnifier();
   }
 
   Future<void> _copySelection({required bool cut}) async {
     final selection = _absoluteSelection();
-    if (selection == null || !selection.isValid || selection.isCollapsed) {
+    if (selection == null ||
+        !selection.isValid ||
+        selection.isCollapsed ||
+        selection.end > _knownText.length) {
       return;
     }
     final editor = _editor;
@@ -20,7 +35,9 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
     } on PlatformException {
       return;
     }
-    if (mounted) _setClipboardState(true);
+    if (!mounted) return;
+    _clipboardRequest++;
+    _clipboardHasText.value = true;
     if (cut && _canFinishClipboardEdit(editor, value)) {
       editor.execute([const DeleteSelectionRequest(TextAffinity.downstream)]);
     }
@@ -55,10 +72,7 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         InsertTextRequest(
           documentPosition: _composer.selection?.extent ?? target,
           textToInsert: pasted.contains('\r')
-              ? pasted.replaceAll(
-                  _NexParagraphEditorState._paragraphBreak,
-                  '\n',
-                )
+              ? pasted.replaceAll(_paragraphBreak, '\n')
               : pasted,
           attributions: const {},
         ),
@@ -202,10 +216,9 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         end.offset == (last is TextNode ? last.text.length : 0);
   }
 
-  /// The clipboard is asked only while a selection is on screen, and the
-  /// answer only decides whether Paste is offered — never whether the words
-  /// can be pasted.
+  /// Queries availability for the toolbar without reading clipboard contents.
   void _askClipboard() {
+    if (widget.readOnly || !widget.enabled) return;
     final request = ++_clipboardRequest;
     unawaited(() async {
       var has = false;
@@ -215,7 +228,7 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         // A clipboard that cannot be asked offers nothing; Paste stays off.
       }
       if (!mounted || request != _clipboardRequest) return;
-      _setClipboardState(has);
+      _clipboardHasText.value = has;
     }());
   }
 
@@ -243,7 +256,7 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
       // Paste only when the clipboard actually holds words. Android reports
       // the answer without reading the clip, so asking costs no privacy
       // prompt and no "Nex pasted from your clipboard" announcement.
-      if (canEdit && _clipboardHasText == true)
+      if (canEdit && _clipboardHasText.value)
         ContextMenuButtonItem(
           type: ContextMenuButtonType.paste,
           onPressed: () {
@@ -295,9 +308,14 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
   ) {
     // Super Editor positions the toolbar alongside its selection handles.
     // Give its follower a compact child that fits above or below the selection.
-    return ValueListenableBuilder(
-      valueListenable: _composer.selectionNotifier,
-      builder: (context, _, _) {
+    // Listen to both selection and clipboard availability so Paste appears as
+    // soon as the async Clipboard.hasStrings() check resolves.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _composer.selectionNotifier,
+        _clipboardHasText,
+      ]),
+      builder: (context, _) {
         final items = _buildSelectionMenuItems(context);
         final standard = [
           for (final item in items)
@@ -398,15 +416,23 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
 
   void _showDesktopContextMenu(Offset globalPosition) {
     _askClipboard();
-    final items = _buildSelectionMenuItems(context);
-    if (items.isEmpty) return;
+    if (_buildSelectionMenuItems(context).isEmpty &&
+        (widget.readOnly || !widget.enabled)) {
+      return;
+    }
     _contextMenuController.show(
       context: context,
-      contextMenuBuilder: (menuContext) =>
-          AdaptiveTextSelectionToolbar.buttonItems(
+      contextMenuBuilder: (menuContext) => ListenableBuilder(
+        listenable: _clipboardHasText,
+        builder: (builderContext, _) {
+          final items = _buildSelectionMenuItems(builderContext);
+          if (items.isEmpty) return const SizedBox.shrink();
+          return AdaptiveTextSelectionToolbar.buttonItems(
             anchors: TextSelectionToolbarAnchors(primaryAnchor: globalPosition),
             buttonItems: items,
-          ),
+          );
+        },
+      ),
     );
   }
 }

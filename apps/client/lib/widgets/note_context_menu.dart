@@ -84,7 +84,9 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
       }
       return;
     }
-    final entries = builder(context, context.size!.width);
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final entries = builder(context, box.size.width);
     setState(() => _resolved = entries);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || entries.isEmpty) return;
@@ -201,7 +203,7 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
           subtitle: entry.subtitle,
         ),
     ];
-    return MenuAnchor(
+    final menu = MenuAnchor(
       controller: _controller,
       // A tap outside closes the menu and does nothing else, like the date
       // heading's menu (a modal popup). Without this the same tap went on to
@@ -307,5 +309,6 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
       ),
       child: widget.child,
     );
+    return _scrim.wrap(menu);
   }
 }

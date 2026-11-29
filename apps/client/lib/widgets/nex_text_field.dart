@@ -131,7 +131,10 @@ class _NexTextFieldState extends State<NexTextField> {
 
   TextInputAction _actionOf(NexTextField field) =>
       field.textInputAction ??
-      (_isSingleLine(field) ? TextInputAction.done : TextInputAction.newline);
+      (!_isSingleLine(field) &&
+              _keyboardTypeOf(field) == TextInputType.multiline
+          ? TextInputAction.newline
+          : TextInputAction.done);
 
   bool _usesParagraphs(NexTextField field) =>
       !_isSingleLine(field) &&
@@ -206,8 +209,10 @@ class _NexTextFieldState extends State<NexTextField> {
       focusNode: widget.focusNode,
       // A fixed-direction field's hint is laid out on the side its text
       // starts, not on the interface's side. `InputDecorator` reads this
-      // instead of the ambient direction for exactly that reason.
-      decoration: direction == null
+      // instead of the ambient direction for exactly that reason. Preserve an
+      // explicit hintTextDirection when the caller provided one.
+      decoration:
+          direction == null || widget.decoration.hintTextDirection != null
           ? widget.decoration
           : widget.decoration.copyWith(hintTextDirection: direction),
       style: monoStyle,

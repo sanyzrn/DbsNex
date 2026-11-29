@@ -139,15 +139,13 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       return _baselineValue!;
     }
     final painter = TextPainter(
-      text: const TextSpan(text: ' '),
+      text: TextSpan(text: ' ', style: style),
       textDirection: direction,
       textScaler: scaler,
       locale: locale,
     );
     try {
-      painter
-        ..text = TextSpan(text: ' ', style: style)
-        ..layout();
+      painter.layout();
       final baseline = painter.computeDistanceToActualBaseline(
         TextBaseline.alphabetic,
       );
@@ -179,17 +177,30 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     widget.onSubmitted?.call(widget.controller.text);
   }
 
+  static bool _isSubmitAction(TextInputAction action) => switch (action) {
+    TextInputAction.done ||
+    TextInputAction.send ||
+    TextInputAction.go ||
+    TextInputAction.search ||
+    TextInputAction.next ||
+    TextInputAction.previous => true,
+    _ => false,
+  };
+
   ExecutionInstruction _handleEnter({
     required SuperEditorContext editContext,
     required KeyEvent keyEvent,
   }) {
     final key = keyEvent.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
     if (keyEvent is KeyDownEvent &&
         (key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter) &&
-        widget.onSubmitted != null &&
-        !HardwareKeyboard.instance.isShiftPressed &&
-        widget.textInputAction != TextInputAction.newline) {
+        !keyboard.isShiftPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        _isSubmitAction(widget.textInputAction)) {
       _submit(widget.textInputAction);
       return ExecutionInstruction.haltExecution;
     }
@@ -694,6 +705,12 @@ class _RenderNexTextFieldBaseline extends RenderProxyBox {
 
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) => _baseline;
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => _baseline;
 }
 
 class _NexImeActions extends DeltaTextInputClientDecorator {

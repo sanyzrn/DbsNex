@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:follow_the_leader/follow_the_leader.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
@@ -158,6 +159,34 @@ void main() {
       final start = tester.getRect(find.byKey(DocumentKeys.upstreamHandle));
       final end = tester.getRect(find.byKey(DocumentKeys.downstreamHandle));
       expect(start.center.dx, lessThan(end.center.dx));
+    });
+
+    testWidgets('a handle follows the direction of the paragraph it enters', (
+      tester,
+    ) async {
+      final controller = await pumpEditor(
+        tester,
+        text: 'سلام دنیا\nHello world',
+      );
+      await selectNexWord(tester, 2);
+
+      Alignment anchorFor(Key key) => tester
+          .widget<Follower>(
+            find.ancestor(of: find.byKey(key), matching: find.byType(Follower)),
+          )
+          .aligner
+          .align(Rect.zero, Size.zero)
+          .leaderAnchor;
+
+      expect(anchorFor(DocumentKeys.upstreamHandle), Alignment.centerRight);
+      expect(anchorFor(DocumentKeys.downstreamHandle), Alignment.centerLeft);
+      controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: controller.text.indexOf(' world'),
+      );
+      await tester.pumpAndSettle();
+      expect(anchorFor(DocumentKeys.upstreamHandle), Alignment.centerRight);
+      expect(anchorFor(DocumentKeys.downstreamHandle), Alignment.centerRight);
     });
   });
 
