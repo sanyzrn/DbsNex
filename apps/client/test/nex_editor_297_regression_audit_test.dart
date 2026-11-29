@@ -163,7 +163,7 @@ void main() {
     expect(find.byType(CaretDocumentOverlay), findsNothing);
   }, variant: desktop);
 
-  testWidgets('NexPopupMenuButton opening a dialog from onSelected removes '
+  testWidgets('NexPopupMenuButton opening a dialog from an item tap removes '
       'its scrim without stranding a barrier or spinning frames', (
     tester,
   ) async {
@@ -173,14 +173,15 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => NexPopupMenuButton<String>(
-              onSelected: (_) {
-                showDialog<void>(
-                  context: context,
-                  builder: (_) => const AlertDialog(title: Text('Opened')),
-                );
-              },
               itemBuilder: (_) => [
-                nexMenuItem(value: 'open', icon: Icons.link, label: 'Open'),
+                PopupMenuItem(
+                  value: 'open',
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const AlertDialog(title: Text('Opened')),
+                  ),
+                  child: const Text('Open'),
+                ),
               ],
               child: const Text('Menu'),
             ),

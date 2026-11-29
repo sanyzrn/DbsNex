@@ -224,20 +224,16 @@ DialogRoute<void> _nexMenuScrimRoute(BuildContext context) {
   );
 }
 
-/// Closes the scrim after the menu pop and its action have settled. If the
-/// action opened another route, remove the scrim underneath that route.
+/// Closes the scrim before callers act on the menu result. An item can also
+/// open a route directly from its tap callback, while the menu is closing.
 void _closeMenuScrim(Route<void> route) {
-  final binding = WidgetsBinding.instance;
-  binding.addPostFrameCallback((_) {
-    final navigator = route.navigator;
-    if (navigator == null || !navigator.mounted || !route.isActive) return;
-    if (route.isCurrent) {
-      navigator.pop();
-    } else {
-      navigator.removeRoute(route);
-    }
-  });
-  binding.ensureVisualUpdate();
+  final navigator = route.navigator;
+  if (navigator == null || !navigator.mounted || !route.isActive) return;
+  if (route.isCurrent) {
+    navigator.pop();
+  } else {
+    navigator.removeRoute(route);
+  }
 }
 
 /// The same floating material and corners as the card's hold menu, at a
@@ -526,7 +522,13 @@ class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
 
   @override
   void dispose() {
-    _hideScrim();
+    final route = _scrim;
+    if (route != null) {
+      // Disposal may occur during a navigator update or widget finalization.
+      final binding = WidgetsBinding.instance;
+      binding.addPostFrameCallback((_) => _closeMenuScrim(route));
+      binding.ensureVisualUpdate();
+    }
     super.dispose();
   }
 
