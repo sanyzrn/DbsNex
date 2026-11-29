@@ -16,6 +16,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Tag syncing after a connection drop.** Tags whose changes have yet to reach the server stay queued for the next sync attempt.
 
+- **Easier text selection and formatting.** Selection handles sit below the text, a regular tap returns to the caret, and the formatting menu stays reachable above the keyboard.
+
 ## v2.9.7
 
 - **Placeholders that sit on the line you type on.** Hints in every field — the capture sheet first among them — now share the first line's baseline and side, including a left-to-right field inside a Persian interface.

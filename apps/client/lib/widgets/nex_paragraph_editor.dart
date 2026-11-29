@@ -18,6 +18,7 @@ import 'nex_caret_movement.dart';
 import 'text_format_menu.dart';
 
 part 'nex_paragraph_editor_edits.dart';
+part 'nex_paragraph_editor_format_menu.dart';
 part 'nex_paragraph_editor_handles.dart';
 part 'nex_paragraph_editor_layout.dart';
 part 'nex_paragraph_editor_selection.dart';

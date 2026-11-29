@@ -232,7 +232,10 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
     }());
   }
 
-  List<ContextMenuButtonItem> _buildSelectionMenuItems(BuildContext context) {
+  List<ContextMenuButtonItem> _buildSelectionMenuItems(
+    BuildContext context, {
+    bool includeFormatting = true,
+  }) {
     final selection = _composer.selection;
     final hasExpandedSelection = selection != null && !selection.isCollapsed;
     final canEdit = !widget.readOnly && widget.enabled;
@@ -274,7 +277,10 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         ),
     ];
 
-    if (widget.formatting && canEdit && hasExpandedSelection) {
+    if (includeFormatting &&
+        widget.formatting &&
+        canEdit &&
+        hasExpandedSelection) {
       final l10n = Localizations.of<AppLocalizations>(
         context,
         AppLocalizations,
@@ -316,11 +322,10 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         _clipboardHasText,
       ]),
       builder: (context, _) {
-        final items = _buildSelectionMenuItems(context);
-        final standard = [
-          for (final item in items)
-            if (item.type != ContextMenuButtonType.custom) item,
-        ];
+        final standard = _buildSelectionMenuItems(
+          context,
+          includeFormatting: false,
+        );
         final l10n = Localizations.of<AppLocalizations>(
           context,
           AppLocalizations,
@@ -378,30 +383,12 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
                             alpha: 0.6,
                           ),
                         ),
-                      NexPopupMenuButton<NexFormatCommand>(
-                        tooltip: l10n.formatMenu,
-                        requestFocus: false,
+                      _NexFormattingButton(
+                        l10n: l10n,
                         onSelected: (command) {
                           _hideToolbars();
                           unawaited(_format(command));
                         },
-                        itemBuilder: (context) => [
-                          for (final command in NexFormatCommand.values)
-                            nexMenuItem(
-                              value: command,
-                              icon: nexFormatCommandIcon(command),
-                              label: nexFormatCommandLabel(l10n, command),
-                            ),
-                        ],
-                        child: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: Icon(
-                            Icons.text_format,
-                            size: 20,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
                       ),
                     ],
                   ],

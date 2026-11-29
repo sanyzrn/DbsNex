@@ -1,17 +1,51 @@
 part of 'nex_paragraph_editor.dart';
 
-/// The selection handles Super Editor shows above a selection.
-///
-/// Super Editor's own Android handles place the upstream handle on the visual
-/// left and the downstream handle on the visual right, and point their corners
-/// outward. That is right for left-to-right text and reversed for right-to-left
-/// text, where the start of a selection is on the right: the handle for the
-/// start sat *inside* the selection, the one for the end outside it, and a
-/// finger dragged the selection the way the drawing did not suggest.
-///
-/// Each circle is centered on its endpoint's visual edge. The 44 × 44 touch
-/// target lets a drag start from the same edge the magnifier follows.
+/// Uses Super Editor's endpoint leaders and drag delegates. Only the
+/// appearance and the handling of taps inside the larger hit area are ours.
 extension _NexParagraphHandles on _NexParagraphEditorState {
+  DocumentLayout? get _handleLayout => _editor.context
+      .findMaybe<DocumentLayoutEditable>(Editor.layoutKey)
+      ?.documentLayout;
+
+  void _placeCaretUnderHandle(TapUpDetails details) {
+    final layout = _handleLayout;
+    if (layout == null || _composer.selection?.isCollapsed != false) return;
+    final position = layout.getDocumentPositionAtOffset(
+      layout.getDocumentOffsetFromAncestorOffset(details.globalPosition),
+    );
+    if (position == null) return;
+    _hideToolbars();
+    _editor.execute([
+      ChangeSelectionRequest(
+        DocumentSelection.collapsed(position: position),
+        SelectionChangeType.collapseSelection,
+        SelectionReason.userInteraction,
+      ),
+      const ClearComposingRegionRequest(),
+    ]);
+    _androidControls
+      ..showCollapsedHandle()
+      ..startCollapsedHandleAutoHideCountdown();
+  }
+
+  bool _isNearestGrip(Offset global, {required bool upstream}) {
+    final selection = _composer.selection;
+    final layout = _handleLayout;
+    if (selection == null || layout == null) return false;
+    final range = selection.normalize(_document);
+    final start = layout.getRectForPosition(range.start);
+    final end = layout.getRectForPosition(range.end);
+    if (start == null || end == null) return true;
+    final point =
+        layout.getDocumentOffsetFromAncestorOffset(global) -
+        const Offset(0, _NexDragHandle.gripCenter);
+    final startDistance = (point - start.bottomCenter).distanceSquared;
+    final endDistance = (point - end.bottomCenter).distanceSquared;
+    return upstream
+        ? startDistance < endDistance
+        : endDistance <= startDistance;
+  }
+
   Widget _buildExpandedHandles(
     BuildContext context, {
     required Key upstreamHandleKey,
@@ -29,10 +63,6 @@ extension _NexParagraphHandles on _NexParagraphEditorState {
         if (selection == null || selection.isCollapsed) {
           return const SizedBox.shrink();
         }
-        final (startRtl, endRtl) = _selectionEndpointsRightToLeft(
-          context,
-          selection.normalize(_document),
-        );
         final color = Theme.of(context).colorScheme.primary;
         return Stack(
           children: [
@@ -41,48 +71,34 @@ extension _NexParagraphHandles on _NexParagraphEditorState {
               focalPoint: upstreamFocalPoint,
               gestureDelegate: upstreamGestureDelegate,
               color: color,
-              edge: startRtl ? Alignment.centerRight : Alignment.centerLeft,
+              onTapUp: _placeCaretUnderHandle,
+              hitTest: (point) => _isNearestGrip(point, upstream: true),
             ),
             _NexDragHandle(
               handleKey: downstreamHandleKey,
               focalPoint: downstreamFocalPoint,
               gestureDelegate: downstreamGestureDelegate,
               color: color,
-              edge: endRtl ? Alignment.centerLeft : Alignment.centerRight,
+              onTapUp: _placeCaretUnderHandle,
+              hitTest: (point) => _isNearestGrip(point, upstream: false),
             ),
           ],
         );
       },
     );
   }
-
-  /// Whether the normalized start and end of the selection sit in
-  /// right-to-left paragraphs, resolved independently per endpoint node.
-  (bool, bool) _selectionEndpointsRightToLeft(
-    BuildContext context,
-    DocumentRange normalized,
-  ) {
-    final ambientRtl = Directionality.of(context) == TextDirection.rtl;
-    bool nodeRtl(String nodeId) {
-      final node = _document.getNodeById(nodeId);
-      return node == null
-          ? ambientRtl
-          : _resolver.directionOf(_document, node) == TextDirection.rtl;
-    }
-
-    return (nodeRtl(normalized.start.nodeId), nodeRtl(normalized.end.nodeId));
-  }
 }
 
-/// One drag handle: a direction-neutral ball centred on the selection edge,
-/// with a generous 44 × 44 invisible touch area.
+/// A symmetric grip shaped like the existing caret handle, with a larger
+/// invisible target extending away from the selected line.
 class _NexDragHandle extends StatelessWidget {
   const _NexDragHandle({
     required this.handleKey,
     required this.focalPoint,
     required this.gestureDelegate,
     required this.color,
-    required this.edge,
+    required this.onTapUp,
+    required this.hitTest,
   });
 
   /// The key belongs to the painted handle, not to the follower: it is the
@@ -94,27 +110,24 @@ class _NexDragHandle extends StatelessWidget {
   final DocumentHandleGestureDelegate gestureDelegate;
   final Color color;
 
-  /// The edge of the endpoint's box the handle is centred on.
-  final Alignment edge;
+  final GestureTapUpCallback onTapUp;
+  final bool Function(Offset) hitTest;
 
   static const _touchSize = 44.0;
-  static const _ballRadius = 7.5;
+  static const _radius = 10.0;
+  static const gripCenter = _radius * math.sqrt2;
 
   @override
   Widget build(BuildContext context) {
     final gestureSettings = MediaQuery.maybeOf(context)?.gestureSettings;
     return Follower.withOffset(
       link: focalPoint,
-      // The endpoint's edge is the leader; the handle's own centre is the
-      // follower, so the ball sits exactly on the boundary it selects — at the
-      // line's own height, where it never collides with the toolbar placed
-      // above or below the line.
-      leaderAnchor: edge,
-      followerAnchor: Alignment.center,
+      leaderAnchor: Alignment.bottomCenter,
+      followerAnchor: Alignment.topCenter,
       showWhenUnlinked: false,
       child: TextFieldTapRegion(
         child: RawGestureDetector(
-          behavior: HitTestBehavior.opaque,
+          behavior: HitTestBehavior.deferToChild,
           gestures: <Type, GestureRecognizerFactory>{
             TapGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
@@ -122,7 +135,7 @@ class _NexDragHandle extends StatelessWidget {
                   (TapGestureRecognizer instance) {
                     instance
                       ..onTapDown = gestureDelegate.onTapDown
-                      ..onTap = gestureDelegate.onTap
+                      ..onTapUp = onTapUp
                       ..gestureSettings = gestureSettings;
                   },
                 ),
@@ -145,7 +158,18 @@ class _NexDragHandle extends StatelessWidget {
             key: handleKey,
             width: _touchSize,
             height: _touchSize,
-            child: CustomPaint(painter: _NexDragHandlePainter(color: color)),
+            child: Builder(
+              builder: (context) => CustomPaint(
+                painter: _NexDragHandlePainter(
+                  color: color,
+                  contains: (local) {
+                    final render = context.findRenderObject();
+                    return render is RenderBox &&
+                        hitTest(render.localToGlobal(local));
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -176,27 +200,32 @@ class _NexHandlePanGestureRecognizer extends PanGestureRecognizer {
 }
 
 class _NexDragHandlePainter extends CustomPainter {
-  const _NexDragHandlePainter({required this.color});
+  const _NexDragHandlePainter({required this.color, required this.contains});
 
   final Color color;
+  final bool Function(Offset) contains;
+
+  @override
+  bool hitTest(Offset position) => contains(position);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    // A soft shadow and a light ring separate the ball from the text behind
-    // it, on light and dark surfaces alike.
+    const radius = _NexDragHandle._radius;
+    const round = Radius.circular(radius);
     canvas
-      ..drawCircle(
-        center.translate(0, 0.75),
-        _NexDragHandle._ballRadius + 1,
-        Paint()..color = Colors.black.withValues(alpha: 0.16),
+      ..save()
+      ..translate(size.width / 2, _NexDragHandle.gripCenter)
+      ..rotate(-math.pi / 4)
+      ..drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromCircle(center: Offset.zero, radius: radius),
+          topLeft: round,
+          bottomLeft: round,
+          bottomRight: round,
+        ),
+        Paint()..color = color,
       )
-      ..drawCircle(
-        center,
-        _NexDragHandle._ballRadius + 1.5,
-        Paint()..color = Colors.white.withValues(alpha: 0.9),
-      )
-      ..drawCircle(center, _NexDragHandle._ballRadius, Paint()..color = color);
+      ..restore();
   }
 
   @override

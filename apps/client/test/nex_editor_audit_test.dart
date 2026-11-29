@@ -493,7 +493,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.text_format), findsNothing);
+      expect(find.byTooltip('Formatting'), findsNothing);
 
       final editor = tester.widget<NexParagraphEditor>(
         find.byType(NexParagraphEditor),
