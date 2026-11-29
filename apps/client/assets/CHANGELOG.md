@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.8
+
+- **Prompt Studio templates.** Add optional fields, numbers and choices with the visual editor. Reuse saved values and share filled prompts.
+
+- **Prompt Studio editing and library.** Use focus mode, find and replace text with one-step undo, and organise prompts with tags and sorting.
+
+- **Prompt lab.** Compare two saved revisions and record a pasted answer and your verdict against the tested version.
+
 ## v2.9.7
 
 - **Placeholders that sit on the line you type on.** Hints in every field — the capture sheet first among them — now share the first line's baseline and side, including a left-to-right field inside a Persian interface.

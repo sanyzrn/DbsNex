@@ -82,6 +82,9 @@ void main() {
     await settleStudio(t);
   }
 
+  TextEditingController fieldController(WidgetTester t, String key) =>
+      t.widget<NexTextField>(find.byKey(ValueKey(key))).controller;
+
   Map<String, Object?> body() => {
     'v': 1,
     'title': 'My prompt',
@@ -90,6 +93,53 @@ void main() {
     'notes': '',
     'future': true,
   };
+
+  testWidgets('Next blank focuses text, choices and invalid numbers', (
+    t,
+  ) async {
+    await store.put('entry', 'p', {
+      ...body(),
+      'body': '{{name}} {{tone=[Formal|Warm]}} {{count#}}',
+    });
+    await home(t);
+    await t.tap(find.text('My prompt'));
+    await settleStudio(t);
+
+    final next = find.byKey(const ValueKey('studio-next'));
+    final name = find.byKey(const ValueKey('fill-name'));
+    final count = find.byKey(const ValueKey('fill-count'));
+    final formal = find.widgetWithText(ChoiceChip, 'Formal');
+    await revealStudio(t, next);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(t.widget<NexTextField>(name).focusNode!.hasFocus, isTrue);
+
+    await enterNexText(t, name, 'Nex');
+    await revealStudio(t, next);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(t.widget<ChoiceChip>(formal).focusNode!.hasFocus, isTrue);
+
+    await t.tap(formal);
+    await revealStudio(t, count);
+    await enterNexText(t, count, 'NaN');
+    await t.pumpAndSettle();
+    expect(find.text('count needs a number'), findsOneWidget);
+    await revealStudio(t, next);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(t.widget<NexTextField>(count).focusNode!.hasFocus, isTrue);
+
+    await enterNexText(t, count, '۱۲٫۵');
+    await t.pumpAndSettle();
+    expect(find.text('count needs a number'), findsNothing);
+    expect(
+      t
+          .widget<SelectableText>(find.byKey(const ValueKey('studio-preview')))
+          .data,
+      'Nex Formal ۱۲٫۵',
+    );
+  });
 
   testWidgets('starters are explicit drafts, never automatically saved data', (
     t,
@@ -224,7 +274,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey('studio-copy')));
       await settleStudio(t);
       expect(copied, preview.data);
-      expect(await store.get('entry', 'p'), original);
+      // Copying counts a use; the prompt's own words never change.
+      final used = (await store.get('entry', 'p'))!;
+      expect(used['title'], original['title']);
+      expect(used['body'], original['body']);
+      expect(used['uses'], 1);
+      expect(used['lastUsedAt'], isA<String>());
       expect(await store.get('draft', 'fill:p'), isNull);
       final field = find.byKey(const ValueKey('fill-name'));
       final controller = t.widget<NexTextField>(field).controller;
@@ -313,9 +368,12 @@ void main() {
       await settleStudio(t);
       await t.tap(find.text('Version 1'));
       await settleStudio(t);
+      expect(find.text('What changed'), findsOneWidget);
+      expect(find.text('− Earlier text'), findsOneWidget);
       expect((await store.get('entry', 'p'))!['body'], raw['body']);
       await t.tap(find.widgetWithText(FilledButton, 'Load into editor'));
       await settleStudio(t);
+      await revealStudio(t, find.byKey(const ValueKey('studio-body')));
       expect(
         t
             .widget<NexTextField>(find.byKey(const ValueKey('studio-body')))
@@ -461,5 +519,262 @@ void main() {
       bodyEditor.imeConfiguration?.keyboardActionButton,
       TextInputAction.newline,
     );
+  });
+
+  testWidgets('find and replace counts literally and replaces one', (t) async {
+    await t.pumpWidget(app(StudioEditor(repo: StudioRepository(store))));
+    await settleStudio(t);
+    await enter(t, 'body', 'a X b X c X');
+    final field = t.widget<NexTextField>(
+      find.byKey(const ValueKey('studio-body')),
+    );
+    field.controller.selection = const TextSelection.collapsed(offset: 2);
+    await revealStudio(t, find.byKey(const ValueKey('studio-find')));
+    await t.tap(find.byKey(const ValueKey('studio-find')));
+    await settleStudio(t);
+    await enterNexText(t, find.byKey(const ValueKey('studio-find-field')), 'X');
+    await t.pump();
+    expect(find.text('3 matches'), findsOneWidget);
+    // Mixed-direction text is matched as typed, never folded or re-read.
+    await enterNexText(
+      t,
+      find.byKey(const ValueKey('studio-replace-field')),
+      'سلام Y',
+    );
+    await t.tap(find.byKey(const ValueKey('studio-replace-one')));
+    await settleStudio(t);
+    expect(field.controller.text, 'a سلام Y b X c X');
+    // The keyboard goes back to the text, not the sheet that just closed.
+    expect(field.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('replace all is exactly one undo step', (t) async {
+    await t.pumpWidget(app(StudioEditor(repo: StudioRepository(store))));
+    await settleStudio(t);
+    await enter(t, 'title', 'T');
+    await enter(t, 'body', 'a X b X c X');
+    final field = t.widget<NexTextField>(
+      find.byKey(const ValueKey('studio-body')),
+    );
+    field.controller.selection = const TextSelection.collapsed(offset: 4);
+    await revealStudio(t, find.byKey(const ValueKey('studio-find')));
+    await t.tap(find.byKey(const ValueKey('studio-find')));
+    await settleStudio(t);
+    await enterNexText(t, find.byKey(const ValueKey('studio-find-field')), 'X');
+    await enterNexText(
+      t,
+      find.byKey(const ValueKey('studio-replace-field')),
+      'Y',
+    );
+    await t.tap(find.byKey(const ValueKey('studio-replace-all')));
+    await settleStudio(t);
+    expect(field.controller.text, 'a Y b Y c Y');
+    expect(find.text('Replaced 3 times'), findsOneWidget);
+    await enter(t, 'title', 'Edited after replacing');
+    await t.tap(find.byKey(const ValueKey('studio-undo')));
+    await settleStudio(t);
+    // One step: the whole text and the caret as they were before it.
+    expect(field.controller.text, 'a X b X c X');
+    expect(field.controller.selection.baseOffset, 4);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(fieldController(t, 'studio-title').text, 'Edited after replacing');
+    // Nothing left to undo: the button is off, not a second step.
+    expect(
+      t.widget<IconButton>(find.byKey(const ValueKey('studio-undo'))).onPressed,
+      isNull,
+    );
+    // A later edit to the body makes the previous snapshot unsafe to restore.
+    await t.tap(find.byKey(const ValueKey('studio-find')));
+    await settleStudio(t);
+    await t.tap(find.byKey(const ValueKey('studio-replace-all')));
+    await settleStudio(t);
+    await enter(t, 'body', 'a Y b Y c Y extra text');
+    expect(
+      t.widget<IconButton>(find.byKey(const ValueKey('studio-undo'))).onPressed,
+      isNull,
+    );
+    expect(field.controller.text, 'a Y b Y c Y extra text');
+  });
+
+  testWidgets(
+    'focus mode keeps only the text, and the rest returns untouched',
+    (t) async {
+      await t.pumpWidget(app(StudioEditor(repo: StudioRepository(store))));
+      await settleStudio(t);
+      await enter(t, 'title', 'Deep work');
+      await enter(t, 'body', 'Only the words');
+      await revealStudio(t, find.byKey(const ValueKey('studio-focus')));
+      await t.tap(find.byKey(const ValueKey('studio-focus')));
+      await settleStudio(t);
+      expect(find.byKey(const ValueKey('studio-title')), findsNothing);
+      expect(find.byKey(const ValueKey('studio-body')), findsOneWidget);
+      expect(find.byKey(const ValueKey('studio-insert')), findsNothing);
+      expect(find.byKey(const ValueKey('studio-save')), findsNothing);
+      expect(fieldController(t, 'studio-body').text, 'Only the words');
+      expect(
+        t
+            .widget<NexTextField>(find.byKey(const ValueKey('studio-body')))
+            .focusNode!
+            .hasFocus,
+        isTrue,
+        reason: 'entering focus mode puts the caret in the text',
+      );
+      await enterNexText(
+        t,
+        find.byKey(const ValueKey('studio-body')),
+        'Only the words, longer',
+      );
+      await t.tap(find.byKey(const ValueKey('studio-focus-exit')));
+      await settleStudio(t);
+      expect(find.byKey(const ValueKey('studio-title')), findsOneWidget);
+      expect(fieldController(t, 'studio-title').text, 'Deep work');
+      expect(fieldController(t, 'studio-body').text, 'Only the words, longer');
+      await save(t);
+      expect(
+        (await store.list('entry')).single.body['body'],
+        'Only the words, longer',
+      );
+    },
+  );
+
+  testWidgets('the library keeps four stable orders', (t) async {
+    Future<void> put(
+      String id,
+      String title,
+      String updated,
+      int uses,
+      String? lastUsed,
+    ) async {
+      await store.put('entry', id, {
+        ...body(),
+        // Distinct bodies keep the duplicate shelf out of the order check.
+        'body': 'Hello $title',
+        'title': title,
+        'updatedAt': updated,
+        'uses': uses,
+        'lastUsedAt': ?lastUsed,
+      });
+    }
+
+    await put(
+      'z',
+      'Zebra',
+      '2026-11-01T10:00:00.000Z',
+      1,
+      '2026-11-02T10:00:00.000Z',
+    );
+    await put('a', 'Alpha', '2026-11-03T10:00:00.000Z', 5, null);
+    await put(
+      'm',
+      'Middle',
+      '2026-11-02T10:00:00.000Z',
+      3,
+      '2026-11-05T10:00:00.000Z',
+    );
+    await home(t);
+    bool above(String top, String bottom) =>
+        t.getTopLeft(find.text(top)).dy < t.getTopLeft(find.text(bottom)).dy;
+    // The default is "last changed", the store's own order.
+    expect(above('Alpha', 'Middle'), isTrue);
+    expect(above('Middle', 'Zebra'), isTrue);
+    Future<void> sortBy(String label) async {
+      await t.tap(find.byKey(const ValueKey('studio-sort')));
+      await t.pumpAndSettle();
+      await t.tap(find.text(label));
+      await settleStudio(t);
+    }
+
+    await sortBy('Title');
+    expect(above('Alpha', 'Middle'), isTrue);
+    expect(above('Middle', 'Zebra'), isTrue);
+    await sortBy('Most used');
+    expect(above('Alpha', 'Middle'), isTrue);
+    expect(above('Middle', 'Zebra'), isTrue);
+    await sortBy('Recently used');
+    expect(above('Middle', 'Zebra'), isTrue);
+    expect(above('Zebra', 'Alpha'), isTrue);
+    await sortBy('Last changed');
+    expect(above('Alpha', 'Middle'), isTrue);
+    expect(above('Middle', 'Zebra'), isTrue);
+  });
+
+  testWidgets('tags filter the library and are edited from the row', (t) async {
+    await store.put('entry', 'w', {
+      ...body(),
+      'body': 'Write the report',
+      'title': 'Work prompt',
+      'tags': ['work'],
+    });
+    await store.put('entry', 'h', {
+      ...body(),
+      'body': 'Water the plants',
+      'title': 'Home prompt',
+      'tags': ['home'],
+    });
+    await home(t);
+    expect(find.byKey(const ValueKey('studio-tag-work')), findsOneWidget);
+    expect(find.byKey(const ValueKey('studio-tag-home')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('studio-tag-work')));
+    await settleStudio(t);
+    expect(find.text('Work prompt'), findsOneWidget);
+    expect(find.text('Home prompt'), findsNothing);
+    // The one visible row's menu edits its tags.
+    await t.tap(find.byTooltip('More actions'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tags'));
+    await settleStudio(t);
+    // The sheet offers the library's tags and a place to write a new one.
+    expect(find.byKey(const ValueKey('studio-tag-add')), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'work'), findsWidgets);
+    await enterNexText(
+      t,
+      find.byKey(const ValueKey('studio-tag-add')),
+      'urgent',
+    );
+    await t.tap(find.widgetWithText(TextButton, 'Add tag'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('studio-tag-save')));
+    await settleStudio(t);
+    final saved = (await store.get('entry', 'w'))!;
+    expect(saved['tags'], ['urgent', 'work']);
+    expect(saved['body'], 'Write the report');
+    expect(
+      saved.containsKey('history'),
+      isFalse,
+      reason: 'tagging is not a text revision',
+    );
+    expect(find.text('Tags saved'), findsOneWidget);
+    // The new tag is offered by the row, and clearing shows everything again.
+    expect(find.byKey(const ValueKey('studio-tag-urgent')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('studio-tag-clear')));
+    await settleStudio(t);
+    expect(find.text('Home prompt'), findsOneWidget);
+    // A tag is searchable like any other text.
+    final search = find.byKey(const ValueKey('studio-search'));
+    await enterNexText(t, search, 'URGENT');
+    await settleStudio(t);
+    expect(find.text('Work prompt'), findsOneWidget);
+    expect(find.text('Home prompt'), findsNothing);
+  });
+
+  testWidgets('the lab opens from the row menu and the workbench', (t) async {
+    await store.put('entry', 'p', body());
+    await home(t);
+    await t.tap(find.byTooltip('More actions'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Prompt lab'));
+    await settleStudio(t);
+    expect(find.text('Record a result'), findsWidgets);
+    expect(
+      find.text('Editing and saving adds earlier versions here.'),
+      findsOneWidget,
+    );
+    await t.binding.handlePopRoute();
+    await settleStudio(t);
+    await t.tap(find.text('My prompt'));
+    await settleStudio(t);
+    await t.tap(find.byKey(const ValueKey('studio-lab-open')));
+    await settleStudio(t);
+    expect(find.text('Not used yet'), findsOneWidget);
   });
 }

@@ -101,7 +101,7 @@ void main() {
             );
             await settleStudio(t);
             if (scene == 'fill') {
-              for (final key in PromptTemplate(entry.body).slots) {
+              for (final key in PromptTemplate(entry.body).slotNames) {
                 final field = find.byKey(ValueKey('fill-$key'));
                 await revealStudio(t, field);
                 await enterNexText(
