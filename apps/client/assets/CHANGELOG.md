@@ -12,6 +12,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Prompt lab.** Compare two saved revisions and record a pasted answer and your verdict against the tested version.
 
+- **Vault backup recovery.** Restore a vault backup even when the current vault data is unreadable. If a full restore is interrupted, Nex can recover the vault and its draft from before the restore.
+
+- **Tag syncing after a connection drop.** Tags whose changes have yet to reach the server stay queued for the next sync attempt.
+
 ## v2.9.7
 
 - **Placeholders that sit on the line you type on.** Hints in every field — the capture sheet first among them — now share the first line's baseline and side, including a left-to-right field inside a Persian interface.
