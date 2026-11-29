@@ -119,6 +119,47 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     }
   }
 
+  /// The distance from the top of the editor's box to the first line's
+  /// alphabetic baseline.
+  ///
+  /// The empty paragraph is laid out with the same style and text scale as
+  /// the field, so a space measures exactly the line the caret stands on.
+  double _firstLineBaseline(BuildContext context, TextStyle style) {
+    final first = _document.firstOrNull;
+    final direction = first == null
+        ? _resolver.fallback
+        : _resolver.directionOf(_document, first);
+    final scaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    if (_baselineStyle == style &&
+        _baselineScaler == scaler &&
+        _baselineLocale == locale &&
+        _baselineDirection == direction &&
+        _baselineValue != null) {
+      return _baselineValue!;
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      locale: locale,
+    );
+    try {
+      painter.layout();
+      final baseline = painter.computeDistanceToActualBaseline(
+        TextBaseline.alphabetic,
+      );
+      _baselineStyle = style;
+      _baselineScaler = scaler;
+      _baselineLocale = locale;
+      _baselineDirection = direction;
+      _baselineValue = baseline;
+      return baseline;
+    } finally {
+      painter.dispose();
+    }
+  }
+
   void _submit(TextInputAction action) {
     if (action != widget.textInputAction || action == TextInputAction.newline) {
       return;
@@ -136,17 +177,30 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     widget.onSubmitted?.call(widget.controller.text);
   }
 
+  static bool _isSubmitAction(TextInputAction action) => switch (action) {
+    TextInputAction.done ||
+    TextInputAction.send ||
+    TextInputAction.go ||
+    TextInputAction.search ||
+    TextInputAction.next ||
+    TextInputAction.previous => true,
+    _ => false,
+  };
+
   ExecutionInstruction _handleEnter({
     required SuperEditorContext editContext,
     required KeyEvent keyEvent,
   }) {
     final key = keyEvent.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
     if (keyEvent is KeyDownEvent &&
         (key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter) &&
-        widget.onSubmitted != null &&
-        !HardwareKeyboard.instance.isShiftPressed &&
-        widget.textInputAction != TextInputAction.newline) {
+        !keyboard.isShiftPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        _isSubmitAction(widget.textInputAction)) {
       _submit(widget.textInputAction);
       return ExecutionInstruction.haltExecution;
     }
@@ -420,13 +474,16 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
                 const SuperEditorIosHandlesDocumentLayerBuilder(),
                 const SuperEditorAndroidToolbarFocalPointDocumentLayerBuilder(),
                 const SuperEditorAndroidHandlesDocumentLayerBuilder(),
-                DefaultCaretOverlayBuilder(
+                // Only the focused field draws a caret. An inactive editor
+                // keeps its selection in the controller, but has no caret
+                // and no blink timer while another field has the keyboard.
+                _NexCaretOverlayBuilder(
+                  focusNode: _focus,
                   caretStyle: CaretStyle(
                     width: 2,
                     color: theme.colorScheme.primary,
                     borderRadius: BorderRadius.circular(NexRadius.xs),
                   ),
-                  displayCaretWithExpandedSelection: false,
                 ),
               ],
               imeConfiguration: _NexImeConfiguration(
@@ -495,7 +552,16 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
             height: widget.expands && constraints.hasBoundedHeight
                 ? constraints.maxHeight
                 : _fieldHeight(context, constraints, style),
-            child: viewport,
+            // `InputDecorator` places the hint (and any label or prefix) by
+            // lining it up with the input's own text baseline. A `TextField`
+            // reports that baseline through its render editable; the document
+            // engine's box reports none, so the decorator fell back to the
+            // box's bottom edge — the placeholder sat a line below the caret it
+            // was supposed to sit on. See [_NexTextFieldBaseline].
+            child: _NexTextFieldBaseline(
+              baseline: _firstLineBaseline(context, style),
+              child: viewport,
+            ),
           );
         },
       ),
@@ -538,6 +604,113 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       ),
     );
   }
+}
+
+/// Draws the caret only while [focusNode] holds the keyboard.
+///
+/// The layer stays in the document's overlay list — swapping an overlay
+/// builder in and out while focus moves tears an element out mid-frame — but
+/// an inactive editor's layer is an empty box. That also disposes the blink
+/// controller, so an unfocused field neither paints a caret nor ticks one.
+class _NexCaretOverlayBuilder implements SuperEditorLayerBuilder {
+  const _NexCaretOverlayBuilder({
+    required this.focusNode,
+    required this.caretStyle,
+  });
+
+  final FocusNode focusNode;
+  final CaretStyle caretStyle;
+
+  @override
+  ContentLayerWidget build(
+    BuildContext context,
+    SuperEditorContext editContext,
+  ) => _NexCaretLayer(
+    focusNode: focusNode,
+    composer: editContext.composer,
+    documentLayout: editContext.documentLayout,
+    caretStyle: caretStyle,
+  );
+}
+
+class _NexCaretLayer extends ContentLayerStatelessWidget {
+  const _NexCaretLayer({
+    required this.focusNode,
+    required this.composer,
+    required this.documentLayout,
+    required this.caretStyle,
+  });
+
+  final FocusNode focusNode;
+  final DocumentComposer composer;
+  final DocumentLayout documentLayout;
+  final CaretStyle caretStyle;
+
+  @override
+  Widget doBuild(
+    BuildContext context,
+    Element? contentElement,
+    RenderObject? contentLayout,
+  ) => ListenableBuilder(
+    listenable: focusNode,
+    builder: (context, _) => focusNode.hasFocus
+        ? CaretDocumentOverlay(
+            composer: composer,
+            documentLayoutResolver: () => documentLayout,
+            caretStyle: caretStyle,
+            displayCaretWithExpandedSelection: false,
+          )
+        : const SizedBox.shrink(),
+  );
+}
+
+/// Reports the first text line's baseline to an enclosing [InputDecorator],
+/// as a `TextField`'s render editable does.
+///
+/// `InputDecorator` is what draws the field's hint and lines any label or
+/// prefix up with the text. It asks its child for a baseline
+/// (`RenderBox.computeDistanceToActualBaseline`); when the answer is null it
+/// substitutes the bottom of the child box, which is how a multiline editor's
+/// placeholder ended up a line below the caret in the capture sheet. This
+/// proxy layers the answer over whatever Super Editor laid out and leaves
+/// layout, painting and hit testing alone.
+class _NexTextFieldBaseline extends SingleChildRenderObjectWidget {
+  const _NexTextFieldBaseline({required this.baseline, required super.child});
+
+  final double baseline;
+
+  @override
+  _RenderNexTextFieldBaseline createRenderObject(BuildContext context) =>
+      _RenderNexTextFieldBaseline(baseline);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderNexTextFieldBaseline renderObject,
+  ) {
+    renderObject.baseline = baseline;
+  }
+}
+
+class _RenderNexTextFieldBaseline extends RenderProxyBox {
+  _RenderNexTextFieldBaseline(this._baseline);
+
+  double _baseline;
+
+  set baseline(double value) {
+    if (value == _baseline) return;
+    _baseline = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => _baseline;
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => _baseline;
 }
 
 class _NexImeActions extends DeltaTextInputClientDecorator {

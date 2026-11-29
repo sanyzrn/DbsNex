@@ -162,8 +162,9 @@ class _SecurityAccountEditorState extends State<SecurityAccountEditor> {
                     NexTextField(
                       key: const ValueKey('security-label'),
                       controller: _label,
+                      // A name, not a paragraph: one line, Done, no Enter.
                       minLines: 1,
-                      maxLines: 2,
+                      maxLines: 1,
                       maxLength: 60,
                       enableIMEPersonalizedLearning: false,
                       decoration: InputDecoration(

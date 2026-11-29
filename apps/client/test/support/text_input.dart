@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
+import 'package:nex_client/widgets/text_format_menu.dart';
 import 'package:super_editor/src/test/ime.dart';
 import 'package:super_editor/super_editor.dart';
 import 'package:super_editor/super_editor_test.dart' show SuperEditorRobot;
@@ -53,7 +54,7 @@ Future<void> chooseNexFormat(WidgetTester tester, String command) async {
   await tester.tap(
     find.ancestor(
       of: find.text(command),
-      matching: find.byType(PopupMenuItem<ContextMenuButtonItem>),
+      matching: find.byType(PopupMenuItem<NexFormatCommand>),
     ),
   );
   await tester.pumpAndSettle();

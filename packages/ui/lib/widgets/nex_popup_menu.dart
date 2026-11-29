@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -70,6 +71,81 @@ class NexMenuEntryContent extends StatelessWidget {
 /// no two menus are two widths.
 const nexMenuConstraints = BoxConstraints(minWidth: 180, maxWidth: 320);
 
+/// The quiet dimming between a floating menu and the content behind it.
+///
+/// 10% black is enough to pull the menu forward without turning the screen
+/// into a dialog; it is a plain translucent layer, not a backdrop blur, so it
+/// costs one rectangle to paint.
+const nexMenuScrim = Color(0x1A000000);
+
+/// The shadow a floating menu casts. Soft and low-opacity, so the edge reads
+/// as lifted rather than outlined.
+const nexMenuShadow = Color(0x38000000);
+
+/// A menu's elevation. Higher than the old 3, which left the surface almost
+/// flat against a busy page, and still light enough to stay a menu.
+const nexMenuElevation = 8.0;
+
+/// Paints the hold menu scrim through a portal attached to the same route
+/// as its MenuAnchor. Opening this portal first puts the menu above the dim.
+class NexMenuScrimController {
+  final _portal = OverlayPortalController();
+  final _visible = ValueNotifier(false);
+  Timer? _removal;
+  Duration _duration = NexMotion.fast;
+
+  Widget wrap(Widget child) => OverlayPortal(
+    controller: _portal,
+    overlayChildBuilder: (context) => ValueListenableBuilder<bool>(
+      valueListenable: _visible,
+      builder: (context, visible, _) => IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: _duration,
+          curve: NexMotion.curve,
+          child: const ColoredBox(
+            color: nexMenuScrim,
+            child: SizedBox.expand(),
+          ),
+        ),
+      ),
+    ),
+    child: child,
+  );
+
+  void show(BuildContext context) {
+    _removal?.cancel();
+    _removal = null;
+    _duration = NexMotion.of(context, NexMotion.fast);
+    final alreadyShowing = _portal.isShowing;
+    _portal.show();
+    if (alreadyShowing || _duration == Duration.zero) {
+      _visible.value = true;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && _portal.isShowing && _removal == null) {
+          _visible.value = true;
+        }
+      });
+    }
+  }
+
+  void hide() {
+    if (!_portal.isShowing) return;
+    _visible.value = false;
+    _removal?.cancel();
+    _removal = Timer(_duration, () {
+      _portal.hide();
+      _removal = null;
+    });
+  }
+
+  void dispose() {
+    _removal?.cancel();
+    _visible.dispose();
+  }
+}
+
 /// A dropdown field's list is a menu too: the same corners and surface as
 /// every other, set with these two on `DropdownButton` and
 /// `DropdownButtonFormField` (their own defaults are a square canvas).
@@ -126,31 +202,80 @@ PopupMenuItem<T> nexMenuItem<T>({
   ),
 );
 
+/// A transparent route whose only child is [nexMenuScrim], pushed below a
+/// menu that owns its own route. The platform route drives the scrim's fade,
+/// so the menu keeps its own barrier, animations and keyboard handling.
+DialogRoute<void> _nexMenuScrimRoute(BuildContext context) {
+  final navigator = Navigator.of(context);
+  final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  return DialogRoute<void>(
+    context: context,
+    themes: themes,
+    barrierColor: nexMenuScrim,
+    barrierDismissible: false,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    useSafeArea: false,
+    animationStyle: AnimationStyle(
+      duration: NexMotion.of(context, NexMotion.fast),
+      curve: NexMotion.curve,
+      reverseCurve: NexMotion.exitCurve,
+    ),
+    builder: (_) => const SizedBox.shrink(),
+  );
+}
+
+/// Closes the scrim before callers act on the menu result. An item can also
+/// open a route directly from its tap callback, while the menu is closing.
+void _closeMenuScrim(Route<void> route) {
+  final navigator = route.navigator;
+  if (navigator == null || !navigator.mounted || !route.isActive) return;
+  if (route.isCurrent) {
+    navigator.pop();
+  } else {
+    navigator.removeRoute(route);
+  }
+}
+
 /// The same floating material and corners as the card's hold menu, at a
-/// pointer position rather than a button. A single blur surrounds all rows.
+/// pointer position rather than a button.
 Future<T?> nexShowContextMenu<T>({
   required BuildContext context,
   required RelativeRect position,
   required List<PopupMenuEntry<T>> items,
-}) {
+}) async {
   final glass = context.nexVisualStyle.liquidGlass;
-  return showMenu<T>(
-    context: context,
-    position: position,
-    constraints: nexMenuConstraints,
-    color: glass
-        ? Colors.transparent
-        : Theme.of(context).colorScheme.surfaceContainerHigh,
-    surfaceTintColor: Colors.transparent,
-    elevation: glass || context.nexVisualStyle.minimal ? 0 : 3,
-    menuPadding: glass
-        ? EdgeInsets.zero
-        : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(NexRadius.lg),
-    ),
-    items: glass ? [_GlassMenuGroup<T>(entries: items)] : items,
-  );
+  final minimal = context.nexVisualStyle.minimal;
+  final scheme = Theme.of(context).colorScheme;
+  final navigator = Navigator.of(context);
+  final scrim = _nexMenuScrimRoute(context);
+  // The scrim route is pushed first, so its barrier sits under the menu route.
+  navigator.push(scrim);
+  try {
+    return await showMenu<T>(
+      context: context,
+      position: position,
+      constraints: nexMenuConstraints,
+      color: glass ? Colors.transparent : scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: nexMenuShadow,
+      elevation: glass || minimal ? 0 : nexMenuElevation,
+      menuPadding: glass
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        side: glass
+            ? BorderSide.none
+            : BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+                width: 0.5,
+              ),
+      ),
+      items: glass ? [_GlassMenuGroup<T>(entries: items)] : items,
+    );
+  } finally {
+    _closeMenuScrim(scrim);
+  }
 }
 
 /// Opens a menu above a bottom toolbar, aligned with its trailing edge.
@@ -171,10 +296,29 @@ Future<T?> nexShowMenuAbove<T>({
     context: context,
     useRootNavigator: false,
     anchorPoint: anchorPoint,
-    barrierColor: Colors.transparent,
+    barrierColor: nexMenuScrim,
     barrierDismissible: true,
     barrierLabel: localizations.modalBarrierDismissLabel,
     transitionDuration: NexMotion.of(context, NexMotion.fast),
+    // A short fade and a barely-there rise: the menu arrives instead of
+    // appearing, and the scrim fades with it because the route drives both.
+    transitionBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: NexMotion.curve,
+        reverseCurve: NexMotion.exitCurve,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.98, end: 1).animate(curved),
+          alignment: Directionality.of(context) == TextDirection.rtl
+              ? Alignment.bottomLeft
+              : Alignment.bottomRight,
+          child: child,
+        ),
+      );
+    },
     pageBuilder: (dialogContext, _, _) {
       final media = MediaQuery.of(dialogContext);
       final screen = MediaQuery.of(navigator.overlay!.context);
@@ -227,8 +371,21 @@ Future<T?> nexShowMenuAbove<T>({
                 );
                 return Material(
                   color: glass ? Colors.transparent : color,
-                  elevation: glass || context.nexVisualStyle.minimal ? 0 : 3,
-                  shape: RoundedRectangleBorder(borderRadius: borderRadius),
+                  surfaceTintColor: Colors.transparent,
+                  shadowColor: nexMenuShadow,
+                  elevation: glass || context.nexVisualStyle.minimal
+                      ? 0
+                      : nexMenuElevation,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: borderRadius,
+                    side: glass
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant
+                                .withValues(alpha: 0.5),
+                            width: 0.5,
+                          ),
+                  ),
                   clipBehavior: glass ? Clip.none : Clip.antiAlias,
                   child: glass
                       ? NexGlassSurface(
@@ -303,7 +460,7 @@ class _MenuAboveLayout extends SingleChildLayoutDelegate {
 }
 
 /// One bounded glass surface around a menu, rather than one blur per entry.
-class NexPopupMenuButton<T> extends StatelessWidget {
+class NexPopupMenuButton<T> extends StatefulWidget {
   const NexPopupMenuButton({
     super.key,
     required this.itemBuilder,
@@ -344,47 +501,99 @@ class NexPopupMenuButton<T> extends StatelessWidget {
   final bool? requestFocus;
 
   @override
+  State<NexPopupMenuButton<T>> createState() => _NexPopupMenuButtonState<T>();
+}
+
+class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
+  DialogRoute<void>? _scrim;
+
+  void _showScrim() {
+    if (_scrim?.isActive ?? false) return;
+    final navigator = Navigator.of(context);
+    _scrim = _nexMenuScrimRoute(context);
+    navigator.push(_scrim!);
+  }
+
+  void _hideScrim() {
+    final route = _scrim;
+    _scrim = null;
+    if (route != null) _closeMenuScrim(route);
+  }
+
+  @override
+  void dispose() {
+    final route = _scrim;
+    if (route != null) {
+      // Disposal may occur during a navigator update or widget finalization.
+      final binding = WidgetsBinding.instance;
+      binding.addPostFrameCallback((_) => _closeMenuScrim(route));
+      binding.ensureVisualUpdate();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final glass = context.nexVisualStyle.liquidGlass;
+    final minimal = context.nexVisualStyle.minimal;
     final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(NexRadius.lg);
     // The card's hold menu is the reference: the same width, corners, surface,
-    // shadow and padding unless a caller has a reason to differ.
+    // scrim, shadow and hairline unless a caller has a reason to differ.
     return PopupMenuButton<T>(
       constraints: nexMenuConstraints,
       popUpAnimationStyle:
-          popUpAnimationStyle ??
+          widget.popUpAnimationStyle ??
           AnimationStyle(duration: NexMotion.standard, curve: NexMotion.curve),
-      initialValue: glass ? null : initialValue,
-      onOpened: onOpened,
-      onSelected: onSelected,
-      onCanceled: onCanceled,
-      requestFocus: requestFocus,
-      tooltip: tooltip,
-      icon: icon,
-      enabled: enabled,
-      padding: padding,
-      offset: offset,
-      position: position,
+      initialValue: glass ? null : widget.initialValue,
+      onOpened: () {
+        _showScrim();
+        widget.onOpened?.call();
+      },
+      onSelected: (value) {
+        _hideScrim();
+        widget.onSelected?.call(value);
+      },
+      onCanceled: () {
+        _hideScrim();
+        widget.onCanceled?.call();
+      },
+      requestFocus: widget.requestFocus,
+      tooltip: widget.tooltip,
+      icon: widget.icon,
+      enabled: widget.enabled,
+      padding: widget.padding,
+      offset: widget.offset,
+      position: widget.position,
       color: glass
           ? Colors.transparent
-          : (color ?? scheme.surfaceContainerHigh),
+          : (widget.color ?? scheme.surfaceContainerHigh),
       surfaceTintColor: Colors.transparent,
-      elevation: glass || context.nexVisualStyle.minimal ? 0 : (elevation ?? 3),
+      shadowColor: nexMenuShadow,
+      elevation: glass || minimal ? 0 : (widget.elevation ?? nexMenuElevation),
       shape:
-          shape ??
+          widget.shape ??
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.lg),
+            borderRadius: radius,
+            side: glass
+                ? BorderSide.none
+                : BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                    width: 0.5,
+                  ),
           ),
-      borderRadius: borderRadius,
+      borderRadius: widget.borderRadius,
       menuPadding: glass
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
       itemBuilder: (context) {
-        final entries = itemBuilder(context);
+        final entries = widget.itemBuilder(context);
         if (!glass || entries.isEmpty) return entries;
-        return [_GlassMenuGroup<T>(entries: entries, selected: initialValue)];
+        return [
+          _GlassMenuGroup<T>(entries: entries, selected: widget.initialValue),
+        ];
       },
-      child: child,
+      child: widget.child,
     );
   }
 }
