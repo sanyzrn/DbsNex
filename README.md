@@ -174,8 +174,8 @@ by hand.
 
 ## Getting started
 
-Use the toolchain pinned by [`.fvmrc`](./.fvmrc) and [development setup](./docs/06-development.md). Node **≥22.6** only if you
-intend to touch the backend.
+Use the toolchain pinned by [`.fvmrc`](./.fvmrc) and [development setup](./docs/06-development.md). Node **26 LTS (≥26.13, <27)** only if you
+intend to touch the backend. The standalone feedback worker uses its own Node 22 tooling.
 
 ```bash
 make bootstrap          # resolve every package
