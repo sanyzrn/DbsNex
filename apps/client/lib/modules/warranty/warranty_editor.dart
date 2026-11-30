@@ -6,7 +6,6 @@ import 'warranty_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
-import 'nex_text_field.dart';
 import 'warranty_dialogs.dart';
 import 'warranty_fields.dart';
 import 'warranty_logic.dart';

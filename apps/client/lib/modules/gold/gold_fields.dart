@@ -147,36 +147,6 @@ class GoldAutoTextField extends StatelessWidget {
   );
 }
 
-/// Multiline text uses Nex's shared editor.
-class GoldNoteField extends StatelessWidget {
-  const GoldNoteField({
-    super.key,
-    required this.controller,
-    required this.label,
-    this.fieldKey,
-    this.minLines = 2,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final Key? fieldKey;
-  final int minLines;
-
-  @override
-  Widget build(BuildContext context) => NexTextField(
-    key: fieldKey,
-    controller: controller,
-    minLines: minLines,
-    maxLines: null,
-    decoration: InputDecoration(
-      labelText: label,
-
-      alignLabelWithHint: true,
-      counterText: '',
-    ),
-  );
-}
-
 /// A picker on a plain 48dp touch target that shows what is chosen.
 class GoldDropdownField<T> extends StatelessWidget {
   const GoldDropdownField({

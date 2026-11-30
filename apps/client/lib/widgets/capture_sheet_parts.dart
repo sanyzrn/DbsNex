@@ -370,15 +370,19 @@ class _ComposerRecorderState extends State<_ComposerRecorder> {
 /// hint that holding Send schedules it.
 ///
 /// The link verdict waits for the words to be still — see [_verdictAfter].
+/// The controller lets this line update independently of the sheet chrome.
 class _ComposerFootnote extends StatefulWidget {
   const _ComposerFootnote({
     required this.kind,
-    required this.text,
+    required this.controller,
     required this.scheduleHint,
   });
 
   final CaptureKind kind;
-  final String text;
+
+  /// The capture box's own text, read live.
+  final TextEditingController controller;
+
   final bool scheduleHint;
 
   @override
@@ -398,33 +402,75 @@ class _ComposerFootnoteState extends State<_ComposerFootnote> {
   bool _typedRecently = true;
   Timer? _verdict;
 
+  late String _text;
+  (String, Object?)? _shown;
+
   @override
   void initState() {
     super.initState();
+    _text = widget.controller.text;
+    widget.controller.addListener(_onText);
+    _shown = _lineFor(_text);
     _arm();
+  }
+
+  void _onText() {
+    final text = widget.controller.text;
+    if (text == _text) return;
+    _text = text;
+    _arm();
+    _refresh();
   }
 
   void _arm() {
     _verdict?.cancel();
     _typedRecently = true;
     _verdict = Timer(_verdictAfter, () {
-      if (mounted) setState(() => _typedRecently = false);
+      _typedRecently = false;
+      _refresh();
     });
+  }
+
+  void _refresh() {
+    final next = _lineFor(_text);
+    if (next != _shown) setState(() => _shown = next);
   }
 
   @override
   void didUpdateWidget(_ComposerFootnote old) {
     super.didUpdateWidget(old);
-    // Only a change in the words re-arms the pause: switching kind with the
-    // same words already in the box is a decision, and deserves the verdict
-    // at once.
-    if (widget.text != old.text) _arm();
+    if (widget.controller != old.controller) {
+      old.controller.removeListener(_onText);
+      widget.controller.addListener(_onText);
+      _text = widget.controller.text;
+      _arm();
+    }
+    _shown = _lineFor(_text);
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onText);
     _verdict?.cancel();
     super.dispose();
+  }
+
+  (String, Object?)? _lineFor(String text) {
+    switch (widget.kind) {
+      case CaptureKind.note:
+        return widget.scheduleHint && !_typedRecently ? ('hint', null) : null;
+      case CaptureKind.checklist:
+        final count = parseChecklist(text).length;
+        return count > 0 ? ('items', count) : null;
+      case CaptureKind.link:
+        final trimmed = text.trim();
+        if (trimmed.isEmpty) return null;
+        final link = writtenLink(trimmed);
+        if (link == null) return _typedRecently ? null : ('invalid', null);
+        return ('host', [?urlHost(link.url), ?link.words].join(' · '));
+      default:
+        return null;
+    }
   }
 
   @override
@@ -432,75 +478,46 @@ class _ComposerFootnoteState extends State<_ComposerFootnote> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final kind = widget.kind;
-    final text = widget.text;
     final quiet = theme.textTheme.labelMedium?.copyWith(
       color: scheme.onSurfaceVariant,
     );
-    final tint = nexNoteTypeTint(_wire(kind), scheme);
-    final trimmed = text.trim();
-    final (String, Widget)? line = switch (kind) {
-      // The hint waits for the words to be still — the same pause the link
-      // verdict waits for. Arriving with the first keystroke, it was one of
-      // three simultaneous layout changes under a keyboard that was itself
-      // still arriving; after a pause the sheet has already settled, and the
-      // hint grows into a quiet row instead of jumping under a typing hand.
-      CaptureKind.note when widget.scheduleHint && !_typedRecently => (
-        'hint',
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Text(
-            l10n.scheduleHint,
-            key: const ValueKey('schedule-hint'),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+    final tint = nexNoteTypeTint(_wire(widget.kind), scheme);
+    final line = switch (_shown) {
+      ('hint', _) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Text(
+          l10n.scheduleHint,
+          key: const ValueKey('schedule-hint'),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
           ),
         ),
       ),
-      CaptureKind.checklist when parseChecklist(text).isNotEmpty => (
-        'items',
-        Row(
-          children: [
-            Icon(Icons.checklist_rtl_outlined, size: 16, color: tint),
-            const SizedBox(width: NexSpacing.xs),
-            Text(
-              l10n.checklistItemCount(parseChecklist(text).length),
+      ('items', final int count) => Row(
+        children: [
+          Icon(Icons.checklist_rtl_outlined, size: 16, color: tint),
+          const SizedBox(width: NexSpacing.xs),
+          Text(l10n.checklistItemCount(count), style: quiet),
+        ],
+      ),
+      ('host', final String label) => Row(
+        children: [
+          Icon(Icons.public, size: 16, color: tint),
+          const SizedBox(width: NexSpacing.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: quiet,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-      CaptureKind.link when trimmed.isEmpty => null,
-      CaptureKind.link => switch (writtenLink(trimmed)) {
-        final link? => (
-          'host',
-          Row(
-            children: [
-              Icon(Icons.public, size: 16, color: tint),
-              const SizedBox(width: NexSpacing.xs),
-              Flexible(
-                child: Text(
-                  [?urlHost(link.url), ?link.words].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: quiet,
-                ),
-              ),
-            ],
-          ),
-        ),
-        // While the words are still arriving: no verdict yet. Send says
-        // where the words are going instead — see _SendButton.
-        null when _typedRecently => null,
-        null => (
-          'invalid',
-          Text(
-            l10n.linkNotValid,
-            style: theme.textTheme.labelMedium?.copyWith(color: scheme.error),
-          ),
-        ),
-      },
+      ('invalid', _) => Text(
+        l10n.linkNotValid,
+        style: theme.textTheme.labelMedium?.copyWith(color: scheme.error),
+      ),
       _ => null,
     };
     final standard = NexMotion.of(context, NexMotion.standard);
@@ -512,12 +529,12 @@ class _ComposerFootnoteState extends State<_ComposerFootnote> {
         child: line == null
             ? const SizedBox(width: double.infinity)
             : Padding(
-                key: ValueKey(line.$1),
+                key: ValueKey(_shown!.$1),
                 padding: const EdgeInsetsDirectional.only(
                   top: NexSpacing.xs,
                   start: NexSpacing.sm,
                 ),
-                child: line.$2,
+                child: line,
               ),
       ),
     );

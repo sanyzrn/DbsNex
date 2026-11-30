@@ -4,6 +4,7 @@ import 'package:nex_client/platform/reminders.dart';
 import 'package:nex_client/screens/scheduled_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:super_editor/super_editor.dart';
 
 import 'support/nex_harness.dart';
 import 'support/text_input.dart';
@@ -59,6 +60,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('open me next month'), findsOneWidget);
     expect(await services.scheduledNotes(), isEmpty);
+  });
+
+  testWidgets('the box is closed to words and tools the moment a note is '
+      'scheduled', (tester) async {
+    final harness = await pumpNexApp(tester);
+    final services = harness.services;
+
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    await enterNexText(tester, captureField(), 'for next month');
+    await tester.pumpAndSettle();
+
+    await tester.longPress(send());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In a month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Arrives'));
+    // The picker's departure hands the schedule back; let it finish and stop
+    // while the capture sheet is still leaving the screen.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(CaptureSheet), findsOneWidget);
+
+    // The words are scheduled and gone from the box's life: the field no
+    // longer takes them (read-only, so the document engine is showing, not
+    // editing), and the tools ignore pointers for the rest of the exit. A
+    // hold on Send during it used to open a second picker over the leaving
+    // sheet, and a tool tapped then could re-enter the capture path over a
+    // note already taken out of the timeline.
+    expect(find.byType(SuperEditor), findsNothing);
+    // The gesture lands on IgnorePointer now, so the warning that the press
+    // would not hit the button is the assertion: no picker opens over the
+    // leaving sheet either way.
+    await tester.longPress(send(), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CaptureSheet), findsNothing);
+    expect(find.text('Schedule note'), findsNothing);
+    final waiting = await services.scheduledNotes();
+    expect(waiting.single.content, 'for next month');
+    expect(await services.timeline(limit: 10), isEmpty);
+    // Release what was scheduled, so its delivery timer does not outlive the
+    // test the way it outlives this sheet.
+    await services.releaseScheduledNow(waiting.single.id);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a plain tap on Send still just sends', (tester) async {

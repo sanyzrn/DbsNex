@@ -84,4 +84,32 @@ void main() {
     expect(controller.selection.isCollapsed, isTrue);
     expect(controller.selection.baseOffset, words.length);
   });
+
+  testWidgets('a sheet torn down before the debounce still leaves its draft '
+      'on disk', (tester) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final drafts = EditorDrafts(h.root.path);
+    h.preferences.editorDrafts = drafts;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: ChecklistCaptureSheet(preferences: h.preferences)),
+      ),
+    );
+    await tester.pump();
+    await enterNexText(tester, nexInputs(), 'Bread\nMilk');
+    // Less than the 300 ms debounce — the route is torn down immediately,
+    // which is the one removal no animation paces.
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    // A fresh reader over the same files, so the answer is what reached the
+    // disk rather than what the still-open sheet was holding in memory.
+    final onDisk = EditorDrafts(h.root.path);
+    expect(onDisk.read('checklist-new')?['text'], 'Bread\nMilk');
+  });
 }
