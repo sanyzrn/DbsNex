@@ -135,13 +135,12 @@ void main() {
       host(WarrantyClaimSheet(store: store, parentId: 'a', kind: 'claim')),
     );
     await tester.pumpAndSettle();
+    // The shared editor sits at the field's own key now: the wrapper that
+    // used to hold the key and build a NexTextField beneath it is gone.
     expect(
       tester
           .widget<NexTextField>(
-            find.descendant(
-              of: find.byKey(const ValueKey('warranty-claim-field')),
-              matching: find.byType(NexTextField),
-            ),
+            find.byKey(const ValueKey('warranty-claim-field')),
           )
           .controller
           .text,

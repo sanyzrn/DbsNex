@@ -34,6 +34,56 @@ Working convention:
 
 ## Unreleased
 
+### 2.9.7 — text input, RTL selection and the selection menu
+
+- The placeholder in a document field is now laid out on the first paragraph's
+  baseline. `InputDecorator` asks its child for a text baseline; Super Editor's
+  box reports none, so the decorator used the box's bottom edge and painted the
+  hint a line below the caret. `_NexTextFieldBaseline` answers with the first
+  line's measured baseline, leaving layout and hit testing untouched.
+- A fixed-direction native field passes `hintTextDirection` from its own
+  direction, so a left-to-right code or IBAN field in a Persian interface no
+  longer puts its hint on the right.
+- Android selection handles are built by the app (`expandedHandlesBuilder`):
+  each is a direction-neutral ball centred on its selection edge, anchored by
+  the paragraph's own direction (start on the right in Persian, left in
+  English), with a 44 × 44 touch area and an eager pan recognizer so a drag
+  that begins on the handle belongs to the handle rather than the document.
+- The selection toolbar is a compact row of four icon actions and a formatting
+  overflow menu on the shared menu surface. No horizontal scrolling, labels as
+  tooltips and semantics, direction-aware order, themed shadow, outline, corner
+  and spacing.
+- Every floating menu — the note hold menu, the detail sheet's More actions,
+  link context menus (`nexShowContextMenu`) and page ⋮ menus
+  (`NexPopupMenuButton`) — shares a 10% black scrim, an elevation-8 shadow with
+  a hairline outline, and a short fade. The scrim is a plain layer — no
+  backdrop blur. The hold menu paints it in a tap-transparent overlay entry;
+  the route-backed menus push a transparent `DialogRoute` with the scrim as its
+  barrier before their own route, so it sits under the panel and fades with it.
+- A caret layer that follows the editor's focus node, so only the focused field
+  paints a caret and runs a blink timer. Losing focus also puts away Android's
+  handles, collapsed handle, magnifier and toolbar. The layer stays in the
+  document overlay list (swapping builders mid-frame tears an element out) and
+  renders an empty box while unfocused.
+- `NexTextField` now derives the keyboard from the field's shape: one line gets
+  `TextInputType.text` and `TextInputAction.done`, a paragraph keeps multiline
+  and newline, and an explicit value always wins. Prompt Studio's title and
+  category, the habit unit and the security account label are single-line; the
+  body and notes keep Enter for a line break.
+- Paste is offered only after `Clipboard.hasStrings` says yes; Select all is
+  hidden when the whole document is already selected; formatting only over an
+  expanded selection. The clipboard is asked on a selection's first expansion,
+  not per caret move.
+- Validation: `test/nex_menu_scrim_test.dart` (all four menu families in
+  light, dark, minimal and glass: scrim, surface colour, elevation, hairline,
+  and that a menu row still takes its tap);
+  `test/nex_text_input_polish_test.dart` (placeholder baseline in
+  Persian, fixed-LTR hint direction, RTL/LTR handle sides, Paste availability,
+  Select all suppression); the existing editor, input, audit, field and format
+  menu suites; full-app analysis. No device was available, so soft-keyboard
+  magnifier and handle behaviour on hardware are covered by host geometry and
+  Super Editor's own gesture path, not by a physical run.
+
 ### 2.8.22 — media pick
 
 - Performance audit (PERF):

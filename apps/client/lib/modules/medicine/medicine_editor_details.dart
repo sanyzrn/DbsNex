@@ -18,10 +18,14 @@ extension _MedicineEditorDetails on _MedicineEditorSheetState {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: NexSpacing.sm),
-        MedicineTextField(
+        NexTextField(
           key: const ValueKey('medicine-instructions'),
           controller: _instructions,
-          hint: strings(context, 'instructionsHint'),
+          minLines: 2,
+          maxLines: 5,
+          decoration: InputDecoration(
+            hintText: strings(context, 'instructionsHint'),
+          ),
         ),
         const SizedBox(height: NexSpacing.lg),
         Text(
@@ -130,10 +134,14 @@ extension _MedicineEditorDetails on _MedicineEditorSheetState {
           hint: strings(context, 'daysHint'),
         ),
         const SizedBox(height: NexSpacing.sm),
-        MedicineTextField(
+        NexTextField(
           key: const ValueKey('medicine-purpose'),
           controller: _purpose,
-          hint: strings(context, 'purposeHint'),
+          minLines: 2,
+          maxLines: 5,
+          decoration: InputDecoration(
+            hintText: strings(context, 'purposeHint'),
+          ),
         ),
         const SizedBox(height: NexSpacing.lg),
         MedicineNumberFields(

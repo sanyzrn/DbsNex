@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 /// ADR-037, enforced: how a field that takes a person's own words is built.
 ///
@@ -76,11 +77,12 @@ class _Field {
 
 List<_Field> _fields() {
   final found = <_Field>[];
+  final sharedField = p.join('lib', 'widgets', 'nex_text_field.dart');
   final files = Directory('lib')
       .listSync(recursive: true)
       .whereType<File>()
       .where((f) => f.path.endsWith('.dart'))
-      .where((f) => !f.path.endsWith('nex_text_field.dart'));
+      .where((f) => f.path != sharedField);
   for (final file in files) {
     final source = _withoutComments(file.readAsStringSync());
     for (final match in RegExp(

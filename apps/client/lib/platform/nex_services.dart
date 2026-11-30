@@ -295,9 +295,7 @@ class NexServices {
           backupFile: library,
         ),
       );
-      await preferences.restoreSettings(
-        Map<String, dynamic>.from(interrupted['settings'] as Map),
-      );
+      await preferences.restoreRecoverySettings(interrupted);
       final previousModel = NexModels.byId(interrupted['modelId'] as String?);
       if (previousModel != null) {
         await (await NexModelStore.open()).select(previousModel);

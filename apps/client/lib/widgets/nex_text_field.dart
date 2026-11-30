@@ -3,6 +3,7 @@ import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'nex_caret_movement.dart';
@@ -29,7 +30,7 @@ class NexTextField extends StatefulWidget {
     this.autofocus = false,
     this.enabled = true,
     this.readOnly = false,
-    this.keyboardType = TextInputType.multiline,
+    this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.sentences,
     this.onChanged,
@@ -67,7 +68,17 @@ class NexTextField extends StatefulWidget {
   final bool autofocus;
   final bool enabled;
   final bool readOnly;
-  final TextInputType keyboardType;
+
+  /// The keys a field asks for.
+  ///
+  /// Null follows the field's shape: a single-line field gets the ordinary
+  /// text keyboard, and a paragraph field the multiline one. Callers that
+  /// need digits, a URL or an email address say so.
+  final TextInputType? keyboardType;
+
+  /// The keyboard's action key. Null is Done for one line and Newline for a
+  /// paragraph, the same rule `TextField` applies, so a title can never grow
+  /// a line break that it would then discard.
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onChanged;
@@ -112,12 +123,26 @@ class _NexTextFieldState extends State<NexTextField> {
 
   final _nativeKey = GlobalKey();
 
+  bool _isSingleLine(NexTextField field) =>
+      !field.expands && field.maxLines == 1;
+
+  TextInputType _keyboardTypeOf(NexTextField field) =>
+      field.keyboardType ??
+      (_isSingleLine(field) ? TextInputType.text : TextInputType.multiline);
+
+  TextInputAction _actionOf(NexTextField field) =>
+      field.textInputAction ??
+      (!_isSingleLine(field) &&
+              _keyboardTypeOf(field) == TextInputType.multiline
+          ? TextInputAction.newline
+          : TextInputAction.done);
+
   bool _usesParagraphs(NexTextField field) =>
-      field.maxLines != 1 &&
+      !_isSingleLine(field) &&
       field.textDirection == null &&
       !field.monospace &&
       field.onCopy == null &&
-      field.keyboardType == TextInputType.multiline &&
+      _keyboardTypeOf(field) == TextInputType.multiline &&
       (field.inputFormatters?.isEmpty ?? true);
 
   @override
@@ -160,8 +185,8 @@ class _NexTextFieldState extends State<NexTextField> {
       autofocus: widget.autofocus,
       enabled: widget.enabled,
       readOnly: widget.readOnly,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction ?? TextInputAction.newline,
+      keyboardType: _keyboardTypeOf(widget),
+      textInputAction: _actionOf(widget),
       textCapitalization: widget.textCapitalization,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
@@ -183,7 +208,14 @@ class _NexTextFieldState extends State<NexTextField> {
       key: _nativeKey,
       controller: widget.controller,
       focusNode: widget.focusNode,
-      decoration: widget.decoration,
+      // A fixed-direction field's hint is laid out on the side its text
+      // starts, not on the interface's side. `InputDecorator` reads this
+      // instead of the ambient direction for exactly that reason. Preserve an
+      // explicit hintTextDirection when the caller provided one.
+      decoration:
+          direction == null || widget.decoration.hintTextDirection != null
+          ? widget.decoration
+          : widget.decoration.copyWith(hintTextDirection: direction),
       style: monoStyle,
       minLines: widget.expands ? null : widget.minLines,
       maxLines: widget.expands ? null : widget.maxLines,
@@ -191,8 +223,8 @@ class _NexTextFieldState extends State<NexTextField> {
       autofocus: widget.autofocus,
       enabled: widget.enabled,
       readOnly: widget.readOnly,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction,
+      keyboardType: _keyboardTypeOf(widget),
+      textInputAction: _actionOf(widget),
       textCapitalization: widget.textCapitalization,
       onChanged: widget.onChanged,
       inputFormatters: widget.inputFormatters,
@@ -292,8 +324,13 @@ Future<void> nexPrivateCopy(
   if (!range.isValid || range.isCollapsed || range.end > value.text.length) {
     return;
   }
+  // Copy and cut whole grapheme clusters. A selection that begins inside a
+  // Persian letter + harakah or an emoji sequence must not leave half a
+  // character in the private note.
+  final start = nexSnapGrapheme(value.text, range.start, upstream: true);
+  final end = nexSnapGrapheme(value.text, range.end, upstream: false);
   try {
-    await copy(range.textInside(value.text));
+    await copy(value.text.substring(start, end));
   } catch (_) {
     return;
   }
@@ -305,10 +342,10 @@ Future<void> nexPrivateCopy(
           !current.composing.isCollapsed)) {
     return;
   }
-  final text = range.textBefore(value.text) + range.textAfter(value.text);
+  final text = value.text.substring(0, start) + value.text.substring(end);
   controller.value = TextEditingValue(
     text: text,
-    selection: TextSelection.collapsed(offset: range.start),
+    selection: TextSelection.collapsed(offset: start),
   );
   onChanged?.call(text);
 }

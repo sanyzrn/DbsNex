@@ -1,33 +1,14 @@
 # Prompts
 
-Self-contained prompts for outside agents. Each file stands alone. It
-carries its own description of Nex, a map of the repository, the rules
-to follow and the report format, so it can go to any model, cloud or
-local, without the others.
+Independent, self-contained prompts for outside agents. Each reusable audit file includes its own repository context, discovery workflow, specialist scope, ground rules and English Markdown report template. It can be assigned to a separate agent without the other files.
 
-## Pre-release review (Android)
+## Reusable audits (Android-first)
 
-One role per file, for <https://github.com/sanyzrn/DbsNex>. None names a version: each reviews the latest one in the repository — the newest commit on `main` — and reads the version from `apps/client/pubspec.yaml` there, so the prompts stay usable release after release. Each prompt says how to get the code in either setup it may be given in: a model working in its own cloud workspace, which clones the repository itself, or a model on the owner's Windows PC, which clones into the folder shared with it and runs the checks package by package in PowerShell. Reports come back in
-English, with findings labelled Blocker / High / Medium / Low, each tied to
-a file and line, a reproduction or failing test where possible, and the test
-that would catch it. Every report also carries the commit it reviewed, a
-regression pass over earlier findings with the same prefix, and a coverage
-ledger of every scope item — a scope item left unmentioned counts as a
-failed review, not a clean one. Vault and Cycle data are treated as the most
-sensitive things in the app.
+Default target: latest origin/main. Specify another branch, tag or SHA and optionally a review range in Run configuration. Every audit derives the toolchain, product capabilities and module inventory from the checked-out code, and records the exact commits and version. Historical examples are discovery hints, not scope limits.
 
-The prompts are deliberately strict:
+Choose delivery: **REPORT** (default, read-only), **PATCH + REPORT** (complete applicable patch and Markdown report), or **PUSH + REPORT** (isolated branch, verified remote commit and report; never merge or publish by default).
 
-- **Start from the diff.** Every file in the reviewer's area that changed
-  since the previous release is read line by line and listed.
-- **"Sound" has to be earned.** A scope item marked sound names what was
-  examined.
-- **Try to break it.** At least one adversarial case is tried and recorded
-  for every scope item.
-- **Untested is a finding.** A data, privacy or money path with no test is a
-  finding in itself.
-- **The verdict waits for coverage.** An unchecked scope item or an unread
-  changed file keeps the verdict at "Not ready until verified".
+The prompts require evidence, severity, confidence, reproduction or source trace, regression tests, a coverage ledger and explicit skipped checks. Each agent owns its specialty but follows cross-domain causes and reports other material findings. A verdict cannot be Ready with unresolved serious defects or missing required coverage. Improvements are separated from confirmed defects.
 
 | File | Role | Finding prefix |
 |---|---|---|
@@ -37,9 +18,14 @@ The prompts are deliberately strict:
 | [04-persian-rtl-accessibility.md](04-persian-rtl-accessibility.md) | Persian, RTL and accessibility | `LOC` |
 | [05-performance-stability.md](05-performance-stability.md) | Performance and stability | `PERF` |
 | [06-ai-assistant.md](06-ai-assistant.md) | AI assistant quality and safety | `AI` |
-| [07-release-readiness.md](07-release-readiness.md) | Store compliance, release and code health | `REL` |
+| [07-release-readiness.md](07-release-readiness.md) | Store compliance and release | `REL` |
+| [08-architecture-code-quality.md](08-architecture-code-quality.md) | Architecture and code quality | `ARCH` |
+| [09-functional-qa-integration.md](09-functional-qa-integration.md) | Functional QA and integration | `QA` |
+| [10-product-innovation-feature-excellence.md](10-product-innovation-feature-excellence.md) | Product innovation and feature excellence | `PROD` |
 
-## Build tasks
+## Build tasks (legacy numbering, separate from audit roles)
+
+These existing task-specific files are retained unchanged. Their numeric prefixes are independent of the reusable audit series above; select by full filename.
 
 | File | Task |
 |---|---|

@@ -145,10 +145,11 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   @override
   void initState() {
     super.initState();
-    final recovered = widget.preferences.editorDrafts?.read(
-      widget.draftKey ?? '',
-    )?['text'];
-    if (widget.draftKey != null && recovered is String) {
+    final draftKey = widget.draftKey;
+    final recovered = draftKey == null
+        ? null
+        : widget.preferences.editorDrafts?.read(draftKey)?['text'];
+    if (recovered is String) {
       // A recovered draft is composition half-finished: the caret goes to
       // its end, where the next word was about to be. Setting the whole
       // value (rather than `.text =`) is what carries the selection — the

@@ -3,7 +3,7 @@ description: >-
   Nex client. A single Flutter app target that builds to Android, Windows and
   (later) iOS — see ADR-024.
 publish_to: "none"
-version: 2.9.6
+version: 2.9.9
 
 environment:
   sdk: ^3.13.0
@@ -37,7 +37,7 @@ dependencies:
   # reading one needs an unzip and a parser, and this is the package that has
   # them in its closure already — see the note in that file about why the
   # reader is not in packages/core with the other readers.
-  archive: ^4.6.0
+  archive: ^4.7.1
   xml: ^7.1.0
   file_selector: ^1.0.3
   # The in-app updater: one GET to the GitHub releases API when the user
@@ -49,6 +49,10 @@ dependencies:
   # to the dev release because 0.2.x predates the document-IME rewrite that
   # this integration depends on.
   super_editor: 0.3.0-dev.52
+  # The editor's drag handles and toolbar follow a selection rect through a
+  # `LeaderLink`; the package is already resolved through super_editor, and
+  # the app's own handles use it directly.
+  follow_the_leader: ^0.5.3
   # Verifies a downloaded installer against the release's SHA256SUMS asset.
   # Already resolved transitively (http depends on it); declared directly
   # because app_update.dart now imports it.
@@ -60,7 +64,7 @@ dependencies:
   # through image_picker; this only makes the platform class importable.
   image_picker_android: ^0.8.13+17
   # ImagePickerPlatform.instance is the public way to reach that class.
-  image_picker_platform_interface: ^2.11.1
+  image_picker_platform_interface: ^2.11.2
   local_auth: ^3.0.2
   # Crop UI right after a capture. Pure Dart — no native platform code — so
   # it works uniformly on every target this app builds for, unlike
@@ -70,7 +74,7 @@ dependencies:
   # no rotation API of its own. Already resolved transitively (crop_your_image
   # depends on it); declared directly because photo_crop_screen.dart now
   # imports it too.
-  image: ^4.12.0
+  image: ^4.13.1
   # Resolved with the pinned Flutter SDK through flutter_localizations.
   # "any" delegated the constraint entirely to whatever Flutter stable was
   # installed at build time.
@@ -109,7 +113,7 @@ dependencies:
   # update installer: it is what raises the UAC prompt.
   url_launcher: ^6.3.3
   path_provider: ^2.1.6
-  record: ^7.1.2
+  record: ^7.2.0
   # The platform share sheet for file, photo and voice notes.
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6

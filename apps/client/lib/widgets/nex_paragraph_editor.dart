@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show BoxHeightStyle, BoxWidthStyle;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
+import 'package:follow_the_leader/follow_the_leader.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_ui/widgets/nex_selection_highlight.dart'
@@ -14,6 +18,11 @@ import '../l10n/app_localizations.dart';
 import 'nex_caret_movement.dart';
 import 'text_format_menu.dart';
 
+part 'nex_paragraph_editor_caret_scroll.dart';
+part 'nex_paragraph_editor_edits.dart';
+part 'nex_paragraph_editor_format_menu.dart';
+part 'nex_paragraph_editor_graphemes.dart';
+part 'nex_paragraph_editor_handles.dart';
 part 'nex_paragraph_editor_layout.dart';
 part 'nex_paragraph_editor_selection.dart';
 part 'nex_paragraph_editor_view.dart';
@@ -103,7 +112,8 @@ class NexParagraphEditor extends StatefulWidget {
   State<NexParagraphEditor> createState() => _NexParagraphEditorState();
 }
 
-class _NexParagraphEditorState extends State<NexParagraphEditor> {
+class _NexParagraphEditorState extends State<NexParagraphEditor>
+    with WidgetsBindingObserver {
   late MutableDocument _document;
   late MutableDocumentComposer _composer;
   late Editor _editor;
@@ -122,14 +132,34 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   final _localFocus = FocusNode(debugLabel: 'Nex prose editor');
   FocusNode get _focus => widget.focusNode ?? _localFocus;
 
+  /// The node [_focus] answered with when the listener was added. A widget
+  /// may swap its focus node; the old one must stop hearing from this state.
+  FocusNode? _watchedFocus;
+
   TextStyle? _lastStyle;
   Stylesheet? _stylesheet;
   _FieldHeightCache? _heightCache;
 
+  /// The first line's baseline, measured once per style, scale, locale and
+  /// direction rather than on every keystroke. `InputDecorator` asks for it
+  /// while laying the hint out.
+  TextStyle? _baselineStyle;
+  TextScaler? _baselineScaler;
+  Locale? _baselineLocale;
+  TextDirection? _baselineDirection;
+  double? _baselineValue;
+
   bool get _isField =>
       widget.asField || widget.minLines != null || widget.maxLines != null;
 
-  final _scroll = ScrollController();
+  late final _scroll = _NexCaretScrollController(
+    deferAutoScroll: () =>
+        _caretRevealQueued &&
+        WidgetsBinding.instance.schedulerPhase ==
+            SchedulerPhase.postFrameCallbacks,
+  );
+  bool _caretRevealPending = false;
+  bool _caretRevealQueued = false;
 
   /// Why a selection changed when the caller set it rather than a finger.
   ///
@@ -158,9 +188,20 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   /// caller asked for.
   bool _rebuilding = false;
 
+  /// True while a selection is being moved onto a grapheme boundary. The
+  /// composer notifies its listeners synchronously, and the correction must
+  /// not look like a second selection change.
+  bool _snappingSelection = false;
+
+  /// Lets the selection menus update independently of the editor tree.
+  final _clipboardHasText = ValueNotifier(false);
+  int _clipboardRequest = 0;
+  bool _selectionExpanded = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _keyboardActions = [
       _handleEnter,
       _handleClipboardShortcut,
@@ -171,7 +212,59 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     ];
     _build(widget.controller.text, widget.controller.selection);
     widget.controller.addListener(_onControllerChanged);
+    _watchFocus();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _focus.hasFocus) {
+      _askClipboard();
+    }
+  }
+
+  void _watchFocus() {
+    if (identical(_watchedFocus, _focus)) return;
+    _watchedFocus?.removeListener(_onFocusChanged);
+    _watchedFocus = _focus;
+    _watchedFocus!.addListener(_onFocusChanged);
+    if (_controlsColor != null) _onFocusChanged();
+  }
+
+  void _onFocusChanged() {
+    if (!mounted || _controlsColor == null) return;
+    _syncMobileCaretVisibility();
+    if (_focus.hasFocus) {
+      _askClipboard();
+      _queueCaretReveal();
+      return;
+    }
+    _cancelCaretReveal();
+    _hideControls();
+  }
+
+  void _syncMobileCaretVisibility() {
+    if (_focus.hasFocus) {
+      _androidControls
+        ..allowSelectionHandles()
+        ..blinkCaret();
+      _iosControls
+        ..allowSelectionHandles()
+        ..blinkCaret();
+      return;
+    }
+
+    // The mobile handle layers also paint the caret. Gate both layers on
+    // focus so the editor can keep the selection without showing a caret.
+    _androidControls
+      ..doNotBlinkCaret()
+      ..preventSelectionHandles();
+    _iosControls
+      ..doNotBlinkCaret()
+      ..preventSelectionHandles();
+  }
+
+  @override
+  void didChangeMetrics() => _queueCaretReveal();
 
   @override
   void didChangeDependencies() {
@@ -190,11 +283,15 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     _androidControls = SuperEditorAndroidControlsController(
       controlsColor: color,
       toolbarBuilder: _buildMobileToolbar,
+      // Direction-neutral handles: the platform's pair assumes left-to-right
+      // and looks reversed over Persian text (see the handles part).
+      expandedHandlesBuilder: _buildExpandedHandles,
     );
     _iosControls = SuperEditorIosControlsController(
       handleColor: color,
       toolbarBuilder: _buildMobileToolbar,
     );
+    _syncMobileCaretVisibility();
   }
 
   @override
@@ -202,26 +299,38 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     super.didUpdateWidget(oldWidget);
     if ((widget.readOnly && !oldWidget.readOnly) ||
         (!widget.enabled && oldWidget.enabled)) {
+      _cancelCaretReveal();
+      if (!widget.enabled && _focus.hasFocus) {
+        _focus.unfocus();
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && (widget.readOnly || !widget.enabled)) _hideToolbars();
+        if (mounted && (widget.readOnly || !widget.enabled)) _hideControls();
       });
     }
+    if (oldWidget.focusNode != widget.focusNode) _watchFocus();
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
       _heightCache = null;
       _tearDown(replacing: true);
       _build(widget.controller.text, widget.controller.selection);
+      _queueCaretReveal();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _contextMenuController.remove();
+    _watchedFocus?.removeListener(_onFocusChanged);
     widget.controller.removeListener(_onControllerChanged);
+    _cancelCaretReveal();
     _scroll.dispose();
-    _androidControls.dispose();
-    _iosControls.dispose();
+    if (_controlsColor != null) {
+      _androidControls.dispose();
+      _iosControls.dispose();
+    }
+    _clipboardHasText.dispose();
     _tearDown();
     _localFocus.dispose();
     super.dispose();
@@ -232,6 +341,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     final composer = _composer;
     final editor = _editor;
     document.removeListener(_onDocumentChanged);
+    composer.selectionNotifier.removeListener(_snapComposerSelection);
     composer.selectionNotifier.removeListener(_onComposerChanged);
     composer.composingRegion.removeListener(_onCompositionChanged);
     void disposeEditor() {
@@ -255,6 +365,39 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   /// the paragraph nodes so opening long notes avoids a second full scan.
   void _build(String text, TextSelection? selection) {
     final generation = ++_generation;
+    // One contract for the note: paragraphs joined by `\n`. A CRLF or CR
+    // from a Windows clipboard, a .docx reader or an old draft is normalized
+    // before the nodes are built, and the controller is told the same text so
+    // its offsets and the document's agree from the first frame.
+    final normalized = _normalizeLineEndings(text, selection);
+    if (normalized.$1 != text) {
+      final controller = widget.controller;
+      final originalText = text;
+      final value = TextEditingValue(
+        text: normalized.$1,
+        selection:
+            normalized.$2 ??
+            TextSelection.collapsed(offset: normalized.$1.length),
+      );
+      if (_isInBuildPhase) {
+        // A controller write notifies the sheet's own listener, which calls
+        // setState. That is illegal while this widget is being built, so the
+        // normalization waits one frame; the document is already normalized.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              _generation != generation ||
+              widget.controller != controller ||
+              controller.text != originalText) {
+            return;
+          }
+          _syncController(value);
+        });
+      } else {
+        _syncController(value);
+      }
+      text = normalized.$1;
+      selection = normalized.$2;
+    }
     final lines = text.split('\n');
     // MutableDocument replays history into this same list on undo.
     final nodes = <DocumentNode>[];
@@ -285,6 +428,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       composer: _composer,
       isHistoryEnabled: true,
     );
+    _installGraphemeSafety();
     // All paragraphs remain plain source, including Markdown, URLs and dashes.
     _editor.reactionPipeline
       ..clear()
@@ -298,6 +442,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     // interaction mode; the selection is published on its notifier. Listening
     // to the composer alone would leave the controller's caret where it was
     // while a finger moved the editor's.
+    _composer.selectionNotifier.addListener(_snapComposerSelection);
     _composer.selectionNotifier.addListener(_onComposerChanged);
     _composer.composingRegion.addListener(_onCompositionChanged);
     final caret = selection != null && selection.isValid
@@ -310,17 +455,60 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   /// user interaction.
   void _applySelection(TextSelection selection) {
     _rebuilding = true;
-    _composer.setSelectionWithReason(
-      DocumentSelection(
-        base: _positionAt(selection.baseOffset),
-        extent: _positionAt(
+    final DocumentSelection mappedSelection;
+    if (selection.isCollapsed) {
+      // A collapsed caret keeps its affinity: upstream snaps to the cluster's
+      // start, downstream to its end.
+      mappedSelection = DocumentSelection.collapsed(
+        position: _positionAt(
           selection.extentOffset,
           affinity: selection.affinity,
         ),
-      ),
-      _controllerSelection,
-    );
+      );
+    } else {
+      // An expanded selection is a range, not two independent carets. Its
+      // first edge snaps upstream and its last edge downstream, so a drag
+      // that begins inside a Persian letter + harakah includes the cluster
+      // instead of cutting it — in either drag direction.
+      final start = _positionAt(
+        selection.start,
+        affinity: TextAffinity.upstream,
+      );
+      final end = _positionAt(selection.end, affinity: TextAffinity.downstream);
+      final baseIsStart = selection.baseOffset == selection.start;
+      mappedSelection = baseIsStart
+          ? DocumentSelection(base: start, extent: end)
+          : DocumentSelection(base: end, extent: start);
+    }
+    _composer.setSelectionWithReason(mappedSelection, _controllerSelection);
     _rebuilding = false;
+    // The mapping may have moved the caret onto a grapheme boundary. Publish
+    // that correction to the controller too: otherwise the app reads the old,
+    // invalid offset while the engine edits from the snapped one, and the next
+    // formatting or copy command uses a different place than the caret shows.
+    if (_isInBuildPhase) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _syncSelectionToController();
+      });
+    } else {
+      _syncSelectionToController();
+    }
+  }
+
+  bool get _isInBuildPhase =>
+      WidgetsBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks;
+
+  void _syncSelectionToController() {
+    final current = widget.controller.value;
+    // The document's fallback caret is internal until the controller has a
+    // selection. Publishing it on mount can mark an untouched form as edited.
+    if (!current.selection.isValid) return;
+    final mapped = _absoluteSelection();
+    if (mapped != null && mapped != current.selection) {
+      _syncController(current.copyWith(selection: mapped));
+    }
   }
 
   /// Rebuilds the document after an external write — an AI rewrite, a
@@ -333,7 +521,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       // rebuilding, which would drop the composition and the scroll position.
       final selection = widget.controller.selection;
       if (selection.isValid) {
+        final before = _composer.selection;
         _applySelection(selection);
+        if (_composer.selection != before) _queueCaretReveal();
       }
       return;
     }
@@ -342,6 +532,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       _tearDown(replacing: true);
       _build(text, widget.controller.selection);
     });
+    _queueCaretReveal();
   }
 
   void _onControllerChanged() {
@@ -365,6 +556,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       );
     }
     _writeController(text);
+    _queueCaretReveal();
     widget.onChanged?.call(text);
     if (_isField) setState(() {});
   }
@@ -401,8 +593,14 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   void _onComposerChanged() {
     if (_rebuilding) return;
     final selection = _absoluteSelection();
-    if (selection == null ||
-        selection.end > widget.controller.text.length ||
+    if (selection == null) {
+      _selectionExpanded = false;
+      return;
+    }
+    final expanded = !selection.isCollapsed;
+    if (expanded && !_selectionExpanded) _askClipboard();
+    _selectionExpanded = expanded;
+    if (selection.end > widget.controller.text.length ||
         selection == widget.controller.selection) {
       return;
     }
@@ -422,11 +620,21 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   void _writeController(String text) {
     final selection =
         _absoluteSelection() ?? TextSelection.collapsed(offset: text.length);
+    // A stale composer selection can outlive the text it pointed at by one
+    // edit (a multi-node deletion, an undo that removes a paragraph). Never
+    // publish an out-of-range selection to the controller: `EditableText`
+    // and the app's own offsets trust this value to be inside the text.
+    final base = selection.baseOffset.clamp(0, text.length);
+    final extent = selection.extentOffset.clamp(0, text.length);
     final composing = _absoluteComposing();
     _syncController(
       TextEditingValue(
         text: text,
-        selection: selection,
+        selection: TextSelection(
+          baseOffset: base,
+          extentOffset: extent,
+          affinity: selection.affinity,
+        ),
         composing: composing.end <= text.length ? composing : TextRange.empty,
       ),
     );
@@ -444,7 +652,11 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   TextRange _absoluteComposing() {
     final range = _composer.composingRegion.value;
     if (range == null) return TextRange.empty;
-    final (start, end) = _offsetsOf(range.start, range.end);
+    final (start, end) = _offsetsOf(
+      range.start,
+      range.end,
+      range: !range.isCollapsed,
+    );
     return start == null || end == null
         ? TextRange.empty
         : TextRange(start: math.min(start, end), end: math.max(start, end));
@@ -453,7 +665,11 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
   TextSelection? _absoluteSelection() {
     final selection = _composer.selection;
     if (selection == null) return null;
-    final (start, end) = _offsetsOf(selection.base, selection.extent);
+    final (start, end) = _offsetsOf(
+      selection.base,
+      selection.extent,
+      range: !selection.isCollapsed,
+    );
     if (start == null || end == null) return null;
     final extent = selection.extent.nodePosition;
     return TextSelection(
@@ -471,6 +687,12 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
 
   /// Where [offset] sits in the document: the paragraph it is in, and how far
   /// into that paragraph.
+  ///
+  /// The offset is snapped to a grapheme boundary in that paragraph. A
+  /// controller offset can come from anywhere — a restored draft, a deep link,
+  /// a search hit — and an offset inside a Persian letter + harakah or an
+  /// emoji sequence is not a place a caret can sit. Snapping here is what
+  /// keeps the delete and insert commands from cutting the cluster.
   DocumentPosition _positionAt(
     int offset, {
     TextAffinity affinity = TextAffinity.downstream,
@@ -479,9 +701,17 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     for (final node in _document) {
       final length = node is TextNode ? node.text.length : 0;
       if (remaining <= length) {
+        final text = node is TextNode ? node.text.toPlainText() : '';
         return DocumentPosition(
           nodeId: node.id,
-          nodePosition: TextNodePosition(offset: remaining, affinity: affinity),
+          nodePosition: TextNodePosition(
+            offset: nexSnapGrapheme(
+              text,
+              remaining,
+              upstream: affinity == TextAffinity.upstream,
+            ),
+            affinity: affinity,
+          ),
         );
       }
       remaining -= length + 1;
@@ -497,7 +727,11 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
 
   /// Resolves two document positions to absolute offsets in a single walk,
   /// short-circuiting as soon as both nodes have been visited.
-  (int?, int?) _offsetsOf(DocumentPosition first, DocumentPosition second) {
+  (int?, int?) _offsetsOf(
+    DocumentPosition first,
+    DocumentPosition second, {
+    bool range = false,
+  }) {
     final sameNode = first.nodeId == second.nodeId;
     int? firstOffset;
     int? secondOffset;
@@ -505,22 +739,45 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
     for (final node in _document) {
       final length = node is TextNode ? node.text.length : 0;
       if (firstOffset == null && node.id == first.nodeId) {
-        final inParagraph = first.nodePosition is TextNodePosition
-            ? (first.nodePosition as TextNodePosition).offset
+        final text = node is TextNode ? node.text.toPlainText() : '';
+        final position = first.nodePosition;
+        final inParagraph = position is TextNodePosition
+            ? nexSnapGrapheme(
+                text,
+                position.offset.clamp(0, length),
+                upstream: range
+                    ? true
+                    : position.affinity == TextAffinity.upstream,
+              )
             : 0;
-        firstOffset = offset + inParagraph.clamp(0, length);
+        firstOffset = offset + inParagraph;
         if (sameNode) {
-          final secondInParagraph = second.nodePosition is TextNodePosition
-              ? (second.nodePosition as TextNodePosition).offset
+          final secondPosition = second.nodePosition;
+          final secondInParagraph = secondPosition is TextNodePosition
+              ? nexSnapGrapheme(
+                  text,
+                  secondPosition.offset.clamp(0, length),
+                  upstream: range
+                      ? false
+                      : secondPosition.affinity == TextAffinity.upstream,
+                )
               : 0;
-          return (firstOffset, offset + secondInParagraph.clamp(0, length));
+          return (firstOffset, offset + secondInParagraph);
         }
       }
       if (secondOffset == null && node.id == second.nodeId) {
-        final inParagraph = second.nodePosition is TextNodePosition
-            ? (second.nodePosition as TextNodePosition).offset
+        final text = node is TextNode ? node.text.toPlainText() : '';
+        final position = second.nodePosition;
+        final inParagraph = position is TextNodePosition
+            ? nexSnapGrapheme(
+                text,
+                position.offset.clamp(0, length),
+                upstream: range
+                    ? false
+                    : position.affinity == TextAffinity.upstream,
+              )
             : 0;
-        secondOffset = offset + inParagraph.clamp(0, length);
+        secondOffset = offset + inParagraph;
       }
       if (firstOffset != null && secondOffset != null) {
         return (firstOffset, secondOffset);
@@ -528,199 +785,6 @@ class _NexParagraphEditorState extends State<NexParagraphEditor> {
       offset += length + 1;
     }
     return (firstOffset, secondOffset);
-  }
-
-  void _normalizeEdit(
-    EditContext context,
-    RequestDispatcher dispatcher,
-    List<EditEvent> changes,
-  ) {
-    // A multiline IME replacement or a soft newline can put a literal
-    // newline inside a Super Editor node. Split it before layout or IME
-    // serialization so all insertion paths have the same paragraph model.
-    final changedIds = changes
-        .whereType<DocumentEdit>()
-        .map((event) => event.change)
-        .whereType<NodeDocumentChange>()
-        .map((change) => change.nodeId)
-        .toSet();
-    if (changedIds.isEmpty) return;
-    _normalizeParagraphs(dispatcher, changedIds);
-    _enforceLength(dispatcher);
-  }
-
-  static final _paragraphBreak = RegExp(r'\r\n?|\n');
-
-  void _normalizeParagraphs(
-    RequestDispatcher dispatcher,
-    Iterable<String> changedIds,
-  ) {
-    final breaks = <String, List<RegExpMatch>>{};
-    for (final id in changedIds) {
-      final node = _document.getNodeById(id);
-      if (node is! ParagraphNode) continue;
-      final matches = _paragraphBreak
-          .allMatches(node.text.toPlainText())
-          .toList();
-      if (matches.isNotEmpty) breaks[id] = matches;
-    }
-    if (breaks.isEmpty) return;
-    final selection = _absoluteSelection();
-    final composing = _absoluteComposing();
-    final removed = <int>[];
-    if (breaks.values.any(
-      (matches) => matches.any((m) => m.end - m.start == 2),
-    )) {
-      var offset = 0;
-      for (final node in _document) {
-        for (final match in breaks[node.id] ?? const <RegExpMatch>[]) {
-          if (match.end - match.start == 2) removed.add(offset + match.end - 1);
-        }
-        offset += (node is TextNode ? node.text.length : 0) + 1;
-      }
-    }
-
-    // Each separator becomes a single logical newline. Re-anchor offsets
-    // originally measured against CRLF pairs before the nodes were split.
-    int normalized(int offset) =>
-        offset - removed.takeWhile((index) => index < offset).length;
-    for (final entry in breaks.entries) {
-      _splitParagraph(dispatcher, entry.key, entry.value);
-    }
-    if (selection != null) {
-      _moveSelection(
-        dispatcher,
-        selection.copyWith(
-          baseOffset: normalized(selection.baseOffset),
-          extentOffset: normalized(selection.extentOffset),
-        ),
-      );
-    }
-    if (composing.isValid) {
-      dispatcher.execute([
-        ChangeComposingRegionRequest(
-          DocumentRange(
-            start: _positionAt(normalized(composing.start)),
-            end: _positionAt(normalized(composing.end)),
-          ),
-        ),
-      ]);
-    }
-  }
-
-  void _splitParagraph(
-    RequestDispatcher dispatcher,
-    String id,
-    List<RegExpMatch> breaks,
-  ) {
-    for (final lineBreak in breaks.reversed) {
-      final newId = Editor.createNodeId();
-      dispatcher.execute([
-        SplitParagraphRequest(
-          nodeId: id,
-          splitPosition: TextPosition(offset: lineBreak.start),
-          newNodeId: newId,
-          replicateExistingMetadata: false,
-        ),
-        DeleteContentRequest(
-          documentRange: DocumentRange(
-            start: DocumentPosition(
-              nodeId: newId,
-              nodePosition: const TextNodePosition(offset: 0),
-            ),
-            end: DocumentPosition(
-              nodeId: newId,
-              nodePosition: TextNodePosition(
-                offset: lineBreak.end - lineBreak.start,
-              ),
-            ),
-          ),
-        ),
-      ]);
-    }
-  }
-
-  void _enforceLength(RequestDispatcher dispatcher) {
-    final limit = widget.maxLength;
-    if (limit == null || limit == TextField.noMaxLength) return;
-    final text = _join(_document);
-    if (text == _knownText || text.characters.length <= limit) return;
-    final selection =
-        _absoluteSelection() ?? TextSelection.collapsed(offset: text.length);
-    final next =
-        LengthLimitingTextInputFormatter(
-          limit,
-          maxLengthEnforcement: MaxLengthEnforcement.enforced,
-        ).formatEditUpdate(
-          widget.controller.value.copyWith(text: _knownText),
-          TextEditingValue(text: text, selection: selection),
-        );
-    if (next.text != text) _replaceText(dispatcher, text, next);
-  }
-
-  void _replaceText(
-    RequestDispatcher dispatcher,
-    String before,
-    TextEditingValue after,
-  ) {
-    // Match whole graphemes so a shared surrogate or combining mark cannot
-    // leave an invalid boundary when the replacement changes an emoji.
-    final previous = before.characters.toList();
-    final updated = after.text.characters.toList();
-    var prefix = 0;
-    var start = 0;
-    while (prefix < math.min(previous.length, updated.length) &&
-        previous[prefix] == updated[prefix]) {
-      start += previous[prefix++].length;
-    }
-    var oldTail = previous.length;
-    var newTail = updated.length;
-    var oldEnd = before.length;
-    var newEnd = after.text.length;
-    while (oldTail > prefix &&
-        newTail > prefix &&
-        previous[oldTail - 1] == updated[newTail - 1]) {
-      oldEnd -= previous[--oldTail].length;
-      newEnd -= updated[--newTail].length;
-    }
-    final at = _positionAt(start);
-    final replacement = after.text.substring(start, newEnd);
-    dispatcher.execute([
-      if (oldEnd > start)
-        DeleteContentRequest(
-          documentRange: DocumentRange(start: at, end: _positionAt(oldEnd)),
-        ),
-      if (replacement.isNotEmpty)
-        InsertTextRequest(
-          documentPosition: at,
-          textToInsert: replacement,
-          attributions: const {},
-        ),
-    ]);
-    final selection = after.selection.isValid
-        ? after.selection
-        : TextSelection.collapsed(offset: after.text.length);
-    _moveSelection(dispatcher, selection);
-    // Length enforcement can reach this branch from inside the edit reaction.
-    if (_paragraphBreak.hasMatch(replacement)) {
-      _normalizeParagraphs(dispatcher, [at.nodeId]);
-    }
-  }
-
-  void _moveSelection(RequestDispatcher dispatcher, TextSelection selection) {
-    dispatcher.execute([
-      ChangeSelectionRequest(
-        DocumentSelection(
-          base: _positionAt(selection.baseOffset),
-          extent: _positionAt(
-            selection.extentOffset,
-            affinity: selection.affinity,
-          ),
-        ),
-        SelectionChangeType.placeCaret,
-        _controllerSelection,
-      ),
-    ]);
   }
 
   @override

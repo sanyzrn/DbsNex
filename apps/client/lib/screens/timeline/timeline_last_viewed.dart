@@ -3,9 +3,16 @@ part of '../timeline_screen.dart';
 /// The current note id and the mounted outlines that can react to a change.
 class _LastViewed {
   String? _id;
+  int _backgroundEpoch = 0;
   final _listeners = <String, Set<VoidCallback>>{};
 
   bool isCurrent(String id) => _id == id;
+  int get backgroundEpoch => _backgroundEpoch;
+
+  void clearOnBackground() {
+    _backgroundEpoch++;
+    mark(null);
+  }
 
   void mark(String? id) {
     final previous = _id;

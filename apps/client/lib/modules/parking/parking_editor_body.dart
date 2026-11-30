@@ -88,9 +88,13 @@ extension _ParkingEditorBody on _ParkingEditorSheetState {
                         ],
                       ),
                       const SizedBox(height: NexSpacing.sm),
-                      ParkingTextField(
+                      NexTextField(
                         controller: _landmark,
-                        hint: strings(context, 'landmarkHint'),
+                        minLines: 2,
+                        maxLines: 5,
+                        decoration: InputDecoration(
+                          hintText: strings(context, 'landmarkHint'),
+                        ),
                       ),
                       const SizedBox(height: NexSpacing.lg),
                       Text(

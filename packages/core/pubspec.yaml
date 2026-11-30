@@ -13,6 +13,10 @@ environment:
 dependencies:
   crypto: ^3.0.8
   uuid: ^4.5.1
+  # Grapheme-cluster boundaries for plain text editing. A UTF-16 offset can
+  # sit inside a Persian letter + harakah, an emoji ZWJ sequence or a flag;
+  # the editor and the formatting commands must never cut one in half.
+  characters: ^1.4.1
   # nex_data removed. Core used to depend on the storage layer AND re-export it
   # wholesale, which inverted the documented layering.
 

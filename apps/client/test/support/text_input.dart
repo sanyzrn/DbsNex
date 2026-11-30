@@ -51,9 +51,9 @@ Future<void> chooseNexFormat(WidgetTester tester, String command) async {
   await tester.tap(find.byTooltip('Formatting'));
   await tester.pumpAndSettle();
   await tester.tap(
-    find.ancestor(
-      of: find.text(command),
-      matching: find.byType(PopupMenuItem<ContextMenuButtonItem>),
+    find.descendant(
+      of: find.byKey(const ValueKey('nex-format-menu')),
+      matching: find.text(command),
     ),
   );
   await tester.pumpAndSettle();

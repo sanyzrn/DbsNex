@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:nex_core/nex_core.dart';
 
 /// Horizontal arrow keys that move where the eye moves.
 ///
@@ -98,6 +99,15 @@ class NexVisualCaretAction extends Action<NexVisualCaretIntent> {
     final value = state.textEditingValue;
     final selection = value.selection;
     if (!selection.isValid || !state.widget.selectionEnabled) return null;
+    if (value.composing.isValid && !value.composing.isCollapsed) {
+      return Actions.maybeInvoke(
+        focusContext,
+        ExtendSelectionByCharacterIntent(
+          forward: _logicalForward(state, intent.forward),
+          collapseSelection: !intent.expand,
+        ),
+      );
+    }
 
     // A plain arrow over a selection collapses it to the side the arrow
     // points at. Flutter collapses to the logical end, which in a
@@ -159,8 +169,36 @@ class NexVisualCaretAction extends Action<NexVisualCaretIntent> {
     TextEditingValue value,
     TextSelection selection,
   ) {
+    // A visual move can land on a code-unit offset inside a grapheme cluster
+    // (a Persian letter + harakah, an emoji ZWJ sequence). Snap the selection
+    // to the same boundary the layout uses, so the next Backspace deletes a
+    // whole character instead of cutting one in half.
+    final text = value.text;
+    final TextSelection snapped;
+    if (selection.isCollapsed) {
+      snapped = TextSelection.collapsed(
+        offset: nexSnapGrapheme(
+          text,
+          selection.extentOffset,
+          upstream: selection.affinity == TextAffinity.upstream,
+        ),
+        affinity: selection.affinity,
+      );
+    } else {
+      final start = selection.start;
+      final end = selection.end;
+      final snappedStart = nexSnapGrapheme(text, start, upstream: true);
+      final snappedEnd = nexSnapGrapheme(text, end, upstream: false);
+      snapped = TextSelection(
+        baseOffset: selection.baseOffset == start ? snappedStart : snappedEnd,
+        extentOffset: selection.extentOffset == start
+            ? snappedStart
+            : snappedEnd,
+        affinity: selection.affinity,
+      );
+    }
     state.userUpdateTextEditingValue(
-      value.copyWith(selection: selection),
+      value.copyWith(selection: snapped),
       SelectionChangedCause.keyboard,
     );
   }
@@ -322,37 +360,46 @@ TextPosition? nexVisualSelectionInLayout(
   required bool forward,
   required Rect Function(TextPosition) rectForCaret,
 }) {
-  ({double x, Rect rect, TextPosition position}) edge(int offset) {
+  List<({double x, Rect rect, TextPosition position})> candidatesFor(
+    int offset,
+  ) {
     final downstream = rectForCaret(TextPosition(offset: offset));
     final upstream = rectForCaret(
       TextPosition(offset: offset, affinity: TextAffinity.upstream),
     );
-    final downstreamWins = forward
-        ? downstream.left >= upstream.left
-        : downstream.left <= upstream.left;
-    return downstreamWins
-        ? (
-            x: downstream.left,
-            rect: downstream,
-            position: TextPosition(offset: offset),
-          )
-        : (
-            x: upstream.left,
-            rect: upstream,
-            position: TextPosition(
-              offset: offset,
-              affinity: TextAffinity.upstream,
-            ),
-          );
+    return [
+      if (downstream.isFinite && downstream.height > 0)
+        (
+          x: downstream.left,
+          rect: downstream,
+          position: TextPosition(offset: offset),
+        ),
+      if (upstream.isFinite && upstream.height > 0)
+        (
+          x: upstream.left,
+          rect: upstream,
+          position: TextPosition(
+            offset: offset,
+            affinity: TextAffinity.upstream,
+          ),
+        ),
+    ];
   }
 
-  final start = edge(selection.start);
-  final end = edge(selection.end);
-  // X alone is not a side of the screen when the selection spans lines: a
-  // start near the right edge of line one can be to the right of an end at
-  // the left edge of line two, and the arrow would collapse to the wrong one.
-  if (!_sameLine(start.rect, end.rect)) return null;
-  return forward
-      ? (start.x >= end.x ? start.position : end.position)
-      : (start.x <= end.x ? start.position : end.position);
+  final starts = candidatesFor(selection.start);
+  final ends = candidatesFor(selection.end);
+  // Find same-line affinity pairs first so a selection ending at a soft-wrap
+  // boundary (whose downstream caret sits on the next line while its upstream
+  // caret stays on the current line) is still recognized as single-line.
+  ({double x, TextPosition position})? best;
+  for (final s in starts) {
+    for (final e in ends) {
+      if (!_sameLine(s.rect, e.rect)) continue;
+      final winner = forward ? (s.x >= e.x ? s : e) : (s.x <= e.x ? s : e);
+      if (best == null || (forward ? winner.x > best.x : winner.x < best.x)) {
+        best = (x: winner.x, position: winner.position);
+      }
+    }
+  }
+  return best?.position;
 }

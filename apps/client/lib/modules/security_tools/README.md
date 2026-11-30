@@ -8,14 +8,19 @@ a UTF-8 text converter (standard Base64, URL component, Hex).
 Home counts only user-confirmed actions, not a security score. The generator
 starts hidden and never stores its output. The inspector never opens a link,
 contacts a host, resolves a redirect or declares a site safe. Account records
-contain an alias and four self-reported states, not credentials or recovery codes.
+contain an alias and five self-reported states, not credentials or recovery codes. A
+checklist's counts and glance bar follow the checks a service still offers: a
+check marked "not offered" is never read as something left undone.
 
 ## 2. Records and versions
 
 Module ID/store namespace `security_tools`. Kind `account`, schema v1:
-`{v:1,label:<alias>,checks:{unique,mfa,recovery,sessions}}`.
+`{v:1,label:<alias>,checks:{unique,mfa,recovery,sessions,phone}}`.
 Alias: nonblank, ≤60 UTF-16 units. Check values: `unknown`, `todo`, `done`,
 `unavailable`. Unrecognized/malformed values display as unknown, never completed.
+The `phone` check (recovery phone and SIM) is a field extension: a record
+written before it simply carries no `phone` answer, which reads as `unknown`
+until the person reviews it, so every older record opens without migration.
 Unknown raw fields and untouched unknown check states survive edits. Unsupported
 or malformed records stay visible for explicit repair or confirmed deletion.
 No destructive migration is introduced.
@@ -61,15 +66,22 @@ records, telemetry or history.
   cross-process compare-and-swap; independent external writers are a limit.
 
 - Text conversions are reversible representations, not encryption. Inputs are
-  bounded to 8,192 UTF-8 bytes, computed only on explicit action. Standard Base64
+  bounded to 8,192 UTF-8 bytes, computed only on explicit action. A live line
+  under the input counts the real UTF-8 size as it is typed (most Persian letters
+  use two bytes each, which the field's own character cap cannot express),
+  and past the limit the convert button steps back and the line says why in
+  place of a failed run. Standard Base64
   requires canonical padding/pad bits; Hex accepts complete byte pairs and ASCII
   separators, never strips junk. Decoding rejects invalid UTF-8, and encoding
   rejects unpaired UTF-16 surrogates instead of replacing data. URL conversion is
   for one component (plus is not a form-encoded space). A changed input/mode clears
   stale output. Reverse conversion never silently truncates oversized output.
   The screen clears both directions on focus loss/disposal and has no drafts.
+- The response guide covers a suspected SIM swap. It points to the operator
+  and bank for immediate help, and to policefata.ir and 096380 for reporting
+  online fraud in Iran.
 
-## 4. Research (verified 2026-11-16)
+## 4. Research (verified 2026-11-16; the two Iranian sources verified 2026-11-29)
 
 - RFC 4648: https://www.rfc-editor.org/rfc/rfc4648.html — Base64 vectors,
   canonical padding and pad bits; strict decoding rather than silently repairing
@@ -98,39 +110,62 @@ records, telemetry or history.
   https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams
   https://consumer.ftc.gov/articles/malware-how-protect-against-detect-and-remove-it
   Practical response steps are adapted without US-only reporting numbers.
+- MCI (Hamrah-e Aval) on SIM ownership transfer and the free transfer block
+  (ممانعت از نقل و انتقال) in the «همراه من» app, verified 2026-11-29:
+  https://mci.ir/blog/post/unauthorized-transfer-of-simcard
+  https://mci.ir/blog/post/transferring-sim-ownership
+  The checklist's wording stays operator-neutral.
+- Iranian Cyber Police reporting routes, as announced by FATA through Tasnim:
+  https://www.tasnimnews.ir/fa/news/1404/12/24/3541032
+- FTC SIM-swap recovery and prevention:
+  https://consumer.ftc.gov/consumer-alerts/2019/10/sim-swap-scams-how-protect-yourself
 
 ## 5. Guide / راهنما
 
 FA: در «تبدیل متن»، قالب و جهت تبدیل را انتخاب کن. این ابزار رمزگذاری امن نیست؛
-برای فارسی از UTF-8 استفاده می‌کند. دکمهٔ جابه‌جایی، خروجی را بدون بریدن به ورودی
-می‌برد و جهت تبدیل را برعکس می‌کند.
+برای فارسی از UTF-8 استفاده می‌کند. زیر کادر، حجم واقعی به بایت دیده می‌شود و
+بیش از سقف، دکمهٔ تبدیل عقب می‌ایستد. دکمهٔ جابه‌جایی، خروجی را بدون بریدن به
+ورودی می‌برد و جهت تبدیل را برعکس می‌کند.
 
 FA: برای ساخت رمز، قالب و طول را انتخاب کن، «ساخت رمز تازه» را بزن و فقط
 وقتی لازم است آن را نمایش بده یا کپی کن. کپی ممکن است در کلیپ‌بورد سیستم بماند.
 برای لینک مشکوک، متن کامل و در صورت نیاز دامنه‌ای که مستقل می‌شناسی را وارد
 کن؛ گزارش فقط نشانه‌های متنی است و بازشدن یا امن‌بودن سایت را تأیید نمی‌کند.
-برای پیگیری حساب‌ها، یک نام مستعار بنویس و وضعیت چهار اقدام را خودت مشخص کن؛
-رمز یا کد بازیابی ننویس. اگر اطلاعاتی داده‌ای، راهنمای اقدام را بر اساس آنچه
-اتفاق افتاده مرور کن و از مسیر رسمی سرویس کمک بگیر.
+برای پیگیری حساب‌ها، یک نام مستعار بنویس و وضعیت پنج اقدام را خودت مشخص کن؛
+رمز یا کد بازیابی ننویس. اگر شماره‌ات ناگهان بی‌سیگنال شد، از همان قدم اول
+راهنمای اقدام (اپراتور و بانک) شروع کن. اگر اطلاعاتی داده‌ای، راهنمای اقدام را
+بر اساس آنچه اتفاق افتاده مرور کن و از مسیر رسمی سرویس کمک بگیر.
 
 EN: In Text converters choose a format and direction, then convert explicitly.
-This is not encryption. Persian and emoji use UTF-8. Reverse reuses the complete
-output and switches direction when the input byte limit permits it.
+This is not encryption. Persian and emoji use UTF-8, and a live line under the
+input counts the bytes as you type. Reverse reuses the complete output and
+switches direction when the input byte limit permits it.
 
 EN: Generate a password or phrase, reveal only when needed and explicitly copy.
 The OS clipboard may retain it. Inspect a suspicious HTTP(S) link without opening
 it; optionally compare the full host to a domain you already know independently.
 The result does not establish safety. Save only an account alias and your own
-checklist states; never enter passwords or recovery codes. Use the response
+checklist states, including the recovery phone and its SIM; never enter
+passwords or recovery codes. If your number suddenly lost signal, the response
+guide's SIM case walks the operator and the bank first. Use the response
 guide to choose next steps after possible exposure, through official routes.
 
 ## 6. Changelog
+
+FA: افزوده شد: پرسش پنجم چک‌لیست «شمارهٔ بازیابی و سیم‌کارت»، حالت تازهٔ
+راهنمای اقدام برای بی‌سیگنال‌شدن ناگهانی شماره (اپراتور، بانک و مسیر گزارش
+پلیس فتا)، شمارندهٔ بایت زیر کادر تبدیل متن و درست‌خوانی شمارش اقدام‌ها.
 
 FA: افزوده شد: تبدیل متن فارسی و انگلیسی با Base64، URL و Hex، جابه‌جایی
 ورودی و خروجی و ردکردن دادهٔ نامعتبر؛ بدون ذخیرهٔ محتوا.
 
 FA: جعبه‌ابزار امنیت: رمز و عبارت عبور تصادفی، بررسی آفلاین لینک، چک‌لیست
 حساب‌ها و راهنمای اقدام؛ بدون ذخیرهٔ رمز یا صدور تأیید امنیت.
+
+EN: Added: a fifth checklist question, the recovery phone and its SIM; a new
+response-guide case for a number that suddenly lost signal (operator, bank,
+and the FATA reporting route); a live byte counter under the converter input;
+and honest counts that only measure what a service still offers.
 
 EN: Added UTF-8 Base64, URL component and Hex conversion with reverse reuse,
 strict validation and transient input/output.
@@ -159,21 +194,35 @@ notifications, global versions or release changes are introduced.
 
 ## 8. Verification
 
-Pinned Flutter 3.47.9 / Dart 3.13.7, locked dependencies. Commands run from
-`apps/client` with `CI=true BOT=true FLUTTER_SUPPRESS_ANALYTICS=true`; the host
-SQLite library was built from the repository's existing vendored SQLite source,
-outside the repository. No dependency or lockfile changes.
+This upgrade's verification (2026-11-29), pinned Flutter 3.47.9 / Dart 3.13.7,
+run from `apps/client` with `CI=true BOT=true FLUTTER_SUPPRESS_ANALYTICS=true`
+on the audited main commit 888322821ca0de440df0cf2a3f2bd34f6d4d9ed9. The host
+used the system SQLite library; the working tree's `pubspec.lock` was restored
+before the patch was cut, and no dependency or lockfile change is in the patch.
+(The local resolution pulled `test` 1.31.1 / `test_api` 0.7.12 transitively
+instead of the committed 1.32.0 / 0.7.14; the patch ships neither.)
 
-- `flutter analyze --no-pub --fatal-infos`: no issues.
-- `dart format --output=none --set-exit-if-changed` on the six Dart files changed
-  in this extension: 6 files, zero changes.
-- `flutter test --no-pub test/modules/security_tools --reporter expanded`:
-  79 passed (16 pure logic, 4 repository, 11 widget flows, 48 layout cases).
+- `flutter analyze --no-pub --fatal-infos`: no issues, before and after the
+  change.
+- `dart format --output=none --set-exit-if-changed` on every module and test
+  file touched by this change: zero changes remaining.
+- `flutter test --no-pub test/modules/security_tools --reporter compact`:
+  90 passed (18 pure logic — including the fifth check, `reviewable` and
+  `summarize` — 4 repository, 15 widget flows — including the SIM case, the
+  byte counter and the secure-window gate — 5 glance, 48 layout cases).
 - `flutter test --no-pub test/module_kit_test.dart test/module_preview_test.dart
-  test/modules_test.dart test/modules/security_tools --reporter expanded`:
-  146 passed, including architecture, catalog, namespace and module UI contracts.
-- `flutter test --no-pub --reporter expanded`: full client suite, 3,841 passed, 4 existing skips, zero failures.
-- `git diff --check`: clean.
+  test/module_shared_rules_test.dart test/module_glance_test.dart
+  test/modules_test.dart test/modules/security_tools --reporter compact`:
+  231 passed, including architecture, catalog, namespace, shared-rules
+  (security_tools now off `summaryPending`) and module UI contracts.
+- `flutter test --no-pub test/version_test.dart test/whats_new_test.dart
+  test/app_guide_test.dart`: 16 passed — changelog copies identical, guide
+  parses in both languages.
+- `flutter test --no-pub` over every `*_test.dart` under `test/` (the set
+  CI's plain `flutter test` runs; the budget-tagged performance files ran
+  with their default skip), in ten foreground chunks on a two-core runner:
+  5,091 passed, 7 skipped, zero failures.
+- `git diff --check`: clean; `git apply --check` on the produced patch: clean.
 
 Coverage includes entropy failure, full-wordlist sampling, invalid/ambiguous
 URLs, exact host comparison, stale-result removal, ephemeral secrets/clipboard,

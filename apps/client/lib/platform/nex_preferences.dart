@@ -36,6 +36,7 @@ part 'preferences/home_preferences.dart';
 part 'preferences/library_preferences.dart';
 part 'preferences/module_preferences.dart';
 part 'preferences/profile_preferences.dart';
+part 'preferences/restore_recovery_preferences.dart';
 part 'preferences/security_preferences.dart';
 part 'preferences/service_preferences.dart';
 part 'preferences/typing_notify_preferences.dart';
@@ -171,6 +172,7 @@ class NexPreferences extends _PreferencesStore
         _ProfilePreferences,
         _LibraryPreferences,
         _ServicePreferences,
+        _RestoreRecoveryPreferences,
         _BackupFolderPreferences,
         _CyclePreferences,
         _ModulePreferences {
@@ -195,6 +197,7 @@ class NexPreferences extends _PreferencesStore
       // A folder grant belongs to the phone that was given it.
       !key.startsWith('backup_folder.');
 
+  @override
   Map<String, dynamic> backupSettings() {
     if (secureStorageUnavailable) {
       throw StateError('Secure storage unavailable');
@@ -273,48 +276,7 @@ class NexPreferences extends _PreferencesStore
     }
   }
 
-  static const _restoreRecoveryKey = 'nex.full_restore.recovery';
-  Future<void> beginRestoreRecovery(
-    String library, {
-    bool includeVault = false,
-    String? modelId,
-  }) async {
-    final settings = backupSettings();
-    if (includeVault) settings['vault'] = await VaultStore().backup();
-    final value = jsonEncode({
-      'library': library,
-      'settings': settings,
-      'modelId': ?modelId,
-    });
-    await _secureStorage.write(key: _restoreRecoveryKey, value: value);
-    if (await _secureStorage.read(key: _restoreRecoveryKey) != value) {
-      throw StateError('Cannot protect current settings');
-    }
-    if (!await _prefs.setBool('restore.in_progress', true)) {
-      throw StateError('Cannot protect restore state');
-    }
-  }
-
-  Future<Map<String, dynamic>?> pendingRestoreRecovery() async {
-    if (_prefs.getBool('restore.in_progress') != true) return null;
-    final value = await _secureStorage.read(key: _restoreRecoveryKey);
-    return value == null ? null : jsonDecode(value) as Map<String, dynamic>;
-  }
-
-  Future<void> finishRestoreRecovery() async {
-    // Clearing the durable marker is the commit point. Deleting the undo
-    // value first could leave an active marker with no recovery information.
-    if (!await _prefs.remove('restore.in_progress')) {
-      throw StateError('Cannot commit restored settings');
-    }
-    try {
-      await _secureStorage.delete(key: _restoreRecoveryKey);
-    } catch (_) {
-      // An encrypted stale undo value must not turn a committed restore into
-      // a reported failure. It is overwritten by the next recovery journal.
-    }
-  }
-
+  @override
   Future<void> restoreSettings(Map<String, dynamic> value) async {
     validateBackupSettings(value);
     if (value['scope'] == 'shared') {
