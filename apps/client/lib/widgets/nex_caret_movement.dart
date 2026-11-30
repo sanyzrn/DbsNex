@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:nex_core/nex_core.dart';
 
 /// Horizontal arrow keys that move where the eye moves.
 ///
@@ -168,8 +169,36 @@ class NexVisualCaretAction extends Action<NexVisualCaretIntent> {
     TextEditingValue value,
     TextSelection selection,
   ) {
+    // A visual move can land on a code-unit offset inside a grapheme cluster
+    // (a Persian letter + harakah, an emoji ZWJ sequence). Snap the selection
+    // to the same boundary the layout uses, so the next Backspace deletes a
+    // whole character instead of cutting one in half.
+    final text = value.text;
+    final TextSelection snapped;
+    if (selection.isCollapsed) {
+      snapped = TextSelection.collapsed(
+        offset: nexSnapGrapheme(
+          text,
+          selection.extentOffset,
+          upstream: selection.affinity == TextAffinity.upstream,
+        ),
+        affinity: selection.affinity,
+      );
+    } else {
+      final start = selection.start;
+      final end = selection.end;
+      final snappedStart = nexSnapGrapheme(text, start, upstream: true);
+      final snappedEnd = nexSnapGrapheme(text, end, upstream: false);
+      snapped = TextSelection(
+        baseOffset: selection.baseOffset == start ? snappedStart : snappedEnd,
+        extentOffset: selection.extentOffset == start
+            ? snappedStart
+            : snappedEnd,
+        affinity: selection.affinity,
+      );
+    }
     state.userUpdateTextEditingValue(
-      value.copyWith(selection: selection),
+      value.copyWith(selection: snapped),
       SelectionChangedCause.keyboard,
     );
   }

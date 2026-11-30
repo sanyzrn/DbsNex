@@ -21,6 +21,7 @@
 library;
 
 import 'code_snippet.dart';
+import 'grapheme_boundaries.dart';
 
 /// The inline formats the selection menu offers.
 ///
@@ -430,6 +431,13 @@ class _Range {
     var high = start < end ? end : start;
     if (low < 0) low = 0;
     if (high > text.length) high = text.length;
+    if (low > high) low = high;
+    // A selection can arrive from a controller offset that sits inside a
+    // grapheme cluster — a Persian letter and its harakah, an emoji ZWJ
+    // sequence, a flag. Formatting must not cut the cluster: include the
+    // whole cluster at each edge, so bolding "كِ" bolds both code units.
+    low = nexSnapGrapheme(text, low, upstream: true);
+    high = nexSnapGrapheme(text, high, upstream: false);
     if (low > high) low = high;
     if (allowEmpty) return _Range(low, high);
     while (low < high && _isSpace(text.codeUnitAt(low))) {
