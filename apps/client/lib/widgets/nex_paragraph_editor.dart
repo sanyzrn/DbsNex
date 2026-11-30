@@ -18,6 +18,7 @@ import '../l10n/app_localizations.dart';
 import 'nex_caret_movement.dart';
 import 'text_format_menu.dart';
 
+part 'nex_paragraph_editor_caret_scroll.dart';
 part 'nex_paragraph_editor_edits.dart';
 part 'nex_paragraph_editor_format_menu.dart';
 part 'nex_paragraph_editor_graphemes.dart';
@@ -151,7 +152,14 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
   bool get _isField =>
       widget.asField || widget.minLines != null || widget.maxLines != null;
 
-  final _scroll = ScrollController();
+  late final _scroll = _NexCaretScrollController(
+    deferAutoScroll: () =>
+        _caretRevealQueued &&
+        WidgetsBinding.instance.schedulerPhase ==
+            SchedulerPhase.postFrameCallbacks,
+  );
+  bool _caretRevealPending = false;
+  bool _caretRevealQueued = false;
 
   /// Why a selection changed when the caller set it rather than a finger.
   ///
@@ -222,23 +230,41 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     if (_controlsColor != null) _onFocusChanged();
   }
 
-  /// Puts away what a field should not show once it loses the keyboard.
-  ///
-  /// The caret itself is handled inside the editor's own layer (see
-  /// `_NexCaretLayer`), which follows the focus node without rebuilding the
-  /// document. This listener only puts the handles, magnifier and toolbar
-  /// away, so switching fields does not leave a second selection lying on
-  /// the page.
   void _onFocusChanged() {
     if (!mounted || _controlsColor == null) return;
+    _syncMobileCaretVisibility();
     if (_focus.hasFocus) {
-      _androidControls.blinkCaret();
       _askClipboard();
+      _queueCaretReveal();
       return;
     }
-    _androidControls.doNotBlinkCaret();
+    _cancelCaretReveal();
     _hideControls();
   }
+
+  void _syncMobileCaretVisibility() {
+    if (_focus.hasFocus) {
+      _androidControls
+        ..allowSelectionHandles()
+        ..blinkCaret();
+      _iosControls
+        ..allowSelectionHandles()
+        ..blinkCaret();
+      return;
+    }
+
+    // The mobile handle layers also paint the caret. Gate both layers on
+    // focus so the editor can keep the selection without showing a caret.
+    _androidControls
+      ..doNotBlinkCaret()
+      ..preventSelectionHandles();
+    _iosControls
+      ..doNotBlinkCaret()
+      ..preventSelectionHandles();
+  }
+
+  @override
+  void didChangeMetrics() => _queueCaretReveal();
 
   @override
   void didChangeDependencies() {
@@ -265,9 +291,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       handleColor: color,
       toolbarBuilder: _buildMobileToolbar,
     );
-    if (!_focus.hasFocus) {
-      _androidControls.doNotBlinkCaret();
-    }
+    _syncMobileCaretVisibility();
   }
 
   @override
@@ -275,6 +299,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     super.didUpdateWidget(oldWidget);
     if ((widget.readOnly && !oldWidget.readOnly) ||
         (!widget.enabled && oldWidget.enabled)) {
+      _cancelCaretReveal();
       if (!widget.enabled && _focus.hasFocus) {
         _focus.unfocus();
       }
@@ -289,6 +314,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       _heightCache = null;
       _tearDown(replacing: true);
       _build(widget.controller.text, widget.controller.selection);
+      _queueCaretReveal();
     }
   }
 
@@ -298,6 +324,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     _contextMenuController.remove();
     _watchedFocus?.removeListener(_onFocusChanged);
     widget.controller.removeListener(_onControllerChanged);
+    _cancelCaretReveal();
     _scroll.dispose();
     if (_controlsColor != null) {
       _androidControls.dispose();
@@ -494,7 +521,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       // rebuilding, which would drop the composition and the scroll position.
       final selection = widget.controller.selection;
       if (selection.isValid) {
+        final before = _composer.selection;
         _applySelection(selection);
+        if (_composer.selection != before) _queueCaretReveal();
       }
       return;
     }
@@ -503,6 +532,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       _tearDown(replacing: true);
       _build(text, widget.controller.selection);
     });
+    _queueCaretReveal();
   }
 
   void _onControllerChanged() {
@@ -526,6 +556,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       );
     }
     _writeController(text);
+    _queueCaretReveal();
     widget.onChanged?.call(text);
     if (_isField) setState(() {});
   }

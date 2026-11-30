@@ -361,14 +361,17 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     }
 
     if (target == null) {
-      // At a line edge, continue in this paragraph's reading order.
+      // At a line edge, continue in reading order. Consume the arrow even
+      // at a document boundary, where the stock handler can reverse an RTL move.
       final downstream =
           forward ==
           (_resolver.directionOf(_document, node) == TextDirection.ltr);
-      final moved = downstream
-          ? editContext.commonOps.moveCaretDownstream(expand: expand)
-          : editContext.commonOps.moveCaretUpstream(expand: expand);
-      return moved ? ExecutionInstruction.haltExecution : pass;
+      if (downstream) {
+        editContext.commonOps.moveCaretDownstream(expand: expand);
+      } else {
+        editContext.commonOps.moveCaretUpstream(expand: expand);
+      }
+      return ExecutionInstruction.haltExecution;
     }
 
     final destination = DocumentPosition(
@@ -474,9 +477,8 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
                 const SuperEditorIosHandlesDocumentLayerBuilder(),
                 const SuperEditorAndroidToolbarFocalPointDocumentLayerBuilder(),
                 const SuperEditorAndroidHandlesDocumentLayerBuilder(),
-                // Only the focused field draws a caret. An inactive editor
-                // keeps its selection in the controller, but has no caret
-                // and no blink timer while another field has the keyboard.
+                // The desktop caret follows focus. Mobile carets are painted
+                // by their respective handle layers.
                 _NexCaretOverlayBuilder(
                   focusNode: _focus,
                   caretStyle: CaretStyle(
@@ -496,7 +498,7 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
                 keyboardActionButton: widget.textInputAction,
               ),
               imeOverrides: _ime,
-              keyboardActions: _keyboardActions,
+              keyboardActions: [_handleEditorKey],
               componentBuilders: _builders,
               stylesheet: stylesheet,
               selectionStyle: selectionStyle,
@@ -505,7 +507,14 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
         ),
       );
     }
-    final editorBody = ClipRect(child: content);
+    final editorBody = Listener(
+      onPointerDown: (_) => _cancelCaretReveal(),
+      onPointerPanZoomStart: (_) => _cancelCaretReveal(),
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent) _cancelCaretReveal();
+      },
+      child: ClipRect(child: content),
+    );
     if (!_isField) return TextFieldTapRegion(child: editorBody);
 
     final decorated = ListenableBuilder(
@@ -658,7 +667,7 @@ class _NexCaretLayer extends ContentLayerStatelessWidget {
             composer: composer,
             documentLayoutResolver: () => documentLayout,
             caretStyle: caretStyle,
-            displayCaretWithExpandedSelection: false,
+            displayCaretWithExpandedSelection: true,
           )
         : const SizedBox.shrink(),
   );

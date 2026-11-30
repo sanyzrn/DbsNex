@@ -4,12 +4,6 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Live capture feedback.** The checklist count and link preview update as you type, and Send indicates how your text will be saved.
-
-- **Reliable scheduled capture.** The capture sheet locks while scheduling and closes once the note is scheduled, preventing duplicate entries.
-
-- **Checklist draft recovery.** Recent checklist edits are saved even if the editor closes immediately.
-
 ## v2.9.9
 
 - **Reliable deletion in mixed-language text.** Backspace and Delete keep Persian letters with diacritics and multi-part emoji intact, including flags.
@@ -17,6 +11,18 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Safer multi-paragraph editing.** Formatting a selection across paragraphs preserves the selected text and any text around it.
 
 - **Compact formatting menu.** The menu fits its labels and scrolls above the keyboard.
+
+- **One caret when switching fields.** Only the active field shows a caret on phones. On desktop, the caret stays visible while text is selected.
+
+- **Persian text navigation.** When the caret reaches either edge of a note, pressing the arrow toward that edge keeps it in place.
+
+- **Keep the caret in view.** Long text fields scroll just enough to show the caret when you open a draft, type, paste, or move with the arrow keys.
+
+- **Live capture feedback.** The checklist count and link preview update as you type, and Send indicates how your text will be saved.
+
+- **Reliable scheduled capture.** The capture sheet locks while scheduling and closes once the note is scheduled, preventing duplicate entries.
+
+- **Checklist draft recovery.** Recent checklist edits are saved even if the editor closes immediately.
 
 ## v2.9.8
 
