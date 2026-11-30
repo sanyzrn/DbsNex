@@ -76,22 +76,32 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
   @override
   void initState() {
     super.initState();
-    final recovered = widget.draftKey == null
+    final key = widget.draftKey;
+    final recovered = key == null
         ? null
-        : widget.preferences.editorDrafts?.read(widget.draftKey!);
+        : widget.preferences.editorDrafts?.read(key);
     final text = recovered?['text'];
     if (text is String) {
-      _code.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
-      );
       final id = recovered?['language'];
-      if (id is String) {
-        final recoveredLanguage = NexCodeLanguage.fromId(id);
-        if (recoveredLanguage != null) _language = recoveredLanguage;
-      }
+      final recoveredLanguage = id is String
+          ? NexCodeLanguage.fromId(id)
+          : null;
       final raw = recovered?['rawLanguage'];
-      _rawLanguage = raw is String ? raw : null;
+      final rawLanguage = raw is String ? raw : null;
+      if (text == widget.initial.code &&
+          recoveredLanguage == widget.initial.language &&
+          rawLanguage == widget.initial.rawLanguage) {
+        // The draft already describes the saved snippet. Nothing unsaved,
+        // and no reason to bring an old copy back later.
+        if (key != null) widget.preferences.editorDrafts?.clear(key);
+      } else {
+        _code.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+        if (recoveredLanguage != null) _language = recoveredLanguage;
+        _rawLanguage = rawLanguage;
+      }
     }
     _code.language = _language;
     _lastText = _code.text;
@@ -111,14 +121,20 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
     if (_code.text == _lastText) return;
     final wasEdited = _lastText != widget.initial.code;
     _lastText = _code.text;
-    _writeDraft();
+    _syncDraft();
     // PopScope needs a new canPop value on the first edit and after undo.
     if (wasEdited != (_lastText != widget.initial.code)) setState(() {});
   }
 
-  void _writeDraft() {
+  void _syncDraft() {
     final key = widget.draftKey;
-    if (key == null) return;
+    if (key == null || _closing) return;
+    if (!hasUnsavedChanges) {
+      // Back to the saved snippet: nothing unsaved to recover, and a draft
+      // left here would resurface the next time the snippet is opened.
+      widget.preferences.editorDrafts?.clear(key);
+      return;
+    }
     widget.preferences.editorDrafts?.writeSoon(key, {
       'text': _code.text,
       'language': _language.id,
@@ -128,6 +144,7 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
 
   @override
   void discardDraft() {
+    _closing = true;
     final key = widget.draftKey;
     if (key != null) widget.preferences.editorDrafts?.clear(key);
   }
@@ -145,13 +162,15 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
       _code.language = language;
       _rawLanguage = null;
     });
-    _writeDraft();
+    _syncDraft();
   }
 
   bool get _canSave => _code.text.trim().isNotEmpty;
+  bool _closing = false;
 
   void _save() {
-    if (!_canSave) return;
+    if (_closing || !_canSave) return;
+    _closing = true;
     nexDismissKeyboard(context);
     if (mounted) {
       Navigator.pop(

@@ -4,6 +4,18 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.10
+
+- **Undo and redo on phones.** Use the buttons in the note editor to step back through edits and restore them. Undo, redo and select-all also work with a Persian hardware keyboard.
+
+- **Word-by-word navigation.** Ctrl+Arrow (Alt+Arrow on Mac) follows the direction of the arrow in mixed Persian and English text.
+
+- **More reliable drafts.** Saved notes and edits you have reverted no longer come back as old drafts.
+
+- **Safer Markdown and text imports.** Code and arithmetic keep their symbols when formatting is removed. Pasted and imported text keeps its line breaks, and large imports end on a whole letter or emoji.
+
+- **Consistent text direction.** Lines of numbers or punctuation follow nearby text in previews and the editor. Family Fund rules and reasons support separate directions for each paragraph.
+
 ## v2.9.9
 
 - **Reliable deletion in mixed-language text.** Backspace and Delete keep Persian letters with diacritics and multi-part emoji intact, including flags.

@@ -56,4 +56,67 @@ void main() {
     expect(nexIsGraphemeBoundary('🇮🇷سلام', 1), isFalse);
     expect(nexIsGraphemeBoundary('🇮🇷سلام', 4), isTrue);
   });
+
+  group('nexLineBreaks', () {
+    test('matches every Unicode mandatory line break once', () {
+      expect(nexLineBreaks.allMatches('a\u000Bb'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+      expect(nexLineBreaks.allMatches('a\u000Cb'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+      expect(nexLineBreaks.allMatches('a\u0085b'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+      expect(nexLineBreaks.allMatches('a\u2028b'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+      expect(nexLineBreaks.allMatches('a\u2029b'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+      expect(nexLineBreaks.allMatches('a\r\nb'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 3),
+      ]);
+      expect(nexLineBreaks.allMatches('a\rb'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+      expect(nexLineBreaks.allMatches('a\nb'), [
+        predicate<RegExpMatch>((m) => m.start == 1 && m.end == 2),
+      ]);
+    });
+
+    test('matches a CRLF pair as one sequence, not two breaks', () {
+      final breaks = nexLineBreaks.allMatches('a\r\n\r\nb').toList();
+      expect(breaks, hasLength(2));
+      expect(breaks[0].start, 1);
+      expect(breaks[0].end, 3);
+      expect(breaks[1].start, 3);
+      expect(breaks[1].end, 5);
+    });
+
+    test('leaves characters that merely look like a break alone', () {
+      // Zero-width space, bidi marks and a non-breaking space are not line
+      // breaks; treating them as paragraph separators would delete real
+      // characters out of a note.
+      const notBreaks = 'a\u200Bb\u200E c\u200Fd\u00A0e\u2027f\uFEFFg';
+      expect(nexLineBreaks.hasMatch(notBreaks), isFalse);
+    });
+
+    test('is the pattern the editor and the importer share', () {
+      // The contract the pattern exists for: any of these, pasted or
+      // imported, becomes exactly one paragraph separator.
+      for (final text in [
+        'a\r\nb',
+        'a\rb',
+        'a\nb',
+        'a\u000Bb',
+        'a\u000Cb',
+        'a\u0085b',
+        'a\u2028b',
+        'a\u2029b',
+      ]) {
+        expect(text.replaceAll(nexLineBreaks, '\n'), 'a\nb', reason: text);
+      }
+    });
+  });
 }

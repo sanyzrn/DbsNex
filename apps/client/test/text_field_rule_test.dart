@@ -14,7 +14,14 @@ import 'package:path/path.dart' as p;
 ///    `NexAutoDirection`, which follows the script being typed, or it says
 ///    `textDirection:` itself (a link, a key, an amount: left to right).
 ///
-/// A field added later that breaks either fails here, with where it is.
+/// 3. A `NexTextField` with room for more than one line asks for the
+///    multiline keyboard. Any other keyboard type sends it down the plain
+///    `TextField` path (see `_usesParagraphs`), whatever its name says, and
+///    the prose is back to one direction. The family fund's rules field was
+///    built that way: three lines of a person's own words, no paragraph
+///    engine, and nothing in the first two rules to notice.
+///
+/// A field added later that breaks any of these fails here, with where it is.
 void main() {
   final fields = _fields();
 
@@ -27,7 +34,7 @@ void main() {
   test('multi-line user text is a NexTextField', () {
     final offenders = [
       for (final field in fields)
-        if (field.multiLine) field.where,
+        if (!field.isNexField && field.multiLine) field.where,
     ];
     expect(
       offenders,
@@ -39,10 +46,29 @@ void main() {
     );
   });
 
-  test('every single-line field states its direction', () {
+  test('a multi-line NexTextField keeps the multiline keyboard', () {
     final offenders = [
       for (final field in fields)
-        if (!field.multiLine && !field.directed) field.where,
+        if (field.isNexField && field.multiLine && field.sendsSingleLineKeys)
+          field.where,
+    ];
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'These ask for a keyboard other than multiline, so NexTextField '
+          'builds them as a plain TextField: no paragraph engine, one '
+          'direction for every line. See ADR-037.',
+    );
+  });
+
+  test('every single-line field states its direction', () {
+    // A NexTextField sees to its own: the paragraph engine per paragraph,
+    // NexAutoDirection for a single line.
+    final offenders = [
+      for (final field in fields)
+        if (!field.isNexField && !field.multiLine && !field.directed)
+          field.where,
     ];
     expect(
       offenders,
@@ -55,18 +81,35 @@ void main() {
 }
 
 class _Field {
-  _Field(this.where, this.args, {required this.inAutoDirection});
+  _Field(
+    this.where,
+    this.args, {
+    required this.inAutoDirection,
+    required this.isNexField,
+  });
 
   final String where;
   final String args;
   final bool inAutoDirection;
+  final bool isNexField;
+
+  /// Asks for a keyboard and never names the multiline one. The type can be
+  /// a literal or a whole conditional expression over the field's key, so
+  /// the question is whether `TextInputType.multiline` appears anywhere in
+  /// it; a field that picks between text and number for a three-line note
+  /// fails, and one that says multiline for its prose passes.
+  bool get sendsSingleLineKeys =>
+      RegExp(r'\bkeyboardType:').hasMatch(args) &&
+      !args.contains('TextInputType.multiline');
 
   bool get multiLine {
     if (args.contains('TextInputType.multiline') ||
-        RegExp(r'\bexpands:\s*(?!false)').hasMatch(args) ||
-        RegExp(r'\bminLines:').hasMatch(args)) {
+        RegExp(r'\bexpands:\s*(?!false)').hasMatch(args)) {
       return true;
     }
+    // `minLines: 1` with `maxLines: 1` is a single line that says so twice.
+    final minLines = RegExp(r'\bminLines:\s*([^,\n]+)').firstMatch(args);
+    if (minLines != null && minLines.group(1)!.trim() != '1') return true;
     final maxLines = RegExp(r'\bmaxLines:\s*([^,\n]+)').firstMatch(args);
     return maxLines != null && maxLines.group(1)!.trim() != '1';
   }
@@ -86,7 +129,7 @@ List<_Field> _fields() {
   for (final file in files) {
     final source = _withoutComments(file.readAsStringSync());
     for (final match in RegExp(
-      r'\b(TextField|TextFormField)\(',
+      r'\b(NexTextField|TextField|TextFormField)\(',
     ).allMatches(source)) {
       final open = match.end - 1;
       final close = _closing(source, open);
@@ -99,6 +142,7 @@ List<_Field> _fields() {
         _Field(
           '${file.path}:$line',
           source.substring(open, close),
+          isNexField: match.group(1) == 'NexTextField',
           // `builder: (context, direction) => TextField(` under a
           // NexAutoDirection — or a field handed to one whole, as the
           // vault editor builds it.

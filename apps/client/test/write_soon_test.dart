@@ -106,5 +106,25 @@ void main() {
         reason: 'the staging file is removed too',
       );
     });
+
+    test('a write after clear keeps its own picture', () async {
+      final drafts = EditorDrafts(root.path);
+      final old = drafts.writeImage('p', Uint8List(1 << 20));
+      drafts.clear('p');
+      final latest = drafts.writeImage('p', Uint8List.fromList([4, 5]));
+      await Future.wait([old, latest]);
+      expect(drafts.readImage('p'), [4, 5]);
+      expect(root.listSync(recursive: true).whereType<File>(), hasLength(1));
+    });
+
+    test('the latest overlapping write publishes its picture', () async {
+      final drafts = EditorDrafts(root.path);
+      await Future.wait([
+        drafts.writeImage('p', Uint8List(1 << 20)),
+        drafts.writeImage('p', Uint8List.fromList([4, 5])),
+      ]);
+      expect(drafts.readImage('p'), [4, 5]);
+      expect(root.listSync(recursive: true).whereType<File>(), hasLength(1));
+    });
   });
 }

@@ -163,4 +163,60 @@ void main() {
       await measure(tester, lines);
     });
   }
+
+  /// The same engine as a growing field (the capture composer, a module
+  /// note), where a frame follows every keystroke and the box's own height
+  /// is part of the cost.
+  Future<void> measureFieldEngine(WidgetTester tester, int lines) async {
+    final note = noteOf(lines);
+    final controller = TextEditingController(text: note);
+    controller.selection = TextSelection.collapsed(offset: note.length);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 600,
+            child: NexParagraphEditor(
+              controller: controller,
+              autofocus: true,
+              asField: true,
+              minLines: 2,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const keystrokes = 20;
+    final typing = Stopwatch()..start();
+    for (var i = 0; i < keystrokes; i++) {
+      final state = tester.testTextInput.editingState!;
+      final text = state['text']! as String;
+      final at = state['selectionExtent'] as int;
+      imeClientGetter().updateEditingValueWithDeltas([
+        TextEditingDeltaInsertion(
+          oldText: text,
+          textInserted: 'x',
+          insertionOffset: at,
+          selection: TextSelection.collapsed(offset: at + 1),
+          composing: TextRange.empty,
+        ),
+      ]);
+      await tester.pump();
+    }
+    typing.stop();
+    debugPrint(
+      'PERF-FIELD lines=$lines '
+      'type=${(typing.elapsedMicroseconds / keystrokes / 1000).toStringAsFixed(2)}ms/keystroke',
+    );
+  }
+
+  for (final lines in [200, 500]) {
+    testWidgets('a $lines-line field types with a frame per keystroke', (
+      tester,
+    ) async {
+      await measureFieldEngine(tester, lines);
+    });
+  }
 }

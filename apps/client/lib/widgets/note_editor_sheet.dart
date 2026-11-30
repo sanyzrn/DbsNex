@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -127,6 +128,16 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   bool _saving = false;
   NexRewriteStyle? _running;
 
+  /// True once the sheet has handed its text back or thrown it away.
+  ///
+  /// The sheet stays mounted through its exit animation, and the keyboard
+  /// can still deliver one more delta in that time — a word it was
+  /// composing, committed when the field lost focus. That would queue the
+  /// draft again, and `dispose` flushes it, so a note that was just saved
+  /// came back as a recovered draft the next time it opened. After the
+  /// sheet has closed, the caller owns the draft key.
+  bool _closed = false;
+
   /// Whether this much text is what the small box was hiding.
   ///
   /// More than about eight lines and the editor opens owning the screen
@@ -139,8 +150,9 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   }
 
   /// Keeps the one field — and Android's editor under it, with its caret,
-  /// selection and keyboard — when it moves between the two layouts.
-  final _fieldKey = GlobalKey();
+  /// selection and keyboard — when it moves between the two layouts. Typed
+  /// so the chrome can also reach the editor's history through it.
+  final _fieldKey = GlobalKey<NexParagraphEditorState>();
 
   @override
   void initState() {
@@ -149,16 +161,15 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
     final recovered = draftKey == null
         ? null
         : widget.preferences.editorDrafts?.read(draftKey)?['text'];
-    if (recovered is String) {
-      // A recovered draft is composition half-finished: the caret goes to
-      // its end, where the next word was about to be. Setting the whole
-      // value (rather than `.text =`) is what carries the selection — the
-      // same fix the checklist sheet got.
+    if (recovered is String && recovered != widget.initial) {
       _text.value = TextEditingValue(
         text: recovered,
         selection: TextSelection.collapsed(offset: recovered.length),
       );
     } else {
+      if (draftKey != null && recovered == widget.initial) {
+        widget.preferences.editorDrafts?.clear(draftKey);
+      }
       final offset = (widget.initialSelection ?? widget.initial.length).clamp(
         0,
         widget.initial.length,
@@ -201,15 +212,23 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   /// Only the things the chrome shows: whether Save is allowed, and whether
   /// there is text to rewrite. Direction is [NexAutoDirection]'s job now.
   void _onChanged() {
-    if (_text.text == _lastText) return;
+    if (_closed || _text.text == _lastText) return;
     if (widget.draftKey case final key?) {
-      widget.preferences.editorDrafts?.writeSoon(key, {'text': _text.text});
+      if (_text.text == widget.initial) {
+        // Back to the saved words: there is nothing unsaved to recover, and a
+        // draft left behind here would resurface the next time the note is
+        // opened — even if the note had been edited somewhere else since.
+        widget.preferences.editorDrafts?.clear(key);
+      } else {
+        widget.preferences.editorDrafts?.writeSoon(key, {'text': _text.text});
+      }
     }
     setState(() => _lastText = _text.text);
   }
 
   @override
   void discardDraft() {
+    _closed = true;
     if (widget.draftKey case final key?) {
       widget.preferences.editorDrafts?.clear(key);
     }
@@ -298,6 +317,9 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   void _save() {
     if (_saving) return;
     _saving = true;
+    // From here the text is the caller's; a late keystroke must not bring
+    // the draft back under the save that just removed it.
+    _closed = true;
     nexDismissKeyboard(context);
     if (mounted) Navigator.pop(context, _text.text);
   }
@@ -458,6 +480,13 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                   const SizedBox(height: NexSpacing.md),
                   Row(
                     children: [
+                      // Typing has its own history, separate from the AI
+                      // bar above: these take back the last keystrokes the
+                      // way Ctrl+Z does, on a phone that has no such key.
+                      _HistoryButtons(
+                        editorKey: _fieldKey,
+                        enabled: _running == null,
+                      ),
                       if (_aiAvailable && (_expanded || !showStyles))
                         IconButton(
                           tooltip: l10n.aiEditTools,
@@ -514,6 +543,98 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
           },
         ),
       ),
+    );
+  }
+}
+
+/// Undo and Redo for the note's own typing.
+///
+/// Reads the editor's published history rather than the controller's text:
+/// whether there is anything to take back is the engine's knowledge, and it
+/// moves with every keystroke. The editor's state is reached through the
+/// same key that keeps it alive across the sheet's two layouts, so the
+/// buttons follow whichever editor is on screen.
+class _HistoryButtons extends StatefulWidget {
+  const _HistoryButtons({required this.editorKey, required this.enabled});
+
+  final GlobalKey<NexParagraphEditorState> editorKey;
+  final bool enabled;
+
+  @override
+  State<_HistoryButtons> createState() => _HistoryButtonsState();
+}
+
+class _HistoryButtonsState extends State<_HistoryButtons> {
+  NexEditorHistory? _history;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach(rebuild: false);
+    // The editor may be built after this row in the same frame; look again
+    // once it exists.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _attach());
+  }
+
+  @override
+  void didUpdateWidget(_HistoryButtons oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.editorKey, widget.editorKey)) _attach();
+  }
+
+  @override
+  void dispose() {
+    _history?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _attach({bool rebuild = true}) {
+    final history = widget.editorKey.currentState?.history;
+    if (identical(history, _history)) return;
+    _history?.removeListener(_changed);
+    _history = history?..addListener(_changed);
+    if (rebuild && mounted) setState(() {});
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    if (WidgetsBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // The stack moved while the tree was building (the editor being
+      // rebuilt for a new controller); a sibling cannot rebuild in there.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final history = _history;
+    final enabled = widget.enabled;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Not the AI bar's "Undo": that one takes back a rewrite. These
+        // are named for what they do so a screen reader tells them apart.
+        IconButton(
+          tooltip: l10n.undoLastEdit,
+          onPressed: enabled && history != null && history.canUndo
+              ? () => widget.editorKey.currentState?.undo()
+              : null,
+          icon: const Icon(Icons.undo),
+        ),
+        IconButton(
+          tooltip: l10n.redoEdit,
+          onPressed: enabled && history != null && history.canRedo
+              ? () => widget.editorKey.currentState?.redo()
+              : null,
+          icon: const Icon(Icons.redo),
+        ),
+      ],
     );
   }
 }

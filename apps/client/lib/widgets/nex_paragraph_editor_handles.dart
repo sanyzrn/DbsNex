@@ -2,7 +2,7 @@ part of 'nex_paragraph_editor.dart';
 
 /// Uses Super Editor's endpoint leaders and drag delegates. Only the
 /// appearance and the handling of taps inside the larger hit area are ours.
-extension _NexParagraphHandles on _NexParagraphEditorState {
+extension _NexParagraphHandles on NexParagraphEditorState {
   DocumentLayout? get _handleLayout => _editor.context
       .findMaybe<DocumentLayoutEditable>(Editor.layoutKey)
       ?.documentLayout;

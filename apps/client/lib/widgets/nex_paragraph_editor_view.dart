@@ -1,53 +1,53 @@
 part of 'nex_paragraph_editor.dart';
 
-class _FieldHeightCache {
-  const _FieldHeightCache({
+/// One paragraph's measured height, kept while nothing it was measured
+/// against has changed.
+///
+/// The old cache was keyed on the whole text and cleared on every edit, so
+/// each frame measured every paragraph of the field with a `TextPainter`
+/// again. Only the paragraph that changed needs measuring; the rest are the
+/// same text at the same width in the same style, and this remembers their
+/// answers. (Measured end to end, the field's frame is dominated by the
+/// engine's own layout of every paragraph; this removes Nex's share of the
+/// repeat work, not the engine's.)
+class _MeasuredParagraph {
+  const _MeasuredParagraph({
     required this.text,
-    required this.maxWidth,
+    required this.width,
     required this.style,
     required this.textScaler,
     required this.locale,
-    required this.fallback,
-    required this.minLines,
-    required this.maxLines,
-    required this.maxHeightConstraint,
+    required this.direction,
     required this.height,
   });
 
+  /// The paragraph's own string, compared by identity: an untouched node
+  /// hands back the same `String` object from `toPlainText()`.
   final String text;
-  final double maxWidth;
+  final double width;
   final TextStyle style;
   final TextScaler textScaler;
   final Locale? locale;
-  final TextDirection fallback;
-  final int minLines;
-  final int? maxLines;
-  final double maxHeightConstraint;
+  final TextDirection direction;
   final double height;
 
   bool matches({
     required String text,
-    required double maxWidth,
+    required double width,
     required TextStyle style,
     required TextScaler textScaler,
     required Locale? locale,
-    required TextDirection fallback,
-    required int minLines,
-    required int? maxLines,
-    required double maxHeightConstraint,
+    required TextDirection direction,
   }) =>
       identical(this.text, text) &&
-      this.maxWidth == maxWidth &&
+      this.width == width &&
       this.style == style &&
       this.textScaler == textScaler &&
       this.locale == locale &&
-      this.fallback == fallback &&
-      this.minLines == minLines &&
-      this.maxLines == maxLines &&
-      this.maxHeightConstraint == maxHeightConstraint;
+      this.direction == direction;
 }
 
-extension _NexParagraphEditorView on _NexParagraphEditorState {
+extension _NexParagraphEditorView on NexParagraphEditorState {
   double _fieldHeight(
     BuildContext context,
     BoxConstraints constraints,
@@ -57,21 +57,7 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     final maxLines = widget.maxLines;
     final textScaler = MediaQuery.textScalerOf(context);
     final locale = Localizations.maybeLocaleOf(context);
-    final cached = _heightCache;
-    if (cached != null &&
-        cached.matches(
-          text: _knownText,
-          maxWidth: constraints.maxWidth,
-          style: style,
-          textScaler: textScaler,
-          locale: locale,
-          fallback: _resolver.fallback,
-          minLines: minLines,
-          maxLines: maxLines,
-          maxHeightConstraint: constraints.maxHeight,
-        )) {
-      return cached.height;
-    }
+    final maxWidth = constraints.maxWidth;
     final painter = TextPainter(
       textDirection: _resolver.fallback,
       textScaler: textScaler,
@@ -91,29 +77,42 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
       var totalHeight = 0.0;
       for (final node in _document) {
         if (node is! TextNode) continue;
-        painter
-          ..text = TextSpan(text: node.text.toPlainText(), style: style)
-          ..textDirection = _resolver.directionOf(_document, node)
-          ..layout(maxWidth: constraints.maxWidth);
-        totalHeight += math.max(painter.height, preferredLineHeight);
+        final text = node.text.toPlainText();
+        final direction = _resolver.directionOf(_document, node);
+        final cached = _paragraphHeights[node.id];
+        double height;
+        if (cached != null &&
+            cached.matches(
+              text: text,
+              width: maxWidth,
+              style: style,
+              textScaler: textScaler,
+              locale: locale,
+              direction: direction,
+            )) {
+          height = cached.height;
+        } else {
+          painter
+            ..text = TextSpan(text: text, style: style)
+            ..textDirection = direction
+            ..layout(maxWidth: maxWidth);
+          height = math.max(painter.height, preferredLineHeight);
+          _paragraphHeights[node.id] = _MeasuredParagraph(
+            text: text,
+            width: maxWidth,
+            style: style,
+            textScaler: textScaler,
+            locale: locale,
+            direction: direction,
+            height: height,
+          );
+        }
+        totalHeight += height;
         if (totalHeight >= maxHeight) {
           break;
         }
       }
-      final measured = totalHeight.clamp(minHeight, maxHeight);
-      _heightCache = _FieldHeightCache(
-        text: _knownText,
-        maxWidth: constraints.maxWidth,
-        style: style,
-        textScaler: textScaler,
-        locale: locale,
-        fallback: _resolver.fallback,
-        minLines: minLines,
-        maxLines: maxLines,
-        maxHeightConstraint: constraints.maxHeight,
-        height: measured,
-      );
-      return measured;
+      return totalHeight.clamp(minHeight, maxHeight);
     } finally {
       painter.dispose();
     }
@@ -158,237 +157,6 @@ extension _NexParagraphEditorView on _NexParagraphEditorState {
     } finally {
       painter.dispose();
     }
-  }
-
-  void _submit(TextInputAction action) {
-    if (action != widget.textInputAction || action == TextInputAction.newline) {
-      return;
-    }
-    if (action == TextInputAction.done ||
-        action == TextInputAction.send ||
-        action == TextInputAction.go ||
-        action == TextInputAction.search) {
-      _focus.unfocus();
-    } else if (action == TextInputAction.next) {
-      _focus.nextFocus();
-    } else if (action == TextInputAction.previous) {
-      _focus.previousFocus();
-    }
-    widget.onSubmitted?.call(widget.controller.text);
-  }
-
-  static bool _isSubmitAction(TextInputAction action) => switch (action) {
-    TextInputAction.done ||
-    TextInputAction.send ||
-    TextInputAction.go ||
-    TextInputAction.search ||
-    TextInputAction.next ||
-    TextInputAction.previous => true,
-    _ => false,
-  };
-
-  ExecutionInstruction _handleEnter({
-    required SuperEditorContext editContext,
-    required KeyEvent keyEvent,
-  }) {
-    final key = keyEvent.logicalKey;
-    final keyboard = HardwareKeyboard.instance;
-    if (keyEvent is KeyDownEvent &&
-        (key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) &&
-        !keyboard.isShiftPressed &&
-        !keyboard.isControlPressed &&
-        !keyboard.isAltPressed &&
-        !keyboard.isMetaPressed &&
-        _isSubmitAction(widget.textInputAction)) {
-      _submit(widget.textInputAction);
-      return ExecutionInstruction.haltExecution;
-    }
-    return ExecutionInstruction.continueExecution;
-  }
-
-  ExecutionInstruction _handleFormatShortcut({
-    required SuperEditorContext editContext,
-    required KeyEvent keyEvent,
-  }) {
-    if (!widget.formatting || widget.readOnly || !widget.enabled) {
-      return ExecutionInstruction.continueExecution;
-    }
-    if (keyEvent is! KeyDownEvent) {
-      return ExecutionInstruction.continueExecution;
-    }
-    final keyboard = HardwareKeyboard.instance;
-    final modifier = keyboard.isControlPressed || keyboard.isMetaPressed;
-    if (!modifier || keyboard.isAltPressed || keyboard.isShiftPressed) {
-      return ExecutionInstruction.continueExecution;
-    }
-    final key = _shortcutKey(keyEvent);
-    if (key == LogicalKeyboardKey.keyB) {
-      unawaited(_format(NexFormatCommand.bold));
-      return ExecutionInstruction.haltExecution;
-    }
-    if (key == LogicalKeyboardKey.keyI) {
-      unawaited(_format(NexFormatCommand.italic));
-      return ExecutionInstruction.haltExecution;
-    }
-    return ExecutionInstruction.continueExecution;
-  }
-
-  ExecutionInstruction _handleClipboardShortcut({
-    required SuperEditorContext editContext,
-    required KeyEvent keyEvent,
-  }) {
-    final keyboard = HardwareKeyboard.instance;
-    if (keyEvent is! KeyDownEvent ||
-        !(keyboard.isControlPressed || keyboard.isMetaPressed) ||
-        keyboard.isShiftPressed ||
-        keyboard.isAltPressed) {
-      return ExecutionInstruction.continueExecution;
-    }
-    switch (_shortcutKey(keyEvent)) {
-      case LogicalKeyboardKey.keyX:
-        if (!widget.readOnly && widget.enabled) {
-          unawaited(_copySelection(cut: true));
-        }
-      case LogicalKeyboardKey.keyC:
-        unawaited(_copySelection(cut: false));
-      case LogicalKeyboardKey.keyV:
-        if (!widget.readOnly && widget.enabled) {
-          unawaited(_pasteClipboard());
-        }
-      default:
-        return ExecutionInstruction.continueExecution;
-    }
-    _hideToolbars();
-    return ExecutionInstruction.haltExecution;
-  }
-
-  static final _nonLatinLetter = RegExp(
-    r'^(?!\p{Script=Latin})\p{L}$',
-    unicode: true,
-  );
-
-  /// On layouts such as Persian the letter sent for a shortcut can be
-  /// non-Latin. Keep the logical key on Latin layouts, including Dvorak.
-  static LogicalKeyboardKey _shortcutKey(KeyEvent event) {
-    final key = event.logicalKey;
-    if (!_nonLatinLetter.hasMatch(key.keyLabel)) return key;
-    return switch (event.physicalKey) {
-      PhysicalKeyboardKey.keyB => LogicalKeyboardKey.keyB,
-      PhysicalKeyboardKey.keyI => LogicalKeyboardKey.keyI,
-      PhysicalKeyboardKey.keyX => LogicalKeyboardKey.keyX,
-      PhysicalKeyboardKey.keyC => LogicalKeyboardKey.keyC,
-      PhysicalKeyboardKey.keyV => LogicalKeyboardKey.keyV,
-      _ => key,
-    };
-  }
-
-  ExecutionInstruction _handleHorizontalArrow({
-    required SuperEditorContext editContext,
-    required KeyEvent keyEvent,
-  }) {
-    const pass = ExecutionInstruction.continueExecution;
-    final key = keyEvent.logicalKey;
-    final keyboard = HardwareKeyboard.instance;
-    if ((keyEvent is! KeyDownEvent && keyEvent is! KeyRepeatEvent) ||
-        (key != LogicalKeyboardKey.arrowLeft &&
-            key != LogicalKeyboardKey.arrowRight) ||
-        keyboard.isControlPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isMetaPressed) {
-      return pass;
-    }
-    final selection = _composer.selection;
-    if (selection == null || _composer.composingRegion.value != null) {
-      return pass;
-    }
-    final extent = selection.extent;
-    final position = extent.nodePosition;
-    final component = editContext.documentLayout.getComponentByNodeId(
-      extent.nodeId,
-    );
-    final node = _document.getNodeById(extent.nodeId);
-    if (position is! TextNodePosition || component == null || node == null) {
-      return pass;
-    }
-
-    Rect rectForCaret(TextPosition caret) =>
-        component.getRectForPosition(TextNodePosition.fromTextPosition(caret));
-
-    final forward = key == LogicalKeyboardKey.arrowRight;
-    final expand = keyboard.isShiftPressed;
-
-    // Use the first selected paragraph's reading order for both drag directions.
-    if (!expand &&
-        !selection.isCollapsed &&
-        selection.base.nodeId != extent.nodeId) {
-      final normalized = selection.normalize(_document);
-      final first = _document.getNodeById(normalized.start.nodeId) ?? node;
-      final downstream =
-          forward ==
-          (_resolver.directionOf(_document, first) == TextDirection.ltr);
-      final targetPos = downstream ? normalized.end : normalized.start;
-      _editor.execute([
-        ChangeSelectionRequest(
-          DocumentSelection.collapsed(position: targetPos),
-          SelectionChangeType.collapseSelection,
-          SelectionReason.userInteraction,
-        ),
-        const ClearComposingRegionRequest(),
-      ]);
-      return ExecutionInstruction.haltExecution;
-    }
-
-    TextPosition? target;
-    if (selection.isCollapsed || expand) {
-      target = nexVisualCaretInLayout(
-        position,
-        forward: forward,
-        rectForCaret: rectForCaret,
-        positionAt: (offset) {
-          final hit = component.getPositionAtOffset(offset);
-          return hit is TextNodePosition ? hit : null;
-        },
-      );
-    } else if (selection.base.nodeId == extent.nodeId &&
-        selection.base.nodePosition is TextNodePosition) {
-      final base = selection.base.nodePosition as TextNodePosition;
-      target = nexVisualSelectionInLayout(
-        TextSelection(baseOffset: base.offset, extentOffset: position.offset),
-        forward: forward,
-        rectForCaret: rectForCaret,
-      );
-    }
-
-    if (target == null) {
-      // At a line edge, continue in reading order. Consume the arrow even
-      // at a document boundary, where the stock handler can reverse an RTL move.
-      final downstream =
-          forward ==
-          (_resolver.directionOf(_document, node) == TextDirection.ltr);
-      if (downstream) {
-        editContext.commonOps.moveCaretDownstream(expand: expand);
-      } else {
-        editContext.commonOps.moveCaretUpstream(expand: expand);
-      }
-      return ExecutionInstruction.haltExecution;
-    }
-
-    final destination = DocumentPosition(
-      nodeId: extent.nodeId,
-      nodePosition: TextNodePosition.fromTextPosition(target),
-    );
-    _editor.execute([
-      ChangeSelectionRequest(
-        expand
-            ? selection.expandTo(destination)
-            : DocumentSelection.collapsed(position: destination),
-        expand ? SelectionChangeType.pushExtent : SelectionChangeType.pushCaret,
-        SelectionReason.userInteraction,
-      ),
-      const ClearComposingRegionRequest(),
-    ]);
-    return ExecutionInstruction.haltExecution;
   }
 
   /// Minimal single-rule stylesheet for plain-text paragraphs.

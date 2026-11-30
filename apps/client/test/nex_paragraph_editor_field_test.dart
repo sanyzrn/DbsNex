@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
 import 'package:super_editor/super_editor.dart';
+import 'package:super_editor/src/test/ime.dart';
 
 import 'support/text_input.dart';
+
+Widget _tallHost(Widget child, {double width = 360}) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(
+    body: Center(
+      child: SizedBox(
+        width: width,
+        height: 700,
+        child: Align(alignment: Alignment.topLeft, child: child),
+      ),
+    ),
+  ),
+);
 
 Widget _host(Widget child) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -94,6 +110,84 @@ void main() {
     await tester.pump();
     final unbounded = tester.getSize(find.byType(NexParagraphEditor)).height;
     expect(unbounded, greaterThan(capped));
+  });
+
+  testWidgets('the measured height follows each paragraph through the cache', (
+    tester,
+  ) async {
+    // Ten wrapped lines in a field with no line cap. Every height below
+    // comes from the per-paragraph cache after the first measure; a stale
+    // answer would show here as a box that stops matching its text.
+    final controller = TextEditingController(
+      text: List.filled(10, 'خط فارسی شماره یک با چند واژه').join('\n'),
+    );
+    controller.selection = TextSelection.collapsed(
+      offset: controller.text.length,
+    );
+    await tester.pumpWidget(
+      _tallHost(
+        NexParagraphEditor(
+          controller: controller,
+          minLines: 2,
+          autofocus: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    double height() => tester.getSize(find.byType(NexParagraphEditor)).height;
+    final ten = height();
+
+    // A character in the first paragraph that does not wrap it further.
+    final client = imeClientGetter();
+    var imeText = tester.testTextInput.editingState!['text']! as String;
+    void insert(String text) {
+      final at = imeText.length;
+      client.updateEditingValueWithDeltas([
+        TextEditingDeltaInsertion(
+          oldText: imeText,
+          textInserted: text,
+          insertionOffset: at,
+          selection: TextSelection.collapsed(offset: at + text.length),
+          composing: TextRange.empty,
+        ),
+      ]);
+      imeText += text;
+    }
+
+    insert('x');
+    await tester.pumpAndSettle();
+    expect(controller.text, endsWith('واژهx'));
+    expect(height(), ten);
+
+    // A new paragraph adds exactly one line of height, and removing the
+    // paragraph again gives it back.
+    insert('\n');
+    await tester.pumpAndSettle();
+    expect(controller.text, endsWith('واژهx\n'));
+    final eleven = height();
+    expect(eleven, greaterThan(ten));
+
+    controller.value = TextEditingValue(
+      text: controller.text.substring(0, controller.text.length - 1),
+      selection: TextSelection.collapsed(offset: controller.text.length - 1),
+    );
+    await tester.pumpAndSettle();
+    expect(height(), ten);
+
+    // A wider field wraps less; the cache is keyed on width, so the
+    // answer changes with it.
+    await tester.pumpWidget(
+      _tallHost(
+        NexParagraphEditor(
+          controller: controller,
+          minLines: 2,
+          autofocus: true,
+        ),
+        width: 700,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(height(), lessThan(ten));
   });
 
   testWidgets('a Persian word opens one toolbar and bold writes markdown', (

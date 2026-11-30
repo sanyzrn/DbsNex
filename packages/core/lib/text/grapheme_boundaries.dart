@@ -74,3 +74,20 @@ bool nexIsGraphemeBoundary(String text, int offset) =>
     offset < 0 ||
     offset >= text.length ||
     CharacterRange.at(text, offset, offset).isEmpty;
+
+/// Every character sequence this app's text treats as one paragraph break.
+///
+/// The editor's one contract is plain text with paragraphs joined by `\n`,
+/// so a break that arrives as anything else must become `\n` before the
+/// paragraph nodes are built, or it sits inside a node as an invisible
+/// character that no surface can display and no offset round-trips past.
+///
+/// The set is the one Unicode gives for a mandatory line break (UAX #14):
+/// CRLF as one sequence, then CR, LF, vertical tabulation (VT), form feed
+/// (FF), next line (NEL, U+0085), line separator (LS, U+2028) and paragraph
+/// separator (PS, U+2029). A Windows clipboard sends CRLF and CR; the other
+/// five arrive from web clipboards and JavaScript string literals (LS and
+/// NEL are legal line terminators there), from RTF and from files read as
+/// plain text. Characters that merely *look* like a break stay what they
+/// are: ZWSP (U+200B) is not matched, and neither are the bidi marks.
+final RegExp nexLineBreaks = RegExp(r'\r\n?|[\n\x0B\x0C\x85\u2028\u2029]');
