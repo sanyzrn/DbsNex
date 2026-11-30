@@ -28,7 +28,7 @@ dependencies:
   nex_core:
     path: ../core
   path: ^1.9.1
-  sqlite3: ^3.8.0
+  sqlite3: ^3.9.2
 
 dev_dependencies:
   lints: ^6.1.0

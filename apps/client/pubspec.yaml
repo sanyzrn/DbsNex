@@ -123,9 +123,9 @@ dependencies:
   # anyone with ADB or filesystem access to the device can read.
   flutter_secure_storage: ^11.2.0
   # Direct on purpose: this app owns the sqlite3 native build-hook settings.
-  sqlite3: ^3.8.0
+  sqlite3: ^3.9.2
   uuid: ^4.5.1
-  flutter_local_notifications: ^23.0.1
+  flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
   # Answers what `tz.local` should be. Without it the timezone database is
   # loaded and never pointed at a zone, so `tz.local` stays UTC — which makes
