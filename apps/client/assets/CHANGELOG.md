@@ -12,6 +12,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Compact formatting menu.** The menu fits its labels and scrolls above the keyboard.
 
+- **Keep the caret in view.** Long text fields scroll just enough to show the caret when you open a draft, type, paste, or move with the arrow keys.
+
 ## v2.9.8
 
 - **Prompt Studio templates.** Add optional fields, numbers and choices with the visual editor. Reuse saved values and share filled prompts.

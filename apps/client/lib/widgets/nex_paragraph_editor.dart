@@ -151,7 +151,14 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
   bool get _isField =>
       widget.asField || widget.minLines != null || widget.maxLines != null;
 
-  final _scroll = ScrollController();
+  late final _scroll = _NexCaretScrollController(
+    deferAutoScroll: () =>
+        _caretRevealQueued &&
+        WidgetsBinding.instance.schedulerPhase ==
+            SchedulerPhase.postFrameCallbacks,
+  );
+  bool _caretRevealPending = false;
+  bool _caretRevealQueued = false;
 
   /// Why a selection changed when the caller set it rather than a finger.
   ///
@@ -234,11 +241,16 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     if (_focus.hasFocus) {
       _androidControls.blinkCaret();
       _askClipboard();
+      _queueCaretReveal();
       return;
     }
+    _cancelCaretReveal();
     _androidControls.doNotBlinkCaret();
     _hideControls();
   }
+
+  @override
+  void didChangeMetrics() => _queueCaretReveal();
 
   @override
   void didChangeDependencies() {
@@ -275,6 +287,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     super.didUpdateWidget(oldWidget);
     if ((widget.readOnly && !oldWidget.readOnly) ||
         (!widget.enabled && oldWidget.enabled)) {
+      _cancelCaretReveal();
       if (!widget.enabled && _focus.hasFocus) {
         _focus.unfocus();
       }
@@ -289,6 +302,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       _heightCache = null;
       _tearDown(replacing: true);
       _build(widget.controller.text, widget.controller.selection);
+      _queueCaretReveal();
     }
   }
 
@@ -298,6 +312,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     _contextMenuController.remove();
     _watchedFocus?.removeListener(_onFocusChanged);
     widget.controller.removeListener(_onControllerChanged);
+    _cancelCaretReveal();
     _scroll.dispose();
     if (_controlsColor != null) {
       _androidControls.dispose();
@@ -494,7 +509,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       // rebuilding, which would drop the composition and the scroll position.
       final selection = widget.controller.selection;
       if (selection.isValid) {
+        final before = _composer.selection;
         _applySelection(selection);
+        if (_composer.selection != before) _queueCaretReveal();
       }
       return;
     }
@@ -503,6 +520,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       _tearDown(replacing: true);
       _build(text, widget.controller.selection);
     });
+    _queueCaretReveal();
   }
 
   void _onControllerChanged() {
@@ -526,6 +544,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       );
     }
     _writeController(text);
+    _queueCaretReveal();
     widget.onChanged?.call(text);
     if (_isField) setState(() {});
   }

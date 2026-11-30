@@ -71,6 +71,52 @@ Hello world
     (or an on-screen one if it is still up). Nothing may change the note while
     the spinner is showing.
 
+## Caret scrolling in bounded fields
+
+Use Prompt Studio's body field (or any multiline module field) and a note of 40+
+mixed Persian and English lines. Gboard on Android; a hardware keyboard where
+the step says so.
+
+1. **Gboard: opening a long draft.** Paste the long note into the field, put the
+   caret at its end, close the keyboard and tap the field again. The caret must
+   be on screen as soon as the keyboard appears — the last line visible, not
+   below the field.
+2. **Gboard: typing.** Keep typing new Persian lines until the field starts to
+   scroll. Every line being written must stay visible; the field moves just
+   enough and does not jump to the top.
+3. **Gboard: pasting.** Copy a mixed passage, put the caret in the middle of a
+   long field and paste. The caret must stay visible at the end of the pasted
+   text.
+4. **Gboard: keyboard resize.** With the keyboard open, rotate the phone and
+   open/close the keyboard again. The caret must remain inside the field after
+   each height change.
+5. **Arrows.** On a tablet or with a hardware keyboard, hold Up and Down through
+   several lines. The view must step one line at a time when the caret reaches
+   an edge, never jump to the end or the top of the note, and must not move
+   while the caret is already on screen. Check it in a Persian-only note and in
+   a mixed one.
+6. **Manual gestures.** Drag a selection handle to the top and bottom edge of
+   the field. It still auto-scrolls smoothly, must not fight the drag, and must
+   not snap back when the finger stops.
+
+## NoteEditorSheet and TalkBack
+
+The note sheet exposes paragraph labels. Verify on an Android device how
+TalkBack announces those labels and reaches the editing controls:
+
+1. With TalkBack on, open a note from the timeline and choose Edit. TalkBack
+   must announce the note text and the sheet's buttons, and the software
+   keyboard must reach the note.
+2. Move the TalkBack cursor over the text and read it in order, including
+   Persian and English paragraphs. Moving by word and by character must not
+   crash or lose the caret.
+3. Formatting, undo, expand, the AI tray and Save must all be reachable and
+   announce their labels; the sheet must remain scrollable with TalkBack on.
+
+For editable TalkBack semantics, verify text replacement, selection, and
+word/character traversal in Persian and English on an Android device. Repeat
+steps 1–3 with the software keyboard open.
+
 ## Windows
 
 1. Open the same note. Check 2–3 above (layout and caret walking).
