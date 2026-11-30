@@ -121,39 +121,42 @@ class _NexFormattingButtonState extends State<_NexFormattingButton>
               ),
             ),
             clipBehavior: Clip.antiAlias,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final command in NexFormatCommand.values)
-                    InkWell(
-                      canRequestFocus: false,
-                      onTap: () {
-                        _portal.hide();
-                        widget.onSelected(command);
-                      },
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: NexSpacing.md,
-                            vertical: NexSpacing.xs,
-                          ),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: NexMenuEntryContent(
-                              icon: nexFormatCommandIcon(command),
-                              label: nexFormatCommandLabel(
-                                widget.l10n,
-                                command,
+            child: IntrinsicWidth(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final command in NexFormatCommand.values)
+                      InkWell(
+                        canRequestFocus: false,
+                        onTap: () {
+                          _portal.hide();
+                          widget.onSelected(command);
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: NexSpacing.md,
+                              vertical: NexSpacing.xs,
+                            ),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: NexMenuEntryContent(
+                                icon: nexFormatCommandIcon(command),
+                                label: nexFormatCommandLabel(
+                                  widget.l10n,
+                                  command,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

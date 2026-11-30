@@ -10,6 +10,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Safer multi-paragraph editing.** Formatting a selection across paragraphs preserves the selected text and any text around it.
 
+- **Compact formatting menu.** The menu fits its labels and scrolls above the keyboard.
+
 ## v2.9.8
 
 - **Prompt Studio templates.** Add optional fields, numbers and choices with the visual editor. Reuse saved values and share filled prompts.
