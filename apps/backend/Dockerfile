@@ -7,7 +7,7 @@ FROM node:26-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --engine-strict
 
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src

@@ -8,6 +8,9 @@ The current toolchain is pinned in `.fvmrc`: Flutter 3.47.9 / Dart 3.13.7.
 Core/data CI uses the matching standalone Dart SDK. See
 [the dependency migration](development/2.6.6-dependency-refresh.md) for native
 SQLite packaging and TypeScript compiler/linter compatibility.
+The sync backend uses Node.js 26 LTS (26.13.0 or later within major 26),
+with matching Node types, Docker and CI. The independent feedback worker
+retains its Node 22 tooling.
 
 ---
 
