@@ -10,9 +10,13 @@ pairing flow in the app yet**; that is release 2.0's work (Phase 2,
 
 ## Run locally
 
+Use Node.js 26 LTS (26.13 or newer within major 26) with npm. The backend CI,
+Docker build/runtime and Node type definitions use the same major. The
+standalone feedback worker retains its own Node 22 tooling.
+
 ```bash
 cp .env.example .env
-npm install
+npm ci
 npm run dev        # http://localhost:4000/health
 ```
 
@@ -34,4 +38,6 @@ TypeScript parser uses this JavaScript compiler. `@typescript/native` is aliased
 to `typescript` 7 and supplies the `tsc` executable used by build/typecheck.
 Keep the aliases distinct when updating dependencies; changing either may change
 the emitted server build. CI checks both compilers with `typecheck` and
-`typecheck:eslint-ts`. Node types follow the Node 22 runtime in the Dockerfile.
+`typecheck:eslint-ts`. Node types follow the Node 26 runtime in the Dockerfile. Upgrade the runtime,
+CI, engine range and type definitions together; do not merge standalone major
+updates to `@types/node`.

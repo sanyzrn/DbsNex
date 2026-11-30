@@ -32,6 +32,11 @@ updates:
     # lands the day before the run from being the first thing anyone tries.
     cooldown:
       default-days: 7
+    # Node's type definitions must match the runtime major. Upgrade both in
+    # one reviewed migration; continue receiving minor/patch type updates.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       backend-minor-patch:
         patterns: ["*"]
