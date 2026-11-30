@@ -474,9 +474,13 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       SchedulerPhase.persistentCallbacks;
 
   void _syncSelectionToController() {
+    final current = widget.controller.value;
+    // The document's fallback caret is internal until the controller has a
+    // selection. Publishing it on mount can mark an untouched form as edited.
+    if (!current.selection.isValid) return;
     final mapped = _absoluteSelection();
-    if (mapped != null && mapped != widget.controller.selection) {
-      _syncController(widget.controller.value.copyWith(selection: mapped));
+    if (mapped != null && mapped != current.selection) {
+      _syncController(current.copyWith(selection: mapped));
     }
   }
 

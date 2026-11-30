@@ -21,6 +21,7 @@ void main() {
     WidgetTester tester, {
     required String text,
     TextSelection? selection,
+    bool autofocus = true,
   }) async {
     final controller = TextEditingController(text: text);
     if (selection != null) controller.selection = selection;
@@ -30,7 +31,10 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             height: 400,
-            child: NexParagraphEditor(controller: controller, autofocus: true),
+            child: NexParagraphEditor(
+              controller: controller,
+              autofocus: autofocus,
+            ),
           ),
         ),
       ),
@@ -112,6 +116,17 @@ void main() {
     }
     return false;
   }
+
+  testWidgets('mounting an unfocused editor keeps an unset controller caret', (
+    tester,
+  ) async {
+    const text = 'كِتاب';
+    final controller = await pump(tester, text: text, autofocus: false);
+
+    expect(controller.value, const TextEditingValue(text: text));
+    final caret = engine(tester).context.composer.selection!.extent;
+    expect((caret.nodePosition as TextNodePosition).offset, text.length);
+  });
 
   testWidgets('a controller offset inside a Persian cluster snaps to its end', (
     tester,
