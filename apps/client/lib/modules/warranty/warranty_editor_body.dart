@@ -194,11 +194,15 @@ extension _WarrantyEditorBody on _WarrantyEditorSheetState {
                         ),
                       ),
                       const SizedBox(height: NexSpacing.sm),
-                      WarrantyTextField(
+                      NexTextField(
                         key: const ValueKey('warranty-note'),
                         controller: _note,
-                        label: strings(context, 'note'),
-                        hint: strings(context, 'noteHint'),
+                        minLines: 2,
+                        maxLines: 5,
+                        decoration: InputDecoration(
+                          labelText: strings(context, 'note'),
+                          hintText: strings(context, 'noteHint'),
+                        ),
                       ),
                     ],
                   ),

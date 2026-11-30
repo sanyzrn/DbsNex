@@ -100,6 +100,10 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
   @override
   void dispose() {
     _text.removeListener(_onChanged);
+    // A note can be closed before the 300 ms debounce. Persist the last
+    // pending draft and cancel its timer, the same as the note and snippet
+    // editors, so recovery survives closing the sheet entirely.
+    widget.preferences.editorDrafts?.flushPending();
     _text.dispose();
     super.dispose();
   }

@@ -114,10 +114,16 @@ class _GoldSaveSheetState extends State<_GoldSaveSheet> {
               ),
             ),
             const SizedBox(height: NexSpacing.sm),
-            GoldNoteField(
-              fieldKey: const ValueKey('gold-save-notes'),
+            NexTextField(
+              key: const ValueKey('gold-save-notes'),
               controller: widget.notes,
-              label: strings(context, 'notes'),
+              minLines: 2,
+              maxLines: null,
+              decoration: InputDecoration(
+                labelText: strings(context, 'notes'),
+                alignLabelWithHint: true,
+                counterText: '',
+              ),
             ),
             const SizedBox(height: NexSpacing.md),
             FilledButton(

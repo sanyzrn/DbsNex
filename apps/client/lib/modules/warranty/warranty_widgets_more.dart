@@ -81,11 +81,17 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: NexSpacing.md),
-              WarrantyTextField(
+              NexTextField(
                 key: const ValueKey('warranty-claim-field'),
                 controller: _note,
-                hint: strings(context, 'claimPlaceholder'),
-                helper: _showError ? strings(context, 'claimRequired') : null,
+                minLines: 2,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  hintText: strings(context, 'claimPlaceholder'),
+                  helperText: _showError
+                      ? strings(context, 'claimRequired')
+                      : null,
+                ),
               ),
               const SizedBox(height: NexSpacing.md),
               SizedBox(

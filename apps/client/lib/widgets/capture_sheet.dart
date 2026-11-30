@@ -288,15 +288,17 @@ class _CaptureSheetState extends State<CaptureSheet>
   }
 
   void changed(String value) {
-    // The sheet's build reads the typed text only through its emptiness —
-    // the schedule hint, the send affordance, the paste/clear side action —
-    // so the only rebuilds worth scheduling are the flips between empty and
-    // typed. A rebuild per keystroke re-ran the whole sheet — the kind bar,
-    // the composer box's AnimatedContainer → AnimatedSize →
-    // AnimatedSwitcher chain, the tools wrap — once per character typed,
-    // for nothing that changed.
+    // The sheet's build reads the typed text only through what can change a
+    // widget: its emptiness — the schedule hint, the send affordance, the
+    // paste/clear side action — and, in a link box, whether the words will
+    // not be an address, which is the send button's label. Only the flips of
+    // those are worth a rebuild. A rebuild per keystroke re-ran the whole
+    // sheet — the kind bar, the composer box's AnimatedContainer →
+    // AnimatedSize → AnimatedSwitcher chain, the tools wrap — once per
+    // character typed, for nothing that changed.
     final beforeTyped = _latestText.trim().isNotEmpty;
     final beforeAny = _latestText.isNotEmpty;
+    final beforeKeeping = _keepsAsNote(_latestText);
     _latestText = value;
     try {
       widget.services.captureJournal.writeSoon(_draftId, _wireContent(value));
@@ -309,7 +311,8 @@ class _CaptureSheetState extends State<CaptureSheet>
       }
     }
     if (beforeTyped != value.trim().isNotEmpty ||
-        beforeAny != value.isNotEmpty) {
+        beforeAny != value.isNotEmpty ||
+        beforeKeeping != _keepsAsNote(value)) {
       setState(() {});
     }
     // The box emptied: Paste is on the table again, if the clipboard still
@@ -512,10 +515,14 @@ class _CaptureSheetState extends State<CaptureSheet>
   /// keep them as the note they already are — the `_settleOnce` path. Send
   /// always goes and its glyph says where the words are going; see
   /// [_pasteSlot] for the rest of the way out of the old dead-end.
-  bool get _keepingAsNote {
+  bool get _keepingAsNote => _keepsAsNote(controller.text);
+
+  /// [_keepingAsNote] for a given text, so a change can be compared against
+  /// what the words were before it.
+  bool _keepsAsNote(String text) {
     if (_shown != CaptureKind.link) return false;
-    final text = controller.text.trim();
-    return text.isNotEmpty && writtenLink(text) == null;
+    final trimmed = text.trim();
+    return trimmed.isNotEmpty && writtenLink(trimmed) == null;
   }
 
   void _submit() {
@@ -633,7 +640,7 @@ class _CaptureSheetState extends State<CaptureSheet>
             ),
             _ComposerFootnote(
               kind: shown,
-              text: controller.text,
+              controller: controller,
               scheduleHint: showScheduleHint,
             ),
             const SizedBox(height: NexSpacing.xs),

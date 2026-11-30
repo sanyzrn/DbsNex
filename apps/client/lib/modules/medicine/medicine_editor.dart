@@ -14,7 +14,6 @@ import 'medicine_parse.dart';
 import 'medicine_sections.dart';
 import 'medicine_strings.dart';
 import 'medicine_widgets.dart';
-import 'nex_text_field.dart';
 
 part 'medicine_editor_body.dart';
 part 'medicine_editor_details.dart';

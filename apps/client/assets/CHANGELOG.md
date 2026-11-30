@@ -14,6 +14,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Keep the caret in view.** Long text fields scroll just enough to show the caret when you open a draft, type, paste, or move with the arrow keys.
 
+- **Live capture feedback.** The checklist count and link preview update as you type, and Send indicates how your text will be saved.
+
+- **Reliable scheduled capture.** The capture sheet locks while scheduling and closes once the note is scheduled, preventing duplicate entries.
+
+- **Checklist draft recovery.** Recent checklist edits are saved even if the editor closes immediately.
+
 ## v2.9.8
 
 - **Prompt Studio templates.** Add optional fields, numbers and choices with the visual editor. Reuse saved values and share filled prompts.
