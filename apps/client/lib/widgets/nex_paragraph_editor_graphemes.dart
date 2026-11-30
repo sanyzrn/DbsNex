@@ -1,0 +1,437 @@
+part of 'nex_paragraph_editor.dart';
+
+/// Keeps every document position on a grapheme-cluster boundary.
+///
+/// The editor's own contract is UTF-16 offsets, and Super Editor's default
+/// commands trust the composer's selection to be a place where a caret can
+/// sit. That trust is wrong for a controller offset that came from a saved
+/// draft, a search hit, a deep link or a platform IME that counts code units:
+/// in «كِتاب» offset 1 is between a letter and its harakah, and in a family
+/// emoji it is inside a ZWJ sequence. Deleting there used to cut the cluster
+/// and leave a lone combining mark or a lone surrogate — the unreadable
+/// character this file exists to remove.
+///
+/// Two layers defend the boundary:
+///
+/// 1. `_positionAt` and `_offsetsOf` snap controller ↔ document mapping, so a
+///    selection that arrives from app code cannot start inside a cluster.
+/// 2. The request handlers below snap every selection, range and insertion
+///    position again at the point a command is chosen. That covers the paths
+///    that never pass through `_positionAt`: `DocumentImeSerializer` mapping
+///    an Android delta, a drag handle, and a direct `composer` selection.
+///
+/// The delete-character commands are replaced rather than wrapped because
+/// their default implementation asks `getCharacterStartBounds` for the
+/// cluster *before* the caret. When the caret is inside a cluster that answer
+/// is the cluster's start, and the command deletes start..caret — exactly the
+/// cut this file prevents. The replacement deletes the whole cluster instead.
+extension _NexParagraphGraphemes on _NexParagraphEditorState {
+  void _installGraphemeSafety() {
+    // The first handler that answers a request wins, so these go in front of
+    // Super Editor's defaults. Each one returns null for every other request.
+    _editor.requestHandlers.insertAll(0, [
+      (editor, request) => request is ChangeSelectionRequest
+          ? _snapChangeSelection(editor, request)
+          : null,
+      (editor, request) => request is DeleteContentRequest
+          ? _snapDeleteContent(editor, request)
+          : null,
+      (editor, request) => request is DeleteSelectionRequest
+          ? _NexDeleteSelectionCommand(request.affinity)
+          : null,
+      (editor, request) => request is DeleteUpstreamCharacterRequest
+          ? const _NexDeleteUpstreamCharacterCommand()
+          : null,
+      (editor, request) => request is DeleteDownstreamCharacterRequest
+          ? const _NexDeleteDownstreamCharacterCommand()
+          : null,
+      (editor, request) => request is InsertTextRequest
+          ? _snapInsertText(editor, request)
+          : null,
+      (editor, request) => request is _NexReplaceSelectionRequest
+          ? _NexReplaceSelectionCommand(request.replacement)
+          : null,
+      (editor, request) => request is InsertAttributedTextRequest
+          ? _snapInsertAttributedText(editor, request)
+          : null,
+      (editor, request) => request is ChangeComposingRegionRequest
+          ? _snapComposingRegion(editor, request)
+          : null,
+    ]);
+  }
+
+  EditCommand? _snapChangeSelection(
+    Editor editor,
+    ChangeSelectionRequest request,
+  ) {
+    final selection = request.newSelection;
+    if (selection == null) return null;
+    final snapped = _snapDocumentSelection(editor.context.document, selection);
+    if (snapped == selection) return null;
+    return ChangeSelectionCommand(
+      snapped,
+      request.changeType,
+      request.reason,
+      notifyListeners: request.notifyListeners,
+    );
+  }
+
+  EditCommand? _snapDeleteContent(Editor editor, DeleteContentRequest request) {
+    final snapped = _snapDocumentRange(
+      editor.context.document,
+      request.documentRange,
+    );
+    if (snapped == request.documentRange) return null;
+    return DeleteContentCommand(documentRange: snapped);
+  }
+
+  EditCommand? _snapInsertText(Editor editor, InsertTextRequest request) {
+    final position = request.documentPosition.nodePosition;
+    final upstream =
+        position is TextNodePosition &&
+        position.affinity == TextAffinity.upstream;
+    final snapped = _snapDocumentPosition(
+      editor.context.document,
+      request.documentPosition,
+      upstream: upstream,
+    );
+    if (snapped == request.documentPosition) return null;
+    return InsertTextCommand(
+      documentPosition: snapped,
+      textToInsert: request.textToInsert,
+      attributions: request.attributions,
+      createdAt: request.createdAt,
+    );
+  }
+
+  EditCommand? _snapInsertAttributedText(
+    Editor editor,
+    InsertAttributedTextRequest request,
+  ) {
+    final position = request.documentPosition.nodePosition;
+    final upstream =
+        position is TextNodePosition &&
+        position.affinity == TextAffinity.upstream;
+    final snapped = _snapDocumentPosition(
+      editor.context.document,
+      request.documentPosition,
+      upstream: upstream,
+    );
+    if (snapped == request.documentPosition) return null;
+    return InsertAttributedTextCommand(
+      documentPosition: snapped,
+      textToInsert: request.textToInsert,
+      createdAt: request.createdAt,
+    );
+  }
+
+  EditCommand? _snapComposingRegion(
+    Editor editor,
+    ChangeComposingRegionRequest request,
+  ) {
+    final region = request.composingRegion;
+    if (region == null) return null;
+    final snapped = _snapDocumentRange(editor.context.document, region);
+    if (snapped == region) return null;
+    return ChangeComposingRegionCommand(snapped);
+  }
+
+  /// Moves the composer's own selection onto a boundary.
+  ///
+  /// `ChangeSelectionRequest` is handled above, but a drag, a tap or a test can
+  /// call `composer.setSelectionWithReason` directly. This listener runs before
+  /// the editor's own controller sync, so the controller never sees the
+  /// intermediate, invalid selection.
+  void _snapComposerSelection() {
+    if (_snappingSelection) return;
+    final selection = _composer.selection;
+    if (selection == null) return;
+    final snapped = _snapDocumentSelection(_document, selection);
+    if (snapped == selection) return;
+    _snappingSelection = true;
+    try {
+      _composer.setSelectionWithReason(
+        snapped,
+        _composer.latestSelectionChangeReason ??
+            SelectionReason.userInteraction,
+      );
+    } finally {
+      _snappingSelection = false;
+    }
+  }
+
+  /// Normalizes CRLF and CR to LF, mapping a selection through the change.
+  ///
+  /// A note can arrive from a Windows clipboard, a `.docx` reader or an old
+  /// draft with `\r\n`. The document model has one paragraph per line and
+  /// joins them with `\n`; leaving a `\r` inside a node makes the node text
+  /// differ from the controller string and makes every offset after it wrong
+  /// by one. Normalizing here keeps the editor's one contract — plain text,
+  /// `\n`-separated — true from the first frame.
+  (String, TextSelection?) _normalizeLineEndings(
+    String text,
+    TextSelection? selection,
+  ) {
+    if (!text.contains('\r')) return (text, selection);
+
+    final buffer = StringBuffer();
+    // One entry per old code unit, plus one for the end. CRLF maps both of
+    // its code units to the same new line break, at the positions a caret can
+    // occupy on either side of it.
+    final oldToNew = <int>[];
+    var i = 0;
+    while (i < text.length) {
+      oldToNew.add(buffer.length);
+      if (text.codeUnitAt(i) == 0x0D) {
+        if (i + 1 < text.length && text.codeUnitAt(i + 1) == 0x0A) {
+          buffer.write('\n');
+          i += 2;
+          oldToNew.add(buffer.length);
+        } else {
+          buffer.write('\n');
+          i += 1;
+        }
+      } else {
+        buffer.writeCharCode(text.codeUnitAt(i));
+        i += 1;
+      }
+    }
+    oldToNew.add(buffer.length);
+
+    int map(int offset) => oldToNew[offset.clamp(0, oldToNew.length - 1)];
+    final normalizedSelection = selection == null || !selection.isValid
+        ? selection
+        : TextSelection(
+            baseOffset: map(selection.baseOffset),
+            extentOffset: map(selection.extentOffset),
+            affinity: selection.affinity,
+          );
+    return (buffer.toString(), normalizedSelection);
+  }
+}
+
+/// `DeleteSelectionCommand` with the selection snapped first.
+///
+/// The default command deletes whatever range the composer holds. An expanded
+/// range that starts or ends inside a grapheme cluster would cut it, so this
+/// command moves both ends out to the cluster boundary and then runs the
+/// default deletion.
+class _NexDeleteSelectionCommand extends EditCommand {
+  const _NexDeleteSelectionCommand(this.affinity);
+
+  final TextAffinity affinity;
+
+  @override
+  HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
+
+  @override
+  String describe() => 'Delete selection (grapheme-safe)';
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    final composer = context.composer;
+    final selection = composer.selection;
+    if (selection == null) return;
+    final snapped = _snapDocumentSelection(context.document, selection);
+    if (snapped != selection) {
+      executor.executeCommand(
+        ChangeSelectionCommand(
+          snapped,
+          SelectionChangeType.expandSelection,
+          SelectionReason.contentChange,
+        ),
+      );
+    }
+    DeleteSelectionCommand(affinity: affinity).execute(context, executor);
+  }
+}
+
+/// Ask the editor to replace the current selection with [replacement].
+class _NexReplaceSelectionRequest implements EditRequest {
+  const _NexReplaceSelectionRequest(this.replacement);
+
+  final String replacement;
+}
+
+/// Deletes the current selection and inserts [replacement] at the caret.
+///
+/// One command, so a replacement that crosses a paragraph boundary is a single
+/// transaction: the controller and the app's `onChanged` see the final text,
+/// not the text with the old span removed and the new one not yet inserted.
+class _NexReplaceSelectionCommand extends EditCommand {
+  const _NexReplaceSelectionCommand(this.replacement);
+
+  final String replacement;
+
+  @override
+  HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
+
+  @override
+  String describe() => 'Replace selection (grapheme-safe)';
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    final composer = context.composer;
+    final selection = composer.selection;
+    if (selection == null) return;
+    if (!selection.isCollapsed) {
+      DeleteSelectionCommand(affinity: TextAffinity.upstream)
+          .execute(context, executor);
+    }
+    if (replacement.isEmpty) return;
+    final caret = composer.selection?.extent;
+    if (caret == null || caret.nodePosition is! TextNodePosition) return;
+    executor.executeCommand(
+      InsertTextCommand(
+        documentPosition: caret,
+        textToInsert: replacement,
+        attributions: const {},
+      ),
+    );
+  }
+}
+
+/// Backspace that removes the whole grapheme cluster at the caret.
+class _NexDeleteUpstreamCharacterCommand extends EditCommand {
+  const _NexDeleteUpstreamCharacterCommand();
+
+  @override
+  HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
+
+  @override
+  String describe() => 'Delete upstream grapheme cluster';
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    final composer = context.composer;
+    final selection = composer.selection;
+    if (selection == null || !selection.isCollapsed) return;
+    final node = context.document.getNodeById(selection.extent.nodeId);
+    if (node is! TextNode) return;
+    final text = node.text.toPlainText();
+    final offset = (selection.extent.nodePosition as TextNodePosition).offset;
+    if (offset <= 0 || offset > text.length) return;
+
+    // At a boundary this is the cluster before the caret; inside a cluster it
+    // is that cluster's start, and `end` is its end — never the caret offset.
+    final start = nexPreviousGraphemeStart(text, offset);
+    final end = nexNextGraphemeEnd(text, start);
+    executor
+      ..executeCommand(
+        DeleteContentCommand(documentRange: node.selectionBetween(start, end)),
+      )
+      ..executeCommand(
+        ChangeSelectionCommand(
+          node.selectionAt(start),
+          SelectionChangeType.deleteContent,
+          SelectionReason.userInteraction,
+        ),
+      )
+      ..executeCommand(ChangeComposingRegionCommand(null));
+  }
+}
+
+/// Delete that removes the whole grapheme cluster after the caret.
+class _NexDeleteDownstreamCharacterCommand extends EditCommand {
+  const _NexDeleteDownstreamCharacterCommand();
+
+  @override
+  HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
+
+  @override
+  String describe() => 'Delete downstream grapheme cluster';
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    final composer = context.composer;
+    final selection = composer.selection;
+    if (selection == null || !selection.isCollapsed) return;
+    final node = context.document.getNodeById(selection.extent.nodeId);
+    if (node is! TextNode) return;
+    final text = node.text.toPlainText();
+    final offset = (selection.extent.nodePosition as TextNodePosition).offset;
+    if (offset < 0 || offset >= text.length) return;
+
+    final end = nexNextGraphemeEnd(text, offset);
+    final start = nexPreviousGraphemeStart(text, end);
+    executor
+      ..executeCommand(
+        DeleteContentCommand(documentRange: node.selectionBetween(start, end)),
+      )
+      ..executeCommand(
+        ChangeSelectionCommand(
+          node.selectionAt(start),
+          SelectionChangeType.deleteContent,
+          SelectionReason.userInteraction,
+        ),
+      );
+  }
+}
+
+DocumentSelection _snapDocumentSelection(
+  Document document,
+  DocumentSelection selection,
+) {
+  if (selection.isCollapsed) {
+    return DocumentSelection.collapsed(
+      position: _snapDocumentPosition(
+        document,
+        selection.extent,
+        upstream: _isUpstream(selection.extent),
+      ),
+    );
+  }
+  // An expanded selection is a range. Snap its first edge upstream and its
+  // last edge downstream so the whole cluster at either end is included,
+  // then restore the original base/extent direction.
+  final normalized = selection.normalize(document);
+  final start = _snapDocumentPosition(
+    document,
+    normalized.start,
+    upstream: true,
+  );
+  final end = _snapDocumentPosition(document, normalized.end, upstream: false);
+  final baseIsStart = selection.base == normalized.start;
+  return DocumentSelection(
+    base: baseIsStart ? start : end,
+    extent: baseIsStart ? end : start,
+  );
+}
+
+DocumentRange _snapDocumentRange(Document document, DocumentRange range) {
+  final snapped = _snapDocumentSelection(
+    document,
+    DocumentSelection(base: range.start, extent: range.end),
+  );
+  return DocumentRange(start: snapped.base, end: snapped.extent);
+}
+
+DocumentPosition _snapDocumentPosition(
+  Document document,
+  DocumentPosition position, {
+  required bool upstream,
+}) {
+  final nodePosition = position.nodePosition;
+  if (nodePosition is! TextNodePosition) return position;
+  final node = document.getNodeById(position.nodeId);
+  if (node is! TextNode) return position;
+  final text = node.text.toPlainText();
+  final offset = nexSnapGrapheme(
+    text,
+    nodePosition.offset.clamp(0, text.length),
+    upstream: upstream,
+  );
+  if (offset == nodePosition.offset) return position;
+  return DocumentPosition(
+    nodeId: position.nodeId,
+    nodePosition: TextNodePosition(
+      offset: offset,
+      affinity: nodePosition.affinity,
+    ),
+  );
+}
+
+bool _isUpstream(DocumentPosition position) =>
+    position.nodePosition is TextNodePosition &&
+    (position.nodePosition as TextNodePosition).affinity ==
+        TextAffinity.upstream;

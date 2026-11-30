@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.9
+
+- **Reliable deletion in mixed-language text.** Backspace and Delete keep Persian letters with diacritics and multi-part emoji intact, including flags.
+
+- **Safer multi-paragraph editing.** Formatting a selection across paragraphs preserves the selected text and any text around it.
+
+- **Compact formatting menu.** The menu fits its labels and scrolls above the keyboard.
+
 ## v2.9.8
 
 - **Prompt Studio templates.** Add optional fields, numbers and choices with the visual editor. Reuse saved values and share filled prompts.

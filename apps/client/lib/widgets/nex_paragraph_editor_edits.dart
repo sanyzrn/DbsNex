@@ -156,38 +156,65 @@ extension _NexParagraphEdits on _NexParagraphEditorState {
     }
     final at = _positionAt(start);
     final replacement = after.text.substring(start, newEnd);
-    dispatcher.execute([
-      if (oldEnd > start)
-        DeleteContentRequest(
-          documentRange: DocumentRange(start: at, end: _positionAt(oldEnd)),
+    if (oldEnd > start || replacement.isNotEmpty) {
+      // Replace through the selection machinery, not a pre-computed content
+      // range. When the range starts at a paragraph's beginning and ends in a
+      // later paragraph, DeleteContentCommand removes the first node; an
+      // InsertTextRequest aimed at that node then has nowhere to go and the
+      // replacement is lost. DeleteSelectionCommand moves the caret to the
+      // surviving position (or to the empty paragraph it inserts), which is
+      // exactly where the replacement belongs. Doing both in one command also
+      // keeps the controller from seeing an intermediate, half-replaced note.
+      dispatcher.execute([
+        ChangeSelectionRequest(
+          DocumentSelection(base: at, extent: _positionAt(oldEnd)),
+          SelectionChangeType.expandSelection,
+          SelectionReason.contentChange,
         ),
-      if (replacement.isNotEmpty)
-        InsertTextRequest(
-          documentPosition: at,
-          textToInsert: replacement,
-          attributions: const {},
-        ),
-    ]);
+        _NexReplaceSelectionRequest(replacement),
+      ]);
+    }
+    final insertAt = replacement.isNotEmpty
+        ? _composer.selection?.extent ?? _positionAt(start)
+        : null;
     final selection = after.selection.isValid
         ? after.selection
         : TextSelection.collapsed(offset: after.text.length);
     _moveSelection(dispatcher, selection);
     // Length enforcement can reach this branch from inside the edit reaction.
+    // Split the node the replacement actually landed in: when the deleted
+    // range began at a paragraph's start, that is not the node the range
+    // started in.
     if (_paragraphBreak.hasMatch(replacement)) {
-      _normalizeParagraphs(dispatcher, [at.nodeId]);
+      _normalizeParagraphs(dispatcher, [insertAt?.nodeId ?? at.nodeId]);
     }
   }
 
   void _moveSelection(RequestDispatcher dispatcher, TextSelection selection) {
+    final DocumentSelection documentSelection;
+    if (selection.isCollapsed) {
+      documentSelection = DocumentSelection.collapsed(
+        position: _positionAt(
+          selection.extentOffset,
+          affinity: selection.affinity,
+        ),
+      );
+    } else {
+      // A range keeps both of its clusters: the first edge snaps upstream,
+      // the last downstream, whatever direction the selection runs in.
+      final start = _positionAt(
+        selection.start,
+        affinity: TextAffinity.upstream,
+      );
+      final end = _positionAt(selection.end, affinity: TextAffinity.downstream);
+      final baseIsStart = selection.baseOffset == selection.start;
+      documentSelection = baseIsStart
+          ? DocumentSelection(base: start, extent: end)
+          : DocumentSelection(base: end, extent: start);
+    }
     dispatcher.execute([
       ChangeSelectionRequest(
-        DocumentSelection(
-          base: _positionAt(selection.baseOffset),
-          extent: _positionAt(
-            selection.extentOffset,
-            affinity: selection.affinity,
-          ),
-        ),
+        documentSelection,
         SelectionChangeType.placeCaret,
         _NexParagraphEditorState._controllerSelection,
       ),

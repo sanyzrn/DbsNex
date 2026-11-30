@@ -29,7 +29,12 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
     }
     final editor = _editor;
     final value = widget.controller.value;
-    final text = _knownText.substring(selection.start, selection.end);
+    // Copy whole grapheme clusters. A selection that begins inside a Persian
+    // letter + harakah or an emoji sequence must not put half a character on
+    // the clipboard; the same boundaries the delete path uses.
+    final start = nexSnapGrapheme(_knownText, selection.start, upstream: true);
+    final end = nexSnapGrapheme(_knownText, selection.end, upstream: false);
+    final text = _knownText.substring(start, end);
     try {
       await Clipboard.setData(ClipboardData(text: text));
     } on PlatformException {

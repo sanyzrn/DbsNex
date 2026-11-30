@@ -46,6 +46,7 @@ export 'files/file_signature.dart';
 
 // The user's own writing, with formatting in it.
 export 'text/code_snippet.dart';
+export 'text/grapheme_boundaries.dart';
 export 'text/markdown_formatting.dart';
 
 // Identity and content hashing.

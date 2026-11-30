@@ -76,6 +76,25 @@ class _NexParagraphComponentBuilder extends ParagraphComponentBuilder {
     );
     final selection = componentViewModel.selection;
     final context = componentContext.context;
+    final text = componentViewModel.text.toPlainText();
+    // The highlight is painted from the paragraph's own text. A selection
+    // that starts or ends inside a grapheme cluster would paint half a
+    // glyph; snap both ends to the same boundaries the editor edits on.
+    final snappedSelection = selection == null
+        ? null
+        : TextSelection(
+            baseOffset: nexSnapGrapheme(
+              text,
+              selection.baseOffset.clamp(0, text.length),
+              upstream: true,
+            ),
+            extentOffset: nexSnapGrapheme(
+              text,
+              selection.extentOffset.clamp(0, text.length),
+              upstream: false,
+            ),
+            affinity: selection.affinity,
+          );
     // Keep the keyed text component in the same parent during handle drags.
     return CustomPaint(
       painter:
@@ -90,7 +109,7 @@ class _NexParagraphComponentBuilder extends ParagraphComponentBuilder {
                   componentViewModel.textScaler ??
                   MediaQuery.textScalerOf(context),
               locale: Localizations.maybeLocaleOf(context),
-              selection: selection,
+              selection: snappedSelection!,
               color: highlightColor,
             ),
       child: child,

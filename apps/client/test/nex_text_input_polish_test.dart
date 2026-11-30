@@ -292,53 +292,69 @@ void main() {
     });
   });
 
-  testWidgets(
-    'formatting menu stays above the keyboard and scrolls to every action',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 580);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final controller = await pumpEditor(
-        tester,
-        text: 'Hello world',
-        locale: const Locale('en'),
-      );
-      await selectNexWord(tester, 2);
-      final inputLogStart = tester.testTextInput.log.length;
-      await tester.tap(find.byTooltip('Formatting'));
-      await tester.pumpAndSettle();
-      final menu = find.byKey(const ValueKey('nex-format-menu'));
-      expect(menu, findsOneWidget);
+  for (final locale in const [Locale('en'), Locale('fa')]) {
+    testWidgets(
+      'the ${locale.languageCode} formatting menu fits its labels and stays above the keyboard',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 580);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final word = locale.languageCode == 'fa' ? 'سلام' : 'Hello';
+        final controller = await pumpEditor(
+          tester,
+          text: '$word world',
+          locale: locale,
+        );
+        await selectNexWord(tester, 2);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(SuperEditor)),
+        );
+        final inputLogStart = tester.testTextInput.log.length;
+        await tester.tap(find.byTooltip(l10n.formatMenu));
+        await tester.pumpAndSettle();
+        final menu = find.byKey(const ValueKey('nex-format-menu'));
+        expect(menu, findsOneWidget);
+        final width = tester.getSize(menu).width;
+        expect(width, greaterThanOrEqualTo(nexMenuConstraints.minWidth));
+        expect(width, lessThan(nexMenuConstraints.maxWidth));
 
-      // The keyboard can change height while the formatting menu is open.
-      tester.view.viewInsets = const FakeViewPadding(bottom: 330);
-      await tester.pumpAndSettle();
-      expect(tester.getBottomLeft(menu).dy, lessThan(250));
-      expect(tester.getTopLeft(menu).dy, greaterThanOrEqualTo(0));
-      final regular = find.descendant(of: menu, matching: find.text('Regular'));
-      await tester.ensureVisible(regular);
-      await tester.pumpAndSettle();
-      expect(regular.hitTestable(), findsOneWidget);
-      expect(tester.getBottomLeft(regular).dy, lessThan(250));
-      await tester.tap(regular);
-      await tester.pumpAndSettle();
-      expect(menu, findsNothing);
-      expect(controller.selection.textInside(controller.text), 'Hello');
-      expect(
-        tester
-            .widget<SuperEditor>(find.byType(SuperEditor))
-            .focusNode!
-            .hasFocus,
-        isTrue,
-      );
-      expect(
-        tester.testTextInput.log
-            .skip(inputLogStart)
-            .where((call) => call.method == 'TextInput.hide'),
-        isEmpty,
-      );
-    },
-  );
+        // The keyboard can change height while the formatting menu is open.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+        await tester.pumpAndSettle();
+        final bounds = tester.getRect(menu);
+        expect(bounds.width, width);
+        expect(bounds.left, greaterThanOrEqualTo(NexSpacing.sm));
+        expect(bounds.right, lessThanOrEqualTo(390 - NexSpacing.sm));
+        expect(bounds.bottom, lessThan(250));
+        expect(tester.getTopLeft(menu).dy, greaterThanOrEqualTo(0));
+        final regular = find.descendant(
+          of: menu,
+          matching: find.text(l10n.formatClear),
+        );
+        await tester.ensureVisible(regular);
+        await tester.pumpAndSettle();
+        expect(regular.hitTestable(), findsOneWidget);
+        expect(tester.getBottomLeft(regular).dy, lessThan(250));
+        await tester.tap(regular);
+        await tester.pumpAndSettle();
+        expect(menu, findsNothing);
+        expect(controller.selection.textInside(controller.text), word);
+        expect(
+          tester
+              .widget<SuperEditor>(find.byType(SuperEditor))
+              .focusNode!
+              .hasFocus,
+          isTrue,
+        );
+        expect(
+          tester.testTextInput.log
+              .skip(inputLogStart)
+              .where((call) => call.method == 'TextInput.hide'),
+          isEmpty,
+        );
+      },
+    );
+  }
 
   group('contextual commands', () {
     void mockClipboard({required bool hasText}) {

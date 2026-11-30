@@ -3,6 +3,7 @@ import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'nex_caret_movement.dart';
@@ -323,8 +324,13 @@ Future<void> nexPrivateCopy(
   if (!range.isValid || range.isCollapsed || range.end > value.text.length) {
     return;
   }
+  // Copy and cut whole grapheme clusters. A selection that begins inside a
+  // Persian letter + harakah or an emoji sequence must not leave half a
+  // character in the private note.
+  final start = nexSnapGrapheme(value.text, range.start, upstream: true);
+  final end = nexSnapGrapheme(value.text, range.end, upstream: false);
   try {
-    await copy(range.textInside(value.text));
+    await copy(value.text.substring(start, end));
   } catch (_) {
     return;
   }
@@ -336,10 +342,10 @@ Future<void> nexPrivateCopy(
           !current.composing.isCollapsed)) {
     return;
   }
-  final text = range.textBefore(value.text) + range.textAfter(value.text);
+  final text = value.text.substring(0, start) + value.text.substring(end);
   controller.value = TextEditingValue(
     text: text,
-    selection: TextSelection.collapsed(offset: range.start),
+    selection: TextSelection.collapsed(offset: start),
   );
   onChanged?.call(text);
 }
