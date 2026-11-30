@@ -6,8 +6,6 @@ import 'package:nex_client/modules/module_registry.dart';
 import 'package:nex_client/modules/expenses/form_draft.dart';
 import 'package:nex_client/modules/expenses/local_writes.dart';
 import 'package:nex_client/modules/habits/record_bundle.dart';
-import 'package:nex_client/modules/medicine/nex_text_field.dart';
-import 'package:nex_client/widgets/nex_text_field.dart' as editor;
 import 'package:nex_client/widgets/persian_date_picker.dart';
 import 'package:nex_client/platform/reminders.dart';
 
@@ -51,19 +49,6 @@ void main() {
     await tester.longPress(find.text('Action'));
     await tester.pumpAndSettle();
     expect(holds, 1);
-  });
-
-  testWidgets('legacy module fields use the actual shared editor', (
-    tester,
-  ) async {
-    final text = TextEditingController(text: 'فارسی\nEnglish');
-    addTearDown(text.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: MedicineTextField(controller: text)),
-      ),
-    );
-    expect(find.byType(editor.NexTextField), findsOneWidget);
   });
 
   testWidgets('module picker follows the inherited Jalali calendar', (

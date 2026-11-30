@@ -4,6 +4,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Live capture feedback.** The checklist count and link preview update as you type, and Send indicates how your text will be saved.
+
+- **Reliable scheduled capture.** The capture sheet locks while scheduling and closes once the note is scheduled, preventing duplicate entries.
+
+- **Checklist draft recovery.** Recent checklist edits are saved even if the editor closes immediately.
+
 ## v2.9.9
 
 - **Reliable deletion in mixed-language text.** Backspace and Delete keep Persian letters with diacritics and multi-part emoji intact, including flags.

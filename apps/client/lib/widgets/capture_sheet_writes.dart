@@ -39,24 +39,39 @@ extension _CaptureSheetWrites on _CaptureSheetState {
     if (_shown != CaptureKind.note) return;
     if (widget.preferences.haptics) unawaited(HapticFeedback.mediumImpact());
     _scheduling = true;
+    var closingForSchedule = false;
     try {
       await flush();
       final id = noteId;
-      if (id == null ||
-          persisted != _latestText ||
-          _wireContent(_latestText) != _persistedWire ||
-          !mounted) {
+      if (!mounted ||
+          _closing ||
+          _shown != CaptureKind.note ||
+          id == null ||
+          !_matchesStored) {
         return;
       }
       final when = await nexPickScheduleTime(
         context: context,
         services: widget.services,
       );
-      if (when == null || !mounted) return;
-      // Typed while the picker was up — the field is still live under it.
+      if (when == null ||
+          !mounted ||
+          _closing ||
+          _shown != CaptureKind.note ||
+          noteId != id) {
+        return;
+      }
+      // Lock the field and tools before the final write and through the exit.
+      // This keeps another capture action from racing the scheduled move.
+      closingForSchedule = true;
+      _set(() => _closing = true);
       await flush();
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      if (noteId != id || !_matchesStored) {
+        _fail(l10n.scheduleFailed);
+        return;
+      }
       final scheduled = await widget.services.scheduleNote(id, when.toUtc());
       if (!mounted) return;
       if (scheduled == null) {
@@ -82,6 +97,9 @@ extension _CaptureSheetWrites on _CaptureSheetState {
       if (mounted) Navigator.pop(context);
     } finally {
       _scheduling = false;
+      if (mounted && closingForSchedule && !_allowClose) {
+        _set(() => _closing = false);
+      }
     }
   }
 
