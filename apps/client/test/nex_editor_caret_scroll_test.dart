@@ -23,6 +23,7 @@ void main() {
     required String text,
     TextSelection? selection,
     bool autofocus = true,
+    int minLines = 3,
     int maxLines = 3,
   }) async {
     final controller = TextEditingController(text: text);
@@ -43,7 +44,7 @@ void main() {
                   child: NexParagraphEditor(
                     controller: controller,
                     autofocus: autofocus,
-                    minLines: 3,
+                    minLines: minLines,
                     maxLines: maxLines,
                   ),
                 ),
@@ -130,11 +131,33 @@ void main() {
   }
 
   group('opening and editing a long draft', () {
-    testWidgets('a capped field opens with the end of a mixed draft in view', (
+    testWidgets(
+      'a capped field opens with the end of a mixed draft in view',
+      (tester) async {
+        await pumpEditor(tester, text: mixedDraft);
+        expectCaretVisible(tester);
+        expect(scrollOffset(tester), greaterThan(0));
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.windows,
+      }),
+    );
+
+    testWidgets('typing into a two-line field keeps the whole caret visible', (
       tester,
     ) async {
-      await pumpEditor(tester, text: mixedDraft);
-      expectCaretVisible(tester);
+      final controller = await pumpEditor(
+        tester,
+        text: '',
+        minLines: 1,
+        maxLines: 2,
+      );
+      for (var line = 0; line < 5; line++) {
+        await typeThroughIme(tester, '$persian $line\n');
+        expectCaretVisible(tester);
+      }
+      expect(controller.text, List.generate(5, (i) => '$persian $i\n').join());
       expect(scrollOffset(tester), greaterThan(0));
     });
 

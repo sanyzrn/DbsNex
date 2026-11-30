@@ -229,24 +229,37 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     if (_controlsColor != null) _onFocusChanged();
   }
 
-  /// Puts away what a field should not show once it loses the keyboard.
-  ///
-  /// The caret itself is handled inside the editor's own layer (see
-  /// `_NexCaretLayer`), which follows the focus node without rebuilding the
-  /// document. This listener only puts the handles, magnifier and toolbar
-  /// away, so switching fields does not leave a second selection lying on
-  /// the page.
   void _onFocusChanged() {
     if (!mounted || _controlsColor == null) return;
+    _syncMobileCaretVisibility();
     if (_focus.hasFocus) {
-      _androidControls.blinkCaret();
       _askClipboard();
       _queueCaretReveal();
       return;
     }
     _cancelCaretReveal();
-    _androidControls.doNotBlinkCaret();
     _hideControls();
+  }
+
+  void _syncMobileCaretVisibility() {
+    if (_focus.hasFocus) {
+      _androidControls
+        ..allowSelectionHandles()
+        ..blinkCaret();
+      _iosControls
+        ..allowSelectionHandles()
+        ..blinkCaret();
+      return;
+    }
+
+    // The mobile handle layers also paint the caret. Gate both layers on
+    // focus so the editor can keep the selection without showing a caret.
+    _androidControls
+      ..doNotBlinkCaret()
+      ..preventSelectionHandles();
+    _iosControls
+      ..doNotBlinkCaret()
+      ..preventSelectionHandles();
   }
 
   @override
@@ -277,9 +290,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       handleColor: color,
       toolbarBuilder: _buildMobileToolbar,
     );
-    if (!_focus.hasFocus) {
-      _androidControls.doNotBlinkCaret();
-    }
+    _syncMobileCaretVisibility();
   }
 
   @override

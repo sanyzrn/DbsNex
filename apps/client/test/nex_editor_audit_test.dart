@@ -113,7 +113,7 @@ void main() {
         find.byType(CaretDocumentOverlay),
       );
       expect(caretOverlay.caretStyle.color, theme.colorScheme.primary);
-      expect(caretOverlay.displayCaretWithExpandedSelection, isFalse);
+      expect(caretOverlay.displayCaretWithExpandedSelection, isTrue);
     });
 
     testWidgets('contextual selection menu integrates formatting and supports '

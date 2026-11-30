@@ -4,109 +4,123 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
 import 'package:super_editor/super_editor.dart';
 
-/// One caret, on the field with the keyboard.
-///
-/// Every editor starts with a selection (the caret at the end), so a caret
-/// overlay built for every selection put a blinking caret in every field of a
-/// form at once — Prompt Studio's title, body and slot fields all at the same
-/// time. The editor now builds its caret overlay only while it has focus.
 void main() {
-  tearDown(() => debugDefaultTargetPlatformOverride = null);
+  testWidgets(
+    'only the focused editor draws a caret',
+    (tester) async {
+      final first = TextEditingController(text: 'first');
+      final second = TextEditingController(text: 'second');
+      final firstFocus = FocusNode();
+      final secondFocus = FocusNode();
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      addTearDown(firstFocus.dispose);
+      addTearDown(secondFocus.dispose);
 
-  testWidgets('only the focused editor draws a caret', (tester) async {
-    // Caret overlays are drawn on desktop; Android's caret belongs to the
-    // keyboard. The bug was visible on Windows and is reproduced there.
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final first = TextEditingController(text: 'first');
-    final second = TextEditingController(text: 'second');
-    final firstFocus = FocusNode();
-    final secondFocus = FocusNode();
-    addTearDown(first.dispose);
-    addTearDown(second.dispose);
-    addTearDown(firstFocus.dispose);
-    addTearDown(secondFocus.dispose);
+      final firstField = find.byKey(const ValueKey('first'));
+      final secondField = find.byKey(const ValueKey('second'));
+      final caret = find.byKey(DocumentKeys.caret);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Column(
-            children: [
-              SizedBox(
-                height: 120,
-                child: NexTextField(
-                  key: const ValueKey('first'),
-                  controller: first,
-                  focusNode: firstFocus,
-                  maxLines: 4,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                SizedBox(
+                  height: 120,
+                  child: NexTextField(
+                    key: const ValueKey('first'),
+                    controller: first,
+                    focusNode: firstFocus,
+                    maxLines: 4,
+                  ),
                 ),
-              ),
-              SizedBox(
-                height: 120,
-                child: NexTextField(
-                  key: const ValueKey('second'),
-                  controller: second,
-                  focusNode: secondFocus,
-                  maxLines: 4,
+                SizedBox(
+                  height: 120,
+                  child: NexTextField(
+                    key: const ValueKey('second'),
+                    controller: second,
+                    focusNode: secondFocus,
+                    maxLines: 4,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    expect(
-      find.byType(CaretDocumentOverlay),
-      findsNothing,
-      reason: 'no field has the keyboard yet',
-    );
+      );
+      await tester.pumpAndSettle();
+      expect(caret, findsNothing);
+      expect(first.selection.isValid, isFalse);
+      expect(second.selection.isValid, isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('first')));
-    await tester.pump();
-    expect(firstFocus.hasFocus, isTrue);
-    expect(find.byType(CaretDocumentOverlay), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('first')),
-        matching: find.byType(CaretDocumentOverlay),
-      ),
-      findsOneWidget,
-    );
-    // The layer is inside the editor, not floating somewhere else: the caret
-    // is drawn on the field's own line.
-    final fieldRect = tester.getRect(find.byKey(const ValueKey('first')));
-    final caretRect = tester.getRect(find.byKey(DocumentKeys.caret));
-    expect(caretRect.height, greaterThan(0));
-    expect(caretRect.top, greaterThanOrEqualTo(fieldRect.top));
-    expect(caretRect.bottom, lessThanOrEqualTo(fieldRect.bottom));
+      await tester.tap(firstField);
+      await tester.pumpAndSettle();
+      expect(firstFocus.hasFocus, isTrue);
+      expect(caret, findsOneWidget);
+      expect(find.descendant(of: firstField, matching: caret), findsOneWidget);
+      final fieldRect = tester.getRect(firstField);
+      final caretRect = tester.getRect(caret);
+      expect(caretRect.height, greaterThan(0));
+      expect(caretRect.top, greaterThanOrEqualTo(fieldRect.top));
+      expect(caretRect.bottom, lessThanOrEqualTo(fieldRect.bottom));
+      final firstSelection = first.selection;
 
-    await tester.tap(find.byKey(const ValueKey('second')));
-    await tester.pump();
-    expect(secondFocus.hasFocus, isTrue);
-    expect(firstFocus.hasFocus, isFalse);
-    expect(
-      find.byType(CaretDocumentOverlay),
-      findsOneWidget,
-      reason: 'the first field must put its caret away when it loses focus',
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('second')),
-        matching: find.byType(CaretDocumentOverlay),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('first')),
-        matching: find.byType(CaretDocumentOverlay),
-      ),
-      findsNothing,
-    );
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-    debugDefaultTargetPlatformOverride = null;
-  });
+      await tester.tap(secondField);
+      await tester.pumpAndSettle();
+      expect(secondFocus.hasFocus, isTrue);
+      expect(firstFocus.hasFocus, isFalse);
+      expect(caret, findsOneWidget);
+      expect(find.descendant(of: secondField, matching: caret), findsOneWidget);
+      expect(first.selection, firstSelection);
+
+      await tester.tap(firstField);
+      await tester.pumpAndSettle();
+      expect(caret, findsOneWidget);
+      expect(find.descendant(of: firstField, matching: caret), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.windows,
+    }),
+  );
+
+  testWidgets(
+    'only desktop shows a caret with expanded selection',
+    (tester) async {
+      final controller = TextEditingController(text: 'سلام Nex');
+      controller.selection = const TextSelection(
+        baseOffset: 2,
+        extentOffset: 6,
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NexTextField(
+              controller: controller,
+              maxLines: 4,
+              autofocus: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.selection.isCollapsed, isFalse);
+      expect(
+        find.byKey(DocumentKeys.caret),
+        defaultTargetPlatform == TargetPlatform.windows
+            ? findsOneWidget
+            : findsNothing,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.windows,
+    }),
+  );
 
   testWidgets('switching fields keeps text and selection', (tester) async {
     final first = TextEditingController(text: 'first line');
