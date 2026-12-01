@@ -25,7 +25,7 @@ class _PaletteGalleryState extends State<_PaletteGallery> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          nexLabel(context, 'Preview appearance', 'پیش‌نمایش ظاهر'),
+          l10n.themePreviewAppearance,
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: NexSpacing.sm),

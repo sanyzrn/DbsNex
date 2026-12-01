@@ -952,6 +952,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get themeNight => 'شب';
 
   @override
+  String get themePreviewAppearance => 'پیش‌نمایش ظاهر';
+
+  @override
   String get themePresetsPaused =>
       'تم‌های آماده موقتاً غیرفعال‌اند؛ انتخاب قبلی شما حفظ شده است.';
 
