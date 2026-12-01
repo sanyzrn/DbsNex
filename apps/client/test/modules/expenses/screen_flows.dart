@@ -102,7 +102,7 @@ void _flows() {
   testWidgets('the month moves, in the calendar the person reads', (
     tester,
   ) async {
-    await pumpScreen(tester);
+    await pumpScreen(tester, now: DateTime(2026, 11, 1, 12));
     expect(find.text('November 2026'), findsOneWidget);
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
@@ -168,7 +168,7 @@ void _flows() {
       'calendar': 'gregorian',
       'schema': 3,
     });
-    await pumpScreen(tester);
+    await pumpScreen(tester, now: DateTime(2026, 11, 5, 12));
     expect(find.text('Recurring this month'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('expenses-log-tpl-1')));
     await tester.pumpAndSettle();

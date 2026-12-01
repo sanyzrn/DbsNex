@@ -728,25 +728,23 @@ class _SendButton extends StatelessWidget {
                               child: child,
                             ),
                           ),
-                    child: Icon(
-                      paste
-                          ? Icons.content_paste_rounded
-                          : voice
-                          ? Icons.stop_rounded
-                          : keepingAsNote
-                          ? Icons.notes_outlined
-                          : Icons.arrow_upward,
-                      key: ValueKey(
-                        paste
-                            ? 'paste'
-                            : voice
-                            ? 'stop'
-                            : keepingAsNote
-                            ? 'note'
-                            : 'up',
-                      ),
-                      size: 32,
-                    ),
+                    child: paste
+                        ? const _CapturePasteIcon(key: ValueKey('paste'))
+                        : Icon(
+                            voice
+                                ? Icons.stop_rounded
+                                : keepingAsNote
+                                ? Icons.notes_outlined
+                                : Icons.arrow_upward,
+                            key: ValueKey(
+                              voice
+                                  ? 'stop'
+                                  : keepingAsNote
+                                  ? 'note'
+                                  : 'up',
+                            ),
+                            size: 32,
+                          ),
                   ),
           ),
         ),

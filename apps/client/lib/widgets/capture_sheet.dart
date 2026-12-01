@@ -38,6 +38,7 @@ part 'capture_sheet_writes.dart';
 part 'capture_sheet_code.dart';
 part 'capture_sheet_modes.dart';
 part 'capture_sheet_parts.dart';
+part 'capture_sheet_paste_icon.dart';
 part 'capture_sheet_settle.dart';
 
 /// What the capture sheet is making.
