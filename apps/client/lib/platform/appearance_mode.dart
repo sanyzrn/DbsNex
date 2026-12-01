@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Brightness, ThemeMode;
 
 /// Rebuilt as Nex 2.6.25 and switched back on. Every palette kept its
 /// identity through the rebuild, so a choice stored under
@@ -13,8 +13,8 @@ const nexThemePresetsAvailable = true;
 /// is true. Rebuilt as 2.6.21; each earlier generation was a fresh opt-in.
 const nexLiquidGlassAvailable = false;
 
-/// Appearance is separate from Flutter's three brightness modes. Night keeps
-/// the former Dark palette; System uses the new soft Dark when the OS is dark.
+/// Dark and Night share Flutter's dark brightness. System follows Light
+/// and Dark; the OLED Night appearance is selected explicitly.
 enum NexAppearanceMode {
   light,
   dark,
@@ -30,6 +30,12 @@ enum NexAppearanceMode {
     dark || night => ThemeMode.dark,
     system => ThemeMode.system,
   };
+
+  NexAppearanceMode resolve(Brightness platform) => this != system
+      ? this
+      : platform == Brightness.dark
+      ? dark
+      : light;
 
   static NexAppearanceMode fromWire(String? value) => switch (value) {
     'light' => light,

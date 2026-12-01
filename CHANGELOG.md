@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## v2.9.11
 
+- **Every palette in Light, Dark and Night.** Night uses a true-black page with palette-specific cards and accents. Preview all three appearances in the theme gallery before choosing a palette.
+
 - **Clearer AI connection feedback.** A green confirmation and a brief sweep around the screen show when the model responds successfully.
 
 - **More precise taps in Persian text.** Tap after the last emoji to place the cursor at the end of the line. A single tap just outside selected text clears the selection.

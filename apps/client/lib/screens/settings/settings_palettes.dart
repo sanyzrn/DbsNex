@@ -1,90 +1,127 @@
 part of '../settings_sheet.dart';
 
-/// Every palette as a small window onto it, two to a row.
-///
-/// Each used to be a row with a coloured circle and two lines of text, which
-/// named the look without showing it. A tile now is the look: the palette's
-/// own page colour in the current light or dark mode, its motif rising from
-/// the bottom, a note card in its own tones, and its name in its own ink —
-/// so choosing one is choosing what you can already see.
-class _PaletteGallery extends StatelessWidget {
+/// The palettes as they look in the selected preview mode.
+class _PaletteGallery extends StatefulWidget {
   const _PaletteGallery({required this.preferences});
 
   final NexPreferences preferences;
 
   @override
+  State<_PaletteGallery> createState() => _PaletteGalleryState();
+}
+
+class _PaletteGalleryState extends State<_PaletteGallery> {
+  NexAppearanceMode? _preview;
+
+  @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = NexSpacing.sm;
-        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final columns = textScale > 1.4 && constraints.maxWidth < 560
-            ? 1
-            : constraints.maxWidth >= 560
-            ? 3
-            : 2;
-        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final preset in nexThemePresets)
-              SizedBox(
-                width: width,
-                child: _PaletteTile(
-                  preset: preset,
-                  selected: preferences.themePreset == preset.id,
-                  // A palette arrives with its own accent. A custom accent
-                  // picked earlier would otherwise keep overriding it, and
-                  // choosing "Forest" would leave a blue caret behind.
-                  onTap: () async {
-                    await preferences.setAccentSeed(null);
-                    await preferences.setThemePreset(preset.id);
-                  },
+    final preferences = widget.preferences;
+    final l10n = AppLocalizations.of(context);
+    final current = preferences.appearanceMode.resolve(
+      MediaQuery.platformBrightnessOf(context),
+    );
+    final mode = _preview ?? current;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          nexLabel(context, 'Preview appearance', 'پیش‌نمایش ظاهر'),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: NexSpacing.sm),
+        NexChoiceCards<NexAppearanceMode>(
+          selected: mode,
+          onSelected: (mode) => setState(() => _preview = mode),
+          choices: [
+            for (final (mode, label) in [
+              (NexAppearanceMode.light, l10n.themeLight),
+              (NexAppearanceMode.dark, l10n.themeDark),
+              (NexAppearanceMode.night, l10n.themeNight),
+            ])
+              NexChoice(
+                value: mode,
+                label: label,
+                preview: NexThemeSwatch(
+                  mode: mode,
+                  comfort: preferences.comfortMode,
+                  preset: preferences.effectiveThemePreset,
                 ),
               ),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: NexSpacing.lg),
+        _paletteGrid(preferences, mode),
+      ],
     );
   }
+
+  Widget _paletteGrid(NexPreferences preferences, NexAppearanceMode mode) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = NexSpacing.sm;
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final columns = textScale > 1.4 && constraints.maxWidth < 560
+              ? 1
+              : constraints.maxWidth >= 560
+              ? 3
+              : 2;
+          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final preset in nexThemePresets)
+                SizedBox(
+                  width: width,
+                  child: _PaletteTile(
+                    preset: preset,
+                    mode: mode,
+                    selected: preferences.themePreset == preset.id,
+                    // A palette arrives with its own accent. A custom accent
+                    // picked earlier would otherwise keep overriding it, and
+                    // choosing "Forest" would leave a blue caret behind.
+                    onTap: () async {
+                      await preferences.setAccentSeed(null);
+                      await preferences.setThemePreset(preset.id);
+                    },
+                  ),
+                ),
+            ],
+          );
+        },
+      );
 }
 
 class _PaletteTile extends StatelessWidget {
   const _PaletteTile({
     required this.preset,
+    required this.mode,
     required this.selected,
     required this.onTap,
   });
 
   final NexThemePreset preset;
+  final NexAppearanceMode mode;
   final bool selected;
   final VoidCallback onTap;
 
-  static final _schemes = <(String, Brightness), ColorScheme>{};
+  static final _schemes = <(String, NexAppearanceMode), ColorScheme>{};
 
   /// The palette's colours as the app would draw them now — built once per
-  /// palette and brightness, since a whole theme is not cheap to make. The
+  /// palette and appearance, since a whole theme is not cheap to make. The
   /// bases are the ones the app itself composes presets over, so the tile
   /// shows the look the tap will actually get.
-  static ColorScheme _schemeOf(String id, Brightness brightness) =>
-      _schemes.putIfAbsent(
-        (id, brightness),
-        () => nexApplyThemePreset(
-          brightness == Brightness.dark
-              ? nexSoftDarkTheme()
-              : nexSoftLightTheme(),
-          id,
-          null,
-        ).colorScheme,
-      );
+  static ColorScheme _schemeOf(String id, NexAppearanceMode mode) =>
+      _schemes.putIfAbsent((
+        id,
+        mode,
+      ), () => nexThemeForAppearance(mode, preset: id).colorScheme);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    final scheme = _schemeOf(preset.id, brightness);
-    final dark = brightness == Brightness.dark;
+    final scheme = _schemeOf(preset.id, mode);
+    final night = mode == NexAppearanceMode.night;
     final texture = nexThemeTexture(preset.id);
     final name = nexThemePresetLabel(context, preset.id);
     final ink = scheme.onSurface;
@@ -98,14 +135,14 @@ class _PaletteTile extends StatelessWidget {
         curve: NexMotion.curve,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(NexRadius.lg),
-          border: context.nexVisualStyle.minimal
-              ? null
-              : Border.all(
-                  color: selected
-                      ? scheme.primary
-                      : theme.colorScheme.outlineVariant,
-                  width: selected ? 2.5 : 1,
-                ),
+          border: Border.all(
+            color: selected
+                ? theme.colorScheme.primary
+                : MediaQuery.highContrastOf(context)
+                ? theme.colorScheme.outline
+                : theme.colorScheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
         ),
         child: Material(
           color: scheme.surface,
@@ -134,7 +171,7 @@ class _PaletteTile extends StatelessWidget {
                             (nexTextureUsesAccent(texture)
                                     ? scheme.primary
                                     : ink)
-                                .withValues(alpha: dark ? 0.24 : 0.2),
+                                .withValues(alpha: night ? 0.12 : 0.2),
                         extent: 0.7,
                       ),
                     ),

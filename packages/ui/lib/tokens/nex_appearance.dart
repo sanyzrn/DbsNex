@@ -386,6 +386,7 @@ class NexAppBackground extends StatelessWidget {
     required this.pattern,
     required this.child,
     this.texture = NexThemeTexture.none,
+    this.textureOpacityScale = 1,
   });
 
   final NexBackgroundPattern pattern;
@@ -394,6 +395,7 @@ class NexAppBackground extends StatelessWidget {
   /// The theme's own faint motif along the bottom of the screen, if it has
   /// one. Under a plain background only.
   final NexThemeTexture texture;
+  final double textureOpacityScale;
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +404,11 @@ class NexAppBackground extends StatelessWidget {
     if (pattern == NexBackgroundPattern.plain) {
       return ColoredBox(
         color: base,
-        child: NexTextureBackdrop(texture: texture, child: child),
+        child: NexTextureBackdrop(
+          texture: texture,
+          opacityScale: textureOpacityScale,
+          child: child,
+        ),
       );
     }
     return ColoredBox(

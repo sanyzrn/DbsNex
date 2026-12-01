@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/platform/appearance_mode.dart';
 import 'package:nex_client/platform/theme_presets.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -19,17 +20,13 @@ void main() {
       const Color(0xFFE53935),
       const Color(0xFF7E57C2),
     ]) {
-      final bases = <String, ThemeData Function()>{
-        'light ${seed?.toARGB32().toRadixString(16)}': () =>
-            nexSoftLightTheme(accentSeed: seed),
-        'dark ${seed?.toARGB32().toRadixString(16)}': () =>
-            nexSoftDarkTheme(accentSeed: seed),
-        'night ${seed?.toARGB32().toRadixString(16)}': () =>
-            nexOledNightTheme(accentSeed: seed),
-      };
-      for (final b in bases.entries) {
+      for (final mode in [
+        NexAppearanceMode.light,
+        NexAppearanceMode.dark,
+        NexAppearanceMode.night,
+      ]) {
         for (final p in nexThemePresets) {
-          final t = nexApplyThemePreset(b.value(), p.id, seed);
+          final t = nexThemeForAppearance(mode, preset: p.id, accent: seed);
           final s = t.colorScheme;
           final fab = t.floatingActionButtonTheme;
           final grounds = {
@@ -47,7 +44,9 @@ void main() {
               Color.alphaBlend(bg, grounds['page']!),
             );
             if (r < min) {
-              out.add('${b.key}/${p.id}: $name ${r.toStringAsFixed(2)} < $min');
+              out.add(
+                '${mode.name}/${p.id}/$seed: $name ${r.toStringAsFixed(2)} < $min',
+              );
             }
           }
 
@@ -88,6 +87,27 @@ void main() {
           check('inversePrimary', s.inversePrimary, s.inverseSurface, 4.5);
           check('secondary/card', s.secondary, s.surfaceContainerLowest, 4.5);
           check('tertiary/card', s.tertiary, s.surfaceContainerLowest, 4.5);
+          final filled = t.filledButtonTheme.style!;
+          check(
+            'filled button label',
+            filled.foregroundColor!.resolve({})!,
+            filled.backgroundColor!.resolve({})!,
+            4.5,
+          );
+          if (mode == NexAppearanceMode.night && p.id != 'classic') {
+            check(
+              'Night reading text',
+              s.onSurface,
+              s.surfaceContainerHighest,
+              7,
+            );
+            check(
+              'Night captions',
+              s.onSurfaceVariant,
+              s.surfaceContainerHighest,
+              7,
+            );
+          }
           if (fab.backgroundColor != null && fab.foregroundColor != null) {
             check('fabInk/fab', fab.foregroundColor!, fab.backgroundColor!, 3);
             check('fab/page', fab.backgroundColor!, grounds['page']!, 3);
