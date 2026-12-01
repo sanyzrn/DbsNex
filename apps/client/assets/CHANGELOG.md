@@ -12,6 +12,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **More accurate text previews.** Italic and strikethrough render on their own. Quoting a selection that ends at the start of the next paragraph leaves that paragraph alone.
 
+- **Steadier quick capture.** The text box stays the same size when switching between Note, Checklist, Link and Code. Code language can be adjusted when editing the saved snippet.
+
 ## v2.9.10
 
 - **Undo and redo on phones.** Use the buttons in the note editor to step back through edits and restore them. Undo, redo and select-all also work with a Persian hardware keyboard.

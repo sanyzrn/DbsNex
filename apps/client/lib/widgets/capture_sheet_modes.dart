@@ -14,8 +14,14 @@ extension _CaptureModes on _CaptureSheetState {
     // to it — a tap on another kind is not a decision to keep or to lose it.
     if (_voiceOn || kind == _kind) return;
     final wasCode = _kind == CaptureKind.code;
+    final row = _inputRowKey.currentContext?.findRenderObject();
     if (widget.preferences.haptics) unawaited(HapticFeedback.selectionClick());
     _set(() {
+      // Code and prose can wrap the same draft differently. Keep the viewport
+      // as it was until the next edit, when it can grow with the text again.
+      _inputHeightOnSwitch = row is RenderBox && row.hasSize
+          ? row.size.height
+          : null;
       _kind = kind;
       controller.language = kind == CaptureKind.code
           ? _codeLanguage
@@ -256,9 +262,12 @@ extension _CaptureModes on _CaptureSheetState {
     // given a height constraint from its parent scrolls its own overflow
     // internally instead of demanding more space, so capping the height
     // here is the whole fix — the tool row stays put.
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.35;
+    final lockedHeight = _inputHeightOnSwitch?.clamp(0.0, maxHeight);
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.35,
+        minHeight: lockedHeight ?? 0,
+        maxHeight: lockedHeight ?? maxHeight,
       ),
       child: Focus(
         onKeyEvent: (node, event) {
