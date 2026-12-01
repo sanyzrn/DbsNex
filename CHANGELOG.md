@@ -12,9 +12,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **More reliable drafts.** Saved notes and edits you have reverted no longer come back as old drafts.
 
-- **Safer Markdown and text imports.** Code and arithmetic keep their symbols when formatting is removed. Pasted and imported text keeps its line breaks, and large imports end on a whole letter or emoji.
+- **Safer Markdown and text imports.** Code and arithmetic keep their symbols when formatting is removed. Paste and text import recognise more kinds of line breaks, and large imports keep the final letter or emoji intact.
 
 - **Consistent text direction.** Lines of numbers or punctuation follow nearby text in previews and the editor. Family Fund rules and reasons support separate directions for each paragraph.
+
+- **Quick capture paste.** A new icon distinguishes Paste from the Send arrow.
 
 ## v2.9.9
 
