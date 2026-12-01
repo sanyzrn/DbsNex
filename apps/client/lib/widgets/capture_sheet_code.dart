@@ -13,30 +13,8 @@ extension _CaptureCode on _CaptureSheetState {
     return NexCodeSnippet(code: text, language: _codeLanguage).markdown;
   }
 
-  void _selectLanguage(NexCodeLanguage language) {
-    if (_closing) return;
-    _codeLanguageChosen = true;
-    if (language == _codeLanguage) return;
-    if (widget.preferences.haptics) unawaited(HapticFeedback.selectionClick());
-    _set(() {
-      _codeLanguage = language;
-      controller.language = language;
-    });
-    // The journal is what a relaunch recovers from; it has to carry the
-    // language too, or a snippet recovered after a crash reopens in the
-    // language it had before the picker moved.
-    try {
-      widget.services.captureJournal.writeSoon(
-        _draftId,
-        _wireContent(controller.text),
-      );
-    } catch (_) {}
-    if (controller.text.trim().isNotEmpty) unawaited(flush());
-  }
-
   void _codeChanged(String text) {
-    if (!_codeLanguageChosen &&
-        _codeLanguage == NexCodeLanguage.plainText &&
+    if (_codeLanguage == NexCodeLanguage.plainText &&
         _latestText.trim().isEmpty &&
         text.length > 1) {
       if (nexSuggestCodeLanguage(text) case final language?) {
@@ -48,17 +26,6 @@ extension _CaptureCode on _CaptureSheetState {
     }
     changed(text);
   }
-
-  Widget _codeToolbar() => NexCodeToolbar(
-    key: const ValueKey('capture-code-toolbar'),
-    pickerKey: const ValueKey('capture-code-language'),
-    language: _codeLanguage,
-    controller: controller,
-    focus: _fieldFocus,
-    enabled: !_closing,
-    onEdited: changed,
-    onSelected: _selectLanguage,
-  );
 }
 
 bool get _hardwareCodeModifier {
