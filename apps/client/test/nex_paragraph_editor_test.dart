@@ -41,7 +41,7 @@ void main() {
   /// Every paragraph as the editor actually lays it out: its text, the
   /// direction it was given, and the side it aligns to.
   List<TextComponent> laidOut(WidgetTester tester) => [
-    for (final element in find.byType(TextComponent).evaluate())
+    for (final element in find.bySubtype<TextComponent>().evaluate())
       (element.widget as TextComponent),
   ];
 

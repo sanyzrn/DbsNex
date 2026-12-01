@@ -103,7 +103,9 @@ void main() {
     // movement did the opposite.
     final controller = await pump(tester, 'سلام hello');
     expect(
-      tester.widget<TextComponent>(find.byType(TextComponent)).textDirection,
+      tester
+          .widget<TextComponent>(find.bySubtype<TextComponent>())
+          .textDirection,
       TextDirection.rtl,
     );
 
@@ -146,7 +148,9 @@ void main() {
     // character, as it does in any right-to-left text.
     final controller = await pump(tester, 'hello سلام');
     expect(
-      tester.widget<TextComponent>(find.byType(TextComponent)).textDirection,
+      tester
+          .widget<TextComponent>(find.bySubtype<TextComponent>())
+          .textDirection,
       TextDirection.ltr,
     );
 
@@ -439,7 +443,7 @@ void main() {
     expect(controller.selection.baseOffset, greaterThanOrEqualTo(5));
     expect(
       tester
-          .widgetList<TextComponent>(find.byType(TextComponent))
+          .widgetList<TextComponent>(find.bySubtype<TextComponent>())
           .map((paragraph) => paragraph.textDirection),
       [TextDirection.rtl, TextDirection.ltr],
     );

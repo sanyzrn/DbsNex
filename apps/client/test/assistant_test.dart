@@ -972,7 +972,7 @@ Sure, here you go:
         .widgetList<TextComponent>(
           find.descendant(
             of: find.byType(AiChatSheet),
-            matching: find.byType(TextComponent),
+            matching: find.bySubtype<TextComponent>(),
           ),
         )
         .map((paragraph) => paragraph.textDirection)

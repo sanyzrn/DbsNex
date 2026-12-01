@@ -4,6 +4,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.11
+
+- **More precise taps in Persian text.** Tap after the last emoji to place the cursor at the end of the line. A single tap just outside selected text clears the selection.
+
 ## v2.9.10
 
 - **Undo and redo on phones.** Use the buttons in the note editor to step back through edits and restore them. Undo, redo and select-all also work with a Persian hardware keyboard.

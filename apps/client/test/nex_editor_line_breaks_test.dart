@@ -83,12 +83,12 @@ void main() {
   }
 
   List<String> paragraphs(WidgetTester tester) => [
-    for (final element in find.byType(TextComponent).evaluate())
+    for (final element in find.bySubtype<TextComponent>().evaluate())
       (element.widget as TextComponent).text.toPlainText(),
   ];
 
   List<TextDirection?> directions(WidgetTester tester) => [
-    for (final element in find.byType(TextComponent).evaluate())
+    for (final element in find.bySubtype<TextComponent>().evaluate())
       (element.widget as TextComponent).textDirection,
   ];
 
@@ -188,7 +188,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SuperEditor),
-        matching: find.byType(TextComponent),
+        matching: find.bySubtype<TextComponent>(),
       ),
       findsNWidgets(2),
     );

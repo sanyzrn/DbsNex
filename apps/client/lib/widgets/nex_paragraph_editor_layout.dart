@@ -64,7 +64,7 @@ class _NexParagraphComponentBuilder extends ParagraphComponentBuilder {
     if (componentViewModel is! ParagraphComponentViewModel) return null;
     // Nex paragraphs have no block indentation. Use their text component
     // directly so opening a long note doesn't lay out a row per paragraph.
-    final child = TextComponent(
+    final child = _NexTextComponent(
       key: componentContext.componentKey,
       text: componentViewModel.text,
       textStyleBuilder: componentViewModel.textStyleBuilder,
@@ -114,6 +114,71 @@ class _NexParagraphComponentBuilder extends ParagraphComponentBuilder {
             ),
       child: child,
     );
+  }
+}
+
+class _NexTextComponent extends TextComponent {
+  const _NexTextComponent({
+    required super.key,
+    required super.text,
+    required super.textStyleBuilder,
+    required super.textDirection,
+    required super.textAlign,
+    required super.textScaler,
+    required super.underlines,
+    required super.selectionColor,
+  });
+
+  @override
+  TextComponentState createState() => _NexTextComponentState();
+}
+
+class _NexTextComponentState extends TextComponentState {
+  @override
+  TextNodePosition? getPositionAtOffset(Offset localOffset) {
+    final hit = super.getPositionAtOffset(localOffset);
+    if (hit == null || hit.offset <= 0 || hit.offset >= widget.text.length) {
+      return hit;
+    }
+
+    final text = widget.text.toPlainText();
+    final start = nexSnapGrapheme(text, hit.offset, upstream: true);
+    final end = nexNextGraphemeEnd(text, start);
+    if (widget.textDirection == TextDirection.rtl &&
+        end == text.length &&
+        end - start > 1) {
+      // Some trailing clusters (e.g. emoji flags) are shaped left to right.
+      // A tap in the left margin can resolve to the start of that run.
+      final paragraphEnd = TextNodePosition(offset: end);
+      final edge = getRectForPosition(paragraphEnd);
+      if (localOffset.dx <= edge.left &&
+          localOffset.dy >= edge.top &&
+          localOffset.dy < edge.bottom) {
+        return paragraphEnd;
+      }
+    }
+    if (start == hit.offset) return hit;
+    final before = TextNodePosition(offset: start);
+    final after = TextNodePosition(
+      offset: end,
+      affinity: TextAffinity.upstream,
+    );
+
+    // Flutter can report a UTF-16 offset inside an emoji even for a tap in
+    // the space after it. Affinity alone can snap that hit to the wrong side
+    // of an RTL cluster. Use the actual caret edges of the rendered cluster.
+    double distanceTo(TextNodePosition position) {
+      final rect = getRectForPosition(position);
+      final y = localOffset.dy.clamp(rect.top, rect.bottom).toDouble();
+      return (localOffset - Offset(rect.left, y)).distanceSquared;
+    }
+
+    final beforeDistance = distanceTo(before);
+    final afterDistance = distanceTo(after);
+    if (beforeDistance == afterDistance) {
+      return hit.affinity == TextAffinity.upstream ? before : after;
+    }
+    return beforeDistance < afterDistance ? before : after;
   }
 }
 
@@ -182,6 +247,11 @@ class _NexParagraphHighlightPainter extends CustomPainter {
   // This painter owns the highlight so only the levelled geometry is painted.
   double? _cachedWidth;
   Path? _cachedPath;
+
+  // The highlight sits above Super Editor's tap recognizer. Let taps reach it
+  // even when a selection is painted over the full width of the paragraph.
+  @override
+  bool hitTest(Offset position) => false;
 
   @override
   void paint(Canvas canvas, Size size) {

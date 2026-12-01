@@ -68,7 +68,7 @@ void main() {
     ) async {
       await pumpEditor(tester);
       final hint = tester.getRect(find.text('یادداشت'));
-      final paragraph = tester.getRect(find.byType(TextComponent).first);
+      final paragraph = tester.getRect(find.bySubtype<TextComponent>().first);
       // The same top, the same height: the placeholder is the line the caret
       // will be on, not a line below it.
       expect(hint.top, closeTo(paragraph.top, 0.5));

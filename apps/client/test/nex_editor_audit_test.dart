@@ -172,7 +172,7 @@ void main() {
     ) async {
       final controller = await pumpEditor(tester, text: 'سلام\nEnglish');
       List<RenderObject?> parents() => find
-          .byType(TextComponent)
+          .bySubtype<TextComponent>()
           .evaluate()
           .map((element) => element.renderObject!.parent)
           .toList();
