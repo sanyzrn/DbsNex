@@ -18,6 +18,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Quick capture paste.** A new icon distinguishes Paste from the Send arrow.
 
+- **Habit calendar.** Checking in or undoing a check-in in an earlier month keeps that month open.
+
 ## v2.9.9
 
 - **Reliable deletion in mixed-language text.** Backspace and Delete keep Persian letters with diacritics and multi-part emoji intact, including flags.

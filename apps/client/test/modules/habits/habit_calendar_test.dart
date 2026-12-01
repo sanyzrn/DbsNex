@@ -239,24 +239,17 @@ void main() {
     }
 
     testWidgets(
-      'a tap on an earlier day makes its check-in; again, undoes it',
+      'a check-in in the previous month keeps that month open for undo',
       (tester) async {
         final store = await seeded();
         await tester.pumpWidget(app(store));
         await settle(tester);
         final now = DateTime.now();
-        // The day before yesterday is in this month or the last; go back if it
-        // is not on this page.
-        final target = now.subtract(const Duration(days: 2));
-        final dayKey = key(target);
-        if (target.month != now.month) {
-          await reveal(
-            tester,
-            find.byKey(const ValueKey('habit-month-previous')),
-          );
-          await tester.tap(find.byKey(const ValueKey('habit-month-previous')));
-          await tester.pumpAndSettle();
-        }
+        final dayKey = key(DateTime(now.year, now.month - 1, 28));
+        final previous = find.byKey(const ValueKey('habit-month-previous'));
+        await reveal(tester, previous);
+        await tester.tap(previous);
+        await tester.pumpAndSettle();
         final finder = find.byKey(ValueKey('habit-day-$dayKey'));
         await reveal(tester, finder);
         await tester.tap(finder);

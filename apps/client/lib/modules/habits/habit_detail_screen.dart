@@ -438,6 +438,9 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
             ],
             const SizedBox(height: NexSpacing.md),
             HabitCalendarPanel(
+              // The rate panel can appear above the calendar on check-in.
+              // Keep the month the reader was browsing as the list changes.
+              key: ValueKey(habit.id),
               habit: habit,
               logged: logged,
               color: color,
