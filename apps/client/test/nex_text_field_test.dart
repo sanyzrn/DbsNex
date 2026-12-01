@@ -13,7 +13,7 @@ import 'package:super_editor/super_editor.dart';
 import 'support/text_input.dart';
 
 List<TextDirection?> _directions(WidgetTester tester) => [
-  for (final element in find.byType(TextComponent).evaluate())
+  for (final element in find.bySubtype<TextComponent>().evaluate())
     (element.widget as TextComponent).textDirection,
 ];
 

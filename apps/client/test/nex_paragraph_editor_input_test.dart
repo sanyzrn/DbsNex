@@ -55,7 +55,7 @@ void main() {
       tester.widget<SuperEditor>(find.byType(SuperEditor)).editor;
 
   List<TextComponent> laidOut(WidgetTester tester) => [
-    for (final element in find.byType(TextComponent).evaluate())
+    for (final element in find.bySubtype<TextComponent>().evaluate())
       (element.widget as TextComponent),
   ];
 

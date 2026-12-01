@@ -133,7 +133,7 @@ void main() {
     expect(controller.text, 'سلام دنیا \nHello ');
 
     final lines = [
-      for (final element in find.byType(TextComponent).evaluate())
+      for (final element in find.bySubtype<TextComponent>().evaluate())
         (
           element.widget as TextComponent,
           text: (element.widget as TextComponent).text.toPlainText(),
@@ -378,7 +378,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.text, note);
     final directions = [
-      for (final element in find.byType(TextComponent).evaluate())
+      for (final element in find.bySubtype<TextComponent>().evaluate())
         (element.widget as TextComponent).textDirection,
     ];
     expect(directions, [

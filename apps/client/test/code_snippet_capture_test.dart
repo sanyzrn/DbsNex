@@ -154,7 +154,9 @@ void main() {
     tester.testTextInput.log.clear();
     await tester.tap(find.text(l10n.captureKindNote));
     await tester.pumpAndSettle();
-    final paragraph = tester.widget<TextComponent>(find.byType(TextComponent));
+    final paragraph = tester.widget<TextComponent>(
+      find.bySubtype<TextComponent>(),
+    );
     expect(paragraph.textDirection, TextDirection.rtl);
     expect(focus.hasFocus, isTrue);
     expect(controller.text, '   سلام');

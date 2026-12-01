@@ -107,7 +107,7 @@ void main() {
     await open(tester, initial: text);
 
     final directions = [
-      for (final element in find.byType(TextComponent).evaluate())
+      for (final element in find.bySubtype<TextComponent>().evaluate())
         (element.widget as TextComponent).textDirection,
     ];
     expect(directions, [
@@ -125,7 +125,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final after = [
-      for (final element in find.byType(TextComponent).evaluate())
+      for (final element in find.bySubtype<TextComponent>().evaluate())
         (element.widget as TextComponent).textDirection,
     ];
     expect(after, directions);

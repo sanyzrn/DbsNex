@@ -171,7 +171,7 @@ void main() {
     expect(controller.text, '**سلام\nHello**');
     expect(
       [
-        for (final element in find.byType(TextComponent).evaluate())
+        for (final element in find.bySubtype<TextComponent>().evaluate())
           (element.widget as TextComponent).text.toPlainText(),
       ],
       ['**سلام', 'Hello**'],
