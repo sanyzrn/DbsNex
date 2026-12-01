@@ -319,26 +319,27 @@ void main() {
     expect(notes.single.content, 'once upon a time');
   });
   testWidgets(
-    'a language change that could not be saved keeps the sheet open',
+    'a code-to-note switch that could not be saved keeps the sheet open',
     (tester) async {
       // The words did not change, only the fence around them. Closing used to
-      // compare the two texts alone, so a failed language write closed the
-      // sheet over a note still saved in the old language.
+      // compare the two texts alone, so a failed update could close the
+      // sheet over a note still saved as fenced code.
       await boot();
       await showSheet(tester, initialKind: CaptureKind.code);
       final field = nexInputs();
       await enterNexText(tester, field, 'void main() {}');
       await tester.pumpAndSettle(const Duration(milliseconds: 500));
       const detected = '```dart\nvoid main() {}\n```';
-      const changed = '```python\nvoid main() {}\n```';
+      const changed = 'void main() {}';
       expect((await db.timeline()).single.content, detected);
 
-      // Pick a different language from the one detected on paste. Both
-      // writes fail: the picker starts one and closing retries it.
+      // The debounced write fails and closing retries it.
       db.failUpdates = 2;
-      await tester.tap(find.byKey(const ValueKey('capture-code-language')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Python'));
+      final sheet = find.byType(CaptureSheet);
+      final l10n = AppLocalizations.of(tester.element(sheet));
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.text(l10n.captureKindNote)),
+      );
       await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(
         (await db.timeline()).single.content,
@@ -351,7 +352,7 @@ void main() {
       expect(
         find.byType(CaptureSheet),
         findsOneWidget,
-        reason: 'closing over a fence that never landed loses the language',
+        reason: 'closing before the updated text lands loses the mode switch',
       );
 
       db.failUpdates = 0;

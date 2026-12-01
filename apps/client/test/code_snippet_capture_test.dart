@@ -92,12 +92,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> chooseLanguage(
-    WidgetTester tester,
-    String label, {
-    Key key = const ValueKey('capture-code-language'),
-  }) async {
-    await tester.tap(find.byKey(key));
+  Future<void> chooseLanguage(WidgetTester tester, String label) async {
+    await tester.tap(find.byKey(const ValueKey('snippet-code-language')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(label).last);
     await tester.pumpAndSettle();
@@ -107,10 +103,9 @@ void main() {
     tester,
   ) async {
     await openComposer(tester);
-    await enterNexText(tester, _field, _code);
+    const source = 'void main() {\n  print(1);\n}\n';
+    await enterNexText(tester, _field, source);
     await tester.pumpAndSettle();
-    final l10n = AppLocalizations.of(tester.element(find.byType(CaptureSheet)));
-    await chooseLanguage(tester, l10n.codeLanguageDart);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -119,14 +114,14 @@ void main() {
     expect(notes, hasLength(1));
     final note = notes.single;
     final expected = NexCodeSnippet(
-      code: _code,
+      code: source,
       language: NexCodeLanguage.dart,
     );
     expect(note.type, NoteType.text);
     expect(note.content, expected.markdown);
     // The wrapper and the language are storage; the clipboard is the code.
-    expect(note.copyText, _code);
-    expect(NexCodeSnippet.parse(note.content!)!.code, _code);
+    expect(note.copyText, source);
+    expect(NexCodeSnippet.parse(note.content!)!.code, source);
   });
 
   testWidgets('switching between Code and Note keeps text and keyboard focus', (
@@ -174,22 +169,6 @@ void main() {
     );
   });
 
-  testWidgets('the language button changes what is saved', (tester) async {
-    await openComposer(tester);
-    await enterNexText(tester, _field, 'println("hi")');
-    final l10n = AppLocalizations.of(tester.element(find.byType(CaptureSheet)));
-    await chooseLanguage(tester, l10n.codeLanguagePython);
-    // Changing the language is itself a note change: it must reach the note
-    // without another keystroke.
-    await tester.pumpAndSettle();
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
-    final note = (await services.timeline(limit: 5)).single;
-    expect(note.content, '```python\nprintln("hi")\n```');
-  });
-
   testWidgets('capture puts Code last and detects the pasted language', (
     tester,
   ) async {
@@ -210,9 +189,9 @@ void main() {
           return tester.getCenter(chip).dx;
         }).toList();
     expect(modeCenters, orderedEquals([...modeCenters]..sort()));
-    expect(find.byTooltip(l10n.codeIndent), findsOneWidget);
-    expect(find.byTooltip(l10n.codeOutdent), findsOneWidget);
-    expect(find.text(l10n.codeLanguagePython), findsOneWidget);
+    expect(find.byTooltip(l10n.codeIndent), findsNothing);
+    expect(find.byTooltip(l10n.codeOutdent), findsNothing);
+    expect(find.byKey(const ValueKey('capture-code-language')), findsNothing);
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -225,49 +204,10 @@ void main() {
     expect(glyph.language, NexCodeLanguage.python);
   });
 
-  testWidgets(
-    'the Persian language palette fits above a phone keyboard and returns to the same caret',
-    (tester) async {
-      await preferences.setLocale('fa');
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(360, 780);
-      addTearDown(tester.view.reset);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await openComposer(tester);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      await enterNexText(tester, _field, 'a + b');
-      final input = tester.widget<TextField>(_field).controller!;
-      input.selection = const TextSelection.collapsed(offset: 2);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('capture-code-language')));
-      await tester.pumpAndSettle();
-      expect(
-        find.byType(ChoiceChip),
-        findsNWidgets(NexCodeLanguage.selectable.length),
-      );
-      final php = find.widgetWithText(ChoiceChip, 'PHP');
-      await tester.ensureVisible(php);
-      await tester.tap(php);
-      await tester.pumpAndSettle();
-      expect(input.selection.extentOffset, 2);
-      expect(input.text, 'a + b');
-      expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('the web languages are selectable and the PHP source is kept', (
-    tester,
-  ) async {
+  testWidgets('capture detects PHP and preserves the source', (tester) async {
     await openComposer(tester);
     const code = r'<?php echo $name;';
     await enterNexText(tester, _field, code);
-    await tester.tap(find.byKey(const ValueKey('capture-code-language')));
-    await tester.pumpAndSettle();
-    expect(find.text('HTML'), findsOneWidget);
-    expect(find.text('CSS'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'PHP'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -358,11 +298,7 @@ void main() {
 
     const edited = '\tprint("سلام");   \n\n';
     await enterNexText(tester, editor, edited);
-    await chooseLanguage(
-      tester,
-      l10n.codeLanguagePython,
-      key: const ValueKey('snippet-code-language'),
-    );
+    await chooseLanguage(tester, l10n.codeLanguagePython);
     await tester.tap(find.text(l10n.save));
     await tester.pumpAndSettle();
 
@@ -388,11 +324,7 @@ void main() {
     );
     await tester.tap(find.text(l10n.edit));
     await tester.pumpAndSettle();
-    await chooseLanguage(
-      tester,
-      l10n.codeLanguagePlainText,
-      key: const ValueKey('snippet-code-language'),
-    );
+    await chooseLanguage(tester, l10n.codeLanguagePlainText);
     await tester.tap(find.text(l10n.save));
     await tester.pumpAndSettle();
     final plain = tester.widget<NexCodeText>(find.byType(NexCodeText));

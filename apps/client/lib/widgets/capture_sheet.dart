@@ -25,7 +25,7 @@ import '../platform/nex_services.dart';
 import '../platform/voice_spool.dart';
 import 'code_editing_controller.dart';
 import 'code_input.dart';
-import 'code_language_button.dart';
+import 'code_language_button.dart' show nexIndentCode, nexSuggestCodeLanguage;
 import 'nex_banner.dart';
 import 'recording_sheet.dart' show NexLiveWaveform, NexRecordingDot;
 import 'reminder_picker.dart';
@@ -99,6 +99,8 @@ class _CaptureSheetState extends State<CaptureSheet>
     language: NexCodeLanguage.plainText,
   );
   final _fieldFocus = FocusNode();
+  final _inputRowKey = GlobalKey();
+  double? _inputHeightOnSwitch;
 
   Timer? debounce;
   String? noteId;
@@ -107,9 +109,8 @@ class _CaptureSheetState extends State<CaptureSheet>
   String _draftId = newUuidV7();
   Future<void> _writes = Future.value();
 
-  /// The language a code box will save as, until the person chooses another.
+  /// The language detected for this code draft.
   NexCodeLanguage _codeLanguage = NexCodeLanguage.plainText;
-  bool _codeLanguageChosen = false;
 
   /// The fenced Markdown last written for the current [persisted] words.
   ///
@@ -300,6 +301,8 @@ class _CaptureSheetState extends State<CaptureSheet>
     final beforeTyped = _latestText.trim().isNotEmpty;
     final beforeAny = _latestText.isNotEmpty;
     final beforeKeeping = _keepsAsNote(_latestText);
+    final resizeInput = _inputHeightOnSwitch != null && value != _latestText;
+    if (resizeInput) _inputHeightOnSwitch = null;
     _latestText = value;
     try {
       widget.services.captureJournal.writeSoon(_draftId, _wireContent(value));
@@ -311,7 +314,8 @@ class _CaptureSheetState extends State<CaptureSheet>
         _fail();
       }
     }
-    if (beforeTyped != value.trim().isNotEmpty ||
+    if (resizeInput ||
+        beforeTyped != value.trim().isNotEmpty ||
         beforeAny != value.isNotEmpty ||
         beforeKeeping != _keepsAsNote(value)) {
       setState(() {});
@@ -620,21 +624,10 @@ class _CaptureSheetState extends State<CaptureSheet>
                   : KeyedSubtree(
                       key: const ValueKey('capture-field'),
                       child: TextFieldTapRegion(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (shown == CaptureKind.code) _codeToolbar(),
-                            Row(
-                              key: const ValueKey('capture-input-row'),
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // The whole width: the primary button is
-                                // the one place Paste lives.
-                                Expanded(child: _field(context, l10n)),
-                              ],
-                            ),
-                          ],
+                        child: Row(
+                          key: _inputRowKey,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [Expanded(child: _field(context, l10n))],
                         ),
                       ),
                     ),
