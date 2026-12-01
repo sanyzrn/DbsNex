@@ -785,6 +785,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get undo => 'Undo';
 
   @override
+  String get undoLastEdit => 'Undo last edit';
+
+  @override
+  String get redoEdit => 'Redo edit';
+
+  @override
   String get cancel => 'Cancel';
 
   @override

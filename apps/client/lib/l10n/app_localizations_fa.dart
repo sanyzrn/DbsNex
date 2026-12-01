@@ -776,6 +776,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get undo => 'برگرداندن';
 
   @override
+  String get undoLastEdit => 'برگرداندن آخرین تغییر';
+
+  @override
+  String get redoEdit => 'تکرار تغییر';
+
+  @override
   String get cancel => 'بی‌خیال';
 
   @override

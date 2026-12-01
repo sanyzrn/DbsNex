@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
@@ -76,24 +77,35 @@ class EditorDrafts {
   /// run on Dart's I/O threads. A [clear] that lands while the write is
   /// still going wins: the finished file is dropped instead of published.
   Future<void> writeImage(String key, Uint8List bytes) async {
-    final generation = _imageGeneration[key] ?? 0;
+    final generation = (_imageGeneration[key] ?? 0) + 1;
+    _imageGeneration[key] = generation;
     final target = File('${_file(key).path}.image');
-    await target.parent.create(recursive: true);
-    final staging = File('${target.path}.tmp');
-    await staging.writeAsBytes(bytes, flush: true);
-    if ((_imageGeneration[key] ?? 0) != generation) {
-      if (await staging.exists()) await staging.delete();
-      return;
+    final staging = File('${target.path}.$generation.tmp');
+    try {
+      await target.parent.create(recursive: true);
+      await staging.writeAsBytes(bytes, flush: true);
+      // Only the atomic rename runs synchronously. A clear or a newer write
+      // cannot interleave between checking ownership and publishing.
+      if (_imageGeneration[key] == generation) staging.renameSync(target.path);
+    } finally {
+      if (staging.existsSync()) staging.deleteSync();
     }
-    await staging.rename(target.path);
   }
 
   void clear(String key) {
     _soon.remove(key);
     _imageGeneration[key] = (_imageGeneration[key] ?? 0) + 1;
     final file = _file(key);
-    if (file.existsSync()) file.deleteSync();
-    final image = File('${file.path}.image');
-    if (image.existsSync()) image.deleteSync();
+    // The staging files a crash or a racing write can leave behind are not
+    // drafts, but they are disk the next clear should not keep.
+    for (final path in [
+      file.path,
+      '${file.path}.tmp',
+      '${file.path}.image',
+      '${file.path}.image.tmp',
+    ]) {
+      final leftover = File(path);
+      if (leftover.existsSync()) leftover.deleteSync();
+    }
   }
 }

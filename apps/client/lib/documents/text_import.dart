@@ -88,9 +88,15 @@ abstract final class NexTextImport {
     if (text == null) return null;
     final tidy = _tidy(text);
     if (tidy.isEmpty) return null;
-    return tidy.length > maxCharacters
-        ? tidy.substring(0, maxCharacters)
-        : tidy;
+    if (tidy.length <= maxCharacters) return tidy;
+    // Cut on a character's edge. A plain substring at the limit can leave
+    // half an emoji or a Persian letter without its harakah at the end of
+    // the note — the unreadable glyph the editor's grapheme rules exist to
+    // prevent, imported wholesale.
+    return tidy.substring(
+      0,
+      nexSnapGrapheme(tidy, maxCharacters, upstream: true),
+    );
   }
 
   static String? _byKind(Uint8List bytes, String path, String extension) {
@@ -377,9 +383,13 @@ abstract final class NexTextImport {
 
   /// Normalised line endings, no trailing spaces, at most one blank line in a
   /// row.
+  ///
+  /// Every break in Unicode's mandatory set (UAX #14) becomes the editor's
+  /// one `\n` separator — CRLF and CR from Windows sources, and VT, FF, NEL,
+  /// LS and PS from web and JavaScript sources — so an imported note opens
+  /// with the same paragraphs the editor's own paste path would have built.
   static String _tidy(String text) => text
-      .replaceAll('\r\n', '\n')
-      .replaceAll('\r', '\n')
+      .replaceAll(nexLineBreaks, '\n')
       .split('\n')
       .map((l) => l.trimRight())
       .join('\n')

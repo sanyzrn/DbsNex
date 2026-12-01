@@ -60,11 +60,15 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
     with NexDraftGuard<ChecklistCaptureSheet> {
   String get _draftKey => widget.draftKey;
   @override
-  void discardDraft() => widget.preferences.editorDrafts?.clear(_draftKey);
+  void discardDraft() {
+    _closing = true;
+    widget.preferences.editorDrafts?.clear(_draftKey);
+  }
+
   @override
-  bool get hasUnsavedChanges =>
-      _editing &&
-      _text.text != (widget.initial?.map((e) => e.text).join('\n') ?? '');
+  bool get hasUnsavedChanges => _editing && _text.text != _savedText;
+  late final String _savedText =
+      widget.initial?.map((item) => item.text).join('\n') ?? '';
   final TextEditingController _text = TextEditingController();
 
   @override
@@ -72,7 +76,7 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
     super.initState();
     final initial = widget.initial;
     if (initial != null) {
-      final lines = [for (final item in initial) item.text].join('\n');
+      final lines = _savedText;
       // Caret at the end, explicitly: the field autofocuses, and an edit that
       // opens with the cursor in front of the first word is one that starts
       // by making you scroll to where you meant to type.
@@ -83,15 +87,21 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
     }
     final draft = widget.preferences.editorDrafts?.read(_draftKey)?['text'];
     if (draft is String) {
-      // The caret carried across, for the same reason [initial] sets it
-      // explicitly above: assigning `.text` resets the selection to
-      // invalid, which the editor reads as the start of the text — an edit
-      // that opens in front of the first character is one that starts by
-      // scrolling to where you meant to type.
-      _text.value = TextEditingValue(
-        text: draft,
-        selection: TextSelection.collapsed(offset: draft.length),
-      );
+      if (draft == _savedText) {
+        // The draft already says what the saved list says: nothing unsaved,
+        // and no reason to bring an old copy back later.
+        widget.preferences.editorDrafts?.clear(_draftKey);
+      } else {
+        // The caret carried across, for the same reason [initial] sets it
+        // explicitly above: assigning `.text` resets the selection to
+        // invalid, which the editor reads as the start of the text — an edit
+        // that opens in front of the first character is one that starts by
+        // scrolling to where you meant to type.
+        _text.value = TextEditingValue(
+          text: draft,
+          selection: TextSelection.collapsed(offset: draft.length),
+        );
+      }
     }
     _lastText = _text.text;
     _text.addListener(_onChanged);
@@ -122,8 +132,17 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
   String _lastText = '';
 
   void _onChanged() {
-    if (_text.text == _lastText) return;
-    widget.preferences.editorDrafts?.writeSoon(_draftKey, {'text': _text.text});
+    if (_closing || _text.text == _lastText) return;
+    // The items as they were saved. Back at them, there is nothing unsaved
+    // to recover; clearing the draft here is what keeps a stale one from
+    // resurfacing the next time the list is opened.
+    if (_text.text == _savedText) {
+      widget.preferences.editorDrafts?.clear(_draftKey);
+    } else {
+      widget.preferences.editorDrafts?.writeSoon(_draftKey, {
+        'text': _text.text,
+      });
+    }
     setState(() => _lastText = _text.text);
   }
 

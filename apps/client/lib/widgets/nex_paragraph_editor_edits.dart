@@ -1,8 +1,11 @@
 part of 'nex_paragraph_editor.dart';
 
-final _paragraphBreak = RegExp(r'\r\n?|\n');
+// `nexLineBreaks` (from nex_core) is the one line-break set: every sequence
+// it matches is a paragraph break, in every path — a paste, an IME delta, a
+// rebuild, a file import. A `\r` from a Windows clipboard and a U+2028 from
+// a web clipboard are the same question, answered in the same place.
 
-extension _NexParagraphEdits on _NexParagraphEditorState {
+extension _NexParagraphEdits on NexParagraphEditorState {
   void _normalizeEdit(
     EditContext context,
     RequestDispatcher dispatcher,
@@ -30,7 +33,7 @@ extension _NexParagraphEdits on _NexParagraphEditorState {
     for (final id in changedIds) {
       final node = _document.getNodeById(id);
       if (node is! ParagraphNode) continue;
-      final matches = _paragraphBreak
+      final matches = nexLineBreaks
           .allMatches(node.text.toPlainText())
           .toList();
       if (matches.isNotEmpty) breaks[id] = matches;
@@ -114,7 +117,7 @@ extension _NexParagraphEdits on _NexParagraphEditorState {
   void _enforceLength(RequestDispatcher dispatcher) {
     final limit = widget.maxLength;
     if (limit == null || limit == TextField.noMaxLength) return;
-    final text = _NexParagraphEditorState._join(_document);
+    final text = NexParagraphEditorState._join(_document);
     if (text == _knownText || text.characters.length <= limit) return;
     final selection =
         _absoluteSelection() ?? TextSelection.collapsed(offset: text.length);
@@ -185,7 +188,7 @@ extension _NexParagraphEdits on _NexParagraphEditorState {
     // Split the node the replacement actually landed in: when the deleted
     // range began at a paragraph's start, that is not the node the range
     // started in.
-    if (_paragraphBreak.hasMatch(replacement)) {
+    if (nexLineBreaks.hasMatch(replacement)) {
       _normalizeParagraphs(dispatcher, [insertAt?.nodeId ?? at.nodeId]);
     }
   }
@@ -216,7 +219,7 @@ extension _NexParagraphEdits on _NexParagraphEditorState {
       ChangeSelectionRequest(
         documentSelection,
         SelectionChangeType.placeCaret,
-        _NexParagraphEditorState._controllerSelection,
+        NexParagraphEditorState._controllerSelection,
       ),
     ]);
   }

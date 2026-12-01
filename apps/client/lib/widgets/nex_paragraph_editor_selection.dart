@@ -1,6 +1,6 @@
 part of 'nex_paragraph_editor.dart';
 
-extension _NexParagraphSelection on _NexParagraphEditorState {
+extension _NexParagraphSelection on NexParagraphEditorState {
   void _hideToolbars() {
     if (_controlsColor != null) {
       _androidControls.hideToolbar();
@@ -39,6 +39,10 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
       await Clipboard.setData(ClipboardData(text: text));
     } on PlatformException {
       return;
+    } on MissingPluginException {
+      // A host without a clipboard implementation must not turn Copy into a
+      // crash; the selection simply stays where it is.
+      return;
     }
     if (!mounted) return;
     _clipboardRequest++;
@@ -56,6 +60,9 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
     try {
       pasted = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     } on PlatformException {
+      return;
+    } on MissingPluginException {
+      // No clipboard service on this host: Paste has nothing to offer.
       return;
     }
     if (pasted == null ||
@@ -76,8 +83,8 @@ extension _NexParagraphSelection on _NexParagraphEditorState {
         const ClearComposingRegionRequest(),
         InsertTextRequest(
           documentPosition: _composer.selection?.extent ?? target,
-          textToInsert: pasted.contains('\r')
-              ? pasted.replaceAll(_paragraphBreak, '\n')
+          textToInsert: pasted.contains(_foreignLineBreak)
+              ? pasted.replaceAll(nexLineBreaks, '\n')
               : pasted,
           attributions: const {},
         ),

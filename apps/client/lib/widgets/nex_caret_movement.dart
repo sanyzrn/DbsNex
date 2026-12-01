@@ -293,6 +293,71 @@ TextPosition? nexVisualCaretInLayout(
   return null;
 }
 
+/// The word boundary nearest to [from] on screen in the move's direction,
+/// or null when the line has none that way.
+///
+/// Word movement is the other horizontal move that used to run in logical
+/// order while the plain arrow beside it ran visually. The boundaries come
+/// from the layout's own word breaking — the platform's rules, right for
+/// Persian and for identifiers like `flutter_test` — and the chosen one is
+/// the nearest caret **on screen** in the direction of the move, on the line
+/// the caret is already on.
+///
+/// The word under the caret and the words either side of it all contribute:
+/// from the start of a word, the way back is the end of the word before,
+/// which is not a boundary of the word under the caret. When no boundary
+/// lies that way on this line, the line's visual edge has been reached and
+/// the caller crosses it.
+TextPosition? nexVisualWordInLayout(
+  TextPosition from, {
+  required bool forward,
+  required int textLength,
+  required TextRange Function(int offset) wordRangeAt,
+  required Rect Function(TextPosition) rectForCaret,
+}) {
+  final origin = rectForCaret(from);
+  if (!origin.isFinite || origin.height <= 0) return null;
+  final candidates = <int>{};
+  for (final probe in {from.offset, from.offset - 1, from.offset + 1}) {
+    if (probe < 0 || probe > textLength) continue;
+    final range = wordRangeAt(probe);
+    if (range.start < 0 || range.end > textLength) continue;
+    candidates
+      ..add(range.start)
+      ..add(range.end);
+  }
+  candidates.remove(from.offset);
+
+  final onTheWay = <TextPosition>[];
+  for (final offset in candidates) {
+    for (final affinity in TextAffinity.values) {
+      final rect = rectForCaret(
+        TextPosition(offset: offset, affinity: affinity),
+      );
+      if (!rect.isFinite || rect.height <= 0 || !_sameLine(origin, rect)) {
+        continue;
+      }
+      final towards = forward
+          ? rect.left > origin.left + _epsilon
+          : rect.left < origin.left - _epsilon;
+      if (towards) {
+        onTheWay.add(TextPosition(offset: offset, affinity: affinity));
+      }
+    }
+  }
+  if (onTheWay.isEmpty) return null;
+  onTheWay.sort((a, b) {
+    final ax = rectForCaret(a).left;
+    final bx = rectForCaret(b).left;
+    final byPlace = forward ? ax.compareTo(bx) : bx.compareTo(ax);
+    if (byPlace != 0) return byPlace;
+    // The same screen position from a boundary's two sides: the offset's own
+    // caret is the one every other move expects to start from.
+    return a.affinity == TextAffinity.downstream ? -1 : 1;
+  });
+  return onTheWay.first;
+}
+
 /// [offset] with the affinity that puts its caret nearest [originX], on the
 /// side the move is going and on [line]. Null when neither affinity qualifies.
 ///

@@ -56,6 +56,17 @@ void main() {
     expect(read(utf8.encode('\uFEFFسلام'), 'bom.txt'), 'سلام');
   });
 
+  test('every Unicode line break becomes the editor\'s own separator', () {
+    // U+2028 and friends are line breaks to the file's author (UAX #14);
+    // leaving them in a note puts invisible characters in it that no
+    // surface can display. The same set the editor's paste path answers by.
+    expect(
+      read(utf8.encode('one\u2028two\u000Bthree\u0085four\u2029five'), 'a.txt'),
+      'one\ntwo\nthree\nfour\nfive',
+    );
+    expect(read(utf8.encode('a\u2028b\r\nc\rd'), 'a.log'), 'a\nb\nc\nd');
+  });
+
   test('RTF keeps its words, code page and Unicode escapes', () {
     const rtf =
         r"{\rtf1\ansi\ansicpg1256{\fonttbl{\f0 Tahoma;}}{\*\generator x;}"
@@ -129,6 +140,23 @@ void main() {
       '| name | amount |\n| --- | --- |\n| Rent, flat | 100 |',
     );
     expect(read(utf8.encode('{"a": 1}\n'), 'a.json'), '```json\n{"a": 1}\n```');
+  });
+
+  test('a note cut at the limit keeps its last character whole', () {
+    final limit = NexTextImport.maxCharacters;
+    // The cut falls inside the emoji: its high surrogate is the limit's
+    // last code unit. The note must end before the emoji, not inside it.
+    final huge = '${'a' * (limit - 1)}😀 and the rest';
+    final text = read(utf8.encode(huge), 'a.txt')!;
+    expect(text.length, limit - 1);
+    expect(text.endsWith('a'), isTrue);
+    expect(text.runes.last, 0x61);
+
+    // A cut between two emoji is already a boundary and stays where it is.
+    final pair = '${'b' * (limit - 2)}😀😀';
+    final whole = read(utf8.encode(pair), 'a.txt')!;
+    expect(whole.length, limit);
+    expect(whole.runes.last, 0x1F600);
   });
 
   test('nothing readable is null, never an empty note', () {

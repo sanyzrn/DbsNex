@@ -150,6 +150,23 @@ void main() {
       final out = NexTextFormatting.clear(source, 0, source.length);
       expect(out.text, '# Title b');
     });
+
+    test('leaves arithmetic alone in a note that has Markdown in it', () {
+      // `2 * 3 * 4` is multiplication, not emphasis. The old pattern matched
+      // the whole run between two markers, so clearing a selection — or
+      // previewing a note with a heading in it — deleted both operators.
+      const source = '# Plan\n2 * 3 * 4';
+      final out = NexTextFormatting.clear(source, 0, source.length);
+      expect(out.text, source);
+    });
+
+    test('keeps the code inside a code span', () {
+      // The backticks are formatting; what they contain is the person's
+      // code, down to the asterisks and underscores in it.
+      const source = 'run `2 * 3 * 4` now';
+      final out = NexTextFormatting.clear(source, 0, source.length);
+      expect(out.text, 'run 2 * 3 * 4 now');
+    });
   });
 
   group('NexMarkdownText.plain', () {
@@ -179,6 +196,59 @@ void main() {
     test('drops quote markers', () {
       expect(NexMarkdownText.plain('> quoted\nplain'), 'quoted\nplain');
     });
+
+    test('preserves arithmetic in a note that has Markdown in it', () {
+      // The gate sends any note with a heading to the stripper; the stripper
+      // must not read the note's arithmetic as emphasis while it is there.
+      expect(NexMarkdownText.plain('# Plan\n2 * 3 * 4'), 'Plan\n2 * 3 * 4');
+      expect(NexMarkdownText.plain('# Plan\n2 _ 3 _ 4'), 'Plan\n2 _ 3 _ 4');
+    });
+
+    test('still strips a real emphasis span', () {
+      expect(NexMarkdownText.plain('a *b* c'), 'a b c');
+      expect(NexMarkdownText.plain('a _b_ c'), 'a b c');
+      // Intraword `*` is emphasis in CommonMark and stays stripped.
+      expect(NexMarkdownText.plain('2 *3* 4'), '2 3 4');
+    });
+
+    test('keeps code content out of the marker passes', () {
+      expect(NexMarkdownText.plain('# Plan\n`2 * 3 * 4`'), 'Plan\n2 * 3 * 4');
+      // The content is the person's code, markers and all.
+      expect(NexMarkdownText.plain('`**not bold**`'), '**not bold**');
+      expect(NexMarkdownText.plain('**run `a * b` now**'), 'run a * b now');
+      expect(NexMarkdownText.plain('[Run ``a`b``](https://x.dev)'), 'Run a`b');
+    });
+
+    test('drops a fence and its info string, and keeps the code', () {
+      expect(
+        NexMarkdownText.plain('```dart\nfinal x = 1;\n```'),
+        'final x = 1;\n',
+      );
+      expect(NexMarkdownText.plain('~~~\ncode\n~~~'), 'code\n');
+      // An indented fence is still a fence, and its indentation is not code.
+      expect(
+        NexMarkdownText.plain('  ```dart\nfinal x = 1;\n  ```'),
+        'final x = 1;\n',
+      );
+      // A fence among prose leaves the prose's markers to the prose passes,
+      // and the blank line after the block stays a blank line.
+      expect(
+        NexMarkdownText.plain('```dart\nfinal x = 1;\n```\n**bold**'),
+        'final x = 1;\n\nbold',
+      );
+    });
+
+    test(
+      'keeps code when fences differ in length or reach the preview cut',
+      () {
+        expect(
+          NexMarkdownText.plain('````md\n~~~\n```\n*literal*\n`````\n**bold**'),
+          '~~~\n```\n*literal*\n\nbold',
+        );
+        expect(NexMarkdownText.plain('```\n```\n**bold**'), '\nbold');
+        expect(NexMarkdownText.plain('```dart\n*literal*'), '*literal*');
+      },
+    );
   });
 
   group('nexLooksLikeMarkdown', () {

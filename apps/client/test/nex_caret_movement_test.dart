@@ -470,4 +470,139 @@ void main() {
       );
     }
   });
+
+  // --- Word movement -------------------------------------------------------
+
+  /// Ctrl+Arrow on this platform's keyboard: one word, where the eye goes.
+  Future<void> pressWord(
+    WidgetTester tester,
+    LogicalKeyboardKey key, {
+    bool shift = false,
+  }) async {
+    const control = LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(control);
+    try {
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      try {
+        await tester.sendKeyEvent(key);
+      } finally {
+        if (shift) {
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        }
+      }
+    } finally {
+      await tester.sendKeyUpEvent(control);
+    }
+    await tester.pump();
+  }
+
+  testWidgets('Ctrl+Arrow walks a Persian line word by word, rightwards', (
+    tester,
+  ) async {
+    // «سلام دنیا» from the end. The end of the string is the left edge of
+    // the screen, so Ctrl+Right must go back through the words to the right:
+    // the start of دنیا, then the start of سلام — the string's beginning.
+    final controller = await pump(tester, 'سلام دنیا');
+    await place(tester, controller, 9);
+    await pressWord(tester, LogicalKeyboardKey.arrowRight);
+    expect(controller.selection.baseOffset, 5);
+    await pressWord(tester, LogicalKeyboardKey.arrowRight);
+    expect(controller.selection.baseOffset, 0);
+
+    // And back: the end of سلام, then the end of the line.
+    await pressWord(tester, LogicalKeyboardKey.arrowLeft);
+    expect(controller.selection.baseOffset, 4);
+    await pressWord(tester, LogicalKeyboardKey.arrowLeft);
+    expect(controller.selection.baseOffset, 9);
+  });
+
+  testWidgets('Ctrl+Arrow keeps its ordinary word stops in English', (
+    tester,
+  ) async {
+    final controller = await pump(tester, 'Hello world');
+    await place(tester, controller, 0);
+    await pressWord(tester, LogicalKeyboardKey.arrowRight);
+    expect(controller.selection.baseOffset, 5);
+    await pressWord(tester, LogicalKeyboardKey.arrowRight);
+    expect(controller.selection.baseOffset, 11);
+
+    await pressWord(tester, LogicalKeyboardKey.arrowLeft);
+    expect(controller.selection.baseOffset, 6);
+    await pressWord(tester, LogicalKeyboardKey.arrowLeft);
+    expect(controller.selection.baseOffset, 0);
+  });
+
+  testWidgets(
+    'an English word inside a Persian line moves the way it is drawn',
+    (tester) async {
+      // «سلام hello» reads right to left, but hello inside it reads left to
+      // right. From the middle of hello, Ctrl+Right is toward hello's end —
+      // its right edge — not toward the string's beginning on the left.
+      final controller = await pump(tester, 'سلام hello');
+      await place(tester, controller, 7);
+      await pressWord(tester, LogicalKeyboardKey.arrowRight);
+      expect(controller.selection.baseOffset, 10);
+      // Past hello the line is Persian again: right is toward its beginning.
+      await pressWord(tester, LogicalKeyboardKey.arrowRight);
+      expect(controller.selection.baseOffset, 5);
+      await pressWord(tester, LogicalKeyboardKey.arrowRight);
+      expect(controller.selection.baseOffset, 0);
+    },
+  );
+
+  testWidgets('Ctrl+Shift+Arrow extends the selection word by word', (
+    tester,
+  ) async {
+    final controller = await pump(tester, 'سلام دنیا');
+    await place(tester, controller, 9);
+    await pressWord(tester, LogicalKeyboardKey.arrowRight, shift: true);
+    expect(controller.selection.baseOffset, 9);
+    expect(controller.selection.extentOffset, 5);
+    await pressWord(tester, LogicalKeyboardKey.arrowRight, shift: true);
+    expect(controller.selection.baseOffset, 9);
+    expect(controller.selection.extentOffset, 0);
+  });
+
+  testWidgets(
+    'Ctrl+Arrow over a selection collapses to the side it points at',
+    (tester) async {
+      final controller = await pump(tester, 'سلام دنیا');
+      controller.selection = const TextSelection(
+        baseOffset: 9,
+        extentOffset: 0,
+      );
+      await tester.pump();
+      // Right in a Persian line is the string's beginning.
+      await pressWord(tester, LogicalKeyboardKey.arrowRight);
+      expect(controller.selection, const TextSelection.collapsed(offset: 0));
+    },
+  );
+
+  test('nexVisualWordInLayout picks the nearest boundary on screen', () {
+    // 'ab cd' with every caret ten pixels apart, left to right.
+    TextRange words(int offset) => switch (offset) {
+      0 || 1 => const TextRange(start: 0, end: 2),
+      2 => const TextRange(start: 2, end: 3),
+      _ => const TextRange(start: 3, end: 5),
+    };
+    Rect caret(TextPosition position) =>
+        Rect.fromLTWH(position.offset * 10.0, 0, 1, 20);
+
+    TextPosition? move(int from, {required bool forward}) =>
+        nexVisualWordInLayout(
+          TextPosition(offset: from),
+          forward: forward,
+          textLength: 5,
+          wordRangeAt: words,
+          rectForCaret: caret,
+        );
+
+    expect(move(0, forward: true), const TextPosition(offset: 2));
+    expect(move(3, forward: true), const TextPosition(offset: 5));
+    expect(move(2, forward: false), const TextPosition(offset: 0));
+    expect(move(4, forward: false), const TextPosition(offset: 3));
+    // The line's edge: nothing that way.
+    expect(move(5, forward: true), isNull);
+    expect(move(0, forward: false), isNull);
+  });
 }

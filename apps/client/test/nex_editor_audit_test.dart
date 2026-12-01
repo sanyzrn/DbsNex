@@ -12,6 +12,7 @@ import 'package:nex_ui/widgets/nex_selection_highlight.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:super_editor/super_editor.dart';
 import 'package:super_editor/super_editor_test.dart' show SuperEditorInspector;
+import 'package:super_editor/src/test/ime.dart';
 
 import 'support/text_input.dart';
 
@@ -422,6 +423,88 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(controller.text, '_سلام_ دنیا');
+      },
+    );
+
+    testWidgets(
+      'Persian hardware undo, redo and select all follow the physical '
+      'keys',
+      (tester) async {
+        final controller = await pumpEditor(tester, text: 'سلام دنیا');
+        // A history entry, through the IME as a person makes one.
+        final client = imeClientGetter();
+        final value = tester.testTextInput.editingState!;
+        final text = value['text']! as String;
+        final at = value['selectionExtent'] as int;
+        client.updateEditingValueWithDeltas([
+          TextEditingDeltaInsertion(
+            oldText: text,
+            textInserted: 'x',
+            insertionOffset: at,
+            selection: TextSelection.collapsed(offset: at + 1),
+            composing: TextRange.empty,
+          ),
+        ]);
+        await tester.pumpAndSettle();
+        expect(controller.text, contains('x'));
+
+        // Undo with the Persian letter the Z key sends on a Persian layout.
+        await controlKey(
+          const LogicalKeyboardKey(0x0638),
+          PhysicalKeyboardKey.keyZ,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام دنیا');
+
+        // Redo with Shift+Z on the same physical key.
+        await simulateKeyDownEvent(
+          LogicalKeyboardKey.controlLeft,
+          platform: 'web',
+        );
+        await simulateKeyDownEvent(
+          LogicalKeyboardKey.shiftLeft,
+          platform: 'web',
+        );
+        await simulateKeyDownEvent(
+          const LogicalKeyboardKey(0x0638),
+          platform: 'web',
+          physicalKey: PhysicalKeyboardKey.keyZ,
+        );
+        await simulateKeyUpEvent(
+          const LogicalKeyboardKey(0x0638),
+          platform: 'web',
+          physicalKey: PhysicalKeyboardKey.keyZ,
+        );
+        await simulateKeyUpEvent(LogicalKeyboardKey.shiftLeft, platform: 'web');
+        await simulateKeyUpEvent(
+          LogicalKeyboardKey.controlLeft,
+          platform: 'web',
+        );
+        await tester.pumpAndSettle();
+        expect(controller.text, contains('x'));
+
+        // Undo, then redo with Ctrl+Y on the physical Y key.
+        await controlKey(
+          const LogicalKeyboardKey(0x0638),
+          PhysicalKeyboardKey.keyZ,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.text, 'سلام دنیا');
+        await controlKey(
+          const LogicalKeyboardKey(0x063A),
+          PhysicalKeyboardKey.keyY,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.text, contains('x'));
+
+        // Select all with the Persian letter the A key sends.
+        await controlKey(
+          const LogicalKeyboardKey(0x0634),
+          PhysicalKeyboardKey.keyA,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.selection.baseOffset, 0);
+        expect(controller.selection.extentOffset, controller.text.length);
       },
     );
 

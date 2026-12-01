@@ -1292,6 +1292,18 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get undo;
 
+  /// No description provided for @undoLastEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo last edit'**
+  String get undoLastEdit;
+
+  /// No description provided for @redoEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo edit'**
+  String get redoEdit;
+
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:

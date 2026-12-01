@@ -284,6 +284,10 @@ class _FundEditorState extends State<FundEditor> {
                                           maxLength: e.key == 'rules'
                                               ? 3000
                                               : 120,
+                                          // The rules and the reason are
+                                          // prose: the multiline keyboard,
+                                          // so they get the paragraph engine
+                                          // and a direction per paragraph.
                                           keyboardType:
                                               [
                                                 'shares',
@@ -292,6 +296,11 @@ class _FundEditorState extends State<FundEditor> {
                                                 'drawDay',
                                               ].contains(e.key)
                                               ? TextInputType.number
+                                              : [
+                                                  'rules',
+                                                  'reason',
+                                                ].contains(e.key)
+                                              ? TextInputType.multiline
                                               : TextInputType.text,
                                           decoration: InputDecoration(
                                             labelText: s(context, e.key),

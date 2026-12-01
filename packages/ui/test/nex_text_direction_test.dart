@@ -185,6 +185,73 @@ void main() {
     expect(tester.getRect(find.text(persian)).right, 400);
   });
 
+  testWidgets('a neutral line in a mixed note follows the line before it', (
+    tester,
+  ) async {
+    // The editor lays a paragraph of digits between a Persian line and an
+    // English one on the side the paragraph before it was written on. The
+    // reading surface used to give that line the interface's direction, so
+    // the same note sat differently when it was read and when it was edited.
+    const text = 'سلام\n۱۲۳\nHello';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(width: 400, child: NexTextSurface(text, maxLines: 3)),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('سلام')).textDirection,
+      TextDirection.rtl,
+    );
+    expect(
+      tester.widget<Text>(find.text('۱۲۳')).textDirection,
+      TextDirection.rtl,
+      reason: 'the digits follow the Persian line above them',
+    );
+    expect(
+      tester.widget<Text>(find.text('Hello')).textDirection,
+      TextDirection.ltr,
+    );
+
+    // The unclamped, selectable path takes the same rule.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: SizedBox(width: 400, child: NexTextSurface(text))),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('۱۲۳')).textDirection,
+      TextDirection.rtl,
+    );
+  });
+
+  testWidgets('a leading neutral line takes the first strong line after it', (
+    tester,
+  ) async {
+    const text = '۱۲۳\nHello\nسلام';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(width: 400, child: NexTextSurface(text, maxLines: 3)),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('۱۲۳')).textDirection,
+      TextDirection.ltr,
+      reason: 'the digits lead the note, so they follow the first strong line',
+    );
+    expect(
+      tester.widget<Text>(find.text('Hello')).textDirection,
+      TextDirection.ltr,
+    );
+    expect(
+      tester.widget<Text>(find.text('سلام')).textDirection,
+      TextDirection.rtl,
+    );
+  });
+
   testWidgets('a clamped block still gives each line its own direction', (
     tester,
   ) async {

@@ -236,10 +236,18 @@ abstract final class NexMarkdownText {
   static final RegExp _quote = RegExp(r'(^|\n)\s{0,3}>\s?');
   static final RegExp _heading = RegExp(r'(^|\n)\s{0,3}#{1,6}\s+');
 
+  static final RegExp _fence = RegExp(
+    r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)(?=\r?$)',
+    multiLine: true,
+  );
+  static final RegExp _inlineCode = RegExp(
+    r'(?<!`)(`+)(?!`)([^\n]*?)(?<!`)\1(?!`)',
+  );
+
   /// The unwrapping pattern for each marker [plain] strips, longest marker
   /// first so `**bold**` is not read as two `*` pairs.
   static final Map<String, RegExp> _unwraps = {
-    for (final marker in const ['**', '~~', '`', '_', '*'])
+    for (final marker in const ['**', '~~', '_', '*'])
       marker: _unwrapPattern(marker),
   };
 
@@ -249,9 +257,24 @@ abstract final class NexMarkdownText {
     // underscore between two word characters is not emphasis, it is part of
     // `flutter_test_config`. Without this the stripper would quietly damage
     // text nobody ever formatted.
-    return marker == '_'
-        ? RegExp(r'(?<![\w\u0600-\u06FF])_([^\n_]+?)_(?![\w\u0600-\u06FF])')
-        : RegExp('$escaped([^\\n]+?)$escaped');
+    //
+    // `*` and `_` also require the marked words to touch the markers. A
+    // marker with a space just inside it — `2 * 3 * 4`, or `_ 3 _` — is an
+    // operator somebody typed, not emphasis, and stripping it deleted the
+    // characters. The pattern used to match the whole run between two
+    // markers, so the arithmetic lost both operators (and `clear` did the
+    // same to a selected expression). A real emphasis span has no space
+    // against either marker; `*3*` is still intraword emphasis and is
+    // stripped, as CommonMark reads it.
+    if (marker == '_') {
+      return RegExp(
+        r'(?<![\w\u0600-\u06FF])_(?!\s)([^\n_]+?)(?<!\s)_(?![\w\u0600-\u06FF])',
+      );
+    }
+    if (marker == '*') {
+      return RegExp(r'\*(?!\s)([^\n*]+?)(?<!\s)\*');
+    }
+    return RegExp('$escaped([^\\n]+?)$escaped');
   }
 
   /// [source] with the formatting markers removed and the words kept.
@@ -261,19 +284,65 @@ abstract final class NexMarkdownText {
   /// filename; both survive, because a stripper that ate them would corrupt
   /// text that was never formatted in the first place.
   static String plain(String source, {bool headings = true}) {
+    final out = StringBuffer();
+    var start = 0;
+    Match? opening;
+    for (final match in _fence.allMatches(source)) {
+      final fence = match[1]!;
+      final tail = match[2]!;
+      if (opening == null) {
+        if (fence.startsWith('`') && tail.contains('`')) continue;
+        out.write(_plainProse(source.substring(start, match.start), headings));
+        start = match.end;
+        if (source.startsWith('\r', start)) start++;
+        if (source.startsWith('\n', start)) start++;
+        opening = match;
+      } else {
+        final marker = opening[1]!;
+        if (fence[0] != marker[0] ||
+            fence.length < marker.length ||
+            tail.trim().isNotEmpty) {
+          continue;
+        }
+        out.write(source.substring(start, match.start));
+        start = match.end;
+        opening = null;
+      }
+    }
+    final rest = source.substring(start);
+    out.write(opening == null ? _plainProse(rest, headings) : rest);
+    return out.toString();
+  }
+
+  /// Keep code opaque while removing any formatting that wraps it.
+  static String _plainProse(String source, bool headings) {
     var out = source;
+    final code = <String>[];
+    var marker = '\uE000';
+    while (source.contains(marker)) {
+      marker += '\uE000';
+    }
+    out = out.replaceAllMapped(_inlineCode, (match) {
+      final index = code.length;
+      code.add(match[2]!);
+      return '$marker$index$marker';
+    });
     // A link becomes its label. Done first: the URL inside one is full of
     // characters the marker passes below would otherwise chew on.
     out = out.replaceAllMapped(_link, (match) => match[1] ?? '');
     // Longest markers first, so `**bold**` is not read as two `*` pairs.
-    for (final marker in const ['**', '~~', '`', '_', '*']) {
+    for (final marker in const ['**', '~~', '_', '*']) {
       out = _unwrap(out, marker);
     }
     out = out.replaceAllMapped(_quote, (match) => match[1] ?? '');
     if (headings) {
       out = out.replaceAllMapped(_heading, (match) => match[1] ?? '');
     }
-    return out;
+    if (code.isEmpty) return out;
+    return out.replaceAllMapped(
+      RegExp('$marker([0-9]+)$marker'),
+      (match) => code[int.parse(match[1]!)],
+    );
   }
 
   /// How much of a note [preview] will ever read.

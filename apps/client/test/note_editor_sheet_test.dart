@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -13,6 +14,7 @@ import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/note_editor_sheet.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:super_editor/src/test/ime.dart';
 
 /// The editor is where somebody's own words are, and a model is now allowed
 /// to change them. Two things follow from that and are what this file holds:
@@ -560,6 +562,87 @@ void main() {
     final small = tester.getSize(find.byType(NexParagraphEditor)).height;
     expect(field, greaterThan(small * 2));
   });
+
+  /// Types through the IME the way a keyboard does: against its own copy
+  /// of the text, since the editor does not republish after every delta.
+  Future<void> typeThroughIme(WidgetTester tester, String word) async {
+    final client = imeClientGetter();
+    var imeText = tester.testTextInput.editingState!['text']! as String;
+    for (var i = 0; i < word.length; i++) {
+      final at = imeText.length;
+      client.updateEditingValueWithDeltas([
+        TextEditingDeltaInsertion(
+          oldText: imeText,
+          textInserted: word[i],
+          insertionOffset: at,
+          selection: TextSelection.collapsed(offset: at + 1),
+          composing: TextRange.empty,
+        ),
+      ]);
+      imeText += word[i];
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Undo and Redo take back and return the typing', (tester) async {
+    await open(tester, initial: 'سلام');
+    final controller = controllerOf(tester);
+    IconButton historyButton(String tooltip) => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await typeThroughIme(tester, 'د');
+    expect(controller.text, 'سلامد');
+
+    // Nothing to redo until something is taken back.
+    expect(historyButton('Redo edit').onPressed, isNull);
+    await tester.tap(find.byTooltip('Undo last edit'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'سلام');
+
+    await tester.tap(find.byTooltip('Redo edit'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'سلامد');
+    expect(historyButton('Redo edit').onPressed, isNull);
+  });
+
+  testWidgets(
+    'a keystroke that lands after Save does not bring the draft back',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('nex_editor_draft_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final drafts = EditorDrafts(dir.path);
+      preferences.editorDrafts = drafts;
+
+      final result = await open(
+        tester,
+        initial: 'original',
+        draftKey: 'note-9',
+      );
+      final controller = controllerOf(tester);
+      controller.text = 'typed words';
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Save'));
+      // The sheet is popping but still mounted, animating out.
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(result(), 'typed words');
+
+      // The caller saved the note and removed its draft.
+      drafts.clear('note-9');
+      expect(drafts.read('note-9'), isNull);
+
+      // A word the keyboard was composing is committed as the field blurs,
+      // after the save — the editor is still mounted for its exit animation.
+      controller.text = 'typed words and a late word';
+      await tester.pumpAndSettle();
+
+      // The note was saved; nothing is left to "recover" next time.
+      expect(drafts.read('note-9'), isNull);
+    },
+  );
 
   testWidgets('the controls are the same shape in both sizes', (tester) async {
     // ✕ and ✓ with tooltips in either size, rather than words that became

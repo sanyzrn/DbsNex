@@ -51,7 +51,7 @@ class _NexCaretScrollPosition extends ScrollPositionWithSingleContext {
   }
 }
 
-extension _NexParagraphEditorCaretScroll on _NexParagraphEditorState {
+extension _NexParagraphEditorCaretScroll on NexParagraphEditorState {
   void _queueCaretReveal() {
     if (!_focus.hasFocus || widget.readOnly || !widget.enabled) return;
     _caretRevealPending = true;

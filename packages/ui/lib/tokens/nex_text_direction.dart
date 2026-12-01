@@ -329,9 +329,13 @@ class NexTextDirection extends StatelessWidget {
 /// whatever is left, and so on — measured, not guessed, so a long first
 /// paragraph fills the preview on its own the way it would in one language.
 class _MixedPreview extends StatelessWidget {
-  const _MixedPreview(this.lines, this.style, this.budget);
+  const _MixedPreview(this.lines, this.directions, this.style, this.budget);
 
   final List<String> lines;
+
+  /// Each line's resolved direction, aligned with [lines] — see
+  /// [_resolveLineDirections].
+  final List<TextDirection> directions;
   final TextStyle? style;
   final int budget;
 
@@ -343,15 +347,19 @@ class _MixedPreview extends StatelessWidget {
       // A blank line is a row that says nothing: in a clamped preview it is
       // budget spent on air. (The small budgets filter these before they get
       // here; larger ones did not.)
-      final words = lines.where((line) => line.trim().isNotEmpty).toList();
+      final words = <({String line, TextDirection direction})>[
+        for (var i = 0; i < lines.length; i++)
+          if (lines[i].trim().isNotEmpty)
+            (line: lines[i], direction: directions[i]),
+      ];
       var left = budget;
       final children = <Widget>[];
       for (var i = 0; i < words.length; i++) {
-        final line = words[i];
+        final line = words[i].line;
         if (left <= 0) break;
         final painter = TextPainter(
           text: TextSpan(text: line, style: base),
-          textDirection: nexDirectionOf(line) ?? Directionality.of(context),
+          textDirection: words[i].direction,
           textScaler: scaler,
           maxLines: left,
         )..layout(maxWidth: constraints.maxWidth);
@@ -368,6 +376,7 @@ class _MixedPreview extends StatelessWidget {
             moreRemain ? '$line\u2026' : line,
             style,
             rows: rows,
+            direction: words[i].direction,
           ),
         );
         left -= rows;
@@ -382,10 +391,15 @@ class _MixedPreview extends StatelessWidget {
 }
 
 class _DirectionalLine extends StatelessWidget {
-  const _DirectionalLine(this.text, this.style, {this.rows});
+  const _DirectionalLine(this.text, this.style, {this.rows, this.direction});
 
   final String text;
   final TextStyle? style;
+
+  /// The direction this line was resolved to. A line with no strong
+  /// character of its own inherits the nearest line before it, exactly as the
+  /// editor lays the same paragraph — see [_resolveLineDirections].
+  final TextDirection? direction;
 
   /// How many rows this line may take when it is part of a clamped preview,
   /// ending in an ellipsis past them; null lets it wrap freely.
@@ -393,8 +407,8 @@ class _DirectionalLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final direction = nexDirectionOf(text);
-    // [NexTextDirection] rather than the `textDirection` argument alone.
+    final resolved = direction ?? nexDirectionOf(text);
+    // [Directionality] rather than the `textDirection` argument alone.
     // The argument lays the glyphs out; everything *attached* to the
     // paragraph — the selection handles, the magnifier, the menu over a
     // selection — is resolved against the ambient direction, which is the
@@ -402,22 +416,49 @@ class _DirectionalLine extends StatelessWidget {
     // drew its two handles the wrong way round, and dragging one to widen
     // the selection moved the wrong end of it. The same fix the fields got
     // in [NexAutoDirection], for the same reason.
-    return NexTextDirection(
-      text: text,
+    return Directionality(
+      textDirection: resolved ?? Directionality.of(context),
       child: Text(
         text.isEmpty ? '\u200B' : text,
         style: style,
         maxLines: rows,
         overflow: rows != null ? TextOverflow.ellipsis : null,
-        textDirection: direction,
-        textAlign: direction == TextDirection.rtl
+        textDirection: resolved,
+        textAlign: resolved == TextDirection.rtl
             ? TextAlign.right
-            : direction == TextDirection.ltr
+            : resolved == TextDirection.ltr
             ? TextAlign.left
             : TextAlign.start,
       ),
     );
   }
+}
+
+/// The direction each line of a mixed note reads in.
+///
+/// The same rule the editor gives a paragraph: its own first strong
+/// character, else the nearest line before it, else the first strong line
+/// anywhere (for the lines that lead it), else the surface's own direction.
+/// A line of digits between a Persian line and an English one therefore
+/// stays on the side the paragraph before it was written on, instead of
+/// following the interface language and disagreeing with the editor.
+List<TextDirection> _resolveLineDirections(
+  List<String> lines,
+  TextDirection ambient,
+) {
+  final own = [for (final line in lines) nexDirectionOf(line)];
+  TextDirection? first;
+  for (final direction in own) {
+    first ??= direction;
+  }
+  final leading = first ?? ambient;
+  TextDirection? previous;
+  final resolved = <TextDirection>[];
+  for (final direction in own) {
+    previous = direction ?? previous;
+    resolved.add(previous ?? leading);
+  }
+  return resolved;
 }
 
 /// How a [NexTextSurface] takes up room.
@@ -498,7 +539,7 @@ class NexTextSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = _body();
+    final body = _body(context);
     return selectable
         // The app's own menu, not Flutter's default one — see
         // [nexSelectionMenu].
@@ -506,7 +547,7 @@ class NexTextSurface extends StatelessWidget {
         : body;
   }
 
-  Widget _body() {
+  Widget _body(BuildContext context) {
     if (fit == NexTextFit.hug) return _hugged();
     if (text.contains('\n')) {
       // Per line when the lines disagree, clamped or not. It used to be per
@@ -559,7 +600,18 @@ class NexTextSurface extends StatelessWidget {
           lines.join('\n'),
         );
       }
-      if (maxLines != null) return _MixedPreview(lines, style, maxLines!);
+      // Each line keeps its own direction, and a line with no direction of
+      // its own (digits, punctuation, an empty line) follows the nearest
+      // line before it — the same rule the editor lays that paragraph by.
+      // Without this the reading surface and the editor disagreed about a
+      // neutral line between two scripts.
+      final resolved = _resolveLineDirections(
+        lines,
+        Directionality.of(context),
+      );
+      if (maxLines != null) {
+        return _MixedPreview(lines, resolved, style, maxLines!);
+      }
       final shown = lines;
       // One widget per line, so a copy across them needs its line breaks
       // put back — see [NexSelectableLines].
@@ -567,7 +619,10 @@ class NexTextSurface extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
-          children: [for (final line in shown) _DirectionalLine(line, style)],
+          children: [
+            for (var i = 0; i < shown.length; i++)
+              _DirectionalLine(shown[i], style, direction: resolved[i]),
+          ],
         ),
       );
     }

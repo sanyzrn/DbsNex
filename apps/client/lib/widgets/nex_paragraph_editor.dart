@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show BoxHeightStyle, BoxWidthStyle;
 
+import 'package:flutter/foundation.dart'
+    as foundation
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
@@ -23,6 +26,8 @@ part 'nex_paragraph_editor_edits.dart';
 part 'nex_paragraph_editor_format_menu.dart';
 part 'nex_paragraph_editor_graphemes.dart';
 part 'nex_paragraph_editor_handles.dart';
+part 'nex_paragraph_editor_history.dart';
+part 'nex_paragraph_editor_keys.dart';
 part 'nex_paragraph_editor_layout.dart';
 part 'nex_paragraph_editor_selection.dart';
 part 'nex_paragraph_editor_view.dart';
@@ -109,10 +114,10 @@ class NexParagraphEditor extends StatefulWidget {
   final int? maxLength;
 
   @override
-  State<NexParagraphEditor> createState() => _NexParagraphEditorState();
+  State<NexParagraphEditor> createState() => NexParagraphEditorState();
 }
 
-class _NexParagraphEditorState extends State<NexParagraphEditor>
+class NexParagraphEditorState extends State<NexParagraphEditor>
     with WidgetsBindingObserver {
   late MutableDocument _document;
   late MutableDocumentComposer _composer;
@@ -138,7 +143,10 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
 
   TextStyle? _lastStyle;
   Stylesheet? _stylesheet;
-  _FieldHeightCache? _heightCache;
+
+  /// The field mode's paragraph heights, keyed by node. See
+  /// [_MeasuredParagraph] for why it is per paragraph.
+  final _paragraphHeights = <String, _MeasuredParagraph>{};
 
   /// The first line's baseline, measured once per style, scale, locale and
   /// direction rather than on every keystroke. `InputDecorator` asks for it
@@ -193,6 +201,39 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
   /// not look like a second selection change.
   bool _snappingSelection = false;
 
+  /// Where the engine's undo stack stands, for chrome that shows Undo and
+  /// Redo — the note sheet's buttons, for a phone with no Ctrl+Z.
+  ///
+  /// The engine's history is reset by an external write (an AI rewrite, a
+  /// recovered draft), because that replaces the whole editor; this says so
+  /// at the same moment, instead of leaving a button that does nothing.
+  final _history = NexEditorHistory();
+
+  NexEditorHistory get history => _history;
+
+  void _syncHistory() {
+    _history._set(
+      canUndo: _editor.history.isNotEmpty,
+      canRedo: _editor.future.isNotEmpty,
+    );
+  }
+
+  /// Undoes the last edit made in this editor, as Ctrl+Z does.
+  void undo() {
+    if (widget.readOnly || !widget.enabled) return;
+    _editor.undo();
+    _syncHistory();
+    _queueCaretReveal();
+  }
+
+  /// Redoes the last undone edit, as Ctrl+Shift+Z does.
+  void redo() {
+    if (widget.readOnly || !widget.enabled) return;
+    _editor.redo();
+    _syncHistory();
+    _queueCaretReveal();
+  }
+
   /// Lets the selection menus update independently of the editor tree.
   final _clipboardHasText = ValueNotifier(false);
   int _clipboardRequest = 0;
@@ -206,7 +247,13 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       _handleEnter,
       _handleClipboardShortcut,
       _handleFormatShortcut,
+      _handleHistoryShortcut,
+      _handleSelectAllShortcut,
       _handleHorizontalArrow,
+      // Super Editor's undo and redo stay in this list after Nex's own:
+      // they are not exported, so they cannot be filtered out by name, and
+      // Nex's handler above answers every combination they would — on every
+      // keyboard layout — before they get a turn.
       for (final action in defaultImeKeyboardActions)
         if (action != cmdBToToggleBold && action != cmdIToToggleItalics) action,
     ];
@@ -311,7 +358,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
-      _heightCache = null;
+      _paragraphHeights.clear();
       _tearDown(replacing: true);
       _build(widget.controller.text, widget.controller.selection);
       _queueCaretReveal();
@@ -331,6 +378,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       _iosControls.dispose();
     }
     _clipboardHasText.dispose();
+    _history.dispose();
     _tearDown();
     _localFocus.dispose();
     super.dispose();
@@ -449,6 +497,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
         ? selection
         : TextSelection.collapsed(offset: text.length);
     _applySelection(caret);
+    _syncHistory();
   }
 
   /// Adopts [selection] as the document's selection without treating it as a
@@ -487,8 +536,9 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
     // invalid offset while the engine edits from the snapped one, and the next
     // formatting or copy command uses a different place than the caret shows.
     if (_isInBuildPhase) {
+      final controller = widget.controller;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted || !identical(widget.controller, controller)) return;
         _syncSelectionToController();
       });
     } else {
@@ -527,7 +577,7 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
       }
       return;
     }
-    _heightCache = null;
+    _paragraphHeights.clear();
     setState(() {
       _tearDown(replacing: true);
       _build(text, widget.controller.selection);
@@ -541,10 +591,16 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
   }
 
   void _onDocumentChanged(DocumentChangeLog changeLog) {
+    // A paragraph that is gone must not keep its measured height in the map.
+    for (final event in changeLog.changes) {
+      if (event is NodeRemovedEvent) _paragraphHeights.remove(event.nodeId);
+    }
+    // Before the early return: an edit that leaves the joined text as it
+    // was still moved the engine's stack.
+    _syncHistory();
     final text = _join(_document);
     if (text == _knownText) return;
     _knownText = text;
-    _heightCache = null;
     _resolver.directions = _resolveDirections();
     if (_composer.selection == null && _focus.hasFocus) {
       // Undo can reset the composer to its checkpoint with no caret.
@@ -684,108 +740,6 @@ class _NexParagraphEditorState extends State<NexParagraphEditor>
   static String _join(Document document) => document
       .map((node) => node is TextNode ? node.text.toPlainText() : '')
       .join('\n');
-
-  /// Where [offset] sits in the document: the paragraph it is in, and how far
-  /// into that paragraph.
-  ///
-  /// The offset is snapped to a grapheme boundary in that paragraph. A
-  /// controller offset can come from anywhere — a restored draft, a deep link,
-  /// a search hit — and an offset inside a Persian letter + harakah or an
-  /// emoji sequence is not a place a caret can sit. Snapping here is what
-  /// keeps the delete and insert commands from cutting the cluster.
-  DocumentPosition _positionAt(
-    int offset, {
-    TextAffinity affinity = TextAffinity.downstream,
-  }) {
-    var remaining = math.max(0, offset);
-    for (final node in _document) {
-      final length = node is TextNode ? node.text.length : 0;
-      if (remaining <= length) {
-        final text = node is TextNode ? node.text.toPlainText() : '';
-        return DocumentPosition(
-          nodeId: node.id,
-          nodePosition: TextNodePosition(
-            offset: nexSnapGrapheme(
-              text,
-              remaining,
-              upstream: affinity == TextAffinity.upstream,
-            ),
-            affinity: affinity,
-          ),
-        );
-      }
-      remaining -= length + 1;
-    }
-    final last = _document.lastOrNull;
-    return DocumentPosition(
-      nodeId: last?.id ?? '',
-      nodePosition: TextNodePosition(
-        offset: last is TextNode ? last.text.length : 0,
-      ),
-    );
-  }
-
-  /// Resolves two document positions to absolute offsets in a single walk,
-  /// short-circuiting as soon as both nodes have been visited.
-  (int?, int?) _offsetsOf(
-    DocumentPosition first,
-    DocumentPosition second, {
-    bool range = false,
-  }) {
-    final sameNode = first.nodeId == second.nodeId;
-    int? firstOffset;
-    int? secondOffset;
-    var offset = 0;
-    for (final node in _document) {
-      final length = node is TextNode ? node.text.length : 0;
-      if (firstOffset == null && node.id == first.nodeId) {
-        final text = node is TextNode ? node.text.toPlainText() : '';
-        final position = first.nodePosition;
-        final inParagraph = position is TextNodePosition
-            ? nexSnapGrapheme(
-                text,
-                position.offset.clamp(0, length),
-                upstream: range
-                    ? true
-                    : position.affinity == TextAffinity.upstream,
-              )
-            : 0;
-        firstOffset = offset + inParagraph;
-        if (sameNode) {
-          final secondPosition = second.nodePosition;
-          final secondInParagraph = secondPosition is TextNodePosition
-              ? nexSnapGrapheme(
-                  text,
-                  secondPosition.offset.clamp(0, length),
-                  upstream: range
-                      ? false
-                      : secondPosition.affinity == TextAffinity.upstream,
-                )
-              : 0;
-          return (firstOffset, offset + secondInParagraph);
-        }
-      }
-      if (secondOffset == null && node.id == second.nodeId) {
-        final text = node is TextNode ? node.text.toPlainText() : '';
-        final position = second.nodePosition;
-        final inParagraph = position is TextNodePosition
-            ? nexSnapGrapheme(
-                text,
-                position.offset.clamp(0, length),
-                upstream: range
-                    ? false
-                    : position.affinity == TextAffinity.upstream,
-              )
-            : 0;
-        secondOffset = offset + inParagraph;
-      }
-      if (firstOffset != null && secondOffset != null) {
-        return (firstOffset, secondOffset);
-      }
-      offset += length + 1;
-    }
-    return (firstOffset, secondOffset);
-  }
 
   @override
   Widget build(BuildContext context) => _buildEditor(context);

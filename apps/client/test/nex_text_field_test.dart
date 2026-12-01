@@ -275,6 +275,35 @@ void main() {
     expect(changed, 'typed by nobody');
   });
 
+  testWidgets('a private cut notifies onChanged once', (tester) async {
+    // A cut through the private menu changes the controller itself, and a
+    // programmatic controller change does not reach a TextField's own
+    // onChanged. The menu forwards the text exactly once, so the host sees
+    // one edit — not zero, and not two.
+    final controller = TextEditingController(text: 'hello world');
+    addTearDown(controller.dispose);
+    var changes = 0;
+    await pump(
+      tester,
+      NexTextField(
+        controller: controller,
+        onCopy: (_) async {},
+        onChanged: (_) => changes++,
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
+    await tester.pump();
+    final editable = tester.state<EditableTextState>(find.byType(EditableText));
+    editable.showToolbar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cut'));
+    await tester.pumpAndSettle();
+    expect(controller.text, ' world');
+    expect(changes, 1);
+  });
+
   testWidgets('a change made in Dart is in the field', (tester) async {
     // The same truth, the other way round: an AI rewrite, a format, a
     // cleared composer writes into the controller, and the editor shows

@@ -362,6 +362,8 @@
   "addTag": "Add tag",
   "noteDeleted": "Note deleted",
   "undo": "Undo",
+  "undoLastEdit": "Undo last edit",
+  "redoEdit": "Redo edit",
   "cancel": "Cancel",
   "restore": "Restore",
   "rename": "Rename",
