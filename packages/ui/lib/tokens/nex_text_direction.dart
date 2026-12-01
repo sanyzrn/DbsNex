@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/nex_selectable_lines.dart';
 import '../widgets/nex_selection_menu.dart';
+import 'nex_bidi_class.dart';
 
 /// The direction a piece of user text should be laid out in.
 ///
@@ -44,10 +45,8 @@ TextDirection? nexDirectionOf(String? text) {
 /// answer lays it out left to right, so the paragraph sits on the wrong side
 /// of a Persian page. Counting puts it back where it belongs.
 ///
-/// The count is of letters, not of characters: digits, punctuation, spaces,
-/// URLs and emoji carry no direction and are skipped, exactly as they are by
-/// [nexDirectionOf]. Combining marks and Arabic-Indic digits are neutral for
-/// the same reasons spelled out on [_directionOfRune].
+/// The count uses the same strong directional classes as [nexDirectionOf].
+/// Spaces, Persian digits, combining marks and emoji flags do not count.
 ///
 /// A tie falls back to the first strong character, so the answer is still
 /// decided by the text alone and still stable for the same words. Returns
@@ -162,8 +161,30 @@ TextDirection? nexCaretDirectionOf(String text, int caret) =>
 /// A surrogate pair is read as the one rune it is; a lone surrogate carries
 /// no direction.
 TextDirection? _firstStrongDirectionIn(String text, int start, int stop) {
+  var isolateDepth = 0;
   for (var i = start; i < stop; i++) {
     final unit = text.codeUnitAt(i);
+    // UAX #9 P2 skips text inside nested LRI/RLI/FSI ... PDI isolates.
+    if (unit >= 0x2066 && unit <= 0x2068) {
+      isolateDepth++;
+      continue;
+    }
+    if (unit == 0x2069) {
+      if (isolateDepth > 0) isolateDepth--;
+      continue;
+    }
+    if (isolateDepth > 0) {
+      // An unmatched isolate ends at the paragraph boundary. Callers that
+      // scan a whole note can still find a strong character on the next line.
+      if (unit == 0x0A ||
+          unit == 0x0D ||
+          (unit >= 0x1C && unit <= 0x1E) ||
+          unit == 0x85 ||
+          unit == 0x2029) {
+        isolateDepth = 0;
+      }
+      continue;
+    }
     if (unit >= 0xD800 && unit <= 0xDBFF) {
       if (i + 1 < stop) {
         final low = text.codeUnitAt(i + 1);
@@ -183,127 +204,10 @@ TextDirection? _firstStrongDirectionIn(String text, int start, int stop) {
   return null;
 }
 
-/// The direction one character carries, or null if it carries none.
-///
-/// Neutral characters — digits, punctuation, spaces, emoji — deliberately
-/// answer null rather than "left to right": "12:30" is not an English string,
-/// and forcing it would misplace it inside a right-to-left card.
-TextDirection? _directionOfRune(int rune) {
-  // Arabic-Indic and Persian digits, and the number signs that go with them.
-  //
-  // They live inside the Arabic block, so the range below swept them up as
-  // strong right-to-left — which contradicted the paragraph above this
-  // function ("a number… leaves the ambient direction in place") and UAX #9
-  // itself: P2 looks only at *strong* characters, and Unicode gives these
-  // bidi class AN or EN. `"۱۲۳ abc"` is a left-to-right string that answered
-  // rtl purely because its first character was a Persian digit, and a phone
-  // number or a price at the start of a note flipped the whole paragraph in
-  // the English UI. In the Persian one the ambient was already rtl, which is
-  // why this went unnoticed.
-  //
-  // The explicit direction marks come first, because they exist for exactly
-  // this question. LRM and RLM are invisible characters whose whole job is
-  // to say "left to right" or "right to left" — other apps insert them to
-  // pin a paragraph's direction, and pasted text often starts with one. LRM
-  // sits outside every range below and was ignored; RLM and ALM were
-  // answered only by accident of where they live.
-  if (rune == 0x200E) return TextDirection.ltr; // LEFT-TO-RIGHT MARK
-  if (rune == 0x200F || rune == 0x061C) return TextDirection.rtl; // RLM, ALM
-
-  // Then the characters inside the right-to-left blocks that are not strong
-  // at all, which the range below would otherwise sweep up as rtl.
-  //
-  // This used to say the combining marks could be left out because "none of
-  // them can legitimately begin a string". An independent audit supplied the
-  // case: text pasted from elsewhere can begin with a harakah or an Arabic
-  // comma, and `، hello` answered rtl, laying an English sentence out right
-  // to left. UAX #9 gives the comma class CS and the marks class NSM; P2
-  // skips both, and so does this now.
-  if (rune == 0x060C || // ARABIC COMMA (CS)
-      (rune >= 0x0591 && rune <= 0x05BD) || // Hebrew points and accents
-      rune == 0x05BF ||
-      rune == 0x05C1 ||
-      rune == 0x05C2 ||
-      rune == 0x05C4 ||
-      rune == 0x05C5 ||
-      rune == 0x05C7 ||
-      (rune >= 0x0610 && rune <= 0x061A) || // Arabic honorific marks
-      (rune >= 0x064B && rune <= 0x065F) || // harakat: fatha, damma, kasra…
-      rune == 0x0670 || // superscript alef
-      rune == 0x0609 || // ARABIC-INDIC PER MILLE SIGN (ET)
-      rune == 0x060A || // ARABIC-INDIC PER TEN THOUSAND SIGN (ET)
-      (rune >= 0x06D6 && rune <= 0x06DC) || // Quranic annotation marks
-      (rune >= 0x06DF && rune <= 0x06E4) ||
-      rune == 0x06E9 || // ARABIC PLACE OF SAJDAH (ON)
-      rune == 0x06E7 ||
-      rune == 0x06E8 ||
-      (rune >= 0x06EA && rune <= 0x06ED)) {
-    return null;
-  }
-
-  if ((rune >= 0x0660 && rune <= 0x0669) || // Arabic-Indic digits ٠-٩
-      (rune >= 0x06F0 && rune <= 0x06F9) || // Persian digits ۰-۹
-      (rune >= 0x0600 && rune <= 0x0605) || // Arabic number signs
-      (rune >= 0x066A && rune <= 0x066C) || // percent, decimal, thousands
-      rune == 0x06DD) {
-    return null;
-  }
-  // Hebrew, Arabic, Syriac, Thaana, NKo, Samaritan, Mandaic and the Arabic
-  // presentation forms.
-  if ((rune >= 0x0590 && rune <= 0x08FF) ||
-      (rune >= 0xFB1D && rune <= 0xFDFF) ||
-      (rune >= 0xFE70 && rune <= 0xFEFF)) {
-    return TextDirection.rtl;
-  }
-  // The right-to-left scripts written outside the Arabic and Hebrew blocks.
-  // They used to answer null — "no direction" — so a note opening in Adlam,
-  // Yezidi, Phoenician or an Arabic mathematical letter inherited the
-  // interface's direction instead of its own. The ranges are scripts, not a
-  // blanket range, because the same planes hold left-to-right scripts
-  // (Cypriot, Linear B, Deseret) that must not be swept in.
-  if ((rune >= 0x10840 && rune <= 0x1085F) || // Imperial Aramaic
-      (rune >= 0x10860 && rune <= 0x1087F) || // Palmyrene
-      (rune >= 0x10880 && rune <= 0x108AF) || // Nabataean
-      (rune >= 0x108E0 && rune <= 0x108FF) || // Hatran
-      (rune >= 0x10900 && rune <= 0x1091F) || // Phoenician
-      (rune >= 0x10920 && rune <= 0x1093F) || // Lydian
-      (rune >= 0x10A00 && rune <= 0x10A5F) || // Kharoshthi
-      (rune >= 0x10A60 && rune <= 0x10A7F) || // Old South Arabian
-      (rune >= 0x10A80 && rune <= 0x10A9F) || // Old North Arabian
-      (rune >= 0x10AC0 && rune <= 0x10AFF) || // Manichaean
-      (rune >= 0x10B00 && rune <= 0x10B3F) || // Avestan
-      (rune >= 0x10B40 && rune <= 0x10B5F) || // Inscriptional Parthian
-      (rune >= 0x10B60 && rune <= 0x10B7F) || // Inscriptional Pahlavi
-      (rune >= 0x10B80 && rune <= 0x10BAF) || // Psalter Pahlavi
-      (rune >= 0x10C00 && rune <= 0x10C4F) || // Old Turkic
-      (rune >= 0x10C80 && rune <= 0x10CFF) || // Old Hungarian
-      (rune >= 0x10D00 && rune <= 0x10D3F) || // Hanifi Rohingya
-      (rune >= 0x10E80 && rune <= 0x10EBF) || // Yezidi
-      (rune >= 0x10EC0 && rune <= 0x10EFF) || // Arabic Extended-C
-      (rune >= 0x10F00 && rune <= 0x10F2F) || // Old Sogdian
-      (rune >= 0x10F30 && rune <= 0x10F6F) || // Sogdian
-      (rune >= 0x10FB0 && rune <= 0x10FDF) || // Chorasmian
-      (rune >= 0x10FE0 && rune <= 0x10FFF) || // Elymaic
-      (rune >= 0x1E800 && rune <= 0x1E8DF) || // Mende Kikakui
-      (rune >= 0x1E900 && rune <= 0x1E95F) || // Adlam
-      (rune >= 0x1EE00 && rune <= 0x1EEFF)) {
-    // Arabic mathematical alphabetic symbols
-    return TextDirection.rtl;
-  }
-  // Latin, then Latin supplements and IPA, then Greek/Cyrillic/Armenian.
-  if ((rune >= 0x0041 && rune <= 0x005A) ||
-      (rune >= 0x0061 && rune <= 0x007A) ||
-      (rune >= 0x00C0 && rune <= 0x02AF) ||
-      (rune >= 0x0370 && rune <= 0x058F)) {
-    return TextDirection.ltr;
-  }
-  // Devanagari through Greek Extended, then CJK and Hangul.
-  if ((rune >= 0x0900 && rune <= 0x1FFF) ||
-      (rune >= 0x2E80 && rune <= 0xD7FF)) {
-    return TextDirection.ltr;
-  }
-  return null;
-}
+/// Regional indicators have Bidi_Class L. For choosing the app's paragraph
+/// alignment, keep flag emoji neutral like other emoji.
+TextDirection? _directionOfRune(int rune) =>
+    rune >= 0x1F1E6 && rune <= 0x1F1FF ? null : nexStrongDirectionOfRune(rune);
 
 /// Lays [child] out in the direction [text] itself implies.
 ///

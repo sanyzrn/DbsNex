@@ -291,6 +291,42 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
     );
   }
 
+  /// Mirrors external composition without replacing the view or its history.
+  void _applyComposition(TextRange composing) {
+    final previous = _rebuilding;
+    _rebuilding = true;
+    try {
+      _composer.setComposingRegion(
+        composing.isValid &&
+                !composing.isCollapsed &&
+                composing.end <= _knownText.length
+            ? DocumentRange(
+                start: _positionAt(
+                  composing.start,
+                  affinity: TextAffinity.upstream,
+                ),
+                end: _positionAt(composing.end),
+              )
+            : null,
+      );
+    } finally {
+      _rebuilding = previous;
+    }
+  }
+
+  TextRange _absoluteComposing() {
+    final range = _composer.composingRegion.value;
+    if (range == null) return TextRange.empty;
+    final (start, end) = _offsetsOf(
+      range.start,
+      range.end,
+      range: !range.isCollapsed,
+    );
+    return start == null || end == null
+        ? TextRange.empty
+        : TextRange(start: math.min(start, end), end: math.max(start, end));
+  }
+
   /// Normalizes every foreign line break to `\n`, mapping a selection through
   /// the change.
   ///
@@ -298,11 +334,9 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
   /// draft with Unicode line separators. The document model has one node per
   /// paragraph and joins nodes with `\n`. Normalizing here keeps controller
   /// offsets and paragraph boundaries in agreement from the first frame.
-  (String, TextSelection?) _normalizeLineEndings(
-    String text,
-    TextSelection? selection,
-  ) {
-    if (!_foreignLineBreak.hasMatch(text)) return (text, selection);
+  TextEditingValue _normalizeLineEndings(TextEditingValue value) {
+    final text = value.text;
+    if (!_foreignLineBreak.hasMatch(text)) return value;
 
     final buffer = StringBuffer();
     // One entry per old code unit, plus one for the end. Every code unit of
@@ -331,14 +365,23 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
     oldToNew.add(buffer.length);
 
     int map(int offset) => oldToNew[offset.clamp(0, oldToNew.length - 1)];
-    final normalizedSelection = selection == null || !selection.isValid
+    final selection = value.selection;
+    final normalizedSelection = !selection.isValid
         ? selection
         : TextSelection(
             baseOffset: map(selection.baseOffset),
             extentOffset: map(selection.extentOffset),
             affinity: selection.affinity,
+            isDirectional: selection.isDirectional,
           );
-    return (buffer.toString(), normalizedSelection);
+    final composing = value.composing;
+    return TextEditingValue(
+      text: buffer.toString(),
+      selection: normalizedSelection,
+      composing: value.isComposingRangeValid
+          ? TextRange(start: map(composing.start), end: map(composing.end))
+          : TextRange.empty,
+    );
   }
 }
 

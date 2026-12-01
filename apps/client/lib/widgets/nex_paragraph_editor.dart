@@ -190,6 +190,8 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   /// True while this widget is writing the controller, so the controller's
   /// own notification is not mistaken for an external edit.
   bool _writingController = false;
+  TextEditingController? _controllerToReconcile;
+  TextEditingValue? _controllerValueBeingReconciled;
 
   /// True while the document is being rebuilt from an external write, so the
   /// composer's clears and restores are not written back over the caret the
@@ -257,7 +259,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
       for (final action in defaultImeKeyboardActions)
         if (action != cmdBToToggleBold && action != cmdIToToggleItalics) action,
     ];
-    _build(widget.controller.text, widget.controller.selection);
+    _build(widget.controller.value);
     widget.controller.addListener(_onControllerChanged);
     _watchFocus();
   }
@@ -360,7 +362,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
       widget.controller.addListener(_onControllerChanged);
       _paragraphHeights.clear();
       _tearDown(replacing: true);
-      _build(widget.controller.text, widget.controller.selection);
+      _build(widget.controller.value);
       _queueCaretReveal();
     }
   }
@@ -406,27 +408,27 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     }
   }
 
-  /// Builds a fresh document and editor for [text], with the caret at
-  /// [selection] (or at the end when it does not point anywhere).
+  /// Builds a fresh document and editor for the complete controller [value].
   ///
   /// Resolves per-paragraph directions in the same single pass that creates
   /// the paragraph nodes so opening long notes avoids a second full scan.
-  void _build(String text, TextSelection? selection) {
+  void _build(TextEditingValue value) {
     final generation = ++_generation;
     // One contract for the note: paragraphs joined by `\n`. A CRLF or CR
     // from a Windows clipboard, a .docx reader or an old draft is normalized
     // before the nodes are built, and the controller is told the same text so
     // its offsets and the document's agree from the first frame.
-    final normalized = _normalizeLineEndings(text, selection);
-    if (normalized.$1 != text) {
+    final normalized = _normalizeLineEndings(value);
+    if (normalized != value) {
+      TextEditingValue withCaret(TextEditingValue value) =>
+          value.selection.isValid
+          ? value
+          : value.copyWith(
+              selection: TextSelection.collapsed(offset: value.text.length),
+            );
+
       final controller = widget.controller;
-      final originalText = text;
-      final value = TextEditingValue(
-        text: normalized.$1,
-        selection:
-            normalized.$2 ??
-            TextSelection.collapsed(offset: normalized.$1.length),
-      );
+      final originalText = value.text;
       if (_isInBuildPhase) {
         // A controller write notifies the sheet's own listener, which calls
         // setState. That is illegal while this widget is being built, so the
@@ -438,14 +440,18 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
               controller.text != originalText) {
             return;
           }
-          _syncController(value);
+          // Preserve a newer caret or composing range on the same source.
+          final latest = withCaret(_normalizeLineEndings(controller.value));
+          _syncController(latest);
+          _applyComposition(latest.composing);
+          _applySelection(latest.selection);
         });
       } else {
-        _syncController(value);
+        _syncController(withCaret(normalized));
       }
-      text = normalized.$1;
-      selection = normalized.$2;
     }
+    final text = normalized.text;
+    final selection = normalized.selection;
     final lines = text.split('\n');
     // MutableDocument replays history into this same list on undo.
     final nodes = <DocumentNode>[];
@@ -485,6 +491,9 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     _resolver
       ..hasStrongDirection = first != null
       ..directions = directions;
+    // Composition is part of TextEditingValue, not only an IME side channel.
+    // Seed it before attaching listeners, without adding an undo transaction.
+    _applyComposition(normalized.composing);
     _document.addListener(_onDocumentChanged);
     // The composer's own listeners hear about composing regions and
     // interaction mode; the selection is published on its notifier. Listening
@@ -493,7 +502,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     _composer.selectionNotifier.addListener(_snapComposerSelection);
     _composer.selectionNotifier.addListener(_onComposerChanged);
     _composer.composingRegion.addListener(_onCompositionChanged);
-    final caret = selection != null && selection.isValid
+    final caret = selection.isValid
         ? selection
         : TextSelection.collapsed(offset: text.length);
     _applySelection(caret);
@@ -503,7 +512,6 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   /// Adopts [selection] as the document's selection without treating it as a
   /// user interaction.
   void _applySelection(TextSelection selection) {
-    _rebuilding = true;
     final DocumentSelection mappedSelection;
     if (selection.isCollapsed) {
       // A collapsed caret keeps its affinity: upstream snaps to the cluster's
@@ -529,8 +537,13 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
           ? DocumentSelection(base: start, extent: end)
           : DocumentSelection(base: end, extent: start);
     }
-    _composer.setSelectionWithReason(mappedSelection, _controllerSelection);
-    _rebuilding = false;
+    final previous = _rebuilding;
+    _rebuilding = true;
+    try {
+      _composer.setSelectionWithReason(mappedSelection, _controllerSelection);
+    } finally {
+      _rebuilding = previous;
+    }
     // The mapping may have moved the caret onto a grapheme boundary. Publish
     // that correction to the controller too: otherwise the app reads the old,
     // invalid offset while the engine edits from the snapped one, and the next
@@ -552,12 +565,20 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
 
   void _syncSelectionToController() {
     final current = widget.controller.value;
+    if (current.text != _knownText) return;
     // The document's fallback caret is internal until the controller has a
     // selection. Publishing it on mount can mark an untouched form as edited.
-    if (!current.selection.isValid) return;
-    final mapped = _absoluteSelection();
-    if (mapped != null && mapped != current.selection) {
-      _syncController(current.copyWith(selection: mapped));
+    final selection = current.selection.isValid
+        ? _absoluteSelection()?.copyWith(
+                isDirectional: current.selection.isDirectional,
+              ) ??
+              current.selection
+        : current.selection;
+    final composing = _absoluteComposing();
+    if (selection != current.selection || composing != current.composing) {
+      _syncController(
+        current.copyWith(selection: selection, composing: composing),
+      );
     }
   }
 
@@ -565,22 +586,25 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   /// recovered draft, the sheet's undo. The engine's keyboard state is
   /// replaced with it; the controller already holds the truth.
   void _rebuildFromController() {
-    final text = widget.controller.text;
-    if (text == _knownText) {
+    final value = widget.controller.value;
+    if (value.text == _knownText) {
       // Selection-only change: follow it in the document instead of
       // rebuilding, which would drop the composition and the scroll position.
-      final selection = widget.controller.selection;
+      final selection = value.selection;
+      _applyComposition(value.composing);
       if (selection.isValid) {
         final before = _composer.selection;
         _applySelection(selection);
         if (_composer.selection != before) _queueCaretReveal();
+      } else {
+        _syncSelectionToController();
       }
       return;
     }
     _paragraphHeights.clear();
     setState(() {
       _tearDown(replacing: true);
-      _build(text, widget.controller.selection);
+      _build(value);
     });
     _queueCaretReveal();
   }
@@ -613,7 +637,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     }
     _writeController(text);
     _queueCaretReveal();
-    widget.onChanged?.call(text);
+    widget.onChanged?.call(widget.controller.text);
     if (_isField) setState(() {});
   }
 
@@ -697,25 +721,37 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   }
 
   void _syncController(TextEditingValue value) {
+    final controller = widget.controller;
+    // The remaining listeners in this transaction still see the old document.
+    // Let the caller's rewrite reach the editor before publishing again.
+    if (identical(_controllerToReconcile, controller)) return;
+    final wasWriting = _writingController;
     _writingController = true;
     try {
-      widget.controller.value = value;
+      controller.value = value;
     } finally {
-      _writingController = false;
+      _writingController = wasWriting;
     }
-  }
-
-  TextRange _absoluteComposing() {
-    final range = _composer.composingRegion.value;
-    if (range == null) return TextRange.empty;
-    final (start, end) = _offsetsOf(
-      range.start,
-      range.end,
-      range: !range.isCollapsed,
-    );
-    return start == null || end == null
-        ? TextRange.empty
-        : TextRange(start: math.min(start, end), end: math.max(start, end));
+    // A caller may normalize/rewrite the value synchronously in its listener.
+    // Our echo guard must not swallow that external edit. Reconcile after the
+    // engine finishes notifying the transaction, so it cannot write stale text
+    // over the caller's next edit or dispose a view while it is notifying.
+    if (controller.value != value &&
+        controller.value != _controllerValueBeingReconciled) {
+      _controllerToReconcile = controller;
+      scheduleMicrotask(() {
+        if (!identical(_controllerToReconcile, controller)) return;
+        _controllerToReconcile = null;
+        if (mounted && identical(widget.controller, controller)) {
+          _controllerValueBeingReconciled = controller.value;
+          try {
+            _rebuildFromController();
+          } finally {
+            _controllerValueBeingReconciled = null;
+          }
+        }
+      });
+    }
   }
 
   TextSelection? _absoluteSelection() {

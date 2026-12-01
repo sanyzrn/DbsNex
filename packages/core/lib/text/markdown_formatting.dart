@@ -167,7 +167,9 @@ abstract final class NexTextFormatting {
   static NexFormattedText toggleQuote(String text, int start, int end) {
     final range = _Range.of(text, start, end, allowEmpty: true);
     final blockStart = _lineStart(text, range.start);
-    final blockEnd = _lineEnd(text, range.end);
+    // Text selections are half-open. Ending at the next paragraph's start
+    // selects the preceding newline, not any of that next paragraph.
+    final blockEnd = _lineEnd(text, range.isEmpty ? range.end : range.end - 1);
     final block = text.substring(blockStart, blockEnd);
     final lines = block.split('\n');
 
@@ -268,11 +270,15 @@ abstract final class NexMarkdownText {
     // stripped, as CommonMark reads it.
     if (marker == '_') {
       return RegExp(
-        r'(?<![\w\u0600-\u06FF])_(?!\s)([^\n_]+?)(?<!\s)_(?![\w\u0600-\u06FF])',
+        r'(?<![\\\p{L}\p{N}\p{M}_])_(?!\s)([^\n_]+?)(?<![\\\s])_(?![\p{L}\p{N}\p{M}_])',
+        unicode: true,
       );
     }
     if (marker == '*') {
-      return RegExp(r'\*(?!\s)([^\n*]+?)(?<!\s)\*');
+      return RegExp(r'(?<![\\*])\*(?!\s)([^\n*]+?)(?<![\\\s])\*(?!\*)');
+    }
+    if (marker == '~~') {
+      return RegExp(r'(?<![\\~])~~(?![~\s])([^\n~]+?)(?<![\\\s])~~(?!~)');
     }
     return RegExp('$escaped([^\\n]+?)$escaped');
   }
@@ -386,7 +392,8 @@ abstract final class NexMarkdownText {
     // see — no card reaches line two of a four-kilobyte line, let alone the
     // end of this.
     final floor = _previewScanLimit - _previewScanLimit ~/ 4;
-    return source.substring(0, cut >= floor ? cut : _previewScanLimit);
+    final end = cut >= floor ? cut : _previewScanLimit;
+    return source.substring(0, nexSnapGrapheme(source, end, upstream: true));
   }
 
   static String _unwrap(String source, String marker) {
@@ -498,9 +505,13 @@ class _Range {
   static _Range of(String text, int start, int end, {bool allowEmpty = false}) {
     var low = start < end ? start : end;
     var high = start < end ? end : start;
-    if (low < 0) low = 0;
-    if (high > text.length) high = text.length;
-    if (low > high) low = high;
+    low = low.clamp(0, text.length);
+    high = high.clamp(0, text.length);
+    // A caret inside a cluster is still a caret, never an implicit selection.
+    if (low == high) {
+      final caret = nexSnapGrapheme(text, low, upstream: false);
+      return _Range(caret, caret);
+    }
     // A selection can arrive from a controller offset that sits inside a
     // grapheme cluster — a Persian letter and its harakah, an emoji ZWJ
     // sequence, a flag. Formatting must not cut the cluster: include the
@@ -541,12 +552,16 @@ class _Range {
 ///
 /// Deliberately conservative. It looks for constructs that are unambiguous at
 /// the start of a line (a heading, a fence, a list marker, a quote, a rule, a
-/// table row) or paired inline (`**bold**`, `` `code` ``), and ignores
-/// everything else.
+/// table row) or paired inline markers, and ignores everything else.
 bool nexLooksLikeMarkdown(String text) {
   if (text.trim().isEmpty) return false;
   if (text.contains('```')) return true;
   if (_gate.hasMatch(text)) return true;
+  // These are written by the formatting menu too. Keeping them out of the
+  // gate left an italic-only or struck-out note showing its source markers.
+  for (final marker in const ['_', '*', '~~']) {
+    if (NexMarkdownText._unwraps[marker]!.hasMatch(text)) return true;
+  }
   return false;
 }
 

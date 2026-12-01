@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/keyboard_dismisser.dart';
 import 'package:nex_client/widgets/nex_text_field.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
@@ -18,6 +19,46 @@ List<TextDirection?> _directions(WidgetTester tester) => [
 ];
 
 void main() {
+  testWidgets('read-only native fields offer Copy without formatting', (
+    tester,
+  ) async {
+    final controller = TextEditingController.fromValue(
+      const TextEditingValue(
+        text: 'hello world',
+        selection: TextSelection(baseOffset: 0, extentOffset: 5),
+      ),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: NexTextField(
+            controller: controller,
+            maxLines: 1,
+            autofocus: true,
+            readOnly: true,
+            formatting: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final state = tester.state<EditableTextState>(find.byType(EditableText));
+    final menu = state.widget.contextMenuBuilder!(
+      state.context,
+      state,
+    ) as AdaptiveTextSelectionToolbar;
+    final items = menu.buttonItems!;
+    expect(
+      items.map((item) => item.type),
+      contains(ContextMenuButtonType.copy),
+    );
+    expect(items.map((item) => item.label), isNot(contains('Bold')));
+  });
+
   Future<void> pump(WidgetTester tester, Widget field) async {
     await tester.pumpWidget(
       MaterialApp(

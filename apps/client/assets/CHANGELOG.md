@@ -8,6 +8,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **More precise taps in Persian text.** Tap after the last emoji to place the cursor at the end of the line. A single tap just outside selected text clears the selection.
 
+- **More reliable text editing.** Drafts stay available for retry after a temporary storage error. The editor preserves active keyboard composition when normalizing line breaks.
+
+- **More accurate text previews.** Italic and strikethrough render on their own. Quoting a selection that ends at the start of the next paragraph leaves that paragraph alone.
+
 ## v2.9.10
 
 - **Undo and redo on phones.** Use the buttons in the note editor to step back through edits and restore them. Undo, redo and select-all also work with a Persian hardware keyboard.
