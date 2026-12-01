@@ -15,14 +15,17 @@ import 'package:path/path.dart' as p;
 import 'support/nex_harness.dart';
 
 /// W3.2: every request to a provider is written down, on the phone only.
-/// Lets the screen's real file IO finish; fake time alone never completes it.
-Future<void> _settleIo(WidgetTester tester) async {
-  for (var i = 0; i < 5; i++) {
+/// Pumps until the screen reflects the real file operation, even under load.
+Future<void> _expectAfterIo(WidgetTester tester, Finder result) async {
+  final elapsed = Stopwatch()..start();
+  while (result.evaluate().isEmpty &&
+      elapsed.elapsed < const Duration(seconds: 5)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pumpAndSettle();
   }
+  expect(result, findsOneWidget);
 }
 
 void main() {
@@ -90,9 +93,8 @@ void main() {
   test('the key, the path and the content never reach the record', () async {
     // Letters, not digits: a number could turn up inside the timestamp.
     await adapter().suggestTags(note('n1', 'my bank pin is QZXPIN'))!;
-    final raw = File(
-      p.join(dir.path, NexDisclosureLog.fileName),
-    ).readAsStringSync();
+    final raw = File(p.join(dir.path, NexDisclosureLog.fileName))
+        .readAsStringSync();
     expect(raw, isNot(contains('sk-secret')));
     expect(raw, isNot(contains('QZXPIN')));
     expect(raw, isNot(contains('/v1/')));
@@ -131,12 +133,10 @@ void main() {
 
   test('newest first, a torn line skipped, and cleared on request', () async {
     await adapter().suggestTags(note('a', 'first'))!;
-    File(
-      p.join(dir.path, NexDisclosureLog.fileName),
-    ).writeAsStringSync('{"at": "2026-', mode: FileMode.append);
-    File(
-      p.join(dir.path, NexDisclosureLog.fileName),
-    ).writeAsStringSync('\n', mode: FileMode.append);
+    File(p.join(dir.path, NexDisclosureLog.fileName))
+        .writeAsStringSync('{"at": "2026-', mode: FileMode.append);
+    File(p.join(dir.path, NexDisclosureLog.fileName))
+        .writeAsStringSync('\n', mode: FileMode.append);
     await adapter().summarizeText('second, rather longer than its summary');
     final entries = await NexDisclosureLog.read();
     expect(entries.map((e) => e.purpose), [
@@ -177,20 +177,19 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: DisclosuresScreen(services: harness.services),
       ),
     );
-    await _settleIo(tester);
-    expect(find.text('Tag suggestions'), findsOneWidget);
+    await _expectAfterIo(tester, find.text('Tag suggestions'));
     expect(find.textContaining('api.openai.com'), findsOneWidget);
     expect(find.textContaining('From 1 note'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Clear record'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Clear record'));
-    await _settleIo(tester);
-    expect(find.text('Nothing has left this device.'), findsOneWidget);
+    await _expectAfterIo(tester, find.text('Nothing has left this device.'));
   });
 }
