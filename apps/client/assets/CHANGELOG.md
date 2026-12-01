@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## v2.9.11
 
+- **Clearer AI connection feedback.** A green confirmation and a brief sweep around the screen show when the model responds successfully.
+
 - **More precise taps in Persian text.** Tap after the last emoji to place the cursor at the end of the line. A single tap just outside selected text clears the selection.
 
 - **More reliable text editing.** Drafts stay available for retry after a temporary storage error. The editor preserves active keyboard composition when normalizing line breaks.

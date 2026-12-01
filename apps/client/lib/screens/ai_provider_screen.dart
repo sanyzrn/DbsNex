@@ -316,7 +316,7 @@ class _AiProviderScreenState extends State<AiProviderScreen> {
     final theme = Theme.of(context);
     final provider = _config.provider;
     final needsEndpoint = provider.needsBaseUrl;
-    return Scaffold(
+    final page = Scaffold(
       appBar: NexAppBar(title: Text(l10n.aiProvider)),
       // Test and Save live in a bar of their own. Six provider rows plus three
       // fields is more than one screenful, so inline actions sat below the fold
@@ -586,6 +586,21 @@ class _AiProviderScreenState extends State<AiProviderScreen> {
           ],
         ],
       ),
+    );
+    return NexBorderBeam(
+      active: _result?.success ?? false,
+      token: _result,
+      restsUnlit: true,
+      laps: 1,
+      period: const Duration(milliseconds: 1250),
+      borderRadius: const BorderRadius.all(Radius.circular(NexRadius.xl)),
+      thickness: 2.5,
+      strength: 0.95,
+      showGlow: false,
+      // Two bright streaks travel on a faint green outline. The cooler
+      // streak borrows the assistant's blue and violet.
+      colors: _connectionSpectrum,
+      child: page,
     );
   }
 }

@@ -1,5 +1,15 @@
 part of '../ai_provider_screen.dart';
 
+const _connectionSpectrum = <Color>[
+  Color(0x3010A474),
+  Color(0xFF27C487),
+  Color(0xFF47CCE8),
+  Color(0x3010A474),
+  Color(0xFF7295FF),
+  Color(0xFF9B6DFF),
+  Color(0x3010A474),
+];
+
 /// The two actions, always reachable, whatever the list is doing above them.
 class _ActionBar extends StatelessWidget {
   const _ActionBar({
@@ -176,12 +186,19 @@ class _ResultBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final color = result.success
-        ? theme.colorScheme.secondary
-        : theme.colorScheme.error;
+        ? (scheme.brightness == Brightness.dark
+              ? const Color(0xFF69DEA1)
+              : const Color(0xFF087849))
+        : scheme.error;
     return Container(
+      key: const ValueKey('ai-connection-result'),
       padding: const EdgeInsets.all(NexSpacing.md),
       decoration: BoxDecoration(
+        color: result.success
+            ? Color.alphaBlend(color.withValues(alpha: 0.12), scheme.surface)
+            : null,
         borderRadius: BorderRadius.circular(NexRadius.lg),
         border: Border.all(color: color),
       ),
