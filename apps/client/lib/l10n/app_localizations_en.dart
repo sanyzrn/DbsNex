@@ -967,6 +967,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeNight => 'Night';
 
   @override
+  String get themePreviewAppearance => 'Preview appearance';
+
+  @override
   String get themePresetsPaused =>
       'Temporarily unavailable. Your saved themes are kept.';
 

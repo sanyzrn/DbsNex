@@ -250,7 +250,7 @@ Cycle stays on this phone and in your backups. It never appears in your notes, s
 
 ## Appearance, language and calendar
 
-Choose among 20 redesigned palettes under **Settings → Appearance → Theme** — among them bolder pairs, a deep colour beside a bright one: **Lavender**, **Peach & charcoal**, **Bloom** (maroon and mustard), **Dusk** (plum and peach), **Coral** and **Sunflower** (black and yellow). Each has its own light and dark surfaces, and any previously saved palette returns automatically. **Still** stays flat and glass-free. Choosing a palette resets the accent to its own colour; you can then pick a custom accent, whose hue is kept while its brightness is adjusted for readable text. With a palette selected, **Night** uses that palette’s dark appearance; choose **Nex** to restore true OLED black.
+Choose among 20 redesigned palettes under **Settings → Appearance → Theme** — among them bolder pairs, a deep colour beside a bright one: **Lavender**, **Peach & charcoal**, **Bloom** (maroon and mustard), **Dusk** (plum and peach), **Coral** and **Sunflower** (black and yellow). Each palette has its own Light, Dark and Night colors. Use the three preview modes in the gallery to compare them without switching the app’s current appearance. **Still** stays flat and glass-free. Choosing a palette resets the accent to its own colour; you can then pick a custom accent, whose hue is kept while its brightness is adjusted for readable text. Night keeps a true-black OLED page in every palette, with its own card and accent colors.
 
 **Liquid glass** is paused while it is reworked: it is not in Settings for now, and the app draws its plain surfaces. If you had it on, your choice is kept for when it returns.
 

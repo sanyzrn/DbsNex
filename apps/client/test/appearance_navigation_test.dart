@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/appearance_mode.dart';
 import 'package:nex_client/platform/theme_presets.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -64,7 +65,7 @@ void main() {
           expect(row.onTap, isNotNull);
           await tester.tap(themes);
           await tester.pumpAndSettle();
-          // Every palette is a window onto it: all fifteen tiles render.
+          // All palette tiles are available in each preview mode.
           for (final preset in nexThemePresets) {
             expect(
               find.byKey(ValueKey('palette-${preset.id}')),
@@ -77,6 +78,32 @@ void main() {
             nexThemePresets.map((p) => p.id).toSet().length,
             nexThemePresets.length,
           );
+          final paper = find.byKey(const ValueKey('palette-paper'));
+          Finder paperOn(Color page) => find.ancestor(
+            of: paper,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Material && widget.color == page,
+            ),
+          );
+          final original = h.preferences.appearanceMode;
+          for (final (label, mode) in [
+            (l10n.themeDark, NexAppearanceMode.dark),
+            (l10n.themeNight, NexAppearanceMode.night),
+            (l10n.themeLight, NexAppearanceMode.light),
+          ]) {
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(
+              paperOn(
+                nexThemeForAppearance(
+                  mode,
+                  preset: 'paper',
+                ).colorScheme.surface,
+              ),
+              findsOneWidget,
+            );
+            expect(h.preferences.appearanceMode, original);
+          }
           await tester.pumpWidget(const SizedBox());
         },
       );

@@ -508,9 +508,8 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     // the interface's face, and a Persian note inside an English UI keeps its
     // direction (see NexTextSurface) without dragging the whole chrome with it.
     final font = nexFontFor(prefs.locale ?? nexSystemLocale(context));
-    final accentSeed =
-        nexParseTagColor(prefs.accentSeed) ??
-        nexThemePresetSeed(prefs.effectiveThemePreset);
+    final accentSeed = nexParseTagColor(prefs.accentSeed);
+    final preset = prefs.effectiveThemePreset;
     final texture = nexThemeTexture(prefs.effectiveThemePreset);
     // Scaffolds see through to the app's background whenever it shows
     // anything: glass, a pattern, or a theme's motif along the bottom.
@@ -531,29 +530,25 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       themeMode: prefs.themeMode,
       themeAnimationDuration: NexMotion.slow,
       themeAnimationCurve: NexMotion.curve,
-      theme: nexApplyThemePreset(
-        nexSoftLightTheme(
-          comfortMode: prefs.comfortMode,
-          liquidGlass: prefs.effectiveLiquidGlass,
-          transparentScaffold: transparentScaffold,
-          fontFamily: font,
-          accentSeed: accentSeed,
-        ),
-        prefs.effectiveThemePreset,
-        accentSeed,
+      theme: nexThemeForAppearance(
+        NexAppearanceMode.light,
+        preset: preset,
+        accent: accentSeed,
+        comfortMode: prefs.comfortMode,
+        liquidGlass: prefs.effectiveLiquidGlass,
+        transparentScaffold: transparentScaffold,
+        fontFamily: font,
       ),
-      darkTheme: nexApplyThemePreset(
-        (prefs.appearanceMode == NexAppearanceMode.night
-            ? nexOledNightTheme
-            : nexSoftDarkTheme)(
-          comfortMode: prefs.comfortMode,
-          liquidGlass: prefs.effectiveLiquidGlass,
-          transparentScaffold: transparentScaffold,
-          fontFamily: font,
-          accentSeed: accentSeed,
-        ),
-        prefs.effectiveThemePreset,
-        accentSeed,
+      darkTheme: nexThemeForAppearance(
+        prefs.appearanceMode == NexAppearanceMode.night
+            ? NexAppearanceMode.night
+            : NexAppearanceMode.dark,
+        preset: preset,
+        accent: accentSeed,
+        comfortMode: prefs.comfortMode,
+        liquidGlass: prefs.effectiveLiquidGlass,
+        transparentScaffold: transparentScaffold,
+        fontFamily: font,
       ),
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -596,6 +591,8 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
             child: NexAppBackground(
               pattern: prefs.backgroundPattern,
               texture: texture,
+              textureOpacityScale:
+                  prefs.appearanceMode == NexAppearanceMode.night ? 0.6 : 1,
               child: MediaQuery(
                 data: media.copyWith(
                   disableAnimations: media.disableAnimations,

@@ -13,13 +13,14 @@ class _AccentColorRow extends StatelessWidget {
 
   Future<void> _pickColor(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
+    final defaultColor = _themeAccent(context);
     final result = await TagColorPicker.show(
       context,
       // The picker's own fallback when nothing is passed is an arbitrary
       // starter blue meant for a brand-new tag — here it has to be today's
       // actual accent, seed or default, so editing starts from what is
       // already on screen rather than jumping to an unrelated hue.
-      initial: preferences.accentSeed ?? _hex(_themeAccent(preferences)),
+      initial: preferences.accentSeed ?? _hex(defaultColor),
       title: l10n.accentColorPickerTitle,
       preferences: preferences,
       // The app always has an accent — something is drawing the caret right
@@ -27,16 +28,20 @@ class _AccentColorRow extends StatelessWidget {
       // was offering it anyway, as a crossed-out empty dot, for what is
       // actually "back to the one Nex ships with". Naming the colour lets the
       // swatch show it.
-      defaultColor: _themeAccent(preferences),
+      defaultColor: defaultColor,
     );
     if (result == null) return;
     await preferences.setAccentSeed(result.color);
   }
 
   /// The accent the chosen palette brings, or the shipped one for Classic.
-  static Color _themeAccent(NexPreferences preferences) =>
-      nexThemePresetSeed(preferences.effectiveThemePreset) ??
-      NexColors.accentLight;
+  Color _themeAccent(BuildContext context) => nexThemeForAppearance(
+    preferences.appearanceMode.resolve(
+      MediaQuery.platformBrightnessOf(context),
+    ),
+    preset: preferences.effectiveThemePreset,
+    comfortMode: preferences.comfortMode,
+  ).colorScheme.primary;
 
   static String _hex(Color color) =>
       '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
@@ -49,7 +54,7 @@ class _AccentColorRow extends StatelessWidget {
     // was picked. Showing the shipped blue here after choosing Forest made
     // the row disagree with every control around it.
     final swatch =
-        nexParseTagColor(preferences.accentSeed) ?? _themeAccent(preferences);
+        nexParseTagColor(preferences.accentSeed) ?? theme.colorScheme.primary;
     return _Row(
       icon: Icons.color_lens_outlined,
       title: l10n.accentColorSetting,
@@ -134,6 +139,8 @@ class _ThemeScreen extends StatelessWidget {
                       preview: NexThemeSwatch(
                         mode: mode,
                         comfort: preferences.comfortMode,
+                        preset: preferences.effectiveThemePreset,
+                        accent: nexParseTagColor(preferences.accentSeed),
                       ),
                     ),
                 ],

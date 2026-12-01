@@ -27,15 +27,36 @@ void main() {
     );
   });
 
-  Future<void> pump(WidgetTester tester, {http.Client? client}) =>
-      tester.pumpWidget(
-        MaterialApp(
-          theme: nexLightTheme(),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: AiProviderScreen(preferences: preferences, client: client),
-        ),
-      );
+  Future<void> pump(
+    WidgetTester tester, {
+    http.Client? client,
+    bool reducedMotion = false,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: reducedMotion ? nexDarkTheme() : nexLightTheme(),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
+        child: child!,
+      ),
+      home: AiProviderScreen(preferences: preferences, client: client),
+    ),
+  );
+
+  Finder screenBeam(WidgetTester tester) {
+    final size = tester.getSize(find.byType(Scaffold));
+    return find.byElementPredicate((element) {
+      if (element.widget case CustomPaint(:final painter)
+          when painter != null) {
+        final render = element.findRenderObject();
+        return render is RenderBox && render.hasSize && render.size == size;
+      }
+      return false;
+    }, description: 'the full-screen border paint');
+  }
+
+  const resultKey = ValueKey('ai-connection-result');
 
   // The action bar is pinned, so the button is on screen whatever the list
   // above it is scrolled to.
@@ -79,9 +100,8 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(1.6)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.6)),
               child: child!,
             ),
             home: AiProviderScreen(
@@ -167,6 +187,7 @@ void main() {
       expect(preferences.aiProvider.provider, AiProvider.openai);
       expect(preferences.configFor(AiProvider.gemini).apiKey, isEmpty);
       expect(find.textContaining('Connected. Model'), findsNothing);
+      expect(screenBeam(tester), findsNothing);
     },
   );
 
@@ -208,7 +229,22 @@ void main() {
       await tester.pump();
       expect(saveEnabled(tester), isFalse);
       await tester.tap(find.text('Test connection'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(screenBeam(tester), findsOneWidget);
       await tester.pumpAndSettle();
+      expect(screenBeam(tester), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(resultKey),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final result = tester.widget<Container>(find.byKey(resultKey));
+      final style = result.decoration! as BoxDecoration;
+      final border = style.border! as Border;
+      expect(style.color, isNotNull);
+      expect(border.top.color.g, greaterThan(border.top.color.r));
+      expect(find.textContaining('Connected. Model'), findsOneWidget);
 
       expect(find.text('Provider saved.'), findsOneWidget);
       expect(preferences.aiProvider.apiKey, 'second');
@@ -219,6 +255,43 @@ void main() {
       );
     },
   );
+
+  testWidgets('reduced motion keeps the green confirmation without a sweep', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      reducedMotion: true,
+      client: MockClient(
+        (_) async =>
+            http.Response('{"choices":[{"message":{"content":"ok"}}]}', 200),
+      ),
+    );
+    await tester.tap(find.text('Test connection'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(screenBeam(tester), findsNothing);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(resultKey),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final banner = find.byKey(resultKey);
+    expect(banner, findsOneWidget);
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(
+              of: banner,
+              matching: find.byIcon(Icons.check_circle_outline),
+            ),
+          )
+          .color
+          ?.g,
+      greaterThan(0.75),
+    );
+  });
 
   testWidgets('choosing no provider can be saved', (tester) async {
     // The save button used to live inside the block that only renders when a
@@ -299,6 +372,7 @@ void main() {
       expect(requests, 1);
       expect(preferences.aiProvider.apiKey, 'first');
       expect(saveEnabled(tester), isFalse);
+      expect(screenBeam(tester), findsNothing);
     },
   );
 }

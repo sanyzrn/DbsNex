@@ -1562,6 +1562,12 @@ abstract class AppLocalizations {
   /// **'Night'**
   String get themeNight;
 
+  /// No description provided for @themePreviewAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview appearance'**
+  String get themePreviewAppearance;
+
   /// No description provided for @themePresetsPaused.
   ///
   /// In en, this message translates to:

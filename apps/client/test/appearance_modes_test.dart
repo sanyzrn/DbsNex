@@ -128,9 +128,11 @@ void main() {
       await h.preferences.setAppearanceMode(NexAppearanceMode.night);
       await tester.pumpAndSettle();
       expect(app().themeMode, ThemeMode.dark);
-      // The palette's identity wins in Night too: its own tobacco-dark page,
-      // exactly as the previous generation of palettes behaved.
-      expect(app().darkTheme!.colorScheme.surface, const Color(0xFF1A1510));
+      expect(app().darkTheme!.colorScheme.surface, Colors.black);
+      expect(
+        app().darkTheme!.colorScheme.surfaceContainerLow,
+        const Color(0xFF191510),
+      );
       await h.preferences.setAppearanceMode(NexAppearanceMode.dark);
       await tester.pumpAndSettle();
       expect(app().themeMode, ThemeMode.dark);

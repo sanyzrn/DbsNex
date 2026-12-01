@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../widgets/feature_label.dart';
+import 'appearance_mode.dart';
 import 'minimal_theme.dart';
 
 part 'theme_preset_ramps.dart';
 part 'theme_preset_ramps_bold.dart';
+part 'theme_preset_ramps_night.dart';
 
 /// The whole-app palettes — the Theme Atelier.
 ///
@@ -37,8 +39,8 @@ typedef NexThemePreset = ({
   String faDescription,
   Color seed,
   IconData icon,
-  // The palette's designed ramp, light and dark. Null keeps the classic
-  // surfaces — Nex itself, which the base appearance already is.
+  // The original Light and Dark ramps. Night pairs its own OLED surfaces
+  // with the palette's dark ink; Classic uses the built-in appearance.
   NexSurfaceRamp? light,
   NexSurfaceRamp? dark,
 });
@@ -329,13 +331,50 @@ String nexThemePresetDescription(BuildContext context, String id) {
   return nexLabel(context, p.enDescription, p.faDescription);
 }
 
-ThemeData nexApplyThemePreset(ThemeData base, String id, Color? accent) {
+/// Composes the theme used by the app and its previews from the same mode.
+/// Resolve System with [NexAppearanceMode.resolve] before calling.
+ThemeData nexThemeForAppearance(
+  NexAppearanceMode mode, {
+  String preset = 'classic',
+  Color? accent,
+  bool comfortMode = false,
+  bool liquidGlass = false,
+  bool transparentScaffold = false,
+  String? fontFamily,
+}) {
+  final buildBase = switch (mode) {
+    NexAppearanceMode.light || NexAppearanceMode.system => nexSoftLightTheme,
+    NexAppearanceMode.dark => nexSoftDarkTheme,
+    NexAppearanceMode.night => nexOledNightTheme,
+  };
+  final base = buildBase(
+    comfortMode: comfortMode,
+    liquidGlass: liquidGlass,
+    transparentScaffold: transparentScaffold,
+    fontFamily: fontFamily,
+    accentSeed: accent,
+  );
+  return nexApplyThemePreset(base, preset, accent, mode: mode);
+}
+
+ThemeData nexApplyThemePreset(
+  ThemeData base,
+  String id,
+  Color? accent, {
+  NexAppearanceMode? mode,
+}) {
   if (id == 'classic') return base;
   final p = nexThemePresets.firstWhere(
     (p) => p.id == id,
     orElse: () => nexThemePresets.first,
   );
-  final ramp = base.brightness == Brightness.light ? p.light : p.dark;
+  final ramp = switch (mode ?? NexAppearanceMode.system) {
+    NexAppearanceMode.light => p.light,
+    NexAppearanceMode.dark => p.dark,
+    NexAppearanceMode.night => _nightRamps[p.id],
+    NexAppearanceMode.system =>
+      base.brightness == Brightness.light ? p.light : p.dark,
+  };
   // Classic has no ramp, and an unknown id must never invent a look.
   if (ramp == null) return base;
   // An accent somebody picked, as opposed to the palette's own. The palette

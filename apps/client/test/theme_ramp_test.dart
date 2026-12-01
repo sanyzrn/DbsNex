@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/platform/appearance_mode.dart';
 import 'package:nex_client/platform/theme_presets.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -14,16 +15,21 @@ void main() {
   Color blend(Color film, Color backdrop) => Color.alphaBlend(film, backdrop);
 
   for (final preset in nexThemePresets.where((p) => p.id != 'classic')) {
-    for (final dark in [false, true]) {
-      // The bases the app actually composes presets over.
-      final base = dark
-          ? nexSoftDarkTheme(liquidGlass: true, transparentScaffold: true)
-          : nexSoftLightTheme(liquidGlass: true, transparentScaffold: true);
-      final theme = nexApplyThemePreset(base, preset.id, null);
+    for (final mode in [
+      NexAppearanceMode.light,
+      NexAppearanceMode.dark,
+      NexAppearanceMode.night,
+    ]) {
+      final theme = nexThemeForAppearance(
+        mode,
+        preset: preset.id,
+        liquidGlass: true,
+        transparentScaffold: true,
+      );
       final c = theme.colorScheme;
       final visual = theme.extension<NexVisualStyle>()!;
 
-      test('${preset.id} ${dark ? 'dark' : 'light'}: the ramp holds', () {
+      test('${preset.id} ${mode.name}: the ramp holds', () {
         // Structure: a Soft UI theme, flat and see-through over its motif.
         expect(visual.minimal, isTrue);
         // Still is the one palette whose whole point is that nothing
@@ -100,44 +106,65 @@ void main() {
         );
       });
 
-      test(
-        '${preset.id} ${dark ? 'dark' : 'light'}: glass ink stays readable',
-        () {
-          // The wash the theme's own page asks for, over the worst
-          // backdrops a note can put behind a pane.
-          for (final background in [
-            Colors.white,
-            Colors.black,
-            Colors.red,
-            Colors.blue,
-            Colors.green,
+      test('${preset.id} ${mode.name}: glass ink stays readable', () {
+        // The wash the theme's own page asks for, over the worst
+        // backdrops a note can put behind a pane.
+        for (final background in [
+          Colors.white,
+          Colors.black,
+          Colors.red,
+          Colors.blue,
+          Colors.green,
+        ]) {
+          var surface = background;
+          for (final film in [
+            ...visual.glassWash.films,
+            visual.glassWash.lift,
+            visual.glassWash.anchor,
           ]) {
-            var surface = background;
-            for (final film in [
-              ...visual.glassWash.films,
-              visual.glassWash.lift,
-              visual.glassWash.anchor,
-            ]) {
-              surface = blend(film, surface);
-            }
-            expect(
-              contrast(c.onSurface, surface),
-              greaterThanOrEqualTo(4.5),
-              reason: 'panel ink over $background',
-            );
+            surface = blend(film, surface);
           }
           expect(
-            contrast(
-              c.onSurface,
-              visual.floatingContrastGround(theme.brightness),
-            ),
+            contrast(c.onSurface, surface),
             greaterThanOrEqualTo(4.5),
-            reason: 'floating ink on its worst ground',
+            reason: 'panel ink over $background',
           );
-        },
-      );
+        }
+        expect(
+          contrast(
+            c.onSurface,
+            visual.floatingContrastGround(theme.brightness),
+          ),
+          greaterThanOrEqualTo(4.5),
+          reason: 'floating ink on its worst ground',
+        );
+      });
     }
   }
+
+  test('every palette has a black Night page and its own lifted surfaces', () {
+    final nightCards = <Color>{};
+    for (final preset in nexThemePresets) {
+      final night = nexThemeForAppearance(
+        NexAppearanceMode.night,
+        preset: preset.id,
+      ).colorScheme;
+      final dark = nexThemeForAppearance(
+        NexAppearanceMode.dark,
+        preset: preset.id,
+      ).colorScheme;
+      expect(night.surface, Colors.black, reason: preset.id);
+      expect(night.surfaceContainerLow, isNot(dark.surfaceContainerLow));
+      expect(night.surfaceContainerLow.computeLuminance(), greaterThan(0));
+      expect(
+        night.surfaceContainerHigh.computeLuminance(),
+        greaterThan(night.surfaceContainerLow.computeLuminance()),
+        reason: preset.id,
+      );
+      nightCards.add(night.surfaceContainerLow);
+    }
+    expect(nightCards, hasLength(nexThemePresets.length));
+  });
 
   test('classic is the base, untouched', () {
     final base = nexSoftLightTheme();

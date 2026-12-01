@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../platform/appearance_mode.dart';
+import '../platform/theme_presets.dart';
 
 /// One option in a [NexChoiceCards] row.
 class NexChoice<T> {
@@ -161,86 +162,72 @@ class _Card<T> extends StatelessWidget {
 
 /// A miniature of what a theme actually looks like.
 ///
-/// Two bars on a background, in that theme's own colours — the same trick the
-/// system theme pickers use, and the reason it reads instantly.
+/// A miniature of the palette's page, card and accent colours.
 class NexThemeSwatch extends StatelessWidget {
-  const NexThemeSwatch({super.key, required this.mode, required this.comfort});
+  const NexThemeSwatch({
+    super.key,
+    required this.mode,
+    required this.comfort,
+    this.preset = 'classic',
+    this.accent,
+  });
 
   final NexAppearanceMode mode;
   final bool comfort;
+  final String preset;
+  final Color? accent;
 
-  @override
-  Widget build(BuildContext context) {
-    final system = MediaQuery.platformBrightnessOf(context);
-    final dark = switch (mode.materialMode) {
-      ThemeMode.dark => true,
-      ThemeMode.light => false,
-      ThemeMode.system => system == Brightness.dark,
-    };
-    final scheme =
-        (dark
-                ? (mode == NexAppearanceMode.night
-                      ? nexOledNightTheme
-                      : nexSoftDarkTheme)(comfortMode: comfort)
-                : nexSoftLightTheme(comfortMode: comfort))
-            .colorScheme;
-    Widget bar(double width, double opacity) => Container(
-      width: width,
-      height: 3,
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: opacity),
-        borderRadius: BorderRadius.circular(2),
-      ),
-    );
-    final preview = Container(
+  Widget _preview(BuildContext context, NexAppearanceMode appearance) {
+    final scheme = nexThemeForAppearance(
+      appearance,
+      preset: preset,
+      accent: accent,
+      comfortMode: comfort,
+    ).colorScheme;
+    return Container(
       width: 46,
       height: 34,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(NexRadius.sm),
-        border: MediaQuery.highContrastOf(context)
-            ? Border.all(color: scheme.outline)
-            : null,
+        border: Border.all(
+          color: MediaQuery.highContrastOf(context)
+              ? scheme.outline
+              : scheme.outlineVariant,
+        ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          bar(24, 0.85),
-          const SizedBox(height: NexSpacing.xs),
-          bar(16, 0.4),
-        ],
-      ),
-    );
-    if (mode != NexAppearanceMode.system) return preview;
-    // "System" is neither one nor the other, so it shows both: the light half
-    // is drawn over the dark one and clipped down the diagonal.
-    return SizedBox(
-      width: 46,
-      height: 34,
-      child: Stack(
-        children: [
-          preview,
-          ClipPath(
-            clipper: _DiagonalClipper(),
-            child: Container(
-              width: 46,
-              height: 34,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color:
-                    (dark
-                            ? nexSoftLightTheme(comfortMode: comfort)
-                            : nexSoftDarkTheme(comfortMode: comfort))
-                        .colorScheme
-                        .surface,
-                borderRadius: BorderRadius.circular(NexRadius.sm),
-              ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(NexRadius.xs),
+        ),
+        child: Center(
+          child: Container(
+            width: 16,
+            height: 4,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              borderRadius: BorderRadius.circular(NexRadius.xs),
             ),
           ),
-        ],
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (mode != NexAppearanceMode.system) return _preview(context, mode);
+    // System always shows both appearances on either side of the diagonal.
+    return Stack(
+      children: [
+        _preview(context, NexAppearanceMode.dark),
+        ClipPath(
+          clipper: _DiagonalClipper(),
+          child: _preview(context, NexAppearanceMode.light),
+        ),
+      ],
     );
   }
 }

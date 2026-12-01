@@ -452,6 +452,7 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "themeNight": "Night",
+  "themePreviewAppearance": "Preview appearance",
   "themePresetsPaused": "Temporarily unavailable. Your saved themes are kept.",
   "themeSystem": "System",
   "comfortMode": "Comfort Mode",

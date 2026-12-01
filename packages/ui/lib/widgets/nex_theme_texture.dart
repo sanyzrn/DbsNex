@@ -45,6 +45,7 @@ class NexTextureBackdrop extends StatelessWidget {
     required this.texture,
     required this.child,
     this.extent = 0.5,
+    this.opacityScale = 1,
   });
 
   final NexThemeTexture texture;
@@ -52,6 +53,7 @@ class NexTextureBackdrop extends StatelessWidget {
 
   /// How much of the height, from the bottom, the motif occupies.
   final double extent;
+  final double opacityScale;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +64,9 @@ class NexTextureBackdrop extends StatelessWidget {
     final ink =
         (colored ? theme.colorScheme.primary : theme.colorScheme.onSurface)
             .withValues(
-              alpha: colored ? (dark ? 0.22 : 0.18) : (dark ? 0.13 : 0.10),
+              alpha:
+                  (colored ? (dark ? 0.22 : 0.18) : (dark ? 0.13 : 0.10)) *
+                  opacityScale,
             );
     return Stack(
       fit: StackFit.expand,

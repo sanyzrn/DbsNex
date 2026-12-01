@@ -35,6 +35,7 @@ class NexBorderBeam extends StatefulWidget {
     this.colors = nexAssistantSpectrum,
     this.thickness = 1.0,
     this.strength = 0.7,
+    this.showGlow = true,
     this.active = true,
     this.laps = 4,
     this.token,
@@ -65,6 +66,10 @@ class NexBorderBeam extends StatefulWidget {
   /// 0–1. Scales the glow's spread and its opacity together, because those
   /// are the two things that read as one quantity: how brightly it is lit.
   final double strength;
+
+  /// Draws a blurred halo behind the line. Full-screen passes can use just
+  /// the moving stroke to avoid blurring a large area on every frame.
+  final bool showGlow;
 
   /// False stops the animation and leaves the border unpainted.
   final bool active;
@@ -204,6 +209,7 @@ class _NexBorderBeamState extends State<NexBorderBeam>
                           colors: widget.colors,
                           thickness: widget.thickness,
                           strength: widget.strength.clamp(0.0, 1.0),
+                          showGlow: widget.showGlow,
                         ),
                       ),
               ),
@@ -223,6 +229,7 @@ class _BeamPainter extends CustomPainter {
     required this.colors,
     required this.thickness,
     required this.strength,
+    required this.showGlow,
   });
 
   final double turn;
@@ -231,6 +238,7 @@ class _BeamPainter extends CustomPainter {
   final List<Color> colors;
   final double thickness;
   final double strength;
+  final bool showGlow;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -250,14 +258,16 @@ class _BeamPainter extends CustomPainter {
     // The glow first, wide and soft, then the line over it. Drawn as two
     // strokes rather than one blurred one: a blur alone has no core, and a
     // core alone has no light.
-    canvas.drawRRect(
-      shape,
-      Paint()
-        ..shader = sweep(0.55 * strength)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness + 3.5 * strength
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + 3 * strength),
-    );
+    if (showGlow) {
+      canvas.drawRRect(
+        shape,
+        Paint()
+          ..shader = sweep(0.55 * strength)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = thickness + 3.5 * strength
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + 3 * strength),
+      );
+    }
     canvas.drawRRect(
       shape,
       Paint()
@@ -273,6 +283,7 @@ class _BeamPainter extends CustomPainter {
       old.opacity != opacity ||
       old.strength != strength ||
       old.thickness != thickness ||
+      old.showGlow != showGlow ||
       old.borderRadius != borderRadius ||
       !listEquals(old.colors, colors);
 }
