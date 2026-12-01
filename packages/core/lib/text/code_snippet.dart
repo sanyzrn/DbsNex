@@ -12,6 +12,8 @@
 /// change what the snippet says.
 library;
 
+import 'grapheme_boundaries.dart';
+
 /// The supported snippet languages, in picker order.
 enum NexCodeLanguage {
   plainText('text', 'Plain text', 'txt', 'Aa'),
@@ -227,6 +229,7 @@ final class NexCodeSnippet {
           _isHighSurrogate(source.codeUnitAt(previewEnd - 1))) {
         previewEnd--;
       }
+      previewEnd = nexSnapGrapheme(source, previewEnd, upstream: true);
     }
     final code = source.substring(codeStart, previewEnd);
     final id = info.isEmpty ? '' : info.split(_whitespace).first;

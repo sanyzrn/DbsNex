@@ -79,8 +79,15 @@ EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
     // Everything here acts on a selection. With nothing selected the menu is
     // the platform's own — offering "Bold" for a caret would be offering to
     // embolden nothing.
-    if (selection.isValid && !selection.isCollapsed) {
+    final controller = state.widget.controller;
+    bool canFormat() =>
+        state.mounted &&
+        !state.widget.readOnly &&
+        identical(state.widget.controller, controller);
+
+    if (canFormat() && selection.isValid && !selection.isCollapsed) {
       void write(NexFormattedText result) {
+        if (!canFormat()) return;
         state.userUpdateTextEditingValue(
           TextEditingValue(
             text: result.text,
@@ -96,6 +103,7 @@ EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
       void apply(NexFormattedText Function(String, int, int) edit) {
         final value = state.textEditingValue;
         final where = value.selection;
+        if (!where.isValid || where.isCollapsed) return;
         write(edit(value.text, where.start, where.end));
         state.hideToolbar();
       }
@@ -104,6 +112,7 @@ EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
         nexFormatMenuItems(
           l10n,
           onCommand: (command) async {
+            if (!canFormat()) return;
             switch (command) {
               case NexFormatCommand.bold:
                 apply(
@@ -151,7 +160,7 @@ EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
                 final where = value.selection;
                 state.hideToolbar();
                 final url = await nexAskForLinkUrl(host);
-                if (!state.mounted ||
+                if (!canFormat() ||
                     !host.mounted ||
                     ModalRoute.of(host)?.isCurrent == false) {
                   return;
@@ -159,8 +168,7 @@ EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
                 state.widget.focusNode.requestFocus();
                 if (url == null ||
                     url.isEmpty ||
-                    state.textEditingValue.text != value.text ||
-                    state.widget.readOnly) {
+                    controller.text != value.text) {
                   return;
                 }
                 write(

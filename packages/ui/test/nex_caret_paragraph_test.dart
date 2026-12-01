@@ -100,6 +100,7 @@ void main() {
       // Each of these used to answer "no direction", so a note opening in it
       // was laid out in the interface language instead of its own.
       const rightToLeft = <String>[
+        '\u{10800}', // Cypriot
         '\u{1E900}', // Adlam
         '\u{10E80}', // Yezidi
         '\u{10900}', // Phoenician
@@ -120,13 +121,14 @@ void main() {
     });
 
     test('their left-to-right neighbours are not swept in', () {
-      // The supplementary planes hold both. Cypriot, Linear B and Deseret
+      // The supplementary planes hold both. Linear B, Deseret and Medefaidrin
       // are left to right and must not turn a line around; a blank answer
-      // lets the first real letter decide, which is what happens here.
+      // lets the first real letter decide, which is what happens here. U+10800
+      // Cypriot is Bidi_Class R in the pinned UCD and belongs in the RTL set.
       const leftToRightFirst = <String>[
-        '\u{10800}hello', // Cypriot
         '\u{10000}hello', // Linear B
         '\u{10400}hello', // Deseret
+        '\u{16E40}hello', // Medefaidrin
       ];
       for (final text in leftToRightFirst) {
         expect(

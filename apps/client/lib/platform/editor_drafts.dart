@@ -41,13 +41,14 @@ class EditorDrafts {
     _timer?.cancel();
     _timer = null;
     final soon = Map.of(_soon);
-    _soon.clear();
     for (final MapEntry(:key, :value) in soon.entries) {
       try {
         write(key, value);
       } catch (_) {
-        // A draft that cannot be written leaves the editor's own text
-        // untouched; there is nobody to tell from a timer.
+        // Retain the latest value in memory. A lifecycle flush or a later
+        // keystroke can retry after a transient filesystem failure, and read
+        // still offers recovery while this process is alive. Do not spin a
+        // retry timer against unavailable storage.
       }
     }
   }
@@ -58,6 +59,9 @@ class EditorDrafts {
     final staging = File('${file.path}.tmp');
     staging.writeAsStringSync(jsonEncode(value), flush: true);
     staging.renameSync(file.path);
+    // Only a successful publish supersedes a queued value. Otherwise an old
+    // debounce could overwrite a newer explicit checkpoint on the next flush.
+    _soon.remove(key);
   }
 
   Uint8List? readImage(String key) {
