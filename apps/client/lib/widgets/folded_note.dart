@@ -353,6 +353,7 @@ class _FoldedNoteState extends State<FoldedNote> {
           markdown: _sliceMarkdown,
           literalHtml: _literalHtml,
           direction: _sliceDirection,
+          useFirstStrongDirection: widget.markdown == null,
           onTapLink: widget.onTapLink,
           onHoldLink: widget.onHoldLink,
           onCopyCode: widget.onCopyCode,
@@ -378,6 +379,7 @@ class _FoldedNoteState extends State<FoldedNote> {
               text,
               selectable: false,
               preserveLineBreaks: true,
+              useFirstStrongDirection: widget.markdown == null,
               onTapLink: widget.onTapLink,
               onHoldLink: widget.onHoldLink,
               onCopyCode: widget.onCopyCode,
@@ -476,6 +478,7 @@ class _ExpandedSlice extends StatelessWidget {
     required this.markdown,
     required this.literalHtml,
     required this.direction,
+    required this.useFirstStrongDirection,
     this.onTapLink,
     this.onHoldLink,
     this.onCopyCode,
@@ -485,6 +488,7 @@ class _ExpandedSlice extends StatelessWidget {
   final bool markdown;
   final bool literalHtml;
   final TextDirection? direction;
+  final bool useFirstStrongDirection;
   final void Function(String)? onTapLink;
   final NexLinkHold? onHoldLink;
   final void Function(String)? onCopyCode;
@@ -501,6 +505,7 @@ class _ExpandedSlice extends StatelessWidget {
               selectable: false,
               preserveLineBreaks: true,
               direction: direction,
+              useFirstStrongDirection: useFirstStrongDirection,
               onTapLink: onTapLink,
               onHoldLink: onHoldLink,
               onCopyCode: onCopyCode,
