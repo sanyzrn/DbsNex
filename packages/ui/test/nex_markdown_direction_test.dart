@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 /// Nex 2.9.1: every Markdown block reads in the direction its own words are
@@ -26,6 +27,7 @@ void main() {
     String source, {
     TextDirection ambient = TextDirection.ltr,
     Locale locale = const Locale('en'),
+    bool useFirstStrongDirection = false,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -35,7 +37,12 @@ void main() {
           child: Scaffold(
             body: SizedBox(
               width: width,
-              child: SingleChildScrollView(child: NexMarkdown(source)),
+              child: SingleChildScrollView(
+                child: NexMarkdown(
+                  source,
+                  useFirstStrongDirection: useFirstStrongDirection,
+                ),
+              ),
             ),
           ),
         ),
@@ -389,6 +396,34 @@ void main() {
   });
 
   group('formatting is preserved', () {
+    testWidgets('note formatting keeps direction and word spacing', (
+      tester,
+    ) async {
+      for (final (note, firstWord, direction) in [
+        ('رنگ undo redo', 'رنگ', TextDirection.rtl),
+        ('Nex را دوباره باز کن', 'Nex', TextDirection.ltr),
+      ]) {
+        final formatted = [
+          for (final end in [firstWord.length, note.length]) ...[
+            for (final format in NexInlineFormat.values)
+              NexTextFormatting.toggleInline(note, 0, end, format).text,
+            NexTextFormatting.link(note, 0, end, 'https://example.com').text,
+          ],
+          NexTextFormatting.toggleQuote(note, 0, firstWord.length).text,
+        ];
+        for (final source in formatted) {
+          expect(nexLooksLikeMarkdown(source), isTrue, reason: source);
+          await pump(tester, source, useFirstStrongDirection: true);
+          expect(rendered(tester, note).direction, direction, reason: source);
+          expect(
+            NexTextFormatting.clear(source, 0, source.length).text,
+            note,
+            reason: source,
+          );
+        }
+      }
+    });
+
     testWidgets('bold, italic and strike keep their styles inside a block', (
       tester,
     ) async {

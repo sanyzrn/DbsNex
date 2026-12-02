@@ -8,6 +8,34 @@ import 'package:nex_client/widgets/note_context_menu.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('formatting keeps mixed note direction and spacing', (
+    tester,
+  ) async {
+    for (final (visible, firstWordBold, direction) in [
+      ('رنگ undo redo', '**رنگ** undo redo', TextDirection.rtl),
+      ('Nex را دوباره باز کن', '**Nex** را دوباره باز کن', TextDirection.ltr),
+    ]) {
+      for (final source in [visible, '**$visible**', firstWordBold]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: FoldedNote(text: source)),
+          ),
+        );
+        final paragraph = find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data ?? widget.textSpan?.toPlainText()) == visible,
+        );
+        expect(paragraph, findsOneWidget, reason: source);
+        expect(
+          tester.widget<Text>(paragraph).textDirection,
+          direction,
+          reason: source,
+        );
+      }
+    }
+  });
+
   testWidgets('long notes reveal the rest without changing the source', (
     tester,
   ) async {

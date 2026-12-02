@@ -39,6 +39,8 @@ import '../tokens/nex_tokens.dart';
 /// render one document as several bodies may pass that direction in
 /// ([direction]), and it is also the fallback for a block whose words carry no
 /// direction at all: a line of numbers, a table of dates.
+/// Text notes opt into [useFirstStrongDirection] to match the editor and
+/// plain-text display when inline formatting turns on Markdown rendering.
 ///
 /// ## Styling
 ///
@@ -58,6 +60,7 @@ class NexMarkdown extends StatefulWidget {
     this.onCopyCode,
     this.selectable = true,
     this.preserveLineBreaks = false,
+    this.useFirstStrongDirection = false,
   });
 
   /// The raw Markdown source.
@@ -120,6 +123,9 @@ class NexMarkdown extends StatefulWidget {
   /// Keep a note's typed Enter even when inline formatting enables Markdown.
   /// Assistant replies and imported Markdown keep CommonMark's soft wrapping.
   final bool preserveLineBreaks;
+
+  /// Resolve each block by its first strong character to match plain notes.
+  final bool useFirstStrongDirection;
 
   @override
   State<NexMarkdown> createState() => _NexMarkdownState();
@@ -189,10 +195,11 @@ class _NexMarkdownState extends State<NexMarkdown> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final text = widget.text;
+    final directionOf = widget.useFirstStrongDirection
+        ? nexDirectionOf
+        : nexDominantDirectionOf;
     final direction =
-        widget.direction ??
-        nexDominantDirectionOf(text) ??
-        Directionality.of(context);
+        widget.direction ?? directionOf(text) ?? Directionality.of(context);
     _codeSpans.onTap = widget.onCopyCode;
     _links
       ..onTap = widget.onTapLink
@@ -213,6 +220,7 @@ class _NexMarkdownState extends State<NexMarkdown> {
     _blocks
       ..styleSheet = sheet
       ..documentDirection = direction
+      ..directionOf = directionOf
       ..preserveLineBreaks = widget.preserveLineBreaks
       ..links = _links
       ..codeSpans = _codeSpans;
@@ -369,8 +377,7 @@ class _NexFencedCodeBuilder extends MarkdownElementBuilder {
   }
 }
 
-/// Builds each run of block text in the direction its own words are mostly
-/// written in.
+/// Builds each run of block text with the renderer's text direction rule.
 ///
 /// The package takes one direction for the whole document from the ambient
 /// [Directionality], and it builds a block's inline runs itself, so there is
@@ -389,6 +396,7 @@ class _NexFencedCodeBuilder extends MarkdownElementBuilder {
 class _NexDirectionalBlockBuilder extends MarkdownElementBuilder {
   MarkdownStyleSheet? styleSheet;
   TextDirection? documentDirection;
+  TextDirection? Function(String?) directionOf = nexDominantDirectionOf;
   bool preserveLineBreaks = false;
   NexLinkRecognizers? links;
   _NexCodeSpanBuilder? codeSpans;
@@ -503,7 +511,7 @@ class _NexDirectionalBlockBuilder extends MarkdownElementBuilder {
     );
     if (spans.isEmpty) return null;
     final direction =
-        nexDominantDirectionOf(element.textContent) ??
+        directionOf(element.textContent) ??
         documentDirection ??
         Directionality.of(context);
     final align = _cellAlign(element);
@@ -590,10 +598,10 @@ class _NexDirectionalBlockBuilder extends MarkdownElementBuilder {
       }
       if (node is! md.Element) continue;
       final children = node.children ?? const <md.Node>[];
+      final previousLength = spans.length;
       switch (node.tag) {
         case 'br':
           spans.add(const TextSpan(text: '\n'));
-          first = true;
           break;
         case 'strong':
           spans.addAll(
@@ -678,6 +686,9 @@ class _NexDirectionalBlockBuilder extends MarkdownElementBuilder {
           spans.addAll(_spans(children, style, sheet, recognizer: recognizer));
           break;
       }
+      // A leading inline element has already started the line. Its next
+      // sibling's space is between words, so it must survive leading trim.
+      if (spans.length > previousLength) first = node.tag == 'br';
     }
     return spans;
   }
