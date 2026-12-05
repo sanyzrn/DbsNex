@@ -5882,6 +5882,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openInOtherApp => 'Open in another app';
 
   @override
+  String get openOnYouTube => 'Open in YouTube';
+
+  @override
+  String get youtubePlaybackUnavailable =>
+      'This video could not be played here. Try opening it in YouTube.';
+
+  @override
   String get inlineMediaUnavailable =>
       'This file cannot be shown here. Try opening it in another app.';
 

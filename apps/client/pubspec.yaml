@@ -82,6 +82,8 @@ dependencies:
   meta: ^1.16.0
   # Official player uses platform decoders; no bundled FFmpeg/codec pack.
   video_player: ^2.14.1
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
   just_audio: ^0.10.0
   audio_session: ^0.2.4
   # Endorses the Windows implementation. Without it every playback call throws
@@ -151,6 +153,7 @@ dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2
   plugin_platform_interface: ^2.1.8
   video_player_platform_interface: ^6.3.0
+  webview_flutter_platform_interface: ^2.15.1
   # Only for card_audio_test.dart's fake: card playback builds a real
   # AudioPlayer, so the test stands in for the platform behind it.
   just_audio_platform_interface: ^4.6.0

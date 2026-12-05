@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## v2.9.12
 
+- **YouTube playback in link details.** On Android, play supported YouTube videos and Shorts in Nex, or open the original link in YouTube.
+
 - **Smart Recap stays visible.** The app and Android widget keep the last successful recap while it refreshes or if the update fails. Expired summaries are labelled “Previous recap”.
 
 - **Stable alignment when formatting notes.** Persian and English text keeps its direction when you use bold, italics, links or other formatting. The preview also preserves the space after formatted text.
