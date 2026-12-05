@@ -6764,7 +6764,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get tipFlickPlusBody =>
-      '+ را به چپ بکشید تا صدا ضبط شود، یا به راست تا دوربین باز شود. کار هر طرف را در تنظیمات ← «اشاره‌ها و منوها» انتخاب کنید.';
+      '+ را به چپ یا راست بکشید تا میان‌بُر همان سمت اجرا شود. کار هر طرف را در تنظیمات ← اشاره‌ها و منوها انتخاب کنید.';
 
   @override
   String get tipSendLaterTitle => 'یادداشتی برای آینده';
@@ -6778,7 +6778,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get tipGridBody =>
-      'کلید انتهای ردیف برچسب‌ها فهرست را شبکه‌ای می‌کند: عکس‌ها کل کاشی را پر می‌کنند و یادداشت صوتی همان‌جا پخش می‌شود.';
+      'در «چیدمان خانه»، نمای «شبکه‌ای» را انتخاب کنید تا یادداشت‌ها به‌شکل کاشی دیده شوند. یادداشت صوتی را می‌توانید از همان کاشی پخش کنید.';
 
   @override
   String get tipGroupByTitle => 'دسته‌بندی بر اساس چه، نه کی';
@@ -6792,7 +6792,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get tipPinchBody =>
-      'دو انگشت را روی خط زمانی به هم نزدیک کنید تا همهٔ روزها بسته شوند، و از هم باز کنید تا دوباره باز شوند.';
+      'دو انگشت را روی خط زمانی به هم نزدیک کنید تا همهٔ روزها یا قفسه‌ها جمع شوند. برای باز کردن دوباره، انگشت‌ها را از هم دور کنید.';
 
   @override
   String get tipPinNoteTitle => 'یادداشتی همیشه بالا';
@@ -6827,7 +6827,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get tipBackupBody =>
-      '«کپی خودکار در یک پوشه» در تنظیمات، روزی یک بار یادداشت‌ها را در پوشه‌ای که انتخاب می‌کنید ذخیره می‌کند — روی گوشی، گوگل‌درایو یا نکست‌کلاد — تا با گم شدن گوشی از دست نروند.';
+      'در تنظیمات ← داده و پشتیبان ← پشتیبان‌گیری و بازیابی، «کپی خودکار در یک پوشه» را روشن کنید. برای دسترسی به نسخهٔ پشتیبان در صورت گم‌شدن گوشی، پوشه‌ای همگام‌شده مثل گوگل‌درایو را در صورت دسترسی انتخاب کنید.';
 
   @override
   String get tipWidgetTitle => 'نکس روی صفحهٔ اصلی گوشی';
@@ -6849,6 +6849,27 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get tipTrashBody =>
       'یادداشت‌های حذف‌شده ۳۰ روز در کتابخانه ← سطل زباله می‌مانند و هر کدام را می‌شود برگرداند.';
+
+  @override
+  String get tipRecapWidgetTitle => 'مرور نکس روی صفحهٔ اصلی گوشی';
+
+  @override
+  String get tipRecapWidgetBody =>
+      'ابزارک «خلاصه هوشمند» را از لانچر اندروید اضافه کنید. تا آماده شدن مرور جدید، آخرین خلاصهٔ موفق را همان‌جا می‌بینید.';
+
+  @override
+  String get tipNightPreviewTitle => 'تم را در حالت شب ببینید';
+
+  @override
+  String get tipNightPreviewBody =>
+      'به تنظیمات ← ظاهر ← تم بروید. پیش از انتخاب تم، ظاهر آن را در حالت روشن، تیره و شب امتحان کنید.';
+
+  @override
+  String get tipEditorUndoTitle => 'یک قدم به عقب در ویرایش یادداشت';
+
+  @override
+  String get tipEditorUndoBody =>
+      'با «برگرداندن» و «تکرار» در ویرایشگر، تغییرات را قدم‌به‌قدم برگردانید یا دوباره اعمال کنید. قالب‌بندی را هم می‌توانید برگردانید.';
 
   @override
   String get tipGuideTitle => 'هر کاری که نکس می‌کند';
@@ -6932,7 +6953,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get tipToolDatesBody =>
-      'چک، قسط، بیمهٔ ماشین یا روز واریز صندوق: هر چه عقب افتاده یا این هفته سررسید می‌شود بالای یادداشت‌ها می‌آید. برای پول و سلامت فقط نام ابزار دیده می‌شود. از «چیدمان خانه» خاموش می‌شود.';
+      'سررسیدهای عقب‌افتاده و پیشِ روی ابزارها بالای یادداشت‌ها دیده می‌شوند. موارد خصوصی با نام ابزار و تعدادشان نمایش داده می‌شوند. این بخش را از «چیدمان خانه» تنظیم کنید.';
 
   @override
   String toolDatesWhat(String title, String what) {

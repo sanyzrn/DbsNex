@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../../app_version.dart';
 import 'nex_tips.dart';
 
 /// What the home screen remembers about its tips: which were shown and when,
@@ -12,7 +13,6 @@ class NexTipState {
     this.current,
     this.currentSince,
     this.closedAt,
-    this.notesAtClose = 0,
     this.ignored = 0,
   });
 
@@ -26,9 +26,8 @@ class NexTipState {
   final String? current;
   final DateTime? currentSince;
 
-  /// When the last tip was closed, and how many notes there were then.
+  /// When the last tip was closed or expired.
   final DateTime? closedAt;
-  final int notesAtClose;
 
   /// Tips closed in a row without their button being used. Each one makes
   /// the next wait longer: the schedule listens to someone who keeps
@@ -42,7 +41,6 @@ class NexTipState {
     DateTime? currentSince,
     bool clearCurrent = false,
     DateTime? closedAt,
-    int? notesAtClose,
     int? ignored,
   }) => NexTipState(
     firstSeenAt: firstSeenAt ?? this.firstSeenAt,
@@ -50,7 +48,6 @@ class NexTipState {
     current: clearCurrent ? null : (current ?? this.current),
     currentSince: clearCurrent ? null : (currentSince ?? this.currentSince),
     closedAt: closedAt ?? this.closedAt,
-    notesAtClose: notesAtClose ?? this.notesAtClose,
     ignored: ignored ?? this.ignored,
   );
 
@@ -63,7 +60,6 @@ class NexTipState {
     'current': ?current,
     if (currentSince case final at?) 'since': at.toUtc().toIso8601String(),
     if (closedAt case final at?) 'closed': at.toUtc().toIso8601String(),
-    'notes': notesAtClose,
     'ignored': ignored,
   });
 
@@ -90,7 +86,6 @@ class NexTipState {
         current: raw['current'] is String ? raw['current'] as String : null,
         currentSince: at(raw['since']),
         closedAt: at(raw['closed']),
-        notesAtClose: raw['notes'] is int ? raw['notes'] as int : 0,
         ignored: raw['ignored'] is int ? raw['ignored'] as int : 0,
       );
     } catch (_) {
@@ -107,14 +102,14 @@ class NexTipState {
 /// - **One at a time, and not for long.** A tip stays until it is closed or
 ///   its button used, or for a day and a half, whichever comes first.
 /// - **A rest between tips** of [rest]; each tip closed in a row without its
-///   button being used adds a day, up to five — someone who keeps closing
-///   them sees them less, never more.
-/// - **Writing brings one sooner.** [notesForEarly] new notes since the last
-///   tip end the rest early, but never within [earliest] of it.
+///   button being used adds a day, up to four extra days.
+/// - **Writing brings one sooner.** When there is no dismissal streak,
+///   [notesForEarly] notes created since the last tip can shorten the rest
+///   to [earliest].
 /// - **Not at night.** No new tip between 22:00 and 07:00; one already up
 ///   stays.
-/// - **Which one** is picked at random among those that fit, the same one
-///   all day, with new features ([NexTip.fresh]) three times as likely.
+/// - **Which one** is picked among those that fit, with tips introduced
+///   in this version three times as likely.
 /// - **Each once.** A tip is shown once; [again] after it was last up, it
 ///   may come back.
 abstract final class NexTipSchedule {
@@ -126,8 +121,8 @@ abstract final class NexTipSchedule {
   static const quietStart = Duration(hours: 24);
   static const notesToStart = 3;
 
-  /// The tip to show now, if any, and the state that goes with it.
-  static (NexTip?, NexTipState) pick({
+  /// The tip to show now, its state, and the next time to recheck.
+  static (NexTip?, NexTipState, DateTime?) pick({
     required List<NexTip> tips,
     required NexTipState state,
     required NexTipContext context,
@@ -137,54 +132,64 @@ abstract final class NexTipSchedule {
         ? state.copyWith(firstSeenAt: now)
         : state;
     final first = next.firstSeenAt!;
-    final count = context.notes.length;
 
-    // One already up stays, while it still fits and is not stale.
     if (next.current case final id?) {
       final tip = tips.where((t) => t.id == id).firstOrNull;
-      final since = next.currentSince ?? now;
-      if (tip != null && tip.fits(context) && now.difference(since) < stayUp) {
-        return (tip, next);
+      final since = next.currentSince ?? next.shown[id] ?? first;
+      final expiresAt = since.add(stayUp);
+      if (tip != null && tip.fits(context) && now.isBefore(expiresAt)) {
+        return (tip, next, expiresAt);
       }
-      // Gone stale or no longer true: it leaves quietly, as if closed.
+      // Count time spent away toward the rest if the tip expired there.
       next = next.copyWith(
         clearCurrent: true,
-        closedAt: now,
-        notesAtClose: count,
+        closedAt: expiresAt.isBefore(now) ? expiresAt : now,
       );
     }
 
-    if (now.difference(first) < quietStart || count < notesToStart) {
-      return (null, next);
-    }
-    if (now.hour >= 22 || now.hour < 7) return (null, next);
+    if (context.notes.length < notesToStart) return (null, next, null);
+    var readyAt = first.add(quietStart);
     if (next.closedAt case final closed?) {
-      final waited = now.difference(closed);
-      final wait = rest + Duration(days: min(next.ignored, 4));
-      final early =
-          count - next.notesAtClose >= notesForEarly && waited >= earliest;
-      if (waited < wait && !early) return (null, next);
+      var restEnds = closed.add(rest + Duration(days: min(next.ignored, 4)));
+      if (next.ignored == 0 && now.isBefore(restEnds)) {
+        final newNotes = context.notes.where(
+          (note) =>
+              note.createdAt.isAfter(closed) && !note.createdAt.isAfter(now),
+        );
+        if (newNotes.take(notesForEarly).length == notesForEarly) {
+          restEnds = closed.add(earliest);
+        }
+      }
+      if (restEnds.isAfter(readyAt)) readyAt = restEnds;
+    }
+    final nextDaytime = _daytimeAt(readyAt.isAfter(now) ? readyAt : now);
+    if (nextDaytime.isAfter(now)) return (null, next, nextDaytime);
+
+    final candidates = <NexTip>[];
+    DateTime? nextRepeat;
+    for (final tip in tips) {
+      if (!tip.fits(context)) continue;
+      final repeatAt = next.shown[tip.id]?.add(again);
+      if (repeatAt == null || !now.isBefore(repeatAt)) {
+        candidates.add(tip);
+      } else if (nextRepeat == null || repeatAt.isBefore(nextRepeat)) {
+        nextRepeat = repeatAt;
+      }
+    }
+    if (candidates.isEmpty) {
+      return (null, next, nextRepeat == null ? null : _daytimeAt(nextRepeat));
     }
 
-    bool rested(NexTip tip) {
-      final last = next.shown[tip.id];
-      return last == null || now.difference(last) >= again;
-    }
-
-    final candidates = [
-      for (final tip in tips)
-        if (tip.fits(context) && rested(tip)) tip,
-    ];
-    if (candidates.isEmpty) return (null, next);
-
-    // The same pick all day: seeded by the day and how many have been shown.
+    // Keep the choice stable until the scheduling inputs change.
     final day = DateTime(
       now.year,
       now.month,
       now.day,
     ).difference(DateTime(2024)).inDays;
     final random = Random(day * 31 + next.shown.length);
-    final weights = [for (final tip in candidates) tip.fresh ? 3 : 1];
+    final weights = [
+      for (final tip in candidates) tip.introducedIn == nexAppVersion ? 3 : 1,
+    ];
     var roll = random.nextInt(weights.fold(0, (a, b) => a + b));
     var chosen = candidates.first;
     for (var i = 0; i < candidates.length; i++) {
@@ -201,19 +206,24 @@ abstract final class NexTipSchedule {
         currentSince: now,
         shown: {...next.shown, chosen.id: now},
       ),
+      now.add(stayUp),
     );
+  }
+
+  static DateTime _daytimeAt(DateTime at) {
+    if (at.hour < 7) return DateTime(at.year, at.month, at.day, 7);
+    if (at.hour >= 22) return DateTime(at.year, at.month, at.day + 1, 7);
+    return at;
   }
 
   /// The tip was closed — with its button ([acted]) or without.
   static NexTipState closed(
     NexTipState state, {
     required DateTime now,
-    required int notes,
     bool acted = false,
   }) => state.copyWith(
     clearCurrent: true,
     closedAt: now,
-    notesAtClose: notes,
     ignored: acted ? 0 : state.ignored + 1,
   );
 }

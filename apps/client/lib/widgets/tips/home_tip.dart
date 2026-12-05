@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -44,51 +45,91 @@ class NexHomeTip extends StatefulWidget {
   State<NexHomeTip> createState() => _NexHomeTipState();
 }
 
-class _NexHomeTipState extends State<NexHomeTip> {
+class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   NexTip? _tip;
   late NexTipState _state = NexTipState.parse(widget.preferences.tipState);
+  Timer? _recheck;
+  bool _routeCurrent = true;
 
   DateTime get _now => widget.clock?.call() ?? DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.preferences.addListener(_evaluate);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeCurrent = ModalRoute.isCurrentOf(context) != false;
     _evaluate(rebuild: false);
   }
 
   @override
   void didUpdateWidget(NexHomeTip oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Already building: the new answer is simply what this build shows.
-    if (!identical(oldWidget.notes, widget.notes)) _evaluate(rebuild: false);
+    final preferencesChanged = oldWidget.preferences != widget.preferences;
+    if (preferencesChanged) {
+      oldWidget.preferences.removeListener(_evaluate);
+      widget.preferences.addListener(_evaluate);
+      _state = NexTipState.parse(widget.preferences.tipState);
+    }
+    if (preferencesChanged ||
+        oldWidget.hidden != widget.hidden ||
+        !identical(oldWidget.notes, widget.notes) ||
+        oldWidget.tips != widget.tips) {
+      _evaluate(rebuild: false);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _evaluate();
+    } else {
+      _recheck?.cancel();
+    }
   }
 
   @override
   void dispose() {
+    _recheck?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     widget.preferences.removeListener(_evaluate);
     super.dispose();
   }
 
   void _evaluate({bool rebuild = true}) {
-    final NexTip? tip;
-    if (!widget.preferences.showTips) {
-      tip = null;
-    } else {
-      final (picked, state) = NexTipSchedule.pick(
+    _recheck?.cancel();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!_routeCurrent ||
+        (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
+      return;
+    }
+
+    NexTip? tip;
+    if (!widget.hidden && widget.preferences.showTips) {
+      final now = _now;
+      final (picked, state, nextCheck) = NexTipSchedule.pick(
         tips: widget.tips ?? nexTips,
         state: _state,
         context: NexTipContext(
           notes: widget.notes,
           preferences: widget.preferences,
+          platform: defaultTargetPlatform,
         ),
-        now: _now,
+        now: now,
       );
       tip = picked;
       _save(state);
+      if (nextCheck != null) {
+        _recheck = Timer(nextCheck.difference(now), _evaluate);
+      }
     }
-    if (tip?.id == _tip?.id) return;
-    if (rebuild && mounted) {
+    if (identical(tip, _tip)) return;
+    if (rebuild) {
       setState(() => _tip = tip);
     } else {
       _tip = tip;
@@ -96,25 +137,15 @@ class _NexHomeTipState extends State<NexHomeTip> {
   }
 
   void _save(NexTipState state) {
-    final json = state.toJson();
+    if (identical(state, _state)) return;
     _state = state;
-    if (json != widget.preferences.tipState) {
-      unawaited(widget.preferences.setTipState(json));
-    }
+    unawaited(widget.preferences.setTipState(state.toJson()));
   }
 
-  void _close({bool acted = false}) {
-    final tip = _tip;
-    if (tip == null) return;
-    _save(
-      NexTipSchedule.closed(
-        _state,
-        now: _now,
-        notes: widget.notes.length,
-        acted: acted,
-      ),
-    );
-    setState(() => _tip = null);
+  void _close(NexTip tip, {bool acted = false}) {
+    if (_tip?.id != tip.id || widget.hidden || !_routeCurrent) return;
+    _save(NexTipSchedule.closed(_state, now: _now, acted: acted));
+    _evaluate();
     if (acted) {
       if (tip.target case final target?) widget.onOpen(target);
     }
@@ -136,10 +167,12 @@ class _NexHomeTipState extends State<NexHomeTip> {
                 tip: tip,
                 // Someone who keeps closing them is offered a way out.
                 offerOff: _state.ignored >= 2,
-                onClose: () => _close(),
-                onAction: tip.target == null ? null : () => _close(acted: true),
+                onClose: () => _close(tip),
+                onAction: tip.target == null
+                    ? null
+                    : () => _close(tip, acted: true),
                 onTurnOff: () {
-                  _close();
+                  _close(tip);
                   unawaited(widget.preferences.setShowTips(false));
                 },
               ),

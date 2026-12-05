@@ -6864,7 +6864,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipFlickPlusBody =>
-      'Flick + to the left to record a voice note, or to the right to open the camera. Choose what each side does in Settings → Gestures and menus.';
+      'Slide + left or right to run the shortcut assigned to that side. Choose the actions in Settings → Gestures and menus.';
 
   @override
   String get tipSendLaterTitle => 'Send a note to the future';
@@ -6878,7 +6878,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipGridBody =>
-      'The switch at the end of the tag row turns the list into a grid: photos fill their tiles, and voice notes play right on them.';
+      'Choose Grid in Home layout to see your notes as tiles. Play voice notes directly from their tiles.';
 
   @override
   String get tipGroupByTitle => 'Group by what, not when';
@@ -6892,7 +6892,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipPinchBody =>
-      'Pinch two fingers together on the timeline to fold every day, and spread them to open them all again.';
+      'Pinch the timeline with two fingers to collapse every day or shelf. Spread them to open the groups again.';
 
   @override
   String get tipPinNoteTitle => 'Keep a note on top';
@@ -6927,7 +6927,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipBackupBody =>
-      '“Automatic copy to a folder” in Settings saves your notes once a day to a folder you choose — on the phone, Google Drive or Nextcloud — so they survive losing the phone.';
+      'In Settings → Data & backup → Backup & restore, turn on Automatic copy to a folder. Choose a synced folder offered by your device, such as Google Drive, to keep a copy you can reach if you lose your phone.';
 
   @override
   String get tipWidgetTitle => 'Nex on your home screen';
@@ -6949,6 +6949,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tipTrashBody =>
       'Deleted notes wait 30 days in Library → Trash, where any of them can be restored.';
+
+  @override
+  String get tipRecapWidgetTitle => 'See your recap on the home screen';
+
+  @override
+  String get tipRecapWidgetBody =>
+      'Add the Smart summary widget from your Android launcher. It keeps your last successful recap visible while Nex prepares a new one.';
+
+  @override
+  String get tipNightPreviewTitle => 'Preview your theme in Night mode';
+
+  @override
+  String get tipNightPreviewBody =>
+      'Go to Settings → Appearance → Theme. Try Light, Dark and Night in the preview before choosing a palette.';
+
+  @override
+  String get tipEditorUndoTitle => 'Step back while editing a note';
+
+  @override
+  String get tipEditorUndoBody =>
+      'Use Undo and Redo in the note editor to step through your changes. Undo also works after applying formatting.';
 
   @override
   String get tipGuideTitle => 'Everything Nex can do';
@@ -7035,7 +7056,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipToolDatesBody =>
-      'A cheque, an instalment, a car\'s insurance or a fund\'s payment day: what is late or falls due this week appears above your notes. Money and health show only the tool\'s name. Turn it off in Home layout.';
+      'See overdue and upcoming dates from your tools above your notes. Private records are grouped by tool name and count. Manage Tool dates in Home layout.';
 
   @override
   String toolDatesWhat(String title, String what) {

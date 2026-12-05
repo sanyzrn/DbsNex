@@ -15,10 +15,15 @@ enum NexTipTarget { tools, homeLayout, guide }
 /// screen and the person's settings. Nothing is read for a tip that is not
 /// already in memory.
 class NexTipContext {
-  const NexTipContext({required this.notes, required this.preferences});
+  const NexTipContext({
+    required this.notes,
+    required this.preferences,
+    required this.platform,
+  });
 
   final List<Note> notes;
   final NexPreferences preferences;
+  final TargetPlatform platform;
 
   int get modulesOn => nexModulesOn(preferences).length;
 }
@@ -30,8 +35,7 @@ class NexTipContext {
 ///
 /// - an [id] that never changes — it is what "already shown" remembers, so
 ///   renaming it shows the tip again;
-/// - [fresh] for something new in this release, which makes it likelier to
-///   be picked first;
+/// - [introducedIn] to boost a new tip during its release;
 /// - [when] if it only makes sense for some people (no lock yet, no tools
 ///   pinned) — a tip about something already in use is noise;
 /// - [target] and [action] for a button that takes the person there.
@@ -48,7 +52,7 @@ class NexTip {
     this.when,
     this.target,
     this.action,
-    this.fresh = false,
+    this.introducedIn,
   });
 
   final String id;
@@ -59,7 +63,7 @@ class NexTip {
   final bool Function(NexTipContext context)? when;
   final NexTipTarget? target;
   final String Function(AppLocalizations l10n)? action;
-  final bool fresh;
+  final String? introducedIn;
 
   bool fits(NexTipContext context) => when?.call(context) ?? true;
 }
@@ -72,7 +76,6 @@ final List<NexTip> nexTips = [
     hue: NexHue.rose,
     title: (l) => l.tipReminderClearsTitle,
     body: (l) => l.tipReminderClearsBody,
-    fresh: true,
   ),
   NexTip(
     id: 'tool-dates',
@@ -83,7 +86,6 @@ final List<NexTip> nexTips = [
     when: (c) => c.modulesOn > 0,
     target: NexTipTarget.homeLayout,
     action: (l) => l.layoutTitle,
-    fresh: true,
   ),
   NexTip(
     id: 'tool-peek',
@@ -92,7 +94,6 @@ final List<NexTip> nexTips = [
     title: (l) => l.tipToolPeekTitle,
     body: (l) => l.tipToolPeekBody,
     when: (c) => c.modulesOn > 0 && c.preferences.pinnedTools.isNotEmpty,
-    fresh: true,
   ),
   NexTip(
     id: 'modules',
@@ -103,7 +104,6 @@ final List<NexTip> nexTips = [
     when: (c) => c.modulesOn < 3,
     target: NexTipTarget.tools,
     action: (l) => l.tipOpenTools,
-    fresh: true,
   ),
   NexTip(
     id: 'pin-tools',
@@ -121,6 +121,9 @@ final List<NexTip> nexTips = [
     hue: NexHue.sky,
     title: (l) => l.tipFlickPlusTitle,
     body: (l) => l.tipFlickPlusBody,
+    when: (c) =>
+        c.preferences.captureFlickLeft != CaptureShortcut.none ||
+        c.preferences.captureFlickRight != CaptureShortcut.none,
   ),
   NexTip(
     id: 'send-later',
@@ -197,7 +200,10 @@ final List<NexTip> nexTips = [
     hue: NexHue.violet,
     title: (l) => l.tipBackupTitle,
     body: (l) => l.tipBackupBody,
-    when: (c) => c.preferences.backupFolderUri == null && c.notes.length >= 10,
+    when: (c) =>
+        c.platform == TargetPlatform.android &&
+        c.preferences.backupFolderUri == null &&
+        c.notes.length >= 10,
   ),
   NexTip(
     id: 'widget',
@@ -205,6 +211,7 @@ final List<NexTip> nexTips = [
     hue: NexHue.sky,
     title: (l) => l.tipWidgetTitle,
     body: (l) => l.tipWidgetBody,
+    when: (c) => c.platform == TargetPlatform.android,
   ),
   NexTip(
     id: 'save-from-apps',
@@ -212,6 +219,7 @@ final List<NexTip> nexTips = [
     hue: NexHue.rose,
     title: (l) => l.tipShareInTitle,
     body: (l) => l.tipShareInBody,
+    when: (c) => c.platform == TargetPlatform.android,
   ),
   NexTip(
     id: 'trash',
@@ -220,6 +228,32 @@ final List<NexTip> nexTips = [
     title: (l) => l.tipTrashTitle,
     body: (l) => l.tipTrashBody,
     when: (c) => c.notes.length >= 5,
+  ),
+  NexTip(
+    id: 'recap-widget',
+    icon: Icons.auto_awesome_outlined,
+    hue: NexHue.sky,
+    title: (l) => l.tipRecapWidgetTitle,
+    body: (l) => l.tipRecapWidgetBody,
+    when: (c) => c.platform == TargetPlatform.android,
+    introducedIn: '2.9.12',
+  ),
+  NexTip(
+    id: 'night-preview',
+    icon: Icons.dark_mode_outlined,
+    hue: NexHue.violet,
+    title: (l) => l.tipNightPreviewTitle,
+    body: (l) => l.tipNightPreviewBody,
+    introducedIn: '2.9.12',
+  ),
+  NexTip(
+    id: 'editor-undo',
+    icon: Icons.undo_rounded,
+    hue: NexHue.teal,
+    title: (l) => l.tipEditorUndoTitle,
+    body: (l) => l.tipEditorUndoBody,
+    when: (c) => c.notes.any((note) => note.type == NoteType.text),
+    introducedIn: '2.9.12',
   ),
   NexTip(
     id: 'guide',

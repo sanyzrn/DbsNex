@@ -399,7 +399,7 @@ extension _TimelineLayout on TimelineScreenState {
                                   NexHomeTip(
                                     preferences: widget.preferences,
                                     notes: _model.all ?? const <Note>[],
-                                    hidden: _searching,
+                                    hidden: _searching || widget.locked,
                                     onOpen: _openTipTarget,
                                   ),
                                 ),

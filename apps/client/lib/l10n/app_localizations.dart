@@ -10511,7 +10511,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipFlickPlusBody.
   ///
   /// In en, this message translates to:
-  /// **'Flick + to the left to record a voice note, or to the right to open the camera. Choose what each side does in Settings → Gestures and menus.'**
+  /// **'Slide + left or right to run the shortcut assigned to that side. Choose the actions in Settings → Gestures and menus.'**
   String get tipFlickPlusBody;
 
   /// No description provided for @tipSendLaterTitle.
@@ -10535,7 +10535,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipGridBody.
   ///
   /// In en, this message translates to:
-  /// **'The switch at the end of the tag row turns the list into a grid: photos fill their tiles, and voice notes play right on them.'**
+  /// **'Choose Grid in Home layout to see your notes as tiles. Play voice notes directly from their tiles.'**
   String get tipGridBody;
 
   /// No description provided for @tipGroupByTitle.
@@ -10559,7 +10559,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipPinchBody.
   ///
   /// In en, this message translates to:
-  /// **'Pinch two fingers together on the timeline to fold every day, and spread them to open them all again.'**
+  /// **'Pinch the timeline with two fingers to collapse every day or shelf. Spread them to open the groups again.'**
   String get tipPinchBody;
 
   /// No description provided for @tipPinNoteTitle.
@@ -10619,7 +10619,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipBackupBody.
   ///
   /// In en, this message translates to:
-  /// **'“Automatic copy to a folder” in Settings saves your notes once a day to a folder you choose — on the phone, Google Drive or Nextcloud — so they survive losing the phone.'**
+  /// **'In Settings → Data & backup → Backup & restore, turn on Automatic copy to a folder. Choose a synced folder offered by your device, such as Google Drive, to keep a copy you can reach if you lose your phone.'**
   String get tipBackupBody;
 
   /// No description provided for @tipWidgetTitle.
@@ -10657,6 +10657,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleted notes wait 30 days in Library → Trash, where any of them can be restored.'**
   String get tipTrashBody;
+
+  /// No description provided for @tipRecapWidgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See your recap on the home screen'**
+  String get tipRecapWidgetTitle;
+
+  /// No description provided for @tipRecapWidgetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the Smart summary widget from your Android launcher. It keeps your last successful recap visible while Nex prepares a new one.'**
+  String get tipRecapWidgetBody;
+
+  /// No description provided for @tipNightPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview your theme in Night mode'**
+  String get tipNightPreviewTitle;
+
+  /// No description provided for @tipNightPreviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Settings → Appearance → Theme. Try Light, Dark and Night in the preview before choosing a palette.'**
+  String get tipNightPreviewBody;
+
+  /// No description provided for @tipEditorUndoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Step back while editing a note'**
+  String get tipEditorUndoTitle;
+
+  /// No description provided for @tipEditorUndoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Undo and Redo in the note editor to step through your changes. Undo also works after applying formatting.'**
+  String get tipEditorUndoBody;
 
   /// No description provided for @tipGuideTitle.
   ///
@@ -10739,7 +10775,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipToolDatesBody.
   ///
   /// In en, this message translates to:
-  /// **'A cheque, an instalment, a car\'s insurance or a fund\'s payment day: what is late or falls due this week appears above your notes. Money and health show only the tool\'s name. Turn it off in Home layout.'**
+  /// **'See overdue and upcoming dates from your tools above your notes. Private records are grouped by tool name and count. Manage Tool dates in Home layout.'**
   String get tipToolDatesBody;
 
   /// No description provided for @toolDatesWhat.

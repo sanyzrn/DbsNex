@@ -12,6 +12,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Editor fixes from 2.9.11.** Nex handles invisible direction markers in pasted text more accurately and keeps multi-part emoji intact when shortening text and code previews.
 
+- **More useful Home tips.** Tips respect search and dismissal cooldowns, and loading older notes does not count as writing new ones. Updated guidance covers capture shortcuts, Grid and backups, with new tips for the recap widget, Night previews and Undo.
+
 ## v2.9.11
 
 - **Every palette in Light, Dark and Night.** Night uses a true-black page with palette-specific cards and accents. Preview all three appearances in the theme gallery before choosing a palette.
