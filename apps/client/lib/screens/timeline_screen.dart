@@ -342,6 +342,7 @@ class TimelineScreenState extends State<TimelineScreen>
 
   /// The AI-generated recap under the headline — see [_loadAiSummary].
   String? _aiSummaryText;
+  bool _aiSummaryUsesCache = false;
   String _habitBriefSource = '';
   bool _habitBriefDirty = false;
   bool _aiSummaryHasHabits = false;
@@ -466,6 +467,10 @@ class TimelineScreenState extends State<TimelineScreen>
   @override
   void initState() {
     super.initState();
+    final cached = widget.preferences.briefStyle.usesModel
+        ? _cachedBrief
+        : null;
+    if (cached != null) _showBrief(cached, fromCache: true);
     _briefCommitmentsReady = _model.loadCommitments();
     unawaited(_releaseSetAside());
     _swipe.addListener(_onSwipeChanged);

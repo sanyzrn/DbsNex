@@ -16,15 +16,7 @@ class NexBriefRefresh {
   static const successInterval = Duration(hours: 1);
   static const failureInterval = Duration(minutes: 15);
 
-  /// How soon an expired brief may be replaced.
-  ///
-  /// The hourly interval is what stops a library somebody is typing into from
-  /// spending a request a minute. Expiry is a different event: the facts moved
-  /// by themselves, and the words on file are no longer true. They are not
-  /// shown any more either way — the local lines stand in — so this is only
-  /// about how quickly a replacement is asked for, and a couple of minutes is
-  /// enough for a library where several items fall due close together to
-  /// spend one request rather than one each.
+  /// Coalesces nearby time boundaries while an earlier brief is on screen.
   static const expiredInterval = Duration(minutes: 2);
   Future<NexBriefRefreshResult>? _pending;
   Future<String?>? _headlinePending;
@@ -123,9 +115,8 @@ class NexBriefRefresh {
 
   /// Whether the words on file have outlived the moment they describe.
   bool get expired {
-    final until = preferences.aiDaySummaryValidUntil;
-    final text = preferences.aiDaySummaryText;
-    if (until == null || text == null || text.isEmpty) return false;
+    final until = preferences.aiDaySummaryExpiresAt;
+    if (until == null || preferences.lastRecap == null) return false;
     return !_clock().isBefore(until);
   }
 

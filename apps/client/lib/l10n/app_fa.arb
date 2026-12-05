@@ -910,6 +910,8 @@
   "@aiDaySummaryEmpty": {
     "description": "Shown in the day summary card when no summary could be generated"
   },
+  "aiDaySummaryPrevious": "خلاصهٔ قبلی",
+  "aiDaySummaryPreparing": "در حال آماده‌سازی خلاصه…",
   "aiDaySummaryCollapse": "بستن خلاصه",
   "@aiDaySummaryCollapse": {
     "description": "Tooltip on the day summary card's chevron while the card is open"

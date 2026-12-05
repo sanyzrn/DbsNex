@@ -1585,6 +1585,8 @@
   "@aiDaySummaryEmpty": {
     "description": "Shown in the day summary card when no summary could be generated"
   },
+  "aiDaySummaryPrevious": "Previous recap",
+  "aiDaySummaryPreparing": "Preparing your recap…",
   "aiDaySummaryCollapse": "Hide the summary",
   "@aiDaySummaryCollapse": {
     "description": "Tooltip on the day summary card's chevron while the card is open"

@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -35,11 +36,7 @@ data class NexWidgetSnapshot(
     val notes: List<NexWidgetNote>,
     /** The assistant's brief, as lines. Empty when there is none. */
     val recap: String,
-    /**
-     * The instant the recap stops being true, as the app computed it when
-     * the words were written. 0 means "not known" — a recap written before
-     * 2.9.0 keeps the behaviour it had.
-     */
+    /** When to label the recap as previous. Older snapshots can omit it. */
     val recapValidUntil: Long = 0L,
 ) {
     data class NexWidgetNote(
@@ -49,28 +46,13 @@ data class NexWidgetSnapshot(
         val updatedAt: Long,
     )
 
-    /**
-     * The recap while it is still true, empty otherwise.
-     *
-     * A widget provider is a broadcast receiver with about ten seconds to
-     * live and no Flutter engine behind it: it cannot recompute the library's
-     * state, and the app may not run again before the launcher redraws. So
-     * the reader drops the words itself at the instant they stop being true
-     * — the expiry the app computed, and the day turning — rather than
-     * leaving yesterday's sentence on the home screen until the next write.
-     * The same question the card and the nudge ask of the cache.
-     */
-    fun liveRecap(nowMs: Long): String {
-        if (recap.isEmpty()) return ""
-        if (recapValidUntil > 0L && nowMs >= recapValidUntil) return ""
-        val written = java.util.Calendar.getInstance().apply { timeInMillis = generatedAt }
-        val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-        if (written.get(java.util.Calendar.YEAR) != now.get(java.util.Calendar.YEAR) ||
-            written.get(java.util.Calendar.DAY_OF_YEAR) != now.get(java.util.Calendar.DAY_OF_YEAR)
-        ) {
-            return ""
-        }
-        return recap
+    /** Older snapshots used the day of the file itself as the cutoff. */
+    fun isRecapPrevious(nowMs: Long): Boolean {
+        if (recapValidUntil > 0L) return nowMs >= recapValidUntil
+        val written = Calendar.getInstance().apply { timeInMillis = generatedAt }
+        val now = Calendar.getInstance().apply { timeInMillis = nowMs }
+        return written.get(Calendar.YEAR) != now.get(Calendar.YEAR) ||
+            written.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR)
     }
 
     companion object {

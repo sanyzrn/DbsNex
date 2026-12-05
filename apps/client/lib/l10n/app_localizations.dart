@@ -3602,6 +3602,18 @@ abstract class AppLocalizations {
   /// **'Nothing to sum up yet.'**
   String get aiDaySummaryEmpty;
 
+  /// No description provided for @aiDaySummaryPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous recap'**
+  String get aiDaySummaryPrevious;
+
+  /// No description provided for @aiDaySummaryPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing your recap…'**
+  String get aiDaySummaryPreparing;
+
   /// Tooltip on the day summary card's chevron while the card is open
   ///
   /// In en, this message translates to:

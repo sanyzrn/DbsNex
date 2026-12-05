@@ -298,7 +298,6 @@ class _AiDaySummaryPanel extends StatelessWidget {
       for (final line in value.trim().split('\n'))
         if (line.trim().isNotEmpty) line.trim(),
     ];
-    if (lines.isEmpty) lines.add(value.trim());
     return lines;
   }
 
@@ -400,10 +399,6 @@ class _AiDaySummaryPanel extends StatelessWidget {
     final base = theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
     final body = base.copyWith(height: 1.45);
     if (text == null || lines.isEmpty) {
-      // No skeleton bars. Two grey rectangles at the top of a first launch
-      // could be anything; the sentence that says there is nothing to
-      // summarise yet is the same sentence either way, so it is simply
-      // dimmed while the first one is being written.
       return AnimatedOpacity(
         opacity: loading ? 0.5 : 1,
         duration: NexMotion.of(context, NexMotion.slow),

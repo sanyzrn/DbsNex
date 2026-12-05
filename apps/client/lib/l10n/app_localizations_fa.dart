@@ -2247,6 +2247,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get aiDaySummaryEmpty => 'هنوز چیزی برای خلاصه کردن نیست.';
 
   @override
+  String get aiDaySummaryPrevious => 'خلاصهٔ قبلی';
+
+  @override
+  String get aiDaySummaryPreparing => 'در حال آماده‌سازی خلاصه…';
+
+  @override
   String get aiDaySummaryCollapse => 'بستن خلاصه';
 
   @override

@@ -2268,6 +2268,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiDaySummaryEmpty => 'Nothing to sum up yet.';
 
   @override
+  String get aiDaySummaryPrevious => 'Previous recap';
+
+  @override
+  String get aiDaySummaryPreparing => 'Preparing your recap…';
+
+  @override
   String get aiDaySummaryCollapse => 'Hide the summary';
 
   @override

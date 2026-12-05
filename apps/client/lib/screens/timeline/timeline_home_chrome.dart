@@ -138,6 +138,18 @@ extension _TimelineHomeChrome on TimelineScreenState {
   ///
   /// The light going round its edge plays once, when it is opened by hand.
   Widget _briefCard(AppLocalizations l10n) {
+    final prefs = widget.preferences;
+    final byModel = prefs.briefStyle.usesModel;
+    final hideHabits = !prefs.briefHabitsAllowed && _aiSummaryHasHabits;
+    final notesOnly = hideHabits && byModel ? _cachedBrief : null;
+    final fromCache =
+        byModel && (hideHabits ? notesOnly != null : _aiSummaryUsesCache);
+    final previous =
+        fromCache &&
+        (prefs.currentAiBrief == null ||
+            (!prefs.briefHabitsAllowed && prefs.aiDaySummaryIncludesHabits));
+    final title = previous ? l10n.aiDaySummaryPrevious : l10n.aiDaySummaryTitle;
+    final semanticLabel = previous ? title : l10n.aiDaySummarySemanticLabel;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     const corner = BorderRadius.all(Radius.circular(NexRadius.lg));
@@ -179,25 +191,29 @@ extension _TimelineHomeChrome on TimelineScreenState {
             // which is a thing any other surface could start wearing.
             key: const ValueKey('timeline-recap'),
             loading: _aiSummaryLoading,
-            text: !widget.preferences.briefHabitsAllowed && _aiSummaryHasHabits
-                ? widget.preferences.currentAiBrief ?? _notesOnlyBrief()
-                : _aiSummaryText ?? '',
-            emptyLabel: l10n.aiDaySummaryEmpty,
+            text: hideHabits
+                ? notesOnly ?? _notesOnlyBrief()
+                : !byModel && _aiSummaryUsesCache
+                ? null
+                : _aiSummaryText,
+            emptyLabel: _aiSummaryLoading
+                ? l10n.aiDaySummaryPreparing
+                : l10n.aiDaySummaryEmpty,
             collapsed: _aiSummaryCollapsed,
-            semanticLabel: widget.preferences.briefStyle.usesModel
-                ? '${l10n.aiDaySummarySemanticLabel}. ${l10n.aiDaySummaryByModel}'
-                : l10n.aiDaySummarySemanticLabel,
+            semanticLabel: byModel
+                ? '$semanticLabel. ${l10n.aiDaySummaryByModel}'
+                : semanticLabel,
             toggleTooltip: _aiSummaryCollapsed
                 ? l10n.aiDaySummaryExpand
                 : l10n.aiDaySummaryCollapse,
             onToggle: _toggleAiSummary,
-            title: l10n.aiDaySummaryTitle,
-            byModel: widget.preferences.briefStyle.usesModel,
+            title: title,
+            byModel: byModel,
             updatedAt:
-                widget.preferences.briefStyle.usesModel &&
-                    (!widget.preferences.aiDaySummaryIncludesHabits ||
-                        widget.preferences.briefHabitsAllowed)
-                ? widget.preferences.aiDaySummaryAt
+                fromCache &&
+                    (!prefs.aiDaySummaryIncludesHabits ||
+                        prefs.briefHabitsAllowed)
+                ? prefs.aiDaySummaryAt
                 : null,
             solarCalendar: widget.services.solarCalendar,
             noteFor: (line) => _briefLineNotes[line],

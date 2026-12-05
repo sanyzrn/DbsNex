@@ -15,9 +15,7 @@ extension _TimelineAiHeader on TimelineScreenState {
     // back is not its business: comparing the two asks for a reload on every
     // no-op delivery, forever, without either side ever converging.
     if (!widget.preferences.briefStyle.usesModel) return;
-    final cached = CloudAIAdapter.cleanDecorativeReply(
-      widget.preferences.aiDaySummaryText,
-    );
+    final cached = _cachedBrief;
     if (cached != null && cached.isNotEmpty && cached != _aiSummaryText) {
       unawaited(_loadAiSummary());
     }
@@ -37,10 +35,14 @@ extension _TimelineAiHeader on TimelineScreenState {
       if (!widget.preferences.briefHabitsAllowed &&
           (widget.preferences.aiDaySummaryIncludesHabits ||
               _aiSummaryHasHabits)) {
-        _aiSummaryHasHabits = false;
+        final notesOnly = widget.preferences.briefStyle.usesModel
+            ? _cachedBrief
+            : null;
         _rebuild(
-          () => _aiSummaryText =
-              widget.preferences.currentAiBrief ?? _notesOnlyBrief(),
+          () => _showBrief(
+            notesOnly ?? _notesOnlyBrief(),
+            fromCache: notesOnly != null,
+          ),
         );
       }
       // Settings save while typing. Apply the final choice on return instead
@@ -175,10 +177,9 @@ extension _TimelineAiHeader on TimelineScreenState {
     // tick, a setting. Only a style that asks anybody can act on it, and the
     // retry is bounded by the cooldown, so a failure cannot spin here.
     if (_aiHeaderAvailable && prefs.briefStyle.usesModel) {
-      final stale =
-          prefs.aiDaySummarySource != fingerprint || !prefs.aiDaySummaryFresh;
-      if (stale) {
-        final next = widget.services.briefRefresh.nextAllowedAt();
+      final refresh = widget.services.briefRefresh;
+      if (prefs.aiDaySummarySource != fingerprint || refresh.expired) {
+        final next = refresh.nextAllowedAt();
         wakeAt = next.isAfter(now) ? next : now;
       }
     }
