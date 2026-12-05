@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.12
+
+- **Smart Recap stays visible.** The app and Android widget keep the last successful recap while it refreshes or if the update fails. Expired summaries are labelled “Previous recap”.
+
+- **Stable alignment when formatting notes.** Persian and English text keeps its direction when you use bold, italics, links or other formatting. The preview also preserves the space after formatted text.
+
+- **Editor fixes from 2.9.11.** Nex handles invisible direction markers in pasted text more accurately and keeps multi-part emoji intact when shortening text and code previews.
+
 ## v2.9.11
 
 - **Every palette in Light, Dark and Night.** Night uses a true-black page with palette-specific cards and accents. Preview all three appearances in the theme gallery before choosing a palette.
