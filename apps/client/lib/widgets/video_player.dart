@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/route_observer.dart';
 import '../platform/video_preview.dart';
+import 'inline_video_frame.dart';
 
 /// Local video in Nex's reading surface. A decoder is created only after
 /// Play; it pauses when covered or backgrounded and is released with the note.
@@ -226,14 +227,8 @@ class _NexVideoPlayerState extends State<NexVideoPlayer>
     final tooltip = playing ? l10n.pauseVideo : l10n.playVideo;
     return Padding(
       padding: const EdgeInsets.only(top: NexSpacing.sm),
-      child: Material(
-        key: const ValueKey('inline-video'),
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NexRadius.lg),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: NexInlineVideoFrame(
+        surfaceKey: const ValueKey('inline-video'),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

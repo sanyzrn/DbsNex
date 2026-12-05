@@ -2065,6 +2065,8 @@
   "muteVideo": "قطع صدای ویدئو",
   "unmuteVideo": "وصل صدای ویدئو",
   "openInOtherApp": "باز کردن با برنامه‌ای دیگر",
+  "openOnYouTube": "باز کردن در یوتیوب",
+  "youtubePlaybackUnavailable": "پخش این ویدئو در نکس ممکن نشد. آن را در یوتیوب باز کنید.",
   "inlineMediaUnavailable": "نمایش این فایل در اینجا ممکن نیست. آن را با برنامه‌ای دیگر باز کنید.",
   "previousPdfPage": "صفحهٔ قبل",
   "nextPdfPage": "صفحهٔ بعد",

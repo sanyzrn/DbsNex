@@ -194,6 +194,7 @@ open class MainActivity : FlutterFragmentActivity() {
         NexEmbedder.register(engine.dartExecutor.binaryMessenger, applicationContext)
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "nex/os_capture")
         channel?.setMethodCallHandler { call, result -> when (call.method) {
+            "applicationId" -> result.success(packageName)
             "hideKeyboard" -> {
                 // The editor's own hasFocus() does not tell us whether this
                 // window has an IME to dismiss. Use the activity token, before

@@ -50,6 +50,8 @@ import '../platform/nex_services.dart';
 import '../widgets/pdf_reader.dart';
 import '../platform/reminders.dart';
 import '../widgets/video_player.dart';
+import '../widgets/youtube_player.dart';
+import '../platform/youtube_playback.dart';
 import '../widgets/checklist_capture_sheet.dart';
 import '../widgets/note_editor_sheet.dart';
 import '../widgets/snippet_editor_sheet.dart';

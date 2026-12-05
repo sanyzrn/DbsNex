@@ -5787,6 +5787,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get openInOtherApp => 'باز کردن با برنامه‌ای دیگر';
 
   @override
+  String get openOnYouTube => 'باز کردن در یوتیوب';
+
+  @override
+  String get youtubePlaybackUnavailable =>
+      'پخش این ویدئو در نکس ممکن نشد. آن را در یوتیوب باز کنید.';
+
+  @override
   String get inlineMediaUnavailable =>
       'نمایش این فایل در اینجا ممکن نیست. آن را با برنامه‌ای دیگر باز کنید.';
 

@@ -170,6 +170,8 @@ class _LinkBody extends StatelessWidget {
     final theme = Theme.of(context);
     final url = note.linkUrl ?? '';
     final host = urlHost(url);
+    final video = NexYouTubePlayer.supported ? nexYouTubeVideo(url) : null;
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -181,6 +183,13 @@ class _LinkBody extends StatelessWidget {
             selectable: true,
           ),
           const SizedBox(height: NexSpacing.md),
+        ],
+        if (video != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: NexSpacing.sm),
+            child: NexYouTubePlayer(video: video, noteId: note.id),
+          ),
+          const SizedBox(height: NexSpacing.sm),
         ],
         InkWell(
           onTap: onOpen,
@@ -202,7 +211,10 @@ class _LinkBody extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (host != null)
-                        Text(host, style: theme.textTheme.titleSmall),
+                        Text(
+                          video == null ? host : l10n.openOnYouTube,
+                          style: theme.textTheme.titleSmall,
+                        ),
                       // The full address under the host, so it is possible to
                       // see where a link actually goes before following it.
                       Text(

@@ -9248,6 +9248,18 @@ abstract class AppLocalizations {
   /// **'Open in another app'**
   String get openInOtherApp;
 
+  /// No description provided for @openOnYouTube.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in YouTube'**
+  String get openOnYouTube;
+
+  /// No description provided for @youtubePlaybackUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This video could not be played here. Try opening it in YouTube.'**
+  String get youtubePlaybackUnavailable;
+
   /// No description provided for @inlineMediaUnavailable.
   ///
   /// In en, this message translates to:
