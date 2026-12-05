@@ -87,9 +87,21 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
   void _retire() {
     _generation++;
     _startupTimeout?.cancel();
+    final controller = _controller;
     _pause();
     _controller = null;
     _endFullscreen();
+    if (controller != null) unawaited(_unload(controller));
+  }
+
+  Future<void> _unload(WebViewController controller) async {
+    try {
+      // Detaching a platform view does not unload its page. Discard the
+      // iframe so its media requests stop even if WebView is collected later.
+      await controller.loadRequest(Uri.parse('about:blank'));
+    } on Exception {
+      // The native view may already be gone.
+    }
   }
 
   void _pause() {
@@ -154,11 +166,11 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
       await controller.setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
-            if (!_isCurrent(generation)) return NavigationDecision.prevent;
-            final uri = Uri.tryParse(request.url);
             if (request.url == 'about:blank') {
               return NavigationDecision.navigate;
             }
+            if (!_isCurrent(generation)) return NavigationDecision.prevent;
+            final uri = Uri.tryParse(request.url);
             if (uri == null || uri.scheme != 'https') {
               return NavigationDecision.prevent;
             }
@@ -288,7 +300,33 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
     final theme = Theme.of(context);
     final controller = _controller;
     final waiting = _phase == _Phase.loading;
-    final failed = _phase == _Phase.retry || _phase == _Phase.unavailable;
+    final retry = _phase == _Phase.retry;
+    Widget errorMessage() => Semantics(
+      liveRegion: true,
+      child: Text(
+        l10n.youtubePlaybackUnavailable,
+        style: theme.textTheme.bodyMedium,
+      ),
+    );
+    if (_phase == _Phase.unavailable) {
+      return NexInlineVideoFrame(
+        surfaceKey: const ValueKey('youtube-inline-video'),
+        child: Padding(
+          padding: const EdgeInsets.all(NexSpacing.md),
+          child: Row(
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(child: errorMessage()),
+            ],
+          ),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         // The official player needs a viewport of at least 200 × 200.
@@ -331,46 +369,46 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
                                     size: 48,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
-                                if (_phase != _Phase.unavailable)
-                                  Center(
-                                    child: IconButton.filled(
-                                      key: const ValueKey('youtube-play'),
-                                      tooltip: failed
-                                          ? l10n.retry
-                                          : l10n.playVideo,
-                                      onPressed: waiting
-                                          ? null
-                                          : () => unawaited(_start()),
-                                      iconSize: 40,
-                                      padding: const EdgeInsets.all(
-                                        NexSpacing.md,
-                                      ),
-                                      icon: Icon(
-                                        waiting
-                                            ? Icons.hourglass_top_rounded
-                                            : failed
-                                            ? Icons.refresh
-                                            : Icons.play_arrow_rounded,
-                                      ),
+                                Center(
+                                  child: IconButton.filled(
+                                    key: const ValueKey('youtube-play'),
+                                    tooltip: retry
+                                        ? l10n.retry
+                                        : l10n.playVideo,
+                                    onPressed: waiting
+                                        ? null
+                                        : () => unawaited(_start()),
+                                    iconSize: 40,
+                                    padding: const EdgeInsets.all(
+                                      NexSpacing.md,
+                                    ),
+                                    icon: Icon(
+                                      waiting
+                                          ? Icons.hourglass_top_rounded
+                                          : retry
+                                          ? Icons.refresh
+                                          : Icons.play_arrow_rounded,
                                     ),
                                   ),
+                                ),
                               ],
                             );
                           },
                         ),
                 ),
-                if (waiting)
-                  const LinearProgressIndicator(
-                    key: ValueKey('youtube-loading'),
-                    minHeight: 2,
-                  ),
-                if (failed)
+                SizedBox(
+                  height: 2,
+                  child: waiting
+                      ? LinearProgressIndicator(
+                          key: const ValueKey('youtube-loading'),
+                          semanticsLabel: l10n.playVideo,
+                        )
+                      : null,
+                ),
+                if (retry)
                   Padding(
                     padding: const EdgeInsets.all(NexSpacing.sm),
-                    child: Text(
-                      l10n.youtubePlaybackUnavailable,
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    child: errorMessage(),
                   ),
               ],
             ),

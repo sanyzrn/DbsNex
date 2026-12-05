@@ -39,6 +39,7 @@ class _Controller extends PlatformWebViewController {
   late JavaScriptChannelParams channel;
   late _Delegate delegate;
   final commands = <String>[];
+  final requests = <Uri>[];
   String? baseUrl;
   String? html;
 
@@ -67,6 +68,11 @@ class _Controller extends PlatformWebViewController {
   Future<void> loadHtmlString(String html, {String? baseUrl}) async {
     this.html = html;
     this.baseUrl = baseUrl;
+  }
+
+  @override
+  Future<void> loadRequest(LoadRequestParams params) async {
+    requests.add(params.uri);
   }
 
   @override
@@ -163,18 +169,21 @@ void main() {
     expect(find.text('Open in YouTube'), findsOneWidget);
     expect(platform.controllers, isEmpty);
     expect(identityRequests, 0);
+    final externalLink = find.text('Open in YouTube');
+    final linkBeforePlaying = tester.getRect(externalLink);
     await start(tester);
     final controller = platform.controllers.single;
     expect(identityRequests, 1);
     expect(controller.baseUrl, 'https://com.sanyzrn.nex.ai/');
     expect(controller.html, contains('"start":40'));
     expect(loading, findsOneWidget);
+    expect(tester.getRect(externalLink), linkBeforePlaying);
     controller.send('ready');
     await tester.pump();
     expect(loading, findsNothing);
     expect(webview, findsOneWidget);
     expect(controller.commands, contains('nexPlay()'));
-    expect(find.text('Open in YouTube'), findsOneWidget);
+    expect(tester.getRect(externalLink), linkBeforePlaying);
     expect(
       await controller.delegate.navigation(
         const NavigationRequest(url: 'https://example.test', isMainFrame: true),
@@ -185,7 +194,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(webview, findsNothing);
     expect(play, findsNothing);
-    expect(find.text('Open in YouTube'), findsOneWidget);
+    expect(controller.requests, [Uri.parse('about:blank')]);
+    expect(externalLink.hitTestable(), findsOneWidget);
+    expect(tester.getRect(externalLink).top, lessThan(linkBeforePlaying.top));
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
@@ -199,6 +210,7 @@ void main() {
       old.send('ready');
       await tester.pumpAndSettle();
       expect(old.commands, isNot(contains('nexPlay()')));
+      expect(old.requests, [Uri.parse('about:blank')]);
       expect(play, findsOneWidget);
       expect(webview, findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -244,5 +256,6 @@ void main() {
     expect(current.commands.last, 'nexPause()');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(const SizedBox());
+    expect(current.requests, [Uri.parse('about:blank')]);
   });
 }

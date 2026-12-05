@@ -4,6 +4,17 @@ import com.android.build.api.variant.LibraryAndroidComponentsExtension
 allprojects {
     repositories {
         google()
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            // Maven Central has rate-limited the release annotation tooling on
+            // hosted runners. Prefer its Google Cloud mirror for Android Lint.
+            maven {
+                name = "MavenCentralLintMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                content {
+                    onlyForConfigurations("androidLintTool")
+                }
+            }
+        }
         mavenCentral()
     }
 }
