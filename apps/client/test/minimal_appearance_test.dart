@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -35,9 +36,11 @@ void main() {
         await harness.preferences.setAiProvider(
           const AiProviderConfig(provider: AiProvider.openai, apiKey: 'k'),
         );
+        final now = DateTime.now();
         await harness.preferences.setAiDaySummary(
           text: 'A calm day ahead\nCall the plumber\nFinish the draft',
-          dateKey: 'cached',
+          dateKey: NexPreferences.daySummaryDateKey(now),
+          at: now,
         );
         await harness.services.captureText('a note to read');
         await harness.services.refreshTimeline();

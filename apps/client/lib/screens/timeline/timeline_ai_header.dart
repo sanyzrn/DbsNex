@@ -5,6 +5,20 @@ part of '../timeline_screen.dart';
 
 /// The greeting, the AI headline and recap, and the daily brief card.
 extension _TimelineAiHeader on TimelineScreenState {
+  void _listenForBriefChanges() {
+    // A first return from a read-only sheet is not a settings change.
+    _briefSettingsKey = _briefSettingsSignature();
+    widget.preferences.addListener(_onBriefPreferencesChanged);
+    _habitBriefChanges = widget.services.moduleChanges.listen((module) {
+      if (module == 'habits' &&
+          widget.preferences.briefHabitsAllowed &&
+          mounted) {
+        _habitBriefDirty = true;
+        unawaited(_loadAiSummary());
+      }
+    });
+  }
+
   /// The cache may be updated without changing any note (for example by an
   /// external summary writer). A no-op timeline delivery is still its signal.
   /// Compare the cached text before doing work; never rebuild all note cards.

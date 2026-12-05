@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
-import 'package:nex_client/platform/nex_services.dart';
-import 'support/nex_harness.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
+import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/summary_updated_time.dart';
+
+import 'support/nex_harness.dart';
 
 void main() {
   for (final locale in ['en', 'fa']) {
@@ -27,7 +29,7 @@ void main() {
       },
     );
     testWidgets(
-      '$locale: cached success age sits opposite the home summary title',
+      '$locale: the previous recap keeps its age aligned below the title',
       (tester) async {
         final h = await NexTestHarness.create();
         addTearDown(h.dispose);
@@ -43,23 +45,27 @@ void main() {
             apiKey: 'fixture',
           ),
         );
+        final now = DateTime.now();
+        final writtenAt = now.subtract(const Duration(minutes: 20));
         await h.preferences.setAiDaySummary(
           text: 'A stable cached brief',
-          dateKey: '2026-11-02',
-          at: DateTime.now().subtract(const Duration(minutes: 20)),
+          dateKey: NexPreferences.daySummaryDateKey(writtenAt),
+          at: writtenAt,
+          validUntil: now.subtract(const Duration(minutes: 1)),
         );
         await tester.pumpWidget(h.app());
         await tester.pumpAndSettle();
         final age = find.byKey(const ValueKey('brief-updated-age'));
         final l = AppLocalizations.of(tester.element(age));
         expect(find.text(l.briefUpdatedMinutes(20)), findsOneWidget);
-        final title = find.text(l.aiDaySummaryTitle);
-        expect(
-          locale == 'fa'
-              ? tester.getCenter(age).dx < tester.getCenter(title).dx
-              : tester.getCenter(age).dx > tester.getCenter(title).dx,
-          isTrue,
-        );
+        final title = tester.getRect(find.text(l.aiDaySummaryPrevious));
+        final timestamp = tester.getRect(age);
+        expect(timestamp.top, greaterThanOrEqualTo(title.bottom));
+        if (locale == 'fa') {
+          expect(timestamp.right, closeTo(title.right, 0.01));
+        } else {
+          expect(timestamp.left, closeTo(title.left, 0.01));
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
