@@ -129,16 +129,19 @@ void main() {
   });
 
   testWidgets(
-    'cached text stays opaque during refresh and all lines use the same type',
+    'expired text stays visible and marked previous until a new reply lands',
     (tester) async {
+      final now = DateTime.now();
+      final today = NexPreferences.daySummaryDateKey(now);
       await preferences.setAiDaySummary(
         text: 'First line\nSecond line',
-        dateKey: 'today',
+        dateKey: today,
+        validUntil: now.subtract(const Duration(minutes: 1)),
       );
       final reply = Completer<String?>();
       final flight = services.briefRefresh.refresh(
         fingerprint: 'pending',
-        dateKey: 'today',
+        dateKey: today,
         force: true,
         request: () => reply.future,
       );
@@ -152,6 +155,7 @@ void main() {
             .merge((element.widget as Text).style);
       }
 
+      expect(find.text('Previous recap'), findsOneWidget);
       final first = styleOf('First line');
       final rest = styleOf('Second line');
       expect(first.fontSize, rest.fontSize);
@@ -174,6 +178,8 @@ void main() {
       await refresh;
       await tester.pumpAndSettle();
       expect(find.text('Updated line'), findsOneWidget);
+      expect(find.text('Previous recap'), findsNothing);
+      expect(find.text('First line'), findsNothing);
     },
   );
 

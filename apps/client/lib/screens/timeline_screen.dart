@@ -342,6 +342,7 @@ class TimelineScreenState extends State<TimelineScreen>
 
   /// The AI-generated recap under the headline — see [_loadAiSummary].
   String? _aiSummaryText;
+  bool _aiSummaryUsesCache = false;
   String _habitBriefSource = '';
   bool _habitBriefDirty = false;
   bool _aiSummaryHasHabits = false;
@@ -466,22 +467,16 @@ class TimelineScreenState extends State<TimelineScreen>
   @override
   void initState() {
     super.initState();
+    final cached = widget.preferences.briefStyle.usesModel
+        ? _cachedBrief
+        : null;
+    if (cached != null) _showBrief(cached, fromCache: true);
     _briefCommitmentsReady = _model.loadCommitments();
     unawaited(_releaseSetAside());
     _swipe.addListener(_onSwipeChanged);
     _model.addListener(_onModelChanged);
     _wireRinging();
-    // A first return from a read-only sheet is not a settings change.
-    _briefSettingsKey = _briefSettingsSignature();
-    widget.preferences.addListener(_onBriefPreferencesChanged);
-    _habitBriefChanges = widget.services.moduleChanges.listen((module) {
-      if (module == 'habits' &&
-          widget.preferences.briefHabitsAllowed &&
-          mounted) {
-        _habitBriefDirty = true;
-        unawaited(_loadAiSummary());
-      }
-    });
+    _listenForBriefChanges();
     // Fire and forget, and deliberately not awaited anywhere: the card that
     // is already cached draws on this frame, and a fetch that never comes
     // back changes nothing on screen.

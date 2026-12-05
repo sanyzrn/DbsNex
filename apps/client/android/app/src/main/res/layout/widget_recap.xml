@@ -46,6 +46,17 @@
             android:layout_height="12dp"
             android:importantForAccessibility="no"
             android:src="@drawable/nex_widget_ic_mark" />
+
+        <TextView
+            android:id="@+id/nex_recap_previous"
+            style="@style/NexWidget.Message"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone" />
     </LinearLayout>
 
     <ListView

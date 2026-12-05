@@ -23,14 +23,14 @@ void main() {
     Future<String?> Function()? request,
   }) => refresh.refresh(
     fingerprint: source,
-    dateKey: '2026-10-18',
+    dateKey: NexPreferences.daySummaryDateKey(now),
     force: force,
     request: request ?? answer,
   );
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await NexPreferences.load();
-    now = DateTime.utc(2026, 10, 18, 12);
+    now = DateTime(2026, 10, 18, 12);
     calls = 0;
     refresh = NexBriefRefresh(prefs, clock: () => now);
   });
@@ -59,10 +59,7 @@ void main() {
       await raw.remove('ai.daySummary.revision');
       await ask(request: () async => null);
       expect(refresh.needs('new'), isFalse);
-      expect(
-        refresh.nextAllowedAt().toUtc(),
-        now.add(const Duration(minutes: 15)),
-      );
+      expect(refresh.nextAllowedAt(), now.add(const Duration(minutes: 15)));
       now = now.add(const Duration(minutes: 15));
       expect(refresh.needs('new'), isTrue);
     },
@@ -79,41 +76,38 @@ void main() {
       now = now.add(const Duration(seconds: 1));
       await ask(source: 'changed');
       expect(calls, 2);
-      now = now.add(const Duration(days: 5));
+      now = now.add(const Duration(hours: 2));
       await ask(source: 'changed');
       expect(calls, 2);
     },
   );
 
-  test(
-    'a failure preserves success and retries only after fifteen minutes, across reload',
-    () async {
-      await ask();
-      final success = prefs.aiDaySummaryAt;
-      now = now.add(const Duration(hours: 1));
-      final failed = await ask(
-        source: 'changed',
-        request: () async {
-          calls++;
-          throw StateError('offline');
-        },
-      );
-      expect(failed.failed, isTrue);
-      expect(failed.text, 'new brief');
-      expect(prefs.aiDaySummaryAt, success);
-      expect(prefs.aiDaySummarySource, 'new');
-      final reloaded = await NexPreferences.load();
-      addTearDown(reloaded.dispose);
-      refresh = NexBriefRefresh(reloaded, clock: () => now);
-      now = now.add(const Duration(minutes: 14, seconds: 59));
-      await ask(source: 'changed again');
-      expect(calls, 2);
-      now = now.add(const Duration(seconds: 1));
-      await ask(source: 'changed again');
-      expect(calls, 3);
-      expect(reloaded.aiDaySummaryFailedAt, isNull);
-    },
-  );
+  test('a failure preserves success and retries only after fifteen minutes, across reload', () async {
+    await ask();
+    final success = prefs.aiDaySummaryAt;
+    now = now.add(const Duration(hours: 1));
+    final failed = await ask(
+      source: 'changed',
+      request: () async {
+        calls++;
+        throw StateError('offline');
+      },
+    );
+    expect(failed.failed, isTrue);
+    expect(failed.text, 'new brief');
+    expect(prefs.aiDaySummaryAt, success);
+    expect(prefs.aiDaySummarySource, 'new');
+    final reloaded = await NexPreferences.load();
+    addTearDown(reloaded.dispose);
+    refresh = NexBriefRefresh(reloaded, clock: () => now);
+    now = now.add(const Duration(minutes: 14, seconds: 59));
+    await ask(source: 'changed again');
+    expect(calls, 2);
+    now = now.add(const Duration(seconds: 1));
+    await ask(source: 'changed again');
+    expect(calls, 3);
+    expect(reloaded.aiDaySummaryFailedAt, isNull);
+  });
 
   test('empty answers do not stamp a successful generation', () async {
     await ask(request: () async => '   ');
@@ -137,26 +131,23 @@ void main() {
     expect(prefs.aiDaySummaryFailedAt, isNull);
   });
 
-  test(
-    'concurrent automatic/manual calls share one flight through cache persistence',
-    () async {
-      final reply = Completer<String?>();
-      final first = ask(
-        request: () {
-          calls++;
-          return reply.future;
-        },
-      );
-      final second = ask(force: true);
-      expect(identical(first, second), isTrue);
-      expect(calls, 1);
-      reply.complete('saved before flight completes');
-      await Future.wait([first, second]);
-      expect(prefs.aiDaySummaryText, 'saved before flight completes');
-      await ask();
-      expect(calls, 1);
-    },
-  );
+  test('concurrent automatic/manual calls share one flight through cache persistence', () async {
+    final reply = Completer<String?>();
+    final first = ask(
+      request: () {
+        calls++;
+        return reply.future;
+      },
+    );
+    final second = ask(force: true);
+    expect(identical(first, second), isTrue);
+    expect(calls, 1);
+    reply.complete('saved before flight completes');
+    await Future.wait([first, second]);
+    expect(prefs.aiDaySummaryText, 'saved before flight completes');
+    await ask();
+    expect(calls, 1);
+  });
 
   test(
     'changing output language preserves readable cache and success time',

@@ -8,8 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The audit behind 2.9.0 found the same hole in three places: nothing writes
 /// a row at 11:20, and nothing wrote one at midnight, so the card, the
 /// home-screen widget and the notification could each republish words that had
-/// quietly stopped describing the library. These are the rules that decide
-/// whether the words on file may be shown at all.
+/// quietly stopped describing the library. These are the rules for deciding
+/// whether a cached recap is current or ready for a replacement.
 ///
 /// Two clocks are involved and they are tested apart on purpose: whether the
 /// words may be *published* is asked of the wall clock
@@ -72,6 +72,23 @@ void main() {
       reason: 'a cache written before 2.9.0 is not treated as expired',
     );
   });
+
+  test(
+    'day rollover expires a brief even if the source is unchanged',
+    () async {
+      final yesterday = DateTime(now.year, now.month, now.day - 1, 23, 50);
+      await prefs.setAiDaySummary(
+        text: 'yesterday',
+        dateKey: NexPreferences.daySummaryDateKey(yesterday),
+        at: yesterday,
+        source: 'unchanged',
+      );
+      final midnight = DateTime(now.year, now.month, now.day);
+      final refresh = NexBriefRefresh(prefs, clock: () => midnight);
+      expect(refresh.needs('unchanged'), isTrue);
+      expect(prefs.lastRecap, 'yesterday');
+    },
+  );
 
   test('an expired brief is replaced without waiting for the hour', () async {
     var calls = 0;

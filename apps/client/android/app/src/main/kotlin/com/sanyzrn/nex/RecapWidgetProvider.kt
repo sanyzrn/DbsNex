@@ -94,7 +94,7 @@ class RecapWidgetProvider : AppWidgetProvider() {
             NexWidgetActions.openApp(context),
         )
 
-        val recap = snapshot?.liveRecap(System.currentTimeMillis()).orEmpty()
+        views.setViewVisibility(R.id.nex_recap_previous, View.GONE)
         when {
             snapshot?.appLock == true -> {
                 show(views, R.id.nex_recap_locked)
@@ -107,7 +107,7 @@ class RecapWidgetProvider : AppWidgetProvider() {
                     displayContext.getString(R.string.widget_recap_locked_a11y),
                 )
             }
-            recap.isEmpty() -> {
+            snapshot == null || snapshot.recap.isBlank() -> {
                 show(views, R.id.nex_recap_empty)
                 views.setTextViewText(
                     R.id.nex_recap_empty_title,
@@ -130,6 +130,13 @@ class RecapWidgetProvider : AppWidgetProvider() {
             }
             else -> {
                 show(views, R.id.nex_recap_body)
+                if (snapshot.isRecapPrevious(System.currentTimeMillis())) {
+                    views.setTextViewText(
+                        R.id.nex_recap_previous,
+                        displayContext.getString(R.string.widget_recap_previous),
+                    )
+                    views.setViewVisibility(R.id.nex_recap_previous, View.VISIBLE)
+                }
                 // One row per line, so a brief taller than the widget scrolls
                 // (see widget_recap.xml). A screen reader reads the rows as
                 // they are, the same lines the eye gets.

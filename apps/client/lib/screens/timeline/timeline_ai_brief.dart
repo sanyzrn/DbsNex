@@ -1,8 +1,5 @@
 part of '../timeline_screen.dart';
 
-bool _sameBriefDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
 extension _TimelineAiBrief on TimelineScreenState {
   Future<void> _askAiSummary({required bool force}) async {
     await _briefCommitmentsReady;
@@ -12,41 +9,9 @@ extension _TimelineAiBrief on TimelineScreenState {
     if (!_briefAvailable || (!force && !prefs.showDaySummary)) return;
     _briefPasses++;
     final usesModel = prefs.briefStyle.usesModel;
-    final cached = CloudAIAdapter.cleanDecorativeReply(prefs.aiDaySummaryText);
-    // A model's brief is about the day it was written for. Yesterday's words
-    // describe a day that is over, and the arithmetic beside them has moved
-    // on, so they are not adopted — and, if they are the ones on screen, they
-    // are taken down rather than left to outlive their date.
-    final cachedAt = prefs.aiDaySummaryAt;
-    // Today's, and not past the moment its facts moved. The second half is
-    // what 2.9.0 added: a brief written at ten that says nothing is overdue
-    // is false at eleven past an item's time, and no write accompanies that.
-    final cacheIsToday =
-        cachedAt != null &&
-        _sameBriefDay(cachedAt, DateTime.now()) &&
-        prefs.aiDaySummaryFresh;
-    // The cache is a model-written brief, and only that: the report style
-    // writes its own lines from the library on the next few lines of this
-    // very pass, so adopting a stale cache first would paint a brief that
-    // is about to be replaced — and on a library too quiet for a report
-    // would leave an old model's words standing in for arithmetic.
-    if (mounted &&
-        usesModel &&
-        cacheIsToday &&
-        cached != null &&
-        cached.isNotEmpty &&
-        cached != _aiSummaryText) {
-      _rebuild(() {
-        _aiSummaryText = cached;
-        _aiSummaryHasHabits =
-            prefs.aiDaySummaryIncludesHabits && prefs.briefHabitsAllowed;
-      });
-    } else if (mounted &&
-        usesModel &&
-        !cacheIsToday &&
-        _aiSummaryText != null &&
-        _aiSummaryText == cached) {
-      _rebuild(() => _aiSummaryText = null);
+    final cached = usesModel ? _cachedBrief : null;
+    if (cached != null && (!_aiSummaryUsesCache || _aiSummaryText != cached)) {
+      _rebuild(() => _showBrief(cached, fromCache: true));
     }
     final habits = await widget.services.habitsForBrief();
     if (!mounted) return;
@@ -70,8 +35,12 @@ extension _TimelineAiBrief on TimelineScreenState {
           )
         : '';
     if (!prefs.briefHabitsAllowed && prefs.aiDaySummaryIncludesHabits) {
+      final notesOnly = usesModel ? _cachedBrief : null;
       _rebuild(
-        () => _aiSummaryText = prefs.currentAiBrief ?? _notesOnlyBrief(),
+        () => _showBrief(
+          notesOnly ?? _notesOnlyBrief(),
+          fromCache: notesOnly != null,
+        ),
       );
     }
     final notesSource = _aiRecapSource(notes: briefNotes);
@@ -80,15 +49,8 @@ extension _TimelineAiBrief on TimelineScreenState {
       if (includesHabits) _habitBriefSource,
     ].where((s) => s.isNotEmpty).join('\n');
     if (source.isEmpty) {
-      // Nothing left to describe — the library was emptied, the permission
-      // turned off, the window cleared. A model's brief about a library that
-      // no longer exists is exactly the stale claim that must not survive: it
-      // is cleared here rather than left standing until the next refresh.
-      if (mounted && (_aiSummaryText ?? '').isNotEmpty) {
-        _rebuild(() {
-          _aiSummaryText = null;
-          _aiSummaryHasHabits = false;
-        });
+      if ((!_aiSummaryUsesCache || !usesModel) && _aiSummaryText != null) {
+        _rebuild(() => _showBrief(null));
       }
       return;
     }
@@ -159,12 +121,14 @@ extension _TimelineAiBrief on TimelineScreenState {
       if (mounted) {
         _rebuild(() {
           _aiSummaryLoading = false;
-          _aiSummaryHasHabits = includesHabits;
-          _aiSummaryText = written ?? '';
+          _showBrief(written, includesHabits: includesHabits);
         });
       }
       _refreshDailyNudge();
       return;
+    }
+    if (!_aiSummaryUsesCache && _aiSummaryText != written) {
+      _rebuild(() => _showBrief(written, includesHabits: includesHabits));
     }
     if (!force && !_briefForeground) return;
     final fingerprint = _briefFingerprint();
@@ -277,26 +241,18 @@ extension _TimelineAiBrief on TimelineScreenState {
       );
       _lastBriefRefreshFailed = result.failed;
       if (!mounted || settings != _briefSettingsSignature()) return;
-      // The library moved while the answer was in flight. Its words describe
-      // a state that no longer exists — a deleted note, a reminder that has
-      // since been met, a day that has turned — so they are not applied. The
-      // local lines are already on screen and the cache will be asked again
-      // under the new fingerprint.
+      // A changed library gets its own pass. Keep the last recap on screen
+      // until a replacement has passed the persistence checks.
       if (fingerprint != _briefFingerprint()) return;
       if (result.updated) unawaited(widget.widgets?.refresh());
-      // A failed refresh hands the old text back. When that text has expired
-      // it is not adopted again: the local lines are the current truth, and
-      // the words it would restore describe a moment that has passed.
-      final usable = prefs.aiDaySummaryFresh;
-      _rebuild(() {
-        _aiSummaryText = usable
-            ? (result.text ?? _aiSummaryText ?? written)
-            : written;
-        _aiSummaryHasHabits =
-            usable &&
-            prefs.aiDaySummaryIncludesHabits &&
-            prefs.briefHabitsAllowed;
-      });
+      final latest = _cachedBrief;
+      _rebuild(
+        () => _showBrief(
+          latest ?? written,
+          fromCache: latest != null,
+          includesHabits: includesHabits,
+        ),
+      );
       if ((force || _aiSummaryManualRequested) && result.failed) {
         NexBannerHost.of(context)?.show(
           message: AppLocalizations.of(context).recapRefreshFailed,
@@ -310,6 +266,22 @@ extension _TimelineAiBrief on TimelineScreenState {
     } finally {
       if (mounted) _rebuild(() => _aiSummaryLoading = false);
     }
+  }
+
+  String? get _cachedBrief =>
+      CloudAIAdapter.cleanDecorativeReply(widget.preferences.lastRecap);
+
+  void _showBrief(
+    String? text, {
+    bool fromCache = false,
+    bool includesHabits = false,
+  }) {
+    final prefs = widget.preferences;
+    _aiSummaryText = text;
+    _aiSummaryUsesCache = fromCache;
+    _aiSummaryHasHabits =
+        prefs.briefHabitsAllowed &&
+        (fromCache ? prefs.aiDaySummaryIncludesHabits : includesHabits);
   }
 
   /// Which language the generated line has to be written in: the app's own.

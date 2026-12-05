@@ -128,21 +128,24 @@ mixin _BriefPreferences on _PreferencesStore {
     return until == null || DateTime.now().isBefore(until);
   }
 
-  /// The model's recap when it is still true — today's, and written before
-  /// the moment its facts moved — and null otherwise.
-  ///
-  /// The one question every surface that republishes the recap asks: the
-  /// card, the home-screen widget and the daily nudge all read
-  /// [aiDaySummaryText] directly before this existed, which is how a
-  /// yesterday's sentence (or one whose "nothing overdue" had stopped being
-  /// true an hour ago) could be published as the state of the library now.
+  /// When the cached recap becomes a previous recap, including day rollover.
+  DateTime? get aiDaySummaryExpiresAt {
+    final validUntil = aiDaySummaryValidUntil;
+    final date = DateTime.tryParse(aiDaySummaryDate ?? '') ?? aiDaySummaryAt;
+    if (date == null) return validUntil;
+    final midnight = DateTime(date.year, date.month, date.day + 1);
+    return validUntil != null && validUntil.isBefore(midnight)
+        ? validUntil
+        : midnight;
+  }
+
+  /// The model's recap while it describes the current day and facts.
+  /// Display surfaces can fall back to [lastRecap] with a previous recap label.
   String? get currentAiBrief {
-    final text = aiDaySummaryText;
-    if (text == null || text.trim().isEmpty) return null;
     if (aiDaySummaryDate != NexPreferences.daySummaryDateKey(DateTime.now())) {
       return null;
     }
-    return aiDaySummaryFresh ? text : null;
+    return aiDaySummaryFresh ? lastRecap : null;
   }
 
   DateTime? get aiDaySummaryFailedAt {
@@ -221,7 +224,7 @@ mixin _BriefPreferences on _PreferencesStore {
   /// a description of an empty page.
   String? get lastRecap {
     final text = aiDaySummaryText;
-    return (text == null || text.isEmpty) ? null : text;
+    return (text == null || text.trim().isEmpty) ? null : text;
   }
 
   /// The timeline's one-line headline, cached the same way and for the same

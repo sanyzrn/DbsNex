@@ -15,13 +15,13 @@ void main() {
   setUp(() async => h = await NexTestHarness.create(name: 'nex_tips_'));
   tearDown(() => h.dispose());
 
-  List<Note> notes(int count) => [
-    for (var i = 0; i < count; i++)
+  List<Note> notes(int count, {int start = 0, DateTime? createdAt}) => [
+    for (var i = start; i < start + count; i++)
       Note(
         id: 'n$i',
         type: NoteType.text,
         content: 'note $i',
-        createdAt: DateTime.utc(2026),
+        createdAt: createdAt ?? DateTime.utc(2026),
         updatedAt: DateTime.utc(2026),
         deviceId: 'd',
         rev: 1,
@@ -29,50 +29,51 @@ void main() {
       ),
   ];
 
-  NexTip tip(
-    String id, {
-    bool fresh = false,
-    bool Function(NexTipContext)? when,
-  }) => NexTip(
+  NexTip tip(String id, {bool Function(NexTipContext)? when}) => NexTip(
     id: id,
     icon: Icons.lightbulb_outline,
     hue: NexHue.sky,
     title: (_) => 'Title $id',
     body: (_) => 'Body $id',
-    fresh: fresh,
     when: when,
   );
 
   final day1 = DateTime(2026, 11, 17, 10);
   final day2 = DateTime(2026, 11, 18, 10);
 
-  (NexTip?, NexTipState) pick(
+  (NexTip?, NexTipState, DateTime?) pick(
     NexTipState state,
     DateTime now, {
     int count = 5,
     List<NexTip>? tips,
+    List<Note>? library,
   }) => NexTipSchedule.pick(
     tips: tips ?? [tip('a'), tip('b'), tip('c')],
     state: state,
-    context: NexTipContext(notes: notes(count), preferences: h.preferences),
+    context: NexTipContext(
+      notes: library ?? notes(count),
+      preferences: h.preferences,
+      platform: TargetPlatform.android,
+    ),
     now: now,
   );
 
   test('a quiet start: nothing on the first day or before three notes', () {
-    final (first, state) = pick(const NexTipState(), day1);
+    final (first, state, recheck) = pick(const NexTipState(), day1);
     expect(first, isNull);
     expect(state.firstSeenAt, day1);
+    expect(recheck, day2);
     expect(pick(state, day2, count: 2).$1, isNull);
     expect(pick(state, day2).$1, isNotNull);
   });
 
   test('one stays up until closed, then a rest; never at night', () {
     final start = NexTipState(firstSeenAt: day1);
-    final (shown, up) = pick(start, day2);
+    final (shown, up, _) = pick(start, day2);
     expect(shown, isNotNull);
     // Same tip on the next look, the same day.
     expect(pick(up, day2.add(const Duration(hours: 2))).$1?.id, shown!.id);
-    final closed = NexTipSchedule.closed(up, now: day2, notes: 5);
+    final closed = NexTipSchedule.closed(up, now: day2);
     expect(pick(closed, day2.add(const Duration(hours: 4))).$1, isNull);
     // A day later, and closed once without the button: two days' rest.
     expect(pick(closed, day2.add(const Duration(hours: 25))).$1, isNull);
@@ -82,22 +83,37 @@ void main() {
     expect(pick(closed, later).$1?.id, isNot(shown.id));
   });
 
-  test('writing brings the next one sooner, never within three hours', () {
+  test('only notes created after closing can bring a tip sooner', () {
     final up = pick(NexTipState(firstSeenAt: day1), day2).$2;
-    final closed = NexTipSchedule.closed(up, now: day2, notes: 5, acted: true);
-    expect(closed.ignored, 0);
-    expect(
-      pick(closed, day2.add(const Duration(hours: 2)), count: 12).$1,
-      isNull,
+    final acted = NexTipSchedule.closed(up, now: day2, acted: true);
+    final old = notes(250);
+    final fresh = notes(
+      5,
+      start: old.length,
+      createdAt: day2.add(const Duration(minutes: 20)),
     );
-    expect(
-      pick(closed, day2.add(const Duration(hours: 4)), count: 10).$1,
-      isNotNull,
-    );
-    expect(
-      pick(closed, day2.add(const Duration(hours: 4)), count: 9).$1,
-      isNull,
-    );
+    final earlier = day2.add(const Duration(hours: 2));
+    final later = day2.add(const Duration(hours: 4));
+    expect(pick(acted, later, library: old).$1, isNull);
+    expect(pick(acted, earlier, library: [...old, ...fresh]).$1, isNull);
+    expect(pick(acted, later, library: [...old, ...fresh.take(4)]).$1, isNull);
+    expect(pick(acted, later, library: [...old, ...fresh]).$1, isNotNull);
+
+    final dismissed = NexTipSchedule.closed(up, now: day2);
+    final (_, _, recheck) = pick(dismissed, later, library: [...old, ...fresh]);
+    expect(recheck, day2.add(const Duration(hours: 45)));
+  });
+
+  test('the rest starts at expiry, including time spent away', () {
+    final up = pick(NexTipState(firstSeenAt: day1), day2).$2;
+    final expiry = day2.add(NexTipSchedule.stayUp);
+    final (expired, state, recheck) = pick(up, expiry);
+    expect(expired, isNull);
+    expect(state.closedAt, expiry);
+    expect(recheck, expiry.add(NexTipSchedule.rest));
+    final afterRest = expiry.add(NexTipSchedule.rest);
+    expect(pick(up, afterRest).$1?.id, isNot(up.current));
+    expect(pick(up, afterRest).$1, isNotNull);
   });
 
   test('each once; a tip that no longer fits leaves; state survives JSON', () {
@@ -105,9 +121,9 @@ void main() {
     final seen = <String>{};
     var now = day2;
     for (var i = 0; i < 3; i++) {
-      final (t, s) = pick(state, now);
+      final (t, s, _) = pick(state, now);
       seen.add(t!.id);
-      state = NexTipSchedule.closed(s, now: now, notes: 5, acted: true);
+      state = NexTipSchedule.closed(s, now: now, acted: true);
       now = now.add(const Duration(days: 1));
     }
     expect(seen, {'a', 'b', 'c'});
@@ -187,6 +203,80 @@ void main() {
       expect(saved.shown.keys, ['go']);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  testWidgets('search defers selection until the card can be shown', (
+    tester,
+  ) async {
+    await h.preferences.setTipState(NexTipState(firstSeenAt: day1).toJson());
+    final library = notes(5);
+    final catalogue = [tip('a')];
+    Widget screen({required bool hidden}) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: NexHomeTip(
+          preferences: h.preferences,
+          notes: library,
+          onOpen: (_) {},
+          hidden: hidden,
+          clock: () => day2,
+          tips: catalogue,
+        ),
+      ),
+    );
+    await tester.pumpWidget(screen(hidden: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Title a'), findsNothing);
+    expect(NexTipState.parse(h.preferences.tipState).shown, isEmpty);
+    await tester.pumpWidget(screen(hidden: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Title a'), findsOneWidget);
+    expect(NexTipState.parse(h.preferences.tipState).shown.keys, ['a']);
+  });
+
+  for (final resume in [false, true]) {
+    testWidgets(
+      'an expired tip leaves without changes to the notes (resume: $resume)',
+      (tester) async {
+        await h.preferences.setTipState(
+          NexTipState(firstSeenAt: day1).toJson(),
+        );
+        var now = day2;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: NexHomeTip(
+                preferences: h.preferences,
+                notes: notes(5),
+                onOpen: (_) {},
+                clock: () => now,
+                tips: [tip('a')],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Title a'), findsOneWidget);
+        if (resume) {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.paused,
+          );
+          now = now.add(NexTipSchedule.stayUp);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        } else {
+          now = now.add(NexTipSchedule.stayUp);
+          await tester.pump(NexTipSchedule.stayUp);
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Title a'), findsNothing);
+        expect(NexTipState.parse(h.preferences.tipState).current, isNull);
+      },
+    );
   }
 
   testWidgets('turned off in Home layout, no tip', (tester) async {

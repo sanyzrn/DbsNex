@@ -19,13 +19,9 @@ class _Paths extends PathProviderPlatform {
   Future<String?> getApplicationSupportPath() async => path;
 }
 
-/// The recap on the home screen must stop being shown when it stops being
-/// true — even if the app never opens again. The file carries the expiry,
-/// and the bridge rewrites it at that instant so the words leave the disk
-/// as well as the render.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('an expired recap leaves the snapshot without a new capture', () async {
+  test('expiry re-renders the widget and keeps the last recap', () async {
     final tmp = Directory.systemTemp.createTempSync('nex_widget_expiry_');
     final oldPaths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _Paths(tmp.path);
@@ -44,38 +40,56 @@ void main() {
     final bridge = NexWidgetBridge(services: services, preferences: prefs);
     final file = File('${tmp.path}/${NexWidgetSnapshotCache.fileName}');
     const channel = MethodChannel('nex/os_capture');
+    var pushes = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async => null);
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'pushWidgets') pushes++;
+          return null;
+        });
     try {
+      await services.timeline(limit: 1);
       final now = DateTime.now();
+      final until = now.add(const Duration(milliseconds: 600));
+      final midnight = DateTime(now.year, now.month, now.day + 1);
+      final expiry = until.isBefore(midnight) ? until : midnight;
       await prefs.setAiDaySummary(
         text: 'nothing is overdue',
         dateKey: NexPreferences.daySummaryDateKey(now),
         source: 'fixture',
-        validUntil: now.add(const Duration(milliseconds: 300)),
+        validUntil: until,
       );
       await bridge.start();
-      final first = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-      expect(first['recap'], 'nothing is overdue');
-      expect(
-        first['recapValidUntil'],
-        now.add(const Duration(milliseconds: 300)).millisecondsSinceEpoch,
-      );
-      // No capture, no preference change, no app return: the expiry alone
-      // must rewrite the file. Poll rather than sleep a fixed span so the
-      // test is quick on a fast machine and patient on a loaded one.
-      Map<String, Object?>? after;
-      for (var i = 0; i < 60; i++) {
+      Map<String, Object?> snapshot() =>
+          jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      expect(snapshot()['recap'], 'nothing is overdue');
+      expect(snapshot()['recapValidUntil'], expiry.millisecondsSinceEpoch);
+      // The widget gets a push to update the label at the boundary, without
+      // losing its rows or waiting for a capture to trigger a new snapshot.
+      for (var i = 0; i < 60 && pushes < 2; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        final json =
-            jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-        if (json['recap'] == '') {
-          after = json;
-          break;
-        }
       }
-      expect(after, isNotNull, reason: 'the expired recap must leave the file');
-      expect(after!.containsKey('recapValidUntil'), isFalse);
+      expect(pushes, 2);
+      expect(snapshot()['recap'], 'nothing is overdue');
+
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
+      await prefs.setAiDaySummary(
+        text: 'prior day recap',
+        dateKey: NexPreferences.daySummaryDateKey(yesterday),
+        at: yesterday,
+      );
+      await bridge.refresh();
+      expect(snapshot()['recap'], 'prior day recap');
+      expect(
+        snapshot()['recapValidUntil'],
+        DateTime(now.year, now.month, now.day).millisecondsSinceEpoch,
+      );
+
+      await prefs.setAppLockEnabled(true);
+      await prefs.setAppLockClosed(true);
+      await bridge.refresh();
+      expect(snapshot()['appLock'], isTrue);
+      expect(snapshot()['recap'], isEmpty);
+      expect(snapshot().containsKey('recapValidUntil'), isFalse);
     } finally {
       bridge.dispose();
       await services.dispose();

@@ -36,6 +36,7 @@
          top of the timeline uses, because it is the same text. -->
     <string name="widget_recap_locked_title">Nex is locked</string>
     <string name="widget_recap_locked_a11y">Nex is locked. Unlock Nex to see your recap here.</string>
+    <string name="widget_recap_previous">Previous recap</string>
     <string name="widget_recap_empty_title">No recap yet.</string>
     <string name="widget_recap_empty_hint">Tap here and Nex will write one.</string>
     <string name="widget_a11y_capture_note">New note</string>

@@ -144,15 +144,7 @@ class NexWidgetSnapshot {
   /// notes say, so a locked library must not leave one on the home screen.
   final String recap;
 
-  /// The instant the recap stops being true, as the app computed it when the
-  /// words were written — the same expiry the card and the nudge respect.
-  ///
-  /// The widget provider is a broadcast receiver with no Flutter engine: it
-  /// cannot recompute the library's state, and the app may not run again
-  /// before the launcher redraws. Carrying the expiry lets the reader drop
-  /// the words itself the moment they stop being true, rather than leaving
-  /// yesterday's sentence on the home screen until the next write. Null means
-  /// "not known" — a recap written before 2.9.0 keeps the behaviour it had.
+  /// When [recap] becomes a previous recap in the widget.
   final DateTime? recapValidUntil;
 
   /// The pure part of the job, so the rules below are testable without a
@@ -388,7 +380,7 @@ class NexWidgetBridge {
   String get _filterSignature =>
       '${(preferences.widgetTypes.toList()..sort()).join(',')}'
       '|${(preferences.widgetTagIds.toList()..sort()).join(',')}'
-      '|${preferences.widgetPinnedFirst}'
+      '|${preferences.widgetPinnedFirst}|${preferences.briefHabitsAllowed}'
       '|${preferences.locale?.languageCode}|${preferences.accentSeed}'
       // What the Cycle widgets show moves with these too.
       '|${preferences.cycleEnabled}|${preferences.cycleSetUp}'
@@ -433,6 +425,7 @@ class NexWidgetBridge {
           temp.renameSync(file.path);
           _writeCycleLocked();
           _lastWrittenLock = true;
+          _recapExpiry?.cancel();
           return _push();
         } catch (_) {
           // Retry through the normal best-effort writer.
@@ -472,21 +465,21 @@ class NexWidgetBridge {
         types,
         tagIds: tagIds,
       );
-      final recap = preferences.currentAiBrief ?? '';
+      final recap = preferences.lastRecap;
+      final now = DateTime.now();
+      final notesOnly =
+          !preferences.briefHabitsAllowed &&
+          preferences.aiDaySummaryIncludesHabits;
       final snapshot = NexWidgetSnapshot.build(
         appLock: lock,
         notes: notes,
-        // Whatever the recap card is showing — today's, and only while it is
-        // still true. Written, not generated: see [NexWidgetSnapshot.recap].
-        // It used to be the raw cache, so yesterday's sentence (and one whose
-        // facts had moved on an hour ago) could be published on the home
-        // screen as the state of the library now.
-        recap: recap,
-        // The expiry travels with the words: the reader drops them itself
-        // when they stop being true, even if the app never runs again.
-        recapValidUntil: recap.isEmpty
+        now: now,
+        recap: recap ?? '',
+        recapValidUntil: recap == null
             ? null
-            : preferences.aiDaySummaryValidUntil,
+            : notesOnly
+            ? now
+            : preferences.aiDaySummaryExpiresAt,
       );
       // Atomic swap. The reader runs whenever the launcher pleases; a
       // half-written file must never be the thing it finds.
@@ -510,7 +503,7 @@ class NexWidgetBridge {
       _lastWrittenLock = publishedLock;
       _lastWrittenFilter = _filterSignature;
       await _push();
-      _armRecapExpiry();
+      _armRecapExpiry(publishedLock ? null : snapshot.recapValidUntil);
     } catch (error) {
       unawaited(NexCrashLog.handled('widget.snapshot', error));
       // The snapshot is a copy, not the library: any failure here leaves the
@@ -601,27 +594,14 @@ class NexWidgetBridge {
 
   Timer? _recapExpiry;
 
-  /// The recap on file stops being true at a known instant, and no write
-  /// accompanies it — an item's moment passes, the day turns. The reader
-  /// gates on the expiry itself, but the file should stop carrying the words
-  /// too: one timer for the earlier of the expiry and midnight, re-armed
-  /// after every write, so a phone left alone still ends up with an honest
-  /// snapshot rather than yesterday's sentence.
-  void _armRecapExpiry() {
+  /// Let the widget relabel the existing rows when the recap expires.
+  void _armRecapExpiry(DateTime? at) {
     _recapExpiry?.cancel();
-    if (_disposed) return;
-    final recap = preferences.currentAiBrief;
-    if (recap == null || recap.isEmpty) return;
-    final now = DateTime.now();
-    final midnight = DateTime(now.year, now.month, now.day + 1);
-    final until = preferences.aiDaySummaryValidUntil;
-    final at = until != null && until.isBefore(midnight) ? until : midnight;
-    var wait = at.difference(now);
-    // A timer a hair before its own boundary would read the same state
-    // again; a second is enough to have moved past it.
-    if (wait < const Duration(seconds: 1)) wait = const Duration(seconds: 1);
+    if (_disposed || at == null) return;
+    final wait = at.difference(DateTime.now());
+    if (wait <= Duration.zero) return;
     _recapExpiry = Timer(wait, () {
-      if (!_disposed) unawaited(_write());
+      if (!_disposed) unawaited(_push());
     });
   }
 

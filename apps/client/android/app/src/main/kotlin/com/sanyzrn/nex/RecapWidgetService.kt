@@ -10,9 +10,8 @@ import android.widget.RemoteViewsService
  *
  * A list rather than one TextView so a brief longer than the widget scrolls
  * instead of being cut off — RemoteViews offer no scrolling container but a
- * collection. Like [TimelineWidgetService], the factory re-reads the
- * snapshot on every data-set change, so the rows can never be fresher or
- * staler than the frame the provider rendered from.
+ * collection. The factory re-reads the snapshot on every data-set change.
+ * Its rows stay visible when the provider relabels a recap as previous.
  */
 class RecapWidgetService : RemoteViewsService() {
 
@@ -35,7 +34,7 @@ class RecapWidgetService : RemoteViewsService() {
             lines = if (snapshot == null || snapshot.appLock) {
                 emptyList()
             } else {
-                snapshot.liveRecap(System.currentTimeMillis())
+                snapshot.recap
                     .lines().map { it.trimEnd() }.filter { it.isNotBlank() }
             }
         }

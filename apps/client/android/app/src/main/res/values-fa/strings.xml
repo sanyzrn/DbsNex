@@ -26,6 +26,7 @@
 
     <string name="widget_recap_locked_title">Nex قفل است</string>
     <string name="widget_recap_locked_a11y">Nex قفل است. برای دیدن خلاصه، Nex را باز کنید.</string>
+    <string name="widget_recap_previous">خلاصهٔ قبلی</string>
     <string name="widget_recap_empty_title">هنوز خلاصه‌ای نیست.</string>
     <string name="widget_recap_empty_hint">اینجا بزنید تا Nex یکی بنویسد.</string>
     <string name="widget_a11y_capture_note">یادداشت تازه</string>
