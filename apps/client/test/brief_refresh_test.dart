@@ -59,10 +59,7 @@ void main() {
       await raw.remove('ai.daySummary.revision');
       await ask(request: () async => null);
       expect(refresh.needs('new'), isFalse);
-      expect(
-        refresh.nextAllowedAt(),
-        now.add(const Duration(minutes: 15)),
-      );
+      expect(refresh.nextAllowedAt(), now.add(const Duration(minutes: 15)));
       now = now.add(const Duration(minutes: 15));
       expect(refresh.needs('new'), isTrue);
     },
