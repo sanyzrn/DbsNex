@@ -45,6 +45,11 @@ class NexReminders {
 
   final FlutterLocalNotificationsPlugin _plugin;
 
+  // Android's pending list comes from the plugin's persisted schedule cache.
+  // Require a successful schedule in this process before trusting a match,
+  // so a cold start still repairs alarms after a force-stop or restore.
+  final _armedCommitments = <int, _CommitmentAlarm>{};
+
   /// Android needs a channel; both platforms need the tap handler bound
   /// before anything is scheduled, or a tap on a reminder opens the app with
   /// no idea which note it was about.
@@ -59,8 +64,8 @@ class NexReminders {
 
   /// Whether this phone will let Nex wake at an exact minute.
   ///
-  /// *Read* on every [initialise] and re-read whenever permission is asked
-  /// for. Android lets someone revoke this in Settings at any time, and a
+  /// Read on initialization, on commitment sweeps and after requesting
+  /// permission. Android lets someone change this in Settings, and a
   /// cached yes from last week is how a reminder quietly becomes
   /// approximate — but the worse failure was the opposite one, and it was
   /// live: this was only ever written inside [requestPermission], so on a
@@ -348,6 +353,21 @@ class NexReminders {
   static const remindersChannel = _channelId;
   static const dailyChannel = _dailyChannelId;
 
+  Future<void> _refreshExactAlarmPermission() async {
+    if (!Platform.isAndroid) return;
+    try {
+      _exactAlarms =
+          await _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >()
+              ?.canScheduleExactNotifications() ??
+          false;
+    } catch (_) {
+      _exactAlarms = false;
+    }
+  }
+
   Future<void> _initialise() async {
     tz_data.initializeTimeZones();
     // Loading the database is only half of it. Without this `tz.local` is
@@ -423,24 +443,7 @@ class NexReminders {
     // Asked, not assumed, and before anything is scheduled. `canSchedule…`
     // only reads the current state — it shows nobody a prompt — which is what
     // makes it safe here, where a permission request would not be.
-    if (Platform.isAndroid) {
-      try {
-        _exactAlarms =
-            await _plugin
-                .resolvePlatformSpecificImplementation<
-                  AndroidFlutterLocalNotificationsPlugin
-                >()
-                ?.canScheduleExactNotifications() ??
-            false;
-      } catch (error) {
-        // An older Android has no such concept and allows exact alarms
-        // outright. Deliberately *not* recorded in [lastError]: that field
-        // answers "did the alarm I just asked for get taken", and a startup
-        // probe writing to it makes every reminder set afterwards report a
-        // failure that has nothing to do with it.
-        _exactAlarms = false;
-      }
-    }
+    await _refreshExactAlarmPermission();
     try {
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) {
@@ -774,6 +777,8 @@ class NexReminders {
 
   static String _clamp(String text, [int max = 60]) {
     final one = text.replaceAll(RegExp(r'\s+'), ' ');
-    return one.length <= max ? one : '${one.substring(0, max)}…';
+    if (one.length <= max) return one;
+    final end = nexSnapGrapheme(one, max, upstream: true);
+    return '${one.substring(0, end)}…';
   }
 }

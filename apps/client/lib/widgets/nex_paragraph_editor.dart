@@ -418,7 +418,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     // from a Windows clipboard, a .docx reader or an old draft is normalized
     // before the nodes are built, and the controller is told the same text so
     // its offsets and the document's agree from the first frame.
-    final normalized = _normalizeLineEndings(value);
+    final normalized = _normalizeEditorValue(value);
     if (normalized != value) {
       TextEditingValue withCaret(TextEditingValue value) =>
           value.selection.isValid
@@ -441,7 +441,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
             return;
           }
           // Preserve a newer caret or composing range on the same source.
-          final latest = withCaret(_normalizeLineEndings(controller.value));
+          final latest = withCaret(_normalizeEditorValue(controller.value));
           _syncController(latest);
           _applyComposition(latest.composing);
           _applySelection(latest.selection);

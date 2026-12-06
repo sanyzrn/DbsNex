@@ -1,5 +1,14 @@
 part of '../reminders.dart';
 
+typedef _CommitmentAlarm = ({
+  tz.TZDateTime when,
+  String? title,
+  String payload,
+  bool secret,
+  NexChannelText language,
+  AndroidScheduleMode mode,
+});
+
 /// The daily nudge, recurring items, «Cycle», scheduled notes' arrival, and
 /// keeping every reminder in step with the library. Split out of
 /// NexReminders (REL-10).
@@ -126,7 +135,13 @@ extension NexScheduledReminders on NexReminders {
   /// yearly renewal that is irrelevant; for water every two hours it means
   /// the chain needs the app to be opened sometimes, which it will be,
   /// because tapping the notification opens it.
-  Future<void> scheduleCommitment(NexCommitment commitment) async {
+  Future<void> scheduleCommitment(NexCommitment commitment) =>
+      _scheduleCommitment(commitment);
+
+  Future<void> _scheduleCommitment(
+    NexCommitment commitment, {
+    Map<int, String?>? pendingById,
+  }) async {
     if (!NexReminders.supported) return;
     lastError = null;
     await initialise();
@@ -134,36 +149,50 @@ extension NexScheduledReminders on NexReminders {
     // Re-armed in place, never cancelled first: the cancel also took the
     // occurrence that had just rung off the screen (2.1.9). Only an alarm
     // that should no longer ring is taken back.
-    if (!commitment.notify || commitment.paused) {
-      await _withdraw(id);
-      return;
-    }
     final at = commitment.dueAt;
     // Already past: the moment was missed while the app was not running, and
     // firing now would be a surprise hours late. It still shows as overdue on
     // the screen and in the brief, which is the honest place for it.
-    if (!at.isAfter(DateTime.now())) {
-      await _withdraw(id);
+    if (!commitment.notify ||
+        commitment.paused ||
+        !at.isAfter(DateTime.now())) {
+      _armedCommitments.remove(id);
+      if (pendingById == null || pendingById.containsKey(id)) {
+        await _withdraw(id);
+      }
       return;
     }
+    final alarm = (
+      when: NexReminders.scheduledDateFor(at.toUtc()),
+      title: nexNotificationText(
+        nexNotificationWords(
+          NexReminders._clamp(commitment.title, 60),
+          null,
+        ).title,
+      ),
+      payload: '${NexReminderActions.commitmentPrefix}${commitment.id}',
+      secret: hideOnLockScreen?.call() ?? false,
+      language: NexReminders._text,
+      mode: _scheduleMode,
+    );
+    if (pendingById?[id] == alarm.payload && _armedCommitments[id] == alarm) {
+      return;
+    }
+    _armedCommitments.remove(id);
     try {
       await _plugin.zonedSchedule(
         id: id,
-        title: nexNotificationText(
-          nexNotificationWords(
-            NexReminders._clamp(commitment.title, 60),
-            null,
-          ).title,
-        ),
-        scheduledDate: NexReminders.scheduledDateFor(at.toUtc()),
+        title: alarm.title,
+        scheduledDate: alarm.when,
         notificationDetails: NexReminderActions.commitmentDetails(
-          secret: hideOnLockScreen?.call() ?? false,
+          secret: alarm.secret,
         ),
-        androidScheduleMode: _scheduleMode,
+        androidScheduleMode: alarm.mode,
         // Prefixed (2.3.1), so a tap opens the Recurring page and a Done is
         // never mistaken for a note's.
-        payload: '${NexReminderActions.commitmentPrefix}${commitment.id}',
+        payload: alarm.payload,
       );
+      _armedCommitments[id] = alarm;
       onDiagnostic?.call(
         'commitment ${commitment.id} -> ${at.toIso8601String()} '
         '(${tz.local.name})',
@@ -176,8 +205,10 @@ extension NexScheduledReminders on NexReminders {
   Future<void> cancelCommitment(String commitmentId) async {
     if (!NexReminders.supported) return;
     await initialise();
+    final id = NexReminders.commitmentIdFor(commitmentId);
+    _armedCommitments.remove(id);
     try {
-      await _plugin.cancel(id: NexReminders.commitmentIdFor(commitmentId));
+      await _plugin.cancel(id: id);
     } catch (error) {
       onDiagnostic?.call('reminder.cancel failed: ${error.runtimeType}');
     }
@@ -436,6 +467,7 @@ extension NexScheduledReminders on NexReminders {
     Set<int> moduleReminderIds = const {},
   }) async {
     if (!NexReminders.supported) return;
+    if (_ready && commitments.isNotEmpty) await _refreshExactAlarmPermission();
     await initialise();
 
     final wanted = <int>{
@@ -446,14 +478,19 @@ extension NexScheduledReminders on NexReminders {
           NexReminders.commitmentIdFor(commitment.id),
       for (final note in scheduled) NexReminders.arrivalIdFor(note.id),
     };
+    _armedCommitments.removeWhere((id, _) => !wanted.contains(id));
     // The ids the OS is holding right now, from the prune's own queue read —
     // and null when that read failed, because an unreadable queue is not
     // evidence that anything is held. Null means every alarm is said again,
     // exactly as before the skip existed.
     Set<int>? held;
+    Map<int, String?>? pendingById;
     try {
       final pending = await _plugin.pendingNotificationRequests();
       held = {for (final request in pending) request.id};
+      pendingById = {
+        for (final request in pending) request.id: request.payload,
+      };
       for (final request in pending) {
         final id = request.id;
         // Reserved ids are never touched — none of them is a note, so none of
@@ -472,6 +509,7 @@ extension NexScheduledReminders on NexReminders {
         if (!wanted.contains(id)) {
           try {
             await _plugin.cancel(id: id);
+            pendingById.remove(id);
           } catch (error) {
             onDiagnostic?.call('reminder.cancel failed: ${error.runtimeType}');
           }
@@ -481,6 +519,7 @@ extension NexScheduledReminders on NexReminders {
       // The queue could not be read: adding still happens below, and the
       // ghosts wait for the next launch rather than failing this one.
       held = null;
+      pendingById = null;
     }
 
     // The notes are armed without a per-alarm queue read — the batch below
@@ -516,7 +555,7 @@ extension NexScheduledReminders on NexReminders {
     }
     await _verifyArmed(armed);
     for (final commitment in commitments) {
-      await scheduleCommitment(commitment);
+      await _scheduleCommitment(commitment, pendingById: pendingById);
     }
     for (final note in scheduled) {
       await scheduleArrival(note);

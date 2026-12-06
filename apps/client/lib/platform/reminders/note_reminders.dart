@@ -63,11 +63,7 @@ extension NexNoteReminders on NexReminders {
           // Nothing to do: the state is read below either way.
         }
       }
-      try {
-        _exactAlarms = await android.canScheduleExactNotifications() ?? false;
-      } catch (_) {
-        _exactAlarms = false;
-      }
+      await _refreshExactAlarmPermission();
       return posting;
     }
     final ios = _plugin

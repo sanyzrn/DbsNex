@@ -57,8 +57,11 @@ extension NexLibraryServices on NexServices {
   /// with no alarm behind it is a reminder that never arrives, and an alarm
   /// with no commitment behind it is one that cannot be cancelled.
   Future<NexCommitment> saveCommitment(NexCommitment commitment) async {
-    final saved = await worker.saveCommitment(commitment);
-    await reminders.scheduleCommitment(saved);
+    final saved = await _inReminderLane(() async {
+      final saved = await worker.saveCommitment(commitment);
+      await reminders.scheduleCommitment(saved);
+      return saved;
+    });
     _queueDailyNudge();
     return saved;
   }
@@ -67,17 +70,22 @@ extension NexLibraryServices on NexServices {
   ///
   /// The reschedule is the whole reason this cannot be fire-and-forget: the
   /// due date has just moved, so the alarm standing behind the old one is now
-  /// wrong. `scheduleCommitment` cancels before it schedules.
+  /// wrong. Scheduling under the same alarm ID replaces the old time.
   Future<NexCommitment?> markCommitmentMet(String id, {DateTime? at}) async {
-    final next = await worker.markCommitmentMet(id, at: at);
-    if (next != null) await reminders.scheduleCommitment(next);
+    final next = await _inReminderLane(() async {
+      final next = await worker.markCommitmentMet(id, at: at);
+      if (next != null) await reminders.scheduleCommitment(next);
+      return next;
+    });
     _queueDailyNudge();
     return next;
   }
 
   Future<void> deleteCommitment(String id) async {
-    await worker.deleteCommitment(id);
-    await reminders.cancelCommitment(id);
+    await _inReminderLane(() async {
+      await worker.deleteCommitment(id);
+      await reminders.cancelCommitment(id);
+    });
     _queueDailyNudge();
   }
 

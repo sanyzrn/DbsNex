@@ -7,6 +7,15 @@ part of 'nex_paragraph_editor.dart';
 /// that contains only `\n` (or none at all) needs no second pass.
 final _foreignLineBreak = RegExp(r'[\r\x0B\x0C\x85\u2028\u2029]');
 
+// Match only unpaired UTF-16 code units. A one-for-one replacement keeps
+// offsets supplied by a restored draft, a clipboard or an IME delta valid.
+final _unpairedSurrogate = RegExp(
+  r'[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]',
+);
+
+String _wellFormedText(String text) =>
+    text.replaceAll(_unpairedSurrogate, '\uFFFD');
+
 /// Keeps every document position on a grapheme-cluster boundary, and the
 /// document's text on the one line-break contract.
 ///
@@ -64,6 +73,9 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
       (editor, request) => request is InsertTextRequest
           ? _snapInsertText(editor, request)
           : null,
+      (editor, request) => request is InsertPlainTextAtCaretRequest
+          ? _repairInsertAtCaret(editor, request)
+          : null,
       (editor, request) => request is _NexReplaceSelectionRequest
           ? _NexReplaceSelectionCommand(request.replacement)
           : null,
@@ -111,11 +123,27 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
       request.documentPosition,
       upstream: upstream,
     );
-    if (snapped == request.documentPosition) return null;
+    final text = _wellFormedText(request.textToInsert);
+    if (snapped == request.documentPosition && text == request.textToInsert) {
+      return null;
+    }
     return InsertTextCommand(
       documentPosition: snapped,
-      textToInsert: request.textToInsert,
+      textToInsert: text,
       attributions: request.attributions,
+      createdAt: request.createdAt,
+    );
+  }
+
+  EditCommand? _repairInsertAtCaret(
+    Editor editor,
+    InsertPlainTextAtCaretRequest request,
+  ) {
+    final text = _wellFormedText(request.plainText);
+    if (text == request.plainText) return null;
+    return InsertPlainTextAtCaretCommand(
+      text,
+      attributions: editor.composer.preferences.currentAttributions,
       createdAt: request.createdAt,
     );
   }
@@ -133,10 +161,15 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
       request.documentPosition,
       upstream: upstream,
     );
-    if (snapped == request.documentPosition) return null;
+    final incoming = request.textToInsert;
+    final plain = incoming.toPlainText(includePlaceholders: false);
+    final text = _wellFormedText(plain);
+    if (snapped == request.documentPosition && text == plain) return null;
     return InsertAttributedTextCommand(
       documentPosition: snapped,
-      textToInsert: request.textToInsert,
+      textToInsert: text == plain
+          ? incoming
+          : AttributedText(text, incoming.spans.copy(), incoming.placeholders),
       createdAt: request.createdAt,
     );
   }
@@ -327,16 +360,17 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
         : TextRange(start: math.min(start, end), end: math.max(start, end));
   }
 
-  /// Normalizes every foreign line break to `\n`, mapping a selection through
-  /// the change.
+  /// Repairs malformed UTF-16 and maps selections through line-ending changes.
   ///
   /// A note can arrive from a Windows clipboard, a `.docx` reader or an old
   /// draft with Unicode line separators. The document model has one node per
   /// paragraph and joins nodes with `\n`. Normalizing here keeps controller
   /// offsets and paragraph boundaries in agreement from the first frame.
-  TextEditingValue _normalizeLineEndings(TextEditingValue value) {
-    final text = value.text;
-    if (!_foreignLineBreak.hasMatch(text)) return value;
+  TextEditingValue _normalizeEditorValue(TextEditingValue value) {
+    final text = _wellFormedText(value.text);
+    if (!_foreignLineBreak.hasMatch(text)) {
+      return text == value.text ? value : value.copyWith(text: text);
+    }
 
     final buffer = StringBuffer();
     // One entry per old code unit, plus one for the end. Every code unit of
@@ -465,7 +499,7 @@ class _NexReplaceSelectionCommand extends EditCommand {
     executor.executeCommand(
       InsertTextCommand(
         documentPosition: caret,
-        textToInsert: replacement,
+        textToInsert: _wellFormedText(replacement),
         attributions: const {},
       ),
     );

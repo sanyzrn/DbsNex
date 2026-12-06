@@ -112,6 +112,9 @@
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
             <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme" />
+            <!-- MainActivity delivers file and widget intents through Nex's
+                 capture bridge. Flutter must not push their URIs as routes. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <!-- The launcher entry is not here but on the icon aliases after
                  this activity: see NexAppIcon.kt. -->
             <intent-filter>
@@ -287,6 +290,7 @@
             android:theme="@style/ShareTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true">
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
