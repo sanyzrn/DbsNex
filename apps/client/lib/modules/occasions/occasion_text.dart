@@ -48,7 +48,9 @@ String occasionTimeText(BuildContext context, int minutes) {
 }
 
 /// «Today», «Tomorrow», «in 12 days».
-String countdownText(BuildContext context, int days) => days <= 0
+String countdownText(BuildContext context, int days) => days < 0
+    ? occasionsStrings(context, 'pastOccasion')
+    : days == 0
     ? occasionsStrings(context, 'today')
     : days == 1
     ? occasionsStrings(context, 'tomorrow')

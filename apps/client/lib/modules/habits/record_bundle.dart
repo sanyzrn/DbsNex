@@ -9,12 +9,18 @@ import 'habit_reminder.dart';
 typedef RecordBundle = NexModuleRecordBundle;
 
 /// Captures [id], its checks, its edit draft and its reminder setting.
-Future<RecordBundle> captureHabitBundle(NexModuleStore store, String id) =>
-    RecordBundle.capture(
-      store,
-      'habit',
-      id,
-      'check',
-      'habit',
-      also: [(kind: habitRemindKind, id: id)],
-    );
+Future<RecordBundle> captureHabitBundle(
+  NexModuleStore store,
+  String id,
+) async => RecordBundle.capture(
+  store,
+  'habit',
+  id,
+  'check',
+  'habit',
+  also: [
+    (kind: habitRemindKind, id: id),
+    for (final mark in await store.list('paperDay'))
+      if (mark.body['habit'] == id) (kind: 'paperDay', id: mark.id),
+  ],
+);

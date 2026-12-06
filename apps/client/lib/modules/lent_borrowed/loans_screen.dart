@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import 'cards_screen.dart';
+import 'equipment.dart';
 import 'irr_unit.dart';
 import 'loan_edit_sheet.dart';
 import 'loan_filter.dart';
@@ -209,6 +210,27 @@ class _LoansScreenState extends State<LoansScreen>
       appBar: NexAppBar(
         title: Text(strings(context, 'title')),
         actions: [
+          IconButton(
+            key: const ValueKey('loans-equipment'),
+            tooltip: equipmentStrings(context, 'title'),
+            icon: const Icon(Icons.inventory_2_outlined),
+            onPressed: () => unawaited(
+              Navigator.of(context).push(
+                NexPageRoute<void>(
+                  builder: (_) => NexModuleCalendar(
+                    solar: widget.store.solarCalendar,
+                    child: NotebookScreen(
+                      store: widget.store,
+                      templates: equipmentTemplates,
+                      strings: equipmentStrings,
+                      icon: Icons.inventory_2_outlined,
+                      kind: 'equipment',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           IconButton(
             key: const ValueKey('loans-people'),
             tooltip: strings(context, 'people'),

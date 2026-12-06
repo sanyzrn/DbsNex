@@ -9,6 +9,7 @@ import 'package:nex_client/modules/module_api.dart';
 import 'warranty_fields.dart';
 import 'warranty_logic.dart';
 import 'warranty_models.dart';
+import 'warranty_parse.dart';
 import 'warranty_strings.dart';
 
 part 'warranty_widgets_more.dart';

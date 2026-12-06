@@ -165,7 +165,7 @@ class _OccasionDetailScreenState extends State<OccasionDetailScreen> {
     final scheme = theme.colorScheme;
     final persian = NexModuleStrings.persian(context);
     final today = DateTime.now();
-    final next = nextOccasionDay(occasion, today);
+    final next = displayedOccasionDay(occasion, today);
     final days = next == null ? null : daysUntil(today, next.date);
     final ownSolar = occasion.calendar == OccasionCalendar.jalali;
     final title = occasion.title.isEmpty

@@ -280,6 +280,11 @@ const habitsStrings = NexModuleStrings(
     'calendar': 'Calendar',
     'calendarHint': 'Tap a day to mark it done, or tap again to take it back. Days to come stay closed.',
     'previousMonth': 'Previous month',
+    'paperMissed': 'Did not do it',
+    'paperOff': 'Not planned',
+    'paperBlank': 'Unrecorded',
+    'paperHint': 'Touch and hold a blank day to record a status.',
+
     'nextMonth': 'Next month',
     'dayDone': '{date}, done',
     'dayNotDone': '{date}, not done',
@@ -528,6 +533,11 @@ const habitsStrings = NexModuleStrings(
     'calendar': 'تقویم',
     'calendarHint': 'روی یک روز بزنید تا انجام‌شده شود، دوباره بزنید تا برگردد. روزهای آینده بسته‌اند.',
     'previousMonth': 'ماه قبل',
+    'paperMissed': 'انجام نشد',
+    'paperOff': 'برنامه نبود',
+    'paperBlank': 'ثبت نشده',
+    'paperHint': 'برای ثبت وضعیت، روز بدون علامت را نگه دارید.',
+
     'nextMonth': 'ماه بعد',
     'dayDone': '{date}، انجام شد',
     'dayNotDone': '{date}، انجام نشده',

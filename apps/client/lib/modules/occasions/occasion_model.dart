@@ -25,6 +25,7 @@ class Occasion {
     required this.month,
     required this.day,
     this.year,
+    this.annual = true,
     this.nextDayInShortYears = false,
     this.note = '',
     this.favorite = false,
@@ -59,6 +60,7 @@ class Occasion {
       month: whole(body['month']) ?? 0,
       day: whole(body['day']) ?? 0,
       year: body['yearKnown'] == false ? null : whole(body['year']),
+      annual: body['annual'] != false,
       nextDayInShortYears: body['leapPolicy'] == 'nextDay',
       note: body['note'] is String ? body['note'] as String : '',
       favorite: body['favorite'] == true,
@@ -86,6 +88,7 @@ class Occasion {
   /// The year it began (born, married) in [calendar]; null when unknown —
   /// no age is then shown, and none is guessed.
   final int? year;
+  final bool annual;
 
   /// For 30 Esfand (or 29 February) in a year that does not have it: the
   /// first day of the next month instead of the last day of the month.
@@ -112,6 +115,7 @@ class Occasion {
     'month': month,
     'day': day,
     'yearKnown': year != null,
+    'annual': annual,
     if (year != null) 'year': year,
     'leapPolicy': nextDayInShortYears ? 'nextDay' : 'lastDay',
     'note': note,
@@ -131,6 +135,7 @@ class Occasion {
     month: month,
     day: day,
     year: year,
+    annual: annual,
     nextDayInShortYears: nextDayInShortYears,
     note: note,
     favorite: favorite ?? this.favorite,
