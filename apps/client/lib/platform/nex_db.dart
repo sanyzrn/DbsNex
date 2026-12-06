@@ -363,17 +363,27 @@ abstract interface class NexDb {
 
   Future<List<Note>> deletedNotes({int limit});
 
-  Future<void> purgeDeletedBefore(DateTime cutoff);
+  /// Whether a sync server is paired decides what a purge may take: with
+  /// one, a trashed note stays until the server has acknowledged its
+  /// deletion (see `LibraryMaintenance`), because nothing can otherwise
+  /// stop the next pull putting the note right back. Without one there is
+  /// nobody to put it back, and the purge is unconditional.
+  Future<void> purgeDeletedBefore(
+    DateTime cutoff, {
+    bool syncConfigured = false,
+  });
 
   /// Deletes attachment files no note points at any more, and answers how
   /// many went. See `LibraryMaintenance.sweepOrphanMedia`.
   Future<int> sweepOrphanMedia();
 
-  /// Permanently removes one trashed note.
-  Future<void> purgeNote(String id);
+  /// Permanently removes one trashed note, under the same
+  /// `syncConfigured` rule as [purgeDeletedBefore].
+  Future<bool> purgeNote(String id, {bool syncConfigured = false});
 
-  /// Empties the trash.
-  Future<void> purgeAllDeleted();
+  /// Empties the trash, under the same `syncConfigured` rule as
+  /// [purgeDeletedBefore].
+  Future<void> purgeAllDeleted({bool syncConfigured = false});
 
   Future<List<TagUsage>> tagUsage({bool timelineOnly = false});
 

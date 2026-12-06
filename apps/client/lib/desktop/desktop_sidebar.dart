@@ -373,7 +373,12 @@ class _RailItem extends StatelessWidget {
                   ?badge,
                   if (count != null)
                     Text(
-                      '$count',
+                      nexDigits(
+                        '$count',
+                        persian:
+                            Localizations.localeOf(context).languageCode ==
+                            'fa',
+                      ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 11,
                         color: scheme.onSurfaceVariant,

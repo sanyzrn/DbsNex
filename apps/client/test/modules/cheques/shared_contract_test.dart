@@ -197,6 +197,20 @@ void main() {
     expect(chequeAlarmText(c, l10n), contains('Today'));
   });
 
+  test('alarm uses the saved unit and the chosen calendar', () async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final c = Cheque('a', {
+      ...chequeRaw(amount: '123456', date: '2027-03-20'),
+      'unit': 'toman',
+    });
+    final text = chequeAlarmText(c, l10n, solar: true);
+    expect(text, contains('12,345.6'));
+    expect(
+      text,
+      contains(nexReadableDate(c.actionDay!, solar: true, persian: false)),
+    );
+  });
+
   test('saving legacy money/person adds integer rials and keeps future nested fields', () async {
     final h = await NexTestHarness.create(name: 'cheque_shared_');
     addTearDown(h.dispose);

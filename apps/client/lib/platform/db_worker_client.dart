@@ -511,18 +511,29 @@ mixin _DbClient implements NexDb {
       _send<List<Note>>(_DbCommand.deletedNotes, {'limit': limit});
 
   @override
-  Future<void> purgeDeletedBefore(DateTime cutoff) =>
-      _send<void>(_DbCommand.purgeDeletedBefore, {'cutoff': cutoff});
+  Future<void> purgeDeletedBefore(
+    DateTime cutoff, {
+    bool syncConfigured = false,
+  }) => _send<void>(_DbCommand.purgeDeletedBefore, {
+    'cutoff': cutoff,
+    'syncConfigured': syncConfigured,
+  });
 
   @override
   Future<int> sweepOrphanMedia() => _send<int>(_DbCommand.sweepOrphanMedia);
 
   @override
-  Future<void> purgeNote(String id) =>
-      _send<void>(_DbCommand.purgeNote, {'id': id});
+  Future<bool> purgeNote(String id, {bool syncConfigured = false}) =>
+      _send<bool>(_DbCommand.purgeNote, {
+        'id': id,
+        'syncConfigured': syncConfigured,
+      });
 
   @override
-  Future<void> purgeAllDeleted() => _send<void>(_DbCommand.purgeAllDeleted);
+  Future<void> purgeAllDeleted({bool syncConfigured = false}) => _send<void>(
+    _DbCommand.purgeAllDeleted,
+    {'syncConfigured': syncConfigured},
+  );
 
   @override
   Future<List<TagUsage>> tagUsage({bool timelineOnly = false}) =>

@@ -364,7 +364,6 @@ class _BackupScreenState extends State<BackupScreen> {
     final l10n = AppLocalizations.of(context);
     try {
       final result = await widget.services.importArchive(path);
-      await discardPickedCopy(path, await getTemporaryDirectory());
       // Said out loud, because the alternative is a silent false promise.
       //
       // An import writes its notes as already-synced — the same call the
@@ -391,6 +390,14 @@ class _BackupScreenState extends State<BackupScreen> {
     } catch (error) {
       unawaited(NexCrashLog.handled('import.data', error));
       _say('${l10n.importFailed} (${NexServices.describeFailure(error)})');
+    } finally {
+      // On failure too (SEC-01): a plaintext export must never stay parked
+      // in the picker's cache copy because the import itself went wrong.
+      try {
+        await discardPickedCopy(path, await getTemporaryDirectory());
+      } catch (_) {
+        // Cleanup must not change the import result.
+      }
     }
   });
 

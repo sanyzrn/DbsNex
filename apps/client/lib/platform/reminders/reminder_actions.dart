@@ -295,6 +295,29 @@ abstract final class NexReminderActions {
     }
   }
 
+  /// Puts recurring-item **Done** presses the library could not take yet
+  /// back in the hand-off list, for the next sweep to settle — the met-flow
+  /// twin of [requeueAcknowledged]. [takeMet] clears the list before the
+  /// caller writes the durable fact, and a failed write must not lose the
+  /// button's answer.
+  static Future<void> requeueMet(Iterable<(String, DateTime)> met) async {
+    if (met.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final pending = prefs.getStringList(_metKey) ?? const <String>[];
+      final again = [
+        for (final (id, at) in met) '$id|${at.millisecondsSinceEpoch}',
+      ];
+      await prefs.setStringList(_metKey, [
+        ...again.where((entry) => !pending.contains(entry)),
+        ...pending,
+      ]);
+    } catch (error) {
+      unawaited(NexCrashLog.handled('reminder.action', error));
+    }
+  }
+
   /// Does what the button says, wherever the tap landed. Returns the note it
   /// was about, or null when the response was not one of these buttons.
   static Future<String?> handle(

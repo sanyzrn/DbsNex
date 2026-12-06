@@ -6,7 +6,6 @@ import 'privacy.dart';
 import 'strings.dart';
 import 'values.dart';
 import 'money_format.dart';
-import 'irr_unit.dart';
 
 class ChequeChoices extends StatelessWidget {
   const ChequeChoices({
@@ -131,28 +130,5 @@ class ChequeTile extends StatelessWidget {
 
 String chequeMoney(BuildContext context, BigInt rial, {String unit = 'toman'}) {
   if (chequeHidden(context)) return '••••';
-  final integer = int.tryParse(rial.toString());
-  if (integer != null && integer.abs() <= maxMoney) {
-    final formatted = formatAmount(
-      integer,
-      'IRR',
-      0,
-      NexModuleStrings.persian(context),
-      IrrUnit.fromKey(unit),
-    );
-    return formatted.substring(0, formatted.lastIndexOf(' '));
-  }
-  final ten = BigInt.from(10);
-  final whole = unit == 'rial' ? rial : rial ~/ ten;
-  final grouped = whole.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => ',',
-  );
-  final fraction = unit == 'toman' && rial % ten != BigInt.zero
-      ? '.${rial % ten}'
-      : '';
-  return nexDigits(
-    '$grouped$fraction',
-    persian: NexModuleStrings.persian(context),
-  );
+  return formatChequeAmount(rial, unit, NexModuleStrings.persian(context));
 }

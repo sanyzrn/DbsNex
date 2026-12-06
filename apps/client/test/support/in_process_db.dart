@@ -674,17 +674,22 @@ class InProcessDb implements NexDb {
       _maintenance.deletedNotes(limit: limit);
 
   @override
-  Future<void> purgeDeletedBefore(DateTime cutoff) async =>
-      _maintenance.purgeDeletedBefore(cutoff);
+  Future<void> purgeDeletedBefore(
+    DateTime cutoff, {
+    bool syncConfigured = false,
+  }) async =>
+      _maintenance.purgeDeletedBefore(cutoff, syncConfigured: syncConfigured);
 
   @override
   Future<int> sweepOrphanMedia() async => _maintenance.sweepOrphanMedia();
 
   @override
-  Future<void> purgeNote(String id) async => _maintenance.purgeNote(id);
+  Future<bool> purgeNote(String id, {bool syncConfigured = false}) async =>
+      _maintenance.purgeNote(id, syncConfigured: syncConfigured);
 
   @override
-  Future<void> purgeAllDeleted() async => _maintenance.purgeAllDeleted();
+  Future<void> purgeAllDeleted({bool syncConfigured = false}) async =>
+      _maintenance.purgeAllDeleted(syncConfigured: syncConfigured);
 
   @override
   Future<List<TagUsage>> tagUsage({bool timelineOnly = false}) async =>

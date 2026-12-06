@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nex_client/platform/nex_services.dart';
@@ -13,10 +14,12 @@ import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/screens/photo_crop_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 import 'package:nex_client/widgets/capture_flick.dart';
+import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/note_editor_sheet.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:nex_ui/nex_ui.dart';
+import 'package:super_editor/src/test/ime.dart';
 
 import '../support/nex_harness.dart';
 
@@ -534,6 +537,42 @@ void main() {
     );
   }
 
+  /// Types [text] into a document-engine field the way a soft keyboard does:
+  /// one insertion delta at the caret. `tester.enterText` cannot reach these
+  /// fields — it swaps the whole value of a `TextField` — and the capture and
+  /// note composers are both document engines now (2.9.6).
+  ///
+  /// [ime] is the running IME text, seeded from the attach-time editing
+  /// state and grown by each insertion: the engine does not push a fresh
+  /// editing state back for deltas it applied itself, so the caret position
+  /// has to be carried by the caller.
+  void typeIntoIme(
+    WidgetTester tester,
+    NexParagraphEditorState editor,
+    String text,
+    List<String> ime,
+  ) {
+    if (ime.isEmpty) {
+      ime.add(
+        tester.testTextInput.editingState?['text'] as String? ??
+            editor.widget.controller.text,
+      );
+    }
+    final imeText = ime[0];
+    imeClientGetter().updateEditingValueWithDeltas([
+      TextEditingDeltaInsertion(
+        oldText: imeText,
+        textInserted: text,
+        insertionOffset: imeText.length,
+        selection: TextSelection.collapsed(
+          offset: imeText.length + text.length,
+        ),
+        composing: TextRange.empty,
+      ),
+    ]);
+    ime[0] = imeText + text;
+  }
+
   group('scroll', () {
     for (final grid in [false, true]) {
       final view = grid ? 'grid' : 'list';
@@ -755,14 +794,19 @@ void main() {
       expect(find.byType(CaptureSheet), findsOneWidget);
       await tester.pumpAndSettle();
 
-      final field = find
+      // The composer is the document engine (2.9.6): typing reaches it as
+      // IME deltas against the one input connection, the way a keyboard
+      // sends it — `enterText` looks for a `TextField` and there is none.
+      final composer = find
           .descendant(
             of: find.byType(CaptureSheet),
-            matching: find.byType(TextField),
+            matching: find.byType(NexParagraphEditor),
           )
           .first;
-      await tester.tap(field);
+      await tester.tap(composer);
       await tester.pumpAndSettle();
+      final composerState = tester.state<NexParagraphEditorState>(composer);
+      final composerIme = <String>[];
 
       // Type the way a person does, a word at a time, and time the frame
       // each keystroke costs: this is the path that creates the note.
@@ -770,7 +814,12 @@ void main() {
       for (final (i, text) in words.indexed) {
         final stroke = await profile(
           tester,
-          act: () async => tester.enterText(field, text),
+          act: () async => typeIntoIme(
+            tester,
+            composerState,
+            text.substring(composerState.widget.controller.text.length),
+            composerIme,
+          ),
           responded: () => true,
           frames: 1,
           quietFrames: 0,
@@ -792,6 +841,22 @@ void main() {
       );
       report('PROFILE capture CLOSE (commit)', close);
       await settleAndReport('PROFILE capture AFTER COMMIT', tester);
+      // The sheet pops before its write lands (see `close()`), so the note
+      // is awaited in real time — the write crosses real async boundaries
+      // (journal, isolate chain) that fake clock pumping does not advance.
+      await tester.runAsync(() async {
+        for (var i = 0; i < 150; i++) {
+          final saved = await harness.services.timeline();
+          if (saved.any(
+            (note) =>
+                note.content?.contains('flow profile note created') ?? false,
+          )) {
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      });
+      await tester.pump();
       final saved = await harness.services.timeline();
       expect(
         saved.any(
@@ -830,18 +895,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NoteEditorSheet), findsOneWidget);
 
-      final field = find
+      // The note sheet's editor is the document engine (2.9.5+), so typing
+      // goes through the IME the way a keyboard sends it rather than through
+      // `enterText`'s whole-value update to a `TextField`.
+      final editorField = find
           .descendant(
             of: find.byType(NoteEditorSheet),
-            matching: find.byType(TextField),
+            matching: find.byType(NexParagraphEditor),
           )
           .first;
-      await tester.tap(field);
+      await tester.tap(editorField);
       await tester.pumpAndSettle();
-      final original = tester.widget<TextField>(field).controller!.text;
+      final editorState = tester.state<NexParagraphEditorState>(editorField);
+      final editorIme = <String>[];
       final typed = await profile(
         tester,
-        act: () async => tester.enterText(field, '$original\nedited by hand'),
+        act: () async =>
+            typeIntoIme(tester, editorState, '\nedited by hand', editorIme),
         responded: () => true,
         frames: 3,
         quietFrames: 0,

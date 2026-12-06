@@ -188,17 +188,60 @@ class NexMetrics {
   /// Chains onto Flutter's two global error surfaces, after the crash log,
   /// so an error also marks this session as not clean.
   void installErrorHook() {
-    final previousFlutter = FlutterError.onError;
-    FlutterError.onError = (details) {
-      markError();
+    if (_hookInstalled) return;
+    _hookInstalled = true;
+    final previousFlutter = _previousFlutterError = FlutterError.onError;
+    final previousPlatform = _previousPlatformError =
+        PlatformDispatcher.instance.onError;
+    void flutterHook(FlutterErrorDetails details) {
+      if (_hookInstalled) markError();
       previousFlutter?.call(details);
-    };
-    final dispatcher = PlatformDispatcher.instance;
-    final previousPlatform = dispatcher.onError;
-    dispatcher.onError = (error, stack) {
-      markError();
+    }
+
+    bool platformHook(Object error, StackTrace stack) {
+      if (_hookInstalled) markError();
       return previousPlatform?.call(error, stack) ?? false;
-    };
+    }
+
+    _ownFlutterError = flutterHook;
+    _ownPlatformError = platformHook;
+    FlutterError.onError = flutterHook;
+    PlatformDispatcher.instance.onError = platformHook;
+  }
+
+  /// The handlers this instance's [installErrorHook] replaced, and the
+  /// handlers it put in their place, so [dispose] can tell whether they are
+  /// still this instance's to give back — a later instance chaining on top
+  /// would have changed them.
+  FlutterExceptionHandler? _previousFlutterError;
+  bool Function(Object, StackTrace)? _previousPlatformError;
+  void Function(FlutterErrorDetails)? _ownFlutterError;
+  bool Function(Object, StackTrace)? _ownPlatformError;
+  bool _hookInstalled = false;
+
+  /// Releases the instance: its pending write timer and its error hooks.
+  ///
+  /// A restart creates a second `NexMetrics`, and the first one used to go
+  /// on living beside it — its two-second write timer firing into the file
+  /// the new instance also writes, and every restart chaining another link
+  /// onto `FlutterError.onError` and the platform dispatcher's own hook, so
+  /// the chain grew with each restore and each error ran them all.
+  void dispose() {
+    _writeSoon?.cancel();
+    if (!_hookInstalled) return;
+    _hookInstalled = false;
+    if (_ownFlutterError != null &&
+        identical(FlutterError.onError, _ownFlutterError)) {
+      FlutterError.onError = _previousFlutterError;
+    }
+    _ownFlutterError = null;
+    _previousFlutterError = null;
+    if (_ownPlatformError != null &&
+        identical(PlatformDispatcher.instance.onError, _ownPlatformError)) {
+      PlatformDispatcher.instance.onError = _previousPlatformError;
+    }
+    _ownPlatformError = null;
+    _previousPlatformError = null;
   }
 
   NexMetricStats? stats(NexMetric metric) {

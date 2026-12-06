@@ -6139,6 +6139,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get trashRestored => 'یادداشت بازیابی شد';
 
   @override
+  String get trashPurgeWaitingForSync =>
+      'برای حذف دائمی، اول یادداشت‌های حذف‌شده را همگام کنید.';
+
+  @override
   String get trashDeletedForever => 'برای همیشه حذف شد';
 
   @override

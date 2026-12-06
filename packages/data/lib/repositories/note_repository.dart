@@ -209,7 +209,7 @@ class SqliteNoteRepository implements NoteRepository {
       commitments: commitments,
       hasData: hasData,
       revision: revision,
-      memories: _nudgeMemories(DateTime.now()),
+      memories: _nudgeMemories(_now()),
     );
   }
 
@@ -346,7 +346,7 @@ class SqliteNoteRepository implements NoteRepository {
       db.execute('COMMIT');
       return note;
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -378,8 +378,9 @@ class SqliteNoteRepository implements NoteRepository {
 INSERT INTO notes (
   id, type, content, media_uri, media_hash, duration_ms,
   created_at, updated_at, deleted_at, device_id, rev, sync_state,
-  caption, title, link_excerpt, mime_type, is_urgent
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  caption, title, link_excerpt, mime_type, is_urgent,
+  transcript_text, ocr_text, summary_text
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ''',
         [
           note.id,
@@ -399,6 +400,9 @@ INSERT INTO notes (
           note.linkExcerpt,
           note.mimeType,
           note.isUrgent ? 1 : 0,
+          note.transcriptText,
+          note.ocrText,
+          note.summaryText,
         ],
       );
       final searchable = note.searchableDerivedText;
@@ -468,7 +472,7 @@ WHERE id = ? AND deleted_at IS NULL
       _reindex(id);
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -511,7 +515,7 @@ WHERE id = ? AND deleted_at IS NULL
       _reindex(noteId);
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -543,7 +547,7 @@ WHERE id = ? AND deleted_at IS NULL
       db.execute('COMMIT');
       return true;
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -747,7 +751,7 @@ WHERE id = ? AND scheduled_until IS NOT NULL AND deleted_at IS NULL
       db.execute('COMMIT');
       return true;
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -1294,7 +1298,7 @@ VALUES (?, ?, ?, ?, 'synced')
       }
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -2659,7 +2663,15 @@ LIMIT ?
     if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return const [];
     final inner = trimmed.substring(1, trimmed.length - 1).trim();
     if (inner.isEmpty) return const [];
-    return inner.split(',').map((s) => double.parse(s.trim())).toList();
+    final values = <double>[];
+    for (final part in inner.split(',')) {
+      final value = double.tryParse(part.trim());
+      // One invalid coordinate invalidates the vector. Dropping it would
+      // shift every following coordinate into the wrong dimension.
+      if (value == null || !value.isFinite) return const [];
+      values.add(value);
+    }
+    return values;
   }
 
   /// FR-4 search: FTS on text content + AI-derived transcript/OCR when present.
@@ -3293,7 +3305,7 @@ WHERE EXISTS (SELECT 1 FROM notes WHERE id = ?)
         }
         db.execute('COMMIT');
       } catch (_) {
-        db.execute('ROLLBACK');
+        db.rollbackQuietly();
         rethrow;
       }
       return ImportResult(imported: imported, skipped: skipped);
@@ -3457,7 +3469,8 @@ WHERE id = ?
       // The note row is gone, so nothing maps its search row to a key; the
       // scan is the only way left to find it. Rare — the purge paths that
       // drop the row hard delete the search row inside the same
-      // transaction, ahead of it.
+      // transaction, ahead of it (LibraryMaintenance takes that one
+      // transaction since its purge was made tombstone-safe).
       db.execute('DELETE FROM notes_fts WHERE note_id = ?', [noteId]);
       return;
     }

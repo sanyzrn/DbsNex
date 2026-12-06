@@ -97,11 +97,12 @@ extension NexLibraryServices on NexServices {
   Future<List<Note>> search(SearchFilters filters) => worker.search(filters);
 
   Future<void> purgeDeletedBefore(DateTime cutoff) =>
-      worker.purgeDeletedBefore(cutoff);
+      worker.purgeDeletedBefore(cutoff, syncConfigured: _purgeMustRespectSync);
 
   /// A link's picture is not let go of here: the sweep at the next launch
   /// does that for every note that is gone (2.8.3).
-  Future<void> purgeNote(String id) => worker.purgeNote(id);
+  Future<bool> purgeNote(String id) =>
+      worker.purgeNote(id, syncConfigured: _purgeMustRespectSync);
 
   /// Whether [id] is a note the library still shows — not deleted.
   Future<bool> noteExists(String id) async => await worker.getById(id) != null;
@@ -113,7 +114,17 @@ extension NexLibraryServices on NexServices {
     ...await worker.existingNoteIds(ids),
   };
 
-  Future<void> purgeAllDeleted() => worker.purgeAllDeleted();
+  Future<void> purgeAllDeleted() =>
+      worker.purgeAllDeleted(syncConfigured: _purgeMustRespectSync);
+
+  /// Whether a purge has a server it must not strand a deletion on — the
+  /// same thing the auto-sync service asks before it runs. The purge
+  /// commands carry it into the worker, because the worker owns no
+  /// preferences and cannot ask for itself.
+  bool get _purgeMustRespectSync => _preferences.syncBaseUrl != null;
+
+  bool purgeWaitsForSync(Note note) =>
+      _purgeMustRespectSync && note.syncState != SyncState.synced;
 
   /// Clears attachment files no note points at any more, at most once a day.
   ///

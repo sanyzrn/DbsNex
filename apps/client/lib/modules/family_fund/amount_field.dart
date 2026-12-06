@@ -6,6 +6,7 @@ import 'module.dart';
 import 'money_format.dart';
 import 'money_input.dart';
 import 'money_words.dart';
+import 'number_input.dart';
 
 /// The amount field, the way people actually check a number: grouped while
 /// typing, and **said in words** underneath — «۵۰٬۰۰۰ تومان» and
@@ -96,6 +97,20 @@ class _AmountFieldState extends State<AmountField> {
       widget.digits,
       widget.unit,
     );
+    // The paste guard the assets copy carries (2.9.x): keep invalid signs
+    // and precision in the field so validation can reject them. Dropping a
+    // decimal separator could otherwise multiply an amount — «12.5» in a
+    // whole-unit field silently became «125».
+    final normalized = normalizeNumber(value.text).replaceAll('٫', '.');
+    final parts = normalized.split('.');
+    if (!RegExp(r'^[0-9,٬.]*$').hasMatch(normalized) ||
+        parts.length > 2 ||
+        (parts.length == 2 &&
+            (decimals == 0 ||
+                parts.last.length > decimals ||
+                !RegExp(r'^[0-9]*$').hasMatch(parts.last)))) {
+      return;
+    }
     final grouped = groupAmountEdit(
       value.text,
       value.selection.baseOffset < 0

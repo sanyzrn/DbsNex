@@ -3511,6 +3511,7 @@
   "archiveBackIn": "{count, plural, =0{Back today} =1{Back tomorrow} other{Back in {count} days}}",
   "@archiveBackIn": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "trashRestored": "Note restored",
+  "trashPurgeWaitingForSync": "Sync pending deletions before deleting them permanently.",
   "trashDeletedForever": "Deleted permanently",
   "archiveUnarchived": "Back on the home screen",
   "archiveDeleteAll": "Delete all",

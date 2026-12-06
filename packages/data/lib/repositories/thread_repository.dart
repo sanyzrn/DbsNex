@@ -77,7 +77,7 @@ SELECT n.* FROM notes n
 JOIN note_threads nt ON nt.note_id = n.id
 WHERE nt.thread_id = ? AND n.deleted_at IS NULL
   AND (n.scheduled_until IS NULL OR n.scheduled_until <= ?)
-ORDER BY substr(replace(n.created_at, 'Z', '000'), 1, 26) ASC, n.rowid ASC
+ORDER BY substr(replace(n.created_at, 'Z', '000000'), 1, 26) ASC, n.rowid ASC
 ''',
       [threadId, now],
     );
@@ -112,7 +112,7 @@ ORDER BY substr(replace(n.created_at, 'Z', '000'), 1, 26) ASC, n.rowid ASC
       }
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
     return getById(id)!;

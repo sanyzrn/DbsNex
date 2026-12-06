@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import 'nex_dialog.dart';
 import 'draft_guard.dart';
+import 'nex_paragraph_editor.dart' show nexNormalizedEditorText;
 import 'nex_text_field.dart';
 
 /// Capturing a checklist: one text field, one item per line.
@@ -67,8 +68,20 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
 
   @override
   bool get hasUnsavedChanges => _editing && _text.text != _savedText;
-  late final String _savedText =
-      widget.initial?.map((item) => item.text).join('\n') ?? '';
+
+  /// The saved items as the editor holds them: well-formed UTF-16, every
+  /// line break one `\n`.
+  ///
+  /// The field repairs a Windows line ending or a broken UTF-16 unit an old
+  /// sync left when it opens the list, and a comparison against the raw join
+  /// read that repair as an edit the person never made — an untouched list
+  /// asked about unsaved changes and left a recovery draft behind that
+  /// described nothing. Seeding the controller with this text also makes the
+  /// field's own opening pass a no-op. Saving re-parses the items from the
+  /// editor's text either way, so what a Save writes is unchanged.
+  late final String _savedText = nexNormalizedEditorText(
+    widget.initial?.map((item) => item.text).join('\n') ?? '',
+  );
   final TextEditingController _text = TextEditingController();
 
   @override

@@ -4,6 +4,8 @@
 /// text note becomes, so all three agree on what a valid name is.
 library;
 
+import '../text/grapheme_boundaries.dart' show nexCutCodeUnits;
+
 /// Characters no common file system accepts in a name (Windows is the
 /// strictest), plus control characters.
 final _forbidden = RegExp(r'[\\/:*?"<>|\x00-\x1F\x7F]');
@@ -38,8 +40,12 @@ String? safeFileName(String raw, {String extension = ''}) {
       .replaceAll(RegExp(r'^[\s.]+|[\s.]+$'), '');
   if (base.isEmpty) return null;
   final room = nexMaxFileNameLength - extension.length;
-  if (base.length > room) base = base.substring(0, room).trimRight();
-  return '$base$extension';
+  if (base.length > room) {
+    // Cut without splitting a surrogate pair: half an emoji in a file name
+    // is an invalid string no platform wants to store.
+    base = nexCutCodeUnits(base, room).trimRight();
+  }
+  return base.isEmpty ? null : '$base$extension';
 }
 
 /// Why a name typed into "Rename" was refused, or null when it is fine.
@@ -68,7 +74,7 @@ String markdownFileNameFor(String text) {
       .map((line) => line.replaceAll(RegExp(r'^[#>\-*\s]+'), '').trim())
       .firstWhere((line) => line.isNotEmpty, orElse: () => '');
   final short = firstLine.length > 60
-      ? firstLine.substring(0, 60).trimRight()
+      ? nexCutCodeUnits(firstLine, 60).trimRight()
       : firstLine;
   return safeFileName(short, extension: '.md') ?? 'note.md';
 }

@@ -41,9 +41,21 @@ void main() {
     );
 
     // The import parks the worker's chain on an open() that cannot return.
-    // Never awaited: its answer is not the point, and none is coming.
-    // ignore: unawaited_futures
-    worker.importNotes(fifo, mediaDir: tmp.path);
+    // Its answer is a failure, not a silence: close fails whatever the port
+    // can no longer answer once the isolate is gone, which is the one
+    // honest thing left to tell a caller that would otherwise wait forever.
+    // Caught here rather than asserted after the close, so the failure the
+    // close hands it always has the listener it is looking for.
+    Object? stuckFailure;
+    final stuckAnswered = worker
+        .importNotes(fifo, mediaDir: tmp.path)
+        .then<int>(
+          (_) => 0,
+          onError: (Object e) {
+            stuckFailure = e;
+            return 0;
+          },
+        );
 
     const grace = Duration(milliseconds: 250);
     final previousGrace = NexDbWorker.closeGrace;
@@ -58,6 +70,11 @@ void main() {
       reason: 'close must not wait on a worker that cannot say goodbye',
     );
     expect(NexDbWorker.debugLiveIsolates, 0);
+
+    // The request that could never be answered fails outright, rather than
+    // parking its caller on a completer that nothing will ever complete.
+    await stuckAnswered;
+    expect(stuckFailure, isA<StateError>());
 
     // Let the blocked open return (a writer arriving, then EOF) so the
     // killed isolate can finish going away rather than pinning a thread.

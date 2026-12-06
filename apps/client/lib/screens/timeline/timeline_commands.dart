@@ -13,6 +13,11 @@ extension TimelineCommands on TimelineScreenState {
   /// The capture sheet, open on [kind] — a note unless an entry point says
   /// otherwise (the widget's list button, the voice shortcut).
   Future<void> openCapture({CaptureKind kind = CaptureKind.note}) async {
+    // The lock gate is opaque, but the sheet pushed under it still takes
+    // the keyboard's focus, and keys typed at the lock went into a note
+    // nobody could see — the same bug the backgrounding fix closed (see
+    // app.dart). The gate is down: nothing opens.
+    if (widget.locked) return;
     String? committed;
     var counted = false;
     // The three-second promise, timed the way a person lives it: from the
@@ -175,6 +180,9 @@ extension TimelineCommands on TimelineScreenState {
   /// at the top of the list permanently now, so a dedicated AppBar icon for it
   /// pointed at something already on screen.
   Future<void> revealSearch() async {
+    // Behind the lock gate the search field would take the keyboard's
+    // focus under an opaque sheet — see [openCapture] for the same rule.
+    if (widget.locked) return;
     // Already searching with the cursor already in the field: this tap came
     // from the field itself — moving the caret, a paste, a second look — and
     // the search it would restart is the one already on screen. Re-running

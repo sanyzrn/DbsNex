@@ -99,6 +99,14 @@ class _MedicineScreenState extends State<MedicineScreen>
     if (secure) {
       final held = await NexSecureWindow.acquirePrivateSurface();
       if (!mounted) {
+        // The acquire already counted on the private-surface refcount, so
+        // walking away without it here would leave `FLAG_SECURE` on for the
+        // whole window after the module was gone — its dispose never runs,
+        // and `_secureHeld` is the only thing that would release it. This is
+        // the unmount branch the acquire must not outlive.
+        if (held) {
+          unawaited(NexSecureWindow.releasePrivateSurface());
+        }
         return;
       }
       _secureHeld = held;
@@ -111,7 +119,16 @@ class _MedicineScreenState extends State<MedicineScreen>
     try {
       await MedicineSettings.setSecure(widget.store, next);
       if (next) {
-        _secureHeld = await NexSecureWindow.acquirePrivateSurface();
+        final held = await NexSecureWindow.acquirePrivateSurface();
+        if (!mounted) {
+          // Same rule as `_restoreSecure`: the acquire counted, and only
+          // the release below it ever takes it back.
+          if (held) {
+            unawaited(NexSecureWindow.releasePrivateSurface());
+          }
+          return;
+        }
+        _secureHeld = held;
       } else if (_secureHeld) {
         await NexSecureWindow.releasePrivateSurface();
         _secureHeld = false;

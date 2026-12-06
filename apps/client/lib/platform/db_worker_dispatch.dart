@@ -412,14 +412,20 @@ class _Worker {
         limit: arg('limit')! as int,
       ),
       _DbCommand.purgeDeletedBefore => NexDbWorker._voided(
-        () => maintenance.purgeDeletedBefore(arg('cutoff')! as DateTime),
+        () => maintenance.purgeDeletedBefore(
+          arg('cutoff')! as DateTime,
+          syncConfigured: arg('syncConfigured') == true,
+        ),
       ),
       _DbCommand.sweepOrphanMedia => maintenance.sweepOrphanMedia(),
-      _DbCommand.purgeNote => NexDbWorker._voided(
-        () => maintenance.purgeNote(arg('id')! as String),
+      _DbCommand.purgeNote => maintenance.purgeNote(
+        arg('id')! as String,
+        syncConfigured: arg('syncConfigured') == true,
       ),
       _DbCommand.purgeAllDeleted => NexDbWorker._voided(
-        maintenance.purgeAllDeleted,
+        () => maintenance.purgeAllDeleted(
+          syncConfigured: arg('syncConfigured') == true,
+        ),
       ),
       _DbCommand.tagUsage => maintenance.tagUsage(
         timelineOnly: arg('timelineOnly') == true,

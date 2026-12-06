@@ -491,17 +491,7 @@ class NexDbWorker
   @override
   Future<void> close() => _closeFuture ??= _close();
 
-  /// How long [close] waits for the worker's reply before taking the isolate
-  /// down anyway.
-  ///
-  /// The reply comes after the worker's own serial chain drains — and a chain
-  /// command stuck on pathological I/O (an import reading a mount that went
-  /// away) never drains. The worker bounds its own shutdown the same way (see
-  /// `_closeGrace` there); this is the calling side of the same rule: a
-  /// restart must not hang forever on a worker that cannot say goodbye.
-  /// Teardown is unconditional either way — the kill below is what releases
-  /// the isolate, and the database was closed (or never will be) on the other
-  /// side.
+  /// Bound the wait for the worker to close its database after backups finish.
   @visibleForTesting
   static Duration closeGrace = const Duration(seconds: 5);
 
@@ -524,6 +514,14 @@ class NexDbWorker
     } catch (_) {
       // The isolate may already be gone; teardown must never throw.
     }
+
+    // Whatever was still in flight can never be answered now: the
+    // subscriptions close below, so without this a request that slipped past
+    // `_send`'s guard before `_closing` was set would wait on a completer
+    // that nothing will ever complete — the capture sheet parked, the
+    // timeline frozen. Fail them outright instead, the same way an isolate
+    // crash does.
+    _failAllPending('nex-db worker closed with requests in flight');
 
     _closed = true;
     _uncount();

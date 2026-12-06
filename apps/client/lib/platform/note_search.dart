@@ -259,7 +259,15 @@ class NoteSearchController extends ChangeNotifier {
       tagIds: {...tags, ...typedTagIds}.toList(),
       types: {...types, ...typed.types}.toList(),
       createdFrom: range?.start,
-      createdTo: range?.end.add(const Duration(days: 1)),
+      // The last day, whole: +1 day from a time-of-day end used to admit
+      // notes created tomorrow before that hour. The search bound is inclusive.
+      createdTo: range == null
+          ? null
+          : DateTime(
+              range!.end.year,
+              range!.end.month,
+              range!.end.day + 1,
+            ).subtract(const Duration(microseconds: 1)),
       pageSize: typed.text.trim().isEmpty ? _pageSize + 1 : null,
     );
     final trimmed = typed.text.trim();

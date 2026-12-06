@@ -122,12 +122,16 @@ object NexBackupFolder {
             DocumentsContract.getTreeDocumentId(tree),
         )
         val ours = mutableListOf<Pair<String, String>>()
+        // A recent partial may belong to another device using the folder.
+        val staleBefore = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+        val stale = mutableListOf<String>()
         runCatching {
             resolver.query(
                 children,
                 arrayOf(
                     DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
                 ),
                 null,
                 null,
@@ -138,8 +142,22 @@ object NexBackupFolder {
                     val display = cursor.getString(1) ?: continue
                     if (display.startsWith(PREFIX) && display.endsWith(SUFFIX)) {
                         ours += id to display
+                    } else if (
+                        display.startsWith(PREFIX) &&
+                        display.endsWith("$SUFFIX.partial") &&
+                        cursor.getLong(2) in 1L until staleBefore
+                    ) {
+                        stale += id
                     }
                 }
+            }
+        }
+        for (id in stale) {
+            runCatching {
+                DocumentsContract.deleteDocument(
+                    resolver,
+                    DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                )
             }
         }
         // The names carry a sortable timestamp, newest last.

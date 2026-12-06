@@ -6235,6 +6235,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trashRestored => 'Note restored';
 
   @override
+  String get trashPurgeWaitingForSync =>
+      'Sync pending deletions before deleting them permanently.';
+
+  @override
   String get trashDeletedForever => 'Deleted permanently';
 
   @override

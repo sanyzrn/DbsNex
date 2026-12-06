@@ -253,10 +253,11 @@ class NexAiFailureLog {
 /// Wraps the client every [CloudAIAdapter] talks through, so nothing can
 /// reach a provider without being written down.
 class DisclosureClient extends http.BaseClient {
-  DisclosureClient(this._inner, {required this.provider});
+  DisclosureClient(this._inner, {required this.provider, this.permitsEndpoint});
 
   final http.Client _inner;
   final String provider;
+  final bool Function(Uri)? permitsEndpoint;
   var _requests = 0;
   var _retiring = false;
   var _closed = false;
@@ -294,6 +295,18 @@ class DisclosureClient extends http.BaseClient {
         'This AI connection has been closed.',
         request.url,
       );
+    }
+    final permits = permitsEndpoint;
+    if (permits != null) {
+      if (!permits(request.url)) {
+        throw http.ClientException(
+          'The AI endpoint requires HTTPS or a local address.',
+          request.url,
+        );
+      }
+      // A redirect is a different endpoint. Never let the underlying client
+      // forward the original request or its credential to that address.
+      request.followRedirects = false;
     }
     final content = <DisclosureContent>{DisclosureContent.text};
     var bytes = request.contentLength ?? 0;

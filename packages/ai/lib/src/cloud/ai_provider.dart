@@ -400,6 +400,23 @@ class AiProviderConfig {
   String get resolvedModel =>
       model.trim().isEmpty ? provider.defaultModel : model.trim();
 
+  /// Credentials can travel over TLS or to an explicitly configured local
+  /// address. Use an actual IP literal for the private-network exception.
+  static bool acceptsEndpoint(Uri uri) {
+    if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return false;
+    if (uri.scheme == 'https') return true;
+    if (uri.scheme != 'http') return false;
+    if (uri.host == 'localhost') return true;
+    final address = InternetAddress.tryParse(uri.host);
+    if (address == null) return false;
+    if (address.isLoopback) return true;
+    if (address.type != InternetAddressType.IPv4) return false;
+    final bytes = address.rawAddress;
+    return bytes[0] == 10 ||
+        (bytes[0] == 192 && bytes[1] == 168) ||
+        (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31);
+  }
+
   bool get isUsable =>
       provider != AiProvider.none &&
       apiKey.trim().isNotEmpty &&
@@ -870,6 +887,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
   }) : _client = DisclosureClient(
          client ?? _defaultClient(),
          provider: config.provider.label,
+         permitsEndpoint: AiProviderConfig.acceptsEndpoint,
        ),
        _mediaBudget = mediaTimeout ?? _mediaTimeout,
        _localBudget = localTimeout ?? const Duration(minutes: 5),
@@ -1305,33 +1323,46 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       },
     };
 
-    final response = await _client
-        .post(
-          modelOverride != null && config.provider == AiProvider.gemini
-              ? Uri.parse(
-                  '${config.resolvedBaseUrl}/v1beta/models/$modelOverride:generateContent',
-                )
-              : _chatUri,
-          headers: _headers,
-          body: jsonEncode(body),
-        )
-        .timeout(
-          timeout ??
-              (media == null && fileUri == null ? _textTimeout : _mediaTimeout),
+    try {
+      final response = await _client
+          .post(
+            modelOverride != null && config.provider == AiProvider.gemini
+                ? Uri.parse(
+                    '${config.resolvedBaseUrl}/v1beta/models/$modelOverride:generateContent',
+                  )
+                : _chatUri,
+            headers: _headers,
+            body: jsonEncode(body),
+          )
+          .timeout(
+            timeout ??
+                (media == null && fileUri == null
+                    ? _textTimeout
+                    : _mediaTimeout),
+          );
+      if (response.statusCode != 200) {
+        _lastFailure = (
+          status: response.statusCode,
+          message: _extractError(_bodyText(response)),
         );
-    if (response.statusCode != 200) {
+        return null;
+      }
+      _lastFailure = null;
+      return _extractText(
+        _bodyText(response),
+        requireComplete: requireComplete,
+        preserveMarkup: preserveMarkup,
+      );
+    } on Exception catch (error) {
+      // OCR and transcription distinguish a timeout from an unreadable
+      // result. Their wrapper translates transport errors into that contract.
+      if (media != null || fileUri != null) rethrow;
       _lastFailure = (
-        status: response.statusCode,
-        message: _extractError(_bodyText(response)),
+        status: 0,
+        message: 'Connection failed (${error.runtimeType}).',
       );
       return null;
     }
-    _lastFailure = null;
-    return _extractText(
-      _bodyText(response),
-      requireComplete: requireComplete,
-      preserveMarkup: preserveMarkup,
-    );
   }
 
   /// The provider's own explanation, whichever shape it arrived in.
@@ -3240,17 +3271,17 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       ..fields['model'] = config.resolvedTranscriptionModel
       ..fields['response_format'] = 'json'
       ..files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          bytes,
-          filename: uri.split(Platform.pathSeparator).last,
-        ),
+        http.MultipartFile.fromBytes('file', bytes, filename: _fileName(uri)),
       );
     // A separate owned client lets a deadline actually close a stalled audio
     // socket without interrupting the chat's pooled connection. Injected test
     // clients remain borrowed and are never closed here.
     final client = _ownsClient
-        ? DisclosureClient(_defaultClient(), provider: config.provider.label)
+        ? DisclosureClient(
+            _defaultClient(),
+            provider: config.provider.label,
+            permitsEndpoint: AiProviderConfig.acceptsEndpoint,
+          )
         : _client;
     StreamSubscription<List<int>>? subscription;
     try {
@@ -3408,7 +3439,15 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       if (embedding is! Map) throw const AiUnavailableException();
       final values = embedding['values'];
       if (values is! List) throw const AiUnavailableException();
-      return Vector([for (final value in values) (value as num).toDouble()]);
+      // A malformed payload is "provider unavailable", never a raw
+      // TypeError that escapes this file's own exception convention.
+      return Vector([
+        for (final value in values)
+          if (value is num)
+            value.toDouble()
+          else
+            throw const AiUnavailableException(),
+      ]);
     }
     final embeddings = config.embeddingEndpoint;
     if (embeddings == null) throw const AiUnavailableException();
@@ -3433,9 +3472,19 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     if (data is! List || data.isEmpty) {
       throw const AiUnavailableException();
     }
-    final values = (data.first as Map)['embedding'];
+    final first = data.first;
+    if (first is! Map) throw const AiUnavailableException();
+    final values = first['embedding'];
     if (values is! List) throw const AiUnavailableException();
-    return Vector([for (final value in values) (value as num).toDouble()]);
+    // A malformed payload is "provider unavailable", never a raw TypeError
+    // that escapes this file's own exception convention.
+    return Vector([
+      for (final value in values)
+        if (value is num)
+          value.toDouble()
+        else
+          throw const AiUnavailableException(),
+    ]);
   }
 
   static String _imageMime(String path) {

@@ -43,7 +43,12 @@ class SqliteCycleRepository {
     }
     for (final p in all.where((p) => p.isOpen)) {
       final end = p.start.addDays(closeAfter - 1);
-      _setEnd(p.id, end.isBefore(date) ? end : date.addDays(-1));
+      // A back-date before the open start used to close the period before
+      // it began: an inverted range whose length reads negative and whose
+      // overlap check can never fire again. Close at the start itself — a
+      // one-day record — rather than earlier than it.
+      final close = end.isBefore(date) ? end : date.addDays(-1);
+      _setEnd(p.id, close.isBefore(p.start) ? p.start : close);
     }
     final period = CyclePeriod(id: newUuidV7(), start: date);
     db.execute(

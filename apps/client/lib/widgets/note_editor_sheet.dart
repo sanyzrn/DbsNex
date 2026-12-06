@@ -107,10 +107,13 @@ class NoteEditorSheet extends StatefulWidget {
 
 class _NoteEditorSheetState extends State<NoteEditorSheet>
     with NexDraftGuard<NoteEditorSheet> {
+  // Compare with the editor's normalized baseline to avoid phantom edits.
+  late final String _savedText = nexNormalizedEditorText(widget.initial);
+
   @override
-  bool get hasUnsavedChanges => _text.text != widget.initial;
+  bool get hasUnsavedChanges => _text.text != _savedText;
   late final TextEditingController _text = TextEditingController(
-    text: widget.initial,
+    text: _savedText,
   );
 
   /// What the text was before each AI edit, newest last.
@@ -161,21 +164,21 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
     final recovered = draftKey == null
         ? null
         : widget.preferences.editorDrafts?.read(draftKey)?['text'];
-    if (recovered is String && recovered != widget.initial) {
+    if (recovered is String && recovered != _savedText) {
       _text.value = TextEditingValue(
         text: recovered,
         selection: TextSelection.collapsed(offset: recovered.length),
       );
     } else {
-      if (draftKey != null && recovered == widget.initial) {
+      if (draftKey != null && recovered == _savedText) {
         widget.preferences.editorDrafts?.clear(draftKey);
       }
-      final offset = (widget.initialSelection ?? widget.initial.length).clamp(
+      final offset = (widget.initialSelection ?? _savedText.length).clamp(
         0,
-        widget.initial.length,
+        _savedText.length,
       );
       _text.value = TextEditingValue(
-        text: widget.initial,
+        text: _savedText,
         selection: TextSelection.collapsed(offset: offset),
       );
     }
@@ -214,7 +217,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   void _onChanged() {
     if (_closed || _text.text == _lastText) return;
     if (widget.draftKey case final key?) {
-      if (_text.text == widget.initial) {
+      if (_text.text == _savedText) {
         // Back to the saved words: there is nothing unsaved to recover, and a
         // draft left behind here would resurface the next time the note is
         // opened — even if the note had been edited somewhere else since.

@@ -59,12 +59,21 @@ void main() {
     'a capture goes through while a provider call is still hanging',
     () async {
       final db = await worker();
+      // Parked on embed until close cancels the outstanding request.
+      var answered = false;
+      final completion = db
+          .semanticSearch('anything')
+          .then<Object>(
+            (hits) {
+              answered = true;
+              return hits;
+            },
+            onError: (Object error, StackTrace stack) {
+              answered = true;
+              return error;
+            },
+          );
       try {
-        // Parked on `embed`, which never returns. On the old queue this held
-        // the chain and everything behind it.
-        var answered = false;
-        unawaited(db.semanticSearch('anything').then((_) => answered = true));
-
         // The whole assertion: this resolves. Before the fix it could not,
         // because the command in front of it had not finished and never would.
         final note = await db.captureText('typed while the model was thinking');
@@ -90,6 +99,7 @@ void main() {
       } finally {
         await db.close();
       }
+      expect(await completion, isA<StateError>());
     },
   );
 
@@ -98,12 +108,16 @@ void main() {
     // the queue, so shutdown has to be able to happen without it — otherwise
     // the fix for a blocked capture would be an app that cannot be closed.
     final db = await worker();
-    unawaited(db.semanticSearch('anything'));
+    final cancelled = expectLater(
+      db.semanticSearch('anything'),
+      throwsA(isA<StateError>()),
+    );
 
     await db.close().timeout(
       const Duration(seconds: 20),
       onTimeout: () => fail('close waited on a hanging provider call'),
     );
+    await cancelled;
   });
 }
 

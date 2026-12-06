@@ -280,25 +280,18 @@ class _AiProviderScreenState extends State<AiProviderScreen> {
     return saved.isNotEmpty ? saved : provider.exampleModel;
   }
 
-  /// Whether a Gemini gateway address can be sent a key: empty (Google's
-  /// own), or a full https address. Plain http only to this device or the
-  /// home network — anywhere else the key would cross the internet readable.
   static bool _gatewayAcceptable(String text) {
     final typed = text.trim();
     if (typed.isEmpty) return true;
     final uri = Uri.tryParse(typed);
-    if (uri == null || uri.host.isEmpty) return false;
-    if (uri.scheme == 'https') return true;
-    return uri.scheme == 'http' &&
-        RegExp(
-          r'^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|'
-          r'192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$',
-        ).hasMatch(uri.host);
+    return uri != null && AiProviderConfig.acceptsEndpoint(uri);
   }
 
   bool get _canTest =>
-      _config.provider != AiProvider.gemini ||
-      _gatewayAcceptable(_baseUrl.text);
+      (!_config.provider.takesAddress || _gatewayAcceptable(_baseUrl.text)) &&
+      (_config.provider != AiProvider.custom ||
+          (_gatewayAcceptable(_config.transcriptionUrl) &&
+              _gatewayAcceptable(_config.embeddingUrl)));
 
   static bool _sameConfig(AiProviderConfig a, AiProviderConfig b) {
     final right = b.toMap();
@@ -479,6 +472,13 @@ class _AiProviderScreenState extends State<AiProviderScreen> {
                     'دقیقاً همان‌طور که نوشته می‌شود استفاده می‌شود و چیزی به آن اضافه نمی‌شود.',
                   ),
                   helperMaxLines: 3,
+                  // The same rule the Gemini gateway field states, for the
+                  // same reason: the key is sent to whatever is typed here,
+                  // and over plain http beyond this device and the home
+                  // network it crosses the internet readable.
+                  errorText: _gatewayAcceptable(_baseUrl.text)
+                      ? null
+                      : l10n.aiGatewayInvalid,
                 ),
                 onChanged: (_) => setState(() => _result = null),
               ),

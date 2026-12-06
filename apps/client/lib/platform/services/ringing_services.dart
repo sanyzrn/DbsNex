@@ -96,7 +96,15 @@ extension NexRingingServices on NexServices {
           .firstOrNull;
       if (current == null || current.paused) continue;
       if (current.dueAt.isAfter(at.add(const Duration(minutes: 1)))) continue;
-      if (await markCommitmentMet(id, at: at.toLocal()) != null) moved++;
+      try {
+        if (await markCommitmentMet(id, at: at.toLocal()) != null) moved++;
+      } catch (error) {
+        // The hand-off was drained before the write. A failed write must
+        // not lose the button's answer, so the press goes back — exactly
+        // what a failed acknowledgement already does one method up.
+        unawaited(NexCrashLog.handled('commitment.met', error));
+        await NexReminderActions.requeueMet([(id, at)]);
+      }
     }
     return moved;
   }

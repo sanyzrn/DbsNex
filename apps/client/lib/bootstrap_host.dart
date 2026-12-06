@@ -145,9 +145,16 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
     // is neither timed nor counted as a session.
     if (!silent) {
       try {
-        final metrics = NexMetrics.shared = await NexMetrics.open(
+        final metrics = await NexMetrics.open(
           enabled: preferences.metricsEnabled,
         );
+        // A restart that gets this far hands the previous instance over:
+        // its write timer and its error hooks would otherwise run on beside
+        // this one — every restart chaining another link onto the global
+        // error handlers, and two instances interleaving writes into one
+        // file.
+        NexMetrics.shared.dispose();
+        NexMetrics.shared = metrics;
         metrics
           ..installErrorHook()
           ..recordLaunchReady()
@@ -304,6 +311,11 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
   /// not block the rebuild and must never throw into the widget tree.
   Future<void> _teardown(NexBootstrapSession? target) async {
     if (target == null) return;
+    // The session that is going away took the global metrics instance with
+    // it: released here so its timer and error hooks cannot outlive the
+    // service graph they measured. The next load opens a fresh one.
+    NexMetrics.shared.dispose();
+    NexMetrics.shared = NexMetrics.off();
     target.bridge?.dispose();
     target.widgets?.dispose();
     try {

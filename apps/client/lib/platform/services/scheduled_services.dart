@@ -44,7 +44,7 @@ extension NexScheduledServices on NexServices {
   /// Delivers [id] now rather than at its time.
   Future<Note?> releaseScheduledNow(String id) async {
     final note = await worker.releaseScheduledNow(id, DateTime.now());
-    await reminders.cancelArrival(id);
+    await reminders.cancelArrivalAlarm(id);
     if (note != null) await _scheduledArrived([note]);
     await _armScheduledTimer();
     return note;
@@ -53,7 +53,10 @@ extension NexScheduledServices on NexServices {
   Future<void> _scheduledArrived(List<Note> notes) async {
     if (notes.isEmpty) return;
     for (final note in notes) {
-      await reminders.cancelArrival(note.id);
+      // Withdraw the alarm, not the notification: a release sweep that ran
+      // after the arrival rang used to take it off the shade before anyone
+      // had seen it — the one release path the 2.1.9 fix never reached.
+      await reminders.cancelArrivalAlarm(note.id);
       scheduleEnrichment(note.id);
     }
     await _afterNudgeWrite(refreshTimeline());
