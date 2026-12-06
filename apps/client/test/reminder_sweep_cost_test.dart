@@ -9,7 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// asks of it: how many times the whole pending queue was serialised over
 /// the platform channel, and how many alarms were set.
 class _CountingPlugin implements FlutterLocalNotificationsPlugin {
-  final pending = <int>{};
+  final pending = <int, PendingNotificationRequest>{};
+  bool queueUnavailable = false;
 
   /// Reads of the whole pending queue — each one serialises every alarm the
   /// system holds, so a sweep that reads it per note grows with the square
@@ -29,17 +30,28 @@ class _CountingPlugin implements FlutterLocalNotificationsPlugin {
         return Future<bool?>.value(true);
       case #zonedSchedule:
         schedules++;
-        if (id != null && !drop.contains(id)) pending.add(id);
+        if (id != null && !drop.contains(id)) {
+          pending[id] = PendingNotificationRequest(
+            id,
+            invocation.namedArguments[#title] as String?,
+            invocation.namedArguments[#body] as String?,
+            invocation.namedArguments[#payload] as String?,
+          );
+        }
         return Future<void>.value();
       case #cancel:
         pending.remove(id);
         return Future<void>.value();
       case #pendingNotificationRequests:
         queueReads++;
-        return Future<List<PendingNotificationRequest>>.value([
-          for (final id in pending)
-            PendingNotificationRequest(id, null, null, null),
-        ]);
+        if (queueUnavailable) {
+          return Future<List<PendingNotificationRequest>>.error(
+            StateError('pending queue unavailable'),
+          );
+        }
+        return Future<List<PendingNotificationRequest>>.value(
+          pending.values.toList(),
+        );
       case #getNotificationAppLaunchDetails:
         return Future<NotificationAppLaunchDetails?>.value();
       case #resolvePlatformSpecificImplementation:
@@ -70,6 +82,19 @@ void main() {
       syncState: SyncState.synced,
       dueAt: now.add(Duration(hours: 5 + (id.hashCode % 10))),
       dueRepeat: NoteRepeat.once,
+    );
+  }
+
+  NexCommitment commitment() {
+    final now = DateTime.now();
+    return NexCommitment(
+      id: 'insurance',
+      title: 'بیمه خودرو',
+      cadence: NexCadence.years,
+      every: 1,
+      dueAt: now.add(const Duration(days: 2)),
+      createdAt: now,
+      updatedAt: now,
     );
   }
 
@@ -229,6 +254,94 @@ void main() {
     expect(plugin.schedules, 1);
     expect(plugin.pending.length, 6);
     expect(reminders.lastError, isNull);
+  });
+
+  test(
+    'returning to Nex keeps a matching commitment in the pending queue',
+    () async {
+      final item = commitment();
+      await reminders.syncFromLibrary([], commitments: [item]);
+      expect(plugin.schedules, 1);
+      plugin.queueReads = 0;
+
+      await reminders.syncFromLibrary([], commitments: [item]);
+
+      expect(plugin.schedules, 1);
+      expect(plugin.queueReads, 1);
+    },
+  );
+
+  test(
+    'a commitment edit or lock-screen privacy change updates its alarm',
+    () async {
+      final original = commitment();
+      final renamed = original.copyWith(title: 'تمدید بیمه');
+      final moved = renamed.copyWith(
+        dueAt: original.dueAt.add(const Duration(hours: 1)),
+      );
+      await reminders.syncFromLibrary([], commitments: [original]);
+      await reminders.syncFromLibrary([], commitments: [renamed]);
+      expect(plugin.schedules, 2);
+      await reminders.syncFromLibrary([], commitments: [moved]);
+      expect(plugin.schedules, 3);
+      reminders.hideOnLockScreen = () => true;
+      await reminders.syncFromLibrary([], commitments: [moved]);
+      expect(plugin.schedules, 4);
+      await reminders.syncFromLibrary([], commitments: [moved]);
+      expect(plugin.schedules, 4);
+    },
+  );
+
+  test(
+    'cold starts and unavailable or missing alarms still re-arm commitments',
+    () async {
+      final item = commitment();
+      final id = NexReminders.commitmentIdFor(item.id);
+      await reminders.syncFromLibrary([], commitments: [item]);
+
+      reminders = NexReminders(plugin: plugin);
+      await reminders.syncFromLibrary([], commitments: [item]);
+      expect(
+        plugin.schedules,
+        2,
+        reason: 'cold start with a cached pending ID',
+      );
+
+      plugin.queueUnavailable = true;
+      await reminders.syncFromLibrary([], commitments: [item]);
+      expect(plugin.schedules, 3);
+
+      plugin.queueUnavailable = false;
+      plugin.pending.remove(id);
+      await reminders.syncFromLibrary([], commitments: [item]);
+      expect(plugin.schedules, 4);
+      expect(plugin.pending.keys, contains(id));
+    },
+  );
+
+  test('pausing a commitment withdraws its alarm in the same sweep', () async {
+    final item = commitment();
+    await reminders.syncFromLibrary([], commitments: [item]);
+    plugin.queueReads = 0;
+
+    await reminders.syncFromLibrary(
+      [],
+      commitments: [item.copyWith(paused: true)],
+    );
+    expect(plugin.pending, isEmpty);
+    expect(plugin.queueReads, 1);
+    expect(plugin.schedules, 1);
+
+    await reminders.syncFromLibrary([], commitments: [item]);
+    expect(plugin.schedules, 2);
+  });
+
+  test('clipping a commitment title preserves the grapheme boundary', () async {
+    final prefix = 'ب' * 59;
+    final item = commitment().copyWith(title: '$prefix😀 یادآوری');
+    await reminders.scheduleCommitment(item);
+
+    expect(plugin.pending.values.single.title, '$prefix…');
   });
 
   test('a repeating reminder\'s signature is its wall clock, not the day', () {

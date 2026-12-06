@@ -754,6 +754,7 @@ open class MainActivity : FlutterFragmentActivity() {
         // keep things in.
         if (intent?.action == Intent.ACTION_VIEW) {
             val opened = intent.data ?: return
+            if (opened.scheme != "content" && opened.scheme != "file") return
             val openedType = intent.type.orEmpty()
             return enqueue(
                 describeUri(opened) + (

@@ -22,6 +22,28 @@ void main() {
         .readAsStringSync();
   });
 
+  test(
+    'capture activities handle intent data without Flutter named routes',
+    () {
+      const android = 'http://schemas.android.com/apk/res/android';
+      final activities = XmlDocument.parse(manifest)
+          .findAllElements('activity');
+      for (final name in ['.MainActivity', '.ShareActivity']) {
+        final activity = activities.singleWhere(
+          (e) => e.getAttribute('name', namespaceUri: android) == name,
+        );
+        final optOut = activity
+            .findElements('meta-data')
+            .singleWhere(
+              (e) =>
+                  e.getAttribute('name', namespaceUri: android) ==
+                  'flutter_deeplinking_enabled',
+            );
+        expect(optOut.getAttribute('value', namespaceUri: android), 'false');
+      }
+    },
+  );
+
   test('Nex offers to open a markdown file', () {
     expect(manifest, contains('android.intent.action.VIEW'));
     expect(manifest, contains('android:mimeType="text/markdown"'));

@@ -36,12 +36,23 @@ class _NexParagraphComponentBuilder extends ParagraphComponentBuilder {
   ) {
     if (node is! ParagraphNode) return null;
     final direction = resolver.directionOf(document, node);
+    final source = node.text;
+    // This editor displays plain source. Keep engine attributions in the
+    // document for editing and undo, but don't let them split a surrogate
+    // pair across two identically styled TextSpans in the view.
+    final display = source.spans.markers.isEmpty
+        ? source
+        : AttributedText(
+            source.toPlainText(includePlaceholders: false),
+            null,
+            source.placeholders,
+          );
     // Construct the view model directly instead of calling super.createViewModel,
     // which scans every paragraph with Super Editor's own direction heuristic
     // only for us to discard and overwrite it.
     return ParagraphComponentViewModel(
       nodeId: node.id,
-      text: node.text,
+      text: display,
       textStyleBuilder: (_) => textStyle,
       textDirection: direction,
       // Alignment is the paragraph's own side, not the document's: a per-

@@ -117,6 +117,88 @@ void main() {
     return false;
   }
 
+  testWidgets('a restored draft repairs only the broken UTF-16 units', (
+    tester,
+  ) async {
+    final broken = String.fromCharCodes([0xD83D, 0x41, 0xDC00]);
+    final original = 'سلام 😀 $broken\r\nHello';
+    final repaired = 'سلام 😀 �A�\nHello';
+    final controller = await pump(
+      tester,
+      text: original,
+      selection: TextSelection.collapsed(offset: original.length),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(controller.text, repaired);
+    expect(controller.selection.extentOffset, repaired.length);
+    expect(laidOut(tester), ['سلام 😀 �A�', 'Hello']);
+  });
+
+  testWidgets('IME insertion and replacement repair malformed units', (
+    tester,
+  ) async {
+    const original = 'سلام 😀 X';
+    final broken = String.fromCharCode(0xD83D);
+    final controller = await pump(
+      tester,
+      text: original,
+      selection: const TextSelection.collapsed(offset: original.length),
+    );
+    await imeInsert(tester, text: broken, at: imeValue(tester).selection.end);
+    expect(tester.takeException(), isNull);
+    expect(controller.text, '$original�');
+
+    final value = imeValue(tester);
+    final end = value.selection.end;
+    imeClientGetter().updateEditingValueWithDeltas([
+      TextEditingDeltaReplacement(
+        oldText: value.text,
+        replacementText: '📷$broken',
+        replacedRange: TextRange(start: end - 1, end: end),
+        selection: TextSelection.collapsed(offset: end + 2),
+        composing: TextRange.empty,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(controller.text, '$original📷�');
+    expect(controller.selection.extentOffset, controller.text.length);
+  });
+
+  testWidgets('engine attributions cannot split an emoji in plain layout', (
+    tester,
+  ) async {
+    const text = 'سلام 😀 Hello';
+    final controller = await pump(tester, text: text);
+    final editor = engine(tester);
+    final node = editor.context.document.first as ParagraphNode;
+    final start = text.indexOf('😀');
+    editor.execute([
+      AddTextAttributionsRequest(
+        documentRange: DocumentRange(
+          start: DocumentPosition(
+            nodeId: node.id,
+            nodePosition: TextNodePosition(offset: start),
+          ),
+          end: DocumentPosition(
+            nodeId: node.id,
+            nodePosition: TextNodePosition(offset: start + 1),
+          ),
+        ),
+        attributions: {boldAttribution},
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(controller.text, text);
+    expect(laidOut(tester), [text]);
+    final edited = editor.context.document.first as ParagraphNode;
+    expect(edited.text.getAllAttributionsAt(start), contains(boldAttribution));
+  });
+
   testWidgets('mounting an unfocused editor keeps an unset controller caret', (
     tester,
   ) async {
