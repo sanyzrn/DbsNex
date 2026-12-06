@@ -1,5 +1,7 @@
 import '../platform/nex_preferences.dart';
 import 'assets/module.dart';
+import 'beauty_services/module.dart';
+import 'orders_projects/module.dart';
 import 'converter/module.dart';
 import 'cheques/module.dart';
 import 'cycle_module.dart';
@@ -7,17 +9,21 @@ import 'expenses/module.dart';
 import 'family_fund/module.dart';
 import 'gold/module.dart';
 import 'habits/module.dart';
+import 'home_care/module.dart';
 import 'lent_borrowed/module.dart';
 import 'maintenance/module.dart';
+import 'my_library/module.dart';
 import 'medicine/module.dart';
 import 'nex_module.dart';
 import 'occasions/module.dart';
 import 'parking/module.dart';
+import 'personal_journals/module.dart';
 import 'pause_module.dart';
 import 'price_lens/module.dart';
 import 'prompt_studio/module.dart';
 import 'smoke_free/module.dart';
 import 'security_tools/module.dart';
+import 'sessions_learning/module.dart';
 import 'warranty/module.dart';
 import 'words/module.dart';
 
@@ -46,6 +52,12 @@ const List<NexModule> nexModules = [
   PromptStudioModule(),
   SecurityToolsModule(),
   ChequeManagerModule(),
+  BeautyServicesModule(),
+  OrdersProjectsModule(),
+  SessionsLearningModule(),
+  HomeCareModule(),
+  PersonalJournalsModule(),
+  MyLibraryModule(),
 ];
 
 /// The modules that are part of the app right now.

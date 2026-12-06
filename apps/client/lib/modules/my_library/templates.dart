@@ -1,0 +1,78 @@
+import 'package:nex_client/modules/module_api.dart';
+
+const myLibraryTemplates = <NotebookTemplate>[
+  NotebookTemplate(
+    28,
+    'books',
+    'My Library',
+    'کتابخانهٔ من',
+    titleKey: 'title',
+    dateKey: 'started',
+    statusKey: 'state',
+    ordered: [('started', 'ended')],
+    fields: [
+      NotebookField('title', 'Book title', 'عنوان کتاب', required: true),
+      NotebookField('author', 'Author', 'نویسنده', featured: true),
+      NotebookField('category', 'Category', 'دسته'),
+      NotebookField('shelf', 'Physical shelf or location', 'محل نسخهٔ فیزیکی'),
+      NotebookField(
+        'state',
+        'Reading status',
+        'وضعیت مطالعه',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('queued', 'To read', 'برای خواندن'),
+          NotebookOption('reading', 'Reading', 'در حال خواندن'),
+          NotebookOption('finished', 'Read', 'خوانده‌شده'),
+        ],
+      ),
+      NotebookField(
+        'started',
+        'Started',
+        'تاریخ شروع',
+        input: NotebookInput.date,
+      ),
+      NotebookField(
+        'ended',
+        'Finished',
+        'تاریخ پایان',
+        input: NotebookInput.date,
+      ),
+      NotebookField(
+        'opinion',
+        'Short review',
+        'نظر کوتاه',
+        input: NotebookInput.notes,
+      ),
+      NotebookField(
+        'person',
+        'Lent to',
+        'گیرندهٔ امانت',
+        input: NotebookInput.person,
+      ),
+      NotebookField(
+        'quotes',
+        'Excerpts',
+        'گزیده‌ها',
+        input: NotebookInput.rows,
+        featured: true,
+        columns: [
+          NotebookField(
+            'page',
+            'Page number',
+            'شمارهٔ صفحه',
+            input: NotebookInput.count,
+            required: true,
+          ),
+          NotebookField(
+            'quote',
+            'Excerpt or note',
+            'گزیده یا یادداشت',
+            input: NotebookInput.notes,
+            required: true,
+          ),
+        ],
+      ),
+    ],
+  ),
+];
