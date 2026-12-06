@@ -60,7 +60,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
       for (final template in widget.templates) template.key: template,
     };
     return Scaffold(
-      appBar: AppBar(title: Text(words(context, 'history'))),
+      appBar: NexAppBar(title: Text(words(context, 'history'))),
       body: FutureBuilder(
         future: _data,
         builder: (context, snapshot) {

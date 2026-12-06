@@ -242,7 +242,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     final words = notebookScreenStrings;
     final isArchived = _seed['archived'] == true;
     return Scaffold(
-      appBar: AppBar(
+      appBar: NexAppBar(
         title: Text(widget.template.label.inContext(context)),
         actions: [
           if (widget.record != null && widget.template.key == 'housekeeping')

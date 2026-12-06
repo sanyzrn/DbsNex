@@ -108,7 +108,7 @@ class NotebookScreen extends StatelessWidget {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: NexAppBar(title: Text(title)),
       body: ListView(
         padding: const EdgeInsetsDirectional.all(NexSpacing.md),
         children: [
@@ -318,7 +318,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
     final status = widget.template.status;
     final month = _month;
     return Scaffold(
-      appBar: AppBar(
+      appBar: NexAppBar(
         title: Text(widget.title ?? widget.template.label.inContext(context)),
         actions: [
           IconButton(
