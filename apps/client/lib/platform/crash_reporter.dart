@@ -320,7 +320,11 @@ class NexCrashLog {
   /// objects for every old line of the log, every time a new line arrived.
   static final _urlPattern = RegExp(r'https?://[^\s<>]+', caseSensitive: false);
   static final _credentialPattern = RegExp(
-    r'(?:Bearer\s+|\bsk-)[A-Za-z0-9_.\-]+',
+    // Bearer tokens, OpenAI `sk-…` keys, and Google `AIza…` keys — which
+    // carry no prefix a pattern could otherwise hang off, so their own
+    // lead-in is the tell. The character class runs on past the key's own
+    // length rather than stopping short of it.
+    r'(?:Bearer\s+|\bsk-|AIza)[A-Za-z0-9_.\-]+',
     caseSensitive: false,
   );
   static final _secretPattern = RegExp(

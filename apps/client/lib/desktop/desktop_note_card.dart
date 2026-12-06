@@ -351,10 +351,10 @@ class _Body extends StatelessWidget {
         ],
       );
     }
+    final persian = Localizations.localeOf(context).languageCode == 'fa';
     final seconds = (note.durationMs ?? 0) ~/ 1000;
     final shown = note.type == NoteType.voice && seconds > 0
-        ? '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}'
-              '${text.isEmpty ? '' : '\n$text'}'
+        ? '${nexDigits('${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}', persian: persian)}${text.isEmpty ? '' : '\n$text'}'
         : text;
     return Text(
       shown,
@@ -378,6 +378,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final persian = Localizations.localeOf(context).languageCode == 'fa';
     final small = theme.textTheme.labelSmall?.copyWith(
       fontSize: 11,
       color: scheme.onSurfaceVariant,
@@ -415,7 +416,10 @@ class _Footer extends StatelessWidget {
                       ),
                     ),
                     if (note.tags.length > 1)
-                      Text(' +${note.tags.length - 1}', style: small),
+                      Text(
+                        ' +${nexDigits('${note.tags.length - 1}', persian: persian)}',
+                        style: small,
+                      ),
                   ],
                 ),
               ),

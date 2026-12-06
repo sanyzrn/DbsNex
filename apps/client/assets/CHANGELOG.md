@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.9.13
+
+- **Notes and checklists close cleanly.** Opening text saved with older line endings no longer creates a false unsaved-changes prompt. Abandoned photo drafts leave fewer temporary files.
+- **Reminders stay available.** Opening a note keeps its snooze, and releasing a scheduled note keeps both the arrival notification and the text extracted from older notes.
+- **The trash respects sync.** Permanent deletion waits for the server to acknowledge synced deletions, and failed restores stay visible in the trash.
+- **Money fields preserve pasted amounts.** Invalid signs and extra decimals stay visible for correction. Cheque reminders use the cheque’s currency unit and the selected calendar.
+- **Search and media details are clearer.** Date filters stop at the end of the selected day, and video posters and caption actions are easier to read.
+
 ## v2.9.12
 
 - **YouTube playback in link details.** On Android, play supported YouTube videos and Shorts in Nex, or open the original link in YouTube.

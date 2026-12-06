@@ -458,6 +458,12 @@ class UpdateChecker {
       final name = asset['name'];
       final url = asset['browser_download_url'];
       if (name is! String || url is! String) continue;
+      // The asset's address is as trusted as its bytes: the installer is
+      // only ever fetched over TLS. The cached copy of an update is
+      // re-validated this way before it can authorize a download
+      // (update_service.dart); the freshly fetched one is held to the same
+      // rule rather than trusted for arriving over the API's own TLS.
+      if (Uri.tryParse(url)?.scheme != 'https') continue;
       if (name == 'SHA256SUMS') {
         checksumsUrl = url;
         continue;

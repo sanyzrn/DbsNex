@@ -220,6 +220,12 @@ extension _DetailTypeBody on _NoteDetailSheetState {
                 Theme.of(context).colorScheme.primary,
                 Theme.of(context).colorScheme.surface,
               ),
+              // The button's label is the column's next line, not a control
+              // beside it: the theme's 16dp of leading padding put "Add
+              // caption" on its own left edge, off the one the caption
+              // label and value are on. The tap target is the row's height
+              // and the label's own width either way.
+              padding: EdgeInsets.zero,
             ),
             child: Text(
               note.caption == null || note.caption!.trim().isEmpty

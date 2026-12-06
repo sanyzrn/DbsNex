@@ -698,9 +698,6 @@ final _tokenCache = <String, List<String>>{};
 /// writes keeps touching.
 const _tokenCacheLimit = 2048;
 
-/// How many titles the cache is holding — a test handle for the bound.
-int get nexAttentionTokenCacheSize => _tokenCache.length;
-
 /// The words of [text] that can group two items: folded, stemmed, three
 /// letters or more, minus the words that appear in everything.
 ///

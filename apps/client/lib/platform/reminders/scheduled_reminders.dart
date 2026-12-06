@@ -366,6 +366,16 @@ extension NexScheduledReminders on NexReminders {
     }
   }
 
+  /// Takes back an arrival alarm that has not rung yet and leaves a
+  /// notification that already rang where it is, in the shade — the policy
+  /// every other release path has followed since 2.1.9. [cancelArrival] is
+  /// the hard cancel, for when the note itself is thrown away.
+  Future<void> cancelArrivalAlarm(String noteId) async {
+    if (!NexReminders.supported) return;
+    await initialise();
+    await _withdraw(NexReminders.arrivalIdFor(noteId));
+  }
+
   Future<void> cancel(String noteId) async {
     if (!NexReminders.supported) return;
     await initialise();
@@ -431,7 +441,9 @@ extension NexScheduledReminders on NexReminders {
     await initialise();
     try {
       await _plugin.cancel(id: NexReminders._idFor(noteId));
-      await _plugin.cancel(id: NexReminders.snoozeIdFor(noteId));
+      // The snooze is deliberately untouched: an "In an hour" the person
+      // asked for moments ago is a standing request, not a leftover. It
+      // used to be cancelled here, so opening the note quietly undid it.
     } catch (error) {
       onDiagnostic?.call('reminder.cancel failed: ${error.runtimeType}');
     }

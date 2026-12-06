@@ -236,8 +236,16 @@ class SyncClient implements SyncPort {
               pair,
         ]);
       }
+      // Only what the server did not refuse leaves the outbox — the same
+      // rule the note acknowledgements two blocks up follow. A tag rejected
+      // inside an otherwise-successful request (an un-writable name, a
+      // failed row) used to be marked synced anyway, so it never reached a
+      // peer and was never retried.
+      final refusedTags = rejected.toSet();
       repo.markTagsSynced(
-        pushedTags.keys.where((id) => !remapped.contains(id)),
+        pushedTags.keys.where(
+          (id) => !remapped.contains(id) && !refusedTags.contains(id),
+        ),
         expected: pushedTags,
       );
     }
@@ -422,7 +430,7 @@ class SyncClient implements SyncPort {
       }
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
     return skippedUnknownTypes;

@@ -364,10 +364,28 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
                                         const SizedBox.shrink(),
                                   )
                                 else
-                                  Icon(
-                                    Icons.movie_outlined,
-                                    size: 48,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  // No cover was read, so the poster has no
+                                  // art of its own. The kind's mark sits at
+                                  // the leading top corner, the way a media
+                                  // tile carries it — a 48dp glyph at the
+                                  // centre was fully covered by the 72dp play
+                                  // button and never contributed anything,
+                                  // and while the button is disabled during
+                                  // loading it showed through its translucent
+                                  // fill instead.
+                                  PositionedDirectional(
+                                    top: NexSpacing.sm,
+                                    start: NexSpacing.sm,
+                                    child: ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.movie_outlined,
+                                        size: 20,
+                                        color: theme
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                            .withValues(alpha: 0.7),
+                                      ),
+                                    ),
                                   ),
                                 Center(
                                   child: IconButton.filled(

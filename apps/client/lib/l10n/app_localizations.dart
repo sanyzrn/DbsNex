@@ -9794,6 +9794,12 @@ abstract class AppLocalizations {
   /// **'Note restored'**
   String get trashRestored;
 
+  /// No description provided for @trashPurgeWaitingForSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync pending deletions before deleting them permanently.'**
+  String get trashPurgeWaitingForSync;
+
   /// No description provided for @trashDeletedForever.
   ///
   /// In en, this message translates to:

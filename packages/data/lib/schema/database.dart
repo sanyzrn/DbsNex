@@ -175,7 +175,7 @@ CREATE TABLE IF NOT EXISTS note_tags (
         db.execute('ALTER TABLE notes_fts_rebuilt RENAME TO notes_fts');
         db.execute('COMMIT');
       } catch (_) {
-        db.execute('ROLLBACK');
+        db.rollbackQuietly();
         rethrow;
       }
     }
@@ -395,6 +395,18 @@ CREATE TABLE IF NOT EXISTS synced_media (
   held_since TEXT NOT NULL
 )
 ''');
+
+    // Capture receipts have no FK to their note (a receipt must survive its
+    // note leaving, so a capture's promise cannot be broken by the note's
+    // own deletion), which also means nothing cascades for them. The purge
+    // paths take the rows explicitly now, and this index is what keeps that
+    // delete and `releaseWaiting`'s a lookup rather than a table scan.
+    // New index, so a plain IF NOT EXISTS reaches every existing library
+    // without a schema-version bump.
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_capture_receipts_note_id '
+      'ON capture_receipts(note_id);',
+    );
 
     db.execute('''
 CREATE TABLE IF NOT EXISTS note_embeddings (
@@ -689,7 +701,7 @@ CREATE TABLE IF NOT EXISTS memory_records (
       db.execute('PRAGMA user_version = 4');
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -725,7 +737,7 @@ CREATE TABLE IF NOT EXISTS memory_records (
       );
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -804,7 +816,7 @@ FROM notes_fts f INNER JOIN notes n ON n.id = f.note_id
       if (stamped < 3) db.execute('PRAGMA user_version = 3');
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      db.rollbackQuietly();
       rethrow;
     }
   }
@@ -918,7 +930,7 @@ CREATE TABLE notes_rebuilt (
       );
       db.execute('COMMIT;');
     } catch (_) {
-      db.execute('ROLLBACK;');
+      db.rollbackQuietly();
       rethrow;
     } finally {
       db.execute('PRAGMA foreign_keys = ON;');
@@ -953,7 +965,7 @@ CREATE TABLE notes_rebuilt (
         }
         db.execute('COMMIT');
       } catch (_) {
-        db.execute('ROLLBACK');
+        db.rollbackQuietly();
         rethrow;
       }
     }
@@ -1002,7 +1014,23 @@ CREATE TABLE notes_rebuilt (
   PreparedStatement _statement(String sql) {
     final cached = _statements[sql];
     if (cached != null) return cached;
-    if (_statements.length >= _statementCacheLimit) _statements.clear();
+    if (_statements.length >= _statementCacheLimit) {
+      // Closed, not just dropped: a prepared statement holds a native
+      // handle until the finalizer runs, and the cache's own contract
+      // ([close] disposes "the statements") said so of the survivors only.
+      // Evicted unclosed, they waited on GC to let go of their native
+      // memory, and a misuse that churned the cache could outpace the
+      // collector's willingness to free them.
+      for (final statement in _statements.values) {
+        try {
+          statement.close();
+        } catch (_) {
+          // A statement SQLite already gave up on is not worth refusing
+          // the new one over.
+        }
+      }
+      _statements.clear();
+    }
     return _statements[sql] = db.prepare(sql, persistent: true);
   }
 

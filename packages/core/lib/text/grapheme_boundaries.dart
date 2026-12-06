@@ -91,3 +91,14 @@ bool nexIsGraphemeBoundary(String text, int offset) =>
 /// plain text. Characters that merely *look* like a break stay what they
 /// are: ZWSP (U+200B) is not matched, and neither are the bidi marks.
 final RegExp nexLineBreaks = RegExp(r'\r\n?|[\n\x0B\x0C\x85\u2028\u2029]');
+
+/// [text] cut to at most [max] UTF-16 code units, never splitting a
+/// surrogate pair: an emoji at the cut point keeps its other half instead
+/// of leaving a lone surrogate behind in a headline or a file name.
+String nexCutCodeUnits(String text, int max) {
+  if (max <= 0) return '';
+  if (text.length <= max) return text;
+  var cut = max;
+  if (cut > 0 && (text.codeUnitAt(cut - 1) & 0xFC00) == 0xD800) cut--;
+  return text.substring(0, cut);
+}

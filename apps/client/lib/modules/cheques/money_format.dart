@@ -169,3 +169,28 @@ String amountInput(int minor, String currency, int digits, IrrUnit unit) {
 
 /// Compatibility helper used by existing unit tests and legacy displays.
 String formatRials(int rials, bool persian) => formatNumber(rials, persian);
+
+/// Cheques can store values larger than the shared integer amount field.
+String formatChequeAmount(BigInt rial, String unit, bool persian) {
+  final integer = int.tryParse(rial.toString());
+  if (integer != null && integer.abs() <= maxMoney) {
+    final formatted = formatAmount(
+      integer,
+      'IRR',
+      0,
+      persian,
+      IrrUnit.fromKey(unit),
+    );
+    return formatted.substring(0, formatted.lastIndexOf(' '));
+  }
+  final ten = BigInt.from(10);
+  final whole = unit == 'rial' ? rial : rial ~/ ten;
+  final grouped = whole.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => persian ? '٬' : ',',
+  );
+  final fraction = unit == 'toman' && rial % ten != BigInt.zero
+      ? '${persian ? '٫' : '.'}${rial % ten}'
+      : '';
+  return nexDigits('$grouped$fraction', persian: persian);
+}

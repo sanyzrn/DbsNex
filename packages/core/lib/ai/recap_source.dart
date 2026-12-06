@@ -1,5 +1,6 @@
 import '../models/commitment.dart';
 import '../models/note.dart';
+import '../text/grapheme_boundaries.dart' show nexCutCodeUnits;
 
 /// What the daily recap is given to work from.
 ///
@@ -443,7 +444,7 @@ String _kind(Note note) {
 String nexOneLine(String? text, int max) {
   final flat = (text ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
   if (flat.length <= max) return flat;
-  return '${flat.substring(0, max).trimRight()}…';
+  return '${nexCutCodeUnits(flat, max).trimRight()}…';
 }
 
 /// Whether the `line` builder above would have anything to say about [note].

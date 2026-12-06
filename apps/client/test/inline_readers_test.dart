@@ -446,6 +446,38 @@ void main() {
     expect(external, 1);
   });
 
+  readerTest('a video without a poster marks the kind at the corner', (
+    tester,
+  ) async {
+    // No frame was read for this clip, so the surface carries the kind's mark
+    // at the leading corner — visible beside the play button, not under it:
+    // the play button is 72dp wide and the mark it used to sit under was 48,
+    // which meant the mark was never visible at all.
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    await show(tester, NexVideoPlayer(path: '/clip.mp4', onOpen: () {}));
+    final mark = find.byWidgetPredicate(
+      (w) => w is Icon && w.icon == Icons.movie_outlined && w.size == 20,
+    );
+    expect(mark, findsOneWidget);
+    final frame = tester.getRect(find.byKey(const ValueKey('inline-video')));
+    final markRect = tester.getRect(mark);
+    expect(markRect.top, frame.top + NexSpacing.sm);
+    expect(markRect.left, frame.left + NexSpacing.sm);
+    final playRect = tester.getRect(
+      find.byKey(const ValueKey('video-cover-play')),
+    );
+    expect(
+      markRect.right < playRect.left || markRect.bottom < playRect.top,
+      isTrue,
+      reason: 'the mark and the play button do not overlap',
+    );
+    // Once the video itself is on the surface, the mark gives way to it.
+    await tester.tap(find.byKey(const ValueKey('video-cover-play')));
+    await settleReader(tester);
+    expect(mark, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   readerTest('video opens lazily, plays, seeks, mutes and changes speed', (
     tester,
   ) async {

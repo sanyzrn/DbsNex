@@ -16,6 +16,25 @@ final _unpairedSurrogate = RegExp(
 String _wellFormedText(String text) =>
     text.replaceAll(_unpairedSurrogate, '\uFFFD');
 
+/// The plain text the editor holds for [source] once it has opened it.
+///
+/// The same repair [`NexParagraphEditor`] applies to the text it is mounted
+/// with — unpaired surrogate halves become one `U+FFFD` each, and every
+/// line-break sequence [nexLineBreaks] recognizes becomes one `\n` — as one
+/// pure function, for the surfaces that hand the editor its text and then
+/// ask whether the person changed anything. A sheet that compares its
+/// controller against the *stored* text reads the editor's own repair of a
+/// Windows line ending, or of a broken UTF-16 unit from an old sync, as an
+/// edit the person never made: an untouched note asked about unsaved
+/// changes and left a recovery draft behind that described nothing.
+///
+/// This is deliberately the text-only twin of `_normalizeEditorValue`:
+/// seeding a controller with this makes the editor's own opening pass a
+/// no-op, so no post-mount write-back and no phantom change notification
+/// happen at all.
+String nexNormalizedEditorText(String source) =>
+    _wellFormedText(source).replaceAll(nexLineBreaks, '\n');
+
 /// Keeps every document position on a grapheme-cluster boundary, and the
 /// document's text on the one line-break contract.
 ///

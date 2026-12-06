@@ -297,8 +297,24 @@ class NexBackupArchive {
       encoder.closeSync();
       partial.renameSync(target.path);
     } catch (_) {
-      encoder.closeSync();
-      if (partial.existsSync()) partial.deleteSync();
+      // Both steps guarded, and each tried on its own: the error that failed
+      // the backup is the one the caller must see, and the cleanup must run
+      // even when a second failure tries to replace it. An unguarded
+      // `closeSync()` here — the encoder may be unusable after what failed —
+      // threw over the original error and skipped the partial's deletion,
+      // stranding the file it was there to remove.
+      try {
+        encoder.closeSync();
+      } catch (_) {
+        // Already closed, or never usable: nothing more it can do.
+      }
+      if (partial.existsSync()) {
+        try {
+          partial.deleteSync();
+        } catch (_) {
+          // Left for the stale-.partial sweep.
+        }
+      }
       rethrow;
     }
 
@@ -859,9 +875,23 @@ class NexBackupArchive {
       partial.renameSync(output);
       return output;
     } finally {
-      encoder?.closeSync();
+      // Guarded, and skipped when the close above already ran: on the
+      // failure path the encoder may be unusable, and an unguarded second
+      // close here threw over the error that mattered. `FullBackup.create`
+      // closes the same way — one guard, one cleanup, either error.
+      try {
+        encoder?.closeSync();
+      } catch (_) {
+        // Already closed, or never usable: nothing more it can do.
+      }
       input.closeSync();
-      if (partial.existsSync()) partial.deleteSync();
+      if (partial.existsSync()) {
+        try {
+          partial.deleteSync();
+        } catch (_) {
+          // Left for the stale-.partial sweep.
+        }
+      }
       if (staging != null && staging.existsSync()) {
         staging.deleteSync(recursive: true);
       }

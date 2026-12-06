@@ -127,7 +127,10 @@ extension NexModuleAlarms on NexReminders {
     // how "off" becomes a switch that does nothing.
     try {
       if (key != null) {
-        await _plugin.cancel(id: moduleId(module, key));
+        // Withdraw, not cancel: a notification that already rang stays in
+        // the shade until it is dismissed (2.1.9); only the pending alarm
+        // goes. The queue scan below already cancels pending-only ids.
+        await _withdraw(moduleId(module, key));
       }
       for (final request in await _plugin.pendingNotificationRequests()) {
         final target = NexModuleTarget.parse(request.payload);

@@ -82,4 +82,62 @@ void main() {
       await tester.runAsync(h.dispose);
     });
   }
+
+  testWidgets('the add-caption action shares the caption column edge', (
+    tester,
+  ) async {
+    // The caption block is a text column: its label, its value and the
+    // action under them. The action's label sits on the same left edge the
+    // rest of the column is on — the button's own padding is zero, so the
+    // theme's leading inset cannot put it on a fourth edge of its own.
+    for (final language in ['en', 'fa']) {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      final note = (await h.services.captureText('Body words.'))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          theme: nexLightTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NoteDetailSheet(
+              services: h.services,
+              preferences: h.preferences,
+              noteId: note.id,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(
+        tester.element(find.byType(NoteDetailSheet)),
+      );
+      await tester.ensureVisible(find.text(l.addCaption));
+      // The start edge the column is written from: the left in English,
+      // the right in Persian — where the column itself starts.
+      final rtl = language == 'fa';
+      double at(Finder f) =>
+          rtl ? tester.getTopRight(f).dx : tester.getTopLeft(f).dx;
+      expect(
+        at(find.text(l.addCaption)),
+        at(find.text(l.noCaption)),
+        reason: '$language: the action is on the value\'s edge',
+      );
+      final button = tester.widget<TextButton>(
+        find.ancestor(
+          of: find.text(l.addCaption),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(
+        button.style?.padding?.resolve(const {}),
+        EdgeInsets.zero,
+        reason: '$language: no theme inset between column and label',
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.runAsync(h.dispose);
+    }
+  });
 }

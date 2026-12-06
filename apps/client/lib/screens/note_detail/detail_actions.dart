@@ -489,13 +489,23 @@ extension _DetailActions on _NoteDetailSheetState {
       message: l10n.tagRemoved(nexTagLabel(tag, l10n)),
       actionLabel: l10n.undo,
       onAction: () async {
-        await widget.services.addTag(
-          noteId: note.id,
-          name: tag.name,
-          color: tag.color,
-        );
-        await widget.services.refreshTimeline();
-        await _reload();
+        try {
+          await widget.services.addTag(
+            noteId: note.id,
+            name: tag.name,
+            color: tag.color,
+          );
+          await widget.services.refreshTimeline();
+          await _reload();
+        } on StateError {
+          // A note that predates the three-tag cap can still carry more than
+          // three. Its ✕ brought it back to the cap, and putting the tag on
+          // again is the one add that can be refused. The reader gets the
+          // limit said to them rather than an Undo that dies in the crash
+          // log with the tag still off.
+          if (!mounted) return;
+          nexShowBanner(context, message: TagPickerSheet.limitMessage(context));
+        }
       },
       haptics: false,
     );

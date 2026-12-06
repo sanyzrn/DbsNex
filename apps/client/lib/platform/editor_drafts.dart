@@ -101,15 +101,45 @@ class EditorDrafts {
     _imageGeneration[key] = (_imageGeneration[key] ?? 0) + 1;
     final file = _file(key);
     // The staging files a crash or a racing write can leave behind are not
-    // drafts, but they are disk the next clear should not keep.
-    for (final path in [
+    // drafts, but they are disk the next clear should not keep. The photo
+    // writer stages as `.image.<generation>.tmp` — a generation number is
+    // what keeps a racing clear from publishing — so the files to sweep are
+    // every leftover on that pattern, not one spelling of it.
+    final leftoverNames = <String>{
       file.path,
       '${file.path}.tmp',
       '${file.path}.image',
       '${file.path}.image.tmp',
-    ]) {
+      for (final staging in _leftoverStaging(file)) staging.path,
+    };
+    for (final path in leftoverNames) {
       final leftover = File(path);
       if (leftover.existsSync()) leftover.deleteSync();
+    }
+  }
+
+  /// The abandoned photo staging files in [file]'s directory.
+  ///
+  /// A crash between the async `writeAsBytes` and the atomic rename leaves a
+  /// `.image.<generation>.tmp` that nothing else ever removes: the writer's
+  /// own `finally` is gone with the process, and the generation the clear
+  /// bumps only stops a *future* write from publishing. Found by prefix and
+  /// suffix rather than a glob, so the directory is listed once and no
+  /// pattern engine runs per file. A listing failure keeps clear working on
+  /// the files it knows by name.
+  List<File> _leftoverStaging(File file) {
+    final prefix = '${file.path}.image.';
+    try {
+      return file.parent.listSync(followLinks: false).whereType<File>().where((
+        staging,
+      ) {
+        final path = staging.path;
+        return path.length > prefix.length + 4 &&
+            path.startsWith(prefix) &&
+            path.endsWith('.tmp');
+      }).toList();
+    } on FileSystemException {
+      return const <File>[];
     }
   }
 }

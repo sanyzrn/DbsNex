@@ -112,6 +112,48 @@ void main() {
     );
   });
 
+  test(
+    'the derived text a legacy waiting row carried survives its arrival',
+    () {
+      // Rows written by the old design (2.6.25 – 2.8.x) hold the note's title,
+      // derived text, urgency and tags in `metadata`. New designs never join
+      // that population, so the only way to meet one is to have been waiting
+      // since then — which is exactly the library this test owes its care to.
+      // The release path reads all of it back; this pins that what it reads
+      // reaches the row, after a release dropped the model-read texts on the
+      // floor because `insert` never wrote their columns.
+      db.db.execute(
+        'INSERT INTO scheduled_notes '
+        '(id, content, release_at, written_at, metadata, tag_ids) '
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        [
+          'legacy-waiting',
+          'the words that waited',
+          now.toIso8601String(),
+          now.toIso8601String(),
+          '{"title":"A heading kept","summary_text":"a model summary kept",'
+              '"ocr_text":"words read off a photo","transcript_text":'
+              '"words read out loud","is_urgent":1}',
+          '[]',
+        ],
+      );
+
+      final arrived = scheduled
+          .releaseDue(now.add(const Duration(hours: 1)))
+          .single;
+      expect(arrived.title, 'A heading kept');
+      expect(arrived.isUrgent, isTrue);
+      expect(arrived.summaryText, 'a model summary kept');
+      expect(arrived.ocrText, 'words read off a photo');
+      expect(arrived.transcriptText, 'words read out loud');
+      // And the stored row agrees, not only the returned object.
+      final stored = notes.getById(arrived.id)!;
+      expect(stored.summaryText, 'a model summary kept');
+      expect(stored.ocrText, 'words read off a photo');
+      expect(stored.transcriptText, 'words read out loud');
+    },
+  );
+
   test('a note with attachments is not scheduled away from them', () {
     final note = capture.submitTextCapture('a note with a document')!;
     final document = File(p.join(tmp.path, 'document.pdf'))

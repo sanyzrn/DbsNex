@@ -411,6 +411,15 @@ extension NexBackupServices on NexServices {
       unawaited(
         NexServices.noteDiagnostic('sync failed: ${error.runtimeType}'),
       );
+      // The pull half of the cycle already applied the server's rows before
+      // the push failed — the client banks the pull on purpose. Those rows
+      // must reach the screen even though this cycle reports failure, or
+      // peers' notes wait for the next resume to appear.
+      try {
+        await refreshTimeline();
+      } catch (_) {
+        // Preserve the sync failure if the refresh itself cannot read.
+      }
       rethrow;
     }
     // A cycle can succeed and still have things to say. Per-item rejections

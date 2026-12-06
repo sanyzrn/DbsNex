@@ -4,7 +4,7 @@ import 'model.dart';
 import 'dues.dart';
 import 'plan_model.dart';
 import 'strings.dart';
-import 'money_format.dart' show formatNumber;
+import 'money_format.dart' show formatChequeAmount;
 
 List<({int days, DateTime at})> chequeAlarmPlan(Cheque c, DateTime now) {
   final day = c.actionDay;
@@ -70,7 +70,12 @@ Future<bool> armCheque(
             sourceId: c.id,
             at: at,
             title: chequeStrings.text(l10n, 'title'),
-            body: chequeAlarmText(c, l10n, days: days),
+            body: chequeAlarmText(
+              c,
+              l10n,
+              days: days,
+              solar: store.solarCalendar,
+            ),
           ) &&
           ok;
     }
@@ -125,7 +130,12 @@ Future<bool> renewPlans(
               sourceId: p.id,
               at: alarm.at,
               title: chequeStrings.text(l10n, 'title'),
-              body: chequeAlarmText(c, l10n, days: alarm.days),
+              body: chequeAlarmText(
+                c,
+                l10n,
+                days: alarm.days,
+                solar: store.solarCalendar,
+              ),
             ) &&
             ok;
       }
@@ -144,28 +154,27 @@ Future<bool> renewPlans(
   return ok;
 }
 
-String chequeAlarmText(Cheque c, AppLocalizations l10n, {int days = 0}) {
+String chequeAlarmText(
+  Cheque c,
+  AppLocalizations l10n, {
+  int days = 0,
+  bool? solar,
+}) {
   if (c.raw['privateAlert'] == true) {
     return chequeStrings.text(l10n, 'alarmBody');
   }
-  final integer = int.tryParse(c.remaining.toString());
-  final n = integer != null
-      ? formatNumber(integer, l10n.localeName.startsWith('fa'))
-      : c.remaining.toString().replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'),
-          (_) => ',',
-        );
+  final persian = l10n.localeName.startsWith('fa');
   return chequeStrings.text(l10n, 'alarmNamed', {
     'party': c.party,
-    'amount': nexDigits(n, persian: l10n.localeName.startsWith('fa')),
-    'unit': chequeStrings.text(l10n, 'rial'),
+    'amount': formatChequeAmount(c.remaining, c.unit, persian),
+    'unit': chequeStrings.text(l10n, c.unit),
     'when': chequeStrings.text(l10n, days == 0 ? 'today' : 'days', {'n': days}),
     'date': c.actionDay == null
         ? ''
         : nexReadableDate(
             c.actionDay!,
-            persian: l10n.localeName.startsWith('fa'),
-            solar: l10n.localeName.startsWith('fa'),
+            persian: persian,
+            solar: solar ?? persian,
           ),
   });
 }

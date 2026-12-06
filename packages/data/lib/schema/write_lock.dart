@@ -63,8 +63,30 @@ extension NexWriteLock on Database {
       execute('COMMIT');
       return result;
     } catch (_) {
-      execute('ROLLBACK');
+      rollbackQuietly();
       rethrow;
+    }
+  }
+
+  /// Gives the transaction back after a failure, never louder than the
+  /// failure itself.
+  ///
+  /// A `ROLLBACK` in a catch block assumes a transaction is still active.
+  /// It is not always: an error of the class SQLite rolls back itself
+  /// (SQLITE_FULL, SQLITE_IOERR) leaves nothing to roll back, so the plain
+  /// `ROLLBACK` throws "cannot rollback - no transaction is active" —
+  /// replacing the error that mattered, and on the rare rollback that
+  /// itself fails, leaving the connection believing it is still inside a
+  /// transaction so every later `BEGIN IMMEDIATE` throws until the worker
+  /// is restarted. The rollback is tried, but the original error is the
+  /// one that must survive.
+  void rollbackQuietly() {
+    try {
+      execute('ROLLBACK');
+    } catch (_) {
+      // Already rolled back, or the rollback itself failed: the
+      // connection is left as SQLite left it, and the original error
+      // travels on.
     }
   }
 }

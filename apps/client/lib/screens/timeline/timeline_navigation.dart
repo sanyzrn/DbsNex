@@ -267,11 +267,18 @@ extension _TimelineNavigation on TimelineScreenState {
   /// The lock has just opened: points at the note a tap named while it was up,
   /// once the gate has finished leaving.
   void _resumeHeldArrival() {
+    final os = _osArrivalHeld;
+    _osArrivalHeld = null;
     final module = _moduleArrivalHeld;
     _moduleArrivalHeld = null;
     if (module != null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _openModuleFromNotification(module),
+      );
+    }
+    if (os != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => mounted ? os() : null,
       );
     }
     if (_recurringArrivalHeld) {
@@ -492,6 +499,12 @@ extension _TimelineNavigation on TimelineScreenState {
   /// timeline when Cycle has been turned off since the widget was placed.
   void _openCycleFromOs() {
     if (!mounted) return;
+    if (widget.locked) {
+      _osArrivalHeld = () {
+        _openCycleFromOs();
+      };
+      return;
+    }
     _surfaceTimeline();
     if (!widget.preferences.cycleEnabled) return;
     unawaited(
@@ -508,6 +521,12 @@ extension _TimelineNavigation on TimelineScreenState {
 
   void _openCaptureFromOs() {
     if (!mounted) return;
+    if (widget.locked) {
+      _osArrivalHeld = () {
+        _openCaptureFromOs();
+      };
+      return;
+    }
     _surfaceTimeline();
     unawaited(openCapture());
   }
@@ -516,6 +535,12 @@ extension _TimelineNavigation on TimelineScreenState {
   /// capture row: straight to the kind it names.
   void _captureFromOs(OsCaptureMode mode) {
     if (!mounted) return;
+    if (widget.locked) {
+      _osArrivalHeld = () {
+        _captureFromOs(mode);
+      };
+      return;
+    }
     _surfaceTimeline();
     switch (mode) {
       case OsCaptureMode.text:
@@ -533,6 +558,12 @@ extension _TimelineNavigation on TimelineScreenState {
 
   void _openNoteFromOs(String noteId) {
     if (!mounted) return;
+    if (widget.locked) {
+      _osArrivalHeld = () {
+        _openNoteFromOs(noteId);
+      };
+      return;
+    }
     _surfaceTimeline();
     unawaited(_openNoteById(noteId));
   }

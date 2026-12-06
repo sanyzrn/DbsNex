@@ -12,6 +12,38 @@ import 'package:nex_core/nex_core.dart';
 void main() {
   const history = [ChatMessage(role: ChatRole.user, content: 'hello')];
 
+  test(
+    'stored provider endpoints are checked before sending a request',
+    () async {
+      var sent = 0;
+      for (final (address, allowed) in [
+        ('http://provider.example/chat', false),
+        ('https://provider.example/chat', true),
+        ('http://127.0.0.1/chat', true),
+        ('http://192.168.1.8/chat', true),
+      ]) {
+        final adapter = CloudAIAdapter(
+          config: AiProviderConfig(
+            provider: AiProvider.custom,
+            apiKey: 'test-key',
+            model: 'test-model',
+            baseUrl: address,
+          ),
+          client: MockClient((request) async {
+            sent++;
+            expect(request.followRedirects, isFalse);
+            return http.Response(
+              '{"choices":[{"message":{"content":"ok"}}]}',
+              200,
+            );
+          }),
+        );
+        expect((await adapter.test()).success, allowed, reason: address);
+      }
+      expect(sent, 3);
+    },
+  );
+
   test('native OpenAI takes max_completion_tokens; reasoning models drop the '
       'temperature', () async {
     for (final (model, reasoning) in [

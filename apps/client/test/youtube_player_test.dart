@@ -6,6 +6,7 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/youtube_playback.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/youtube_player.dart';
+import 'package:nex_ui/nex_ui.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 import 'support/nex_harness.dart';
@@ -258,4 +259,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(current.requests, [Uri.parse('about:blank')]);
   });
+
+  testWidgets('a poster without a cover marks the kind at the corner', (
+    tester,
+  ) async {
+    // No cover was read for this note, so the poster carries the kind's mark
+    // at the leading corner — visible beside the play button, not under it:
+    // the play button is 72dp wide and the mark it used to sit under was 48,
+    // which meant the mark was never visible at all.
+    await tester.pumpWidget(app(player('dQw4w9WgXcQ')));
+    await tester.pumpAndSettle();
+    final mark = find.byWidgetPredicate(
+      (w) => w is Icon && w.icon == Icons.movie_outlined && w.size == 20,
+    );
+    expect(mark, findsOneWidget);
+    final frame = tester.getRect(
+      find.byKey(const ValueKey('youtube-inline-video')),
+    );
+    final markRect = tester.getRect(mark);
+    expect(
+      markRect.top,
+      frame.top + NexSpacing.sm + NexSpacing.sm,
+      reason: 'inside the frame, past the frame inset',
+    );
+    expect(markRect.left, frame.left + NexSpacing.sm + NexSpacing.sm);
+    // The play button stays centred and is not covering the mark.
+    final playRect = tester.getRect(play);
+    expect(
+      markRect.right < playRect.left || markRect.bottom < playRect.top,
+      isTrue,
+      reason: 'the mark and the play button do not overlap',
+    );
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

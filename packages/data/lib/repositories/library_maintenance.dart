@@ -47,60 +47,54 @@ class LibraryMaintenance {
     ];
   }
 
-  void purgeDeletedBefore(DateTime cutoff) {
-    final uris = _mediaUris(
-      'SELECT media_uri FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ? '
-      'UNION ALL SELECT a.media_uri FROM note_attachments a '
-      'JOIN notes n ON n.id = a.note_id '
-      'WHERE n.deleted_at IS NOT NULL AND n.deleted_at < ?',
-      [cutoff.toUtc().toIso8601String(), cutoff.toUtc().toIso8601String()],
-    );
-    repo.db.execute(
-      'DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?',
-      [cutoff.toUtc().toIso8601String()],
-    );
-    _unlinkMedia(uris);
+  void purgeDeletedBefore(DateTime cutoff, {bool syncConfigured = false}) {
+    _purge('n.deleted_at < ?', [
+      cutoff.toUtc().toIso8601String(),
+    ], syncConfigured: syncConfigured);
   }
 
-  /// Permanently removes one note from the trash — rows, tags, embeddings
-  /// (by cascade) and the attachment file itself.
-  ///
-  /// Guarded on `deleted_at IS NOT NULL` so this can never reach a live note:
-  /// the only path to it is the trash screen, and a note that was restored
-  /// between the tap and the call must survive.
-  void purgeNote(String id) {
-    final rows = repo.db.select(
-      'SELECT media_uri FROM notes WHERE id = ? AND deleted_at IS NOT NULL',
-      [id],
-    );
-    if (rows.isEmpty) return;
-    // Its attachments go with it (the rows by cascade), and so do their
-    // files, unless another note shares them.
-    final attached = _mediaUris(
-      'SELECT media_uri FROM note_attachments WHERE note_id = ?',
-      [id],
-    );
-    repo.db.execute(
-      'DELETE FROM notes WHERE id = ? AND deleted_at IS NOT NULL',
-      [id],
-    );
-    _unlinkMedia([
-      for (final row in rows)
-        if (row['media_uri'] is String) row['media_uri']! as String,
-      ...attached,
-    ]);
+  /// Permanently removes one trashed note. Returns false when the note was
+  /// already restored or still has a deletion to sync.
+  bool purgeNote(String id, {bool syncConfigured = false}) =>
+      _purge('n.id = ?', [id], syncConfigured: syncConfigured) != 0;
+
+  /// Empties the trash of notes eligible for permanent deletion.
+  void purgeAllDeleted({bool syncConfigured = false}) {
+    _purge('1', const [], syncConfigured: syncConfigured);
   }
 
-  /// Empties the trash.
-  void purgeAllDeleted() {
-    final uris = _mediaUris(
-      'SELECT media_uri FROM notes WHERE deleted_at IS NOT NULL '
-      'UNION ALL SELECT a.media_uri FROM note_attachments a '
-      'JOIN notes n ON n.id = a.note_id WHERE n.deleted_at IS NOT NULL',
-      const [],
-    );
-    repo.db.execute('DELETE FROM notes WHERE deleted_at IS NOT NULL');
+  // Keep unacknowledged deletions while a server is configured. A pull
+  // could otherwise reinsert the server's copy after we lose the tombstone.
+  int _purge(
+    String predicate,
+    List<Object?> args, {
+    required bool syncConfigured,
+  }) {
+    final where =
+        'n.deleted_at IS NOT NULL AND ($predicate)'
+        "${syncConfigured ? " AND n.sync_state = 'synced'" : ''}";
+    final (count, uris) = db.together(() {
+      final uris = _mediaUris(
+        'SELECT n.media_uri FROM notes n WHERE $where '
+        'UNION ALL SELECT a.media_uri FROM note_attachments a '
+        'JOIN notes n ON n.id = a.note_id WHERE $where',
+        [...args, ...args],
+      );
+      db.execute(
+        'DELETE FROM notes_fts WHERE rowid IN '
+        '(SELECT n.rowid FROM notes n WHERE $where)',
+        args,
+      );
+      db.execute(
+        'DELETE FROM capture_receipts WHERE note_id IN '
+        '(SELECT n.id FROM notes n WHERE $where)',
+        args,
+      );
+      db.execute('DELETE FROM notes AS n WHERE $where', args);
+      return (db.updatedRows, uris);
+    });
     _unlinkMedia(uris);
+    return count;
   }
 
   List<String> _mediaUris(String sql, List<Object?> args) => db
@@ -353,7 +347,7 @@ class LibraryMaintenance {
       }
       repo.db.execute('COMMIT');
     } catch (_) {
-      repo.db.execute('ROLLBACK');
+      repo.db.rollbackQuietly();
       rethrow;
     }
   }
@@ -365,17 +359,36 @@ class LibraryMaintenance {
   /// cannot travel — the wire has no tombstone for tags, so the row stays on
   /// the server and on peers until a protocol change says otherwise; the
   /// notes arrive without it, which is the half a person notices.
+  ///
+  /// One transaction, which the DELETE and the pending marks used not to
+  /// share: the cascade took the joins at once while each `markPending` ran
+  /// on its own in autocommit, so a crash between them — or the share
+  /// window's writer committing in the gap — left notes whose tag-links were
+  /// already gone but whose `sync_state` still read `'synced'`. The deletion
+  /// never entered the outbox, and the next pull of any of those notes put
+  /// the tag right back, which is exactly the failure `mergeTag`'s own
+  /// comment describes and the reason that one takes the transaction this
+  /// now shares.
   void deleteTag(String id) {
-    final carried = [
-      for (final row in repo.db.select(
-        'SELECT note_id FROM note_tags WHERE tag_id = ?',
-        [id],
-      ))
-        row['note_id']! as String,
-    ];
-    repo.db.execute('DELETE FROM tags WHERE id = ?', [id]);
-    for (final noteId in carried) {
-      repo.markPending(noteId);
+    repo.db.beginImmediate();
+    try {
+      // Read first: the cascade below takes the joins with it, so the notes
+      // that need marking have to be carried across by hand.
+      final carried = [
+        for (final row in repo.db.select(
+          'SELECT note_id FROM note_tags WHERE tag_id = ?',
+          [id],
+        ))
+          row['note_id']! as String,
+      ];
+      repo.db.execute('DELETE FROM tags WHERE id = ?', [id]);
+      for (final noteId in carried) {
+        repo.markPending(noteId);
+      }
+      repo.db.execute('COMMIT');
+    } catch (_) {
+      repo.db.rollbackQuietly();
+      rethrow;
     }
   }
 

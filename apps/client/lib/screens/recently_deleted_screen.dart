@@ -48,7 +48,11 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     if (!_purging.containsKey(id)) return;
     _purging.remove(id);
     try {
-      await widget.services.purgeNote(id);
+      if (await widget.services.purgeNote(id) || !mounted) return;
+      await reload();
+      if (mounted && (notes?.any((note) => note.id == id) ?? false)) {
+        _showPurgeWaitingForSync();
+      }
     } catch (_) {
       // A failed deletion stays in the trash and can be retried.
       if (mounted) {
@@ -82,7 +86,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
 
   Future<void> _purgeThenLoad() async {
     await widget.services.purgeDeletedBefore(
-      DateTime.now().subtract(const Duration(days: 30)),
+      DateTime.now().subtract(const Duration(days: _keep)),
     );
     await reload();
   }
@@ -106,7 +110,23 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     _tick();
     // Off the list at once, so the card does not linger after the tap.
     setState(() => notes = [...?notes]..removeWhere((n) => n.id == note.id));
-    await widget.services.undelete(note.id);
+    try {
+      await widget.services.undelete(note.id);
+    } catch (_) {
+      // A failed restore brings the note back so it can be retried; without
+      // this the row silently left both the trash and the timeline, and the
+      // exception escaped an unawaited future on top of that.
+      if (mounted) {
+        await reload();
+        if (!mounted) return;
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).operationFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+      return;
+    }
     await widget.services.refreshTimeline();
     await reload();
     if (!mounted) return;
@@ -125,6 +145,10 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
 
   /// Deleted for good — after the Undo has had its moment (see [_purging]).
   void _purge(Note note) {
+    if (widget.services.purgeWaitsForSync(note)) {
+      _showPurgeWaitingForSync();
+      return;
+    }
     if (widget.preferences?.haptics ?? true) {
       unawaited(HapticFeedback.mediumImpact());
     }
@@ -174,8 +198,33 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
       handle?.hide();
     }
     _purging.clear();
-    await widget.services.purgeAllDeleted();
+    try {
+      await widget.services.purgeAllDeleted();
+    } catch (_) {
+      // An empty-trash that failed must not look like one that worked; the
+      // reload puts every surviving note back on screen.
+      if (mounted) {
+        await reload();
+        if (!mounted) return;
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).operationFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+      return;
+    }
     await reload();
+    if (mounted && (notes?.any(widget.services.purgeWaitsForSync) ?? false)) {
+      _showPurgeWaitingForSync();
+    }
+  }
+
+  void _showPurgeWaitingForSync() {
+    nexShowBanner(
+      context,
+      message: AppLocalizations.of(context).trashPurgeWaitingForSync,
+    );
   }
 
   @override

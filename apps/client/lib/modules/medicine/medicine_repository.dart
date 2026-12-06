@@ -35,7 +35,11 @@ class MedicineRepository {
     // later edit does not quietly move the days it lands on.
     if (next['everyDays'] is int &&
         MedicineModels.readDay(next, 'scheduleFrom') == null) {
-      next['scheduleFrom'] = MedicineModels.dayText(DateTime.now());
+      // Anchor to the routine's own start when it has one. Save time used
+      // to be stamped instead, so a back-dated record's days between its
+      // stated start and today matched nothing and its history looked empty.
+      final anchor = MedicineModels.readDay(next, 'startsOn');
+      next['scheduleFrom'] = MedicineModels.dayText(anchor ?? DateTime.now());
     }
     next['v'] = 3;
     await LocalWrites.apply(store, [

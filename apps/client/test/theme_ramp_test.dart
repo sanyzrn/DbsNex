@@ -166,6 +166,84 @@ void main() {
     expect(nightCards, hasLength(nexThemePresets.length));
   });
 
+  // The classic preset — the look the app ships with, and the one a person
+  // who has never opened the theme page is looking at — was outside the ramp
+  // loop above (which is about the designed ramps). Its floors are stated
+  // here instead, for every mode it composes, so a regression in the default
+  // look fails the build like a regression in a palette would. The
+  // quiet-button identity assertion from the loop is deliberately not copied:
+  // the classic theme leaves the dark quiet button's ink to Material's own
+  // default rather than deriving it, so there is no derived value to compare.
+  for (final mode in [
+    NexAppearanceMode.light,
+    NexAppearanceMode.dark,
+    NexAppearanceMode.night,
+  ]) {
+    test('classic ${mode.name} holds the same floors', () {
+      final theme = nexThemeForAppearance(mode, preset: 'classic');
+      final c = theme.colorScheme;
+      expect(c.surfaceContainerLow, isNot(c.surface));
+      expect(
+        contrast(c.outline, c.surfaceContainerLow),
+        greaterThanOrEqualTo(3),
+        reason: 'the card boundary on the lifted card',
+      );
+      expect(
+        contrast(c.outlineVariant, c.surfaceContainerLow),
+        lessThan(contrast(c.outline, c.surfaceContainerLow)),
+        reason: 'the divider is quieter than the boundary',
+      );
+      for (final ground in [
+        c.surface,
+        c.surfaceContainerLowest,
+        c.surfaceContainerLow,
+        c.surfaceContainer,
+        c.surfaceContainerHigh,
+        c.surfaceContainerHighest,
+      ]) {
+        expect(
+          contrast(c.onSurface, ground),
+          greaterThanOrEqualTo(4.5),
+          reason: 'onSurface on $ground',
+        );
+        expect(
+          contrast(c.onSurfaceVariant, ground),
+          greaterThanOrEqualTo(4.5),
+          reason: 'onSurfaceVariant on $ground',
+        );
+        expect(
+          contrast(c.primary, ground),
+          greaterThanOrEqualTo(4.5),
+          reason: 'primary as text on $ground',
+        );
+      }
+      expect(contrast(c.onPrimary, c.primary), greaterThanOrEqualTo(4.5));
+      expect(
+        contrast(c.primaryContainer, c.onPrimaryContainer),
+        greaterThanOrEqualTo(4.5),
+      );
+      const enabled = <WidgetState>{};
+      expect(
+        contrast(
+          theme.filledButtonTheme.style!.foregroundColor!.resolve(enabled)!,
+          theme.filledButtonTheme.style!.backgroundColor!.resolve(enabled)!,
+        ),
+        greaterThanOrEqualTo(4.5),
+        reason: 'a filled button carries its own label',
+      );
+      // The capture glyph is a graphical object (the loop asks 3:1 of it;
+      // the classic light FAB pair is documented at 3.72:1).
+      expect(
+        contrast(
+          theme.floatingActionButtonTheme.foregroundColor!,
+          theme.floatingActionButtonTheme.backgroundColor!,
+        ),
+        greaterThanOrEqualTo(3),
+        reason: 'the capture glyph is a graphical object',
+      );
+    });
+  }
+
   test('classic is the base, untouched', () {
     final base = nexSoftLightTheme();
     final themed = nexApplyThemePreset(base, 'classic', null);

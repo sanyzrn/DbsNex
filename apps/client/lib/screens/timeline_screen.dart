@@ -385,6 +385,9 @@ class TimelineScreenState extends State<TimelineScreen>
   bool _recurringArrivalHeld = false;
   String? _arrivalHeld; // a note a tap named while the lock was up
   NexModuleTarget? _moduleArrivalHeld;
+
+  /// Replays a widget tap after unlock, through its normal handler.
+  void Function()? _osArrivalHeld;
   Locale? _briefLocale;
   late final Future<void> _briefCommitmentsReady;
 

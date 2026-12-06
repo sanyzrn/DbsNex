@@ -79,6 +79,42 @@ void main() {
     expect(all.last.isOpen, isTrue);
   });
 
+  test(
+    'back-dating before an open period never closes it before its start',
+    () {
+      // The "I forgot to log last month" flow: a period is running, and an
+      // earlier start is recorded before it. The open period must be closed
+      // at a sane end — never earlier than its own start, which used to write
+      // an inverted range (negative length, an overlap check that can never
+      // fire again, and a record that disappears from the calendar).
+      cycle.startPeriod(DateTime(2026, 1, 3));
+      cycle.startPeriod(DateTime(2025, 12, 20), closeAfter: 5);
+      final all = cycle.periods()..sort((a, b) => a.start.compareTo(b.start));
+      expect(all, hasLength(2));
+      for (final p in all) {
+        expect(
+          p.length == null || p.length! > 0,
+          isTrue,
+          reason: '${p.start}..${p.end}',
+        );
+      }
+      // The January period closed at its own start (a one-day record), not
+      // 2025-12-19.
+      expect(all.last.start, const CycleDate(2026, 1, 3));
+      expect(all.last.end, const CycleDate(2026, 1, 3));
+      expect(all.last.isOpen, isFalse);
+      // And the overlap invariant still sees both records.
+      expect(
+        () => cycle.updatePeriod(
+          all.first.id,
+          DateTime(2026, 1, 3),
+          DateTime(2026, 1, 5),
+        ),
+        throwsStateError,
+      );
+    },
+  );
+
   test('a day keeps everything noted, and an empty day is forgotten', () {
     final day = CycleDayLog(
       day: const CycleDate(2026, 10, 2),
