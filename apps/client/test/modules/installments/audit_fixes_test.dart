@@ -282,7 +282,10 @@ void main() {
       );
       final calendarButton = find.descendant(
         of: calendar,
-        matching: find.widgetWithIcon(IconButton, Icons.calendar_month_outlined),
+        matching: find.widgetWithIcon(
+          IconButton,
+          Icons.calendar_month_outlined,
+        ),
       );
       // Let the focused field finish scrolling before centering its button.
       FocusManager.instance.primaryFocus?.unfocus();
