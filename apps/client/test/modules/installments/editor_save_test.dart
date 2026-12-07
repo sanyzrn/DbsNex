@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart' show lookupAppLocalizations;
 import 'package:nex_client/modules/installments/editor.dart';
 import 'package:nex_client/modules/installments/model.dart';
 import 'package:nex_client/modules/installments/reminders.dart';
