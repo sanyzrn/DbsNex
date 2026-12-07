@@ -237,7 +237,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     final down = _downOutside ? _amount(_down) : BigInt.zero;
     if (down == null) {
       _error = installmentsStrings(context, 'validationDownPayment');
-      return null;
+      return;
     }
     final built = buildSchedule(
       ScheduleInput(
