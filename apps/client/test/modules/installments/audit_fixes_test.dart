@@ -319,7 +319,14 @@ void main() {
       Future<void> saveWith(String value, double delta) async {
         await tester.scrollUntilVisible(date, delta, scrollable: scrollable);
         await tester.enterText(date, value);
+        // Wait for focus and the previous validation message to settle before
+        // scrolling; a built button can still be outside the tap viewport.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(save, 220, scrollable: scrollable);
+        await Scrollable.ensureVisible(tester.element(save), alignment: 0.5);
+        await tester.pumpAndSettle();
+        expect(save.hitTestable(), findsOneWidget);
         await tester.tap(save.hitTestable());
         await settle(tester);
       }
