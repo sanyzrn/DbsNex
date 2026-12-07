@@ -21,7 +21,7 @@ import 'package:flutter/foundation.dart'
 /// module agents: Gold, Quit Habits (`smoke_free`) and Lent & Borrowed come
 /// back, and two new ones arrive — Prompt Studio and the Security toolbox.
 /// In 2.8.4, finished to their briefs and reviewed: Parking, Medicine and a
-/// new one, Cheques & instalments.
+/// new one, Cheques & instalments. In 2.9.14, My Installments joins them.
 const nexAvailableModuleIds = {
   'cycle',
   'pause',
@@ -40,6 +40,7 @@ const nexAvailableModuleIds = {
   'cheques',
   'maintenance',
   'expenses',
+  'installments',
   'price_lens',
   'assets',
   'family_fund',

@@ -10,6 +10,7 @@ import 'family_fund/module.dart';
 import 'gold/module.dart';
 import 'habits/module.dart';
 import 'home_care/module.dart';
+import 'installments/module.dart';
 import 'lent_borrowed/module.dart';
 import 'maintenance/module.dart';
 import 'my_library/module.dart';
@@ -39,6 +40,7 @@ const List<NexModule> nexModules = [
   LentBorrowedModule(),
   FamilyFundModule(),
   ExpensesModule(),
+  InstallmentsModule(),
   GoldModule(),
   AssetsModule(),
   WordsModule(),

@@ -101,8 +101,10 @@ TalkBack, and Price Lens barcode/OCR (outside the module API).
   search and filters, a page per person (grouped by the name folded for case,
   spacing and Arabic yeh/kaf — no stable person id yet, so two people with one
   name are one person), polite reminder messages shared only from a tap.
-  Receipts and photos, contact picking, CSV/PDF export, instalments: not done —
-  they need file, contacts or export APIs the module kit does not expose.
+  Receipts and photos, contact picking, CSV/PDF export, bank-loan instalments:
+  not done here — they need file, contacts or export APIs the module kit does
+  not expose, and bank loans stay in Cheques & instalments. Credit-purchase
+  instalments arrived in 2.9.14 as **My Installments**.
 - **Price Lens:** a one-sentence result with the percentage (display only, the
   ranking stays exact), per 100 g / 100 ml units. Barcode/OCR, length/area
   units, price charts: not done.
@@ -206,6 +208,17 @@ completed.
 - Some original READMEs refer to a `review/VALIDATION.md` that was not included in
   the supplied archive. Use the checked-in tests and current integration checks.
 
+
+### 2.9.14: My Installments available
+
+**My Installments** (`installments`) tracks Iranian credit purchases from
+SnappPay, DigiPay, TorobPay and manual providers: editable schedules, monthly
+statements, due dates and optional payment deadlines, full/partial/pending
+payments, reversible adjustments, the shared calendar and reminders. Bank
+loans and their instalments stay in **Cheques & instalments**; no record is
+migrated or duplicated. The module is offline, never signs in to a provider
+and never pays anything. Receipt linking is a text reference because the
+module kit exposes no attachment API; that remains a platform request.
 
 ## Coming-soon requests (unreleased 2.5.1)
 

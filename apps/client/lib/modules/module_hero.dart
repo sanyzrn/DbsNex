@@ -59,6 +59,9 @@ const _moduleHues = <String, double>{
   'home_care': 34,
   'personal_journals': 272,
   'my_library': 228,
+  // 2.9.14: the violet My Installments declares, between the words and
+  // occasions it sits beside.
+  'installments': 258,
 };
 
 /// The top of a module's home page: one large, calm statement of where things

@@ -368,7 +368,7 @@ extension NexBackupServices on NexServices {
     await refreshTimeline();
     // An archive carries reminders and recurring items; their alarms are
     // this device's to set.
-    await restoreReminders();
+    await nexRefreshReminders(this, _preferences);
     return result;
   }
 

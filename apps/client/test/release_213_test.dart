@@ -225,6 +225,7 @@ void main() {
         'price_lens',
         'assets',
         'family_fund',
+        'installments',
         'beauty_services',
         'orders_projects',
         'sessions_learning',

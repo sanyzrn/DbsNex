@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backup_policy.dart';
+import 'module_keep_up.dart';
 import 'brief_refresh.dart';
 import 'daily_nudge.dart';
 import 'daily_nudge_content.dart';
