@@ -1,5 +1,7 @@
 import 'package:nex_client/modules/module_api.dart';
 
+import 'number_input.dart';
+
 /// The providers this module knows. A brand is a shortcut for entry,
 /// filtering and a name — never a contract: dates, amounts and penalties
 /// come from the person's own statement.
@@ -41,6 +43,20 @@ DateTime? instalmentDay(Object? raw) {
   if (p[0] < 1900 || p[0] > 2100) return null;
   final day = DateTime(p[0], p[1], p[2]);
   return day.year == p[0] && day.month == p[1] && day.day == p[2] ? day : null;
+}
+
+/// A day as a person typed it into a field: Persian or Latin digits, `/` or
+/// `-`, one or two digits for month and day. An impossible date — 30 February
+/// — is refused, never rolled into the next month: DateTime.tryParse would
+/// silently turn 2026-02-30 into 2026-03-02, which is a different agreement.
+DateTime? instalmentTypedDay(Object? raw) {
+  if (raw is! String) return null;
+  final text = normalizeNumber(raw).trim().replaceAll('/', '-');
+  if (!RegExp(r'^\d{4}-\d{1,2}-\d{1,2}$').hasMatch(text)) return null;
+  final parts = text.split('-');
+  return instalmentDay(
+    '${parts[0]}-${parts[1].padLeft(2, '0')}-${parts[2].padLeft(2, '0')}',
+  );
 }
 
 String instalmentDayKey(DateTime day) =>

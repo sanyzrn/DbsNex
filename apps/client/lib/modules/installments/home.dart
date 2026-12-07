@@ -336,6 +336,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       InstallmentGroup.next7,
       InstallmentGroup.later,
       InstallmentGroup.paid,
+      InstallmentGroup.cancelled,
     ]) {
       final items = groups[group];
       if (items == null || items.isEmpty) continue;
@@ -348,6 +349,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
             InstallmentGroup.next7 => Icons.date_range_outlined,
             InstallmentGroup.later => Icons.event_outlined,
             InstallmentGroup.paid => Icons.check_circle_outline,
+            InstallmentGroup.cancelled => Icons.block_outlined,
           },
           title: installmentsStrings(context, switch (group) {
             InstallmentGroup.overdue => 'groupsOverdue',
@@ -356,6 +358,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
             InstallmentGroup.next7 => 'groupsNext7',
             InstallmentGroup.later => 'groupsLater',
             InstallmentGroup.paid => 'statusPaid',
+            InstallmentGroup.cancelled => 'statusCancelled',
           }),
         ),
       );

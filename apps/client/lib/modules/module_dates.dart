@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart'
     show nexPersianMonthNames, nexPersianMonthNamesLatin;
 import 'package:nex_ui/nex_ui.dart' show NexSpacing;
+
 import '../platform/display_date.dart';
 import '../widgets/nex_time_picker.dart';
 
@@ -58,10 +59,21 @@ class NexModuleDateEntry extends StatelessWidget {
     required this.controller,
     required this.child,
     this.hyphenated = false,
+    this.parseDay,
+    this.onPicked,
   });
   final TextEditingController controller;
   final Widget child;
   final bool hyphenated;
+  final DateTime? Function(String)? parseDay;
+  final VoidCallback? onPicked;
+
+  DateTime? _readDay(String text) {
+    final parse = parseDay;
+    return parse == null
+        ? DateTime.tryParse(text.trim().replaceAll('/', '-'))
+        : parse(text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,9 +92,7 @@ class NexModuleDateEntry extends StatelessWidget {
             tooltip: MaterialLocalizations.of(context).datePickerHelpText,
             icon: const Icon(Icons.calendar_month_outlined),
             onPressed: () async {
-              final parsed = DateTime.tryParse(
-                controller.text.replaceAll('/', '-'),
-              );
+              final parsed = _readDay(controller.text);
               final first = DateTime(1900), last = DateTime(2100, 12, 31);
               final candidate = parsed ?? DateTime.now();
               final picked = await nexPickModuleDate(
@@ -99,6 +109,7 @@ class NexModuleDateEntry extends StatelessWidget {
               final separator = hyphenated ? '-' : '/';
               controller.text =
                   '${picked.year}$separator${picked.month.toString().padLeft(2, '0')}$separator${picked.day.toString().padLeft(2, '0')}';
+              onPicked?.call();
             },
           ),
         ),
@@ -112,9 +123,7 @@ class NexModuleDateEntry extends StatelessWidget {
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller,
           builder: (context, value, _) {
-            final day = DateTime.tryParse(
-              value.text.trim().replaceAll('/', '-'),
-            );
+            final day = _readDay(value.text);
             if (day == null || day.year < 1900 || day.year > 2100) {
               return const SizedBox.shrink();
             }

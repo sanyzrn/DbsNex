@@ -62,8 +62,8 @@ const installmentsFA = <String, String>{
   'provider': 'سرویس',
   'providerAny': 'همهٔ سرویس‌ها',
   'providerSnappay': 'اسنپ‌پی',
-  'providerDigiPay': 'دیجی‌پی',
-  'providerTorobPay': 'ترب‌پی',
+  'providerDigipay': 'دیجی‌پی',
+  'providerTorobpay': 'ترب‌پی',
   'providerOther': 'سرویس دیگر',
 
   // Purchase editor
@@ -254,6 +254,8 @@ const installmentsFA = <String, String>{
   'validationDownPayment': 'مبلغ پیش‌پرداخت را درست وارد کنید.',
   'validationRows': 'جمع ردیف‌ها باید برابر مبلغ توافق‌شده باشد.',
   'validationRowAmount': 'هر قسط مبلغی بزرگ‌تر از صفر می‌خواهد.',
+  'validationPurchaseDate': 'تاریخ خرید معتبر وارد کنید یا آن را خالی بگذارید.',
+  'validationStatementDate': 'تاریخ صورتحساب معتبر وارد کنید.',
   'validationDates': 'هر قسط یک سررسید معتبر می‌خواهد.',
   'validationDeadline': 'آخرین مهلت نمی‌تواند قبل از سررسید باشد.',
   'validationOverpay':
@@ -272,6 +274,7 @@ const installmentsFA = <String, String>{
   'today': 'امروز',
   'noDate': 'بدون تاریخ',
   'noDeadline': 'بدون مهلت جدا',
+  'clearRange': 'برداشتن مهلت',
   'deadlineAt': 'مهلت {date}',
   'amountWordsHint': 'مبلغ زیر فیلد به حروف هم نوشته می‌شود.',
   'unknown': 'نامشخص',

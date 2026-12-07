@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Specialist and personal notebooks.** Six notebook modules arrive in Tools: **Beauty services** (ten salon-visit planners, with a shared client list and visit history), **Orders & projects** (photography, tailoring, confectionery, content, order intake, printing, repairs), **Sessions & learning** (swimming, coaching, exercise, yoga, appointments, attendance, study, private tutoring), **Home care** (cooking, childcare, housekeeping, plants), **Personal journals** (gratitude, baby memories, love, friends, five minutes with yourself) and **My library** (books, excerpts and lending). Every page is created, read, edited, searched, archived and restored locally, and joins Nex backups. Existing tools gained the planned completions: paper marks for blank days in the Habits calendar, one-time occasions in Birthdays & occasions, service dates and costs on Warranties, equipment lending in Lent & Borrowed, and a daily-plan template in checklist capture.
 - **My Installments.** Keep Iranian credit purchases from SnappPay, DigiPay, TorobPay and other providers in one dashboard: editable schedules, separate due dates and payment deadlines, full or partial payments, reversible adjustments and monthly statements, with the shared calendar and reminders. Nex never signs in to a provider or pays anything.
 
 ## v2.9.13

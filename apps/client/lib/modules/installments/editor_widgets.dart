@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import 'irr_unit.dart';
+import 'model.dart';
 import 'money_format.dart';
 import 'strings.dart';
 import 'widgets.dart';
@@ -113,6 +114,8 @@ class InstallmentDateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NexModuleDateEntry(
     controller: controller,
+    parseDay: instalmentTypedDay,
+    onPicked: onChanged,
     child: TextField(
       key: fieldKey,
       controller: controller,

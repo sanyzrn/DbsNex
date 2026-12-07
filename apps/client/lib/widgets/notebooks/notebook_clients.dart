@@ -88,10 +88,27 @@ class _NotebookClientsState extends State<_NotebookClients> {
               (groups[person['id']] ??= []).add(record);
             }
           }
-          final shown = clients.where(
-            (client) =>
-                groups.containsKey(client.id) && client.id.contains(query),
-          );
+          // A history reads in visit order, not in "last edited" order:
+          // correcting an old page must not move it to the top of the list.
+          DateTime visitDay(ModuleRecord record) =>
+              notebookDay(record.body['visitDate']) ?? record.updatedAt;
+          final byVisit = <Object?, DateTime>{};
+          for (final entry in groups.entries) {
+            entry.value.sort((a, b) {
+              final day = visitDay(b).compareTo(visitDay(a));
+              return day != 0 ? day : b.updatedAt.compareTo(a.updatedAt);
+            });
+            byVisit[entry.key] = visitDay(entry.value.first);
+          }
+          final shown =
+              clients
+                  .where(
+                    (client) =>
+                        groups.containsKey(client.id) &&
+                        client.id.contains(query),
+                  )
+                  .toList()
+                ..sort((a, b) => byVisit[b.id]!.compareTo(byVisit[a.id]!));
           return ListView(
             padding: const EdgeInsetsDirectional.all(NexSpacing.md),
             children: [
@@ -108,7 +125,15 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 ),
               for (final client in shown)
                 ExpansionTile(
+                  key: ValueKey('notebook-client-tile-${client.id}'),
                   title: Text(notebookText(client.body['person'])),
+                  subtitle: Text(
+                    notebookScreenStrings(context, 'visitSummary', {
+                      'n': groups[client.id]!.length,
+                      'date': nexModuleDateLabel(context, byVisit[client.id]!),
+                    }),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   children: [
                     for (final record in groups[client.id]!)
                       ListTile(

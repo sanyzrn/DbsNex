@@ -11,8 +11,8 @@ import 'strings.dart';
 String instalmentProviderName(BuildContext context, String id) =>
     installmentsStrings(context, switch (id) {
       'snappay' => 'providerSnappay',
-      'digipay' => 'providerDigiPay',
-      'torobpay' => 'providerTorobPay',
+      'digipay' => 'providerDigipay',
+      'torobpay' => 'providerTorobpay',
       _ => 'providerOther',
     });
 
@@ -20,7 +20,12 @@ String instalmentStatusName(BuildContext context, RowStanding standing) {
   if (standing.cancelled) {
     return installmentsStrings(context, 'statusCancelled');
   }
-  return installmentsStrings(context, 'status_${standing.status}');
+  // The word tables say statusFuture, statusDueToday, … — a raw
+  // 'status_${…}' lookup shows the key itself, never the words.
+  final status = standing.status;
+  final key =
+      'status${status.isEmpty ? '' : status[0].toUpperCase()}${status.substring(1)}';
+  return installmentsStrings(context, key);
 }
 
 String instalmentMoney(BuildContext context, BigInt rial, String unit) {
@@ -54,13 +59,21 @@ class InstallmentChoices extends StatelessWidget {
   final List<String> values;
   final String value, prefix;
   final ValueChanged<String>? onChanged;
+
+  /// The label key for one choice: with a prefix it is camelCase
+  /// (provider + snappay → providerSnappay, mode + debt → modeDebt);
+  /// without one the value is the key itself (toman, refund, all).
+  static String keyFor(String prefix, String v) => prefix.isEmpty
+      ? v
+      : '$prefix${v.isEmpty ? '' : v[0].toUpperCase()}${v.substring(1)}';
+
   @override
   Widget build(BuildContext context) => NexAdaptiveSegments<String>(
     segments: [
       for (final v in values)
         ButtonSegment(
           value: v,
-          label: Text(installmentsStrings(context, '$prefix$v')),
+          label: Text(installmentsStrings(context, keyFor(prefix, v))),
         ),
     ],
     selected: {value},

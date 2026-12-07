@@ -298,6 +298,9 @@ void main() {
       find.byKey(const ValueKey('statement-total')),
       '100,000',
     );
+    final statementDate = find.byKey(const ValueKey('statement-date'));
+    await tester.ensureVisible(statementDate);
+    await tester.enterText(statementDate, '۲۰۲۶/۰۲/۳۰');
     final rowAmount = find
         .descendant(
           of: find.byKey(const ValueKey('statement-row-0')),
@@ -315,9 +318,28 @@ void main() {
       find.byKey(const ValueKey('statement-save')).hitTestable(),
     );
     await settle(tester);
+    expect(await store.list('statement'), isEmpty);
+    expect(find.text('Enter a valid statement date.'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      statementDate,
+      -220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(statementDate, '۲۰۲۶/۰۲/۲۸');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('statement-save')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('statement-save')).hitTestable(),
+    );
+    await settle(tester);
     final records = await store.list('statement');
     expect(records, hasLength(1));
     final record = InstalmentRecord.fromRecord(records.single);
+    expect(record.raw['statementDate'], '2026-02-28');
     expect(record.mode, 'debt');
     expect(record.total, BigInt.from(1000000));
     expect(record.rows.single.amountRial, BigInt.from(1000000));
