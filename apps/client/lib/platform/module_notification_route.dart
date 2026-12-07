@@ -7,6 +7,8 @@ import '../modules/module_registry.dart';
 import '../modules/nex_stored_module.dart';
 import '../modules/nex_module_store.dart';
 import '../modules/habits/habit_detail_screen.dart';
+import '../modules/installments/detail.dart';
+import '../modules/installments/privacy.dart';
 import '../modules/occasions/occasion_detail.dart';
 import '../modules/lent_borrowed/loan_detail_screen.dart';
 import '../modules/maintenance/asset_page.dart';
@@ -62,6 +64,13 @@ Future<void> nexOpenModuleNotification(
     } else {
       final store = NexModuleStore(services, module.id);
       final detail = switch ((module.id, record.kind)) {
+        ('installments', 'purchase' || 'statement') => InstallmentPrivacy(
+          child: InstallmentDetailPage(
+            store: store,
+            kind: record.kind,
+            id: record.id,
+          ),
+        ),
         ('habits', 'habit') => HabitDetailScreen(
           store: store,
           habitId: record.id,
@@ -112,8 +121,7 @@ Future<void> nexOpenModuleNotification(
   if (sheet) {
     await nexShowSheet<void>(context: context, builder: (_) => destination);
   } else {
-    await Navigator.of(
-      context,
-    ).push(NexPageRoute<void>(builder: (_) => destination));
+    await Navigator.of(context)
+        .push(NexPageRoute<void>(builder: (_) => destination));
   }
 }

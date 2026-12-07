@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **My Installments.** Keep Iranian credit purchases from SnappPay, DigiPay, TorobPay and other providers in one dashboard: editable schedules, separate due dates and payment deadlines, full or partial payments, reversible adjustments and monthly statements, with the shared calendar and reminders. Nex never signs in to a provider or pays anything.
+
 ## v2.9.13
 
 - **Notes and checklists close cleanly.** Opening text saved with older line endings no longer creates a false unsaved-changes prompt. Abandoned photo drafts leave fewer temporary files.

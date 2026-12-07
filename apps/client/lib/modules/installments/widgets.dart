@@ -1,0 +1,339 @@
+import 'package:flutter/material.dart';
+import 'package:nex_client/modules/module_api.dart';
+
+import 'dues.dart';
+import 'irr_unit.dart';
+import 'model.dart';
+import 'money_format.dart';
+import 'privacy.dart';
+import 'strings.dart';
+
+String instalmentProviderName(BuildContext context, String id) =>
+    installmentsStrings(context, switch (id) {
+      'snappay' => 'providerSnappay',
+      'digipay' => 'providerDigiPay',
+      'torobpay' => 'providerTorobPay',
+      _ => 'providerOther',
+    });
+
+String instalmentStatusName(BuildContext context, RowStanding standing) {
+  if (standing.cancelled) {
+    return installmentsStrings(context, 'statusCancelled');
+  }
+  return installmentsStrings(context, 'status_${standing.status}');
+}
+
+String instalmentMoney(BuildContext context, BigInt rial, String unit) {
+  if (instalmentHidden(context)) return '••••';
+  final persian = NexModuleStrings.persian(context);
+  final value = int.tryParse(rial.toString());
+  if (value == null) return nexTomanText(rial, AppLocalizations.of(context));
+  return formatAmount(value, 'IRR', 0, persian, IrrUnit.fromKey(unit));
+}
+
+Color instalmentStatusColor(BuildContext context, RowStanding standing) {
+  final scheme = Theme.of(context).colorScheme;
+  if (standing.cancelled) return scheme.outline;
+  return switch (standing.status) {
+    'overdue' => scheme.error,
+    'dueToday' => scheme.primary,
+    'inGrace' => scheme.tertiary,
+    'paid' => scheme.primary,
+    _ => scheme.onSurfaceVariant,
+  };
+}
+
+class InstallmentChoices extends StatelessWidget {
+  const InstallmentChoices({
+    super.key,
+    required this.values,
+    required this.value,
+    required this.onChanged,
+    this.prefix = '',
+  });
+  final List<String> values;
+  final String value, prefix;
+  final ValueChanged<String>? onChanged;
+  @override
+  Widget build(BuildContext context) => NexAdaptiveSegments<String>(
+    segments: [
+      for (final v in values)
+        ButtonSegment(
+          value: v,
+          label: Text(installmentsStrings(context, '$prefix$v')),
+        ),
+    ],
+    selected: {value},
+    onSelectionChanged: onChanged == null ? null : (v) => onChanged!(v.first),
+  );
+}
+
+class InstalmentStatusChip extends StatelessWidget {
+  const InstalmentStatusChip({super.key, required this.standing});
+  final RowStanding standing;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = instalmentStatusColor(context, standing);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: NexSpacing.sm,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(NexRadius.xl),
+      ),
+      child: Text(
+        instalmentStatusName(context, standing),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+      ),
+    );
+  }
+}
+
+/// One payment in the dashboard's scan list: only what decides the next
+/// action — what it is, who provides it, how much is left, when it is due,
+/// and whether the deadline is different.
+class InstalmentLineTile extends StatelessWidget {
+  const InstalmentLineTile({
+    super.key,
+    required this.line,
+    required this.today,
+    required this.onTap,
+  });
+
+  final InstallmentLine line;
+  final DateTime today;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final standing = line.standing;
+    final delta = instalmentDaysBetween(today, standing.due);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+      child: NexPanel(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(NexRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.credit_score_outlined,
+                      size: 20,
+                      color: instalmentStatusColor(context, standing),
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          NexTextDirection(
+                            text: line.title,
+                            child: Text(
+                              line.title,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            instalmentProviderName(context, line.provider),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    InstalmentStatusChip(standing: standing),
+                  ],
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                Text(
+                  instalmentMoney(
+                    context,
+                    standing.remaining,
+                    line.record.unit,
+                  ),
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: NexSpacing.xs),
+                Text(
+                  '${nexModuleDateLabel(context, standing.due)} · ${installmentsStrings(context, delta == 0
+                      ? 'dueToday'
+                      : delta < 0
+                      ? 'late'
+                      : 'days', {'n': delta.abs()})}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (standing.deadline != null)
+                  Text(
+                    installmentsStrings(context, 'deadlineAt', {
+                      'date': nexModuleDateLabel(context, standing.deadline!),
+                    }),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                if (standing.isPartial || standing.isPending)
+                  Wrap(
+                    spacing: NexSpacing.xs,
+                    children: [
+                      if (standing.isPartial)
+                        Chip(
+                          label: Text(installmentsStrings(context, 'partial')),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      if (standing.isPending)
+                        Chip(
+                          label: Text(
+                            installmentsStrings(context, 'statusPending'),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                if (line.record.archived)
+                  Text(
+                    installmentsStrings(context, 'archivedBadge'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A record with no open payment: paid, cancelled, a reconciliation-only
+/// statement or one that could not be read. It stays reachable so it can be
+/// edited, archived or deleted.
+class InstallmentRecordTile extends StatelessWidget {
+  const InstallmentRecordTile({
+    super.key,
+    required this.record,
+    required this.today,
+    required this.onTap,
+  });
+  final InstalmentRecord record;
+  final DateTime today;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = installmentsStrings;
+    final remaining = record.valid ? record.remainingOn(today) : BigInt.zero;
+    final paid =
+        record.valid && record.rows.isNotEmpty && remaining == BigInt.zero;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+      child: NexPanel(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(NexRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.md),
+            child: Row(
+              children: [
+                Icon(
+                  record.isStatement
+                      ? Icons.receipt_long_outlined
+                      : Icons.shopping_bag_outlined,
+                  size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: NexSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        record.title.isEmpty
+                            ? instalmentProviderName(context, record.provider)
+                            : record.title,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      Text(
+                        '${instalmentProviderName(context, record.provider)} · ${record.isStatement
+                            ? s(context, record.mode == 'debt' ? 'debtStatement' : 'reconcileOnly')
+                            : record.valid
+                            ? (paid ? s(context, 'statusPaid') : s(context, 'openPurchase'))
+                            : s(context, 'invalidRecord')}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (record.archived)
+                  Text(
+                    s(context, 'archivedBadge'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A day with more than one payment says so once, at its heading.
+class InstalmentDayHeading extends StatelessWidget {
+  const InstalmentDayHeading({
+    super.key,
+    required this.day,
+    required this.count,
+    required this.amount,
+  });
+  final DateTime day;
+  final int count;
+  final String amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        top: NexSpacing.sm,
+        bottom: NexSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              nexModuleDateLabel(context, day),
+              style: theme.textTheme.labelLarge,
+            ),
+          ),
+          Text(
+            installmentsStrings(context, 'dayPayments', {
+              'n': count,
+              'amount': amount,
+            }),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

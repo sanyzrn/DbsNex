@@ -1,0 +1,318 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/modules/installments/detail.dart';
+import 'package:nex_client/modules/installments/editor.dart';
+import 'package:nex_client/modules/installments/home.dart';
+import 'package:nex_client/modules/installments/model.dart';
+import 'package:nex_client/modules/installments/statement_editor.dart';
+import 'package:nex_client/modules/module_api.dart';
+
+import '../../support/nex_harness.dart';
+import '../../support/text_input.dart';
+import 'fixtures.dart';
+
+void main() {
+  late NexTestHarness h;
+  late NexModuleStore store;
+
+  setUp(() async {
+    h = await NexTestHarness.create(name: 'installments_ui_');
+    store = NexModuleStore(h.services, 'installments');
+  });
+  tearDown(() => h.dispose());
+
+  Widget app(Widget home, {Locale locale = const Locale('en')}) => MaterialApp(
+    locale: locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    theme: nexLightTheme(),
+    home: home,
+  );
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 80)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an empty home says what to do and offers the add button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+    );
+    await settle(tester);
+    expect(
+      find.text('No credit purchases yet. Add one to see what is due.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('installments-add')), findsOneWidget);
+  });
+
+  testWidgets('the dashboard groups overdue and upcoming payments', (
+    tester,
+  ) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        provider: 'digipay',
+        title: 'Coat',
+        rows: [rowBody('r1', 600000, due: '2026-01-17')],
+      ),
+    );
+    await store.put(
+      'purchase',
+      'p2',
+      purchaseBody(
+        provider: 'torobpay',
+        title: 'Phone',
+        rows: [rowBody('r2', 500000, due: '2026-01-14')],
+        events: [
+          eventBody('e1', 'r2', 'payment', '2026-01-10', amount: 200000),
+        ],
+      ),
+    );
+    await store.put(
+      'purchase',
+      'p3',
+      purchaseBody(
+        provider: 'snappay',
+        title: 'Laptop',
+        rows: [rowBody('r3', 700000, due: '2026-01-18')],
+      ),
+    );
+    await tester.pumpWidget(
+      app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+    );
+    await settle(tester);
+    expect(find.text('Overdue'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('installments-line-r1')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Coat · 1/1'), findsOneWidget);
+    expect(find.text('Phone · 1/1'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('installments-line-r3')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Laptop · 1/1'), findsOneWidget);
+    expect(find.text('In grace period'), findsNothing);
+  });
+
+  testWidgets('the add sheet offers the two short paths', (tester) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(rows: [rowBody('r1', 100000, due: '2026-02-01')]),
+    );
+    await tester.pumpWidget(
+      app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-add')));
+    await settle(tester);
+    expect(
+      find.byKey(const ValueKey('installments-add-purchase')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('installments-add-statement')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the editor saves an editable schedule and the detail pays it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(InstallmentEditor(store: store, now: DateTime(2026, 1, 15))),
+    );
+    await settle(tester);
+    await enterNexText(
+      tester,
+      find.byKey(const ValueKey('installments-title')),
+      'Winter coat',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('installments-total')),
+      '600,000',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('installments-first-due')),
+      '2026-02-01',
+    );
+    await enterNexText(
+      tester,
+      find.byKey(const ValueKey('installments-count')),
+      '3',
+    );
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('installments-save')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('installments-save')));
+    await settle(tester);
+    final records = await store.list('purchase');
+    expect(records, hasLength(1));
+    final record = InstalmentRecord.fromRecord(records.single);
+    expect(record.rows, hasLength(3));
+    expect(record.total, BigInt.from(6000000));
+  });
+
+  testWidgets('the detail page records a full payment', (tester) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(rows: [rowBody('r1', 100000, due: '2026-02-01')]),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-pay-r1')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('payment-full')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('payment-save')));
+    await settle(tester);
+    final record = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(record.standing('r1', DateTime(2026, 1, 15)).remaining, BigInt.zero);
+    expect(record.standing('r1', DateTime(2026, 1, 15)).status, 'paid');
+  });
+
+  testWidgets(
+    'a reconciliation statement stays reachable and says it is not counted',
+    (tester) async {
+      await store.put(
+        'statement',
+        's1',
+        statementBody(
+          mode: 'reconcile',
+          rows: [rowBody('sr1', 100000, due: '2026-02-01')],
+        ),
+      );
+      await tester.pumpWidget(
+        app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+      );
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('installments-record-statement-s1')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Other records'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('installments-record-statement-s1')),
+      );
+      await settle(tester);
+      expect(find.text('For matching only'), findsOneWidget);
+    },
+  );
+
+  testWidgets('an adjustment sheet converts the entered unit', (tester) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(rows: [rowBody('r1', 1000000, due: '2026-02-01')]),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-adjust-r1')));
+    await settle(tester);
+    await tester.tap(find.text('Amount reduction'));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('adjust-amount')),
+      '20,000',
+    );
+    await tester.tap(find.byKey(const ValueKey('adjust-save')));
+    await settle(tester);
+    final record = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(
+      record.standing('r1', DateTime(2026, 1, 15)).remaining,
+      BigInt.from(800000),
+    );
+  });
+
+  testWidgets('the statement editor saves a debt statement', (tester) async {
+    await tester.pumpWidget(app(StatementEditor(store: store)));
+    await settle(tester);
+    await enterNexText(
+      tester,
+      find.byKey(const ValueKey('statement-title')),
+      'Azar statement',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('statement-total')),
+      '100,000',
+    );
+    final rowAmount = find
+        .descendant(
+          of: find.byKey(const ValueKey('statement-row-0')),
+          matching: find.byType(TextField),
+        )
+        .first;
+    await tester.enterText(rowAmount, '100,000');
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('statement-save')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('statement-save')));
+    await settle(tester);
+    final records = await store.list('statement');
+    expect(records, hasLength(1));
+    final record = InstalmentRecord.fromRecord(records.single);
+    expect(record.mode, 'debt');
+    expect(record.total, BigInt.from(1000000));
+    expect(record.rows.single.amountRial, BigInt.from(1000000));
+  });
+
+  testWidgets('Persian home renders RTL labels without overflow', (
+    tester,
+  ) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(rows: [rowBody('r1', 100000, due: '2026-02-01')]),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+        locale: const Locale('fa'),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('اقساط من'), findsOneWidget);
+    expect(find.text('قسط بعدی'), findsWidgets);
+  });
+}
