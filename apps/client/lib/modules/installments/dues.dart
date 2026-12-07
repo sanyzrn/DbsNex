@@ -24,7 +24,7 @@ class InstallmentLine {
 
   DateTime get due => standing.due;
   BigInt get remaining => standing.remaining;
-  String get provider => record.provider;
+  String get provider => record.providerFilterKey;
 }
 
 /// Everything this module has falling due — the one function its own

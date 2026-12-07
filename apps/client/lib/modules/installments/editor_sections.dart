@@ -93,6 +93,7 @@ class InstalmentSchedulePreview extends StatelessWidget {
     required this.unit,
     required this.locked,
     required this.invalidRowId,
+    required this.keepsRows,
     required this.rowKey,
     required this.onRegenerate,
     required this.onRowChanged,
@@ -105,6 +106,7 @@ class InstalmentSchedulePreview extends StatelessWidget {
   final String unit;
   final bool locked;
   final String? invalidRowId;
+  final bool keepsRows;
   final GlobalKey Function(String id) rowKey;
   final VoidCallback onRegenerate;
   final ValueChanged<InstallmentRowDraft> onRowChanged;
@@ -134,6 +136,8 @@ class InstalmentSchedulePreview extends StatelessWidget {
               ),
           ],
         ),
+        if (keepsRows && !locked)
+          Text(s(context, 'scheduleKept'), style: theme.textTheme.bodySmall),
         ScheduleSummary(rows: rows, total: total, down: down, unit: unit),
         for (final (index, row) in rows.indexed)
           InstallmentRowCard(

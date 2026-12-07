@@ -79,6 +79,28 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
 
   InstallmentDues get _dues => InstallmentDues(_records, today: _today);
 
+  Map<String, String> get _namedProviders {
+    final choices = <String, String>{};
+    for (final record in _records) {
+      if (!record.valid) continue;
+      final key = record.providerFilterKey;
+      if (!instalmentProviders.contains(key)) {
+        final name = record.providerName.trim();
+        choices.putIfAbsent(
+          key,
+          () => name.isEmpty
+              ? installmentsStrings(context, 'providerOther')
+              : name,
+        );
+      }
+    }
+    for (final provider in _settings.providers) {
+      final key = 'custom:${provider.id}';
+      if (choices.containsKey(key)) choices[key] = provider.name;
+    }
+    return choices;
+  }
+
   List<InstallmentLine> _visible() {
     final all = _dues.lines(includeClosed: true);
     final solar = widget.store.solarCalendar;
@@ -290,6 +312,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       context: context,
       builder: (sheetContext) => _FilterSheet(
         provider: _provider,
+        namedProviders: _namedProviders,
         status: _status,
         month: _month,
         months: months,
@@ -406,7 +429,9 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     final open = {for (final line in openLines) line.record.id};
     return [
       for (final record in _records)
-        if (!open.contains(record.id)) record,
+        if (!open.contains(record.id) &&
+            (_provider == 'any' || record.providerFilterKey == _provider))
+          record,
     ];
   }
 
@@ -597,7 +622,9 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       if (_provider != 'any')
         (
           key: 'installments-filter-chip-provider',
-          label: instalmentProviderName(context, _provider),
+          label:
+              _namedProviders[_provider] ??
+              instalmentProviderName(context, _provider),
           remove: () => setState(() => _provider = 'any'),
         ),
       if (_status != 'all')
@@ -650,6 +677,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
 class _FilterSheet extends StatefulWidget {
   const _FilterSheet({
     required this.provider,
+    required this.namedProviders,
     required this.status,
     required this.month,
     required this.months,
@@ -658,6 +686,7 @@ class _FilterSheet extends StatefulWidget {
   });
 
   final String provider, status;
+  final Map<String, String> namedProviders;
   final NexModuleMonth? month;
   final List<NexModuleMonth> months;
   final NexModuleMonth current;
@@ -713,6 +742,22 @@ class _FilterSheetState extends State<_FilterSheet> {
               _apply();
             },
           ),
+          if (widget.namedProviders.isNotEmpty)
+            Wrap(
+              spacing: NexSpacing.sm,
+              children: [
+                for (final entry in widget.namedProviders.entries)
+                  ChoiceChip(
+                    key: ValueKey('installments-filter-provider-${entry.key}'),
+                    label: Text(entry.value),
+                    selected: _provider == entry.key,
+                    onSelected: (_) {
+                      setState(() => _provider = entry.key);
+                      _apply();
+                    },
+                  ),
+              ],
+            ),
           const SizedBox(height: NexSpacing.sm),
           Text(s(context, 'filterStatus'), style: theme.textTheme.titleSmall),
           const SizedBox(height: NexSpacing.xs),

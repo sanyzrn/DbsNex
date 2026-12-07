@@ -139,14 +139,17 @@ class InstalmentProviderField extends StatelessWidget {
             value: value,
             providers: providers,
           );
-          if (picked != null) onChanged(picked);
+          if (picked != null && context.mounted) onChanged(picked);
         },
         borderRadius: BorderRadius.circular(NexRadius.lg),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
           child: Row(
             children: [
-              InstalmentProviderLogo(id: value.id, name: shown),
+              InstalmentProviderLogo(
+                id: value.customId.isEmpty ? value.id : value.customId,
+                name: shown,
+              ),
               const SizedBox(width: NexSpacing.sm),
               Expanded(
                 child: Column(

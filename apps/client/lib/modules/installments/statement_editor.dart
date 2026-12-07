@@ -51,6 +51,7 @@ class _StatementEditorState extends State<StatementEditor> {
   String _provider = 'digipay', _unit = 'toman', _mode = 'debt';
   String _providerName = '', _providerCustomId = '';
   bool _saving = false, _failed = false;
+  late bool _initializing = widget.existing == null;
   String? _error;
   NexModuleFormDraft? _draft;
 
@@ -117,8 +118,12 @@ class _StatementEditorState extends State<StatementEditor> {
         ],
       },
     );
-    _draft?.start();
-    if (existing == null) unawaited(_initNew());
+    if (existing == null) {
+      unawaited(_initNew());
+    } else {
+      _draft?.start();
+      unawaited(_loadManagedProviders());
+    }
     unawaited(_loadPurchases());
   }
 
@@ -130,6 +135,7 @@ class _StatementEditorState extends State<StatementEditor> {
     if (!mounted) return;
     setState(() {
       _managedProviders = settings.providers;
+      _initializing = false;
       if (body == null) {
         _unit = settings.irrUnit.key;
         return;
@@ -167,8 +173,13 @@ class _StatementEditorState extends State<StatementEditor> {
           }
         }
       }
-      _draft?.start();
     });
+    _draft?.start();
+  }
+
+  Future<void> _loadManagedProviders() async {
+    final settings = await readInstalmentSettings(widget.store);
+    if (mounted) setState(() => _managedProviders = settings.providers);
   }
 
   String _edit(BigInt rial) {
@@ -287,10 +298,13 @@ class _StatementEditorState extends State<StatementEditor> {
         'v': 1,
         'kind': 'statement',
         'provider': _provider,
-        if (_provider == 'other' && _providerName.trim().isNotEmpty)
-          'providerName': _providerName.trim(),
-        if (_provider == 'other' && _providerCustomId.trim().isNotEmpty)
-          'providerId': _providerCustomId.trim(),
+        'providerName': _provider == 'other' && _providerName.trim().isNotEmpty
+            ? _providerName.trim()
+            : null,
+        'providerId':
+            _provider == 'other' && _providerCustomId.trim().isNotEmpty
+            ? _providerCustomId.trim()
+            : null,
         'title': title,
         'totalRial': total.toString(),
         'unit': _unit,
@@ -356,7 +370,9 @@ class _StatementEditorState extends State<StatementEditor> {
         title: Text(s(context, 'addStatement')),
         actions: const [InstallmentPrivacyButton()],
       ),
-      body: _failed
+      body: _initializing
+          ? const Center(child: CircularProgressIndicator())
+          : _failed
           ? NexEmptyState(
               icon: Icons.refresh,
               message: s(context, 'readError'),

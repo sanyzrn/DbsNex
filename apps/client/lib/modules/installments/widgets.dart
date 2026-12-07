@@ -20,13 +20,13 @@ String instalmentProviderName(BuildContext context, String id) =>
 /// when they gave one, and the built-in provider's name otherwise. Old
 /// generic "other" records keep reading "Other provider".
 String instalmentProviderLabel(BuildContext context, InstalmentRecord record) {
-  final own = record.providerName.trim();
+  final own = record.provider == 'other' ? record.providerName.trim() : '';
   return own.isEmpty ? instalmentProviderName(context, record.provider) : own;
 }
 
 /// The same label without a context, for the reminder body.
 String instalmentProviderText(InstalmentRecord record, AppLocalizations l10n) {
-  final own = record.providerName.trim();
+  final own = record.provider == 'other' ? record.providerName.trim() : '';
   return own.isEmpty
       ? installmentsStrings.text(l10n, switch (record.provider) {
           'snappay' => 'providerSnappay',

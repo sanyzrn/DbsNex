@@ -80,15 +80,17 @@ void main() {
   });
 
   test('month-end rows land on the last day of each Jalali month', () {
+    final anchor = nexGregorianDate(1405, 3, 14);
     final rows = buildSchedule(
       ScheduleInput(
         totalRial: BigInt.from(300000),
         count: 3,
-        firstDue: DateTime(2026, 1, 1),
+        firstDue: anchor,
         mode: 'monthEnd',
       ),
       (i) => 'r$i',
     );
+    expect(rows.first.due, nexGregorianDate(1405, 3, 31));
     for (final row in rows) {
       final p = nexPersianDate(row.due!);
       expect(p.day, nexPersianMonthDays(p.year, p.month));

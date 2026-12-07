@@ -61,6 +61,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
   bool _remind = false, _remindDeadline = false, _privateAlert = false;
   Set<int> _days = {0, 2};
   bool _saving = false, _failed = false;
+  late bool _initializing = _existing == null;
   String? _error;
   String? _invalidRowId;
   NexModuleFormDraft? _draft;
@@ -166,10 +167,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         ],
       },
     );
-    _draft?.start();
     if (_existing == null) {
       unawaited(_initNew());
     } else {
+      _draft?.start();
       unawaited(_loadManagedProviders());
     }
   }
@@ -185,10 +186,13 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       _managedProviders = settings.providers;
       if (body == null) {
         _unit = settings.irrUnit.key;
-        return;
+      } else {
+        _applyDraft(body);
       }
-      _applyDraft(body);
+      _initializing = false;
     });
+    _draft?.start();
+    if (body != null && _rows.isEmpty) _rebuild();
   }
 
   Future<void> _loadManagedProviders() async {
@@ -253,7 +257,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         }
       }
     }
-    _draft?.start();
+    _rowsTouched = _rows.isNotEmpty;
   }
 
   @override
@@ -290,21 +294,18 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
 
   void _changed() {
     _draft?.changed();
-    if (!_rowsTouched && _existing == null) unawaited(_rebuild());
+    if (!_rowsTouched && _existing == null) _rebuild();
   }
 
-  Future<void> _rebuild() async {
+  bool _rebuild() {
     final total = _amount(_total);
     final count = _countValue;
     final first = instalmentTypedDay(_firstDue.text);
-    if (total == null || count < 1 || first == null) return;
-    final down = _downOutside ? _amount(_down) : BigInt.zero;
-    if (down == null) {
-      setState(
-        () => _error = installmentsStrings(context, 'validationDownPayment'),
-      );
-      return;
+    if (total == null || count < 1 || first == null || _mode == 'manual') {
+      return false;
     }
+    final down = _downOutside ? _amount(_down) : BigInt.zero;
+    if (down == null) return false;
     final built = buildSchedule(
       ScheduleInput(
         totalRial: total,
@@ -316,7 +317,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       ),
       (i) => _rows.length > i ? _rows[i].id : 'row-$i-${widget.store.newId()}',
     );
-    if (built.isEmpty) return;
+    if (built.isEmpty ||
+        built.any((row) => instalmentDay(instalmentDayKey(row.due!)) == null)) {
+      return false;
+    }
     for (final row in _rows) {
       row.dispose();
     }
@@ -331,14 +335,20 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         ),
       );
     }
-    if (mounted) setState(() {});
+    setState(() {
+      _rowsTouched = false;
+      _invalidRowId = null;
+      _error = null;
+    });
+    _draft?.changed();
+    return true;
   }
 
-  /// Rebuilds the preview from the settings above, after asking when the rows
-  /// were edited by hand — this is the only path that may replace them.
+  /// Rebuilds from the settings above after confirming replacement of saved,
+  /// restored, or hand-edited rows.
   Future<void> _regenerate() async {
     if (_locked) return;
-    if (_rowsTouched && _rows.isNotEmpty) {
+    if ((_rowsTouched || _existing != null) && _rows.isNotEmpty) {
       final s = installmentsStrings;
       final confirmed = await nexShowDialog<bool>(
         context: context,
@@ -362,8 +372,9 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       );
       if (confirmed != true || !mounted) return;
     }
-    _rowsTouched = false;
-    await _rebuild();
+    if (!_rebuild()) {
+      setState(() => _error = installmentsStrings(context, 'regenerateFailed'));
+    }
   }
 
   Map<String, Object?>? _body() {
@@ -483,10 +494,12 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       'v': 1,
       'kind': 'purchase',
       'provider': _provider,
-      if (_provider == 'other' && ownProviderName.isNotEmpty)
-        'providerName': ownProviderName,
-      if (_provider == 'other' && _providerCustomId.trim().isNotEmpty)
-        'providerId': _providerCustomId.trim(),
+      'providerName': _provider == 'other' && ownProviderName.isNotEmpty
+          ? ownProviderName
+          : null,
+      'providerId': _provider == 'other' && _providerCustomId.trim().isNotEmpty
+          ? _providerCustomId.trim()
+          : null,
       'title': title,
       'totalRial': total.toString(),
       'unit': _unit,
@@ -593,7 +606,9 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         ),
         actions: const [InstallmentPrivacyButton()],
       ),
-      body: _failed
+      body: _initializing
+          ? const Center(child: CircularProgressIndicator())
+          : _failed
           ? NexEmptyState(
               icon: Icons.refresh,
               message: s(context, 'readError'),
@@ -654,7 +669,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                 InstallmentDateField(
                   fieldKey: const ValueKey('installments-first-due'),
                   controller: _firstDue,
-                  label: s(context, 'firstDue'),
+                  label: s(
+                    context,
+                    _mode == 'monthEnd' ? 'firstMonth' : 'firstDue',
+                  ),
                   onChanged: _changed,
                 ),
                 const SizedBox(height: NexSpacing.md),
@@ -719,6 +737,8 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                   unit: _unit,
                   locked: _locked,
                   invalidRowId: _invalidRowId,
+                  keepsRows:
+                      (_rowsTouched || _existing != null) && _rows.isNotEmpty,
                   rowKey: (id) => _rowKeys.putIfAbsent(
                     id,
                     () => GlobalKey<State<InstallmentRowCard>>(),

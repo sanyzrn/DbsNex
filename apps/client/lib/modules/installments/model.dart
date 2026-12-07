@@ -304,6 +304,17 @@ class InstalmentRecord {
   /// The stable id of the managed provider entry this was saved with, or
   /// '' for the built-in providers and a one-off name.
   String get providerId => text('providerId');
+
+  /// Dashboard identity. Managed providers survive a rename; one-off names
+  /// group by the same spelling fold used by the module search.
+  String get providerFilterKey {
+    if (provider != 'other') return provider;
+    final id = providerId.trim();
+    if (id.isNotEmpty) return 'custom:$id';
+    final name = nexSearchFold(providerName).trim().toLowerCase();
+    return name.isEmpty ? 'other' : 'name:$name';
+  }
+
   String get unit => text('unit');
   String get scheduleMode => text('scheduleMode');
   String get mode => text('mode');

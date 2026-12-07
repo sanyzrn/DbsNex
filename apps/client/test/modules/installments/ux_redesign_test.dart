@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/installments/editor.dart';
@@ -8,6 +10,7 @@ import 'package:nex_client/modules/installments/privacy.dart';
 import 'package:nex_client/modules/installments/settings.dart';
 import 'package:nex_client/modules/installments/statement_editor.dart';
 import 'package:nex_client/modules/module_api.dart';
+import 'package:nex_client/platform/nex_services.dart';
 
 import '../../support/nex_harness.dart';
 import '../../support/text_input.dart';
@@ -49,6 +52,81 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('installments-add-purchase')));
     await settle(tester);
   }
+
+  testWidgets('new forms wait for the currency preference before input', (
+    tester,
+  ) async {
+    await saveInstalmentSettings(
+      store,
+      const InstalmentSettings(irrUnit: IrrUnit.rial),
+    );
+    for (final purchase in [true, false]) {
+      final ready = Completer<void>();
+      final delayed = _DelayedSettingsStore(h.services, ready.future);
+      final total = find.byKey(
+        ValueKey(purchase ? 'installments-total' : 'statement-total'),
+      );
+      await tester.pumpWidget(
+        app(
+          purchase
+              ? InstallmentEditor(store: delayed)
+              : StatementEditor(store: delayed),
+        ),
+      );
+      await tester.pump();
+      expect(total, findsNothing);
+      ready.complete();
+      await settle(tester);
+      expect(tester.widget<TextField>(total).decoration?.suffixText, 'Rial');
+      await tester.enterText(total, '1250');
+      expect(tester.widget<TextField>(total).controller!.text, '1,250');
+    }
+  });
+
+  testWidgets('a named provider filters its own records', (tester) async {
+    await saveInstalmentSettings(
+      store,
+      const InstalmentSettings(
+        providers: [InstalmentCustomProvider(id: 'market', name: 'Market New')],
+      ),
+    );
+    for (final (id, provider, name) in [
+      ('r1', 'market', 'Market Old'),
+      ('r2', '', 'Local shop'),
+    ]) {
+      await store.put('purchase', id, {
+        ...purchaseBody(
+          title: id,
+          provider: 'other',
+          rows: [rowBody(id, 100000, due: '2026-01-16')],
+        ),
+        'providerName': name,
+        if (provider.isNotEmpty) 'providerId': provider,
+      });
+    }
+    await tester.pumpWidget(
+      app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-filters')));
+    await settle(tester);
+    final managed = find.byKey(
+      const ValueKey('installments-filter-provider-custom:market'),
+    );
+    expect(find.text('Market New'), findsOneWidget);
+    expect(
+      find.byKey(
+        const ValueKey('installments-filter-provider-name:local shop'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(managed.hitTestable());
+    await settle(tester);
+    await tester.tapAt(const Offset(20, 20));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('installments-line-r1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('installments-line-r2')), findsNothing);
+  });
 
   group('drafts', () {
     testWidgets('with no draft the editor opens directly', (tester) async {
@@ -980,6 +1058,184 @@ void main() {
       expect(find.text('Instalment 5'), findsOneWidget);
     });
 
+    testWidgets('month-end shows the first month and previews its last day', (
+      tester,
+    ) async {
+      await buildSchedulePreview(tester);
+      final anchor = nexGregorianDate(1405, 3, 14);
+      final due = find.byKey(const ValueKey('installments-first-due'));
+      await tester.ensureVisible(due);
+      await tester.enterText(due, instalmentDayKey(anchor));
+      final rule = find.text('End of each Jalali month');
+      await tester.ensureVisible(rule);
+      await tester.tap(rule.hitTestable());
+      await settle(tester);
+      expect(find.text('Date in the first Jalali month'), findsOneWidget);
+      expect(find.textContaining('moves to the last day'), findsOneWidget);
+      final first = find.text('Instalment 1');
+      await tester.ensureVisible(first);
+      final context = tester.element(first);
+      expect(
+        find.text(nexModuleDateLabel(context, nexGregorianDate(1405, 3, 31))),
+        findsOneWidget,
+      );
+    });
+
+    for (final restored in [false, true]) {
+      testWidgets('protects ${restored ? 'restored' : 'saved'} schedule rows', (
+        tester,
+      ) async {
+        final body = purchaseBody(
+          title: 'Coat',
+          total: 600000,
+          rows: [
+            rowBody('r1', 100000, due: '2026-02-02', deadline: '2026-02-08'),
+            rowBody('r2', 500000, due: '2026-03-09'),
+          ],
+        );
+        if (restored) {
+          final total = NexMoneyController(text: '60,000');
+          final draft = NexModuleFormDraft(
+            store,
+            'purchase:new',
+            instalmentNewPurchaseBase,
+            {'total': total},
+            () => {
+              'title': 'Coat',
+              'unit': 'toman',
+              'count': '2',
+              'firstDue': '2026-02-02',
+              'rows': [
+                {
+                  'id': 'r1',
+                  'amount': '10,000',
+                  'due': '2026-02-02',
+                  'deadline': '2026-02-08',
+                },
+                {
+                  'id': 'r2',
+                  'amount': '50,000',
+                  'due': '2026-03-09',
+                  'deadline': '',
+                },
+              ],
+            },
+          );
+          draft.start();
+          draft.changed();
+          await draft.finish();
+          total.dispose();
+        } else {
+          await store.put('purchase', 'p1', body);
+        }
+        await tester.pumpWidget(
+          app(
+            InstallmentEditor(
+              store: store,
+              existing: restored
+                  ? null
+                  : InstalmentRecord('p1', 'purchase', body),
+              now: DateTime(2026, 1, 15),
+            ),
+          ),
+        );
+        await settle(tester);
+
+        Future<void> tapVisible(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.tap(finder.hitTestable());
+          await settle(tester);
+        }
+
+        final rebuild = find.byKey(const ValueKey('installments-rebuild'));
+        final confirm = find.byKey(
+          const ValueKey('installments-regenerate-ok'),
+        );
+        final total = find.byKey(const ValueKey('installments-total'));
+        final first = find.text('Instalment 1');
+        await tapVisible(first);
+        String field(String label) => tester
+            .widget<TextField>(
+              find.byWidgetPredicate(
+                (w) => w is TextField && w.decoration?.labelText == label,
+              ),
+            )
+            .controller!
+            .text;
+
+        void kept() {
+          expect(field('Instalment amount'), '10,000');
+          expect(field('Due date'), '2026-02-02');
+          expect(field('Payment deadline (optional)'), '2026-02-08');
+        }
+
+        kept();
+        await tapVisible(rebuild);
+        expect(confirm, findsOneWidget);
+        await tapVisible(find.text('Close'));
+        await tester.ensureVisible(first);
+        kept();
+
+        // The requested split fails. Fixing the input must still leave the
+        // original rows alone until the next successful confirmation.
+        await tester.scrollUntilVisible(
+          total,
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.enterText(total, '');
+        await tapVisible(rebuild);
+        await tapVisible(confirm);
+        await tester.scrollUntilVisible(
+          total,
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.enterText(total, '60,000');
+        await settle(tester);
+        await tester.ensureVisible(first);
+        kept();
+        await tapVisible(rebuild);
+        await tapVisible(confirm);
+        await tester.ensureVisible(first);
+        expect(field('Instalment amount'), '30,000');
+        expect(field('Payment deadline (optional)'), isEmpty);
+        expect(
+          await store.get('purchase', 'p1'),
+          restored ? isNull : equals(body),
+        );
+      });
+    }
+
+    testWidgets('payment history keeps regeneration locked', (tester) async {
+      final body = purchaseBody(
+        rows: [rowBody('r1', 100000, due: '2026-02-02')],
+        events: [
+          eventBody('payment', 'r1', 'payment', '2026-01-12', amount: 10000),
+        ],
+      );
+      await tester.pumpWidget(
+        app(
+          InstallmentEditor(
+            store: store,
+            existing: InstalmentRecord('p1', 'purchase', body),
+          ),
+        ),
+      );
+      await settle(tester);
+      final row = find.text('Instalment 1');
+      await tester.ensureVisible(row);
+      expect(find.byKey(const ValueKey('installments-rebuild')), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('installments-count-plus')),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
     testWidgets('the total is always shown; the difference only when real', (
       tester,
     ) async {
@@ -1033,4 +1289,17 @@ void main() {
       expect(find.text('Instalment amount'), findsOneWidget);
     });
   });
+}
+
+class _DelayedSettingsStore extends NexModuleStore {
+  _DelayedSettingsStore(NexServices services, this.ready)
+    : super(services, 'installments');
+
+  final Future<void> ready;
+
+  @override
+  Future<Map<String, Object?>?> get(String kind, String id) async {
+    if (kind == InstalmentSettings.kind) await ready;
+    return super.get(kind, id);
+  }
 }
