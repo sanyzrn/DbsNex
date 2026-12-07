@@ -683,6 +683,16 @@ class _CaptureSheetState extends State<CaptureSheet>
                             ? () => unawaited(_leaveFor(widget.onFile))
                             : null,
                       ),
+                      if (shown == CaptureKind.checklist && !typed)
+                        _Tool(
+                          key: const ValueKey('capture-daily-plan'),
+                          icon: Icons.today_outlined,
+                          label: l10n.localeName.startsWith('fa')
+                              ? 'الگوی برنامهٔ روزانه'
+                              : 'Daily plan template',
+                          type: 'checklist',
+                          onTap: _insertDailyPlan,
+                        ),
                     ],
                   ),
                   Row(

@@ -263,6 +263,30 @@ void main() {
       },
     );
 
+    testWidgets('a paper mark is distinct from a check-in and can be cleared', (
+      tester,
+    ) async {
+      final store = await seeded();
+      await tester.pumpWidget(app(store));
+      await settle(tester);
+      final now = DateTime.now();
+      final dayKey = key(DateTime(now.year, now.month, now.day));
+      final finder = find.byKey(ValueKey('habit-day-$dayKey'));
+      await reveal(tester, finder);
+      await tester.longPress(finder);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('habit-paper-Missed')));
+      await settle(tester);
+      expect(await store.get('check', 'h1:$dayKey'), isNull);
+      expect((await store.get('paperDay', 'h1:$dayKey'))?['mark'], 'Missed');
+      await reveal(tester, finder);
+      await tester.longPress(finder);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('habit-paper-Blank')));
+      await settle(tester);
+      expect(await store.get('paperDay', 'h1:$dayKey'), isNull);
+    });
+
     testWidgets('a day to come cannot be marked', (tester) async {
       final store = await seeded();
       await tester.pumpWidget(app(store));

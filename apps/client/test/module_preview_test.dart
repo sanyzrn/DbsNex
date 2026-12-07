@@ -24,7 +24,7 @@ void main() {
   );
   tearDown(() => harness.dispose());
 
-  test('all eighteen add-ons are available since 2.8.4; their code '
+  test('all shipped add-ons are available since 2.8.4; their code '
       'stays', () {
     // Cycle; Pause, which is first-party; and the add-ons reviewed and turned
     // on since 2.4.0 — five more of them in 2.8.1.
@@ -48,6 +48,12 @@ void main() {
       'price_lens',
       'assets',
       'family_fund',
+      'beauty_services',
+      'orders_projects',
+      'sessions_learning',
+      'home_care',
+      'personal_journals',
+      'my_library',
     };
     expect(nexAvailableModuleIds, {'cycle', 'pause', ...back});
     expect(reviewed, back);
@@ -57,7 +63,7 @@ void main() {
       moduleIds,
       containsAll(['prompt_studio', 'security_tools', 'cheques']),
     );
-    expect(moduleIds, hasLength(18));
+    expect(moduleIds, hasLength(24));
   });
 
   test(
@@ -73,8 +79,8 @@ void main() {
     },
   );
 
-  test('all modules default off, including the eighteen add-ons', () {
-    expect(moduleIds, hasLength(18));
+  test('all modules default off, including all notebook add-ons', () {
+    expect(moduleIds, hasLength(24));
     expect(
       nexModules.whereType<NexStoredModule>().map((m) => m.id).toSet(),
       moduleIds,

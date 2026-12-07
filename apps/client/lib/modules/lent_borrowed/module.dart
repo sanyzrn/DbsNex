@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'equipment.dart';
 import 'loans_screen.dart';
 import 'loan_model.dart';
 import 'loan_shared.dart';
@@ -32,10 +33,23 @@ class LentBorrowedModule extends NexStoredModule {
     NexModuleStore store,
     DateTime from,
     DateTime to,
-  ) async => LoanShared(
-    (await store.list('loan')).map(Loan.fromRecord).toList(),
-    (await store.list('return')).map(LoanReturn.fromRecord).toList(),
-  ).duesBetween(from, to);
+  ) async => [
+    ...LoanShared(
+      (await store.list('loan')).map(Loan.fromRecord).toList(),
+      (await store.list('return')).map(LoanReturn.fromRecord).toList(),
+    ).duesBetween(from, to),
+    ...notebookDues(
+      await store.list('equipment'),
+      equipmentTemplates,
+      from,
+      to,
+      kind: 'equipment',
+    ),
+  ];
+
+  @override
+  String? dueLabel(AppLocalizations l10n, String kind) =>
+      kind == 'equipment.due' ? equipmentStrings.text(l10n, 'title') : null;
 
   @override
   Future<ModuleGlance?> glance(

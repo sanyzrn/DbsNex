@@ -18,6 +18,16 @@ int _gregorianMonthDays(int year, int month) =>
 /// 1 March, and that is only right when it was asked for.
 OccasionDay? occasionIn(Occasion occasion, int calendarYear) {
   if (!occasion.valid) return null;
+  if (!occasion.annual &&
+      (occasion.year != calendarYear ||
+          !dayExistsIn(
+            occasion.calendar,
+            calendarYear,
+            occasion.month,
+            occasion.day,
+          ))) {
+    return null;
+  }
   try {
     if (occasion.calendar == OccasionCalendar.gregorian) {
       if (calendarYear < 1 || calendarYear > 9999) return null;
@@ -67,6 +77,13 @@ int calendarYearOf(Occasion occasion, DateTime day) =>
 /// first. Empty for an invalid date.
 List<OccasionDay> upcomingDays(Occasion occasion, DateTime today, int count) {
   final from = DateTime(today.year, today.month, today.day);
+  if (!occasion.annual) {
+    final year = occasion.year;
+    final exact = year == null ? null : occasionIn(occasion, year);
+    return count > 0 && exact != null && !exact.date.isBefore(from)
+        ? [exact]
+        : [];
+  }
   final start = calendarYearOf(occasion, from);
   final found = <OccasionDay>[];
   // One year back covers a 1 Farvardin that belongs to the year before; a
@@ -139,3 +156,9 @@ bool dayExistsIn(OccasionCalendar calendar, int year, int month, int day) {
     return false;
   }
 }
+
+/// Lists and details keep one-time occasions readable after their day.
+OccasionDay? displayedOccasionDay(Occasion occasion, DateTime today) =>
+    !occasion.annual && occasion.year != null
+    ? occasionIn(occasion, occasion.year!)
+    : nextOccasionDay(occasion, today);

@@ -22,6 +22,8 @@ class HabitCalendarPanel extends StatefulWidget {
     required this.firstDay,
     required this.onToggle,
     this.busy = false,
+    this.paperMarks = const {},
+    this.onPaperMark,
   });
 
   /// Civil dates (`YYYY-MM-DD`) with a check-in.
@@ -33,6 +35,8 @@ class HabitCalendarPanel extends StatefulWidget {
   final int firstDay;
   final ValueChanged<String> onToggle;
   final bool busy;
+  final Map<String, String> paperMarks;
+  final ValueChanged<String>? onPaperMark;
 
   @override
   State<HabitCalendarPanel> createState() => _HabitCalendarPanelState();
@@ -66,9 +70,21 @@ class _HabitCalendarPanelState extends State<HabitCalendarPanel> {
       final state = HabitMath.dayState(widget.habit, date, widget.logged, now);
       final done = state == HabitDayState.done;
       final partial = state == HabitDayState.partial;
+      final mark = done || partial ? null : widget.paperMarks[key];
       final future = date.isAfter(today);
       final isToday = date == today;
       final label = nexModuleDateLabel(context, date);
+      final paperLabel = mark == null
+          ? (state == HabitDayState.missed && widget.onPaperMark != null
+                ? 'paperBlank'
+                : null)
+          : 'paper$mark';
+      final canMark =
+          !future &&
+          !widget.busy &&
+          !done &&
+          !partial &&
+          widget.onPaperMark != null;
       final number = nexDigits('$day', persian: persian);
       final fill = done
           ? widget.color
@@ -84,11 +100,16 @@ class _HabitCalendarPanelState extends State<HabitCalendarPanel> {
         button: !future,
         enabled: !future,
         selected: done,
-        label: strings(context, 'day_${state.name}', {'date': label}),
+        label: paperLabel == null
+            ? strings(context, 'day_${state.name}', {'date': label})
+            : '$label, ${strings(context, paperLabel)}',
+        onTap: future || widget.busy ? null : () => widget.onToggle(key),
+        onLongPress: canMark ? () => widget.onPaperMark!(key) : null,
         excludeSemantics: true,
         child: InkResponse(
           key: ValueKey('habit-day-$key'),
           onTap: future || widget.busy ? null : () => widget.onToggle(key),
+          onLongPress: canMark ? () => widget.onPaperMark!(key) : null,
           radius: 24,
           child: SizedBox(
             height: 44,
@@ -102,7 +123,11 @@ class _HabitCalendarPanelState extends State<HabitCalendarPanel> {
                   color: fill,
                   border:
                       !done &&
-                          (isToday || partial || state == HabitDayState.missed)
+                          (isToday ||
+                              partial ||
+                              mark == 'Missed' ||
+                              state == HabitDayState.missed &&
+                                  widget.onPaperMark == null)
                       ? Border.all(
                           color: isToday || partial
                               ? widget.color
@@ -112,7 +137,7 @@ class _HabitCalendarPanelState extends State<HabitCalendarPanel> {
                       : null,
                 ),
                 child: Text(
-                  number,
+                  mark == 'Off' ? '–' : number,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: textColor,
                     fontWeight: done || isToday ? FontWeight.w600 : null,
@@ -202,6 +227,13 @@ class _HabitCalendarPanelState extends State<HabitCalendarPanel> {
               color: scheme.onSurfaceVariant,
             ),
           ),
+          if (widget.onPaperMark != null)
+            Text(
+              strings(context, 'paperHint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
         ],
       ),
     );

@@ -225,6 +225,12 @@ void main() {
         'price_lens',
         'assets',
         'family_fund',
+        'beauty_services',
+        'orders_projects',
+        'sessions_learning',
+        'home_care',
+        'personal_journals',
+        'my_library',
       });
       expect(
         NexModuleAlarms.moduleId('a', 'b:c'),

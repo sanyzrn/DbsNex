@@ -33,6 +33,7 @@ class _OccasionsScreenState extends State<OccasionsScreen>
   bool _showArchived = false;
   bool _renewed = false;
   bool _searching = false;
+  NexModuleMonth? _month;
   final _search = TextEditingController();
   int _token = 0;
   StreamSubscription<void>? _changes;
@@ -106,19 +107,38 @@ class _OccasionsScreenState extends State<OccasionsScreen>
     ),
   );
 
+  Future<void> _pickMonth() async {
+    final solar = NexModuleCalendar.solarOf(context);
+    final day = await nexPickModuleDate(
+      context,
+      initial: _month?.first ?? DateTime.now(),
+      first: DateTime(1900),
+      last: DateTime(2100, 12, 31),
+    );
+    if (day == null || !mounted) return;
+    setState(() => _month = NexModuleMonth.of(day, solar: solar));
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = occasionsStrings;
     final today = DateTime.now();
     final active = _items.where((o) => !o.archived).toList();
     final archived = _items.where((o) => o.archived).toList();
+    final month = _month;
 
     // Each active occasion with its next day; nearest first, important ones
     // ahead of the rest on the same day.
     final dated = <(Occasion, OccasionDay)>[];
     final undated = <Occasion>[];
     for (final occasion in active) {
-      final next = nextOccasionDay(occasion, today);
+      final next = month == null
+          ? displayedOccasionDay(occasion, today)
+          : nextOccasionDay(occasion, month.first);
+      if (month != null &&
+          (next == null || !next.date.isBefore(month.shift(1).first))) {
+        continue;
+      }
       if (next == null) {
         undated.add(occasion);
       } else {
@@ -137,11 +157,13 @@ class _OccasionsScreenState extends State<OccasionsScreen>
             daysUntil(today, entry.$2.date) <= to)
           entry,
     ];
+    final upcoming = within(0, 1 << 30).firstOrNull;
     final sections = <(String, List<(Occasion, OccasionDay)>)>[
       ('sectionToday', within(0, 0)),
       ('sectionWeek', within(1, 7)),
       ('sectionMonth', within(8, 30)),
       ('sectionLater', within(31, 1 << 30)),
+      ('sectionPast', within(-(1 << 30), -1).reversed.toList()),
     ];
 
     Widget list(List<(Occasion, OccasionDay?)> rows) => Column(
@@ -210,6 +232,33 @@ class _OccasionsScreenState extends State<OccasionsScreen>
               ),
             ),
           )
+        : month != null
+        ? ListView(
+            padding: const EdgeInsetsDirectional.all(NexSpacing.md),
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InputChip(
+                  label: Text(month.title(context)),
+                  onPressed: _pickMonth,
+                  onDeleted: () => setState(() => _month = null),
+                ),
+              ),
+              if (_searching)
+                NexSearchField(
+                  fieldKey: const ValueKey('occasions-search'),
+                  controller: _search,
+                  hintText: strings(context, 'searchHint'),
+                ),
+              if (searching ? found.isEmpty : dated.isEmpty)
+                NexEmptyState(
+                  icon: Icons.event_outlined,
+                  message: strings(context, 'emptyMonth'),
+                )
+              else
+                list(searching ? found : dated),
+            ],
+          )
         : searching
         ? ListView(
             padding: EdgeInsetsDirectional.fromSTEB(
@@ -257,20 +306,20 @@ class _OccasionsScreenState extends State<OccasionsScreen>
                     hintText: strings(context, 'searchHint'),
                   ),
                 ),
-              if (dated.isNotEmpty)
+              if (upcoming != null)
                 OccasionHeroCard(
                   key: const ValueKey('occasions-hero'),
-                  occasion: dated.first.$1,
-                  next: dated.first.$2,
+                  occasion: upcoming.$1,
+                  next: upcoming.$2,
                   today: today,
-                  eyebrow: daysUntil(today, dated.first.$2.date) == 0
+                  eyebrow: daysUntil(today, upcoming.$2.date) == 0
                       ? strings(context, 'heroTodayEyebrow')
                       : strings(context, 'heroEyebrow'),
-                  onTap: () => _open(dated.first.$1),
+                  onTap: () => _open(upcoming.$1),
                   actions:
-                      daysUntil(today, dated.first.$2.date) == 0 &&
-                          dated.first.$1.kind != OccasionKind.memorial
-                      ? OccasionGreetingActions(occasion: dated.first.$1)
+                      daysUntil(today, upcoming.$2.date) == 0 &&
+                          upcoming.$1.kind != OccasionKind.memorial
+                      ? OccasionGreetingActions(occasion: upcoming.$1)
                       : null,
                 )
               else
@@ -343,7 +392,8 @@ class _OccasionsScreenState extends State<OccasionsScreen>
                 ),
                 if (_showArchived)
                   list([
-                    for (final o in archived) (o, nextOccasionDay(o, today)),
+                    for (final o in archived)
+                      (o, displayedOccasionDay(o, today)),
                   ]),
               ],
             ],
@@ -353,6 +403,13 @@ class _OccasionsScreenState extends State<OccasionsScreen>
       appBar: NexAppBar(
         title: Text(strings(context, 'title')),
         actions: [
+          if (searchable)
+            IconButton(
+              key: const ValueKey('occasions-pick-month'),
+              tooltip: strings(context, 'filterMonth'),
+              onPressed: _pickMonth,
+              icon: const Icon(Icons.calendar_month_outlined),
+            ),
           if (searchable)
             IconButton(
               key: const ValueKey('occasions-search-toggle'),

@@ -43,6 +43,12 @@ const nexAvailableModuleIds = {
   'price_lens',
   'assets',
   'family_fund',
+  'beauty_services',
+  'orders_projects',
+  'sessions_learning',
+  'home_care',
+  'personal_journals',
+  'my_library',
 };
 
 /// Windows, Linux and macOS. The modules are made for the phone; the desktop

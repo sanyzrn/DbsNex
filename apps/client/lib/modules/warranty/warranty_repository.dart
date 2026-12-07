@@ -1,4 +1,5 @@
 import 'package:nex_client/modules/module_api.dart';
+
 import 'editor_checkpoint.dart';
 import 'local_writes.dart';
 import 'warranty_models.dart';
@@ -25,8 +26,10 @@ class WarrantyRepository {
     String id,
     String claimId,
     String kind,
-    String note,
-  ) => LocalWrites.serial(store, () async {
+    String note, {
+    DateTime? at,
+    int? costRial,
+  }) => LocalWrites.serial(store, () async {
     if (await store.get(WarrantyModels.warranty, id) == null) {
       throw StateError('Purchase no longer exists');
     }
@@ -38,7 +41,8 @@ class WarrantyRepository {
           warrantyId: id,
           kind: kind,
           note: note,
-          at: DateTime.now(),
+          at: at ?? DateTime.now(),
+          costRial: costRial,
         ),
       ),
     ]);

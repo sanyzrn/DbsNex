@@ -85,6 +85,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
   late OccasionCalendar _calendar;
   late int _month;
   late bool _yearUnknown;
+  late bool _annual;
   // A new occasion asks what, which kind and which day; the year (for an
   // age), a note and a reminder wait behind one button. Correcting a saved
   // one opens them.
@@ -119,6 +120,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
     _year = TextEditingController(text: o?.year == null ? '' : '${o!.year}');
     _note = TextEditingController(text: o?.note ?? '');
     _kind = o?.kind ?? OccasionKind.birthday;
+    _annual = o?.annual ?? true;
     _yearUnknown = o != null ? o.year == null : true;
     _more = o != null;
     _nextDay = o?.nextDayInShortYears ?? false;
@@ -138,6 +140,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
         'calendar': _calendar.name,
         'month': _month,
         'yearUnknown': _yearUnknown,
+        'annual': _annual,
         'more': _more,
         'nextDay': _nextDay,
         'remind': _remind,
@@ -184,6 +187,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
       final month = body['month'];
       if (month is int && month >= 1 && month <= 12) _month = month;
       _yearUnknown = body['yearUnknown'] == true;
+      _annual = body['annual'] != false;
       _more = _more || body['more'] == true;
       _nextDay = body['nextDay'] == true;
       _remind = body['remind'] == true;
@@ -250,11 +254,11 @@ class _OccasionSheetState extends State<_OccasionSheet> {
       dayError = strings(context, 'dayInvalid');
     }
     int? year;
-    if (!_yearUnknown) {
+    if (!_annual || !_yearUnknown) {
       year = occasionNumber(_year.text);
       if (year == null || year < 1) {
         yearError = strings(context, 'yearInvalid');
-      } else if (year > calendarYearOf(_stub(), DateTime.now())) {
+      } else if (_annual && year > calendarYearOf(_stub(), DateTime.now())) {
         yearError = strings(context, 'yearFuture');
       } else if (day != null &&
           dayError == null &&
@@ -278,7 +282,8 @@ class _OccasionSheetState extends State<_OccasionSheet> {
       calendar: _calendar,
       month: _month,
       day: day!,
-      year: _yearUnknown ? null : year,
+      year: year,
+      annual: _annual,
       nextDayInShortYears: canFallShort(_calendar, _month, day) && _nextDay,
       note: _note.text.trim(),
       favorite: old?.favorite ?? false,
@@ -554,7 +559,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
                       ),
                     ),
                   ),
-                if (short) ...[
+                if (_annual && short) ...[
                   const SizedBox(height: NexSpacing.md),
                   Text(
                     strings(context, 'leapTitle'),
@@ -591,17 +596,37 @@ class _OccasionSheetState extends State<_OccasionSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: NexSpacing.sm),
-                      CheckboxListTile(
-                        key: const ValueKey('occasion-year-unknown'),
+                      SwitchListTile(
+                        key: const ValueKey('occasion-annual'),
                         contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(strings(context, 'yearUnknown')),
-                        value: _yearUnknown,
+                        title: Text(strings(context, 'repeatAnnually')),
+                        value: _annual,
                         onChanged: (value) => setState(() {
-                          _yearUnknown = value ?? false;
+                          _annual = value;
+                          if (!value) {
+                            _yearUnknown = false;
+                            if (_year.text.isEmpty) {
+                              _year.text = calendarYearOf(
+                                _stub(),
+                                DateTime.now(),
+                              ).toString();
+                            }
+                          }
                           _yearError = null;
                         }),
                       ),
+                      if (_annual)
+                        CheckboxListTile(
+                          key: const ValueKey('occasion-year-unknown'),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(strings(context, 'yearUnknown')),
+                          value: _yearUnknown,
+                          onChanged: (value) => setState(() {
+                            _yearUnknown = value ?? false;
+                            _yearError = null;
+                          }),
+                        ),
                       if (!_yearUnknown)
                         TextField(
                           key: const ValueKey('occasion-field-year'),
@@ -614,7 +639,10 @@ class _OccasionSheetState extends State<_OccasionSheet> {
                             }
                           },
                           decoration: InputDecoration(
-                            labelText: strings(context, 'yearLabel'),
+                            labelText: strings(
+                              context,
+                              _annual ? 'yearLabel' : 'eventYear',
+                            ),
                             errorText: _yearError,
                           ),
                         ),

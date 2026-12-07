@@ -40,6 +40,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
     with WidgetsBindingObserver, StoreState<HabitDetailScreen> {
   Habit? _habit;
   List<HabitCheck> _checks = const [];
+  Map<String, String> _paperMarks = const {};
   StreamSubscription<void>? _changes;
   int _loadToken = 0;
   int _firstDay = DateTime.saturday;
@@ -74,6 +75,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
     final body = await widget.store.get('habit', widget.habitId);
     final checks = await widget.store.list('check');
     final settings = await widget.store.get('settings', 'week');
+    final paperMarks = await widget.store.list('paperDay');
     if (!mounted || token != _loadToken) return;
     if (body == null) {
       if (_writing) return;
@@ -85,6 +87,13 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
     setState(() {
       _habit = Habit.fromBody(widget.habitId, body);
       _firstDay = readFirstDay(settings);
+      _paperMarks = {
+        for (final mark in paperMarks)
+          if (mark.body['habit'] == widget.habitId &&
+              mark.body['day'] is String &&
+              const {'Missed', 'Off'}.contains(mark.body['mark']))
+            mark.body['day'] as String: mark.body['mark'] as String,
+      };
       _checks =
           checks
               .map(HabitCheck.fromRecord)
@@ -153,6 +162,45 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
             }),
           ),
         );
+      }
+    } catch (_) {
+      writeError();
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  Future<void> _markPaperDay(String day) async {
+    if (_writing) return;
+    setState(() => _writing = true);
+    try {
+      final mark = await nexShowSheet<String>(
+        context: context,
+        builder: (sheet) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsetsDirectional.all(NexSpacing.md),
+          children: [
+            for (final option in ['Missed', 'Off', 'Blank'])
+              ListTile(
+                key: ValueKey('habit-paper-$option'),
+                title: Text(habitsStrings(sheet, 'paper$option')),
+                onTap: () => Navigator.of(sheet).pop(option),
+              ),
+          ],
+        ),
+      );
+      if (mark == null) return;
+      final id = HabitCheck.idFor(widget.habitId, day);
+      if (mark == 'Blank') {
+        await widget.store.delete('paperDay', id);
+      } else {
+        final prior = await widget.store.get('paperDay', id);
+        await widget.store.put('paperDay', id, {
+          ...?prior,
+          'habit': widget.habitId,
+          'day': day,
+          'mark': mark,
+        });
       }
     } catch (_) {
       writeError();
@@ -447,6 +495,8 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
               firstDay: _firstDay,
               busy: _writing,
               onToggle: (day) => unawaited(_toggleDay(day)),
+              paperMarks: _paperMarks,
+              onPaperMark: (day) => unawaited(_markPaperDay(day)),
             ),
             if (habit.note.isNotEmpty) ...[
               const SizedBox(height: NexSpacing.md),

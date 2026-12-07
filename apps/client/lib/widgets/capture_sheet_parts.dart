@@ -544,6 +544,7 @@ class _ComposerFootnoteState extends State<_ComposerFootnote> {
 /// Media actions, each in the same type colour used in Settings.
 class _Tool extends StatelessWidget {
   const _Tool({
+    super.key,
     required this.icon,
     required this.label,
     required this.type,

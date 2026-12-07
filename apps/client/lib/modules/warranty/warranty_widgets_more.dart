@@ -18,6 +18,11 @@ class WarrantyClaimSheet extends StatefulWidget {
 
 class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
   final _note = TextEditingController();
+  final _cost = NexMoneyController();
+  final _date = TextEditingController();
+  bool get _service => widget.kind == WarrantyModels.serviceKind;
+  bool _invalidServiceDate = false;
+  bool _invalidCost = false;
   bool _showError = false;
   late final EditorCheckpoint _session;
   @override
@@ -30,7 +35,7 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
       widget.store,
       'claim',
       null,
-      {'note': _note},
+      {'note': _note, if (_service) 'date': _date, if (_service) 'cost': _cost},
       () => {'parentId': widget.parentId, 'kind': widget.kind},
       (_) {},
       () {
@@ -53,6 +58,8 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
     _note.removeListener(_onNoteChanged);
     _session.dispose();
     _note.dispose();
+    _cost.dispose();
+    _date.dispose();
     super.dispose();
   }
 
@@ -93,6 +100,36 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                       : null,
                 ),
               ),
+              if (_service) ...[
+                const SizedBox(height: NexSpacing.md),
+                NexModuleDateEntry(
+                  controller: _date,
+                  child: TextField(
+                    key: const ValueKey('warranty-service-date'),
+                    controller: _date,
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: strings(context, 'serviceDateOptional'),
+                      errorText: _invalidServiceDate
+                          ? strings(context, 'badServiceDate')
+                          : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                TextField(
+                  key: const ValueKey('warranty-service-cost'),
+                  controller: _cost,
+                  textDirection: TextDirection.ltr,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: strings(context, 'serviceCostOptional'),
+                    errorText: _invalidCost
+                        ? strings(context, 'badServiceCost')
+                        : null,
+                  ),
+                ),
+              ],
               const SizedBox(height: NexSpacing.md),
               SizedBox(
                 width: double.infinity,
@@ -105,6 +142,23 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                             setState(() => _showError = true);
                             return;
                           }
+                          final at = WarrantyParse.date(_date.text);
+                          final cost = WarrantyParse.rials(
+                            _cost.text,
+                            inTomans: false,
+                          );
+                          final invalidDate =
+                              at == WarrantyParse.invalid ||
+                              at != null && at.isAfter(DateTime.now());
+                          final invalidCost =
+                              _cost.text.trim().isNotEmpty && cost == null;
+                          if (_service && (invalidDate || invalidCost)) {
+                            setState(() {
+                              _invalidServiceDate = invalidDate;
+                              _invalidCost = invalidCost;
+                            });
+                            return;
+                          }
                           setState(() => _session.busy = true);
                           try {
                             await WarrantyRepository.claim(
@@ -113,6 +167,8 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                               _session.recordId,
                               widget.kind,
                               _note.text,
+                              at: at,
+                              costRial: cost,
                             );
                             await _session.draft.clear();
                             if (context.mounted) {
@@ -161,6 +217,7 @@ class WarrantyClaimRow extends StatelessWidget {
       WarrantyModels.serviceKind,
     ].contains(kind);
     final isClaim = kind == WarrantyModels.claimKind;
+    final cost = WarrantyModels.readCount(claim.body, 'costRial');
     final label = strings(
       context,
       !knownKind
@@ -181,9 +238,11 @@ class WarrantyClaimRow extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        at == null
-            ? label
-            : '$label · ${WarrantyFields.instantLabel(context, at)}',
+        [
+          label,
+          if (at != null) WarrantyFields.instantLabel(context, at),
+          if (cost != null) WarrantyFields.money(context, cost),
+        ].join(' · '),
       ),
       trailing: IconButton(
         key: ValueKey('warranty-claim-delete-${claim.id}'),

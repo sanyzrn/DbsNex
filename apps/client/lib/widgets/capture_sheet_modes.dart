@@ -172,6 +172,46 @@ extension _CaptureModes on _CaptureSheetState {
     }
   }
 
+  void _insertDailyPlan() {
+    if (_closing ||
+        _kind != CaptureKind.checklist ||
+        controller.text.trim().isNotEmpty) {
+      return;
+    }
+    final fa = AppLocalizations.of(context).localeName.startsWith('fa');
+    final date = nexDisplayDate(
+      DateTime.now(),
+      solar: widget.services.solarCalendar,
+      persian: fa,
+    );
+    final lines = fa
+        ? [
+            'برنامهٔ روزانه · $date',
+            'اولویت امروز · ',
+            '۰۰:۰۰ · قرار یا کار زمان‌دار',
+            'کار بدون ساعت · ',
+            'یادداشت · ',
+            'مرور پایان روز · ',
+          ]
+        : [
+            'Daily plan · $date',
+            'Today’s priority · ',
+            '00:00 · Appointment or time block',
+            'Untimed task · ',
+            'Notes · ',
+            'End-of-day review · ',
+          ];
+    final text = lines.join('\n');
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: lines[0].length + lines[1].length + 1,
+      ),
+    );
+    changed(text);
+    _fieldFocus.requestFocus();
+  }
+
   /// Paste into the shared editor, replacing its selection or inserting at
   /// its caret. Keep line breaks and spacing in notes and checklists.
   ///

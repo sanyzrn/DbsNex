@@ -152,12 +152,14 @@ class WarrantyModels {
     required String kind,
     required String note,
     required DateTime at,
+    int? costRial,
   }) => {
     'v': 1,
     'warrantyId': warrantyId,
     'kind': kind,
     'note': note,
     'at': at.toUtc().toIso8601String(),
+    'costRial': ?costRial,
   };
 
   /// The two kinds a claim note can be.
