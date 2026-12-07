@@ -280,12 +280,20 @@ void main() {
         of: due,
         matching: find.byType(NexModuleDateEntry),
       );
-      await tester.tap(
-        find.descendant(
-          of: calendar,
-          matching: find.byIcon(Icons.calendar_month_outlined),
-        ),
+      final calendarButton = find.descendant(
+        of: calendar,
+        matching: find.widgetWithIcon(IconButton, Icons.calendar_month_outlined),
       );
+      // Let the focused field finish scrolling before centering its button.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await Scrollable.ensureVisible(
+        tester.element(calendarButton),
+        alignment: 0.4,
+      );
+      await tester.pumpAndSettle();
+      expect(calendarButton.hitTestable(), findsOneWidget);
+      await tester.tap(calendarButton.hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.text('14').hitTestable());
       await tester.tap(find.text('OK').hitTestable());
