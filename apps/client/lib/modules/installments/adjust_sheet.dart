@@ -132,7 +132,9 @@ class _AdjustSheetState extends State<AdjustSheet> {
     Navigator.pop(
       context,
       AdjustDraft(
-        kind: _kind,
+        // The choice is labelled by its word-table key («cancelRow»); the
+        // event the repository accepts is the model's own «cancel».
+        kind: _kind == 'cancelRow' ? 'cancel' : _kind,
         day: day,
         note: _note.text.trim(),
         pending: _pending,

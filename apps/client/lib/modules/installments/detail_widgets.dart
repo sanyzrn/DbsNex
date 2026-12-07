@@ -49,13 +49,17 @@ class DetailRowTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: NexSpacing.sm),
-              Row(
+              // What is left, what was paid and any fee are one amount said
+              // in parts: on a narrow phone they flow onto their own line
+              // instead of clipping, and no money is ever ellipsized away.
+              Wrap(
+                spacing: NexSpacing.sm,
+                runSpacing: NexSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      instalmentMoney(context, standing.remaining, record.unit),
-                      style: theme.textTheme.titleLarge,
-                    ),
+                  Text(
+                    instalmentMoney(context, standing.remaining, record.unit),
+                    style: theme.textTheme.titleLarge,
                   ),
                   if (standing.paid > BigInt.zero ||
                       standing.adjusted > BigInt.zero ||
