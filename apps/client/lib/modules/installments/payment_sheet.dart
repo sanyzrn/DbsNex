@@ -92,7 +92,7 @@ class _PaymentSheetState extends State<PaymentSheet> {
 
   void _save() {
     final amount = _parsed;
-    final day = DateTime.tryParse(_day.text);
+    final day = instalmentTypedDay(_day.text);
     if (amount == null || amount <= BigInt.zero) {
       setState(
         () => _error = installmentsStrings(context, 'validationRowAmount'),

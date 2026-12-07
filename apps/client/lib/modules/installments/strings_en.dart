@@ -61,8 +61,8 @@ const installmentsEN = <String, String>{
   'provider': 'Provider',
   'providerAny': 'All providers',
   'providerSnappay': 'SnappPay',
-  'providerDigiPay': 'DigiPay',
-  'providerTorobPay': 'TorobPay',
+  'providerDigipay': 'DigiPay',
+  'providerTorobpay': 'TorobPay',
   'providerOther': 'Other provider',
 
   // Purchase editor
@@ -249,6 +249,8 @@ const installmentsEN = <String, String>{
   'validationDownPayment': 'Enter a valid down payment.',
   'validationRows': 'The rows must add up to the agreed amount.',
   'validationRowAmount': 'Every instalment needs an amount greater than zero.',
+  'validationPurchaseDate': 'Enter a valid purchase date or leave it blank.',
+  'validationStatementDate': 'Enter a valid statement date.',
   'validationDates': 'Every instalment needs a valid due date.',
   'validationDeadline': 'The payment deadline cannot be before the due date.',
   'validationOverpay':
@@ -268,6 +270,7 @@ const installmentsEN = <String, String>{
   'today': 'Today',
   'noDate': 'No date',
   'noDeadline': 'No separate deadline',
+  'clearRange': 'Remove deadline',
   'deadlineAt': 'Deadline {date}',
   'amountWordsHint': 'The amount is shown in words underneath.',
   'unknown': 'Unknown',

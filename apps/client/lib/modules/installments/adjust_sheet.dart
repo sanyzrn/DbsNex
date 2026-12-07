@@ -89,7 +89,7 @@ class _AdjustSheetState extends State<AdjustSheet> {
       _kind == 'refund' || _kind == 'reduction' || _kind == 'fee';
 
   void _save() {
-    final day = DateTime.tryParse(_day.text);
+    final day = instalmentTypedDay(_day.text);
     if (day == null) {
       setState(() => _error = installmentsStrings(context, 'validationDates'));
       return;
@@ -112,7 +112,7 @@ class _AdjustSheetState extends State<AdjustSheet> {
     }
     DateTime? newDue, newDeadline;
     if (_kind == 'reschedule') {
-      newDue = DateTime.tryParse(_newDue.text);
+      newDue = instalmentTypedDay(_newDue.text);
       if (newDue == null) {
         setState(
           () => _error = installmentsStrings(context, 'validationDates'),
@@ -120,7 +120,7 @@ class _AdjustSheetState extends State<AdjustSheet> {
         return;
       }
       if (_newDeadline.text.trim().isNotEmpty) {
-        newDeadline = DateTime.tryParse(_newDeadline.text);
+        newDeadline = instalmentTypedDay(_newDeadline.text);
         if (newDeadline == null || newDeadline.isBefore(newDue)) {
           setState(
             () => _error = installmentsStrings(context, 'validationDeadline'),

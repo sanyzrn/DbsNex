@@ -83,6 +83,7 @@ class NotebookTemplate {
     this.finished = const [],
     this.ordered = const [],
     this.orderAmounts = false,
+    this.repeatVisitFields,
   });
 
   final int number;
@@ -96,6 +97,7 @@ class NotebookTemplate {
   final List<NotebookField> fields;
   final List<(String, String)> ordered;
   final bool orderAmounts;
+  final List<String>? repeatVisitFields;
   NotebookWords get label => notebookWords(en, fa);
   NotebookField? get status =>
       fields.where((field) => field.key == statusKey).firstOrNull;

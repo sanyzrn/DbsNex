@@ -8,6 +8,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر کراتین‌کار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['product'],
     ordered: [('visitDate', 'nextVisit')],
     fields: [
       NotebookField(
@@ -56,6 +57,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر فیشیال‌کار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['service', 'products'],
     fields: [
       NotebookField(
         'person',
@@ -113,6 +115,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر رنگ مو',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['goal', 'formula'],
     fields: [
       NotebookField(
         'person',
@@ -169,6 +172,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر مژه‌کار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['style', 'map'],
     statusKey: 'type',
     ordered: [('visitDate', 'nextVisit')],
     fields: [
@@ -234,6 +238,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر تتوکار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['design', 'placement'],
     statusKey: 'status',
     fields: [
       NotebookField(
@@ -323,6 +328,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر ناخن‌کار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['shape', 'colorCode', 'materials', 'design', 'details'],
     statusKey: 'type',
     fields: [
       NotebookField(
@@ -398,6 +404,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر شینیون‌کار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['style', 'accessories'],
     ordered: [('trialDate', 'visitDate')],
     fields: [
       NotebookField(
@@ -470,6 +477,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر پیگمنتر',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['area', 'pigment', 'shade'],
     statusKey: 'type',
     fields: [
       NotebookField(
@@ -530,6 +538,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر میکاپ‌کار',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['style', 'products'],
     ordered: [('readyAt', 'eventTime')],
     fields: [
       NotebookField(
@@ -600,6 +609,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     'پلنر بافت مو',
     titleKey: 'person',
     dateKey: 'visitDate',
+    repeatVisitFields: ['style', 'length', 'colour'],
     fields: [
       NotebookField(
         'person',

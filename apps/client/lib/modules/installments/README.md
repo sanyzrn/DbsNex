@@ -176,5 +176,9 @@ payment.
 
 ## 8. Verification
 
-See `NEX_2.9.14_INSTALLMENTS_REPORT.md` for the baseline SHA, the exact
-commands and their real results. This README does not claim a device test.
+The module ships with unit and widget tests under
+`apps/client/test/modules/installments/` (model, schedule, dues, repository,
+reminders, backup and the home/editor/detail widget flows), run on the pinned
+Flutter toolchain with `flutter analyze --fatal-infos` clean. The baseline SHA
+and the exact commands live in the 2.9.14 audit report that accompanies the
+patch, not in this repository. This README does not claim a device test.

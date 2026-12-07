@@ -6,6 +6,7 @@ import 'package:nex_client/modules/module_api.dart';
 import 'model.dart';
 import 'money_format.dart';
 import 'irr_unit.dart';
+import 'number_input.dart';
 import 'privacy.dart';
 import 'repository.dart';
 import 'schedule.dart';
@@ -231,8 +232,12 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
 
   Future<void> _rebuild() async {
     final total = _amount(_total);
-    final count = int.tryParse(_count.text.replaceAll(RegExp('[^0-9]'), ''));
-    final first = DateTime.tryParse(_firstDue.text);
+    // Persian digits count too: a «۴» typed on a Persian keyboard is a four,
+    // not a reason to stop rebuilding the schedule.
+    final count = int.tryParse(
+      normalizeNumber(_count.text).replaceAll(RegExp('[^0-9]'), ''),
+    );
+    final first = instalmentTypedDay(_firstDue.text);
     if (total == null || count == null || count < 1 || first == null) return;
     final down = _downOutside ? _amount(_down) : BigInt.zero;
     if (down == null) {
@@ -279,6 +284,18 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       _error = installmentsStrings(context, 'validationTotal');
       return null;
     }
+    final purchaseDateText = _purchaseDate.text.trim();
+    final purchaseDate = instalmentTypedDay(purchaseDateText);
+    if (purchaseDateText.isNotEmpty && purchaseDate == null) {
+      _error = installmentsStrings(context, 'validationPurchaseDate');
+      return null;
+    }
+    // The first due date is a visible field of this form; an impossible one
+    // must stop the save, not fall back to the schedule built before it.
+    if (instalmentTypedDay(_firstDue.text) == null) {
+      _error = installmentsStrings(context, 'validationDates');
+      return null;
+    }
     if (_rows.isEmpty) {
       _error = installmentsStrings(context, 'validationRows');
       return null;
@@ -286,10 +303,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     final rows = <Map<String, Object?>>[];
     for (final row in _rows) {
       final amount = _amount(row.amount);
-      final due = DateTime.tryParse(row.due.text);
+      final due = instalmentTypedDay(row.due.text);
       final deadline = row.deadline.text.trim().isEmpty
           ? null
-          : DateTime.tryParse(row.deadline.text);
+          : instalmentTypedDay(row.deadline.text);
       if (amount == null || amount <= BigInt.zero) {
         _error = installmentsStrings(context, 'validationRowAmount');
         return null;
@@ -347,7 +364,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
           'id': firstId,
           'rowId': rows.first['id'],
           'kind': 'payment',
-          'day': instalmentDayKey(instalmentDay(_purchaseDate.text) ?? _today),
+          'day': instalmentDayKey(purchaseDate ?? _today),
           'amountRial': rowAmount,
           'pending': false,
           'voided': false,
@@ -367,7 +384,9 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       'title': title,
       'totalRial': total.toString(),
       'unit': _unit,
-      'purchaseDate': _purchaseDate.text.trim(),
+      'purchaseDate': purchaseDate == null
+          ? ''
+          : instalmentDayKey(purchaseDate),
       'orderNumber': _order.text.trim(),
       'seller': _seller.text.trim(),
       'note': _note.text.trim(),
@@ -658,6 +677,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                 const SizedBox(height: NexSpacing.md),
                 NexMoreDetails(
                   open: _detailsOpen,
+                  toggleKey: const ValueKey('installments-purchase-details'),
                   onChanged: (v) => setState(() => _detailsOpen = v),
                   title: s(context, 'purchaseDate'),
                   hint: s(context, 'optional'),
@@ -665,6 +685,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       InstallmentDateField(
+                        fieldKey: const ValueKey('installments-purchase-date'),
                         controller: _purchaseDate,
                         label: s(context, 'purchaseDate'),
                         onChanged: _changed,

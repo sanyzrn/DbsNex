@@ -148,6 +148,41 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     });
   }
 
+  Future<void> _copyVisit() async {
+    final person = notebookMap(_seed['person']);
+    final clientId = person['id'] ?? notebookClientId(notebookText(person));
+    final client = widget.clients
+        .where((row) => row.id == clientId)
+        .firstOrNull;
+    final copy = <String, Object?>{
+      'person': notebookText(client?.body['person'] ?? person),
+      for (final field in _fields)
+        if (widget.template.repeatVisitFields!.contains(field.key))
+          field.key: field.input == NotebookInput.rows
+              ? [
+                  for (final row in notebookRows(_seed[field.key]))
+                    {
+                      for (final column in field.columns)
+                        if (row.containsKey(column.key))
+                          column.key: row[column.key],
+                    },
+                ]
+              : _seed[field.key],
+    };
+    await _notebookPush<void>(
+      context,
+      _NotebookEditor(
+        store: widget.store,
+        template: widget.template,
+        kind: widget.kind,
+        clients: widget.clients,
+        sharedClients: true,
+        copy: copy,
+        copyFrom: _id,
+      ),
+    );
+  }
+
   Future<void> _copyWeek() async {
     final raw = _raw;
     final week = notebookDay(raw['week']) ?? DateTime.now();
@@ -216,22 +251,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   Future<void> _chooseClient(TextEditingController controller) async {
     final name = await nexShowSheet<String>(
       context: context,
-      builder: (sheet) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-        children: [
-          Text(
-            notebookScreenStrings(sheet, 'client'),
-            style: Theme.of(sheet).textTheme.titleLarge,
-          ),
-          for (final client in widget.clients)
-            ListTile(
-              title: Text(notebookText(client.body['person'])),
-              onTap: () =>
-                  Navigator.of(sheet).pop(notebookText(client.body['person'])),
-            ),
-        ],
-      ),
+      builder: (sheet) => _NotebookClientPicker(clients: widget.clients),
     );
     if (mounted && name != null) controller.text = name;
   }
@@ -307,6 +327,18 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               key: const ValueKey('notebook-editor-scroll'),
               padding: const EdgeInsetsDirectional.all(NexSpacing.md),
               children: [
+                if (widget.sharedClients &&
+                    widget.record != null &&
+                    widget.template.repeatVisitFields != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('notebook-copy-visit'),
+                      onPressed: _busy ? null : _copyVisit,
+                      icon: const Icon(Icons.content_copy_outlined),
+                      label: Text(words(context, 'copyVisit')),
+                    ),
+                  ),
                 for (final field in _fields.where(
                   (field) => _primary(field) && _visible(field),
                 ))
@@ -385,6 +417,92 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                 icon: const Icon(Icons.person_search_outlined),
                 onPressed: _busy ? null : () => _chooseClient(controller),
                 label: Text(notebookScreenStrings(context, 'client')),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The shared-clients picker: the whole client list behind one search field,
+/// because a busy book has more names than a sheet can show. Only modules
+/// with shared clients (Beauty services) ever open it.
+class _NotebookClientPicker extends StatefulWidget {
+  const _NotebookClientPicker({required this.clients});
+
+  final List<ModuleRecord> clients;
+
+  @override
+  State<_NotebookClientPicker> createState() => _NotebookClientPickerState();
+}
+
+class _NotebookClientPickerState extends State<_NotebookClientPicker> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = notebookScreenStrings;
+    final query = notebookClientId(_search.text);
+    final shown = [
+      for (final client in widget.clients)
+        if (query.isEmpty || client.id.contains(query)) client,
+    ];
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.all(NexSpacing.md),
+            child: Text(
+              words(context, 'client'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md,
+              0,
+              NexSpacing.md,
+              NexSpacing.sm,
+            ),
+            child: NexSearchField(
+              fieldKey: const ValueKey('notebook-client-search'),
+              controller: _search,
+              private: true,
+              hintText: words(context, 'clientSearch'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.all(NexSpacing.lg),
+              child: Text(words(context, 'clientEmpty')),
+            )
+          else
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsetsDirectional.only(
+                  bottom: NexSpacing.md,
+                ),
+                children: [
+                  for (final client in shown)
+                    ListTile(
+                      key: ValueKey('notebook-client-pick-${client.id}'),
+                      title: Text(notebookText(client.body['person'])),
+                      onTap: () =>
+                          Navigator.of(context)
+                              .pop(notebookText(client.body['person'])),
+                    ),
+                ],
               ),
             ),
         ],

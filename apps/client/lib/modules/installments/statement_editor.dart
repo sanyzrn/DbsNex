@@ -196,6 +196,11 @@ class _StatementEditorState extends State<StatementEditor> {
         _error = installmentsStrings(context, 'validationTotal');
         return;
       }
+      final statementDate = instalmentTypedDay(_date.text);
+      if (statementDate == null) {
+        _error = installmentsStrings(context, 'validationStatementDate');
+        return;
+      }
       if (_rows.isEmpty) {
         _error = installmentsStrings(context, 'validationStatement');
         return;
@@ -208,10 +213,10 @@ class _StatementEditorState extends State<StatementEditor> {
           0,
           IrrUnit.fromKey(_unit),
         );
-        final due = DateTime.tryParse(row.due.text);
+        final due = instalmentTypedDay(row.due.text);
         final deadline = row.deadline.text.trim().isEmpty
             ? null
-            : DateTime.tryParse(row.deadline.text);
+            : instalmentTypedDay(row.deadline.text);
         if (amount == null || amount <= 0) {
           _error = installmentsStrings(context, 'validationRowAmount');
           return;
@@ -248,7 +253,7 @@ class _StatementEditorState extends State<StatementEditor> {
         'title': title,
         'totalRial': total.toString(),
         'unit': _unit,
-        'statementDate': _date.text.trim(),
+        'statementDate': instalmentDayKey(statementDate),
         'orderNumber': _order.text.trim(),
         'note': _note.text.trim(),
         'receiptRef': _receipt.text.trim(),
@@ -389,6 +394,7 @@ class _StatementEditorState extends State<StatementEditor> {
                 ),
                 const SizedBox(height: NexSpacing.sm),
                 InstallmentDateField(
+                  fieldKey: const ValueKey('statement-date'),
                   controller: _date,
                   label: s(context, 'statementDate'),
                   onChanged: () => _draft?.changed(),

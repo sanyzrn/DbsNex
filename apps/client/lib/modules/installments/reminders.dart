@@ -80,8 +80,8 @@ String instalmentAlarmText(
 
 String _providerKey(String id) => switch (id) {
   'snappay' => 'providerSnappay',
-  'digipay' => 'providerDigiPay',
-  'torobpay' => 'providerTorobPay',
+  'digipay' => 'providerDigipay',
+  'torobpay' => 'providerTorobpay',
   _ => 'providerOther',
 };
 

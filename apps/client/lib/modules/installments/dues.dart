@@ -138,7 +138,7 @@ class InstallmentDues {
 }
 
 /// Where a line sits in the dashboard's scan order.
-enum InstallmentGroup { overdue, grace, today, next7, later, paid }
+enum InstallmentGroup { overdue, grace, today, next7, later, paid, cancelled }
 
 InstallmentGroup instalmentGroup(RowStanding standing, DateTime today) {
   switch (standing.status) {
@@ -150,6 +150,10 @@ InstallmentGroup instalmentGroup(RowStanding standing, DateTime today) {
       return InstallmentGroup.grace;
     case 'dueToday':
       return InstallmentGroup.today;
+    case 'cancelled':
+      // A closed row is not an upcoming payment; it never belongs under
+      // «Later» with a countdown of its own.
+      return InstallmentGroup.cancelled;
   }
   final delta = instalmentDaysBetween(today, standing.due);
   return delta > 0 && delta <= 7
