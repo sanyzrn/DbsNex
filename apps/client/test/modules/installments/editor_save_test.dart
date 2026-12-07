@@ -37,12 +37,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> tapDown(WidgetTester tester, Finder finder) async {
+  Future<void> scrollAndTap(
+    WidgetTester tester,
+    Finder finder, {
+    double delta = 180,
+  }) async {
     await tester.scrollUntilVisible(
       finder,
-      180,
+      delta,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.tap(finder.hitTestable());
     await tester.pumpAndSettle();
   }
@@ -102,7 +107,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await enterNexText(tester, title, 'Updated title');
-      await tapDown(tester, key('$prefix-save'));
+      await scrollAndTap(tester, key('$prefix-save'));
       final saved = (await store.get(kind, 'r'))!;
       expect(saved['title'], 'Updated title');
       expect(saved['unit'], 'rial');
@@ -150,18 +155,18 @@ void main() {
     final anchor = key('installments-first-due');
     await tester.ensureVisible(anchor);
     await tester.enterText(anchor, day(60));
-    await tapDown(tester, key('installments-count-plus'));
-    await tapDown(tester, key('installments-count-plus'));
+    await scrollAndTap(tester, key('installments-count-plus'));
+    await scrollAndTap(tester, key('installments-count-plus'));
     await tester.tap(find.text('End of each Jalali month').hitTestable());
     await tester.pumpAndSettle();
-    await tapDown(tester, key('installments-save'));
+    await scrollAndTap(tester, key('installments-save'));
     expect(key('installments-keep-preview'), findsOneWidget);
     await tester.tap(key('installments-back-to-schedule').hitTestable());
     await tester.pumpAndSettle();
     expect(await store.get('purchase', 'p'), body);
     expect(await alarms(), before);
 
-    await tapDown(tester, key('installments-save'));
+    await scrollAndTap(tester, key('installments-save'));
     await tester.tap(key('installments-keep-preview').hitTestable());
     await tester.pumpAndSettle();
     final saved = (await store.get('purchase', 'p'))!;
@@ -216,21 +221,15 @@ void main() {
       tester,
       InstallmentEditor(store: store, now: DateTime(2027, 1, 1)),
     );
-    await tapDown(tester, key('installments-save'));
+    await scrollAndTap(tester, key('installments-save'));
+    expect(key('installments-keep-preview'), findsOneWidget);
     await tester.tap(key('installments-back-to-schedule').hitTestable());
     await tester.pumpAndSettle();
     expect(await store.list('purchase'), isEmpty);
-    final regenerate = key('installments-rebuild');
-    await tester.scrollUntilVisible(
-      regenerate,
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(regenerate.hitTestable());
-    await tester.pumpAndSettle();
+    await scrollAndTap(tester, key('installments-rebuild'), delta: -200);
     await tester.tap(key('installments-regenerate-ok').hitTestable());
     await tester.pumpAndSettle();
-    await tapDown(tester, key('installments-save'));
+    await scrollAndTap(tester, key('installments-save'));
     expect(key('installments-keep-preview'), findsNothing);
     final saved = InstalmentRecord.fromRecord(
       (await store.list('purchase')).single,

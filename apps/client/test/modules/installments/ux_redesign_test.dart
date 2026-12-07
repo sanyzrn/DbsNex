@@ -1259,34 +1259,50 @@ void main() {
       tester,
     ) async {
       await buildSchedulePreview(tester);
+      final row = find.text('Instalment 2');
+      final save = find.byKey(const ValueKey('installments-save'));
+      final scrollable = find.byType(Scrollable).first;
+
+      Future<void> revealSave() async {
+        await tester.scrollUntilVisible(save, 300, scrollable: scrollable);
+        await tester.pumpAndSettle();
+      }
+
       // Empty a row's amount.
-      await tester.tap(find.text('Instalment 2'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row.hitTestable());
       await settle(tester);
-      final amountFields = find.byWidgetPredicate(
+      final amountField = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
             widget.decoration?.labelText == 'Instalment amount',
       );
-      await tester.enterText(amountFields.first, '');
+      await tester.enterText(amountField, '');
       await settle(tester);
       // Collapsed again, the row still says it needs attention.
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row.hitTestable());
+      await settle(tester);
+      expect(amountField, findsNothing);
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
-      final save = find.byKey(const ValueKey('installments-save'));
-      await tester.scrollUntilVisible(
-        save,
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
+
+      await revealSave();
       await tester.tap(save.hitTestable());
       await settle(tester);
-      expect(find.byKey(const ValueKey('installments-save')), findsOneWidget);
+      // Save returns to the invalid row and opens it for editing.
+      expect(row.hitTestable(), findsOneWidget);
+      expect(tester.widget<TextField>(amountField).controller!.text, isEmpty);
       expect(await store.list('purchase'), isEmpty);
+
+      // The validation message is shown near Save in the form footer.
+      await revealSave();
+      expect(save.hitTestable(), findsOneWidget);
       expect(
         find.text('Every instalment needs an amount greater than zero.'),
         findsOneWidget,
       );
-      // The row that failed is open for editing.
-      expect(find.text('Instalment amount'), findsOneWidget);
     });
   });
 }
