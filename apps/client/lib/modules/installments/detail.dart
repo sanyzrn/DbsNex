@@ -465,7 +465,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
       appBar: NexAppBar(
         title: Text(
           record.title.isEmpty
-              ? instalmentProviderName(context, record.provider)
+              ? instalmentProviderLabel(context, record)
               : record.title,
         ),
         actions: [
@@ -524,7 +524,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
                       Expanded(
                         child: Text(
                           record.title.isEmpty
-                              ? instalmentProviderName(context, record.provider)
+                              ? instalmentProviderLabel(context, record)
                               : record.title,
                           style: theme.textTheme.titleMedium,
                         ),
@@ -540,7 +540,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
                   ),
                   const SizedBox(height: NexSpacing.xs),
                   Text(
-                    instalmentProviderName(context, record.provider),
+                    instalmentProviderLabel(context, record),
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: NexSpacing.sm),

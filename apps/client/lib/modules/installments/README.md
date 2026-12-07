@@ -31,6 +31,8 @@ Namespace `installments`, version `v: 1`.
 | Field | Meaning |
 | --- | --- |
 | `provider` | `snappay`, `digipay`, `torobpay`, `other` |
+| `providerName` | the person-given name of an "other" provider, kept on the record so history survives the entry being renamed or removed |
+| `providerId` | the stable id of the managed provider entry this was saved with, when it was |
 | `title` | the person's own name for the purchase |
 | `totalRial`, `unit` | whole rials, said in `toman` or `rial` |
 | `purchaseDate`, `orderNumber`, `note`, `receiptRef` | optional civil `YYYY-MM-DD` / text |
@@ -112,7 +114,11 @@ Nothing is silently rewritten. A reversal is a new dated event.
    date, `private: true`.
 5. **Unknown fields** are kept on read and written back untouched.
 6. **Drafts.** Both editors keep a draft through `NexModuleFormDraft`;
-   the schedule rows are part of the draft snapshot.
+   the schedule rows are part of the draft snapshot. Opening "New credit
+   purchase" with a restorable draft offers **Continue draft** or **Start
+   with an empty form**; discarding is confirmed and touches only the draft
+   — never a purchase, payment or reminder — and a discarded draft never
+   comes back. There is no drafts screen.
 7. **Reminders.** Only through `NexModuleStore.setReminder` /
    `clearReminder` / `withdrawReminder`, with keys
    `instalment:<kind>:<recordId>:<rowId>:<due|deadline>:<days>`. The default
@@ -134,14 +140,21 @@ Nothing is silently rewritten. A reversal is a new dated event.
   platform channel. A future authorized attachment path can replace the text
   reference without changing the records.
 - **Provider links.** No sign-in, OTP, card data, SMS/notification reading,
-  scraping or payment initiation. No guessed payment links.
+  scraping or payment initiation. No guessed payment links. The provider
+  marks in the picker and Settings are local monograms of the provider's own
+  name — never a remote logo.
+- **Module settings.** One Settings sheet on the dashboard holds the unit a
+  new entry and the summary say money in (whole rials are always what is
+  stored) and the managed providers: add, rename, remove when unused; a
+  provider with history stays in its records' history instead of being
+  removed.
 - **Bank loans.** Out of scope; they remain in Cheques & instalments.
 - **OCR / CSV / API.** Future work, explicitly out of 2.9.14.
 
 ## 6. Guide / راهنما
 
 FA: خرید اعتباری را با سرویس، عنوان و مبلغ ثبت کن؛ جدول پیشنهادی پیش از
-ذخیره قابل ویرایش است. پیش‌پرداخت بیرون جدول با قسط اولِ پرداخت‌شده یکی
+ذخیره قابل ویرایش است. پیش‌پرداخت جداگانه با قسط اولِ پرداخت‌شده یکی
 نیست؛ فرم هر دو را جدا نشان می‌دهد. سررسید و آخرین مهلت را جدا ثبت کن.
 پرداخت کامل یا جزئی را ثبت کن؛ پرداخت در انتظار تأیید، قسط را نمی‌بندد.
 مرجوعی، کاهش مبلغ، لغو و تغییر موعد تاریخ‌دار و برگشت‌پذیرند. صورتحساب
@@ -150,9 +163,9 @@ FA: خرید اعتباری را با سرویس، عنوان و مبلغ ثبت
 سرویسی وارد نمی‌شود و پرداختی انجام نمی‌دهد.
 
 EN: Record a credit purchase with its provider, title and amount; edit the
-suggested rows before saving. A down payment outside the table is not the
-same as the first instalment being paid; the form keeps the two apart. Keep
-the due date and the payment deadline separate. Record full or partial
+suggested rows before saving. A separate upfront payment is not the same
+as the first instalment being paid; the form keeps the two apart. Keep the
+due date and the payment deadline separate. Record full or partial
 payments; a pending payment does not close the instalment. Refunds, amount
 reductions, cancellations and reschedules are dated and reversible. A monthly
 statement can be entered on its own, and you decide whether it is the debt or

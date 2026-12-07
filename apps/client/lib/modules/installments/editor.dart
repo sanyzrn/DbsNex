@@ -3,16 +3,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'count_stepper.dart';
+import 'editor_sections.dart';
+import 'editor_widgets.dart';
 import 'model.dart';
 import 'money_format.dart';
 import 'irr_unit.dart';
 import 'number_input.dart';
 import 'privacy.dart';
+import 'provider_picker.dart';
 import 'repository.dart';
 import 'schedule.dart';
+import 'settings.dart';
 import 'strings.dart';
-import 'widgets.dart';
-import 'editor_widgets.dart';
+
+/// The base a new-purchase draft is checked against, shared with the
+/// dashboard's "continue or start fresh" offer so the two can never
+/// disagree about whether a draft is restorable.
+const instalmentNewPurchaseBase = {'v': 1, 'kind': 'purchase'};
 
 /// The purchase editor: the minimum first, the schedule preview in the
 /// middle, and everything optional behind one button. The preview is the
@@ -42,15 +50,19 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
   final _note = TextEditingController();
   final _receipt = TextEditingController();
   final _down = NexMoneyController();
-  final _count = TextEditingController(text: '4');
   final _firstDue = TextEditingController();
   final _rows = <InstallmentRowDraft>[];
+  final _rowKeys = <String, GlobalKey>{};
+  List<InstalmentCustomProvider> _managedProviders = const [];
   String _provider = 'digipay', _unit = 'toman', _mode = 'monthly';
+  String _providerName = '', _providerCustomId = '';
+  int _countValue = 4;
   bool _downOutside = false, _firstPaid = false, _rowsTouched = false;
   bool _remind = false, _remindDeadline = false, _privateAlert = false;
   Set<int> _days = {0, 2};
   bool _saving = false, _failed = false;
   String? _error;
+  String? _invalidRowId;
   NexModuleFormDraft? _draft;
 
   InstalmentRecord? get _existing => widget.existing;
@@ -65,6 +77,8 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       _title.text = existing.title;
       _total.text = _edit(existing.total ?? BigInt.zero);
       _provider = existing.provider;
+      _providerName = existing.providerName.trim();
+      _providerCustomId = existing.providerId.trim();
       _unit = existing.unit;
       _mode = existing.scheduleMode.isEmpty ? 'monthly' : existing.scheduleMode;
       _purchaseDate.text = existing.raw['purchaseDate'] as String? ?? '';
@@ -90,7 +104,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
             if (d is int) d,
         };
       }
-      _count.text = '${existing.rows.length}';
+      _countValue = existing.rows.length.clamp(
+        InstalmentCountStepper.minimum,
+        InstalmentCountStepper.maximum,
+      );
       _firstDue.text = existing.rows.isEmpty
           ? ''
           : instalmentDayKey(existing.rows.first.due!);
@@ -105,13 +122,15 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         );
       }
     } else {
-      _firstDue.text = instalmentDayKey(DateTime.now());
-      _purchaseDate.text = instalmentDayKey(DateTime.now());
+      // A fresh form starts from the module's own "today" — the same day the
+      // schedule and the first-paid event are dated with.
+      _firstDue.text = instalmentDayKey(_today);
+      _purchaseDate.text = instalmentDayKey(_today);
     }
     _draft = NexModuleFormDraft(
       widget.store,
       'purchase:${_existing?.id ?? 'new'}',
-      _existing?.raw ?? const {'v': 1, 'kind': 'purchase'},
+      _existing?.raw ?? instalmentNewPurchaseBase,
       {
         'title': _title,
         'total': _total,
@@ -121,11 +140,12 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         'note': _note,
         'receipt': _receipt,
         'down': _down,
-        'count': _count,
         'firstDue': _firstDue,
       },
       () => {
         'provider': _provider,
+        'providerName': _providerName,
+        'providerCustomId': _providerCustomId,
         'unit': _unit,
         'mode': _mode,
         'downOutside': _downOutside,
@@ -134,6 +154,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         'remindDeadline': _remindDeadline,
         'privateAlert': _privateAlert,
         'days': _days.toList(),
+        'count': '$_countValue',
         'rows': [
           for (final row in _rows)
             {
@@ -146,15 +167,42 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       },
     );
     _draft?.start();
-    if (_existing == null) unawaited(_loadDraft());
+    if (_existing == null) {
+      unawaited(_initNew());
+    } else {
+      unawaited(_loadManagedProviders());
+    }
   }
 
-  Future<void> _loadDraft() async {
+  /// A new form takes its unit from the module's Settings — the amounts
+  /// themselves stay whole rials, and a draft saved earlier keeps the unit it
+  /// was entered with.
+  Future<void> _initNew() async {
+    final settings = await readInstalmentSettings(widget.store);
     final body = await _draft?.load();
-    if (body == null || !mounted) return;
-    _draft?.apply(body);
-    final extra = body;
+    if (!mounted) return;
+    setState(() {
+      _managedProviders = settings.providers;
+      if (body == null) {
+        _unit = settings.irrUnit.key;
+        return;
+      }
+      _applyDraft(body);
+    });
+  }
+
+  Future<void> _loadManagedProviders() async {
+    final settings = await readInstalmentSettings(widget.store);
+    if (!mounted) return;
+    setState(() => _managedProviders = settings.providers);
+  }
+
+  void _applyDraft(Map<String, Object?> extra) {
+    _draft?.apply(extra);
     _provider = extra['provider'] as String? ?? _provider;
+    _providerName = extra['providerName'] as String? ?? _providerName;
+    _providerCustomId =
+        extra['providerCustomId'] as String? ?? _providerCustomId;
     _unit = extra['unit'] as String? ?? _unit;
     _mode = extra['mode'] as String? ?? _mode;
     _downOutside = extra['downOutside'] == true;
@@ -168,6 +216,23 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         for (final d in days)
           if (d is int) d,
       };
+    }
+    final count = extra['count'];
+    if (count is int) {
+      _countValue = count.clamp(
+        InstalmentCountStepper.minimum,
+        InstalmentCountStepper.maximum,
+      );
+    } else if (count is String) {
+      final parsed = int.tryParse(
+        normalizeNumber(count).replaceAll(RegExp('[^0-9]'), ''),
+      );
+      if (parsed != null) {
+        _countValue = parsed.clamp(
+          InstalmentCountStepper.minimum,
+          InstalmentCountStepper.maximum,
+        );
+      }
     }
     final rows = extra['rows'];
     if (rows is List) {
@@ -189,7 +254,6 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       }
     }
     _draft?.start();
-    if (mounted) setState(() {});
   }
 
   @override
@@ -206,7 +270,6 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     _note.dispose();
     _receipt.dispose();
     _down.dispose();
-    _count.dispose();
     _firstDue.dispose();
     super.dispose();
   }
@@ -232,16 +295,14 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
 
   Future<void> _rebuild() async {
     final total = _amount(_total);
-    // Persian digits count too: a «۴» typed on a Persian keyboard is a four,
-    // not a reason to stop rebuilding the schedule.
-    final count = int.tryParse(
-      normalizeNumber(_count.text).replaceAll(RegExp('[^0-9]'), ''),
-    );
+    final count = _countValue;
     final first = instalmentTypedDay(_firstDue.text);
-    if (total == null || count == null || count < 1 || first == null) return;
+    if (total == null || count < 1 || first == null) return;
     final down = _downOutside ? _amount(_down) : BigInt.zero;
     if (down == null) {
-      _error = installmentsStrings(context, 'validationDownPayment');
+      setState(
+        () => _error = installmentsStrings(context, 'validationDownPayment'),
+      );
       return;
     }
     final built = buildSchedule(
@@ -273,10 +334,47 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     if (mounted) setState(() {});
   }
 
+  /// Rebuilds the preview from the settings above, after asking when the rows
+  /// were edited by hand — this is the only path that may replace them.
+  Future<void> _regenerate() async {
+    if (_locked) return;
+    if (_rowsTouched && _rows.isNotEmpty) {
+      final s = installmentsStrings;
+      final confirmed = await nexShowDialog<bool>(
+        context: context,
+        builder: (dialogContext) => NexAlertDialog(
+          title: Text(s(dialogContext, 'regenerateConfirmTitle')),
+          content: NexDialogBody(
+            child: Text(s(dialogContext, 'regenerateConfirmBody')),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(s(dialogContext, 'close')),
+            ),
+            TextButton(
+              key: const ValueKey('installments-regenerate-ok'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(s(dialogContext, 'regenerate')),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    _rowsTouched = false;
+    await _rebuild();
+  }
+
   Map<String, Object?>? _body() {
     final title = _title.text.trim();
     if (title.isEmpty) {
       _error = installmentsStrings(context, 'validationTitle');
+      return null;
+    }
+    final ownProviderName = _providerName.trim();
+    if (_provider == 'other' && ownProviderName.length > 40) {
+      _error = installmentsStrings(context, 'providerNameNeeded');
       return null;
     }
     final total = _amount(_total);
@@ -309,18 +407,22 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
           : instalmentTypedDay(row.deadline.text);
       if (amount == null || amount <= BigInt.zero) {
         _error = installmentsStrings(context, 'validationRowAmount');
+        _invalidRowId ??= row.id;
         return null;
       }
       if (due == null) {
         _error = installmentsStrings(context, 'validationDates');
+        _invalidRowId ??= row.id;
         return null;
       }
       if (row.deadline.text.trim().isNotEmpty && deadline == null) {
         _error = installmentsStrings(context, 'validationDates');
+        _invalidRowId ??= row.id;
         return null;
       }
       if (deadline != null && deadline.isBefore(due)) {
         _error = installmentsStrings(context, 'validationDeadline');
+        _invalidRowId ??= row.id;
         return null;
       }
       rows.add({
@@ -381,6 +483,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       'v': 1,
       'kind': 'purchase',
       'provider': _provider,
+      if (_provider == 'other' && ownProviderName.isNotEmpty)
+        'providerName': ownProviderName,
+      if (_provider == 'other' && _providerCustomId.trim().isNotEmpty)
+        'providerId': _providerCustomId.trim(),
       'title': title,
       'totalRial': total.toString(),
       'unit': _unit,
@@ -404,15 +510,41 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     };
   }
 
+  /// Takes the person to the first row that failed validation: the row
+  /// opens, is marked, and scrolls into view. An error hidden inside a
+  /// collapsed row is an error nobody can find.
+  void _focusInvalidRow() {
+    final rowId = _invalidRowId;
+    if (rowId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final context = _rowKeys[rowId]?.currentContext;
+      if (context != null) {
+        Scrollable.ensureVisible(
+          context,
+          alignment: 0.3,
+          duration: NexMotion.of(context, NexMotion.standard),
+        );
+      }
+    });
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
+      _invalidRowId = null;
     });
     try {
       final body = _body();
-      if (body == null) return;
+      if (body == null) {
+        if (mounted) {
+          setState(() {});
+          _focusInvalidRow();
+        }
+        return;
+      }
       final id = _existing?.id ?? widget.store.newId();
       final record = InstalmentRecord(id, 'purchase', body);
       await _repo.save(
@@ -478,13 +610,23 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                 NexSpacing.xl + nexBottomInset(context),
               ),
               children: [
-                InstallmentChoices(
-                  values: const ['snappay', 'digipay', 'torobpay', 'other'],
-                  value: _provider,
-                  prefix: 'provider',
-                  onChanged: (v) => setState(() => _provider = v),
+                InstalmentProviderField(
+                  fieldKey: const ValueKey('installments-provider'),
+                  label: s(context, 'purchaseProvider'),
+                  value: InstalmentProviderChoice(
+                    id: _provider,
+                    name: _providerName,
+                    customId: _providerCustomId,
+                  ),
+                  providers: _managedProviders,
+                  onChanged: (choice) => setState(() {
+                    _provider = choice.id;
+                    _providerName = choice.name;
+                    _providerCustomId = choice.customId;
+                    _draft?.changed();
+                  }),
                 ),
-                const SizedBox(height: NexSpacing.md),
+                const SizedBox(height: NexSpacing.sm),
                 NexTextField(
                   key: const ValueKey('installments-title'),
                   controller: _title,
@@ -499,25 +641,8 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                   onChanged: (_) => _touch(),
                 ),
                 const SizedBox(height: NexSpacing.md),
-                InstallmentChoices(
-                  values: const ['toman', 'rial'],
-                  value: _unit,
-                  onChanged: (v) {
-                    final total = _amount(_total);
-                    final down = _amount(_down);
-                    final rows = [for (final row in _rows) _amount(row.amount)];
-                    setState(() {
-                      _unit = v;
-                      if (total != null) _total.text = _edit(total);
-                      if (down != null) _down.text = _edit(down);
-                      for (final (index, row) in _rows.indexed) {
-                        final rial = rows[index];
-                        if (rial != null) row.amount.text = _edit(rial);
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: NexSpacing.sm),
+                // The unit is not a control here: it is a Settings choice
+                // for new entries, and it is written next to every amount.
                 InstallmentAmountField(
                   fieldKey: const ValueKey('installments-total'),
                   controller: _total,
@@ -532,45 +657,20 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                   label: s(context, 'firstDue'),
                   onChanged: _changed,
                 ),
-                const SizedBox(height: NexSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: NexTextField(
-                        key: const ValueKey('installments-count'),
-                        controller: _count,
-                        keyboardType: TextInputType.number,
-                        maxLength: 3,
-                        decoration: InputDecoration(
-                          labelText: s(context, 'count'),
-                          counterText: '',
-                        ),
-                        onChanged: (_) => _changed(),
-                        enabled: !_locked,
-                      ),
-                    ),
-                    const SizedBox(width: NexSpacing.sm),
-                    Expanded(
-                      child: InstallmentChoices(
-                        values: const ['monthly', 'monthEnd', 'manual'],
-                        value: _mode,
-                        onChanged: _locked
-                            ? null
-                            : (v) {
-                                setState(() => _mode = v);
-                                _changed();
-                              },
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: NexSpacing.md),
+                InstalmentScheduleControls(
+                  count: _countValue,
+                  mode: _mode,
+                  locked: _locked,
+                  onCount: (value) {
+                    setState(() => _countValue = value);
+                    _changed();
+                  },
+                  onMode: (value) {
+                    setState(() => _mode = value);
+                    _changed();
+                  },
                 ),
-                if (_locked)
-                  Text(
-                    s(context, 'scheduleLocked'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                 const SizedBox(height: NexSpacing.sm),
                 SwitchListTile(
                   key: const ValueKey('installments-down-switch'),
@@ -610,130 +710,57 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                         },
                 ),
                 const SizedBox(height: NexSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s(context, 'schedulePreview'),
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    TextButton(
-                      key: const ValueKey('installments-rebuild'),
-                      onPressed: _locked ? null : _rebuild,
-                      child: Text(s(context, 'manual')),
-                    ),
-                  ],
-                ),
-                ScheduleSummary(
+                InstalmentSchedulePreview(
                   rows: _rows,
                   total: _amount(_total) ?? BigInt.zero,
                   down: _downOutside
                       ? (_amount(_down) ?? BigInt.zero)
                       : BigInt.zero,
                   unit: _unit,
-                ),
-                for (final (index, row) in _rows.indexed)
-                  InstallmentRowCard(
-                    key: ValueKey('installments-row-$index'),
-                    index: index,
-                    row: row,
-                    unit: _unit,
-                    onChanged: () {
-                      _rowsTouched = true;
-                      _draft?.changed();
-                      setState(() {});
-                    },
-                    onRemove: _rows.length > 1 && !_locked
-                        ? () {
-                            row.dispose();
-                            _rows.remove(row);
-                            _rowsTouched = true;
-                            _draft?.changed();
-                            setState(() {});
-                          }
-                        : null,
+                  locked: _locked,
+                  invalidRowId: _invalidRowId,
+                  rowKey: (id) => _rowKeys.putIfAbsent(
+                    id,
+                    () => GlobalKey<State<InstallmentRowCard>>(),
                   ),
-                TextButton.icon(
-                  key: const ValueKey('installments-add-row'),
-                  onPressed: _locked
-                      ? null
-                      : () {
-                          _rows.add(
-                            InstallmentRowDraft(
-                              widget.store.newId(),
-                              '',
-                              _firstDue.text,
-                              '',
-                            ),
-                          );
-                          _rowsTouched = true;
-                          _draft?.changed();
-                          setState(() {});
-                        },
-                  icon: const Icon(Icons.add),
-                  label: Text(s(context, 'addRow')),
+                  onRegenerate: () => unawaited(_regenerate()),
+                  onRowChanged: (row) {
+                    _rowsTouched = true;
+                    _draft?.changed();
+                    setState(() {});
+                  },
+                  onRowRemoved: (row) {
+                    row.dispose();
+                    _rows.remove(row);
+                    _rowsTouched = true;
+                    _draft?.changed();
+                    setState(() {});
+                  },
+                  onRowAdded: () {
+                    _rows.add(
+                      InstallmentRowDraft(
+                        widget.store.newId(),
+                        '',
+                        _firstDue.text,
+                        '',
+                      ),
+                    );
+                    _rowsTouched = true;
+                    _draft?.changed();
+                    setState(() {});
+                  },
                 ),
                 const SizedBox(height: NexSpacing.md),
-                NexMoreDetails(
+                InstalmentPurchaseDetails(
                   open: _detailsOpen,
-                  toggleKey: const ValueKey('installments-purchase-details'),
-                  onChanged: (v) => setState(() => _detailsOpen = v),
-                  title: s(context, 'purchaseDate'),
-                  hint: s(context, 'optional'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      InstallmentDateField(
-                        fieldKey: const ValueKey('installments-purchase-date'),
-                        controller: _purchaseDate,
-                        label: s(context, 'purchaseDate'),
-                        onChanged: _changed,
-                      ),
-                      const SizedBox(height: NexSpacing.sm),
-                      NexTextField(
-                        controller: _seller,
-                        decoration: InputDecoration(
-                          labelText:
-                              '${s(context, 'seller')} (${s(context, 'optional')})',
-                        ),
-                        onChanged: (_) => _touch(),
-                      ),
-                      const SizedBox(height: NexSpacing.sm),
-                      NexTextField(
-                        controller: _order,
-                        decoration: InputDecoration(
-                          labelText:
-                              '${s(context, 'orderNumber')} (${s(context, 'optional')})',
-                        ),
-                        onChanged: (_) => _touch(),
-                      ),
-                      const SizedBox(height: NexSpacing.sm),
-                      NexTextField(
-                        controller: _note,
-                        minLines: 1,
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          labelText:
-                              '${s(context, 'note')} (${s(context, 'optional')})',
-                        ),
-                        onChanged: (_) => _touch(),
-                      ),
-                      const SizedBox(height: NexSpacing.sm),
-                      NexTextField(
-                        controller: _receipt,
-                        minLines: 1,
-                        maxLines: 2,
-                        decoration: InputDecoration(
-                          labelText:
-                              '${s(context, 'receiptRef')} (${s(context, 'optional')})',
-                          helperText: s(context, 'receiptHint'),
-                          helperMaxLines: 3,
-                        ),
-                        onChanged: (_) => _touch(),
-                      ),
-                    ],
-                  ),
+                  onToggle: (v) => setState(() => _detailsOpen = v),
+                  purchaseDate: _purchaseDate,
+                  seller: _seller,
+                  order: _order,
+                  note: _note,
+                  receipt: _receipt,
+                  onFieldChanged: _touch,
+                  onDateChanged: _changed,
                 ),
                 const SizedBox(height: NexSpacing.md),
                 InstallmentReminderFields(

@@ -149,12 +149,16 @@ void main() {
       find.byKey(const ValueKey('installments-first-due')),
       '2026-02-01',
     );
-    await enterNexText(
-      tester,
-      find.byKey(const ValueKey('installments-count')),
+    // The count is a stepper, not a typed field: one tap fewer takes the
+    // default four down to three, with no keyboard and no parsing.
+    await tester.tap(find.byKey(const ValueKey('installments-count-minus')));
+    await settle(tester);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('installments-count')))
+          .data,
       '3',
     );
-    await settle(tester);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('installments-save')),
       300,

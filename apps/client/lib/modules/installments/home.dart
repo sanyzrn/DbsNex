@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
@@ -8,6 +9,8 @@ import 'dues.dart';
 import 'editor.dart';
 import 'model.dart';
 import 'privacy.dart';
+import 'settings.dart';
+import 'settings_sheet.dart';
 import 'statement_editor.dart';
 import 'strings.dart';
 import 'totals.dart';
@@ -28,6 +31,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     widget.now?.day ?? DateTime.now().day,
   );
   List<InstalmentRecord> _records = [];
+  InstalmentSettings _settings = const InstalmentSettings();
   bool _loading = true, _failed = false;
   int _generation = 0;
   String _provider = 'any', _status = 'all';
@@ -50,12 +54,14 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
   Future<void> _load() async {
     final generation = ++_generation;
     try {
+      final settings = await readInstalmentSettings(widget.store);
       final records = [
         ...await widget.store.list('purchase'),
         ...await widget.store.list('statement'),
       ];
       if (!mounted || generation != _generation) return;
       setState(() {
+        _settings = settings;
         _records = [
           for (final record in records) InstalmentRecord.fromRecord(record),
         ];
@@ -129,14 +135,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     );
     if (!mounted || choice == null) return;
     if (choice == 'purchase') {
-      await Navigator.of(context).push<void>(
-        NexPageRoute(
-          builder: (_) => instalmentPrivateRoute(
-            context,
-            InstallmentEditor(store: widget.store),
-          ),
-        ),
-      );
+      if (!await _openPurchaseEditor()) return;
     } else {
       await Navigator.of(context).push<void>(
         NexPageRoute(
@@ -148,6 +147,114 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       );
     }
     unawaited(_load());
+  }
+
+  /// Whether a purchase draft can still be continued: not discarded, and
+  /// saved against the base a new purchase starts from.
+  bool _restorablePurchaseDraft(Map<String, Object?>? body) =>
+      body != null &&
+      body['discarded'] != true &&
+      body['fields'] is Map &&
+      body['base'] == jsonEncode(instalmentNewPurchaseBase);
+
+  /// Opens the purchase editor. An unsaved draft is offered — continued or
+  /// replaced — never applied silently, and a draft that was discarded never
+  /// comes back.
+  Future<bool> _openPurchaseEditor() async {
+    final draft = await widget.store.get('draft', 'purchase:new');
+    if (!mounted) return false;
+    if (_restorablePurchaseDraft(draft)) {
+      final answer = await nexShowSheet<String>(
+        context: context,
+        builder: (sheetContext) {
+          final s = installmentsStrings;
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(NexSpacing.md),
+              children: [
+                Text(
+                  s(sheetContext, 'draftFound'),
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                const SizedBox(height: NexSpacing.xs),
+                Text(
+                  s(sheetContext, 'draftFoundHint'),
+                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.md),
+                ListTile(
+                  key: const ValueKey('installments-draft-continue'),
+                  leading: const Icon(Icons.edit_outlined),
+                  title: Text(s(sheetContext, 'draftContinue')),
+                  onTap: () => Navigator.pop(sheetContext, 'continue'),
+                ),
+                ListTile(
+                  key: const ValueKey('installments-draft-fresh'),
+                  leading: const Icon(Icons.note_add_outlined),
+                  title: Text(s(sheetContext, 'draftFresh')),
+                  onTap: () => Navigator.pop(sheetContext, 'fresh'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      if (!mounted || answer == null) return false;
+      if (answer == 'fresh') {
+        // Discarding a draft touches only the draft — never a purchase, a
+        // payment or a reminder — and is confirmed before it happens.
+        final s = installmentsStrings;
+        final discard = await nexShowDialog<bool>(
+          context: context,
+          builder: (dialogContext) => NexAlertDialog(
+            title: Text(s(dialogContext, 'draftDiscardTitle')),
+            content: NexDialogBody(
+              child: Text(s(dialogContext, 'draftDiscardBody')),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(s(dialogContext, 'close')),
+              ),
+              TextButton(
+                key: const ValueKey('installments-draft-discard'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(dialogContext).colorScheme.error,
+                ),
+                child: Text(s(dialogContext, 'draftDiscardConfirm')),
+              ),
+            ],
+          ),
+        );
+        if (discard != true || !mounted) return false;
+        try {
+          await widget.store.delete('draft', 'purchase:new');
+        } catch (_) {
+          // Even when the draft cannot be deleted, the marker that
+          // supersedes it keeps a fresh form from restoring it.
+          try {
+            await widget.store.put('draft', 'purchase:new', {
+              'v': 1,
+              'discarded': true,
+            });
+          } catch (_) {}
+        }
+      }
+    }
+    if (!mounted) return false;
+    await Navigator.of(context).push<void>(
+      NexPageRoute(
+        builder: (_) => instalmentPrivateRoute(
+          context,
+          InstallmentEditor(store: widget.store, now: _today),
+        ),
+      ),
+    );
+    return true;
   }
 
   Future<void> _open(InstallmentLine line) => _openRecord(line.record);
@@ -166,7 +273,9 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
         ),
       );
 
-  Future<void> _pickMonth() async {
+  /// The one filter surface: provider, status and month together, with the
+  /// chips on the dashboard showing — and removing — what is active.
+  Future<void> _openFilters() async {
     final solar = widget.store.solarCalendar;
     final months =
         <NexModuleMonth>{
@@ -176,138 +285,118 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
           final ay = a.year * 12 + a.month, by = b.year * 12 + b.month;
           return ay.compareTo(by);
         });
-    final picked = await nexShowSheet<NexModuleMonth?>(
+    final current = NexModuleMonth.of(_today, solar: solar);
+    await nexShowSheet<void>(
       context: context,
-      builder: (sheetContext) {
-        final s = installmentsStrings;
-        final current = NexModuleMonth.of(_today, solar: solar);
-        Widget row(NexModuleMonth? month, String label, String key) => ListTile(
-          key: ValueKey(key),
-          leading: Icon(
-            month == _month
-                ? Icons.radio_button_checked
-                : Icons.radio_button_off,
-          ),
-          title: Text(label),
-          onTap: () => Navigator.pop(sheetContext, month),
-        );
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(NexSpacing.md),
-            children: [
-              Text(
-                s(context, 'filterMonth'),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              row(null, s(context, 'monthAll'), 'installments-month-all'),
-              row(current, s(context, 'monthThis'), 'installments-month-this'),
-              for (final month in months)
-                if (month != current)
-                  row(
-                    month,
-                    month.title(context),
-                    'installments-month-${month.year}-${month.month}',
+      builder: (sheetContext) => _FilterSheet(
+        provider: _provider,
+        status: _status,
+        month: _month,
+        months: months,
+        current: current,
+        onChanged: (provider, status, month) {
+          setState(() {
+            _provider = provider;
+            _status = status;
+            _month = month;
+          });
+        },
+      ),
+    );
+  }
+
+  Widget _hero(InstallmentLine? next, BigInt overdue) {
+    final s = installmentsStrings;
+    if (next == null) {
+      return NexModuleHero(
+        moduleId: 'installments',
+        icon: Icons.calendar_view_month_outlined,
+        eyebrow: s(context, 'totalRemaining'),
+        headline: s(context, 'noNext'),
+      );
+    }
+    final delta = instalmentDaysBetween(_today, next.due);
+    final chips = [
+      installmentsStrings(
+        context,
+        delta == 0
+            ? 'dueToday'
+            : delta < 0
+            ? 'late'
+            : 'days',
+        {'n': delta.abs()},
+      ),
+      if (next.standing.deadline != null)
+        installmentsStrings(context, 'deadlineAt', {
+          'date': nexModuleDateLabel(context, next.standing.deadline!),
+        }),
+      if (overdue > BigInt.zero)
+        '${s(context, 'overdue')}: ${instalmentMoney(context, overdue, next.record.unit)}',
+    ];
+    return NexModuleHero(
+      moduleId: 'installments',
+      icon: Icons.calendar_view_month_outlined,
+      eyebrow: s(context, 'nextPayment'),
+      headline: instalmentMoney(context, next.remaining, next.record.unit),
+      caption:
+          '${next.title} · ${instalmentProviderLabel(context, next.record)}',
+      chips: chips,
+      semanticsLabel:
+          '${s(context, 'nextPayment')}: ${instalmentMoney(context, next.remaining, next.record.unit)}',
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const ValueKey('installments-next'),
+          onPressed: () => _open(next),
+          icon: const Icon(Icons.arrow_forward),
+          label: Text(s(context, 'detail')),
+        ),
+      ),
+    );
+  }
+
+  /// The one summary: total remaining, how many payments that is, and — only
+  /// when there is overdue money — what is overdue. No second card repeats
+  /// it.
+  Widget _summary(InstallmentTotals totals, String unit) {
+    final s = installmentsStrings;
+    final theme = Theme.of(context);
+    return NexPanel(
+      child: Padding(
+        padding: const EdgeInsets.all(NexSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(
+                    s(context, 'totalRemaining'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-            ],
-          ),
-        );
-      },
-    );
-    if (!mounted) return;
-    setState(() => _month = picked);
-  }
-
-  Widget _overview(InstallmentTotals totals, String unit) {
-    final theme = Theme.of(context);
-    final s = installmentsStrings;
-    Widget row(String label, BigInt amount, Color color) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Text(
-            instalmentMoney(context, amount, unit),
-            style: theme.textTheme.titleMedium?.copyWith(color: color),
-          ),
-        ],
-      ),
-    );
-    return NexPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(s(context, 'overview'), style: theme.textTheme.titleSmall),
-          const SizedBox(height: NexSpacing.xs),
-          row(s(context, 'overdue'), totals.overdue, theme.colorScheme.error),
-          row(
-            _month == null ? s(context, 'thisMonth') : _month!.title(context),
-            totals.thisMonth,
-            theme.colorScheme.primary,
-          ),
-          row(
-            s(context, 'totalRemaining'),
-            totals.total,
-            theme.colorScheme.onSurface,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _next(InstallmentLine? next) {
-    if (next == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final s = installmentsStrings;
-    return NexPanel(
-      child: InkWell(
-        key: const ValueKey('installments-next'),
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        onTap: () => _open(next),
-        child: Padding(
-          padding: const EdgeInsets.all(NexSpacing.md),
-          child: Row(
-            children: [
-              Icon(Icons.event_outlined, color: theme.colorScheme.primary),
-              const SizedBox(width: NexSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s(context, 'nextPayment'),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      next.title,
-                      style: theme.textTheme.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      '${instalmentProviderName(context, next.provider)} · ${nexModuleDateLabel(context, next.due)}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
                 ),
-              ),
-              const SizedBox(width: NexSpacing.sm),
-              Text(
-                instalmentMoney(context, next.remaining, next.record.unit),
-                style: theme.textTheme.titleMedium,
-              ),
-            ],
-          ),
+                Text(
+                  instalmentMoney(context, totals.total, unit),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            Text(
+              [
+                s(context, 'nextOf', {'n': totals.lines.length}),
+                if (totals.overdue > BigInt.zero)
+                  '${s(context, 'overdue')}: ${instalmentMoney(context, totals.overdue, unit)}',
+              ].join(' · '),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
         ),
       ),
     );
@@ -413,16 +502,22 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       openLines,
       today: _today,
       solar: widget.store.solarCalendar,
-      month:
-          _month ??
-          NexModuleMonth.of(_today, solar: widget.store.solarCalendar),
+      month: NexModuleMonth.of(_today, solar: widget.store.solarCalendar),
     );
-    final unit = openLines.isEmpty ? 'toman' : openLines.first.record.unit;
     final visible = _visible();
     return Scaffold(
       appBar: NexAppBar(
         title: Text(s(context, 'title')),
-        actions: const [InstallmentPrivacyButton()],
+        actions: [
+          const InstallmentPrivacyButton(),
+          IconButton(
+            key: const ValueKey('installments-settings'),
+            tooltip: s(context, 'settings'),
+            onPressed: () =>
+                showInstalmentSettingsSheet(context, store: widget.store),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
       ),
       floatingActionButton: _records.isEmpty
           ? null
@@ -453,114 +548,216 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
                 label: Text(s(context, 'add')),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl +
-                    nexBottomInset(context) +
-                    kMinInteractiveDimension * 2,
-              ),
-              children: [
-                NexModuleHero(
-                  moduleId: 'installments',
-                  icon: Icons.calendar_view_month_outlined,
-                  eyebrow: s(context, 'totalRemaining'),
-                  headline: instalmentMoney(context, totals.total, unit),
-                  caption: openLines.isEmpty
-                      ? s(context, 'noNext')
-                      : s(context, 'nextOf', {'n': openLines.length}),
-                  chips: [
-                    '${s(context, 'overdue')}: ${instalmentMoney(context, totals.overdue, unit)}',
-                    '${_month == null ? s(context, 'thisMonth') : _month!.title(context)}: ${instalmentMoney(context, totals.thisMonth, unit)}',
-                  ],
-                  child: openLines.isEmpty
-                      ? null
-                      : Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton.icon(
-                            onPressed: () => _open(totals.next!),
-                            icon: const Icon(Icons.arrow_forward),
-                            label: Text(s(context, 'nextPayment')),
-                          ),
-                        ),
-                ),
-                const SizedBox(height: NexSpacing.md),
-                _overview(totals, unit),
-                const SizedBox(height: NexSpacing.md),
-                _next(totals.next),
-                const SizedBox(height: NexSpacing.md),
-                Text(
-                  s(context, 'filterProvider'),
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                const SizedBox(height: NexSpacing.xs),
-                InstallmentChoices(
-                  values: const [
-                    'any',
-                    'snappay',
-                    'digipay',
-                    'torobpay',
-                    'other',
-                  ],
-                  value: _provider,
-                  prefix: 'provider',
-                  onChanged: (v) => setState(() => _provider = v),
-                ),
-                const SizedBox(height: NexSpacing.sm),
-                Text(
-                  s(context, 'filterStatus'),
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                const SizedBox(height: NexSpacing.xs),
-                InstallmentChoices(
-                  values: const ['all', 'open', 'overdueFilter', 'paidFilter'],
-                  value: _status,
-                  onChanged: (v) => setState(() => _status = v),
-                ),
-                const SizedBox(height: NexSpacing.sm),
-                Wrap(
-                  spacing: NexSpacing.sm,
-                  children: [
-                    TextButton.icon(
-                      key: const ValueKey('installments-month'),
-                      onPressed: _pickMonth,
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: Text(
-                        _month == null
-                            ? s(context, 'monthAll')
-                            : _month!.title(context),
-                      ),
-                    ),
-                    if (_month != null)
-                      TextButton(
-                        onPressed: () => setState(() => _month = null),
-                        child: Text(s(context, 'all')),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: NexSpacing.md),
-                if (visible.isEmpty) Text(s(context, 'noMatches')),
-                ..._grouped(visible),
-                if (_otherRecords(openLines).isNotEmpty) ...[
-                  const SizedBox(height: NexSpacing.md),
-                  NexShelfHeading(
-                    icon: Icons.folder_outlined,
-                    title: s(context, 'otherRecords'),
+          : Builder(
+              builder: (context) {
+                final solar = widget.store.solarCalendar;
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    NexSpacing.md,
+                    NexSpacing.md,
+                    NexSpacing.md,
+                    NexSpacing.xl +
+                        nexBottomInset(context) +
+                        kMinInteractiveDimension * 2,
                   ),
-                  for (final record in _otherRecords(openLines))
-                    InstallmentRecordTile(
-                      key: ValueKey(
-                        'installments-record-${record.kind}-${record.id}',
+                  children: [
+                    _hero(totals.next, totals.overdue),
+                    const SizedBox(height: NexSpacing.md),
+                    _summary(totals, _settings.irrUnit.key),
+                    const SizedBox(height: NexSpacing.md),
+                    _filterRow(s, solar),
+                    const SizedBox(height: NexSpacing.md),
+                    if (visible.isEmpty) Text(s(context, 'noMatches')),
+                    ..._grouped(visible),
+                    if (_otherRecords(openLines).isNotEmpty) ...[
+                      const SizedBox(height: NexSpacing.md),
+                      NexShelfHeading(
+                        icon: Icons.folder_outlined,
+                        title: s(context, 'otherRecords'),
                       ),
-                      record: record,
-                      today: _today,
-                      onTap: () => _openRecord(record),
-                    ),
-                ],
-              ],
+                      for (final record in _otherRecords(openLines))
+                        InstallmentRecordTile(
+                          key: ValueKey(
+                            'installments-record-${record.kind}-${record.id}',
+                          ),
+                          record: record,
+                          today: _today,
+                          onTap: () => _openRecord(record),
+                        ),
+                    ],
+                  ],
+                );
+              },
             ),
+    );
+  }
+
+  Widget _filterRow(NexModuleStrings s, bool solar) {
+    final active = <({String key, String label, VoidCallback remove})>[
+      if (_provider != 'any')
+        (
+          key: 'installments-filter-chip-provider',
+          label: instalmentProviderName(context, _provider),
+          remove: () => setState(() => _provider = 'any'),
+        ),
+      if (_status != 'all')
+        (
+          key: 'installments-filter-chip-status',
+          label: s(context, _status),
+          remove: () => setState(() => _status = 'all'),
+        ),
+      if (_month != null)
+        (
+          key: 'installments-filter-chip-month',
+          label: _month!.title(context),
+          remove: () => setState(() => _month = null),
+        ),
+    ];
+    return Wrap(
+      spacing: NexSpacing.sm,
+      runSpacing: NexSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton.icon(
+          key: const ValueKey('installments-filters'),
+          onPressed: _openFilters,
+          icon: const Icon(Icons.filter_list),
+          label: Text(s(context, 'filters')),
+        ),
+        for (final chip in active)
+          InputChip(
+            key: ValueKey(chip.key),
+            label: Text(chip.label),
+            onDeleted: chip.remove,
+          ),
+        if (active.isNotEmpty)
+          TextButton(
+            key: const ValueKey('installments-filters-clear'),
+            onPressed: () => setState(() {
+              _provider = 'any';
+              _status = 'all';
+              _month = null;
+            }),
+            child: Text(s(context, 'all')),
+          ),
+      ],
+    );
+  }
+}
+
+/// The inside of the Filters sheet. It writes straight back through
+/// [onChanged], so the chips behind the sheet update as each choice is made.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({
+    required this.provider,
+    required this.status,
+    required this.month,
+    required this.months,
+    required this.current,
+    required this.onChanged,
+  });
+
+  final String provider, status;
+  final NexModuleMonth? month;
+  final List<NexModuleMonth> months;
+  final NexModuleMonth current;
+  final void Function(String provider, String status, NexModuleMonth? month)
+  onChanged;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late String _provider = widget.provider;
+  late String _status = widget.status;
+  late NexModuleMonth? _month = widget.month;
+
+  void _apply() => widget.onChanged(_provider, _status, _month);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = installmentsStrings;
+    final theme = Theme.of(context);
+    Widget monthRow(NexModuleMonth? month, String label, String key) =>
+        ListTile(
+          key: ValueKey(key),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            month == _month
+                ? Icons.radio_button_checked
+                : Icons.radio_button_off,
+          ),
+          title: Text(label),
+          onTap: () {
+            setState(() => _month = month);
+            _apply();
+          },
+        );
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(NexSpacing.md),
+        children: [
+          Text(s(context, 'filters'), style: theme.textTheme.titleLarge),
+          const SizedBox(height: NexSpacing.sm),
+          Text(s(context, 'filterProvider'), style: theme.textTheme.titleSmall),
+          const SizedBox(height: NexSpacing.xs),
+          InstallmentChoices(
+            values: const ['any', 'snappay', 'digipay', 'torobpay', 'other'],
+            value: _provider,
+            prefix: 'provider',
+            onChanged: (v) {
+              setState(() => _provider = v);
+              _apply();
+            },
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          Text(s(context, 'filterStatus'), style: theme.textTheme.titleSmall),
+          const SizedBox(height: NexSpacing.xs),
+          InstallmentChoices(
+            values: const ['all', 'open', 'overdueFilter', 'paidFilter'],
+            value: _status,
+            onChanged: (v) {
+              setState(() => _status = v);
+              _apply();
+            },
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          Text(s(context, 'filterMonth'), style: theme.textTheme.titleSmall),
+          const SizedBox(height: NexSpacing.xs),
+          monthRow(null, s(context, 'monthAll'), 'installments-month-all'),
+          monthRow(
+            widget.current,
+            s(context, 'monthThis'),
+            'installments-month-this',
+          ),
+          for (final month in widget.months)
+            if (month != widget.current)
+              monthRow(
+                month,
+                month.title(context),
+                'installments-month-${month.year}-${month.month}',
+              ),
+          const SizedBox(height: NexSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const ValueKey('installments-filters-reset'),
+              onPressed: () {
+                setState(() {
+                  _provider = 'any';
+                  _status = 'all';
+                  _month = null;
+                });
+                _apply();
+              },
+              child: Text(s(context, 'filtersReset')),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

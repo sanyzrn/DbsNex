@@ -8,7 +8,9 @@ import 'irr_unit.dart';
 import 'model.dart';
 import 'money_format.dart';
 import 'privacy.dart';
+import 'provider_picker.dart';
 import 'repository.dart';
+import 'settings.dart';
 import 'strings.dart';
 import 'widgets.dart';
 
@@ -17,9 +19,19 @@ import 'widgets.dart';
 /// statement can be the debt itself, with purchases as its details, or it can
 /// be a matching reference while the purchases keep their own schedules.
 class StatementEditor extends StatefulWidget {
-  const StatementEditor({super.key, required this.store, this.existing});
+  const StatementEditor({
+    super.key,
+    required this.store,
+    this.existing,
+    this.now,
+  });
   final NexModuleStore store;
   final InstalmentRecord? existing;
+
+  /// The day a fresh form's statement date starts from — the module's own
+  /// "today", so tests and a paused app agree with what gets saved.
+  final DateTime? now;
+
   @override
   State<StatementEditor> createState() => _StatementEditorState();
 }
@@ -34,8 +46,10 @@ class _StatementEditorState extends State<StatementEditor> {
   final _receipt = TextEditingController();
   final _rows = <InstallmentRowDraft>[];
   List<InstalmentRecord> _purchases = [];
+  List<InstalmentCustomProvider> _managedProviders = const [];
   Set<String> _linked = {};
   String _provider = 'digipay', _unit = 'toman', _mode = 'debt';
+  String _providerName = '', _providerCustomId = '';
   bool _saving = false, _failed = false;
   String? _error;
   NexModuleFormDraft? _draft;
@@ -47,6 +61,8 @@ class _StatementEditorState extends State<StatementEditor> {
     if (existing != null) {
       _title.text = existing.title;
       _provider = existing.provider;
+      _providerName = existing.providerName.trim();
+      _providerCustomId = existing.providerId.trim();
       _unit = existing.unit;
       _mode = existing.mode;
       _date.text = existing.raw['statementDate'] as String? ?? '';
@@ -66,7 +82,9 @@ class _StatementEditorState extends State<StatementEditor> {
         );
       }
     } else {
-      _date.text = instalmentDayKey(DateTime.now());
+      // A fresh form starts from the module's own "today", not the wall
+      // clock the editor happened to open on.
+      _date.text = instalmentDayKey(widget.now ?? DateTime.now());
       _rows.add(InstallmentRowDraft(widget.store.newId(), '', _date.text, ''));
     }
     _draft = NexModuleFormDraft(
@@ -83,6 +101,8 @@ class _StatementEditorState extends State<StatementEditor> {
       },
       () => {
         'provider': _provider,
+        'providerName': _providerName,
+        'providerCustomId': _providerCustomId,
         'unit': _unit,
         'mode': _mode,
         'linked': _linked.toList(),
@@ -98,44 +118,57 @@ class _StatementEditorState extends State<StatementEditor> {
       },
     );
     _draft?.start();
-    if (existing == null) unawaited(_loadDraft());
+    if (existing == null) unawaited(_initNew());
     unawaited(_loadPurchases());
   }
 
-  Future<void> _loadDraft() async {
+  /// A new statement says its money in the unit Settings chose; a draft
+  /// saved earlier keeps the unit it was entered with.
+  Future<void> _initNew() async {
+    final settings = await readInstalmentSettings(widget.store);
     final body = await _draft?.load();
-    if (body == null || !mounted) return;
-    _draft?.apply(body);
-    _provider = body['provider'] as String? ?? _provider;
-    _unit = body['unit'] as String? ?? _unit;
-    _mode = body['mode'] as String? ?? _mode;
-    final linked = body['linked'];
-    if (linked is List) {
-      _linked = {
-        for (final id in linked)
-          if (id is String) id,
-      };
-    }
-    final rows = body['rows'];
-    if (rows is List) {
-      for (final row in _rows) {
-        row.dispose();
+    if (!mounted) return;
+    setState(() {
+      _managedProviders = settings.providers;
+      if (body == null) {
+        _unit = settings.irrUnit.key;
+        return;
       }
-      _rows.clear();
-      for (final raw in rows) {
-        if (raw is Map) {
-          _rows.add(
-            InstallmentRowDraft(
-              raw['id'] as String? ?? widget.store.newId(),
-              raw['amount'] as String? ?? '',
-              raw['due'] as String? ?? '',
-              raw['deadline'] as String? ?? '',
-            ),
-          );
+      _draft?.apply(body);
+      _provider = body['provider'] as String? ?? _provider;
+      _providerName = body['providerName'] as String? ?? _providerName;
+      _providerCustomId =
+          body['providerCustomId'] as String? ?? _providerCustomId;
+      _unit = body['unit'] as String? ?? _unit;
+      _mode = body['mode'] as String? ?? _mode;
+      final linked = body['linked'];
+      if (linked is List) {
+        _linked = {
+          for (final id in linked)
+            if (id is String) id,
+        };
+      }
+      final rows = body['rows'];
+      if (rows is List) {
+        for (final row in _rows) {
+          row.dispose();
+        }
+        _rows.clear();
+        for (final raw in rows) {
+          if (raw is Map) {
+            _rows.add(
+              InstallmentRowDraft(
+                raw['id'] as String? ?? widget.store.newId(),
+                raw['amount'] as String? ?? '',
+                raw['due'] as String? ?? '',
+                raw['deadline'] as String? ?? '',
+              ),
+            );
+          }
         }
       }
-    }
-    if (mounted) setState(() {});
+      _draft?.start();
+    });
   }
 
   String _edit(BigInt rial) {
@@ -190,6 +223,10 @@ class _StatementEditorState extends State<StatementEditor> {
       final total = _amount;
       if (title.isEmpty) {
         _error = installmentsStrings(context, 'validationTitle');
+        return;
+      }
+      if (_provider == 'other' && _providerName.trim().length > 40) {
+        _error = installmentsStrings(context, 'providerNameNeeded');
         return;
       }
       if (total == null || total <= BigInt.zero) {
@@ -250,6 +287,10 @@ class _StatementEditorState extends State<StatementEditor> {
         'v': 1,
         'kind': 'statement',
         'provider': _provider,
+        if (_provider == 'other' && _providerName.trim().isNotEmpty)
+          'providerName': _providerName.trim(),
+        if (_provider == 'other' && _providerCustomId.trim().isNotEmpty)
+          'providerId': _providerCustomId.trim(),
         'title': title,
         'totalRial': total.toString(),
         'unit': _unit,
@@ -335,16 +376,25 @@ class _StatementEditorState extends State<StatementEditor> {
                 NexSpacing.xl + nexBottomInset(context),
               ),
               children: [
-                InstallmentChoices(
-                  values: const ['snappay', 'digipay', 'torobpay', 'other'],
-                  value: _provider,
-                  prefix: 'provider',
-                  onChanged: (v) {
-                    setState(() => _provider = v);
+                InstalmentProviderField(
+                  fieldKey: const ValueKey('statement-provider'),
+                  label: s(context, 'statementProvider'),
+                  value: InstalmentProviderChoice(
+                    id: _provider,
+                    name: _providerName,
+                    customId: _providerCustomId,
+                  ),
+                  providers: _managedProviders,
+                  onChanged: (choice) {
+                    setState(() {
+                      _provider = choice.id;
+                      _providerName = choice.name;
+                      _providerCustomId = choice.customId;
+                    });
                     _draft?.changed();
                   },
                 ),
-                const SizedBox(height: NexSpacing.md),
+                const SizedBox(height: NexSpacing.sm),
                 NexTextField(
                   key: const ValueKey('statement-title'),
                   controller: _title,
@@ -357,34 +407,9 @@ class _StatementEditorState extends State<StatementEditor> {
                   ),
                 ),
                 const SizedBox(height: NexSpacing.md),
-                InstallmentChoices(
-                  values: const ['toman', 'rial'],
-                  value: _unit,
-                  onChanged: (v) {
-                    final total = _amount;
-                    final rows = [
-                      for (final row in _rows)
-                        parseAmount(
-                          row.amount.text,
-                          'IRR',
-                          0,
-                          IrrUnit.fromKey(_unit),
-                        ),
-                    ];
-                    setState(() {
-                      _unit = v;
-                      if (total != null) _total.text = _edit(total);
-                      for (final (index, row) in _rows.indexed) {
-                        final rial = rows[index];
-                        if (rial != null) {
-                          row.amount.text = _edit(BigInt.from(rial));
-                        }
-                      }
-                    });
-                    _draft?.changed();
-                  },
-                ),
-                const SizedBox(height: NexSpacing.sm),
+                // The unit is not a control here either: it is a Settings
+                // choice for new entries, and it is written next to every
+                // amount.
                 InstallmentAmountField(
                   fieldKey: const ValueKey('statement-total'),
                   controller: _total,
@@ -501,11 +526,11 @@ class _StatementEditorState extends State<StatementEditor> {
                       value: _linked.contains(purchase.id),
                       title: Text(
                         purchase.title.isEmpty
-                            ? instalmentProviderName(context, purchase.provider)
+                            ? instalmentProviderLabel(context, purchase)
                             : purchase.title,
                       ),
                       subtitle: Text(
-                        instalmentProviderName(context, purchase.provider),
+                        instalmentProviderLabel(context, purchase),
                       ),
                       onChanged: (v) {
                         setState(() {

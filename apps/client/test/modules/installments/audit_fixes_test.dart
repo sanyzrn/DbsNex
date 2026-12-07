@@ -302,9 +302,7 @@ void main() {
     );
   });
 
-  testWidgets('a Persian-digit count still rebuilds the schedule', (
-    tester,
-  ) async {
+  testWidgets('the stepper sets the count without a keyboard', (tester) async {
     await tester.pumpWidget(
       app(InstallmentEditor(store: store, now: DateTime(2026, 12, 7))),
     );
@@ -319,9 +317,19 @@ void main() {
       find.byKey(const ValueKey('installments-total')),
       '1200000',
     );
-    final count = find.byKey(const ValueKey('installments-count'));
+    // No text field to type a count into: the stepper is the only way in,
+    // so a Persian keyboard can no longer produce a count that does not
+    // rebuild the schedule.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('installments-count')),
+        matching: find.byType(EditableText),
+      ),
+      findsNothing,
+    );
+    final count = find.byKey(const ValueKey('installments-count-minus'));
     await tester.ensureVisible(count);
-    await enterNexText(tester, count, '۳');
+    await tester.tap(count);
     await tester.pumpAndSettle();
     final save = find.byKey(const ValueKey('installments-save'));
     await tester.scrollUntilVisible(

@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **My Installments, clearer at a glance.** The dashboard leads with the next payment and a single summary, with all filters in one sheet as removable chips; paid rows show what was actually paid. A new purchase opens with a compact provider picker (add your own providers in Settings), a minus/plus instalment count, a plainly stated monthly rule and collapsible schedule rows, and an unsaved draft is offered — never applied silently. The rial/toman choice moved to module Settings; saved amounts never change.
+
 ## v2.9.14
 
 - **Six new notebooks with 35 templates.** Find Beauty services, Orders & projects, Sessions & learning, Home care, Personal journals and My library under Tools → Add modules. Search and archive pages locally; notebook records are included in Nex backups.
