@@ -33,9 +33,12 @@ void main() {
     expect(parseDateEntry('2026/10/00'), isNull);
     expect(parseDateEntry(''), isNull);
     expect(parseDateEntry('next tuesday'), isNull);
-    // The typed range is the calendar's own; a Jalali year such as 1405 is
-    // never silently stored as the civil year 1405.
-    expect(parseDateEntry('1405/07/14'), isNull);
+    // The field is on the reader's own calendar: a Jalali year such as 1405
+    // converts to the civil day it is, never silently stored as the civil
+    // year 1405.
+    expect(parseDateEntry('1405/07/14'), '2026-10-06');
+    // Years outside both windows are refused outright.
+    expect(parseDateEntry('0999/07/14'), isNull);
     expect(parseDateEntry('1899/12/31'), isNull);
     expect(parseDateEntry('2101/01/01'), isNull);
   });

@@ -10,6 +10,9 @@ class _NotebookEditor extends StatefulWidget {
     this.record,
     this.copy,
     this.copyFrom,
+    this.booking = false,
+    this.initialPerson,
+    this.previousVisit,
   });
 
   final NexModuleStore store;
@@ -21,13 +24,29 @@ class _NotebookEditor extends StatefulWidget {
   final Map<String, Object?>? copy;
   final String? copyFrom;
 
+  /// Opened from a client's history as the next appointment: a separate
+  /// record of its own, the customer already selected, and the words of a
+  /// booking rather than of an edit.
+  final bool booking;
+
+  /// The customer the appointment is for, already selected.
+  final String? initialPerson;
+
+  /// The latest visit of the same customer, for the optional "use details
+  /// from previous visit". Nothing of it is copied until the person asks.
+  final Map<String, Object?>? previousVisit;
+
   @override
   State<_NotebookEditor> createState() => _NotebookEditorState();
 }
 
 class _NotebookEditorState extends State<_NotebookEditor> {
   late final _seed = widget.record?.body ?? const <String, Object?>{};
-  late final _initial = widget.copy ?? _seed;
+  late final _initial = () {
+    final base = widget.copy ?? _seed;
+    final person = widget.initialPerson;
+    return person == null ? base : {...base, 'person': person};
+  }();
   late final _fields = widget.template.fields;
   late final _draft = NexModuleFormDraft(
     widget.store,
@@ -43,7 +62,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   bool _busy = false;
   bool _loading = true;
   bool _details = false;
+  bool _usedPreviousDetails = false;
   String? _error;
+
+  bool get _visitNotebook => widget.sharedClients;
 
   bool _hasController(NotebookField field) => !const {
     NotebookInput.choice,
@@ -144,7 +166,40 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         }
       }
       await widget.store.put(widget.kind, _id, saved);
+      // A photo this page no longer keeps is gone with its file — but only
+      // once no other page of the module still points at it.
+      await releaseNotebookPhotos(
+        widget.store,
+        widget.template.fields,
+        latest,
+        saved,
+      );
       await _draft.clear();
+    });
+  }
+
+  /// The optional part of a booking: the suitable fields of the last visit,
+  /// offered once and never forced. The date, the amounts, the photos, the
+  /// reminder and the archive state of the old visit are never among them —
+  /// a new appointment starts on its own day.
+  void _usePreviousDetails() {
+    final previous = widget.previousVisit;
+    final repeat = widget.template.repeatVisitFields;
+    if (previous == null || repeat == null) return;
+    setState(() {
+      _usedPreviousDetails = true;
+      _details = true;
+      for (final field in _fields) {
+        if (!repeat.contains(field.key)) continue;
+        final value = previous[field.key];
+        if (value == null) continue;
+        if (_controllers[field.key] case final controller?) {
+          controller.text = notebookText(value);
+        } else {
+          _values[field.key] = value;
+        }
+      }
+      _draft.changed();
     });
   }
 
@@ -256,14 +311,38 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     if (mounted && name != null) controller.text = name;
   }
 
+  /// The words of the screen, so an existing visit never again reads as a
+  /// form for a new one. A visit notebook says what a visit is for; the
+  /// other notebooks keep the words they already had.
+  String _title(BuildContext context) {
+    final words = notebookScreenStrings;
+    if (_visitNotebook && widget.record != null) {
+      return words(context, 'editVisit');
+    }
+    if (_visitNotebook && widget.booking) {
+      return words(context, 'bookAppointment');
+    }
+    return widget.template.label.inContext(context);
+  }
+
+  String _saveLabel(BuildContext context, AppLocalizations l10n) {
+    final words = notebookScreenStrings;
+    if (!_visitNotebook) return l10n.save;
+    if (widget.record != null) return words(context, 'updateVisit');
+    return widget.booking
+        ? words(context, 'bookAppointment')
+        : words(context, 'saveNewVisit');
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final words = notebookScreenStrings;
     final isArchived = _seed['archived'] == true;
+    final previous = widget.previousVisit;
     return Scaffold(
       appBar: NexAppBar(
-        title: Text(widget.template.label.inContext(context)),
+        title: Text(_title(context)),
         actions: [
           if (widget.record != null && widget.template.key == 'housekeeping')
             IconButton(
@@ -315,7 +394,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                       key: const ValueKey('notebook-save'),
                       onPressed: _busy ? null : _save,
                       icon: const Icon(Icons.check),
-                      label: Text(l10n.save),
+                      label: Text(_saveLabel(context, l10n)),
                     ),
                   ],
                 ),
@@ -327,9 +406,9 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               key: const ValueKey('notebook-editor-scroll'),
               padding: const EdgeInsetsDirectional.all(NexSpacing.md),
               children: [
-                if (widget.sharedClients &&
-                    widget.record != null &&
-                    widget.template.repeatVisitFields != null)
+                if (widget.record != null &&
+                    widget.template.repeatVisitFields != null &&
+                    _visitNotebook)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton.icon(
@@ -337,6 +416,19 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                       onPressed: _busy ? null : _copyVisit,
                       icon: const Icon(Icons.content_copy_outlined),
                       label: Text(words(context, 'copyVisit')),
+                    ),
+                  ),
+                if (widget.booking &&
+                    previous != null &&
+                    widget.template.repeatVisitFields != null &&
+                    !_usedPreviousDetails)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('notebook-use-previous'),
+                      onPressed: _busy ? null : _usePreviousDetails,
+                      icon: const Icon(Icons.library_books_outlined),
+                      label: Text(words(context, 'usePreviousDetails')),
                     ),
                   ),
                 for (final field in _fields.where(
@@ -399,6 +491,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
             controller: controller,
             value: _values[field.key],
             issues: _issues,
+            store: widget.store,
             onChanged: (value) {
               if (controller != null) return;
               setState(() {

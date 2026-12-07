@@ -193,6 +193,20 @@ class LibraryMaintenance {
         p.normalize(row['media_uri']! as String),
     };
 
+    // A module's records keep their photos as bare filenames relative to
+    // this root — `module-…`, flat like any other capture. A file one of
+    // them still points at is not a stray whatever the note tables say; a
+    // name that merely appears in a record's JSON protects its file too,
+    // because the only cost of a false positive is a file that outlives
+    // its usefulness, never one that vanishes.
+    for (final row in repo.db.select('SELECT body FROM module_records')) {
+      final body = row['body'];
+      if (body is! String) continue;
+      for (final match in RegExp(r'module-[A-Za-z0-9._-]+').allMatches(body)) {
+        referenced.add(p.normalize(p.join(root, match[0]!)));
+      }
+    }
+
     final cutoff = DateTime.now().subtract(minAge);
     var removed = 0;
     // Only the app-owned receipts folder is added; profile/ and every

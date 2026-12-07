@@ -145,7 +145,9 @@ void _registerMedicineMore(
       );
       await tester.enterText(
         find.byKey(const ValueKey('medicine-field-expiry')),
-        '1405/07/21',
+        // Impossible on every calendar. (A Jalali year such as 1405 now
+        // reads as the Jalali day it is, so it no longer proves this.)
+        '2026/02/30',
       );
       await _tapSave(tester);
       // A date error in the date field's words, not the number fields'.

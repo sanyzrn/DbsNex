@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 const homeCareTemplates = <NotebookTemplate>[
@@ -6,6 +7,7 @@ const homeCareTemplates = <NotebookTemplate>[
     'cooking',
     'Cooking planner',
     'پلنر آشپزی',
+    icon: Icons.restaurant_menu_outlined,
     titleKey: 'recipe',
     dateKey: 'mealDay',
     fields: [
@@ -78,6 +80,7 @@ const homeCareTemplates = <NotebookTemplate>[
     'child_care',
     'Child care log',
     'پلنر کودک',
+    icon: Icons.child_care,
     titleKey: 'date',
     dateKey: 'date',
     fields: [
@@ -148,6 +151,7 @@ const homeCareTemplates = <NotebookTemplate>[
     'housekeeping',
     'Housekeeping planner',
     'پلنر خانه‌داری',
+    icon: Icons.cleaning_services_outlined,
     titleKey: 'area',
     dateKey: 'week',
     fields: [
@@ -202,6 +206,7 @@ const homeCareTemplates = <NotebookTemplate>[
     'plants',
     'Plant care log',
     'دفتر نگهداری گل و گیاه',
+    icon: Icons.local_florist_outlined,
     titleKey: 'plant',
     dateKey: 'nextDate',
     fields: [

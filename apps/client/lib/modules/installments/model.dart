@@ -46,17 +46,24 @@ DateTime? instalmentDay(Object? raw) {
 }
 
 /// A day as a person typed it into a field: Persian or Latin digits, `/` or
-/// `-`, one or two digits for month and day. An impossible date — 30 February
-/// — is refused, never rolled into the next month: DateTime.tryParse would
-/// silently turn 2026-02-30 into 2026-03-02, which is a different agreement.
+/// `-`, one or two digits for month and day, on either calendar — the field
+/// itself is on the calendar the app is set to, so «۱۴۰۵/۰۹/۱۴» and
+/// «2026-12-05» are the same agreement. An impossible date — 30 February —
+/// is refused, never rolled into the next month: DateTime.tryParse would
+/// silently turn 2026-02-30 into 2026-03-02, which is a different
+/// agreement.
 DateTime? instalmentTypedDay(Object? raw) {
   if (raw is! String) return null;
   final text = normalizeNumber(raw).trim().replaceAll('/', '-');
   if (!RegExp(r'^\d{4}-\d{1,2}-\d{1,2}$').hasMatch(text)) return null;
   final parts = text.split('-');
-  return instalmentDay(
+  final civil = instalmentDay(
     '${parts[0]}-${parts[1].padLeft(2, '0')}-${parts[2].padLeft(2, '0')}',
   );
+  if (civil != null) return civil;
+  // A year this window cannot hold as a civil year is a Jalali year: the
+  // day is converted, and the stored key stays civil like every other.
+  return nexModuleTypedDay(raw);
 }
 
 String instalmentDayKey(DateTime day) =>

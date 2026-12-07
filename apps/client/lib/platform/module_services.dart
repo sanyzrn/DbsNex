@@ -126,6 +126,70 @@ extension NexModuleServices on NexServices {
   Future<void> cancelModuleReminders(String module) =>
       reminders.cancelModule(module);
 
+  /// A photo for a module record, picked with the app's own camera and
+  /// gallery, written under the app's media root flat like every other
+  /// capture and riding in every backup. The reference a record keeps is
+  /// the file's name relative to the media root — never an absolute path,
+  /// so a backup restored onto another phone still opens it.
+  ///
+  /// Null when the person cancelled or the copy failed; the original stays
+  /// untouched, and a half-written copy is swept with any other stray.
+  Future<String?> pickModulePhoto({required bool camera}) async {
+    final shot = await mediaPicker.pickImage(
+      camera ? MediaSource.camera : MediaSource.gallery,
+    );
+    if (shot == null) return null;
+    final extension = p.extension(shot.path).toLowerCase();
+    final dest = p.join(
+      mediaDir,
+      'module-'
+      '${DateTime.now().microsecondsSinceEpoch}'
+      '${RegExp(r'^\.[a-z0-9]{1,10}$').hasMatch(extension) ? extension : '.jpg'}',
+    );
+    try {
+      await File(shot.path).copy(dest);
+    } catch (_) {
+      return null;
+    }
+    return p.basename(dest);
+  }
+
+  /// The file behind a stored reference, as an absolute path in this
+  /// sandbox — or null when the reference is not a module photo at all: a
+  /// web address, an absolute path, a name from outside the media root.
+  String? modulePhotoPath(String reference) {
+    final trimmed = reference.trim();
+    if (trimmed.isEmpty ||
+        trimmed.contains('://') ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\') ||
+        p.isAbsolute(trimmed)) {
+      return null;
+    }
+    final root = p.canonicalize(mediaDir);
+    final candidate = p.canonicalize(p.join(mediaDir, trimmed));
+    return p.isWithin(root, candidate) && File(candidate).existsSync()
+        ? candidate
+        : null;
+  }
+
+  bool modulePhotoExists(String reference) =>
+      modulePhotoPath(reference) != null;
+
+  /// Deletes a photo file — only one inside the media root, and only one
+  /// this module's records no longer reference (the caller checks that;
+  /// see the notebooks' release helper). Failures keep the file.
+  Future<bool> deleteModulePhoto(String reference) async {
+    final path = modulePhotoPath(reference);
+    if (path == null) return false;
+    try {
+      await File(path).delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Rebuilds only available, installed modules; paused modules stay silent.
   Future<Set<int>> restoreModuleReminders() async {
     final wanted = <int>{};

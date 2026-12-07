@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 const personalJournalsTemplates = <NotebookTemplate>[
@@ -6,6 +7,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     'gratitude',
     'Gratitude journal',
     'پلنر شکرگزاری',
+    icon: Icons.volunteer_activism_outlined,
     titleKey: 'date',
     dateKey: 'date',
     fields: [
@@ -50,6 +52,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     'pregnancy_memories',
     'Pregnancy memories',
     'خاطرات نی‌نی',
+    icon: Icons.child_friendly_outlined,
     titleKey: 'date',
     dateKey: 'date',
     fields: [
@@ -95,6 +98,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     'love',
     'Love notebook',
     'دفتر عشق',
+    icon: Icons.favorite_outlined,
     titleKey: 'title',
     dateKey: 'date',
     statusKey: 'type',
@@ -146,6 +150,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     'friends',
     'Friends notebook',
     'دفتر رفیق',
+    icon: Icons.group_outlined,
     titleKey: 'event',
     dateKey: 'date',
     statusKey: 'type',
@@ -205,6 +210,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     'five_minutes',
     'Five Minutes with Myself',
     '۵ دقیقه با خودم',
+    icon: Icons.psychology_outlined,
     titleKey: 'date',
     dateKey: 'date',
     statusKey: 'phase',

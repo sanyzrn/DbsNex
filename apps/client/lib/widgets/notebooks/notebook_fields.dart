@@ -9,6 +9,7 @@ class _NotebookFieldView extends StatelessWidget {
     required this.value,
     required this.issues,
     required this.onChanged,
+    this.store,
   });
 
   final bool enabled;
@@ -18,6 +19,12 @@ class _NotebookFieldView extends StatelessWidget {
   final Object? value;
   final Map<String, NotebookWords> issues;
   final ValueChanged<Object?> onChanged;
+
+  /// The module's own store, for the photo fields: the picker and the
+  /// thumbnail read the app's media through it. Null in the few places a
+  /// field renders without one (a preview, a test), where a photo field
+  /// still works as a plain reference.
+  final NexModuleStore? store;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +42,7 @@ class _NotebookFieldView extends StatelessWidget {
         value: value,
         issues: issues,
         enabled: enabled,
+        store: store,
         onChanged: onChanged,
       );
     }
@@ -99,6 +107,7 @@ class _NotebookFieldView extends StatelessWidget {
       NotebookInput.money,
       NotebookInput.time,
       NotebookInput.date,
+      NotebookInput.photo,
     }.contains(input);
     final decoration = InputDecoration(
       labelText: label,
@@ -107,7 +116,8 @@ class _NotebookFieldView extends StatelessWidget {
       hintText: switch (input) {
         NotebookInput.date => 'YYYY-MM-DD',
         NotebookInput.time => 'HH:MM',
-        NotebookInput.reference => words(context, 'reference'),
+        NotebookInput.reference ||
+        NotebookInput.photo => words(context, 'reference'),
         _ => null,
       },
       suffixText: input == NotebookInput.money
@@ -133,6 +143,20 @@ class _NotebookFieldView extends StatelessWidget {
       },
       onChanged: (_) => onChanged(text.text),
     );
+    if (input == NotebookInput.photo) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          box,
+          if (enabled)
+            _NotebookPhotoActions(
+              store: store,
+              controller: text,
+              onChanged: onChanged,
+            ),
+        ],
+      );
+    }
     if (input == NotebookInput.date && enabled) {
       return NexModuleDateEntry(controller: text, hyphenated: true, child: box);
     }
@@ -172,6 +196,158 @@ class _NotebookFieldView extends StatelessWidget {
   }
 }
 
+/// The photo a notebook field carries: the actual picture behind the
+/// reference, or the two ways of choosing one. The reference itself stays
+/// plain text — a filename or a web address a person typed by hand still
+/// reads exactly as it did — but a photo picked here is the app's own file:
+/// kept under the media root, riding in every backup, openable offline.
+class _NotebookPhotoActions extends StatelessWidget {
+  const _NotebookPhotoActions({
+    required this.store,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final NexModuleStore? store;
+  final TextEditingController controller;
+  final ValueChanged<Object?> onChanged;
+
+  Future<void> pick(BuildContext context, {required bool camera}) async {
+    final store = this.store;
+    if (store == null) return;
+    final reference = await store.pickModulePhoto(camera: camera);
+    if (reference == null || !context.mounted) return;
+    controller.text = reference;
+    onChanged(reference);
+  }
+
+  Future<void> open(BuildContext context, String path) =>
+      Navigator.of(context)
+          .push(NexPageRoute<void>(builder: (_) => NexPhotoViewer.file(path)));
+
+  @override
+  Widget build(BuildContext context) {
+    // Listens to the field: a reference that arrives from the picker (or
+    // leaves with Remove) has to repaint these actions straight away — the
+    // editor does not rebuild its whole form for one field.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) =>
+          _PhotoActionsBody(actions: this, reference: value.text.trim()),
+    );
+  }
+}
+
+class _PhotoActionsBody extends StatelessWidget {
+  const _PhotoActionsBody({required this.actions, required this.reference});
+
+  final _NotebookPhotoActions actions;
+  final String reference;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = notebookScreenStrings;
+    final theme = Theme.of(context);
+    final store = actions.store;
+    final controller = actions.controller;
+    final path = store?.modulePhotoPath(reference);
+    if (path == null) {
+      // No library photo here yet — a typed filename, a web address, or
+      // nothing at all. Either way, the two ways of choosing one are the
+      // same two the app's own camera and gallery open.
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+        child: Wrap(
+          spacing: NexSpacing.sm,
+          runSpacing: NexSpacing.xs,
+          children: [
+            if (store != null)
+              ActionChip(
+                key: const ValueKey('notebook-photo-gallery'),
+                avatar: const Icon(Icons.photo_library_outlined),
+                label: Text(words(context, 'gallery')),
+                onPressed: () => actions.pick(context, camera: false),
+              ),
+            if (store?.hasCamera == true)
+              ActionChip(
+                key: const ValueKey('notebook-photo-camera'),
+                avatar: const Icon(Icons.photo_camera_outlined),
+                label: Text(words(context, 'camera')),
+                onPressed: () => actions.pick(context, camera: true),
+              ),
+            if (store == null && reference.isNotEmpty)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: NexSpacing.sm),
+                child: Text(
+                  words(context, 'photoMissing'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+      child: Row(
+        key: const ValueKey('notebook-photo-attached'),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(NexRadius.sm),
+            child: Image.file(
+              File(path),
+              key: const ValueKey('notebook-photo-thumb'),
+              width: 44,
+              height: 44,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => const SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(Icons.broken_image_outlined),
+              ),
+            ),
+          ),
+          const SizedBox(width: NexSpacing.sm),
+          Expanded(
+            child: Text(
+              reference,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('notebook-photo-open'),
+            tooltip: words(context, 'photoOpen'),
+            onPressed: () => actions.open(context, path),
+            icon: const Icon(Icons.open_in_new_outlined),
+          ),
+          if (store != null)
+            IconButton(
+              key: const ValueKey('notebook-photo-replace'),
+              tooltip: words(context, 'photoReplace'),
+              onPressed: () => actions.pick(context, camera: false),
+              icon: const Icon(Icons.refresh),
+            ),
+          IconButton(
+            key: const ValueKey('notebook-photo-remove'),
+            tooltip: words(context, 'photoRemove'),
+            onPressed: () {
+              controller.text = '';
+              actions.onChanged('');
+            },
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NotebookRows extends StatefulWidget {
   const _NotebookRows({
     super.key,
@@ -181,6 +357,7 @@ class _NotebookRows extends StatefulWidget {
     required this.issues,
     required this.enabled,
     required this.onChanged,
+    this.store,
   });
 
   final NotebookField field;
@@ -189,6 +366,7 @@ class _NotebookRows extends StatefulWidget {
   final Map<String, NotebookWords> issues;
   final bool enabled;
   final ValueChanged<Object?> onChanged;
+  final NexModuleStore? store;
 
   @override
   State<_NotebookRows> createState() => _NotebookRowsState();
@@ -308,6 +486,7 @@ class _NotebookRowsState extends State<_NotebookRows> {
                         controller: row.controllers[column.key],
                         value: row.values[column.key],
                         issues: widget.issues,
+                        store: widget.store,
                         onChanged: (value) {
                           if (row.controllers.containsKey(column.key)) return;
                           setState(() => row.values[column.key] = value);

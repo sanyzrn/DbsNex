@@ -197,4 +197,424 @@ void main() {
     expect(await store.get('page', 'prior'), original);
     expect(await store.list('client'), hasLength(1));
   });
+
+  group('client history fixes (2.9.14)', () {
+    Future<void> putVisit(
+      String id,
+      String template,
+      String name,
+      String visitDate, {
+      String? service,
+    }) async {
+      final clientId = notebookClientId(name);
+      await store.put('client', clientId, {
+        'person': {'id': clientId, 'name': name},
+      });
+      await store.put('page', id, {
+        'template': template,
+        'person': {'id': clientId, 'name': name},
+        'visitDate': visitDate,
+        'service': ?service,
+      });
+    }
+
+    Future<void> openHistory(
+      WidgetTester tester, {
+      String language = 'en',
+    }) async {
+      await tester.pumpWidget(
+        host(const BeautyServicesModule().screen(store), language: language),
+      );
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+      await settleNotebook(tester);
+    }
+
+    testWidgets('an appointment booked ahead is not a completed visit', (
+      tester,
+    ) async {
+      await putVisit('past', 'nails', 'Sara', '2026-11-01');
+      await putVisit('booked', 'nails', 'Sara', '2100-01-01');
+      await openHistory(tester);
+      final sara = find.byKey(
+        ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+      );
+      // The count says one visit; the appointment is named as what it is.
+      expect(
+        find.descendant(of: sara, matching: find.textContaining('1 visit')),
+        findsOneWidget,
+      );
+      await tester.tap(sara);
+      await settleNotebook(tester);
+      expect(
+        find.descendant(
+          of: sara,
+          matching: find.byKey(const ValueKey('notebook-client-visit-past')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Upcoming appointments'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-booked')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('alphabetical reads in the Persian order, and in English', (
+      tester,
+    ) async {
+      await putVisit('v1', 'nails', 'ویدا', '2026-11-01');
+      await putVisit('v2', 'nails', 'هانا', '2026-11-02');
+      await putVisit('v3', 'nails', 'alice', '2026-11-03');
+      await putVisit('v4', 'nails', 'Bob', '2026-11-04');
+
+      await openHistory(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-clients-sort')));
+      await settleNotebook(tester);
+      final order = [
+        for (final tile in tester.widgetList<ExpansionTile>(
+          find.byType(ExpansionTile),
+        ))
+          (tile.title as Row),
+      ];
+      String name(Row row) =>
+          ((row.children.first as Expanded).child as Text).data!;
+      // Code points alone would put «ه» before «و»; the Persian alphabet
+      // puts «و» first, and Latin names read case-folded.
+      final names = order.map(name).toList();
+      expect(names, ['ویدا', 'هانا', 'alice', 'Bob']);
+    });
+
+    testWidgets(
+      'service, range and name filters combine, with a visible reset',
+      (tester) async {
+        await putVisit('k1', 'keratin', 'Sara', '2026-11-01');
+        await putVisit('k2', 'keratin', 'Sara', '2026-12-01');
+        await putVisit('f1', 'facial', 'Sara', '2026-12-05', service: 'Hydra');
+        await putVisit('n1', 'nails', 'Maryam', '2026-12-06');
+        await openHistory(tester);
+        final saraTile = find.byKey(
+          ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+        );
+        await tester.tap(saraTile);
+        await settleNotebook(tester);
+
+        // Service: keratin only.
+        await tester.tap(
+          find.byKey(const ValueKey('notebook-clients-service')),
+        );
+        await tester.pump();
+        await tester.tap(find.text('Keratin planner').last);
+        await settleNotebook(tester);
+        expect(
+          find.byKey(const ValueKey('notebook-client-visit-k1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('notebook-client-visit-f1')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('notebook-clients-filtered')),
+          findsOneWidget,
+        );
+        expect(find.text('Showing 2 of 4 visits'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('notebook-clients-reset')),
+          findsOneWidget,
+        );
+
+        // Range on top: December only.
+        await tester.tap(find.byKey(const ValueKey('notebook-clients-date')));
+        await settleNotebook(tester);
+        await tester.tap(find.byKey(const ValueKey('notebook-range-from')));
+        await settleNotebook(tester);
+        await tester.tap(find.text('1').last);
+        await tester.tap(find.text('OK').last);
+        await settleNotebook(tester);
+        Navigator.of(
+          tester.element(find.byKey(const ValueKey('notebook-range-from'))),
+        ).pop();
+        await settleNotebook(tester);
+        expect(
+          find.byKey(const ValueKey('notebook-client-visit-k1')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('notebook-client-visit-k2')),
+          findsOneWidget,
+        );
+
+        // Name search narrows within that.
+        await enterNexText(tester, find.byType(TextField).first, 'mar');
+        await settleNotebook(tester);
+        expect(
+          find.byKey(
+            ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+          ),
+          findsNothing,
+        );
+
+        // Reset brings everything back.
+        await tester.tap(find.byKey(const ValueKey('notebook-clients-reset')));
+        await settleNotebook(tester);
+        await tester.tap(
+          find.byKey(
+            ValueKey('notebook-client-tile-${notebookClientId('Maryam')}'),
+          ),
+        );
+        await settleNotebook(tester);
+        expect(
+          find.byKey(const ValueKey('notebook-client-visit-n1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('notebook-clients-filtered')),
+          findsNothing,
+        );
+      },
+    );
+  });
+
+  group('booking the next appointment (2.9.14)', () {
+    Future<String> seedVisit(
+      String id,
+      String template,
+      String name,
+      String visitDate, {
+      String? service,
+      String? photo,
+      int? amountRial,
+      String? design,
+    }) async {
+      final clientId = notebookClientId(name);
+      await store.put('client', clientId, {
+        'person': {'id': clientId, 'name': name},
+      });
+      await store.put('page', id, {
+        'template': template,
+        'person': {'id': clientId, 'name': name},
+        'visitDate': visitDate,
+        'service': ?service,
+        'photo': ?photo,
+        'amountRial': ?amountRial,
+        'design': ?design,
+      });
+      return clientId;
+    }
+
+    Future<void> openHistory(WidgetTester tester) async {
+      await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+      await settleNotebook(tester);
+    }
+
+    testWidgets('an existing visit opens as an edit, in its own words', (
+      tester,
+    ) async {
+      await seedVisit('first', 'nails', 'Sara', '2026-11-01', design: 'French');
+      await openHistory(tester);
+      await tester.tap(
+        find.byKey(
+          ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+        ),
+      );
+      await settleNotebook(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-client-visit-first')),
+      );
+      await settleNotebook(tester);
+      // The screen says it is an edit of a visit; so does the button.
+      expect(find.text('Edit visit'), findsOneWidget);
+      expect(find.text('Update visit'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+    });
+
+    testWidgets(
+      'booking creates a separate record with the customer selected',
+      (tester) async {
+        await seedVisit('first', 'nails', 'Sara', '2026-11-01');
+        await openHistory(tester);
+        await tester.tap(
+          find.byKey(
+            ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+          ),
+        );
+        await settleNotebook(tester);
+        await tester.tap(
+          find.byKey(
+            ValueKey('notebook-client-book-cta-${notebookClientId('Sara')}'),
+          ),
+        );
+        await settleNotebook(tester);
+        // The words of a booking, and the customer already in the field.
+        expect(find.text('Book appointment'), findsAtLeastNWidgets(1));
+        final person = find.byKey(const ValueKey('notebook-field-person'));
+        final controller = (tester.widget(
+          find.descendant(of: person, matching: nexInputs()).first,
+        ) as TextField).controller!;
+        expect(controller.text, 'Sara');
+
+        await tester.tap(find.byKey(const ValueKey('notebook-save')));
+        await settleNotebook(tester);
+
+        final pages = await tester.runAsync(() => store.list('page'));
+        expect(pages, hasLength(2));
+        final booking = pages!.singleWhere((page) => page.id != 'first');
+        expect(booking.body['template'], 'nails');
+        expect(notebookMap(booking.body['person'])['name'], 'Sara');
+        expect(booking.body['visitDate'], isNot('2026-11-01'));
+        // The first record is exactly what it was.
+        expect(await store.get('page', 'first'), {
+          'template': 'nails',
+          'person': {'id': notebookClientId('Sara'), 'name': 'Sara'},
+          'visitDate': '2026-11-01',
+        });
+      },
+    );
+
+    testWidgets('previous details copy only what is worth carrying', (
+      tester,
+    ) async {
+      await seedVisit(
+        'first',
+        'nails',
+        'Sara',
+        '2026-11-01',
+        design: 'French',
+        photo: 'old.jpg',
+        amountRial: 500000,
+      );
+      await openHistory(tester);
+      await tester.tap(
+        find.byKey(
+          ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+        ),
+      );
+      await settleNotebook(tester);
+      await tester.tap(
+        find.byKey(
+          ValueKey('notebook-client-book-cta-${notebookClientId('Sara')}'),
+        ),
+      );
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-use-previous')));
+      await settleNotebook(tester);
+
+      await tester.tap(find.byKey(const ValueKey('notebook-save')));
+      await settleNotebook(tester);
+      final pages = await tester.runAsync(() => store.list('page'));
+      final booking = pages!.singleWhere((page) => page.id != 'first');
+      // What suits the next visit: the design. Never the old day, the
+      // amounts, the photo or anything of the old record's state.
+      expect(booking.body['design'], 'French');
+      // The photo, the amount and the archive state stay behind; the day
+      // is the new record's own (today, the day it was booked), never the
+      // old visit's.
+      for (final field in ['photo', 'amountRial', 'archived']) {
+        expect(booking.body.containsKey(field), isFalse, reason: field);
+      }
+      expect(
+        notebookDay(booking.body['visitDate']),
+        isNot(DateTime(2026, 11, 1)),
+      );
+    });
+
+    testWidgets(
+      'booking a second appointment, then editing it, leaves the first record unchanged',
+      (tester) async {
+        await seedVisit(
+          'first',
+          'nails',
+          'Sara',
+          '2026-11-01',
+          design: 'French',
+        );
+        await openHistory(tester);
+        await tester.tap(
+          find.byKey(
+            ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+          ),
+        );
+        await settleNotebook(tester);
+        await tester.tap(
+          find.byKey(
+            ValueKey('notebook-client-book-cta-${notebookClientId('Sara')}'),
+          ),
+        );
+        await settleNotebook(tester);
+        await tester.tap(find.byKey(const ValueKey('notebook-save')));
+        await settleNotebook(tester);
+
+        // Back in the history: the appointment is upcoming, and it opens for
+        // what it is — an edit of its own record.
+        await tester.tap(
+          find.byKey(
+            ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+          ),
+        );
+        await settleNotebook(tester);
+        final pages = await tester.runAsync(() => store.list('page'));
+        final bookingId = pages!.singleWhere((page) => page.id != 'first').id;
+        await tester.tap(
+          find.byKey(ValueKey('notebook-client-visit-$bookingId')),
+        );
+        await settleNotebook(tester);
+        expect(find.text('Edit visit'), findsOneWidget);
+        await enterNexText(
+          tester,
+          find.byKey(const ValueKey('notebook-field-design')),
+          'Stiletto',
+        );
+        await tester.tap(find.byKey(const ValueKey('notebook-save')));
+        await settleNotebook(tester);
+
+        // From the stored records: the booking changed, the first visit did
+        // not move.
+        final after = await tester.runAsync(() => store.list('page'));
+        expect(after, hasLength(2));
+        final booking = after!.singleWhere((page) => page.id == bookingId);
+        expect(booking.body['design'], 'Stiletto');
+        expect(await store.get('page', 'first'), {
+          'template': 'nails',
+          'person': {'id': notebookClientId('Sara'), 'name': 'Sara'},
+          'visitDate': '2026-11-01',
+          'design': 'French',
+        });
+      },
+    );
+  });
+
+  testWidgets('a narrow Persian phone holds the client history', (
+    tester,
+  ) async {
+    await store.put('client', notebookClientId('سارا'), {
+      'person': {'id': notebookClientId('سارا'), 'name': 'سارا'},
+    });
+    await store.put('page', 'v1', {
+      'template': 'nails',
+      'person': {'id': notebookClientId('سارا'), 'name': 'سارا'},
+      'visitDate': '2026-11-20',
+      'design': 'کاشت با طرح گل‌رز',
+    });
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      host(const BeautyServicesModule().screen(store), language: 'fa'),
+    );
+    await settleNotebook(tester);
+    await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+    await settleNotebook(tester);
+    await tester.tap(
+      find.byKey(ValueKey('notebook-client-tile-${notebookClientId('سارا')}')),
+    );
+    await settleNotebook(tester);
+    expect(
+      find.byKey(const ValueKey('notebook-client-visit-v1')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

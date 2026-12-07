@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 const ordersProjectsTemplates = <NotebookTemplate>[
@@ -6,6 +7,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'photography',
     'Photography planner',
     'پلنر عکاسی',
+    icon: Icons.photo_camera_outlined,
     titleKey: 'project',
     dateKey: 'shootDate',
     ordered: [('shootDate', 'deadline')],
@@ -70,6 +72,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'tailoring',
     'Tailoring planner',
     'پلنر خیاطی',
+    icon: Icons.checkroom_outlined,
     titleKey: 'person',
     dateKey: 'measured',
     ordered: [('measured', 'fitting'), ('fitting', 'delivery')],
@@ -154,6 +157,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'confectionery',
     'Confectionery planner',
     'پلنر قنادی',
+    icon: Icons.cake_outlined,
     titleKey: 'product',
     dateKey: 'delivery',
     fields: [
@@ -223,6 +227,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'content',
     'Content planner',
     'پلنر تولید محتوا',
+    icon: Icons.video_camera_front_outlined,
     titleKey: 'idea',
     dateKey: 'planned',
     statusKey: 'stage',
@@ -299,6 +304,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'order_intake',
     'Order intake',
     'پلنر ثبت سفارش',
+    icon: Icons.receipt_long_outlined,
     titleKey: 'number',
     dateKey: 'date',
     statusKey: 'status',
@@ -400,6 +406,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'printing',
     'Design and printing',
     'دفتر پروژهٔ طراحی و چاپ',
+    icon: Icons.print_outlined,
     titleKey: 'brief',
     dateKey: 'deadline',
     statusKey: 'status',
@@ -477,6 +484,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     'repairs',
     'Repairs and services',
     'دفتر تعمیرات و خدمات',
+    icon: Icons.build_outlined,
     titleKey: 'device',
     dateKey: 'date',
     statusKey: 'status',

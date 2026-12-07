@@ -162,3 +162,62 @@ class NexModuleStore {
   Stream<void> get changes =>
       _services.moduleChanges.where((changed) => changed == module).map((_) {});
 }
+
+/// The photos a module's records may keep, on the app's own media
+/// lifecycle. An extension, so the store's interface stays what it was: a
+/// test double of the store keeps compiling without knowing about photos,
+/// and a module that never picks one never sees these.
+extension NexModulePhotoStore on NexModuleStore {
+  /// A photo for one of this module's records, from the app's own camera or
+  /// gallery. Written under the media root like every other capture, riding
+  /// in every backup; what a record keeps is the reference this returns —
+  /// a bare filename relative to the media root, never an absolute path,
+  /// so a backup restored onto another phone still opens the photo itself.
+  ///
+  /// Null when the person cancelled or the copy failed. A photo a record
+  /// never takes is swept with any other stray, by the same pass that keeps
+  /// the app's own media honest.
+  Future<String?> pickModulePhoto({required bool camera}) async {
+    try {
+      return await _logged(
+        'pickPhoto',
+        () => _services.pickModulePhoto(camera: camera),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The photo behind a stored reference, as a path this sandbox can open —
+  /// or null when the reference is not one of this library's photos: a
+  /// filename typed by hand, or a web address. What a person reads offline
+  /// is the file itself; a reference alone opens nothing.
+  String? modulePhotoPath(String reference) {
+    try {
+      return _services.modulePhotoPath(reference);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool modulePhotoExists(String reference) =>
+      modulePhotoPath(reference) != null;
+
+  /// Whether this device can take a photo — the picker's own answer, because
+  /// the camera is a platform capability and a module must not guess.
+  bool get hasCamera => _services.mediaPicker.supportsCamera;
+
+  /// Deletes a photo file, inside the media root only. The notebooks'
+  /// release helper calls this once no record of this module points at the
+  /// reference anymore; a failure keeps the file.
+  Future<bool> deleteModulePhoto(String reference) async {
+    try {
+      return await _logged(
+        'deletePhoto',
+        () => _services.deleteModulePhoto(reference),
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 const sessionsLearningTemplates = <NotebookTemplate>[
@@ -6,6 +7,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'swimming',
     'Swimming instruction',
     'پلنر مربی شنا',
+    icon: Icons.pool_outlined,
     titleKey: 'person',
     dateKey: 'date',
     statusKey: 'progress',
@@ -73,6 +75,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'coaching',
     'Coaching planner',
     'پلنر مربی‌گری',
+    icon: Icons.sports_outlined,
     titleKey: 'group',
     dateKey: 'date',
     fields: [
@@ -145,6 +148,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'exercise',
     'Exercise log',
     'دفتر ورزشی',
+    icon: Icons.fitness_center_outlined,
     titleKey: 'date',
     dateKey: 'date',
     fields: [
@@ -200,6 +204,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'yoga',
     'Yoga instruction',
     'دفتر مربی یوگا',
+    icon: Icons.self_improvement_outlined,
     titleKey: 'date',
     dateKey: 'date',
     fields: [
@@ -258,6 +263,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'appointments',
     'Appointment log',
     'دفتر نوبت‌دهی',
+    icon: Icons.event_note_outlined,
     titleKey: 'person',
     dateKey: 'date',
     statusKey: 'status',
@@ -309,6 +315,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'attendance',
     'Attendance register',
     'پلنر حضور و غیاب',
+    icon: Icons.fact_check_outlined,
     titleKey: 'session',
     dateKey: 'date',
     fields: [
@@ -367,6 +374,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'study',
     'Study planner',
     'دفتر تحصیلی',
+    icon: Icons.school_outlined,
     titleKey: 'subject',
     dateKey: 'date',
     statusKey: 'status',
@@ -425,6 +433,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     'private_tutoring',
     'Private tutoring',
     'دفتر تدریس خصوصی',
+    icon: Icons.cast_for_education_outlined,
     titleKey: 'person',
     dateKey: 'date',
     statusKey: 'status',

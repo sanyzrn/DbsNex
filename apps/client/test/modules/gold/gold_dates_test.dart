@@ -9,7 +9,7 @@ import 'package:nex_client/modules/gold/gold_quotes_page.dart';
 import 'package:nex_client/modules/gold/gold_screen.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_core/nex_core.dart'
-    show nexDisplayDate, nexGregorianDate, nexPersianDate;
+    show nexDigits, nexDisplayDate, nexGregorianDate, nexPersianDate;
 
 import '../../support/nex_harness.dart';
 
@@ -116,22 +116,26 @@ void main() {
     await tester.tap(find.text('تأیید'));
     await tester.pumpAndSettle();
 
-    // The Jalali day lands in the field as the same civil day, in the
-    // module's own hyphenated entry format.
+    // The Jalali day lands in the field on the calendar the reader is on,
+    // and the record keeps the same day as the civil key it always kept.
     final now = nexPersianDate(DateTime.now());
-    final expected = isoDay(nexGregorianDate(now.year, now.month, 20));
+    final expectedField = nexDigits(
+      '${now.year}/${now.month.toString().padLeft(2, '0')}/20',
+      persian: true,
+    );
+    final expectedStored = isoDay(nexGregorianDate(now.year, now.month, 20));
     expect(
       tester
           .widget<TextFormField>(find.byKey(const ValueKey('gold-save-date')))
           .controller!
           .text,
-      expected,
+      expectedField,
     );
 
     await tester.tap(find.byKey(const ValueKey('gold-save-confirm')));
     await tester.pumpAndSettle();
     final records = await harness.services.moduleRecords('gold', 'quote');
-    expect(records.single.body['quoteDate'], expected);
+    expect(records.single.body['quoteDate'], expectedStored);
   });
 
   testWidgets('the detail sheet names the quote day on the shared label', (

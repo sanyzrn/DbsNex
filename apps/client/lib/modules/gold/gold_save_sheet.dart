@@ -9,6 +9,7 @@ import 'package:nex_client/modules/module_api.dart';
 import 'gold_fields.dart';
 import 'gold_format.dart';
 import 'gold_strings.dart';
+import 'gold_dates.dart' show goldQuoteDayKey;
 
 /// Asks for the quote's words and resolves to true when the person
 /// confirmed the save. The controllers belong to the screen, so an aborted
@@ -104,8 +105,9 @@ class _GoldSaveSheetState extends State<_GoldSaveSheet> {
                 validator: (text) {
                   final value = (text ?? '').trim();
                   if (value.isEmpty) return strings(context, 'required');
-                  if (!isIsoDate(value)) {
-                    return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)
+                  if (!isIsoDate(value) && goldQuoteDayKey(value) == null) {
+                    return RegExp(r'^\d{4}[-/]\d{1,2}[-/]\d{1,2}$')
+                            .hasMatch(normalizeGoldDate(value))
                         ? strings(context, 'dateNotReal')
                         : strings(context, 'dateBadFormat');
                   }
