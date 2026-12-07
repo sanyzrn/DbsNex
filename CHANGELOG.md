@@ -4,8 +4,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Specialist and personal notebooks.** Six notebook modules arrive in Tools: **Beauty services** (ten salon-visit planners, with a shared client list and visit history), **Orders & projects** (photography, tailoring, confectionery, content, order intake, printing, repairs), **Sessions & learning** (swimming, coaching, exercise, yoga, appointments, attendance, study, private tutoring), **Home care** (cooking, childcare, housekeeping, plants), **Personal journals** (gratitude, baby memories, love, friends, five minutes with yourself) and **My library** (books, excerpts and lending). Every page is created, read, edited, searched, archived and restored locally, and joins Nex backups. Existing tools gained the planned completions: paper marks for blank days in the Habits calendar, one-time occasions in Birthdays & occasions, service dates and costs on Warranties, equipment lending in Lent & Borrowed, and a daily-plan template in checklist capture.
-- **My Installments.** Keep Iranian credit purchases from SnappPay, DigiPay, TorobPay and other providers in one dashboard: editable schedules, separate due dates and payment deadlines, full or partial payments, reversible adjustments and monthly statements, with the shared calendar and reminders. Nex never signs in to a provider or pays anything.
+## v2.9.14
+
+- **Six new notebooks with 35 templates.** Find Beauty services, Orders & projects, Sessions & learning, Home care, Personal journals and My library under Tools → Add modules. Search and archive pages locally; notebook records are included in Nex backups.
+- **Beauty services.** Search the shared client list and see visits in date order, with the last visit and total visit count. Start an editable new visit from a previous one to reuse details like a hair-colour formula, without copying its date, amounts or reminders.
+- **My Installments.** Track credit purchases from SnappPay, DigiPay, TorobPay and other providers in one place. Edit schedules, track due dates and payment deadlines separately, record full or partial payments, and manage monthly statements with Nex’s existing calendar and reminders. Invalid dates are rejected, and cancelled installments no longer appear as upcoming. Nex records payments but does not make them.
+- **Improvements to existing tools.** Track equipment loans, record service dates and costs in Warranties, add one-time occasions, and use the new daily-plan checklist template. Blank days are easier to spot in the Habits calendar.
 
 ## v2.9.13
 
