@@ -94,6 +94,7 @@ class InstalmentSchedulePreview extends StatelessWidget {
     required this.locked,
     required this.invalidRowId,
     required this.keepsRows,
+    required this.schedulePending,
     required this.rowKey,
     required this.onRegenerate,
     required this.onRowChanged,
@@ -106,7 +107,7 @@ class InstalmentSchedulePreview extends StatelessWidget {
   final String unit;
   final bool locked;
   final String? invalidRowId;
-  final bool keepsRows;
+  final bool keepsRows, schedulePending;
   final GlobalKey Function(String id) rowKey;
   final VoidCallback onRegenerate;
   final ValueChanged<InstallmentRowDraft> onRowChanged;
@@ -136,8 +137,11 @@ class InstalmentSchedulePreview extends StatelessWidget {
               ),
           ],
         ),
-        if (keepsRows && !locked)
-          Text(s(context, 'scheduleKept'), style: theme.textTheme.bodySmall),
+        if ((keepsRows || schedulePending) && !locked)
+          Text(
+            s(context, schedulePending ? 'schedulePending' : 'scheduleKept'),
+            style: theme.textTheme.bodySmall,
+          ),
         ScheduleSummary(rows: rows, total: total, down: down, unit: unit),
         for (final (index, row) in rows.indexed)
           InstallmentRowCard(
@@ -247,4 +251,30 @@ class InstalmentPurchaseDetails extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<bool> confirmKeepingInstalmentPreview(BuildContext context) async {
+  final s = installmentsStrings;
+  return await nexShowDialog<bool>(
+        context: context,
+        builder: (dialogContext) => NexAlertDialog(
+          title: Text(s(dialogContext, 'keepPreviewTitle')),
+          content: NexDialogBody(
+            child: Text(s(dialogContext, 'keepPreviewBody')),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('installments-back-to-schedule'),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(s(dialogContext, 'backToSchedule')),
+            ),
+            TextButton(
+              key: const ValueKey('installments-keep-preview'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(s(dialogContext, 'keepPreview')),
+            ),
+          ],
+        ),
+      ) ==
+      true;
 }
