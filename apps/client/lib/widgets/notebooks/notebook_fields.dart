@@ -2,6 +2,7 @@ part of 'notebook_screen.dart';
 
 class _NotebookFieldView extends StatelessWidget {
   const _NotebookFieldView({
+    super.key,
     required this.enabled,
     required this.field,
     required this.id,

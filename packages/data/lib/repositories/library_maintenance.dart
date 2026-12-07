@@ -193,17 +193,42 @@ class LibraryMaintenance {
         p.normalize(row['media_uri']! as String),
     };
 
-    // A module's records keep their photos as bare filenames relative to
-    // this root — `module-…`, flat like any other capture. A file one of
-    // them still points at is not a stray whatever the note tables say; a
-    // name that merely appears in a record's JSON protects its file too,
-    // because the only cost of a false positive is a file that outlives
-    // its usefulness, never one that vanishes.
+    // A notebook edit only unlinks the reference. Collect persisted owners
+    // across every module and record kind before the aged-file sweep, including
+    // archives, nested rows, drafts and older plain filename references.
+    final rootEntities = dir.listSync(followLinks: false);
+    final flatFiles = {
+      for (final entity in rootEntities)
+        if (entity is File) p.basename(entity.path),
+    };
+    final moduleFilename = RegExp(r'module-[A-Za-z0-9._-]+');
+    void keepModuleMedia(Object? value) {
+      if (value is String) {
+        final filename = value.trim();
+        if (flatFiles.contains(filename)) {
+          referenced.add(p.normalize(p.join(root, filename)));
+        }
+        for (final match in moduleFilename.allMatches(value)) {
+          final name = match[0]!;
+          if (flatFiles.contains(name)) {
+            referenced.add(p.normalize(p.join(root, name)));
+          }
+        }
+      } else if (value is List) {
+        value.forEach(keepModuleMedia);
+      } else if (value is Map) {
+        value.values.forEach(keepModuleMedia);
+      }
+    }
+
     for (final row in repo.db.select('SELECT body FROM module_records')) {
       final body = row['body'];
-      if (body is! String) continue;
-      for (final match in RegExp(r'module-[A-Za-z0-9._-]+').allMatches(body)) {
-        referenced.add(p.normalize(p.join(root, match[0]!)));
+      if (body is! String) return 0;
+      try {
+        keepModuleMedia(jsonDecode(body));
+      } on FormatException {
+        // An unreadable owner is ambiguous. Keep the media for this pass.
+        return 0;
       }
     }
 
@@ -242,7 +267,7 @@ class LibraryMaintenance {
     }
     referenced.addAll(receiptReferences);
     final entities = [
-      ...dir.listSync(followLinks: false),
+      ...rootEntities,
       if (FileSystemEntity.typeSync(receipts.path, followLinks: false) ==
           FileSystemEntityType.directory)
         ...receipts.listSync(followLinks: false),

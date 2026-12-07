@@ -72,6 +72,44 @@ void main() {
     expect(maintenance.sweepOrphanMedia(), 0);
   });
 
+  test('a shared photo survives until the last archived or draft reference is gone', () {
+    const photo =
+        'module-beauty_services-01234567-89ab-7cde-8123-456789abcdef.png';
+    writeStaleModulePhoto(photo);
+    final records = moduleRecords();
+    records.put('beauty_services', 'page', 'one', {'photo': photo});
+    records.put('beauty_services', 'page', 'two', {
+      'template': 'tattoo',
+      'reference': photo,
+      'archived': true,
+    });
+    records.put('personal_journals', 'draft', 'three', {
+      'fields': {
+        'rows': [
+          {'unknownPhotoField': photo},
+        ],
+      },
+    });
+    records.delete('beauty_services', 'page', 'one');
+    expect(maintenance.sweepOrphanMedia(), 0);
+    records.delete('beauty_services', 'page', 'two');
+    expect(maintenance.sweepOrphanMedia(), 0);
+    records.delete('personal_journals', 'draft', 'three');
+    expect(maintenance.sweepOrphanMedia(), 1);
+    expect(File(p.join(mediaDir, photo)).existsSync(), isFalse);
+  });
+
+  test('plain legacy filename references protect existing bytes', () {
+    const photo = 'old gallery photo.jpg';
+    writeStaleModulePhoto(photo);
+    moduleRecords().put('beauty_services', 'page', 'p1', {
+      'template': 'nails',
+      'photo': photo,
+    });
+    expect(maintenance.sweepOrphanMedia(), 0);
+    expect(File(p.join(mediaDir, photo)).readAsStringSync(), 'photo');
+  });
+
   test('a fresh module photo is left alone, like any capture mid-flight', () {
     final file = File(p.join(mediaDir, 'module-4.png'))
       ..writeAsStringSync('photo');

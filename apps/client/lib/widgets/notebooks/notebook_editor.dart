@@ -10,8 +10,7 @@ class _NotebookEditor extends StatefulWidget {
     this.record,
     this.copy,
     this.copyFrom,
-    this.booking = false,
-    this.initialPerson,
+    this.bookingClient,
     this.previousVisit,
   });
 
@@ -27,10 +26,8 @@ class _NotebookEditor extends StatefulWidget {
   /// Opened from a client's history as the next appointment: a separate
   /// record of its own, the customer already selected, and the words of a
   /// booking rather than of an edit.
-  final bool booking;
-
-  /// The customer the appointment is for, already selected.
-  final String? initialPerson;
+  final ModuleRecord? bookingClient;
+  bool get booking => bookingClient != null;
 
   /// The latest visit of the same customer, for the optional "use details
   /// from previous visit". Nothing of it is copied until the person asks.
@@ -44,17 +41,38 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   late final _seed = widget.record?.body ?? const <String, Object?>{};
   late final _initial = () {
     final base = widget.copy ?? _seed;
-    final person = widget.initialPerson;
+    final person = widget.bookingClient?.body['person'];
     return person == null ? base : {...base, 'person': person};
   }();
   late final _fields = widget.template.fields;
   late final _draft = NexModuleFormDraft(
     widget.store,
-    '${widget.kind}:${widget.record?.id ?? '${widget.template.key}:${widget.copyFrom == null ? '' : 'copy:${widget.copyFrom}:'}new'}',
-    _seed,
+    _draftKey,
+    widget.bookingClient == null
+        ? _seed
+        : {
+            'bookingClientId': widget.bookingClient!.id,
+            'template': widget.template.key,
+          },
     _controllers,
-    () => {..._values, 'recordId': _id},
+    () => {
+      ..._values,
+      'recordId': _id,
+      'usedPreviousDetails': _usedPreviousDetails,
+    },
   );
+
+  String get _draftKey {
+    final kind = widget.kind;
+    if (widget.record case final record?) return '$kind:${record.id}';
+    final template = widget.template.key;
+    if (widget.bookingClient case final client?) {
+      return '$kind:$template:booking:${Uri.encodeComponent(client.id)}:new';
+    }
+    final from = widget.copyFrom;
+    return '$kind:$template:${from == null ? '' : 'copy:$from:'}new';
+  }
+
   final _controllers = <String, TextEditingController>{};
   final _values = <String, Object?>{};
   late String _id = widget.record?.id ?? widget.store.newId();
@@ -106,11 +124,17 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     final restored = await _draft.load();
     if (!mounted) return;
     if (restored != null) {
-      _draft.apply(restored);
+      _draft.apply(
+        widget.booking ? ({...restored}..remove('person')) : restored,
+      );
       for (final key in _values.keys.toList()) {
         if (restored.containsKey(key)) _values[key] = restored[key];
       }
-      if (restored['recordId'] case final String id) _id = id;
+      if (restored['recordId'] case final String id
+          when widget.record == null && id.isNotEmpty) {
+        _id = id;
+      }
+      _usedPreviousDetails = restored['usedPreviousDetails'] == true;
       _details = true;
     }
     _draft.start();
@@ -155,25 +179,30 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           : await widget.store.get(widget.kind, _id);
       if (latest == null) throw StateError('Page disappeared');
       final saved = widget.template.encode(latest, raw);
-      if (widget.sharedClients) {
+      if (widget.bookingClient case final client?) {
+        saved['person'] = {
+          ...notebookMap(client.body['person']),
+          'id': client.id,
+        };
+      } else if (widget.sharedClients) {
         final person = notebookMap(saved['person']);
         final canonical = notebookClientId(notebookText(person));
         if (canonical.isNotEmpty) {
-          await ensureNotebookClient(widget.store, person);
-          saved['person'] = {...person, 'id': canonical};
+          final original = notebookMap(latest['person']);
+          final originalId = original['id'];
+          final id =
+              originalId is String &&
+                  originalId.isNotEmpty &&
+                  notebookClientId(notebookText(original)) == canonical
+              ? originalId
+              : canonical;
+          await ensureNotebookClient(widget.store, person, id: id);
+          saved['person'] = {...person, 'id': id};
         } else {
           saved.remove('person');
         }
       }
       await widget.store.put(widget.kind, _id, saved);
-      // A photo this page no longer keeps is gone with its file — but only
-      // once no other page of the module still points at it.
-      await releaseNotebookPhotos(
-        widget.store,
-        widget.template.fields,
-        latest,
-        saved,
-      );
       await _draft.clear();
     });
   }
@@ -182,21 +211,33 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   /// offered once and never forced. The date, the amounts, the photos, the
   /// reminder and the archive state of the old visit are never among them —
   /// a new appointment starts on its own day.
+  Map<String, Object?> _repeatVisitDetails(Map<String, Object?> source) => {
+    for (final field in _fields)
+      if (widget.template.repeatVisitFields!.contains(field.key) &&
+          source[field.key] != null)
+        field.key: field.input == NotebookInput.rows
+            ? [
+                for (final row in notebookRows(source[field.key]))
+                  {
+                    for (final column in field.columns)
+                      if (row.containsKey(column.key))
+                        column.key: row[column.key],
+                  },
+              ]
+            : source[field.key],
+  };
+
   void _usePreviousDetails() {
     final previous = widget.previousVisit;
-    final repeat = widget.template.repeatVisitFields;
-    if (previous == null || repeat == null) return;
+    if (previous == null || widget.template.repeatVisitFields == null) return;
     setState(() {
       _usedPreviousDetails = true;
       _details = true;
-      for (final field in _fields) {
-        if (!repeat.contains(field.key)) continue;
-        final value = previous[field.key];
-        if (value == null) continue;
-        if (_controllers[field.key] case final controller?) {
-          controller.text = notebookText(value);
+      for (final entry in _repeatVisitDetails(previous).entries) {
+        if (_controllers[entry.key] case final controller?) {
+          controller.text = notebookText(entry.value);
         } else {
-          _values[field.key] = value;
+          _values[entry.key] = entry.value;
         }
       }
       _draft.changed();
@@ -210,19 +251,8 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         .where((row) => row.id == clientId)
         .firstOrNull;
     final copy = <String, Object?>{
+      ..._repeatVisitDetails(_seed),
       'person': notebookText(client?.body['person'] ?? person),
-      for (final field in _fields)
-        if (widget.template.repeatVisitFields!.contains(field.key))
-          field.key: field.input == NotebookInput.rows
-              ? [
-                  for (final row in notebookRows(_seed[field.key]))
-                    {
-                      for (final column in field.columns)
-                        if (row.containsKey(column.key))
-                          column.key: row[column.key],
-                    },
-                ]
-              : _seed[field.key],
     };
     await _notebookPush<void>(
       context,
@@ -485,7 +515,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _NotebookFieldView(
-            enabled: !_busy,
+            key: field.input == NotebookInput.rows
+                ? ValueKey((field.key, _usedPreviousDetails))
+                : null,
+            enabled: !_busy && !(widget.booking && field.key == 'person'),
             field: field,
             id: field.key,
             controller: controller,
@@ -501,6 +534,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
             },
           ),
           if (widget.sharedClients &&
+              !widget.booking &&
               field.key == 'person' &&
               controller != null &&
               widget.clients.isNotEmpty)
@@ -545,7 +579,10 @@ class _NotebookClientPickerState extends State<_NotebookClientPicker> {
     final query = notebookClientId(_search.text);
     final shown = [
       for (final client in widget.clients)
-        if (query.isEmpty || client.id.contains(query)) client,
+        if (query.isEmpty ||
+            notebookClientId(notebookText(client.body['person']))
+                .contains(query))
+          client,
     ];
     return SafeArea(
       child: Column(

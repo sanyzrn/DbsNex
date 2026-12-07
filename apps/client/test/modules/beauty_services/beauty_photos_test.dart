@@ -233,12 +233,17 @@ void main() {
     tester,
   ) async {
     final reference = await pickPhotoIntoEditor(tester);
-    expect(reference, matches(RegExp(r'^module-\d+\.png$')));
+    expect(
+      reference,
+      matches(RegExp(r'^module-beauty_services-[0-9a-f-]{36}\.png$')),
+    );
     final path = store.modulePhotoPath(reference)!;
     expect(p.isWithin(p.canonicalize(harness.services.mediaDir), path), isTrue);
     final bytes = await tester.runAsync(() => File(path).readAsBytes());
     expect(bytes, png);
     expect(store.modulePhotoExists(reference), isTrue);
+    final other = NexModuleStore(harness.services, 'personal_journals');
+    expect(other.modulePhotoPath(reference), isNull);
   });
 
   testWidgets('the thumbnail opens, and the saved page keeps the file', (
@@ -265,37 +270,42 @@ void main() {
     expect(store.modulePhotoPath(reference), isNotNull);
   });
 
-  testWidgets('removing a saved photo deletes a file nothing else points at', (
-    tester,
-  ) async {
-    final reference = await pickPhotoIntoEditor(tester);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('notebook-save')).hitTestable(),
-    );
-    await tester.tap(find.byKey(const ValueKey('notebook-save')).hitTestable());
-    await realTime(tester, rounds: 10);
+  testWidgets(
+    'removing a saved photo unlinks the page and defers file cleanup',
+    (tester) async {
+      final reference = await pickPhotoIntoEditor(tester);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('notebook-save')).hitTestable(),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-save')).hitTestable(),
+      );
+      await realTime(tester, rounds: 10);
 
-    final records = await tester.runAsync(() => store.list('page'));
-    final id = records!.single.id;
-    await openNailsEditor(tester, id);
-    await openDetails(tester);
-    await reveal(tester, find.byKey(const ValueKey('notebook-photo-thumb')));
-    await tester.tap(find.byKey(const ValueKey('notebook-photo-remove')));
-    await settleNotebook(tester);
-    expect(find.byKey(const ValueKey('notebook-photo-thumb')), findsNothing);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('notebook-save')).hitTestable(),
-    );
-    await tester.tap(find.byKey(const ValueKey('notebook-save')).hitTestable());
-    await realTime(tester, rounds: 10);
-    final after = await store.get('page', id);
-    expect(after!.containsKey('photo'), isFalse);
-    expect(
-      store.modulePhotoPath(reference),
-      isNull,
-      reason: 'the file went with the reference',
-    );
-  });
+      final records = await tester.runAsync(() => store.list('page'));
+      final id = records!.single.id;
+      await openNailsEditor(tester, id);
+      await openDetails(tester);
+      await reveal(tester, find.byKey(const ValueKey('notebook-photo-thumb')));
+      await tester.tap(find.byKey(const ValueKey('notebook-photo-remove')));
+      await settleNotebook(tester);
+      expect(find.byKey(const ValueKey('notebook-photo-thumb')), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('notebook-save')).hitTestable(),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-save')).hitTestable(),
+      );
+      await realTime(tester, rounds: 10);
+      final after = await store.get('page', id);
+      expect(after!.containsKey('photo'), isFalse);
+      expect(
+        store.modulePhotoPath(reference),
+        isNotNull,
+        reason: 'an editor cannot prove that no other owner still refers to the file',
+      );
+    },
+  );
 
   testWidgets('a file another page still keeps is not deleted', (tester) async {
     // A saved page with its photo, and a second page sharing that file.
@@ -306,10 +316,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('notebook-save')).hitTestable());
     await realTime(tester, rounds: 10);
     await store.put('page', 'sharer', {
-      'template': 'nails',
+      'template': 'tattoo',
       'person': {'id': 'mina', 'name': 'Mina'},
       'visitDate': '2026-11-28',
-      'photo': reference,
+      'reference': reference,
+    });
+    final other = NexModuleStore(harness.services, 'personal_journals');
+    await other.put('draft', 'page:new', {
+      'fields': {'photo': reference},
     });
 
     // Take the photo off the first page: the file stays, the other page
@@ -336,6 +350,8 @@ void main() {
   testWidgets('an older filename reference stays a readable reference', (
     tester,
   ) async {
+    final shared = File(p.join(harness.services.mediaDir, 'old photo.jpg'))
+      ..writeAsBytesSync(png);
     await store.put('page', 'legacy', {
       'template': 'nails',
       'person': {'id': 'sara', 'name': 'Sara'},
@@ -354,6 +370,14 @@ void main() {
     final body = await store.get('page', 'legacy');
     expect(body!['photo'], 'old photo.jpg');
     expect(store.modulePhotoPath('old photo.jpg'), isNull);
+    expect(shared.readAsBytesSync(), png);
+  });
+
+  test('a legacy picker reference still resolves inside the media root', () {
+    const name = 'module-1796660000000000.png';
+    final legacy = File(p.join(harness.services.mediaDir, name))
+      ..writeAsBytesSync(png);
+    expect(store.modulePhotoPath(name), p.canonicalize(legacy.path));
   });
 
   test("references that are not this library's files open nothing", () {

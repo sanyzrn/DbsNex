@@ -428,72 +428,38 @@ String notebookNameSortKey(String name) {
   return buffer.toString();
 }
 
-/// A visit that has happened: a dated one whose day has arrived, or one a
-/// person recorded without a date — it happened, even if we do not know
-/// when. A page dated ahead is an appointment someone booked, not a visit
-/// they have been paid for: it must not count as one, and it must not
-/// answer for "when did they last come".
-bool notebookVisitHappened(Map<String, Object?> body, DateTime now) {
+/// The appointment statuses that establish that a service did not happen.
+String? notebookVisitNoService(Map<String, Object?> body) =>
+    switch (body['status']) {
+      'cancelled' => 'cancelledVisit',
+      'no_show' => 'missedVisit',
+      _ => null,
+    };
+
+/// Used for date-based grouping only. A calendar day does not mark a visit
+/// completed. An explicit cancellation or no-show stays outside Upcoming.
+bool notebookVisitIsUpcoming(Map<String, Object?> body, DateTime now) {
   final day = notebookDay(body['visitDate']);
-  return day == null || !day.isAfter(DateTime(now.year, now.month, now.day));
+  return notebookVisitNoService(body) == null &&
+      day != null &&
+      day.isAfter(DateTime(now.year, now.month, now.day));
 }
 
 /// A shared client is an independent record. Each visit stores its stable
 /// reference and a readable name, so old visits survive edits and backups.
-Future<void> ensureNotebookClient(NexModuleStore store, Object? person) async {
+Future<void> ensureNotebookClient(
+  NexModuleStore store,
+  Object? person, {
+  String? id,
+}) async {
   final name = notebookText(person);
   if (name.isEmpty) return;
-  final id = notebookClientId(name);
-  if (await store.get('client', id) == null) {
-    await store.put('client', id, {
-      'person': {'id': id, 'name': name},
+  final key = id ?? notebookClientId(name);
+  if (key.isEmpty) return;
+  if (await store.get('client', key) == null) {
+    await store.put('client', key, {
+      'person': {'id': key, 'name': name},
     });
-  }
-}
-
-/// The photo references a notebook body keeps — every field the template
-/// marks as a photo, at the top level and inside rows.
-Iterable<String> notebookPhotoReferences(
-  List<NotebookField> fields,
-  Map<String, Object?> body,
-) sync* {
-  for (final field in fields) {
-    if (field.input == NotebookInput.photo) {
-      final text = notebookText(body[field.key]);
-      if (text.isNotEmpty) yield text;
-    }
-    if (field.input == NotebookInput.rows) {
-      for (final row in notebookRows(body[field.key])) {
-        yield* notebookPhotoReferences(field.columns, row);
-      }
-    }
-  }
-}
-
-/// A photo a saved page no longer keeps is deleted with its file — but only
-/// once no other page of this module points at it, because the sweep that
-/// tidies the app's own media keeps any file a module record still names.
-/// A name a person typed by hand, or a web address, is not this library's
-/// file and stays untouched.
-Future<void> releaseNotebookPhotos(
-  NexModuleStore store,
-  List<NotebookField> fields,
-  Map<String, Object?> before,
-  Map<String, Object?> after,
-) async {
-  final kept = notebookPhotoReferences(fields, after).toSet();
-  final gone = notebookPhotoReferences(
-    fields,
-    before,
-  ).where((reference) => !kept.contains(reference)).toList();
-  for (final reference in gone) {
-    final pages = await store.list('page');
-    if (pages.any(
-      (page) => notebookPhotoReferences(fields, page.body).contains(reference),
-    )) {
-      continue;
-    }
-    await store.deleteModulePhoto(reference);
   }
 }
 

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/beauty_services/module.dart';
@@ -102,7 +104,7 @@ void main() {
     // The most recently seen client leads the list.
     expect(tester.getTopLeft(maryam).dy, lessThan(tester.getTopLeft(sara).dy));
     expect(
-      find.descendant(of: sara, matching: find.textContaining('2 visits')),
+      find.descendant(of: sara, matching: find.textContaining('2 records')),
       findsOneWidget,
     );
 
@@ -235,13 +237,19 @@ void main() {
     ) async {
       await putVisit('past', 'nails', 'Sara', '2026-11-01');
       await putVisit('booked', 'nails', 'Sara', '2100-01-01');
+      await putVisit('cancelled', 'nails', 'Sara', '2100-01-03');
+      final cancelled = (await store.get('page', 'cancelled'))!;
+      await store.put('page', 'cancelled', {
+        ...cancelled,
+        'status': 'cancelled',
+      });
       await openHistory(tester);
       final sara = find.byKey(
         ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
       );
       // The count says one visit; the appointment is named as what it is.
       expect(
-        find.descendant(of: sara, matching: find.textContaining('1 visit')),
+        find.descendant(of: sara, matching: find.textContaining('1 record')),
         findsOneWidget,
       );
       await tester.tap(sara);
@@ -254,6 +262,20 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Upcoming appointments'), findsOneWidget);
+      final cancelledRow = find.byKey(
+        const ValueKey('notebook-client-visit-cancelled'),
+      );
+      expect(
+        find.descendant(
+          of: cancelledRow,
+          matching: find.textContaining('Cancelled'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(cancelledRow).dy,
+        lessThan(tester.getTopLeft(find.text('Upcoming appointments')).dy),
+      );
       expect(
         find.byKey(const ValueKey('notebook-client-visit-booked')),
         findsOneWidget,
@@ -318,7 +340,7 @@ void main() {
           find.byKey(const ValueKey('notebook-clients-filtered')),
           findsOneWidget,
         );
-        expect(find.text('Showing 2 of 4 visits'), findsOneWidget);
+        expect(find.text('Showing 2 of 4 records'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('notebook-clients-reset')),
           findsOneWidget,
@@ -409,6 +431,134 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
       await settleNotebook(tester);
     }
+
+    testWidgets(
+      'customer bookings resume independently of generic and edit drafts',
+      (tester) async {
+        final alice = await seedVisit(
+          'alice-old',
+          'nails',
+          'Alice',
+          '2026-10-01',
+        );
+        final bob = await seedVisit('bob-old', 'nails', 'Bob', '2026-10-02');
+        await store.put('draft', 'page:nails:new', {
+          'v': 1,
+          'base': '{}',
+          'fields': {
+            'person': 'Generic',
+            'design': 'Generic draft',
+            'recordId': 'generic-new',
+          },
+        });
+        final original = (await store.get('page', 'bob-old'))!;
+        await openHistory(tester);
+
+        Finder field(String id) => find.byKey(ValueKey('notebook-field-$id'));
+        Future<void> book(String client) async {
+          final button = find.byKey(ValueKey('notebook-client-book-$client'));
+          await tester.ensureVisible(button);
+          await tester.tap(button.hitTestable());
+          await settleNotebook(tester);
+        }
+
+        String person() => (tester.widget(
+          find.descendant(of: field('person'), matching: nexInputs()).first,
+        ) as TextField).controller!.text;
+
+        await book(alice);
+        expect(person(), 'Alice');
+        await enterNexText(tester, field('design'), 'Alice draft');
+        await tester.pageBack();
+        await settleNotebook(tester);
+        final aliceDraft = (await store.get(
+          'draft',
+          'page:nails:booking:$alice:new',
+        ))!;
+        final aliceId = notebookMap(aliceDraft['fields'])['recordId'];
+
+        await book(bob);
+        expect(person(), 'Bob');
+        expect(nexInputController(tester, field('design')).text, isEmpty);
+        await enterNexText(tester, field('design'), 'Bob booking');
+        await tester.tap(
+          find.byKey(const ValueKey('notebook-save')).hitTestable(),
+        );
+        await settleNotebook(tester);
+        final booking = (await store.list('page'))
+            .singleWhere((page) => page.body['design'] == 'Bob booking');
+        expect(notebookMap(booking.body['person'])['id'], bob);
+        expect(booking.id, isNot(aliceId));
+        expect(booking.id, isNot('generic-new'));
+        expect(await store.get('page', 'bob-old'), original);
+
+        // An edit draft, even one with a stale record ID, belongs to the
+        // existing page and cannot overwrite the independent appointment.
+        await store.put('draft', 'page:bob-old', {
+          'v': 1,
+          'base': jsonEncode(original),
+          'fields': {'design': 'Edit old visit', 'recordId': booking.id},
+        });
+        await tester.tap(
+          find.byKey(ValueKey('notebook-client-tile-$bob')).hitTestable(),
+        );
+        await settleNotebook(tester);
+        final oldVisit = find.byKey(
+          const ValueKey('notebook-client-visit-bob-old'),
+        );
+        await tester.ensureVisible(oldVisit);
+        await tester.tap(oldVisit.hitTestable());
+        await settleNotebook(tester);
+        expect(
+          nexInputController(tester, field('design')).text,
+          'Edit old visit',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('notebook-save')).hitTestable(),
+        );
+        await settleNotebook(tester);
+        expect(
+          (await store.get('page', 'bob-old'))!['design'],
+          'Edit old visit',
+        );
+        expect(await store.get('page', booking.id), booking.body);
+
+        await book(alice);
+        expect(person(), 'Alice');
+        expect(nexInputController(tester, field('design')).text, 'Alice draft');
+        await tester.tap(
+          find.byKey(const ValueKey('notebook-save')).hitTestable(),
+        );
+        await settleNotebook(tester);
+        expect(
+          (await store.get('page', aliceId as String))!['design'],
+          'Alice draft',
+        );
+        expect(await store.get('draft', 'page:nails:new'), isNotNull);
+      },
+    );
+
+    testWidgets('a customer without any visits can be found and booked', (
+      tester,
+    ) async {
+      const id = 'imported-stable-id';
+      await store.put('client', id, {
+        'person': {'id': id, 'name': 'مریم'},
+      });
+      await openHistory(tester);
+      await enterNexText(tester, find.byType(TextField).first, 'مریم');
+      await settleNotebook(tester);
+      final book = find.byKey(const ValueKey('notebook-client-book-$id'));
+      await tester.tap(book.hitTestable());
+      await settleNotebook(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-save')).hitTestable(),
+      );
+      await settleNotebook(tester);
+      final visit = (await store.list('page')).single;
+      expect(visit.body['person'], {'id': id, 'name': 'مریم'});
+      expect(await store.list('client'), hasLength(1));
+    });
 
     testWidgets('an existing visit opens as an edit, in its own words', (
       tester,

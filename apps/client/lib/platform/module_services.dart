@@ -134,7 +134,8 @@ extension NexModuleServices on NexServices {
   ///
   /// Null when the person cancelled or the copy failed; the original stays
   /// untouched, and a half-written copy is swept with any other stray.
-  Future<String?> pickModulePhoto({required bool camera}) async {
+  Future<String?> pickModulePhoto(String module, {required bool camera}) async {
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(module)) return null;
     final shot = await mediaPicker.pickImage(
       camera ? MediaSource.camera : MediaSource.gallery,
     );
@@ -142,8 +143,7 @@ extension NexModuleServices on NexServices {
     final extension = p.extension(shot.path).toLowerCase();
     final dest = p.join(
       mediaDir,
-      'module-'
-      '${DateTime.now().microsecondsSinceEpoch}'
+      'module-$module-${newUuidV7()}'
       '${RegExp(r'^\.[a-z0-9]{1,10}$').hasMatch(extension) ? extension : '.jpg'}',
     );
     try {
@@ -154,40 +154,24 @@ extension NexModuleServices on NexServices {
     return p.basename(dest);
   }
 
-  /// The file behind a stored reference, as an absolute path in this
-  /// sandbox — or null when the reference is not a module photo at all: a
-  /// web address, an absolute path, a name from outside the media root.
-  String? modulePhotoPath(String reference) {
-    final trimmed = reference.trim();
-    if (trimmed.isEmpty ||
-        trimmed.contains('://') ||
-        trimmed.contains('/') ||
-        trimmed.contains('\\') ||
-        p.isAbsolute(trimmed)) {
+  /// Resolves files issued for this module and legacy picker filenames.
+  /// Other basenames remain text references even if a matching file exists.
+  String? modulePhotoPath(String module, String reference) {
+    final name = reference.trim();
+    final owned = RegExp(
+      '^${RegExp.escape('module-$module-')}'
+      r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9]{1,10}$',
+    );
+    final legacy = RegExp(r'^module-[0-9]+\.[a-z0-9]{1,10}$');
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(module) ||
+        !(owned.hasMatch(name) || legacy.hasMatch(name))) {
       return null;
     }
-    final root = p.canonicalize(mediaDir);
-    final candidate = p.canonicalize(p.join(mediaDir, trimmed));
-    return p.isWithin(root, candidate) && File(candidate).existsSync()
+    final candidate = p.join(p.canonicalize(mediaDir), name);
+    return FileSystemEntity.typeSync(candidate, followLinks: false) ==
+            FileSystemEntityType.file
         ? candidate
         : null;
-  }
-
-  bool modulePhotoExists(String reference) =>
-      modulePhotoPath(reference) != null;
-
-  /// Deletes a photo file — only one inside the media root, and only one
-  /// this module's records no longer reference (the caller checks that;
-  /// see the notebooks' release helper). Failures keep the file.
-  Future<bool> deleteModulePhoto(String reference) async {
-    final path = modulePhotoPath(reference);
-    if (path == null) return false;
-    try {
-      await File(path).delete();
-      return true;
-    } catch (_) {
-      return false;
-    }
   }
 
   /// Rebuilds only available, installed modules; paused modules stay silent.

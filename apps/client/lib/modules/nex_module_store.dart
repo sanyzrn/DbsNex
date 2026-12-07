@@ -181,7 +181,7 @@ extension NexModulePhotoStore on NexModuleStore {
     try {
       return await _logged(
         'pickPhoto',
-        () => _services.pickModulePhoto(camera: camera),
+        () => _services.pickModulePhoto(module, camera: camera),
       );
     } catch (_) {
       return null;
@@ -194,7 +194,7 @@ extension NexModulePhotoStore on NexModuleStore {
   /// is the file itself; a reference alone opens nothing.
   String? modulePhotoPath(String reference) {
     try {
-      return _services.modulePhotoPath(reference);
+      return _services.modulePhotoPath(module, reference);
     } catch (_) {
       return null;
     }
@@ -206,18 +206,4 @@ extension NexModulePhotoStore on NexModuleStore {
   /// Whether this device can take a photo — the picker's own answer, because
   /// the camera is a platform capability and a module must not guess.
   bool get hasCamera => _services.mediaPicker.supportsCamera;
-
-  /// Deletes a photo file, inside the media root only. The notebooks'
-  /// release helper calls this once no record of this module points at the
-  /// reference anymore; a failure keeps the file.
-  Future<bool> deleteModulePhoto(String reference) async {
-    try {
-      return await _logged(
-        'deletePhoto',
-        () => _services.deleteModulePhoto(reference),
-      );
-    } catch (_) {
-      return false;
-    }
-  }
 }

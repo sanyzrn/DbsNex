@@ -2,9 +2,8 @@ part of 'notebook_screen.dart';
 
 enum _NotebookClientSort { recent, name }
 
-/// The shared client history: one compact card a customer, the actual
-/// visits with a count and a last visit, the appointments booked ahead
-/// named as what they are, and the next appointment one button away.
+/// The shared client history: earlier records and upcoming appointments,
+/// with a booking action for every customer.
 ///
 /// The filters — a name, a service, a range of days on the calendar the app
 /// is set to — combine, and when any of them is at work the counts and the
@@ -106,7 +105,12 @@ class _NotebookClientsState extends State<_NotebookClients> {
     try {
       final now = DateTime.now();
       final previous = visits
-          .where((visit) => notebookVisitHappened(visit.body, now))
+          .where(
+            (visit) =>
+                !notebookVisitIsUpcoming(visit.body, now) &&
+                notebookVisitNoService(visit.body) == null &&
+                visit.body['status'] != 'booked',
+          )
           .toList();
       final previousBody = previous.isEmpty ? null : previous.first.body;
       final template =
@@ -120,8 +124,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           kind: 'page',
           clients: clients,
           sharedClients: true,
-          booking: true,
-          initialPerson: notebookText(client.body['person']),
+          bookingClient: client,
           previousVisit: previousBody,
         ),
       );
@@ -153,7 +156,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
     String text;
     try {
       text = await File(file.path).readAsString(encoding: utf8);
-    } on FormatException {
+    } on Exception {
       if (mounted) {
         nexShowBanner(context, message: words(context, 'importReadError'));
       }
@@ -167,10 +170,12 @@ class _NotebookClientsState extends State<_NotebookClients> {
       return;
     }
     final clients = await widget.store.list('client');
-    final preview = previewNotebookClientsCsv(
-      read,
-      clients.map((client) => client.id).toSet(),
-    );
+    final preview = previewNotebookClientsCsv(read, {
+      for (final client in clients) ...[
+        client.id,
+        notebookClientId(notebookText(client.body['person'])),
+      ],
+    });
     if (!mounted) return;
     final added = await nexShowSheet<int>(
       context: context,
@@ -255,6 +260,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
             });
           }
 
+          if (_service case final selected?) services.add(selected);
           final filtering = _filtering || _search.text.trim().isNotEmpty;
           final totalVisits = groups.values.expand((visits) => visits).length;
 
@@ -264,14 +270,13 @@ class _NotebookClientsState extends State<_NotebookClients> {
             {'n': count, 'date': nexModuleDateLabel(context, last)},
           );
 
-          // What the cards below speak for. Unfiltered, that is every
-          // visit that has happened; filtered, the matching subset — and
-          // the count line above the cards says so.
+          // The history counts dated records. A past date says nothing
+          // about whether the customer arrived.
           final cards = <Widget>[];
           final query = notebookClientId(_search.text);
           final sorted = clients.where((client) {
-            if (!groups.containsKey(client.id)) return false;
-            return query.isEmpty || client.id.contains(query);
+            final name = notebookClientId(notebookText(client.body['person']));
+            return name.isNotEmpty && name.contains(query);
           }).toList();
           sorted.sort((a, b) {
             if (_sort == _NotebookClientSort.name) {
@@ -279,34 +284,37 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 notebookText(a.body['person']),
               ).compareTo(notebookNameSortKey(notebookText(b.body['person'])));
             }
-            DateTime lastActual(ModuleRecord client) {
-              for (final visit in groups[client.id]!) {
-                if (notebookVisitHappened(visit.body, now)) {
+            DateTime? lastHistoryDay(ModuleRecord client) {
+              for (final visit in groups[client.id] ?? const <ModuleRecord>[]) {
+                if (!notebookVisitIsUpcoming(visit.body, now) &&
+                    notebookVisitNoService(visit.body) == null) {
                   return visitDay(visit);
                 }
               }
-              return client.updatedAt;
+              return null;
             }
 
-            return lastActual(b).compareTo(lastActual(a));
+            final first = lastHistoryDay(a), second = lastHistoryDay(b);
+            if (first == null) return second == null ? 0 : 1;
+            return second == null ? -1 : second.compareTo(first);
           });
           var shownVisits = 0;
           for (final client in sorted) {
-            final visits = groups[client.id]!;
+            final visits = groups[client.id] ?? const <ModuleRecord>[];
             final matching = filtering
                 ? visits.where(_pageMatchesFilters).toList()
                 : visits;
-            if (matching.isEmpty) continue;
+            if (_filtering && matching.isEmpty) continue;
             shownVisits += matching.length;
-            final actual = [
-              for (final visit in matching)
-                if (notebookVisitHappened(visit.body, now)) visit,
-            ];
-            final upcoming = [
-              for (final visit in matching)
-                if (!notebookVisitHappened(visit.body, now)) visit,
-            ];
-            final countSource = filtering ? matching : actual;
+            final upcoming = matching
+                .where((visit) => notebookVisitIsUpcoming(visit.body, now))
+                .toList();
+            final earlier = matching.where(
+              (visit) => !notebookVisitIsUpcoming(visit.body, now),
+            );
+            final countSource = (_filtering ? matching : earlier)
+                .where((visit) => notebookVisitNoService(visit.body) == null)
+                .toList();
             final latest = countSource.isEmpty
                 ? client.updatedAt
                 : visitDay(countSource.first);
@@ -338,7 +346,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 ),
                 subtitle: Text(
                   latestSource == null
-                      ? words(context, 'noUpcoming')
+                      ? words(context, 'noHistoryRecords')
                       : _serviceText(latestSource, lookup, context) == null
                       ? visitSummary(countSource.length, latest)
                       : '${visitSummary(countSource.length, latest)} · '
@@ -360,7 +368,8 @@ class _NotebookClientsState extends State<_NotebookClients> {
                       label: Text(words(context, 'bookNew')),
                     ),
                   ),
-                  for (final visit in actual) _visitRow(visit, clients, lookup),
+                  for (final visit in earlier)
+                    _visitRow(visit, clients, lookup),
                   if (upcoming.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -376,7 +385,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
                         ),
                       ),
                     ),
-                    for (final visit in upcoming)
+                    for (final visit in upcoming.reversed)
                       _visitRow(visit, clients, lookup),
                   ],
                 ],
@@ -548,6 +557,11 @@ class _NotebookClientsState extends State<_NotebookClients> {
     final template = lookup[visit.body['template']]!;
     final day = notebookDay(visit.body['visitDate']);
     final service = _serviceText(visit, lookup, context);
+    final details = [
+      if (day != null) nexModuleDateLabel(context, day),
+      if (notebookVisitNoService(visit.body) case final state?)
+        notebookScreenStrings(context, state),
+    ];
     return ListTile(
       key: ValueKey('notebook-client-visit-${visit.id}'),
       leading: Icon(
@@ -558,7 +572,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
       title: service == null
           ? Text(template.label.inContext(context))
           : Text(service),
-      subtitle: day == null ? null : Text(nexModuleDateLabel(context, day)),
+      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
       onTap: () => _open(template, visit, clients),
     );
   }
