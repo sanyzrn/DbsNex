@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/modules/installments/detail.dart';
 import 'package:nex_client/modules/installments/editor.dart';
 import 'package:nex_client/modules/installments/editor_widgets.dart';
 import 'package:nex_client/modules/installments/home.dart';
@@ -164,6 +165,88 @@ void main() {
     expect(find.byKey(const ValueKey('installments-line-r2')), findsOneWidget);
     expect(find.text('Later'), findsNothing);
     expect(find.text('Cancelled'), findsWidgets);
+  });
+
+  testWidgets('Cancel the instalment cancels the row from the sheet', (
+    tester,
+  ) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        title: 'Cancelled buy',
+        rows: [rowBody('r1', 600000, due: '2026-02-20')],
+      ),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-detail-adjust')));
+    await tester.pumpAndSettle();
+    // The sheet labels the choice with its word-table key; the event it
+    // sends must be the model's own cancellation, not the label.
+    await tester.tap(find.text('Cancel the instalment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('adjust-save')));
+    await settle(tester);
+
+    final saved = await store.get('purchase', 'p1');
+    final standing = InstalmentRecord(
+      'p1',
+      'purchase',
+      saved!,
+    ).standing('r1', DateTime(2026, 1, 15));
+    expect(standing.cancelled, isTrue);
+    expect(standing.status, 'cancelled');
+    expect(standing.remaining, BigInt.zero);
+    expect(find.text('Could not record the adjustment.'), findsNothing);
+  });
+
+  testWidgets('a partial payment with a fee fits a small Persian phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        title: 'پالتوی زمستانی',
+        rows: [rowBody('r1', 600000, due: '2026-01-10')],
+        events: [
+          eventBody('e1', 'r1', 'payment', '2026-01-05', amount: 200000),
+          eventBody('e2', 'r1', 'fee', '2026-01-12', amount: 50000),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+        locale: const Locale('fa'),
+      ),
+    );
+    await settle(tester);
+    // What is left, what was paid and the fee are all money: on a narrow
+    // screen they wrap, and nothing is clipped away. The fixture is in
+    // tomans, so 450,000 rial reads as ۴۵٬۰۰۰ تومان.
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('۴۵٬۰۰۰'), findsWidgets);
+    expect(find.textContaining('۲۰٬۰۰۰'), findsWidgets);
+    expect(find.textContaining('۵٬۰۰۰'), findsWidgets);
   });
 
   test('an impossible date is refused, never rolled over', () {
