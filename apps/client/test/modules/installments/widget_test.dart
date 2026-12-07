@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/modules/installments/adjust_sheet.dart';
 import 'package:nex_client/modules/installments/detail.dart';
 import 'package:nex_client/modules/installments/editor.dart';
 import 'package:nex_client/modules/installments/home.dart';
 import 'package:nex_client/modules/installments/model.dart';
+import 'package:nex_client/modules/installments/payment_sheet.dart';
 import 'package:nex_client/modules/installments/statement_editor.dart';
 import 'package:nex_client/modules/module_api.dart';
 
@@ -188,7 +190,18 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('payment-full')));
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('payment-save')));
+    final save = find.byKey(const ValueKey('payment-save'));
+    await tester.scrollUntilVisible(
+      save,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(PaymentSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(save.hitTestable());
     await settle(tester);
     final record = InstalmentRecord.fromRecord(
       (await store.list('purchase')).single,
@@ -251,7 +264,18 @@ void main() {
       find.byKey(const ValueKey('adjust-amount')),
       '20,000',
     );
-    await tester.tap(find.byKey(const ValueKey('adjust-save')));
+    final save = find.byKey(const ValueKey('adjust-save'));
+    await tester.scrollUntilVisible(
+      save,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(AdjustSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(save.hitTestable());
     await settle(tester);
     final record = InstalmentRecord.fromRecord(
       (await store.list('purchase')).single,
@@ -287,7 +311,9 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.byKey(const ValueKey('statement-save')));
+    await tester.tap(
+      find.byKey(const ValueKey('statement-save')).hitTestable(),
+    );
     await settle(tester);
     final records = await store.list('statement');
     expect(records, hasLength(1));

@@ -87,11 +87,25 @@ String _providerKey(String id) => switch (id) {
 
 // A module write and its alarm reconciliation must stay together, including
 // when separate screens or the host's recovery hook are using different stores.
-Future<void> _reminderTail = Future.value();
+Future<void>? _reminderTail;
 
 Future<T> serializeInstallments<T>(Future<T> Function() action) {
-  final next = _reminderTail.then((_) => action());
-  _reminderTail = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  final pending = _reminderTail;
+  final next = pending == null
+      ? Future<T>.microtask(action)
+      : pending.then((_) => action());
+  late final Future<void> tail;
+
+  void clearTail() {
+    // An idle queue should not retain a completed future from another zone.
+    if (identical(_reminderTail, tail)) _reminderTail = null;
+  }
+
+  tail = next.then<void>(
+    (_) => clearTail(),
+    onError: (Object _, StackTrace _) => clearTail(),
+  );
+  _reminderTail = tail;
   return next;
 }
 
