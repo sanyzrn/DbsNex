@@ -4,17 +4,15 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Notebook visits keep their edits and client history.** Retry if a draft cannot be read, and pick up unfinished edits after archiving a visit. Selecting an existing client or copying a visit keeps it in the same client history.
-- **Notebook backups check for missing photos.** Regular backups and restores check that the photo files are available. Rescue backups list any missing files.
-- **Installment drafts and reminders are clearer.** A saved purchase or statement no longer reappears as an unfinished form. If a draft cannot be read, you can retry. Payment reminder controls appear on the records that carry the debt.
-- **Large Persian text fits on narrow screens.** The notebook arrangement action and installment schedule totals stay readable at larger sizes.
+## v2.9.16
+
 - **Notebook counts refresh when you return.** The landing page shows the latest page and client counts after you save a visit or import clients.
 - **Installment filters and payment labels are clearer.** Status and month apply to the same installment, and a purchase no longer appears in both the schedule and Other records. Purchase details show confirmed payments separately from reductions and refunds.
 - **Deadline notifications follow your privacy setting.** Lock-screen reminders keep the provider and amount private by default. Turn on details to see them for both due dates and payment deadlines.
 - **Keyboard edits stay in the right place.** When a keyboard deletes part of a Persian character or emoji and sends more edits in the same batch, Nex removes the whole character and keeps the next edit at the intended position.
 - **Linked digits keep their paragraph direction.** Adding a link to Persian digits keeps the surrounding right-to-left layout.
 - **Installment dates and reminder settings stay current.** Open screens refresh after midnight or when you return to the app. Rapid reminder changes continue saving after you leave the record, and Nex reports any failed or conflicting change.
-- **The note editor keeps your scroll position when the keyboard resizes.** Typing or moving the caret brings it into view.
+- **The note editor stays where you scroll.** Resizing the keyboard preserves your scroll position. Typing or moving the caret brings it into view.
 
 ## v2.9.15
 
