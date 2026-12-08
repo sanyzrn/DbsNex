@@ -24,6 +24,7 @@ const installmentsFA = <String, String>{
   'add': 'افزودن',
   'addPurchase': 'خرید اعتباری جدید',
   'addStatement': 'فقط صورتحساب',
+  'editStatement': 'ویرایش صورتحساب',
   'addSheetTitle': 'افزودن به اقساط من',
   'addPurchaseHint': 'یک خرید با جدولی که پیش از ذخیره می‌توانی ویرایش کنی.',
   'addStatementHint': 'فقط ردیف‌های باز یا یک صورتحساب ماهانه.',

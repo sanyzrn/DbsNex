@@ -23,6 +23,7 @@ const installmentsEN = <String, String>{
   'add': 'Add',
   'addPurchase': 'New credit purchase',
   'addStatement': 'Statement only',
+  'editStatement': 'Edit statement',
   'addSheetTitle': 'Add to My Installments',
   'addPurchaseHint': 'A purchase with a schedule you can edit before saving.',
   'addStatementHint': 'Only the open rows or a monthly statement.',

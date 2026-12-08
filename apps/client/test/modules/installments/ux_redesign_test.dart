@@ -1085,6 +1085,109 @@ void main() {
       expect(find.text('Payment deadline (optional)'), findsOneWidget);
     });
 
+    testWidgets('the collapsed rows fit a narrow Persian phone', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.resetPhysicalSize);
+      final body = purchaseBody(
+        title: 'پالتوی زمستانی',
+        total: 12500000,
+        rows: [
+          rowBody('r1', 3125000, due: '2026-01-17', deadline: '2026-01-20'),
+          rowBody('r2', 3125000, due: '2026-02-17'),
+          rowBody('r3', 3125000, due: '2026-03-17'),
+          rowBody('r4', 3125000, due: '2026-04-17'),
+        ],
+      );
+      await store.put('purchase', 'p1', body);
+      await tester.pumpWidget(
+        app(
+          InstallmentEditor(
+            store: store,
+            existing: InstalmentRecord('p1', 'purchase', body),
+            now: DateTime(2026, 1, 15),
+          ),
+          locale: const Locale('fa'),
+        ),
+      );
+      await settle(tester);
+      // Every collapsed row carries its whole amount and its day: on a
+      // narrow phone they flow onto their own line, and nothing clips.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('installments-add-row')),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('۳۱۲٬۵۰۰'), findsNWidgets(4));
+      // Expanding a row keeps its editing fields whole on the same screen.
+      final firstRow = find.text('قسط ۱');
+      await tester.scrollUntilVisible(
+        firstRow,
+        -160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
+      await tester.tap(firstRow.hitTestable());
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('مبلغ قسط'), findsOneWidget);
+    });
+
+    testWidgets(
+      'the dashboard holds its sums at large text on a narrow phone',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(320, 568);
+        addTearDown(tester.view.resetPhysicalSize);
+        await store.put(
+          'purchase',
+          'p1',
+          purchaseBody(
+            title: 'پالتوی زمستانی',
+            total: 12500000,
+            rows: [
+              rowBody('r1', 6250000, due: '2026-01-17'),
+              rowBody('r2', 6250000, due: '2026-02-17'),
+            ],
+          ),
+        );
+        await store.put(
+          'purchase',
+          'p2',
+          purchaseBody(
+            title: 'کفش ورزشی',
+            total: 7500000,
+            rows: [rowBody('r3', 7500000, due: '2026-01-17')],
+          ),
+        );
+        await tester.pumpWidget(
+          app(
+            InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+            locale: const Locale('fa'),
+          ),
+        );
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        // The day that carries both payments says its whole sum once:
+        // 6,250,000 + 7,500,000 rial reads as 1,375,000 tomans. It sits
+        // below the fold of a small screen, so scroll down to it.
+        final dayHeading = find.textContaining('۲ پرداخت');
+        await tester.scrollUntilVisible(
+          dayHeading,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(dayHeading, findsOneWidget);
+        expect(find.textContaining('۱٬۳۷۵٬۰۰۰'), findsOneWidget);
+      },
+    );
+
     testWidgets('editing a row never regenerates the schedule', (tester) async {
       await buildSchedulePreview(tester);
       await tester.tap(find.text('Instalment 1'));

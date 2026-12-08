@@ -404,10 +404,19 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
                     ),
                   ),
                 ),
-                Text(
-                  instalmentMoney(context, totals.total, unit),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
+                // Large text scales the total down rather than pushing it
+                // off a narrow phone: the number is the point, and money is
+                // never ellipsized away.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      instalmentMoney(context, totals.total, unit),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
                   ),
                 ),
               ],

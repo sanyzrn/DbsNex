@@ -129,11 +129,15 @@ class InstalmentSchedulePreview extends StatelessWidget {
                 style: theme.textTheme.titleSmall,
               ),
             ),
+            // The action yields its line to the title on a narrow phone
+            // instead of overflowing it: the label wraps, the button stays.
             if (!locked)
-              TextButton(
-                key: const ValueKey('installments-rebuild'),
-                onPressed: onRegenerate,
-                child: Text(s(context, 'regenerate')),
+              Flexible(
+                child: TextButton(
+                  key: const ValueKey('installments-rebuild'),
+                  onPressed: onRegenerate,
+                  child: Text(s(context, 'regenerate')),
+                ),
               ),
           ],
         ),

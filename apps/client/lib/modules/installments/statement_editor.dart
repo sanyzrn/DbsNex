@@ -369,7 +369,12 @@ class _StatementEditorState extends State<StatementEditor> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: NexAppBar(
-        title: Text(s(context, 'addStatement')),
+        title: Text(
+          s(
+            context,
+            widget.existing == null ? 'addStatement' : 'editStatement',
+          ),
+        ),
         actions: const [InstallmentPrivacyButton()],
       ),
       body: _initializing

@@ -283,40 +283,56 @@ class _InstallmentRowCardState extends State<InstallmentRowCard> {
       borderRadius: BorderRadius.circular(NexRadius.lg),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                s(context, 'rowNumber', {'n': widget.index + 1}),
-                style: theme.textTheme.titleSmall,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s(context, 'rowNumber', {'n': widget.index + 1}),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                if (invalid) ...[
+                  Icon(Icons.error_outline, size: 18, color: errorColor),
+                  const SizedBox(width: NexSpacing.xs),
+                ],
+                Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ],
             ),
-            if (invalid) ...[
-              Icon(Icons.error_outline, size: 18, color: errorColor),
-              const SizedBox(width: NexSpacing.xs),
-            ],
-            Text(
-              amount == null || amount <= BigInt.zero
-                  ? s(context, 'rowNeedsAttention')
-                  : instalmentMoney(context, amount, widget.unit),
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: invalid && amount == null ? errorColor : null,
-              ),
-            ),
-            const SizedBox(width: NexSpacing.sm),
-            Text(
-              due == null ? '' : nexModuleDateLabel(context, due),
-              style: theme.textTheme.bodySmall,
-            ),
-            if (widget.row.deadline.text.trim().isNotEmpty &&
-                deadline != null) ...[
-              const SizedBox(width: NexSpacing.xs),
-              Icon(Icons.schedule, size: 14, color: theme.colorScheme.tertiary),
-            ],
-            const SizedBox(width: NexSpacing.xs),
-            Icon(
-              expanded ? Icons.expand_less : Icons.expand_more,
-              color: theme.colorScheme.onSurfaceVariant,
+            // The money and the day flow onto their own line on a narrow
+            // phone instead of clipping — the same shape as the row on the
+            // detail page, where no money is ever pushed off the screen.
+            Wrap(
+              spacing: NexSpacing.sm,
+              runSpacing: NexSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  amount == null || amount <= BigInt.zero
+                      ? s(context, 'rowNeedsAttention')
+                      : instalmentMoney(context, amount, widget.unit),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: invalid && amount == null ? errorColor : null,
+                  ),
+                ),
+                if (due != null)
+                  Text(
+                    nexModuleDateLabel(context, due),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                if (widget.row.deadline.text.trim().isNotEmpty &&
+                    deadline != null)
+                  Icon(
+                    Icons.schedule,
+                    size: 14,
+                    color: theme.colorScheme.tertiary,
+                  ),
+              ],
             ),
           ],
         ),
