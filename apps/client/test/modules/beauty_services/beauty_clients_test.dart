@@ -50,6 +50,38 @@ void main() {
     });
   }
 
+  testWidgets('the row keeps completed visits and shows the earliest booking', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final past = DateTime(now.year, now.month, now.day - 3);
+    final next = DateTime(now.year, now.month, now.day + 10);
+    final later = DateTime(now.year, now.month, now.day + 20);
+    await putVisit('past', 'keratin', 'Sara', notebookDateText(past));
+    await putVisit('later', 'keratin', 'Sara', notebookDateText(later));
+    await putVisit('next', 'keratin', 'Sara', notebookDateText(next));
+    await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+    await settleNotebook(tester);
+    await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+    await settleNotebook(tester);
+    final tile = find.byKey(const ValueKey('notebook-client-tile-sara'));
+    final context = tester.element(tile);
+    expect(
+      find.textContaining(
+        '1 records · latest ${nexModuleDateLabel(context, past)}',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Next appointment ${nexModuleDateLabel(context, next)}'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Next appointment ${nexModuleDateLabel(context, later)}'),
+      findsNothing,
+    );
+  });
+
   testWidgets('the client picker searches and picks a name', (tester) async {
     await putVisit('v1', 'keratin', 'Sara', '2026-11-01');
     await putVisit('v2', 'facial', 'Maryam', '2026-11-20');

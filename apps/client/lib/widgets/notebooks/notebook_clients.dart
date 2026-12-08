@@ -322,13 +322,20 @@ class _NotebookClientsState extends State<_NotebookClients> {
             final earlier = matching.where(
               (visit) => !notebookVisitIsUpcoming(visit.body, now),
             );
-            final countSource = (_filtering ? matching : earlier)
+            final countSource = earlier
                 .where((visit) => notebookVisitNoService(visit.body) == null)
                 .toList();
             final latest = countSource.isEmpty
                 ? client.updatedAt
                 : visitDay(countSource.first);
             final latestSource = countSource.isEmpty ? null : countSource.first;
+            final nextDay = upcoming.isEmpty ? null : visitDay(upcoming.last);
+            final summary = latestSource == null
+                ? words(context, 'noHistoryRecords')
+                : [
+                    visitSummary(countSource.length, latest),
+                    ?_serviceText(latestSource, lookup, context),
+                  ].join(' · ');
             cards.add(
               ExpansionTile(
                 key: ValueKey('notebook-client-tile-${client.id}'),
@@ -354,15 +361,20 @@ class _NotebookClientsState extends State<_NotebookClients> {
                     ),
                   ],
                 ),
-                subtitle: Text(
-                  latestSource == null
-                      ? words(context, 'noHistoryRecords')
-                      : _serviceText(latestSource, lookup, context) == null
-                      ? visitSummary(countSource.length, latest)
-                      : '${visitSummary(countSource.length, latest)} · '
-                            '${_serviceText(latestSource, lookup, context)}',
-                  style: theme.textTheme.bodySmall,
-                ),
+                subtitle: nextDay == null
+                    ? Text(summary, style: theme.textTheme.bodySmall)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(summary, style: theme.textTheme.bodySmall),
+                          Text(
+                            words(context, 'nextAppointmentLine', {
+                              'date': nexModuleDateLabel(context, nextDay),
+                            }),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                 children: [
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(
