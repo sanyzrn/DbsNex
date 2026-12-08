@@ -313,6 +313,70 @@ void main() {
     final first = nexPersianDate(saved.rows.first.due!);
     expect(first.day, nexPersianMonthDays(first.year, first.month));
   });
+
+  for (final kind in ['purchase', 'statement']) {
+    testWidgets('an edit left on a saved $kind resumes when reopened', (
+      tester,
+    ) async {
+      final purchase = kind == 'purchase';
+      final body = purchase ? purchaseBody() : statementBody();
+      await store.put(kind, 'r', body);
+      final prefix = purchase ? 'installments' : 'statement';
+      Widget editor() => purchase
+          ? InstallmentEditor(
+              store: store,
+              existing: InstalmentRecord('r', kind, body),
+            )
+          : StatementEditor(
+              store: store,
+              existing: InstalmentRecord('r', kind, body),
+            );
+
+      await open(tester, editor());
+      await enterNexText(tester, key('$prefix-title'), 'Half-done title');
+      // Leaving the editor keeps what was typed; only a save clears it.
+      await open(tester, const SizedBox.shrink());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      expect(await store.get('draft', '$kind:r'), isNotNull);
+
+      await open(tester, editor());
+      expect(
+        nexInputController(tester, key('$prefix-title')).text,
+        'Half-done title',
+      );
+      expect(
+        (await store.get(kind, 'r'))!['title'],
+        purchase ? 'Winter coat' : 'Azar statement',
+      );
+    });
+  }
+
+  testWidgets('a draft written against an older record is not reapplied', (
+    tester,
+  ) async {
+    final body = purchaseBody();
+    await store.put('purchase', 'r', body);
+    // The record was paid while an older edit draft was left behind: the
+    // draft's base is no longer the record it was written for.
+    await store.put('draft', 'purchase:r', {
+      'v': 1,
+      'base': '{"v":1,"kind":"purchase"}',
+      'fields': {'title': 'Stale title'},
+    });
+    await open(
+      tester,
+      InstallmentEditor(
+        store: store,
+        existing: InstalmentRecord('r', 'purchase', body),
+      ),
+    );
+    expect(
+      nexInputController(tester, key('installments-title')).text,
+      'Winter coat',
+    );
+  });
 }
 
 /// Capture the platform reminder requests while using the real local store.

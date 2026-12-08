@@ -51,7 +51,7 @@ class _StatementEditorState extends State<StatementEditor> {
   String _provider = 'digipay', _unit = 'toman', _mode = 'debt';
   String _providerName = '', _providerCustomId = '';
   bool _saving = false, _failed = false;
-  late bool _initializing = widget.existing == null;
+  bool _initializing = true;
   String? _error;
   NexModuleFormDraft? _draft;
 
@@ -123,10 +123,25 @@ class _StatementEditorState extends State<StatementEditor> {
     if (existing == null) {
       unawaited(_initNew());
     } else {
-      _draft?.resume(markCurrentAsClean: true);
-      unawaited(_loadManagedProviders());
+      unawaited(_loadExisting());
     }
     unawaited(_loadPurchases());
+  }
+
+  /// A saved statement opens on the values it holds, then on any edit left
+  /// behind for it. The draft is kept only while it was written against this
+  /// exact version of the record, so a payment or a save from another screen
+  /// makes the old text stale instead of reapplied.
+  Future<void> _loadExisting() async {
+    final settings = await readInstalmentSettings(widget.store);
+    final body = await _draft?.load();
+    if (!mounted) return;
+    setState(() {
+      _managedProviders = settings.providers;
+      if (body != null) _applyDraft(body);
+      _initializing = false;
+    });
+    _draft?.resume(markCurrentAsClean: true);
   }
 
   /// A new statement says its money in the unit Settings chose; a draft
@@ -142,46 +157,45 @@ class _StatementEditorState extends State<StatementEditor> {
         _unit = settings.irrUnit.key;
         return;
       }
-      _draft?.apply(body);
-      _provider = body['provider'] as String? ?? _provider;
-      _providerName = body['providerName'] as String? ?? _providerName;
-      _providerCustomId =
-          body['providerCustomId'] as String? ?? _providerCustomId;
-      _unit = body['unit'] as String? ?? _unit;
-      _mode = body['mode'] as String? ?? _mode;
-      final linked = body['linked'];
-      if (linked is List) {
-        _linked = {
-          for (final id in linked)
-            if (id is String) id,
-        };
-      }
-      final rows = body['rows'];
-      if (rows is List) {
-        for (final row in _rows) {
-          row.dispose();
-        }
-        _rows.clear();
-        for (final raw in rows) {
-          if (raw is Map) {
-            _rows.add(
-              InstallmentRowDraft(
-                raw['id'] as String? ?? widget.store.newId(),
-                raw['amount'] as String? ?? '',
-                raw['due'] as String? ?? '',
-                raw['deadline'] as String? ?? '',
-              ),
-            );
-          }
-        }
-      }
+      _applyDraft(body);
     });
     _draft?.resume(markCurrentAsClean: true);
   }
 
-  Future<void> _loadManagedProviders() async {
-    final settings = await readInstalmentSettings(widget.store);
-    if (mounted) setState(() => _managedProviders = settings.providers);
+  void _applyDraft(Map<String, Object?> body) {
+    _draft?.apply(body);
+    _provider = body['provider'] as String? ?? _provider;
+    _providerName = body['providerName'] as String? ?? _providerName;
+    _providerCustomId =
+        body['providerCustomId'] as String? ?? _providerCustomId;
+    _unit = body['unit'] as String? ?? _unit;
+    _mode = body['mode'] as String? ?? _mode;
+    final linked = body['linked'];
+    if (linked is List) {
+      _linked = {
+        for (final id in linked)
+          if (id is String) id,
+      };
+    }
+    final rows = body['rows'];
+    if (rows is List) {
+      for (final row in _rows) {
+        row.dispose();
+      }
+      _rows.clear();
+      for (final raw in rows) {
+        if (raw is Map) {
+          _rows.add(
+            InstallmentRowDraft(
+              raw['id'] as String? ?? widget.store.newId(),
+              raw['amount'] as String? ?? '',
+              raw['due'] as String? ?? '',
+              raw['deadline'] as String? ?? '',
+            ),
+          );
+        }
+      }
+    }
   }
 
   String _edit(BigInt rial) {

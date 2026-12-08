@@ -64,7 +64,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
   bool _remind = false, _remindDeadline = false, _privateAlert = false;
   Set<int> _days = {0, 2};
   bool _saving = false, _failed = false;
-  late bool _initializing = _existing == null;
+  bool _initializing = true;
   String? _error;
   String? _invalidRowId;
   NexModuleFormDraft? _draft;
@@ -177,9 +177,25 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     if (_existing == null) {
       unawaited(_initNew());
     } else {
-      _draft?.resume(markCurrentAsClean: true);
-      unawaited(_loadManagedProviders());
+      unawaited(_loadExisting());
     }
+  }
+
+  /// A saved purchase opens on the values it holds, then on any edit left
+  /// behind for it — the two together, never the record's text over a draft
+  /// the person is still writing. The draft is kept only while it was
+  /// written against this exact version of the record, so a payment or a
+  /// save from another screen makes the old text stale instead of reapplied.
+  Future<void> _loadExisting() async {
+    final settings = await readInstalmentSettings(widget.store);
+    final body = await _draft?.load();
+    if (!mounted) return;
+    setState(() {
+      _managedProviders = settings.providers;
+      if (body != null) _applyDraft(body);
+      _initializing = false;
+    });
+    _draft?.resume(markCurrentAsClean: true);
   }
 
   /// A new form takes its unit from the module's Settings — the amounts
@@ -200,12 +216,6 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     });
     _draft?.resume(markCurrentAsClean: true);
     if (body != null && _rows.isEmpty) _rebuild();
-  }
-
-  Future<void> _loadManagedProviders() async {
-    final settings = await readInstalmentSettings(widget.store);
-    if (!mounted) return;
-    setState(() => _managedProviders = settings.providers);
   }
 
   void _applyDraft(Map<String, Object?> extra) {
