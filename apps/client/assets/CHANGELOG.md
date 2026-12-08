@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Notebook visits keep their edits and client history.** Retry if a draft cannot be read, and pick up unfinished edits after archiving a visit. Selecting an existing client or copying a visit keeps it in the same client history.
+- **Notebook backups check for missing photos.** Regular backups and restores check that the photo files are available. Rescue backups list any missing files.
+- **Installment drafts and reminders are clearer.** A saved purchase or statement no longer reappears as an unfinished form. If a draft cannot be read, you can retry. Payment reminder controls appear on the records that carry the debt.
+- **Large Persian text fits on narrow screens.** The notebook arrangement action and installment schedule totals stay readable at larger sizes.
+
 ## v2.9.15
 
 - **Notebooks are easier to organize.** Reorder or hide notebooks from the landing page without deleting their pages. Attach photos with Nex’s camera or gallery picker. Date fields and their readable labels follow your selected Persian or Gregorian calendar.

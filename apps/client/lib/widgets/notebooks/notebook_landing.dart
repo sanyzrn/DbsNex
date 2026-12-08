@@ -124,15 +124,23 @@ class _NotebookLandingState extends State<_NotebookLanding> {
       appBar: NexAppBar(
         title: Text(widget.title),
         actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: NexSpacing.xs),
-            child: TextButton.icon(
+          if (MediaQuery.sizeOf(context).width < 400)
+            IconButton(
               key: const ValueKey('notebook-arrange'),
+              tooltip: words(context, 'arrange'),
               onPressed: _openArrange,
               icon: const Icon(Icons.drag_indicator),
-              label: Text(words(context, 'arrange')),
+            )
+          else
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: NexSpacing.xs),
+              child: TextButton.icon(
+                key: const ValueKey('notebook-arrange'),
+                onPressed: _openArrange,
+                icon: const Icon(Icons.drag_indicator),
+                label: Text(words(context, 'arrange')),
+              ),
             ),
-          ),
         ],
       ),
       body: data == null

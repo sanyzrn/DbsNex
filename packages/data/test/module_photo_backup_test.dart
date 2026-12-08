@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -81,4 +82,121 @@ void main() {
       );
     });
   }
+
+  const missing =
+      'module-beauty_services-01234567-89ab-7cde-8123-456789abcdef.png';
+  const healthy = 'module-1796660000000.jpg';
+
+  test('ordinary backup checks owned photos; rescue preserves the record and inventory', () {
+    final media = Directory(p.join(first.path, 'media'))..createSync();
+    final db = NexDatabase.open(p.join(first.path, 'nex.sqlite'));
+    addTearDown(db.close);
+    final records = SqliteModuleRecordRepository(db);
+    records.put('beauty_services', 'page', 'missing', {
+      'template': 'nails',
+      'archived': true,
+      'reference': missing,
+    });
+    records.put('beauty_services', 'draft', 'page:nails:new', {
+      'base': '{}',
+      'fields': {'photo': 'module-1796660000001.png'},
+    });
+    records.put('beauty_services', 'page', 'healthy', {
+      'template': 'nails',
+      'photo': healthy,
+    });
+    records.put('beauty_services', 'page', 'external', {
+      'template': 'nails',
+      'photo': 'https://example.org/$missing',
+      'reference': 'paper-file.jpg',
+    });
+    File(p.join(media.path, healthy)).writeAsBytesSync([1, 2, 3]);
+    final backupDir = p.join(first.path, 'backups');
+    expect(
+      () => NexBackupArchive.create(
+        database: db,
+        mediaDir: media.path,
+        backupDir: backupDir,
+      ),
+      throwsStateError,
+    );
+
+    final rescue = NexBackupArchive.create(
+      database: db,
+      mediaDir: media.path,
+      backupDir: backupDir,
+      allowMissingMedia: true,
+    );
+    expect(
+      NexBackupArchive.missingMedia(rescue.path),
+      unorderedEquals([missing, 'module-1796660000001.png']),
+    );
+    final target = p.join(second.path, 'nex.sqlite');
+    final targetMedia = p.join(second.path, 'media');
+    NexBackupArchive.restore(
+      liveDbPath: target,
+      mediaDir: targetMedia,
+      backupFile: rescue.path,
+    );
+    final restored = NexDatabase.open(target);
+    addTearDown(restored.close);
+    final pages = SqliteModuleRecordRepository(restored);
+    expect(
+      pages.get('beauty_services', 'page', 'missing')!.body['reference'],
+      missing,
+    );
+    expect(
+      pages.get('beauty_services', 'page', 'external')!.body['reference'],
+      'paper-file.jpg',
+    );
+    expect(pages.get('beauty_services', 'draft', 'page:nails:new'), isNotNull);
+    expect(File(p.join(targetMedia, healthy)).readAsBytesSync(), [1, 2, 3]);
+    expect(File(p.join(targetMedia, missing)).existsSync(), isFalse);
+  });
+
+  test('staged restore rejects an omitted notebook photo before swapping live data', () {
+    final sourceMedia = Directory(p.join(first.path, 'media'))..createSync();
+    File(p.join(sourceMedia.path, missing)).writeAsBytesSync([1]);
+    File(p.join(sourceMedia.path, healthy)).writeAsBytesSync([2]);
+    final db = NexDatabase.open(p.join(first.path, 'nex.sqlite'));
+    addTearDown(db.close);
+    final pages = SqliteModuleRecordRepository(db);
+    pages.put('beauty_services', 'page', 'photo', {
+      'template': 'nails',
+      'photo': missing,
+    });
+    final ordinary = NexBackupArchive.create(
+      database: db,
+      mediaDir: sourceMedia.path,
+      backupDir: p.join(first.path, 'backups'),
+    );
+    final archive = ZipDecoder().decodeBytes(ordinary.readAsBytesSync());
+    final incomplete = Archive();
+    for (final entry in archive.files) {
+      if (entry.name != 'media/$missing') incomplete.addFile(entry);
+    }
+    final backup = File(p.join(first.path, 'incomplete.nexbak'))
+      ..writeAsBytesSync(ZipEncoder().encode(incomplete));
+    final target = p.join(second.path, 'nex.sqlite');
+    final live = NexDatabase.open(target);
+    SqliteModuleRecordRepository(live)
+        .put('beauty_services', 'page', 'keep', {'template': 'nails'});
+    live.close();
+    final targetMedia = Directory(p.join(second.path, 'media'))..createSync();
+    final liveFile = File(p.join(targetMedia.path, missing))
+      ..writeAsBytesSync([9]);
+    expect(
+      () => NexBackupArchive.restore(
+        liveDbPath: target,
+        mediaDir: targetMedia.path,
+        backupFile: backup.path,
+      ),
+      throwsFormatException,
+    );
+    final restored = NexDatabase.open(target);
+    addTearDown(restored.close);
+    final records = SqliteModuleRecordRepository(restored);
+    expect(records.list('beauty_services', 'page').single.id, 'keep');
+    expect(liveFile.readAsBytesSync(), [9]);
+  });
 }

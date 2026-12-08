@@ -32,6 +32,8 @@ const notebookScreenStrings = NexModuleStrings(
     'details': 'Optional details',
     'unset': 'Unrecorded',
     'loadError': 'Could not load pages.',
+    'draftReadError': 'Could not read the draft. Retry to open this page.',
+    'retry': 'Retry',
     'saveError': 'Could not save. Try again.',
     'client': 'Choose an existing client',
     'history': 'Client visit history',
@@ -120,6 +122,9 @@ const notebookScreenStrings = NexModuleStrings(
     'details': 'جزئیات اختیاری',
     'unset': 'ثبت نشده',
     'loadError': 'بارگذاری برگه‌ها انجام نشد.',
+    'draftReadError':
+        'خواندن پیش‌نویس انجام نشد. برای باز کردن برگه دوباره تلاش کنید.',
+    'retry': 'تلاش دوباره',
     'saveError': 'ذخیره انجام نشد. دوباره تلاش کنید.',
     'client': 'انتخاب مشتری از فهرست',
     'history': 'سابقهٔ مراجعهٔ مشتری‌ها',

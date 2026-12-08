@@ -32,6 +32,40 @@ void main() {
     await settleNotebook(tester);
   }
 
+  testWidgets('arrange is reachable at 320dp with 1.6x Persian text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fa'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: const BeautyServicesModule().screen(store),
+      ),
+    );
+    await settleNotebook(tester);
+    final arrange = find.byKey(const ValueKey('notebook-arrange'));
+    final context = tester.element(arrange);
+    expect(Directionality.of(context), TextDirection.rtl);
+    expect(MediaQuery.textScalerOf(context).scale(10), 16);
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<IconButton>(arrange).tooltip, isNotEmpty);
+    await tester.tap(arrange.hitTestable());
+    await settleNotebook(tester);
+    expect(
+      find.byKey(const ValueKey('notebook-arrange-keratin')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('compact labelled entries, the client history first among them', (
     tester,
   ) async {

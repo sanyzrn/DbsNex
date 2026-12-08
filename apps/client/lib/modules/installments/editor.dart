@@ -32,10 +32,12 @@ class InstallmentEditor extends StatefulWidget {
     super.key,
     required this.store,
     this.existing,
+    this.ownsDebt = true,
     this.now,
   });
   final NexModuleStore store;
   final InstalmentRecord? existing;
+  final bool ownsDebt;
   final DateTime? now;
   @override
   State<InstallmentEditor> createState() => _InstallmentEditorState();
@@ -63,11 +65,12 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
   bool _schedulePending = false;
   bool _remind = false, _remindDeadline = false, _privateAlert = false;
   Set<int> _days = {0, 2};
-  bool _saving = false, _failed = false;
+  bool _saving = false;
   bool _initializing = true;
   String? _error;
   String? _invalidRowId;
-  NexModuleFormDraft? _draft;
+  late final NexModuleFormDraft _draft;
+  late String _recordId = _existing?.id ?? widget.store.newId();
 
   InstalmentRecord? get _existing => widget.existing;
   bool get _locked =>
@@ -147,6 +150,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         'firstDue': _firstDue,
       },
       () => {
+        'recordId': _recordId,
         'provider': _provider,
         'providerName': _providerName,
         'providerCustomId': _providerCustomId,
@@ -174,52 +178,39 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
           ? instalmentDraftDayText(text)
           : text,
     );
-    if (_existing == null) {
-      unawaited(_initNew());
-    } else {
-      unawaited(_loadExisting());
-    }
+    unawaited(_loadDraft());
   }
 
-  /// A saved purchase opens on the values it holds, then on any edit left
-  /// behind for it — the two together, never the record's text over a draft
-  /// the person is still writing. The draft is kept only while it was
-  /// written against this exact version of the record, so a payment or a
-  /// save from another screen makes the old text stale instead of reapplied.
-  Future<void> _loadExisting() async {
+  Future<void> _loadDraft() async {
     final settings = await readInstalmentSettings(widget.store);
-    final body = await _draft?.load();
+    final body = await _draft.load();
     if (!mounted) return;
     setState(() {
       _managedProviders = settings.providers;
-      if (body != null) _applyDraft(body);
       _initializing = false;
-    });
-    _draft?.resume(markCurrentAsClean: true);
-  }
-
-  /// A new form takes its unit from the module's Settings — the amounts
-  /// themselves stay whole rials, and a draft saved earlier keeps the unit it
-  /// was entered with.
-  Future<void> _initNew() async {
-    final settings = await readInstalmentSettings(widget.store);
-    final body = await _draft?.load();
-    if (!mounted) return;
-    setState(() {
-      _managedProviders = settings.providers;
-      if (body == null) {
-        _unit = settings.irrUnit.key;
-      } else {
+      if (_draft.loadFailed) return;
+      if (body != null) {
+        if (body['recordId'] case final String id
+            when _existing == null && id.isNotEmpty) {
+          _recordId = id;
+        }
         _applyDraft(body);
+      } else if (_existing == null) {
+        _unit = settings.irrUnit.key;
       }
-      _initializing = false;
     });
-    _draft?.resume(markCurrentAsClean: true);
-    if (body != null && _rows.isEmpty) _rebuild();
+    if (_draft.loadFailed) return;
+    _draft.resume(markCurrentAsClean: true);
+    if (_existing == null && body != null && _rows.isEmpty) _rebuild();
+  }
+
+  void _retryDraft() {
+    setState(() => _initializing = true);
+    unawaited(_loadDraft());
   }
 
   void _applyDraft(Map<String, Object?> extra) {
-    _draft?.apply(extra);
+    _draft.apply(extra);
     _provider = extra['provider'] as String? ?? _provider;
     _providerName = extra['providerName'] as String? ?? _providerName;
     _providerCustomId =
@@ -228,15 +219,17 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     _mode = extra['mode'] as String? ?? _mode;
     _downOutside = extra['downOutside'] == true;
     _firstPaid = extra['firstPaid'] == true;
-    _remind = extra['remind'] == true;
-    _remindDeadline = extra['remindDeadline'] == true;
-    _privateAlert = extra['privateAlert'] == true;
-    final days = extra['days'];
-    if (days is List) {
-      _days = {
-        for (final d in days)
-          if (d is int) d,
-      };
+    if (widget.ownsDebt) {
+      _remind = extra['remind'] == true;
+      _remindDeadline = extra['remindDeadline'] == true;
+      _privateAlert = extra['privateAlert'] == true;
+      final days = extra['days'];
+      if (days is List) {
+        _days = {
+          for (final d in days)
+            if (d is int) d,
+        };
+      }
     }
     final count = extra['count'];
     if (count is int) {
@@ -303,7 +296,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
 
   @override
   void dispose() {
-    _draft?.close();
+    _draft.close();
     for (final row in _rows) {
       row.dispose();
     }
@@ -331,10 +324,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     return value == null ? null : BigInt.from(value);
   }
 
-  void _touch() => _draft?.changed();
+  void _touch() => _draft.changed();
 
   void _changed() {
-    _draft?.changed();
+    _draft.changed();
     if (!_rowsTouched && _existing == null) _rebuild();
   }
 
@@ -387,7 +380,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       _invalidRowId = null;
       _error = null;
     });
-    _draft?.changed();
+    _draft.changed();
     return true;
   }
 
@@ -464,14 +457,17 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         return;
       }
       if (!mounted) return;
-      final id = _existing?.id ?? widget.store.newId();
-      final record = InstalmentRecord(id, 'purchase', body);
+      if (_existing == null && !await _draft.checkpoint()) {
+        throw StateError('Could not checkpoint the new record ID');
+      }
+      if (!mounted) return;
+      final record = InstalmentRecord(_recordId, 'purchase', body);
       await _repo.save(
         record,
         expected: _existing?.raw,
         l10n: AppLocalizations.of(context),
       );
-      await _draft?.clear();
+      await _draft.clear();
       if (!mounted) return;
       if (!_repo.lastReminderOk) {
         nexShowBanner(
@@ -514,12 +510,12 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       ),
       body: _initializing
           ? const Center(child: CircularProgressIndicator())
-          : _failed
+          : _draft.loadFailed
           ? NexEmptyState(
               icon: Icons.refresh,
-              message: s(context, 'readError'),
+              message: s(context, 'draftReadError'),
               action: TextButton(
-                onPressed: () => setState(() => _failed = false),
+                onPressed: _retryDraft,
                 child: Text(s(context, 'retry')),
               ),
             )
@@ -544,7 +540,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                     _provider = choice.id;
                     _providerName = choice.name;
                     _providerCustomId = choice.customId;
-                    _draft?.changed();
+                    _draft.changed();
                   }),
                 ),
                 const SizedBox(height: NexSpacing.sm),
@@ -654,14 +650,14 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                   onRegenerate: () => unawaited(_regenerate()),
                   onRowChanged: (row) {
                     _rowsTouched = true;
-                    _draft?.changed();
+                    _draft.changed();
                     setState(() {});
                   },
                   onRowRemoved: (row) {
                     row.dispose();
                     _rows.remove(row);
                     _rowsTouched = true;
-                    _draft?.changed();
+                    _draft.changed();
                     setState(() {});
                   },
                   onRowAdded: () {
@@ -674,7 +670,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                       ),
                     );
                     _rowsTouched = true;
-                    _draft?.changed();
+                    _draft.changed();
                     setState(() {});
                   },
                 ),
@@ -691,17 +687,23 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                   onDateChanged: _changed,
                 ),
                 const SizedBox(height: NexSpacing.md),
-                InstallmentReminderFields(
-                  remind: _remind,
-                  days: _days,
-                  remindDeadline: _remindDeadline,
-                  privateAlert: _privateAlert,
-                  onChanged: () => _draft?.changed(),
-                  onRemind: (v) => setState(() => _remind = v),
-                  onDays: (v) => setState(() => _days = v),
-                  onDeadline: (v) => setState(() => _remindDeadline = v),
-                  onPrivate: (v) => setState(() => _privateAlert = v),
-                ),
+                if (widget.ownsDebt)
+                  InstallmentReminderFields(
+                    remind: _remind,
+                    days: _days,
+                    remindDeadline: _remindDeadline,
+                    privateAlert: _privateAlert,
+                    onChanged: () => _draft.changed(),
+                    onRemind: (v) => setState(() => _remind = v),
+                    onDays: (v) => setState(() => _days = v),
+                    onDeadline: (v) => setState(() => _remindDeadline = v),
+                    onPrivate: (v) => setState(() => _privateAlert = v),
+                  )
+                else
+                  Text(
+                    s(context, 'remindersLinkedPurchase'),
+                    style: theme.textTheme.bodySmall,
+                  ),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(

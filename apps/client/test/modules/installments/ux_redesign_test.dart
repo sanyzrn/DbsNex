@@ -1085,6 +1085,53 @@ void main() {
       expect(find.text('Payment deadline (optional)'), findsOneWidget);
     });
 
+    testWidgets('schedule totals fit 320dp at 1.6x Persian text', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      final body = purchaseBody(
+        total: 8876543210123450,
+        rows: [rowBody('large', 8876543210123450, due: '2026-02-15')],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fa'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: InstallmentEditor(
+            store: store,
+            existing: InstalmentRecord('p', 'purchase', body),
+          ),
+        ),
+      );
+      await settle(tester);
+      final summary = find.byType(ScheduleSummary);
+      await tester.scrollUntilVisible(
+        summary,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
+      final context = tester.element(summary);
+      expect(Directionality.of(context), TextDirection.rtl);
+      expect(MediaQuery.textScalerOf(context).scale(10), 16);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.textContaining('۸۸۷٬۶۵۴٬۳۲۱٬۰۱۲٬۳۴۵'),
+        ),
+        findsNWidgets(2),
+      );
+    });
+
     testWidgets('the collapsed rows fit a narrow Persian phone', (
       tester,
     ) async {

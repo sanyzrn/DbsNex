@@ -157,16 +157,8 @@ extension NexModuleServices on NexServices {
   /// Resolves files issued for this module and legacy picker filenames.
   /// Other basenames remain text references even if a matching file exists.
   String? modulePhotoPath(String module, String reference) {
-    final name = reference.trim();
-    final owned = RegExp(
-      '^${RegExp.escape('module-$module-')}'
-      r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9]{1,10}$',
-    );
-    final legacy = RegExp(r'^module-[0-9]+\.[a-z0-9]{1,10}$');
-    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(module) ||
-        !(owned.hasMatch(name) || legacy.hasMatch(name))) {
-      return null;
-    }
+    final name = ownedModulePhotoName(module, reference);
+    if (name == null) return null;
     final candidate = p.join(p.canonicalize(mediaDir), name);
     return FileSystemEntity.typeSync(candidate, followLinks: false) ==
             FileSystemEntityType.file

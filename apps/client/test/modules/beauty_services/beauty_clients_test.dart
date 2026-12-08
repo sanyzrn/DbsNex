@@ -6,7 +6,8 @@ import 'package:nex_client/modules/beauty_services/module.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import '../../support/nex_harness.dart';
-import '../../support/notebook_test_flows.dart' show settleNotebook;
+import '../../support/notebook_test_flows.dart'
+    show enterNotebook, settleNotebook;
 import '../../support/text_input.dart';
 
 /// The shared-client work scoped to Beauty services in 2.9.14: the picker
@@ -14,12 +15,12 @@ import '../../support/text_input.dart';
 /// order with a count and a last visit, whoever was edited last.
 void main() {
   late NexTestHarness harness;
-  late NexModuleStore store;
+  late _DraftReadStore store;
 
   setUp(() async {
     harness = await NexTestHarness.create(name: 'beauty_clients_');
     await harness.preferences.setModuleOn('beauty_services', true);
-    store = NexModuleStore(harness.services, 'beauty_services');
+    store = _DraftReadStore(harness);
   });
   tearDown(() => harness.dispose());
 
@@ -77,6 +78,93 @@ void main() {
       find.descendant(of: personField, matching: nexInputs()).first,
     ) as TextField).controller!;
     expect(controller.text, 'Maryam');
+  });
+
+  Finder key(String value) => find.byKey(ValueKey(value));
+
+  Future<void> tap(WidgetTester tester, String value) async {
+    await tester.tap(key(value).hitTestable());
+    await settleNotebook(tester);
+  }
+
+  Future<void> openKeratin(WidgetTester tester) async {
+    await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+    await settleNotebook(tester);
+    await tap(tester, 'notebook-template-keratin');
+  }
+
+  String clientName(WidgetTester tester) => nexInputController(
+    tester,
+    find
+        .descendant(of: key('notebook-field-person'), matching: nexInputs())
+        .first,
+  ).text;
+
+  testWidgets('visit draft read failure blocks editing until retry', (
+    tester,
+  ) async {
+    await putVisit('v1', 'keratin', 'Sara', '2026-11-01');
+    final original = (await store.get('page', 'v1'))!;
+    final draft = {
+      'base': jsonEncode(original),
+      'fields': {'person': 'Unsaved name'},
+    };
+    await store.put('draft', 'page:v1', draft);
+    store.failDraft = 'page:v1';
+    await openKeratin(tester);
+    await tap(tester, 'notebook-page-v1');
+    expect(key('notebook-field-person'), findsNothing);
+    expect(key('notebook-save'), findsNothing);
+    expect(await store.get('draft', 'page:v1'), draft);
+    await tester.tap(find.text('Retry'));
+    await settleNotebook(tester);
+    expect(clientName(tester), 'Unsaved name');
+  });
+
+  testWidgets('an archived visit keeps its pending edit draft', (tester) async {
+    await putVisit('v1', 'keratin', 'Sara', '2026-11-01');
+    await openKeratin(tester);
+    await tap(tester, 'notebook-page-v1');
+    await enterNotebook(tester, 'person', 'Unsaved name');
+    await tap(tester, 'notebook-archive');
+    expect((await store.get('page', 'v1'))!['archived'], isTrue);
+    expect(notebookText((await store.get('page', 'v1'))!['person']), 'Sara');
+    await tap(tester, 'notebook-archive-filter');
+    await tap(tester, 'notebook-page-v1');
+    expect(clientName(tester), 'Unsaved name');
+  });
+
+  testWidgets('selected and copied visits keep the restored client ID', (
+    tester,
+  ) async {
+    const legacy = {'id': 'legacy-42', 'name': 'Sara', 'phone': '555'};
+    await store.put('client', 'legacy-42', {'person': legacy});
+    await store.put('client', 'sara', {
+      'person': {'id': 'sara', 'name': 'Sara'},
+    });
+    await store.put('page', 'v1', {
+      'template': 'keratin',
+      'person': legacy,
+      'visitDate': '2026-11-01',
+    });
+    await openKeratin(tester);
+    await tap(tester, 'notebook-new');
+    await tester.tap(find.text('Choose an existing client'));
+    await settleNotebook(tester);
+    await tap(tester, 'notebook-client-pick-legacy-42');
+    await tester.pageBack();
+    await settleNotebook(tester);
+    await tap(tester, 'notebook-new');
+    expect(clientName(tester), 'Sara');
+    await tap(tester, 'notebook-save');
+    await tap(tester, 'notebook-page-v1');
+    await tap(tester, 'notebook-copy-visit');
+    expect(clientName(tester), 'Sara');
+    await tap(tester, 'notebook-save');
+    expect(await store.list('client'), hasLength(2));
+    final pages = await store.list('page');
+    expect(pages, hasLength(3));
+    expect(pages.map((page) => page.body['person']), everyElement(legacy));
   });
 
   testWidgets('history reads in visit order with a count and last visit', (
@@ -829,4 +917,20 @@ void main() {
       );
     });
   });
+}
+
+class _DraftReadStore extends NexModuleStore {
+  _DraftReadStore(NexTestHarness harness)
+    : super(harness.services, 'beauty_services');
+
+  String? failDraft;
+
+  @override
+  Future<Map<String, Object?>?> get(String kind, String id) async {
+    if (kind == 'draft' && id == failDraft) {
+      failDraft = null;
+      throw StateError('Draft read failed');
+    }
+    return super.get(kind, id);
+  }
 }

@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart'
     show lookupAppLocalizations;
 import 'package:nex_client/modules/installments/editor.dart';
+import 'package:nex_client/modules/installments/home.dart';
 import 'package:nex_client/modules/installments/model.dart';
 import 'package:nex_client/modules/installments/reminders.dart';
 import 'package:nex_client/modules/installments/statement_editor.dart';
@@ -37,6 +40,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 80)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> scrollAndTap(
     WidgetTester tester,
     Finder finder, {
@@ -49,8 +60,200 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(finder.hitTestable());
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
+
+  Future<void> addRecord(WidgetTester tester, String kind) async {
+    await tester.tap(key('installments-add').hitTestable());
+    await settle(tester);
+    await tester.tap(key('installments-add-$kind').hitTestable());
+    await settle(tester);
+  }
+
+  testWidgets('the dashboard can retry an unreadable new purchase draft', (
+    tester,
+  ) async {
+    await store.put('draft', 'purchase:new', {
+      'base': jsonEncode(instalmentNewPurchaseBase),
+      'fields': {'title': 'Still recoverable'},
+    });
+    store.failDraftRead = 'purchase:new';
+    await open(
+      tester,
+      InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+    );
+    await addRecord(tester, 'purchase');
+    expect(key('installments-title'), findsNothing);
+    expect(key('installments-draft-fresh'), findsNothing);
+    await tester.tap(find.text('Retry').hitTestable());
+    await settle(tester);
+    await tester.tap(key('installments-draft-continue').hitTestable());
+    await settle(tester);
+    expect(
+      nexInputController(tester, key('installments-title')).text,
+      'Still recoverable',
+    );
+  });
+
+  for (final kind in ['purchase', 'statement']) {
+    final purchase = kind == 'purchase';
+    final prefix = purchase ? 'installments' : 'statement';
+
+    testWidgets('cannot edit a saved $kind before retrying the draft read', (
+      tester,
+    ) async {
+      final body = purchase ? purchaseBody() : statementBody();
+      await store.put(kind, 'r', body);
+      final draft = {
+        'base': jsonEncode(body),
+        'fields': {'title': 'Recoverable title'},
+      };
+      await store.put('draft', '$kind:r', draft);
+      store.failDraftRead = '$kind:r';
+      await open(
+        tester,
+        InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+      );
+      await scrollAndTap(
+        tester,
+        key(purchase ? 'installments-line-r1' : 'installments-line-sr1'),
+      );
+      await tester.tap(key('installments-edit').hitTestable());
+      await settle(tester);
+      expect(key('$prefix-title'), findsNothing);
+      expect(key('$prefix-save'), findsNothing);
+      expect(await store.get('draft', '$kind:r'), draft);
+      await tester.tap(find.text('Retry').hitTestable());
+      await settle(tester);
+      expect(
+        nexInputController(tester, key('$prefix-title')).text,
+        'Recoverable title',
+      );
+    });
+
+    testWidgets(
+      'a committed new $kind supersedes its draft after interrupted cleanup',
+      (tester) async {
+        // A checkpoint made before IDs were persisted must also be safe if
+        // the record is saved on this version with no further field edits.
+        await store.put('draft', '$kind:new', {
+          'base': jsonEncode({'v': 1, 'kind': kind}),
+          'fields': {
+            'title': 'Already committed',
+            'total': '10000',
+            'unit': 'rial',
+            if (purchase) ...{
+              'purchaseDate': '2026-01-15',
+              'mode': 'manual',
+              'count': 1,
+              'schedulePending': false,
+            } else
+              'date': '2026-01-15',
+            'rows': [
+              {'id': 'one', 'amount': '10000', 'due': '2026-02-15'},
+            ],
+          },
+        });
+        store.interruptCleanup = true;
+        await open(
+          tester,
+          InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+        );
+        await addRecord(tester, kind);
+        if (purchase) {
+          await tester.tap(key('installments-draft-continue').hitTestable());
+          await settle(tester);
+        }
+        expect(
+          nexInputController(tester, key('$prefix-title')).text,
+          'Already committed',
+        );
+        await scrollAndTap(tester, key('$prefix-save'));
+        final committed = (await store.list(kind)).single;
+        expect(committed.body['title'], 'Already committed');
+        final draft = (await store.get('draft', '$kind:new'))!;
+        expect(draft['fields'], containsPair('recordId', committed.id));
+
+        // Rebuild the dashboard and re-enter via Add, just as after a restart.
+        await open(
+          tester,
+          InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+        );
+        await addRecord(tester, kind);
+        expect(key('installments-draft-continue'), findsNothing);
+        expect(nexInputController(tester, key('$prefix-title')).text, isEmpty);
+        expect((await store.list(kind)).single.id, committed.id);
+      },
+    );
+  }
+
+  testWidgets('only the counted debt offers and schedules reminders', (
+    tester,
+  ) async {
+    final rows = [rowBody('next', 10000, due: '2099-02-15')];
+    await store.put('purchase', 'p', purchaseBody(rows: rows, remind: true));
+    await store.put('statement', 'match', {
+      ...statementBody(mode: 'reconcile', linkedPurchaseIds: ['p'], rows: rows),
+      'remind': true,
+    });
+    await store.put(
+      'statement',
+      'debt',
+      statementBody(
+        linkedPurchaseIds: ['p'],
+        rows: [rowBody('owned', 10000, due: '2099-02-15')],
+      ),
+    );
+    await open(
+      tester,
+      InstallmentsHome(store: store, now: DateTime(2099, 2, 1)),
+    );
+    final cases = {
+      'installments-record-statement-match': 'This statement is for matching. Set payment reminders on the purchases it matches.',
+      'installments-record-purchase-p':
+          'Set payment reminders on the statement that includes this purchase.',
+    };
+    for (final entry in cases.entries) {
+      await scrollAndTap(tester, key(entry.key));
+      await tester.scrollUntilVisible(
+        find.text(entry.value),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(key('installments-remind'), findsNothing);
+      if (entry.key.endsWith('-p')) {
+        await tester.tap(key('installments-edit').hitTestable());
+        await settle(tester);
+        await tester.scrollUntilVisible(
+          find.text(entry.value),
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(key('installments-remind'), findsNothing);
+        await tester.pageBack();
+        await settle(tester);
+      }
+      await tester.pageBack();
+      await settle(tester);
+    }
+    expect(await store.list('__reminder'), isEmpty);
+    final debt = key('installments-line-owned');
+    if (debt.evaluate().isNotEmpty) {
+      await tester.ensureVisible(debt);
+    } else {
+      await tester.scrollUntilVisible(
+        debt,
+        -180,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await tester.tap(debt.hitTestable());
+    await settle(tester);
+    await scrollAndTap(tester, key('installments-remind'));
+    final alarms = await store.list('__reminder');
+    expect(alarms, hasLength(2));
+    expect(alarms.map((alarm) => alarm.body['sourceId']), everyElement('debt'));
+  });
 
   for (final kind in ['purchase', 'statement']) {
     testWidgets('title-only edit keeps the rial $kind total and rows', (
@@ -384,6 +587,34 @@ class _ReminderStore extends NexModuleStore {
   _ReminderStore(this.harness) : super(harness.services, 'installments');
 
   final NexTestHarness harness;
+
+  String? failDraftRead;
+  bool interruptCleanup = false;
+
+  @override
+  Future<Map<String, Object?>?> get(String kind, String id) async {
+    if (kind == 'draft' && id == failDraftRead) {
+      failDraftRead = null;
+      throw StateError('Draft read failed');
+    }
+    return super.get(kind, id);
+  }
+
+  @override
+  Future<void> delete(String kind, String id) {
+    if (interruptCleanup && kind == 'draft') {
+      throw StateError('Draft cleanup interrupted');
+    }
+    return super.delete(kind, id);
+  }
+
+  @override
+  Future<void> put(String kind, String id, Map<String, Object?> body) {
+    if (interruptCleanup && kind == 'draft' && body['discarded'] == true) {
+      throw StateError('Draft cleanup interrupted');
+    }
+    return super.put(kind, id, body);
+  }
 
   @override
   Future<bool> setReminder(

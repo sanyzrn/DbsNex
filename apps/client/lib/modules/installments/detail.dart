@@ -39,7 +39,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
   StreamSubscription<void>? _changes;
   Set<int> _days = {0, 2};
   bool _remind = false, _remindDeadline = false, _privateAlert = false;
-  bool _notCounted = false;
+  bool _ownsDebt = false;
 
   @override
   void initState() {
@@ -66,11 +66,14 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
         return;
       }
       final record = InstalmentRecord(widget.id, widget.kind, body);
-      final notCounted =
-          record.kind == 'purchase' &&
-          InstallmentDues.fromRecords(await widget.store.list('statement'))
-              .detailPurchaseIds
-              .contains(record.id);
+      final debts = record.kind == 'purchase'
+          ? InstallmentDues([
+              record,
+              for (final statement in await widget.store.list('statement'))
+                InstalmentRecord.fromRecord(statement),
+            ])
+          : InstallmentDues([record]);
+      final ownsDebt = debts.counted.contains(record);
       if (!mounted) return;
       final days = record.raw['reminderDays'];
       setState(() {
@@ -78,7 +81,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
         _remind = record.remind;
         _remindDeadline = record.remindDeadline;
         _privateAlert = record.privateAlert;
-        _notCounted = notCounted;
+        _ownsDebt = ownsDebt;
         if (days is List) {
           _days = {
             for (final d in days)
@@ -288,7 +291,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
     bool? privateAlert,
   }) async {
     final record = _record;
-    if (record == null) return;
+    if (record == null || !_ownsDebt) return;
     final next = InstalmentRecord(record.id, record.kind, {
       ...record.raw,
       'remind': ?remind,
@@ -322,6 +325,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
               : InstallmentEditor(
                   store: widget.store,
                   existing: record,
+                  ownsDebt: _ownsDebt,
                   now: _today,
                 ),
         ),
@@ -552,7 +556,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
                     instalmentMoney(context, remaining, record.unit),
                     style: theme.textTheme.headlineSmall,
                   ),
-                  if (_notCounted)
+                  if (record.kind == 'purchase' && !_ownsDebt)
                     Padding(
                       padding: const EdgeInsets.only(top: NexSpacing.sm),
                       child: Text(
@@ -633,29 +637,40 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
               onDiscard: _discard,
             ),
           const SizedBox(height: NexSpacing.md),
-          InstallmentReminderFields(
-            remind: _remind,
-            days: _days,
-            remindDeadline: _remindDeadline,
-            privateAlert: _privateAlert,
-            onChanged: () {},
-            onRemind: (v) {
-              setState(() => _remind = v);
-              unawaited(_saveReminder(remind: v));
-            },
-            onDays: (v) {
-              setState(() => _days = v);
-              unawaited(_saveReminder(days: v));
-            },
-            onDeadline: (v) {
-              setState(() => _remindDeadline = v);
-              unawaited(_saveReminder(deadline: v));
-            },
-            onPrivate: (v) {
-              setState(() => _privateAlert = v);
-              unawaited(_saveReminder(privateAlert: v));
-            },
-          ),
+          if (_ownsDebt)
+            InstallmentReminderFields(
+              remind: _remind,
+              days: _days,
+              remindDeadline: _remindDeadline,
+              privateAlert: _privateAlert,
+              onChanged: () {},
+              onRemind: (v) {
+                setState(() => _remind = v);
+                unawaited(_saveReminder(remind: v));
+              },
+              onDays: (v) {
+                setState(() => _days = v);
+                unawaited(_saveReminder(days: v));
+              },
+              onDeadline: (v) {
+                setState(() => _remindDeadline = v);
+                unawaited(_saveReminder(deadline: v));
+              },
+              onPrivate: (v) {
+                setState(() => _privateAlert = v);
+                unawaited(_saveReminder(privateAlert: v));
+              },
+            )
+          else if (record.valid)
+            Text(
+              s(
+                context,
+                record.isStatement
+                    ? 'remindersReconcileOnly'
+                    : 'remindersLinkedPurchase',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
           const SizedBox(height: NexSpacing.md),
           NexShelfHeading(icon: Icons.history, title: s(context, 'history')),
           if (record.events.isEmpty) Text(s(context, 'noHistory')),

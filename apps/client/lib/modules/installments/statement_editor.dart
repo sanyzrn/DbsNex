@@ -53,7 +53,8 @@ class _StatementEditorState extends State<StatementEditor> {
   bool _saving = false, _failed = false;
   bool _initializing = true;
   String? _error;
-  NexModuleFormDraft? _draft;
+  late final NexModuleFormDraft _draft;
+  late String _recordId = widget.existing?.id ?? widget.store.newId();
 
   @override
   void initState() {
@@ -101,6 +102,7 @@ class _StatementEditorState extends State<StatementEditor> {
         'receipt': _receipt,
       },
       () => {
+        'recordId': _recordId,
         'provider': _provider,
         'providerName': _providerName,
         'providerCustomId': _providerCustomId,
@@ -120,50 +122,39 @@ class _StatementEditorState extends State<StatementEditor> {
       snapshotText: (key, text) =>
           key == 'date' ? instalmentDraftDayText(text) : text,
     );
-    if (existing == null) {
-      unawaited(_initNew());
-    } else {
-      unawaited(_loadExisting());
-    }
+    unawaited(_loadDraft());
     unawaited(_loadPurchases());
   }
 
-  /// A saved statement opens on the values it holds, then on any edit left
-  /// behind for it. The draft is kept only while it was written against this
-  /// exact version of the record, so a payment or a save from another screen
-  /// makes the old text stale instead of reapplied.
-  Future<void> _loadExisting() async {
+  Future<void> _loadDraft() async {
     final settings = await readInstalmentSettings(widget.store);
-    final body = await _draft?.load();
+    final body = await _draft.load();
     if (!mounted) return;
     setState(() {
       _managedProviders = settings.providers;
-      if (body != null) _applyDraft(body);
       _initializing = false;
+      if (_draft.loadFailed) return;
+      if (body != null) {
+        if (body['recordId'] case final String id
+            when widget.existing == null && id.isNotEmpty) {
+          _recordId = id;
+        }
+        _applyDraft(body);
+      } else if (widget.existing == null) {
+        _unit = settings.irrUnit.key;
+      }
     });
-    _draft?.resume(markCurrentAsClean: true);
+    if (_draft.loadFailed) return;
+    _draft.resume(markCurrentAsClean: true);
   }
 
-  /// A new statement says its money in the unit Settings chose; a draft
-  /// saved earlier keeps the unit it was entered with.
-  Future<void> _initNew() async {
-    final settings = await readInstalmentSettings(widget.store);
-    final body = await _draft?.load();
-    if (!mounted) return;
-    setState(() {
-      _managedProviders = settings.providers;
-      _initializing = false;
-      if (body == null) {
-        _unit = settings.irrUnit.key;
-        return;
-      }
-      _applyDraft(body);
-    });
-    _draft?.resume(markCurrentAsClean: true);
+  void _retryDraft() {
+    setState(() => _initializing = true);
+    unawaited(_loadDraft());
   }
 
   void _applyDraft(Map<String, Object?> body) {
-    _draft?.apply(body);
+    _draft.apply(body);
     _provider = body['provider'] as String? ?? _provider;
     _providerName = body['providerName'] as String? ?? _providerName;
     _providerCustomId =
@@ -221,7 +212,7 @@ class _StatementEditorState extends State<StatementEditor> {
 
   @override
   void dispose() {
-    _draft?.close();
+    _draft.close();
     for (final row in _rows) {
       row.dispose();
     }
@@ -341,13 +332,16 @@ class _StatementEditorState extends State<StatementEditor> {
         'remindDeadline': widget.existing?.remindDeadline ?? false,
         'privateAlert': widget.existing?.privateAlert ?? false,
       };
-      final id = widget.existing?.id ?? widget.store.newId();
+      if (widget.existing == null && !await _draft.checkpoint()) {
+        throw StateError('Could not checkpoint the new record ID');
+      }
+      if (!mounted) return;
       await _repo.save(
-        InstalmentRecord(id, 'statement', body),
+        InstalmentRecord(_recordId, 'statement', body),
         expected: widget.existing?.raw,
         l10n: AppLocalizations.of(context),
       );
-      await _draft?.clear();
+      await _draft.clear();
       if (!mounted) return;
       if (!_repo.lastReminderOk) {
         nexShowBanner(
@@ -393,15 +387,20 @@ class _StatementEditorState extends State<StatementEditor> {
       ),
       body: _initializing
           ? const Center(child: CircularProgressIndicator())
-          : _failed
+          : _draft.loadFailed || _failed
           ? NexEmptyState(
               icon: Icons.refresh,
-              message: s(context, 'readError'),
+              message: s(
+                context,
+                _draft.loadFailed ? 'draftReadError' : 'readError',
+              ),
               action: TextButton(
-                onPressed: () {
-                  setState(() => _failed = false);
-                  unawaited(_loadPurchases());
-                },
+                onPressed: _draft.loadFailed
+                    ? _retryDraft
+                    : () {
+                        setState(() => _failed = false);
+                        unawaited(_loadPurchases());
+                      },
                 child: Text(s(context, 'retry')),
               ),
             )
@@ -428,7 +427,7 @@ class _StatementEditorState extends State<StatementEditor> {
                       _providerName = choice.name;
                       _providerCustomId = choice.customId;
                     });
-                    _draft?.changed();
+                    _draft.changed();
                   },
                 ),
                 const SizedBox(height: NexSpacing.sm),
@@ -436,7 +435,7 @@ class _StatementEditorState extends State<StatementEditor> {
                   key: const ValueKey('statement-title'),
                   controller: _title,
                   maxLength: 120,
-                  onChanged: (_) => _draft?.changed(),
+                  onChanged: (_) => _draft.changed(),
                   decoration: InputDecoration(
                     labelText: s(context, 'statementTitle'),
                     hintText: s(context, 'statementTitleHint'),
@@ -452,14 +451,14 @@ class _StatementEditorState extends State<StatementEditor> {
                   controller: _total,
                   label: s(context, 'statementTotal'),
                   unit: _unit,
-                  onChanged: () => _draft?.changed(),
+                  onChanged: () => _draft.changed(),
                 ),
                 const SizedBox(height: NexSpacing.sm),
                 InstallmentDateField(
                   fieldKey: const ValueKey('statement-date'),
                   controller: _date,
                   label: s(context, 'statementDate'),
-                  onChanged: () => _draft?.changed(),
+                  onChanged: () => _draft.changed(),
                 ),
                 const SizedBox(height: NexSpacing.md),
                 Text(
@@ -473,7 +472,7 @@ class _StatementEditorState extends State<StatementEditor> {
                   prefix: 'mode',
                   onChanged: (v) {
                     setState(() => _mode = v);
-                    _draft?.changed();
+                    _draft.changed();
                   },
                 ),
                 const SizedBox(height: NexSpacing.xs),
@@ -505,14 +504,14 @@ class _StatementEditorState extends State<StatementEditor> {
                             row: row,
                             unit: _unit,
                             onChanged: () {
-                              _draft?.changed();
+                              _draft.changed();
                               setState(() {});
                             },
                             onRemove: _rows.length > 1
                                 ? () {
                                     row.dispose();
                                     _rows.remove(row);
-                                    _draft?.changed();
+                                    _draft.changed();
                                     setState(() {});
                                   }
                                 : null,
@@ -530,7 +529,7 @@ class _StatementEditorState extends State<StatementEditor> {
                                   '',
                                 ),
                               );
-                              _draft?.changed();
+                              _draft.changed();
                               setState(() {});
                             },
                             icon: const Icon(Icons.add),
@@ -577,7 +576,7 @@ class _StatementEditorState extends State<StatementEditor> {
                             _linked.remove(purchase.id);
                           }
                         });
-                        _draft?.changed();
+                        _draft.changed();
                       },
                     ),
                 const SizedBox(height: NexSpacing.md),
@@ -595,7 +594,7 @@ class _StatementEditorState extends State<StatementEditor> {
                           labelText:
                               '${s(context, 'orderNumber')} (${s(context, 'optional')})',
                         ),
-                        onChanged: (_) => _draft?.changed(),
+                        onChanged: (_) => _draft.changed(),
                       ),
                       const SizedBox(height: NexSpacing.sm),
                       NexTextField(
@@ -606,7 +605,7 @@ class _StatementEditorState extends State<StatementEditor> {
                           labelText:
                               '${s(context, 'note')} (${s(context, 'optional')})',
                         ),
-                        onChanged: (_) => _draft?.changed(),
+                        onChanged: (_) => _draft.changed(),
                       ),
                       const SizedBox(height: NexSpacing.sm),
                       NexTextField(
@@ -619,7 +618,7 @@ class _StatementEditorState extends State<StatementEditor> {
                           helperText: s(context, 'receiptHint'),
                           helperMaxLines: 3,
                         ),
-                        onChanged: (_) => _draft?.changed(),
+                        onChanged: (_) => _draft.changed(),
                       ),
                     ],
                   ),

@@ -24,6 +24,7 @@ class NexModuleFormDraft {
     this.controllers,
     this.extra, {
     this.snapshotText,
+    this.ignoredBaseFields = const {},
   });
   final NexModuleStore store;
   final String id;
@@ -33,6 +34,9 @@ class NexModuleFormDraft {
 
   /// Optional canonical spelling for fields whose presentation can change.
   final String Function(String key, String text)? snapshotText;
+
+  /// Record fields that can change independently of the editor's values.
+  final Set<String> ignoredBaseFields;
   Future<void> _tail = Future.value();
   Map<String, Object?>? _pending;
   bool _draining = false;
@@ -46,34 +50,65 @@ class NexModuleFormDraft {
   Future<Map<String, Object?>?> load() async {
     loadFailed = false;
     try {
-      final body = await store.get('draft', id);
-      if (body == null ||
-          body['discarded'] == true ||
-          body['base'] != jsonEncode(base)) {
-        return null;
-      }
-      final raw = body['fields'];
-      if (raw is! Map) {
-        return null;
-      }
-      final recordId = raw['recordId'];
-      if (id.endsWith(':new') &&
-          recordId is String &&
-          await store.get(id.split(':').first, recordId) != null) {
-        return null;
-      }
-      return {
-        for (final key in raw.keys)
-          if (key is String) key: raw[key],
-      };
+      return await read(store, id, base, ignoredBaseFields: ignoredBaseFields);
     } catch (_) {
       loadFailed = true;
       return null;
     }
   }
 
+  /// Reads a usable draft. Storage failures propagate to callers that offer
+  /// recovery before opening an editor.
+  static Future<Map<String, Object?>?> read(
+    NexModuleStore store,
+    String id,
+    Map<String, Object?> base, {
+    Set<String> ignoredBaseFields = const {},
+  }) async {
+    final body = await store.get('draft', id);
+    if (body == null ||
+        body['discarded'] == true ||
+        !_matchesBase(body['base'], base, ignoredBaseFields)) {
+      return null;
+    }
+    final raw = body['fields'];
+    if (raw is! Map) return null;
+    final recordId = raw['recordId'];
+    if (id.endsWith(':new') &&
+        recordId is String &&
+        recordId.isNotEmpty &&
+        await store.get(id.split(':').first, recordId) != null) {
+      return null;
+    }
+    return {
+      for (final key in raw.keys)
+        if (key is String) key: raw[key],
+    };
+  }
+
+  static bool _matchesBase(
+    Object? stored,
+    Map<String, Object?> base,
+    Set<String> ignoredFields,
+  ) {
+    if (stored == jsonEncode(base)) return true;
+    if (ignoredFields.isEmpty || stored is! String) return false;
+    try {
+      final previous = jsonDecode(stored);
+      if (previous is! Map) return false;
+      final comparable = {...base};
+      for (final field in ignoredFields) {
+        previous.remove(field);
+        comparable.remove(field);
+      }
+      return jsonEncode(previous) == jsonEncode(comparable);
+    } on FormatException {
+      return false;
+    }
+  }
+
   void start() {
-    if (_closed) {
+    if (_closed || loadFailed) {
       return;
     }
     _started = true;
@@ -84,7 +119,7 @@ class NexModuleFormDraft {
   }
 
   void changed() {
-    if (_closed || !_started) {
+    if (_closed || !_started || loadFailed) {
       return;
     }
     final snapshot = _snapshot();
@@ -183,14 +218,29 @@ class NexModuleFormDraft {
 
   Future<bool> finish() async {
     close();
+    return flush();
+  }
+
+  Future<bool> flush() async {
+    _drain();
     await _tail;
     return _pending == null;
+  }
+
+  /// Persists the current snapshot before committing a new record. Older
+  /// drafts may not have had a record ID when they were first written.
+  Future<bool> checkpoint() async {
+    if (_closed || !_started || loadFailed) return false;
+    _lastSnapshot = null;
+    changed();
+    return flush();
   }
 
   /// [markCurrentAsClean] starts a new checkpoint after a successful action
   /// while leaving the completed values visible. Moving the caret is not a
   /// new draft, and closing without a change writes nothing.
   void resume({bool markCurrentAsClean = false}) {
+    if (loadFailed) return;
     _closed = false;
     _lastSnapshot = markCurrentAsClean ? jsonEncode(_snapshot()) : null;
     if (markCurrentAsClean) _touched = false;
