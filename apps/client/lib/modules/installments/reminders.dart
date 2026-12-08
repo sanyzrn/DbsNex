@@ -72,12 +72,24 @@ String instalmentAlarmText(
 }) {
   String t(String key, [Map<String, Object?> args = const {}]) =>
       installmentsStrings.text(l10n, key, args);
-  if (record.privateAlert != true) return t('reminderBodyPrivate');
+  // One privacy rule for both alarm types: off keeps every body generic,
+  // on shows the provider and the amount — for the due alarms and the
+  // deadline alarms alike.
+  if (record.privateAlert != true) {
+    return t(
+      type == 'deadline' ? 'reminderBodyDeadline' : 'reminderBodyPrivate',
+    );
+  }
   // A custom provider's own name — the one the record was saved with — not
   // a generic "other".
   final provider = instalmentProviderText(record, l10n);
   final amount = _money(standing.remaining, record.unit, l10n);
-  if (type == 'deadline') return t('reminderBodyDeadline');
+  if (type == 'deadline') {
+    return t('reminderBodyDeadlineDetail', {
+      'provider': provider,
+      'amount': amount,
+    });
+  }
   return t('reminderBodyDetail', {'provider': provider, 'amount': amount});
 }
 

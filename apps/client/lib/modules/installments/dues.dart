@@ -138,12 +138,23 @@ class InstallmentDues {
 }
 
 /// Where a line sits in the dashboard's scan order.
-enum InstallmentGroup { overdue, grace, today, next7, later, paid, cancelled }
+enum InstallmentGroup {
+  overdue,
+  grace,
+  today,
+  next7,
+  later,
+  paid,
+  reduced,
+  cancelled,
+}
 
 InstallmentGroup instalmentGroup(RowStanding standing, DateTime today) {
   switch (standing.status) {
     case 'paid':
-      return InstallmentGroup.paid;
+      return standing.paid > BigInt.zero
+          ? InstallmentGroup.paid
+          : InstallmentGroup.reduced;
     case 'overdue':
       return InstallmentGroup.overdue;
     case 'inGrace':

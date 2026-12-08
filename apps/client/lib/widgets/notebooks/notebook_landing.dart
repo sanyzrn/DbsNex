@@ -113,6 +113,31 @@ class _NotebookLandingState extends State<_NotebookLanding> {
     if (mounted) _reload();
   }
 
+  /// The counts follow the person back: a visit saved or customers imported
+  /// while away is what the landing shows on return, through the same reload
+  /// the arrange sheet uses. The arrangement itself is a record of the
+  /// module, so reading it back keeps the landing exactly as it was left.
+  Future<void> _openPages(NotebookTemplate template) async {
+    await _notebookPush<void>(
+      context,
+      _NotebookPages(
+        template: template,
+        store: widget.store,
+        kind: widget.kind,
+        sharedClients: widget.sharedClients,
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _openClients() async {
+    await _notebookPush<void>(
+      context,
+      _NotebookClients(store: widget.store, templates: widget.templates),
+    );
+    if (mounted) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = notebookScreenStrings;
@@ -178,13 +203,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                           child: InkWell(
                             key: const ValueKey('notebook-client-history'),
                             borderRadius: BorderRadius.circular(NexRadius.lg),
-                            onTap: () => _notebookPush<void>(
-                              context,
-                              _NotebookClients(
-                                store: widget.store,
-                                templates: widget.templates,
-                              ),
-                            ),
+                            onTap: () => _openClients(),
                             child: Padding(
                               padding: const EdgeInsetsDirectional.all(
                                 NexSpacing.sm,
@@ -264,15 +283,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                             }),
                             icon: template.icon,
                             hue: widget.hue,
-                            onTap: () => _notebookPush<void>(
-                              context,
-                              _NotebookPages(
-                                template: template,
-                                store: widget.store,
-                                kind: widget.kind,
-                                sharedClients: widget.sharedClients,
-                              ),
-                            ),
+                            onTap: () => _openPages(template),
                           ),
                       ]),
                   ],

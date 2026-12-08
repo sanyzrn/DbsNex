@@ -102,24 +102,27 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     return choices;
   }
 
-  List<InstallmentLine> _visible() {
-    final all = _dues.lines(includeClosed: true);
-    final solar = widget.store.solarCalendar;
-    return [
-      for (final line in all)
-        if (_provider == 'any' || line.provider == _provider)
-          if (_status == 'all' ||
-              (_status == 'open' && line.standing.remaining > BigInt.zero) ||
-              (_status == 'overdueFilter' && line.standing.isOverdue) ||
-              (_status == 'paidFilter' && line.standing.isPaid))
-            if (_month == null || _sameMonth(line.due, _month!, solar: solar))
-              line,
-    ];
-  }
+  List<InstallmentLine> _visible() => [
+    for (final line in _dues.lines(includeClosed: true))
+      if (_matchesProvider(line.record) && _matchesRow(line.standing)) line,
+  ];
 
-  bool _sameMonth(DateTime day, NexModuleMonth month, {required bool solar}) {
-    final own = NexModuleMonth.of(day, solar: solar);
-    return own == month;
+  bool _matchesProvider(InstalmentRecord record) =>
+      _provider == 'any' || record.providerFilterKey == _provider;
+
+  bool _matchesRow(RowStanding standing) {
+    final month = _month;
+    if (month != null &&
+        NexModuleMonth.of(standing.due, solar: widget.store.solarCalendar) !=
+            month) {
+      return false;
+    }
+    return switch (_status) {
+      'open' => standing.remaining > BigInt.zero,
+      'overdueFilter' => standing.isOverdue,
+      'paidFilter' => standing.isPaid && standing.paid > BigInt.zero,
+      _ => true,
+    };
   }
 
   Future<void> _add() async {
@@ -319,8 +322,10 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     final solar = widget.store.solarCalendar;
     final months =
         <NexModuleMonth>{
-          for (final line in _dues.lines(includeClosed: true))
-            NexModuleMonth.of(line.due, solar: solar),
+          for (final record in _records)
+            if (record.valid)
+              for (final standing in record.standings(_today))
+                NexModuleMonth.of(standing.due, solar: solar),
         }.toList()..sort((a, b) {
           final ay = a.year * 12 + a.month, by = b.year * 12 + b.month;
           return ay.compareTo(by);
@@ -452,12 +457,17 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     );
   }
 
-  List<InstalmentRecord> _otherRecords(List<InstallmentLine> openLines) {
-    final open = {for (final line in openLines) line.record.id};
+  /// The shelf keeps references and linked purchases reachable with the same
+  /// row filters as the dashboard. Unreadable records can still be opened.
+  List<InstalmentRecord> _otherRecords(List<InstallmentLine> shown) {
+    final lineRecords = {
+      for (final line in shown) (line.record.kind, line.record.id),
+    };
     return [
       for (final record in _records)
-        if (!open.contains(record.id) &&
-            (_provider == 'any' || record.providerFilterKey == _provider))
+        if (!lineRecords.contains((record.kind, record.id)) &&
+            _matchesProvider(record) &&
+            (!record.valid || record.standings(_today).any(_matchesRow)))
           record,
     ];
   }
@@ -477,6 +487,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       InstallmentGroup.next7,
       InstallmentGroup.later,
       InstallmentGroup.paid,
+      InstallmentGroup.reduced,
       InstallmentGroup.cancelled,
     ]) {
       final items = groups[group];
@@ -490,6 +501,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
             InstallmentGroup.next7 => Icons.date_range_outlined,
             InstallmentGroup.later => Icons.event_outlined,
             InstallmentGroup.paid => Icons.check_circle_outline,
+            InstallmentGroup.reduced => Icons.remove_circle_outline,
             InstallmentGroup.cancelled => Icons.block_outlined,
           },
           title: installmentsStrings(context, switch (group) {
@@ -499,6 +511,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
             InstallmentGroup.next7 => 'groupsNext7',
             InstallmentGroup.later => 'groupsLater',
             InstallmentGroup.paid => 'statusPaid',
+            InstallmentGroup.reduced => 'rowReduced',
             InstallmentGroup.cancelled => 'statusCancelled',
           }),
         ),
@@ -557,6 +570,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
       month: NexModuleMonth.of(_today, solar: widget.store.solarCalendar),
     );
     final visible = _visible();
+    final others = _otherRecords(visible);
     return Scaffold(
       appBar: NexAppBar(
         title: Text(s(context, 'title')),
@@ -619,15 +633,16 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
                     const SizedBox(height: NexSpacing.md),
                     _filterRow(s, solar),
                     const SizedBox(height: NexSpacing.md),
-                    if (visible.isEmpty) Text(s(context, 'noMatches')),
+                    if (visible.isEmpty && others.isEmpty)
+                      Text(s(context, 'noMatches')),
                     ..._grouped(visible),
-                    if (_otherRecords(openLines).isNotEmpty) ...[
+                    if (others.isNotEmpty) ...[
                       const SizedBox(height: NexSpacing.md),
                       NexShelfHeading(
                         icon: Icons.folder_outlined,
                         title: s(context, 'otherRecords'),
                       ),
-                      for (final record in _otherRecords(openLines))
+                      for (final record in others)
                         InstallmentRecordTile(
                           key: ValueKey(
                             'installments-record-${record.kind}-${record.id}',

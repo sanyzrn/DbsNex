@@ -8,6 +8,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Notebook backups check for missing photos.** Regular backups and restores check that the photo files are available. Rescue backups list any missing files.
 - **Installment drafts and reminders are clearer.** A saved purchase or statement no longer reappears as an unfinished form. If a draft cannot be read, you can retry. Payment reminder controls appear on the records that carry the debt.
 - **Large Persian text fits on narrow screens.** The notebook arrangement action and installment schedule totals stay readable at larger sizes.
+- **Notebook counts refresh when you return.** The landing page shows the latest page and client counts after you save a visit or import clients.
+- **Installment filters and payment labels are clearer.** Status and month apply to the same installment, and a purchase no longer appears in both the schedule and Other records. Purchase details show confirmed payments separately from reductions and refunds.
+- **Deadline notifications follow your privacy setting.** Lock-screen reminders keep the provider and amount private by default. Turn on details to see them for both due dates and payment deadlines.
 
 ## v2.9.15
 

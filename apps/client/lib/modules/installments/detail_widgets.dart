@@ -52,6 +52,8 @@ class DetailRowTile extends StatelessWidget {
               // What is left, what was paid and any fee are one amount said
               // in parts: on a narrow phone they flow onto their own line
               // instead of clipping, and no money is ever ellipsized away.
+              // A refund or a reduction is not a payment: it keeps its own
+              // line, never folded into «Paid».
               Wrap(
                 spacing: NexSpacing.sm,
                 runSpacing: NexSpacing.xs,
@@ -61,11 +63,16 @@ class DetailRowTile extends StatelessWidget {
                     instalmentMoney(context, standing.remaining, record.unit),
                     style: theme.textTheme.titleLarge,
                   ),
-                  if (standing.paid > BigInt.zero ||
-                      standing.adjusted > BigInt.zero ||
-                      standing.fees > BigInt.zero)
+                  if (standing.paid > BigInt.zero)
                     Text(
-                      '${s(context, 'paidAmount')}: ${instalmentMoney(context, standing.paid + standing.adjusted, record.unit)}',
+                      '${s(context, 'paidAmount')}: ${instalmentMoney(context, standing.paid, record.unit)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (standing.adjusted > BigInt.zero)
+                    Text(
+                      '${s(context, 'rowReduced')}: ${instalmentMoney(context, standing.adjusted, record.unit)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
