@@ -62,6 +62,7 @@ const installmentsEN = <String, String>{
   // Drafts
   'draftFound': 'You started a credit purchase',
   'draftFoundHint': 'It was not saved yet. Continue where you left off, or start with an empty form.',
+  'draftReadError': 'Could not read the draft. Retry to open the form.',
   'draftContinue': 'Continue draft',
   'draftFresh': 'Start with an empty form',
   'draftDiscardTitle': 'Discard the draft?',
@@ -275,6 +276,9 @@ const installmentsEN = <String, String>{
 
   // Reminders
   'reminders': 'Reminders',
+  'remindersLinkedPurchase':
+      'Set payment reminders on the statement that includes this purchase.',
+  'remindersReconcileOnly': 'This statement is for matching. Set payment reminders on the purchases it matches.',
   'remindersHint': 'Off by default. When on, Nex reminds you at 9:00 before each due date; the deadline reminder is optional.',
   'reminderLead': 'Remind me',
   'reminderDeadline': 'Also remind the payment deadline',

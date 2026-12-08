@@ -32,6 +32,7 @@ export 'package:nex_core/nex_core.dart'
         sha256OfBytes,
         sha256OfFile;
 
+export 'module_photo_reference.dart';
 export 'repositories/attachment_repository.dart';
 export 'repositories/attachment_text.dart';
 export 'repositories/commitment_repository.dart';

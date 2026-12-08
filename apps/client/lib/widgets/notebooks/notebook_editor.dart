@@ -58,9 +58,11 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     () => {
       ..._draftValues(),
       'recordId': _id,
+      if (widget.sharedClients) 'clientPerson': _clientPerson,
       'usedPreviousDetails': _usedPreviousDetails,
     },
     snapshotText: _draftDateText,
+    ignoredBaseFields: widget.record == null ? const {} : const {'archived'},
   );
 
   /// The day a draft compares, not the way a field happens to spell it. The
@@ -122,6 +124,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
 
   final _controllers = <String, TextEditingController>{};
   final _values = <String, Object?>{};
+  late var _clientPerson = notebookMap(_initial['person']);
   late String _id = widget.record?.id ?? widget.store.newId();
   Map<String, NotebookWords> _issues = {};
   bool _busy = false;
@@ -170,6 +173,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   Future<void> _load() async {
     final restored = await _draft.load();
     if (!mounted) return;
+    if (_draft.loadFailed) {
+      setState(() => _loading = false);
+      return;
+    }
     if (restored != null) {
       _draft.apply(
         widget.booking ? ({...restored}..remove('person')) : restored,
@@ -181,6 +188,11 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           when widget.record == null && id.isNotEmpty) {
         _id = id;
       }
+      if (widget.sharedClients &&
+          !widget.booking &&
+          restored.containsKey('clientPerson')) {
+        _clientPerson = notebookMap(restored['clientPerson']);
+      }
       _usedPreviousDetails = restored['usedPreviousDetails'] == true;
       _details = true;
     }
@@ -189,10 +201,12 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     // purpose, because its values are not the ones any record already holds.
     _draft.resume(markCurrentAsClean: widget.copy == null);
     if (widget.copy != null) _draft.changed();
-    setState(() {
-      _error = _draft.loadFailed ? 'loadError' : null;
-      _loading = false;
-    });
+    setState(() => _loading = false);
+  }
+
+  void _retryDraft() {
+    setState(() => _loading = true);
+    unawaited(_load());
   }
 
   @override
@@ -228,7 +242,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           ? _seed
           : await widget.store.get(widget.kind, _id);
       if (latest == null) throw StateError('Page disappeared');
-      final saved = widget.template.encode(latest, raw);
+      final saved = widget.template.encode(
+        widget.sharedClients ? ({...latest}..remove('person')) : latest,
+        raw,
+      );
       if (widget.bookingClient case final client?) {
         saved['person'] = {
           ...notebookMap(client.body['person']),
@@ -238,16 +255,15 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         final person = notebookMap(saved['person']);
         final canonical = notebookClientId(notebookText(person));
         if (canonical.isNotEmpty) {
-          final original = notebookMap(latest['person']);
-          final originalId = original['id'];
-          final id =
-              originalId is String &&
-                  originalId.isNotEmpty &&
-                  notebookClientId(notebookText(original)) == canonical
-              ? originalId
+          final selectedId = _clientPerson['id'];
+          final sameName =
+              notebookClientId(notebookText(_clientPerson)) == canonical;
+          final id = selectedId is String && selectedId.isNotEmpty && sameName
+              ? selectedId
               : canonical;
-          await ensureNotebookClient(widget.store, person, id: id);
-          saved['person'] = {...person, 'id': id};
+          final linked = {if (sameName) ..._clientPerson, ...person, 'id': id};
+          await ensureNotebookClient(widget.store, linked, id: id);
+          saved['person'] = linked;
         } else {
           saved.remove('person');
         }
@@ -296,13 +312,21 @@ class _NotebookEditorState extends State<_NotebookEditor> {
 
   Future<void> _copyVisit() async {
     final person = notebookMap(_seed['person']);
-    final clientId = person['id'] ?? notebookClientId(notebookText(person));
+    final savedId = person['id'];
+    final clientId = savedId is String && savedId.isNotEmpty
+        ? savedId
+        : notebookClientId(notebookText(_seed['person']));
     final client = widget.clients
         .where((row) => row.id == clientId)
         .firstOrNull;
     final copy = <String, Object?>{
       ..._repeatVisitDetails(_seed),
-      'person': notebookText(client?.body['person'] ?? person),
+      'person': {
+        ...person,
+        ...notebookMap(client?.body['person']),
+        'name': notebookText(client?.body['person'] ?? _seed['person']),
+        'id': clientId,
+      },
     };
     await _notebookPush<void>(
       context,
@@ -354,6 +378,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   }
 
   Future<void> _archive() => _write(() async {
+    if (!await _draft.flush()) throw StateError('Could not keep the draft');
     final body = await widget.store.get(widget.kind, _id);
     if (body == null) throw StateError('Page disappeared');
     await widget.store.put(widget.kind, _id, {
@@ -384,11 +409,14 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   }
 
   Future<void> _chooseClient(TextEditingController controller) async {
-    final name = await nexShowSheet<String>(
+    final client = await nexShowSheet<ModuleRecord>(
       context: context,
       builder: (sheet) => _NotebookClientPicker(clients: widget.clients),
     );
-    if (mounted && name != null) controller.text = name;
+    if (!mounted || client == null) return;
+    _clientPerson = {...notebookMap(client.body['person']), 'id': client.id};
+    controller.text = notebookText(client.body['person']);
+    _draft.changed();
   }
 
   /// The words of the screen, so an existing visit never again reads as a
@@ -420,6 +448,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     final words = notebookScreenStrings;
     final isArchived = _seed['archived'] == true;
     final previous = widget.previousVisit;
+    final ready = !_loading && !_draft.loadFailed;
     return Scaffold(
       appBar: NexAppBar(
         title: Text(_title(context)),
@@ -428,20 +457,20 @@ class _NotebookEditorState extends State<_NotebookEditor> {
             IconButton(
               tooltip: words(context, 'copyWeek'),
               icon: const Icon(Icons.copy_outlined),
-              onPressed: _busy || _loading ? null : _copyWeek,
+              onPressed: _busy || !ready ? null : _copyWeek,
             ),
           if (widget.record != null)
             IconButton(
               key: const ValueKey('notebook-archive'),
               tooltip: words(context, isArchived ? 'restore' : 'archive'),
-              onPressed: _busy || _loading ? null : _archive,
+              onPressed: _busy || !ready ? null : _archive,
               icon: Icon(
                 isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
               ),
             ),
         ],
       ),
-      bottomNavigationBar: _loading
+      bottomNavigationBar: !ready
           ? null
           : SafeArea(
               child: Padding(
@@ -482,6 +511,15 @@ class _NotebookEditorState extends State<_NotebookEditor> {
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _draft.loadFailed
+          ? NexEmptyState(
+              icon: Icons.refresh,
+              message: words(context, 'draftReadError'),
+              action: TextButton(
+                onPressed: _retryDraft,
+                child: Text(words(context, 'retry')),
+              ),
+            )
           : ListView(
               key: const ValueKey('notebook-editor-scroll'),
               padding: const EdgeInsetsDirectional.all(NexSpacing.md),
@@ -678,9 +716,7 @@ class _NotebookClientPickerState extends State<_NotebookClientPicker> {
                     ListTile(
                       key: ValueKey('notebook-client-pick-${client.id}'),
                       title: Text(notebookText(client.body['person'])),
-                      onTap: () =>
-                          Navigator.of(context)
-                              .pop(notebookText(client.body['person'])),
+                      onTap: () => Navigator.of(context).pop(client),
                     ),
                 ],
               ),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
@@ -173,21 +172,29 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
     unawaited(_load());
   }
 
-  /// Whether a purchase draft can still be continued: not discarded, and
-  /// saved against the base a new purchase starts from.
-  bool _restorablePurchaseDraft(Map<String, Object?>? body) =>
-      body != null &&
-      body['discarded'] != true &&
-      body['fields'] is Map &&
-      body['base'] == jsonEncode(instalmentNewPurchaseBase);
-
-  /// Opens the purchase editor. An unsaved draft is offered — continued or
-  /// replaced — never applied silently, and a draft that was discarded never
-  /// comes back.
   Future<bool> _openPurchaseEditor() async {
-    final draft = await widget.store.get('draft', 'purchase:new');
+    final Map<String, Object?>? draft;
+    try {
+      draft = await NexModuleFormDraft.read(
+        widget.store,
+        'purchase:new',
+        instalmentNewPurchaseBase,
+      );
+    } catch (_) {
+      if (mounted) {
+        final s = installmentsStrings;
+        nexShowBanner(
+          context,
+          message: s(context, 'draftReadError'),
+          kind: NexBannerKind.failed,
+          actionLabel: s(context, 'retry'),
+          onAction: () => unawaited(_openPurchaseEditor()),
+        );
+      }
+      return false;
+    }
     if (!mounted) return false;
-    if (_restorablePurchaseDraft(draft)) {
+    if (draft != null) {
       final answer = await nexShowSheet<String>(
         context: context,
         builder: (sheetContext) {
@@ -265,7 +272,16 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
               'v': 1,
               'discarded': true,
             });
-          } catch (_) {}
+          } catch (_) {
+            if (mounted) {
+              nexShowBanner(
+                context,
+                message: s(context, 'saveFailed'),
+                kind: NexBannerKind.failed,
+              );
+            }
+            return false;
+          }
         }
       }
     }

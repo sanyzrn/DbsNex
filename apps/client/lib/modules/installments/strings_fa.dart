@@ -64,6 +64,8 @@ const installmentsFA = <String, String>{
   'draftFound': 'یک خرید اعتباری شروع کرده‌ای',
   'draftFoundHint':
       'هنوز ذخیره نشده است. از همان‌جا ادامه بده یا با فرم خالی شروع کن.',
+  'draftReadError':
+      'خواندن پیش‌نویس انجام نشد. برای باز کردن فرم دوباره تلاش کنید.',
   'draftContinue': 'ادامهٔ پیش‌نویس',
   'draftFresh': 'شروع با فرم خالی',
   'draftDiscardTitle': 'پیش‌نویس دور ریخته شود؟',
@@ -279,6 +281,9 @@ const installmentsFA = <String, String>{
 
   // Reminders
   'reminders': 'یادآورها',
+  'remindersLinkedPurchase':
+      'یادآور پرداخت را در صورتحسابی تنظیم کنید که این خرید در آن حساب می‌شود.',
+  'remindersReconcileOnly': 'این صورتحساب برای تطبیق است. یادآور پرداخت را در خریدهای مربوط به آن تنظیم کنید.',
   'remindersHint': 'پیش‌فرض خاموش است. با روشن‌کردن، نکس ساعت ۹:۰۰ پیش از هر سررسید یادآوری می‌کند؛ یادآور مهلت اختیاری است.',
   'reminderLead': 'یادآوری',
   'reminderDeadline': 'یادآور آخرین مهلت هم فعال باشد',

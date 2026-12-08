@@ -163,14 +163,16 @@ class ScheduleSummary extends StatelessWidget {
     final difference = rowsSum + down - total;
     Widget line(String label, BigInt amount, {Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs / 2),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: NexSpacing.sm,
+        runSpacing: NexSpacing.xs,
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           Text(
