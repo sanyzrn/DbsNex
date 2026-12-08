@@ -69,6 +69,8 @@ void main() {
 
     test('My Installments converts a Jalali day the same way', () {
       expect(instalmentTypedDay('1405/09/14'), DateTime(2026, 12, 5));
+      expect(instalmentTypedDay('۱۴۰۵.۰۹.۱۴'), DateTime(2026, 12, 5));
+      expect(instalmentTypedDay('۱۴۰۵.۰۹.۳۱'), isNull);
       expect(instalmentTypedDay('۲۰۲۶/۱۲/۰۵'), DateTime(2026, 12, 5));
       expect(instalmentTypedDay('2026/02/30'), isNull);
       expect(instalmentTypedDay('0999/07/14'), isNull);

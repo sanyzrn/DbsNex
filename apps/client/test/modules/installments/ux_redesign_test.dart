@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/installments/editor.dart';
+import 'package:nex_client/modules/installments/editor_widgets.dart';
 import 'package:nex_client/modules/installments/home.dart';
 import 'package:nex_client/modules/installments/irr_unit.dart';
 import 'package:nex_client/modules/installments/model.dart';
@@ -129,6 +130,74 @@ void main() {
   });
 
   group('drafts', () {
+    for (final kind in ['purchase', 'statement']) {
+      testWidgets('$kind calendar display does not create a draft', (
+        tester,
+      ) async {
+        final solar = ValueNotifier(true);
+        addTearDown(solar.dispose);
+        final today = DateTime(2026, 12, 5);
+        final purchase = kind == 'purchase';
+        final date = find.byKey(
+          ValueKey(purchase ? 'installments-first-due' : 'statement-date'),
+        );
+        final dateKey = purchase ? 'firstDue' : 'date';
+
+        Future<void> open() async {
+          await tester.pumpWidget(
+            app(
+              ValueListenableBuilder(
+                valueListenable: solar,
+                child: purchase
+                    ? InstallmentEditor(store: store, now: today)
+                    : StatementEditor(store: store, now: today),
+                builder: (_, value, child) =>
+                    NexModuleCalendar(solar: value, child: child!),
+              ),
+            ),
+          );
+          await settle(tester);
+          await tester.scrollUntilVisible(
+            date,
+            160,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
+
+        Future<void> close() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await settle(tester);
+        }
+
+        String text() => tester.widget<TextField>(date).controller!.text;
+
+        await open();
+        expect(text(), '1405/09/14');
+        solar.value = false;
+        await settle(tester);
+        expect(text(), '2026-12-05');
+        solar.value = true;
+        await settle(tester);
+        expect(text(), '1405/09/14');
+        await close();
+        expect(await store.get('draft', '$kind:new'), isNull);
+
+        await open();
+        await tester.enterText(date, '۱۴۰۵.۰۹.۱۵');
+        await tester.pump();
+        expect(text(), '۱۴۰۵.۰۹.۱۵');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await settle(tester);
+        expect(text(), '1405/09/15');
+        solar.value = false;
+        await settle(tester);
+        expect(text(), '2026-12-06');
+        await close();
+        final draft = (await store.get('draft', '$kind:new'))!;
+        expect(draft['fields'], containsPair(dateKey, '2026-12-06'));
+      });
+    }
+
     testWidgets('with no draft the editor opens directly', (tester) async {
       await store.put(
         'purchase',
@@ -1141,8 +1210,16 @@ void main() {
         );
         await settle(tester);
 
-        Future<void> tapVisible(Finder finder) async {
-          await tester.ensureVisible(finder);
+        Future<void> reach(Finder finder, double delta) async {
+          await tester.scrollUntilVisible(
+            finder,
+            delta,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await settle(tester);
+        }
+
+        Future<void> tap(Finder finder) async {
           await tester.tap(finder.hitTestable());
           await settle(tester);
         }
@@ -1153,51 +1230,59 @@ void main() {
         );
         final total = find.byKey(const ValueKey('installments-total'));
         final first = find.text('Instalment 1');
-        await tapVisible(first);
-        String field(String label) => tester
-            .widget<TextField>(
-              find.byWidgetPredicate(
-                (w) => w is TextField && w.decoration?.labelText == label,
-              ),
-            )
-            .controller!
-            .text;
+        final firstCard = find.ancestor(
+          of: first,
+          matching: find.byType(InstallmentRowCard),
+        );
+        Finder fieldFinder(String label) => find.descendant(
+          of: firstCard,
+          matching: find.byWidgetPredicate(
+            (w) => w is TextField && w.decoration?.labelText == label,
+          ),
+        );
+        String field(String label) =>
+            tester.widget<TextField>(fieldFinder(label)).controller!.text;
+
+        Future<void> showFirstRow() async {
+          await reach(first, 160);
+          if (fieldFinder('Instalment amount').evaluate().isEmpty) {
+            await tap(first);
+          }
+        }
 
         void kept() {
+          expect(tester.widget<InstallmentRowCard>(firstCard).row.id, 'r1');
           expect(field('Instalment amount'), '10,000');
           expect(field('Due date'), '2026-02-02');
           expect(field('Payment deadline (optional)'), '2026-02-08');
         }
 
+        await showFirstRow();
         kept();
-        await tapVisible(rebuild);
+        await reach(rebuild, -160);
+        await tap(rebuild);
         expect(confirm, findsOneWidget);
-        await tapVisible(find.text('Close'));
-        await tester.ensureVisible(first);
+        await tap(find.text('Close'));
+        await showFirstRow();
         kept();
 
         // The requested split fails. Fixing the input must still leave the
         // original rows alone until the next successful confirmation.
-        await tester.scrollUntilVisible(
-          total,
-          -200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await reach(total, -200);
         await tester.enterText(total, '');
-        await tapVisible(rebuild);
-        await tapVisible(confirm);
-        await tester.scrollUntilVisible(
-          total,
-          -200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await reach(rebuild, 160);
+        await tap(rebuild);
+        await tap(confirm);
+        await reach(total, -200);
         await tester.enterText(total, '60,000');
         await settle(tester);
-        await tester.ensureVisible(first);
+        await showFirstRow();
         kept();
-        await tapVisible(rebuild);
-        await tapVisible(confirm);
-        await tester.ensureVisible(first);
+        await reach(rebuild, -160);
+        await tap(rebuild);
+        await tap(confirm);
+        await showFirstRow();
+        expect(tester.widget<InstallmentRowCard>(firstCard).row.id, 'r1');
         expect(field('Instalment amount'), '30,000');
         expect(field('Payment deadline (optional)'), isEmpty);
         expect(

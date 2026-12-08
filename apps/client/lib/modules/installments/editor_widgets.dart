@@ -114,7 +114,7 @@ class InstallmentDateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NexModuleDateEntry(
     controller: controller,
-    parseDay: instalmentTypedDay,
+    hyphenated: true,
     onPicked: onChanged,
     child: TextField(
       key: fieldKey,

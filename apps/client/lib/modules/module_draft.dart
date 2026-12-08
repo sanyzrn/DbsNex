@@ -22,13 +22,17 @@ class NexModuleFormDraft {
     this.id,
     this.base,
     this.controllers,
-    this.extra,
-  );
+    this.extra, {
+    this.snapshotText,
+  });
   final NexModuleStore store;
   final String id;
   final Map<String, Object?> base;
   final Map<String, TextEditingController> controllers;
   final Map<String, Object?> Function() extra;
+
+  /// Optional canonical spelling for fields whose presentation can change.
+  final String Function(String key, String text)? snapshotText;
   Future<void> _tail = Future.value();
   Map<String, Object?>? _pending;
   bool _draining = false;
@@ -99,7 +103,9 @@ class NexModuleFormDraft {
     'v': 1,
     'base': jsonEncode(base),
     'fields': {
-      for (final entry in controllers.entries) entry.key: entry.value.text,
+      for (final entry in controllers.entries)
+        entry.key:
+            snapshotText?.call(entry.key, entry.value.text) ?? entry.value.text,
       ...extra(),
     },
   };

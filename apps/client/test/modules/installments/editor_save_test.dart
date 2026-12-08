@@ -117,6 +117,58 @@ void main() {
     });
   }
 
+  testWidgets('a focused dotted Jalali statement date saves as ISO', (
+    tester,
+  ) async {
+    // Keep both the date field and Save on screen so the test can submit
+    // directly without blurring or scrolling the field first.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final body = statementBody(
+      rows: [rowBody('first', 250000, due: '2026-12-25')],
+    );
+    await store.put('statement', 's', body);
+    await open(
+      tester,
+      NexModuleCalendar(
+        solar: true,
+        child: StatementEditor(
+          store: store,
+          existing: InstalmentRecord('s', 'statement', body),
+        ),
+      ),
+    );
+    final date = key('statement-date');
+    final save = key('statement-save');
+    final preview = find.descendant(
+      of: find.ancestor(of: date, matching: find.byType(NexModuleDateEntry)),
+      matching: key('module-date-solar'),
+    );
+
+    await tester.enterText(date, '۱۴۰۵.۰۹.۳۱');
+    await tester.pump();
+    expect(preview, findsNothing);
+    await tester.tap(save.hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid statement date.'), findsOneWidget);
+    expect(await store.get('statement', 's'), body);
+
+    await tester.enterText(date, '۱۴۰۵.۰۹.۱۴');
+    await tester.pump();
+    expect(tester.widget<TextField>(date).controller!.text, '۱۴۰۵.۰۹.۱۴');
+    expect(
+      tester.widget<Text>(preview).data,
+      nexReadableDate(DateTime(2026, 12, 5), solar: true, persian: false),
+    );
+    await tester.tap(save.hitTestable());
+    await tester.pumpAndSettle();
+    final saved = (await store.get('statement', 's'))!;
+    expect(saved['statementDate'], '2026-12-05');
+    expect(saved['rows'], body['rows']);
+  });
+
   testWidgets('keeping a four-row preview discards the proposed six-row rule', (
     tester,
   ) async {

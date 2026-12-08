@@ -392,7 +392,7 @@ void main() {
       await tester.tap(find.text('14').hitTestable());
       await tester.tap(find.text('OK').hitTestable());
       await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(due).controller!.text, '2026/02/14');
+      expect(tester.widget<TextField>(due).controller!.text, '2026-02-14');
 
       final scrollable = find.byType(Scrollable).first;
       final firstPaid = find.byKey(const ValueKey('installments-first-paid'));
