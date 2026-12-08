@@ -95,7 +95,11 @@ Nothing is silently rewritten. A reversal is a new dated event.
   day after the due date is Nex's internal overdue marker, not an official
   penalty.
 - Statuses: `future`, `dueToday`, `inGrace`, `overdue`, `paid`, `cancelled`.
-  `paid` only when the confirmed balance is zero.
+  `paid` only when the confirmed balance is zero. The day a dashboard or
+  detail screen is showing facts for turns at local midnight and on a
+  resume — one armed midnight timer, no polling, no re-arming because the
+  date merely changed — while the person's filters stay exactly as chosen.
+  A screen pinned to a fixed day (tests, previews) keeps that day.
 
 ## 4. Shared across modules
 
@@ -127,6 +131,12 @@ Nothing is silently rewritten. A reversal is a new dated event.
    changes and startup/resume reconcile all installment debt sources. A failed alarm never deletes the
    record; the screen says the reminder could not be updated. Lock-screen text
    is generic by default; the person can opt in to amount and provider.
+   A detail screen saves each reminder change as only the changed fields,
+   rebased onto the record as it exists right then: rapid edits keep the
+   newest choice (one save in the air at a time, the rest coalesced behind
+   it), concurrent payments and settings are never overwritten, and a
+   real external edit of the same reminder fields is refused and said so,
+   not guessed over.
 8. **Look.** Shared sheets, routes, spacing, corners, segments, panels, hero,
    menus and text fields from the module kit and `nex_ui`. Persian RTL and
    English LTR, light and dark.

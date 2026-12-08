@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'day_clock.dart';
 import 'detail.dart';
 import 'dues.dart';
 import 'editor.dart';
@@ -18,19 +19,35 @@ import 'widgets.dart';
 part 'home_filters.dart';
 
 class InstallmentsHome extends StatefulWidget {
-  const InstallmentsHome({super.key, required this.store, this.now});
+  const InstallmentsHome({
+    super.key,
+    required this.store,
+    this.now,
+    this.clock,
+  });
   final NexModuleStore store;
+
+  /// A fixed day the dashboard shows facts for. A screen pinned this way
+  /// keeps the day it opened with, midnight or not: tests and previews
+  /// depend on that determinism.
   final DateTime? now;
+
+  /// The civil-day source the dashboard follows while it stays open. Null
+  /// in production, where the phone's local clock is the truth; ignored
+  /// when [now] pins the day.
+  final DateTime Function()? clock;
   @override
   State<InstallmentsHome> createState() => _InstallmentsHomeState();
 }
 
-class _InstallmentsHomeState extends State<InstallmentsHome> {
-  late final _today = DateTime(
-    widget.now?.year ?? DateTime.now().year,
-    widget.now?.month ?? DateTime.now().month,
-    widget.now?.day ?? DateTime.now().day,
-  );
+class _InstallmentsHomeState extends State<InstallmentsHome>
+    with WidgetsBindingObserver {
+  /// The day the dashboard is showing facts for. It turns at local midnight
+  /// and on a resume after one — the groups, the overdue and in-grace
+  /// figures and the month choices all follow it — while everything the
+  /// person chose stays exactly as it is.
+  late DateTime _today;
+  late final InstalmentDayClock? _dayClock;
   List<InstalmentRecord> _records = [];
   InstalmentSettings _settings = const InstalmentSettings();
   bool _loading = true, _failed = false;
@@ -42,14 +59,46 @@ class _InstallmentsHomeState extends State<InstallmentsHome> {
   @override
   void initState() {
     super.initState();
+    if (widget.now != null) {
+      _dayClock = null;
+      _today = DateTime(widget.now!.year, widget.now!.month, widget.now!.day);
+    } else {
+      final clock = InstalmentDayClock(
+        onDayChanged: _onDayChanged,
+        now: widget.clock,
+      );
+      _dayClock = clock;
+      _today = clock.day;
+      clock.start();
+      WidgetsBinding.instance.addObserver(this);
+    }
     _changes = widget.store.changes.listen((_) => unawaited(_load()));
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    if (_dayClock != null) WidgetsBinding.instance.removeObserver(this);
+    _dayClock?.dispose();
     unawaited(_changes?.cancel());
     super.dispose();
+  }
+
+  /// Midnight passed, or a resume found a new day. Only the calendar day
+  /// turns here: the records are unchanged, and the person's filters,
+  /// scroll and choices stay as they are.
+  void _onDayChanged() {
+    if (!mounted) return;
+    setState(() => _today = _dayClock!.day);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Resumed the next morning: reread the day. The armed midnight stays
+    // armed; a date change alone never reschedules it.
+    if (state == AppLifecycleState.resumed) {
+      _dayClock?.checkNow();
+    }
   }
 
   Future<void> _load() async {
