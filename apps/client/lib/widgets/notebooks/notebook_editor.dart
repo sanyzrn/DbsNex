@@ -56,11 +56,58 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           },
     _controllers,
     () => {
-      ..._values,
+      ..._draftValues(),
       'recordId': _id,
       'usedPreviousDetails': _usedPreviousDetails,
     },
+    snapshotText: _draftDateText,
   );
+
+  /// The day a draft compares, not the way a field happens to spell it. The
+  /// date field shows the same day on the app's calendar (2.9.14): opening a
+  /// page on the Jalali calendar rewrites every seeded or saved date into
+  /// «۱۴۰۵/۰۹/۱۷» on its first frame. That rewrite is not an edit, and a
+  /// draft written for it would make an untouched visit come back as if the
+  /// person had typed something.
+  String _draftDateText(String key, String text) {
+    if (!_fields.any(
+      (field) => field.key == key && field.input == NotebookInput.date,
+    )) {
+      return text;
+    }
+    final day = notebookDay(text);
+    return day == null ? text : notebookDateText(day);
+  }
+
+  Object? _draftDateValue(Object? value) {
+    final day = notebookDay(value);
+    return day == null ? value : notebookDateText(day);
+  }
+
+  /// The values a draft keeps, with every dated row column read as the day it
+  /// is rather than the way the calendar currently spells it. [snapshotText]
+  /// covers the fields with controllers; rows live in [_values].
+  Map<String, Object?> _draftValues() {
+    final values = <String, Object?>{..._values};
+    for (final field in _fields) {
+      if (!values.containsKey(field.key)) continue;
+      if (field.input == NotebookInput.date) {
+        values[field.key] = _draftDateValue(values[field.key]);
+      } else if (field.input == NotebookInput.rows) {
+        values[field.key] = [
+          for (final row in notebookRows(values[field.key]))
+            {
+              ...row,
+              for (final column in field.columns)
+                if (column.input == NotebookInput.date &&
+                    row.containsKey(column.key))
+                  column.key: _draftDateValue(row[column.key]),
+            },
+        ];
+      }
+    }
+    return values;
+  }
 
   String get _draftKey {
     final kind = widget.kind;
@@ -137,7 +184,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       _usedPreviousDetails = restored['usedPreviousDetails'] == true;
       _details = true;
     }
-    _draft.start();
+    // The values on screen now are the baseline: the calendar settling a
+    // date into its own spelling is not an edit. A copy is written once, on
+    // purpose, because its values are not the ones any record already holds.
+    _draft.resume(markCurrentAsClean: widget.copy == null);
     if (widget.copy != null) _draft.changed();
     setState(() {
       _error = _draft.loadFailed ? 'loadError' : null;

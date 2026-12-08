@@ -767,4 +767,66 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  group('the calendar is not an edit', () {
+    Widget solarHost() => host(
+      NexModuleCalendar(
+        solar: true,
+        child: BeautyServicesModule().screen(store),
+      ),
+    );
+
+    testWidgets('an untouched new visit writes no draft', (tester) async {
+      await tester.pumpWidget(solarHost());
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-template-keratin')));
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-new')));
+      await settleNotebook(tester);
+      // The Jalali field settles the seeded day into its own spelling on the
+      // first frame. That is not something the person typed.
+      await tester.pageBack();
+      await settleNotebook(tester);
+      expect(await store.get('draft', 'page:keratin:new'), isNull);
+    });
+
+    testWidgets('opening a saved visit writes no edit draft', (tester) async {
+      await putVisit('v1', 'keratin', 'Sara', '2026-11-01');
+      await tester.pumpWidget(solarHost());
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+      await settleNotebook(tester);
+      final client = notebookClientId('Sara');
+      await tester.tap(
+        find.byKey(ValueKey('notebook-client-tile-$client')).hitTestable(),
+      );
+      await settleNotebook(tester);
+      final visit = find.byKey(const ValueKey('notebook-client-visit-v1'));
+      await tester.ensureVisible(visit);
+      await tester.tap(visit.hitTestable());
+      await settleNotebook(tester);
+      await tester.pageBack();
+      await settleNotebook(tester);
+      expect(await store.get('draft', 'page:v1'), isNull);
+    });
+
+    testWidgets('an untouched booking writes no draft', (tester) async {
+      await putVisit('v1', 'keratin', 'Sara', '2026-11-01');
+      final client = notebookClientId('Sara');
+      await tester.pumpWidget(solarHost());
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+      await settleNotebook(tester);
+      final book = find.byKey(ValueKey('notebook-client-book-$client'));
+      await tester.ensureVisible(book);
+      await tester.tap(book.hitTestable());
+      await settleNotebook(tester);
+      await tester.pageBack();
+      await settleNotebook(tester);
+      expect(
+        await store.get('draft', 'page:keratin:booking:$client:new'),
+        isNull,
+      );
+    });
+  });
 }

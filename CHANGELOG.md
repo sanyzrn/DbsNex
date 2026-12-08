@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Notebook drafts stay honest.** Opening a visit or a new appointment on the Jalali calendar no longer counts as an edit, so a draft appears only after a real change.
+- **My Installments keeps a half-finished edit.** Reopening a saved purchase or statement brings back what you had changed but not saved.
 - **My Installments, clearer at a glance.** The dashboard leads with the next payment and a single summary, with all filters in one sheet as removable chips; paid rows show what was actually paid. A new purchase opens with a compact provider picker (add your own providers in Settings), a minus/plus instalment count, a plainly stated monthly rule and collapsible schedule rows, and an unsaved draft is offered — never applied silently. The rial/toman choice moved to module Settings; saved amounts never change.
 
 ## v2.9.14
