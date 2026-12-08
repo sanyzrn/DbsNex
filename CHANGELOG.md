@@ -4,9 +4,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Notebook drafts stay honest.** Opening a visit or a new appointment on the Jalali calendar no longer counts as an edit, so a draft appears only after a real change.
-- **My Installments keeps a half-finished edit.** Reopening a saved purchase or statement brings back what you had changed but not saved.
-- **My Installments, clearer at a glance.** The dashboard leads with the next payment and a single summary, with all filters in one sheet as removable chips; paid rows show what was actually paid. A new purchase opens with a compact provider picker (add your own providers in Settings), a minus/plus instalment count, a plainly stated monthly rule and collapsible schedule rows, and an unsaved draft is offered — never applied silently. The rial/toman choice moved to module Settings; saved amounts never change.
+## v2.9.15
+
+- **Notebooks are easier to organize.** Reorder or hide notebooks from the landing page without deleting their pages. Attach photos with Nex’s camera or gallery picker. Date fields and their readable labels follow your selected Persian or Gregorian calendar.
+- **Beauty services keeps visits separate.** Find, sort and filter clients and their visit history. Start a new appointment without overwriting the previous visit, and import or export the client list as CSV.
+- **My Installments puts the next payment first.** See upcoming payments, filter by service or status and see what was actually paid. Manage custom services and choose rial or toman in Settings without changing stored amounts.
+- **Simpler installment entry.** Pick the service from a list, change the installment count with plus and minus, and expand only the schedule row you need. Amounts and dates have more room on narrow screens.
+- **Drafts match what you actually changed.** Opening a notebook visit or appointment in the Persian calendar no longer creates a draft on its own. Reopening an existing purchase or statement restores its unfinished edit if the saved record has not changed in the meantime.
 
 ## v2.9.14
 
