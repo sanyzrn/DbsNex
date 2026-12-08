@@ -15,6 +15,8 @@ part 'notebook_clients_sheets.dart';
 part 'notebook_csv.dart';
 part 'notebook_fields.dart';
 part 'notebook_landing.dart';
+part 'notebook_pages.dart';
+part 'notebook_states.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -29,6 +31,16 @@ const notebookScreenStrings = NexModuleStrings(
     'active': 'Active pages',
     'restore': 'Restore page',
     'empty': 'No pages to show',
+    'emptyHint': 'Tap “New page” to add the first one.',
+    'noMatch': 'No page matches these filters.',
+    'noArchived': 'Nothing is archived.',
+    'saved': 'Saved.',
+    'archivedDone': 'Page archived.',
+    'restoredDone': 'Page restored.',
+    'arrangeDrag': 'Drag to reorder',
+    'showOnPage': 'Show on this page',
+    'working': 'Saving…',
+    'fixIssues': '{n} fields need attention.',
     'details': 'Optional details',
     'unset': 'Unrecorded',
     'loadError': 'Could not load pages.',
@@ -64,7 +76,7 @@ const notebookScreenStrings = NexModuleStrings(
     'photoRemove': 'Remove photo',
     'photoMissing': 'This photo is not in this library.',
     'arrange': 'Arrange notebooks',
-    'arrangeNote': 'Reorder, or hide a notebook from this page. Hidden notebooks keep their pages.',
+    'arrangeNote': 'Drag to reorder. Turn a notebook off to hide it from this page — its pages stay.',
     'hide': 'Hide',
     'show': 'Show',
     'hidden': 'Hidden',
@@ -119,6 +131,16 @@ const notebookScreenStrings = NexModuleStrings(
     'active': 'برگه‌های فعال',
     'restore': 'بازگردانی برگه',
     'empty': 'برگه‌ای برای نمایش نیست',
+    'emptyHint': 'برای افزودن نخستین برگه، «برگهٔ تازه» را بزنید.',
+    'noMatch': 'برگه‌ای با این فیلترها نیست.',
+    'noArchived': 'چیزی بایگانی نشده است.',
+    'saved': 'ذخیره شد.',
+    'archivedDone': 'برگه بایگانی شد.',
+    'restoredDone': 'برگه بازگردانی شد.',
+    'arrangeDrag': 'برای جابه‌جایی بکشید',
+    'showOnPage': 'نمایش در این صفحه',
+    'working': 'در حال ذخیره…',
+    'fixIssues': '{n} مورد نیاز به بررسی دارد.',
     'details': 'جزئیات اختیاری',
     'unset': 'ثبت نشده',
     'loadError': 'بارگذاری برگه‌ها انجام نشد.',
@@ -155,7 +177,7 @@ const notebookScreenStrings = NexModuleStrings(
     'photoRemove': 'برداشتن عکس',
     'photoMissing': 'این عکس در این کتابخانه نیست.',
     'arrange': 'چیدمان دفترها',
-    'arrangeNote': 'ترتیب را عوض کنید یا دفتری را از این صفحه پنهان کنید. برگه‌های دفتر پنهان می‌مانند.',
+    'arrangeNote': 'برای تغییر ترتیب بکشید. دفتری را خاموش کنید تا از این صفحه پنهان شود؛ برگه‌هایش می‌مانند.',
     'hide': 'پنهان‌کردن',
     'show': 'نمایش',
     'hidden': 'پنهان',
@@ -241,6 +263,7 @@ class NotebookScreen extends StatelessWidget {
         sharedClients: sharedClients,
         title: title,
         hero: _hero(context),
+        hue: hue,
       );
     }
     return _NotebookLanding(
@@ -261,368 +284,4 @@ class NotebookScreen extends StatelessWidget {
     headline: strings(context, 'title'),
     caption: strings(context, 'tagline'),
   );
-}
-
-class _NotebookPages extends StatefulWidget {
-  const _NotebookPages({
-    required this.template,
-    required this.store,
-    required this.kind,
-    required this.sharedClients,
-    this.title,
-    this.hero,
-  });
-
-  final NotebookTemplate template;
-  final NexModuleStore store;
-  final String kind;
-  final bool sharedClients;
-  final String? title;
-  final Widget? hero;
-
-  @override
-  State<_NotebookPages> createState() => _NotebookPagesState();
-}
-
-class _NotebookPagesState extends State<_NotebookPages> {
-  final _search = TextEditingController();
-  late final StreamSubscription<void> _changes;
-  late Future<List<ModuleRecord>> _pages;
-  bool _archive = false;
-  bool _opening = false;
-  NexModuleMonth? _month;
-  bool _week = false;
-  String? _status;
-
-  @override
-  void initState() {
-    super.initState();
-    _pages = widget.store.list(widget.kind);
-    _changes = widget.store.changes.listen((_) => _reload());
-  }
-
-  void _reload() {
-    if (!mounted) return;
-    setState(() {
-      _pages = widget.store.list(widget.kind);
-    });
-  }
-
-  @override
-  void dispose() {
-    unawaited(_changes.cancel());
-    _search.dispose();
-    super.dispose();
-  }
-
-  Future<void> _edit([ModuleRecord? record]) async {
-    if (_opening) return;
-    _opening = true;
-    try {
-      final clients = widget.sharedClients
-          ? await widget.store.list('client')
-          : <ModuleRecord>[];
-      if (!mounted) return;
-      await _notebookPush<void>(
-        context,
-        _NotebookEditor(
-          store: widget.store,
-          template: widget.template,
-          kind: widget.kind,
-          clients: clients,
-          sharedClients: widget.sharedClients,
-          record: record,
-        ),
-      );
-      _reload();
-    } catch (_) {
-      if (mounted) {
-        nexShowBanner(
-          context,
-          message: notebookScreenStrings(context, 'loadError'),
-        );
-      }
-    } finally {
-      _opening = false;
-    }
-  }
-
-  Future<void> _pickMonth() async {
-    final solar = NexModuleCalendar.solarOf(context);
-    final day = await nexPickModuleDate(
-      context,
-      initial: _month?.first ?? DateTime.now(),
-      first: DateTime(1900),
-      last: DateTime(2100, 12, 31),
-    );
-    if (mounted && day != null) {
-      setState(() {
-        _week = false;
-        _month = NexModuleMonth.of(day, solar: solar);
-      });
-    }
-  }
-
-  bool _matches(ModuleRecord record) {
-    final body = record.body;
-    if (body['template'] != widget.template.key ||
-        (body['archived'] == true) != _archive) {
-      return false;
-    }
-    final status = notebookText(body[widget.template.statusKey]);
-    if (_status != null && status != _status) return false;
-    if (_month case final month?) {
-      final date = notebookDay(body[widget.template.dateKey]);
-      if (date == null ||
-          NexModuleMonth.of(date, solar: month.solar) != month) {
-        return false;
-      }
-    }
-    if (_week) {
-      final today = DateTime.now();
-      final startDay = NexModuleCalendar.solarOf(context)
-          ? DateTime.saturday
-          : DateTime.monday;
-      final start = DateTime(
-        today.year,
-        today.month,
-        today.day - (today.weekday - startDay) % 7,
-      );
-      final end = DateTime(start.year, start.month, start.day + 7);
-      final keys = [
-        widget.template.dateKey,
-        for (final field in widget.template.fields)
-          if (field.due && !widget.template.complete(body)) field.key,
-      ];
-      if (!keys.any((key) {
-        final day = notebookDay(body[key]);
-        return day != null && !day.isBefore(start) && day.isBefore(end);
-      })) {
-        return false;
-      }
-    }
-    final query = nexSearchFold(_search.text.trim()).toLowerCase();
-    return query.isEmpty ||
-        _searchable(body)
-            .any((part) => nexSearchFold(part).toLowerCase().contains(query));
-  }
-
-  Iterable<String> _searchable(Object? value) sync* {
-    if (value is String) yield value;
-    if (value is List) {
-      for (final entry in value) {
-        yield* _searchable(entry);
-      }
-    }
-    if (value is Map) {
-      for (final entry in value.entries) {
-        if (!const {'template', 'id'}.contains(entry.key)) {
-          yield* _searchable(entry.value);
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final words = notebookScreenStrings;
-    final status = widget.template.status;
-    final month = _month;
-    return Scaffold(
-      appBar: NexAppBar(
-        title: Text(widget.title ?? widget.template.label.inContext(context)),
-      ),
-      floatingActionButton: _archive
-          ? null
-          : FloatingActionButton.extended(
-              key: const ValueKey('notebook-new'),
-              heroTag: null,
-              onPressed: _edit,
-              icon: const Icon(Icons.add),
-              label: Text(words(context, 'add')),
-            ),
-      body: FutureBuilder<List<ModuleRecord>>(
-        future: _pages,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: TextButton(
-                onPressed: _reload,
-                child: Text(words(context, 'loadError')),
-              ),
-            );
-          }
-          final rows =
-              (snapshot.data ?? const <ModuleRecord>[]).where(_matches).toList()
-                ..sort((a, b) {
-                  final left =
-                      notebookDay(a.body[widget.template.dateKey]) ??
-                      a.updatedAt;
-                  final right =
-                      notebookDay(b.body[widget.template.dateKey]) ??
-                      b.updatedAt;
-                  final byDay = right.compareTo(left);
-                  return byDay != 0
-                      ? byDay
-                      : b.updatedAt.compareTo(a.updatedAt);
-                });
-          return ListView.builder(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl * 3,
-            ),
-            itemCount: 1 + (rows.isEmpty ? 1 : rows.length),
-            itemBuilder: (context, index) {
-              if (index > 0) {
-                return rows.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsetsDirectional.all(NexSpacing.lg),
-                        child: Center(
-                          child:
-                              snapshot.connectionState ==
-                                  ConnectionState.waiting
-                              ? const CircularProgressIndicator()
-                              : Text(words(context, 'empty')),
-                        ),
-                      )
-                    : _row(context, rows[index - 1]);
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.hero case final hero?) ...[
-                    hero,
-                    const SizedBox(height: NexSpacing.md),
-                  ],
-                  // The word, not a lone box-and-arrow icon: that read as
-                  // Download to the people who live in this list. Selected is
-                  // the archived view; the row below is the way back.
-                  if (_archive)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        bottom: NexSpacing.sm,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              key: const ValueKey('notebook-archived-view'),
-                              words(context, 'archived'),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          TextButton(
-                            key: const ValueKey('notebook-back-to-active'),
-                            onPressed: () => setState(() => _archive = false),
-                            child: Text(words(context, 'active')),
-                          ),
-                        ],
-                      ),
-                    ),
-                  NexSearchField(
-                    controller: _search,
-                    hintText: words(context, 'search'),
-                    private: true,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  Wrap(
-                    spacing: NexSpacing.sm,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (widget.template.dateKey != null)
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_month_outlined),
-                          label: Text(
-                            month?.title(context) ?? words(context, 'month'),
-                          ),
-                          onPressed: _pickMonth,
-                        ),
-                      // Beside the month filter, where a person is already
-                      // choosing what this list shows.
-                      FilterChip(
-                        key: const ValueKey('notebook-archive-filter'),
-                        avatar: const Icon(Icons.archive_outlined),
-                        label: Text(words(context, 'archiveFilter')),
-                        selected: _archive,
-                        onSelected: (value) => setState(() => _archive = value),
-                      ),
-                      if (const {
-                        'study',
-                        'appointments',
-                        'housekeeping',
-                      }.contains(widget.template.key))
-                        FilterChip(
-                          label: Text(words(context, 'week')),
-                          selected: _week,
-                          onSelected: (value) => setState(() {
-                            _week = value;
-                            _month = null;
-                          }),
-                        ),
-                      if (month != null)
-                        IconButton(
-                          tooltip: MaterialLocalizations.of(context)
-                              .deleteButtonTooltip,
-                          onPressed: () => setState(() => _month = null),
-                          icon: const Icon(Icons.close),
-                        ),
-                      if (status != null)
-                        DropdownButton<String?>(
-                          isDense: true,
-                          value: _status,
-                          onChanged: (value) => setState(() => _status = value),
-                          items: [
-                            DropdownMenuItem(
-                              value: null,
-                              child: Text(words(context, 'all')),
-                            ),
-                            DropdownMenuItem(
-                              value: '',
-                              child: Text(words(context, 'unset')),
-                            ),
-                            for (final option in status.options)
-                              DropdownMenuItem(
-                                value: option.key,
-                                child: Text(option.label.inContext(context)),
-                              ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _row(BuildContext context, ModuleRecord record) {
-    final template = widget.template;
-    final body = record.body;
-    final title = template.title(body);
-    final date = notebookDay(body[template.dateKey]);
-    final status = template.status?.options
-        .where((option) => option.key == body[template.statusKey])
-        .firstOrNull;
-    final detail = [
-      if (date != null) nexModuleDateLabel(context, date),
-      if (status != null) status.label.inContext(context),
-    ];
-    return ListTile(
-      key: ValueKey('notebook-page-${record.id}'),
-      title: Text(
-        template.titleKey == template.dateKey && date != null
-            ? nexModuleDateLabel(context, date)
-            : title.isEmpty
-            ? template.label.inContext(context)
-            : title,
-      ),
-      subtitle: detail.isEmpty ? null : Text(detail.join(' · ')),
-      onTap: () => _edit(record),
-    );
-  }
 }

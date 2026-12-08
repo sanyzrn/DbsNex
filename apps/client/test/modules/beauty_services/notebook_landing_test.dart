@@ -98,6 +98,9 @@ void main() {
   testWidgets(
     'arranging reorders, hides and brings back, and it survives a restart',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1400);
+      addTearDown(tester.view.reset);
       await openScreen(tester);
       await tester.tap(find.byKey(const ValueKey('notebook-arrange')));
       await settleNotebook(tester);
@@ -106,13 +109,15 @@ void main() {
         findsOneWidget,
       );
 
-      // Nails moves to the top of ten.
-      for (var i = 0; i < 5; i++) {
-        await tester.tap(
-          find.byKey(const ValueKey('notebook-arrange-up-nails')),
-        );
-        await settleNotebook(tester);
+      // Nails moves to the top of ten: dragged by its handle, five rows up.
+      final handle = find.byKey(const ValueKey('notebook-arrange-drag-nails'));
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      for (var i = 0; i < 12; i++) {
+        await drag.moveBy(const Offset(0, -30));
+        await tester.pump(const Duration(milliseconds: 16));
       }
+      await drag.up();
+      await settleNotebook(tester);
       // Facial hides.
       await tester.tap(
         find.byKey(const ValueKey('notebook-arrange-hide-facial')),
@@ -120,7 +125,7 @@ void main() {
       await settleNotebook(tester);
       expect(find.text('Hidden'), findsOneWidget);
       Navigator.of(
-        tester.element(find.byKey(const ValueKey('notebook-arrange-up-nails'))),
+        tester.element(find.byKey(const ValueKey('notebook-arrange-list'))),
       ).pop();
       await settleNotebook(tester);
 
@@ -185,6 +190,9 @@ void main() {
   );
 
   testWidgets('a way back when every entry is hidden', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1400);
+    addTearDown(tester.view.reset);
     await openScreen(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-arrange')));
     await settleNotebook(tester);
@@ -195,7 +203,7 @@ void main() {
       await settleNotebook(tester);
     }
     Navigator.of(
-      tester.element(find.byKey(const ValueKey('notebook-arrange-up-nails'))),
+      tester.element(find.byKey(const ValueKey('notebook-arrange-list'))),
     ).pop();
     await settleNotebook(tester);
 
@@ -207,7 +215,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('notebook-arrange-hide-nails')));
     await settleNotebook(tester);
     Navigator.of(
-      tester.element(find.byKey(const ValueKey('notebook-arrange-up-nails'))),
+      tester.element(find.byKey(const ValueKey('notebook-arrange-list'))),
     ).pop();
     await settleNotebook(tester);
     expect(

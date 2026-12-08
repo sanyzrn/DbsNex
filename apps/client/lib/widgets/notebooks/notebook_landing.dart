@@ -108,6 +108,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
         store: widget.store,
         templates: widget.templates,
         title: words(context, 'arrange'),
+        hue: widget.hue,
       ),
     );
     if (mounted) _reload();
@@ -125,6 +126,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
         store: widget.store,
         kind: widget.kind,
         sharedClients: widget.sharedClients,
+        hue: widget.hue,
       ),
     );
     if (mounted) _reload();
@@ -169,22 +171,15 @@ class _NotebookLandingState extends State<_NotebookLanding> {
         ],
       ),
       body: data == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const _NotebookLoading()
           : FutureBuilder<(Map<String, int>, int, _NotebookLayout)>(
               future: data,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(
-                    child: TextButton(
-                      onPressed: _reload,
-                      child: Text(words(context, 'loadError')),
-                    ),
-                  );
+                  return _NotebookFailure(onRetry: _reload);
                 }
                 final loaded = snapshot.data;
-                if (loaded == null) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+                if (loaded == null) return const _NotebookLoading();
                 final (counts, clients, layout) = loaded;
                 final visible = [
                   for (final key in layout.order)
@@ -304,11 +299,13 @@ class _NotebookArrangeSheet extends StatefulWidget {
     required this.store,
     required this.templates,
     required this.title,
+    required this.hue,
   });
 
   final NexModuleStore store;
   final List<NotebookTemplate> templates;
   final String title;
+  final NexHue hue;
 
   @override
   State<_NotebookArrangeSheet> createState() => _NotebookArrangeSheetState();
@@ -339,10 +336,10 @@ class _NotebookArrangeSheetState extends State<_NotebookArrangeSheet> {
   Future<void> _save() =>
       widget.store.put(_layoutKind, _layoutId, _layout.body);
 
-  void _move(int index, int by) {
+  /// A drop is written straight away, like every other change here.
+  void _reorder(int from, int to) {
     setState(() {
-      final to = (index + by).clamp(0, _layout.order.length - 1);
-      _layout.order.insert(to, _layout.order.removeAt(index));
+      _layout.order.insert(to, _layout.order.removeAt(from));
     });
     _save();
   }
@@ -375,69 +372,99 @@ class _NotebookArrangeSheetState extends State<_NotebookArrangeSheet> {
             ),
           ),
           Flexible(
-            child: ListView(
+            child: ReorderableListView(
+              key: const ValueKey('notebook-arrange-list'),
               shrinkWrap: true,
-              padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.md),
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.fromLTRB(
+                NexSpacing.md,
+                0,
+                NexSpacing.md,
+                NexSpacing.md,
+              ),
+              proxyDecorator: (child, index, animation) => Material(
+                type: MaterialType.transparency,
+                child: ScaleTransition(
+                  scale: animation.drive(Tween(begin: 1, end: 1.02)),
+                  child: child,
+                ),
+              ),
+              onReorderItem: _reorder,
               children: [
                 for (final (index, key) in _layout.order.indexed)
                   if (byKey[key] case final template?)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: NexSpacing.md,
-                      ),
-                      child: Row(
-                        key: ValueKey('notebook-arrange-$key'),
-                        children: [
-                          Icon(
-                            template.icon,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: NexSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(template.label.inContext(context)),
-                                if (_layout.hidden.contains(key))
+                    NexGroupedRow(
+                      key: ValueKey('notebook-arrange-$key'),
+                      index: index,
+                      count: _layout.order.length,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: NexSpacing.md,
+                          top: NexSpacing.xs,
+                          bottom: NexSpacing.xs,
+                        ),
+                        child: Row(
+                          children: [
+                            Opacity(
+                              opacity: _layout.hidden.contains(key) ? 0.5 : 1,
+                              child: NexIconTile(
+                                template.icon,
+                                color: widget.hue.of(theme.brightness),
+                              ),
+                            ),
+                            const SizedBox(width: NexSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    words(context, 'hidden'),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                    template.label.inContext(context),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      color: _layout.hidden.contains(key)
+                                          ? theme.colorScheme.onSurfaceVariant
+                                          : null,
                                     ),
                                   ),
-                              ],
+                                  if (_layout.hidden.contains(key))
+                                    Text(
+                                      words(context, 'hidden'),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            key: ValueKey('notebook-arrange-up-$key'),
-                            tooltip: words(context, 'moveEarlier'),
-                            onPressed: index == 0
-                                ? null
-                                : () => _move(index, -1),
-                            icon: const Icon(Icons.arrow_upward),
-                          ),
-                          IconButton(
-                            key: ValueKey('notebook-arrange-down-$key'),
-                            tooltip: words(context, 'moveLater'),
-                            onPressed: index == _layout.order.length - 1
-                                ? null
-                                : () => _move(index, 1),
-                            icon: const Icon(Icons.arrow_downward),
-                          ),
-                          IconButton(
-                            key: ValueKey('notebook-arrange-hide-$key'),
-                            tooltip: words(
-                              context,
-                              _layout.hidden.contains(key) ? 'show' : 'hide',
+                            // On means it shows on the landing page: the
+                            // state is what the control looks like, not a
+                            // verb to decode.
+                            Semantics(
+                              label: words(context, 'showOnPage'),
+                              child: Switch(
+                                key: ValueKey('notebook-arrange-hide-$key'),
+                                value: !_layout.hidden.contains(key),
+                                onChanged: (_) => _toggleHidden(key),
+                              ),
                             ),
-                            onPressed: () => _toggleHidden(key),
-                            icon: Icon(
-                              _layout.hidden.contains(key)
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                            ReorderableDragStartListener(
+                              key: ValueKey('notebook-arrange-drag-$key'),
+                              index: index,
+                              child: Tooltip(
+                                message: words(context, 'arrangeDrag'),
+                                child: const SizedBox(
+                                  width: 44,
+                                  height: 48,
+                                  child: Icon(Icons.drag_indicator),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
               ],

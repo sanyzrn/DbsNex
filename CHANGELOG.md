@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Notebooks are easier to browse and arrange.** Drag to reorder notebooks, see status filters at a glance, and get clearer feedback when saving, archiving, restoring, or correcting a page.
+
 ## v2.9.16
 
 - **Notebook counts refresh when you return.** The landing page shows the latest page and client counts after you save a visit or import clients.
