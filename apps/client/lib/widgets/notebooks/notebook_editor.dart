@@ -12,6 +12,7 @@ class _NotebookEditor extends StatefulWidget {
     this.copyFrom,
     this.bookingClient,
     this.previousVisit,
+    this.siblings = const [],
   });
 
   final NexModuleStore store;
@@ -32,6 +33,11 @@ class _NotebookEditor extends StatefulWidget {
   /// The latest visit of the same customer, for the optional "use details
   /// from previous visit". Nothing of it is copied until the person asks.
   final Map<String, Object?>? previousVisit;
+
+  /// The other records of this notebook, so the head of a saved page can
+  /// recall the visit before it. Read-only: nothing here is copied unless
+  /// the person asks for it.
+  final List<ModuleRecord> siblings;
 
   @override
   State<_NotebookEditor> createState() => _NotebookEditorState();

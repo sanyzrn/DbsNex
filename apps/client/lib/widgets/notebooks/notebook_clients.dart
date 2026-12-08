@@ -74,6 +74,10 @@ class _NotebookClientsState extends State<_NotebookClients> {
     if (_opening) return;
     _opening = true;
     try {
+      // The whole notebook travels with the page, so the returning client's
+      // earlier visits are recalled at the top of the record itself.
+      final siblings = await widget.store.list('page');
+      if (!mounted) return;
       await _notebookPush<void>(
         context,
         _NotebookEditor(
@@ -83,6 +87,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           clients: clients,
           sharedClients: true,
           record: record,
+          siblings: siblings,
         ),
       );
       _reload();
@@ -126,6 +131,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           sharedClients: true,
           bookingClient: client,
           previousVisit: previousBody,
+          siblings: visits,
         ),
       );
       _reload();
@@ -301,6 +307,10 @@ class _NotebookClientsState extends State<_NotebookClients> {
           var shownVisits = 0;
           for (final client in sorted) {
             final visits = groups[client.id] ?? const <ModuleRecord>[];
+            final numberById = {
+              for (final (index, visit) in visits.indexed)
+                visit.id: visits.length - index,
+            };
             final matching = filtering
                 ? visits.where(_pageMatchesFilters).toList()
                 : visits;
@@ -368,8 +378,29 @@ class _NotebookClientsState extends State<_NotebookClients> {
                       label: Text(words(context, 'bookNew')),
                     ),
                   ),
+                  if (earlier.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        NexSpacing.lg,
+                        NexSpacing.sm,
+                        NexSpacing.md,
+                        NexSpacing.xs,
+                      ),
+                      child: Text(
+                        words(context, 'earlierVisits', {'n': earlier.length}),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   for (final visit in earlier)
-                    _visitRow(visit, clients, lookup),
+                    _visitRow(
+                      visit,
+                      clients,
+                      lookup,
+                      number: numberById[visit.id] ?? 1,
+                      last: visit.id == latestSource?.id,
+                    ),
                   if (upcoming.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -386,7 +417,13 @@ class _NotebookClientsState extends State<_NotebookClients> {
                       ),
                     ),
                     for (final visit in upcoming.reversed)
-                      _visitRow(visit, clients, lookup),
+                      _visitRow(
+                        visit,
+                        clients,
+                        lookup,
+                        number: numberById[visit.id] ?? 1,
+                        last: false,
+                      ),
                   ],
                 ],
               ),
@@ -552,27 +589,43 @@ class _NotebookClientsState extends State<_NotebookClients> {
   Widget _visitRow(
     ModuleRecord visit,
     List<ModuleRecord> clients,
-    Map<String, NotebookTemplate> lookup,
-  ) {
+    Map<String, NotebookTemplate> lookup, {
+    required int number,
+    required bool last,
+  }) {
     final template = lookup[visit.body['template']]!;
     final day = notebookDay(visit.body['visitDate']);
     final service = _serviceText(visit, lookup, context);
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final details = [
       if (day != null) nexModuleDateLabel(context, day),
       if (notebookVisitNoService(visit.body) case final state?)
         notebookScreenStrings(context, state),
+      if (last) notebookScreenStrings(context, 'lastVisitMark'),
     ];
     return ListTile(
       key: ValueKey('notebook-client-visit-${visit.id}'),
-      leading: Icon(
-        template.icon,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      leading: Semantics(
+        label: notebookScreenStrings(context, 'visitNumber', {'n': number}),
+        child: CircleAvatar(
+          radius: 14,
+          backgroundColor: last
+              ? theme.colorScheme.primaryContainer
+              : theme.colorScheme.surfaceContainerHighest,
+          foregroundColor: last ? theme.colorScheme.onPrimaryContainer : muted,
+          child: Text(
+            nexDigits('$number', persian: NexModuleStrings.persian(context)),
+            style: theme.textTheme.labelSmall,
+          ),
+        ),
       ),
       dense: true,
       title: service == null
           ? Text(template.label.inContext(context))
           : Text(service),
       subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+      trailing: Icon(Icons.edit_outlined, size: 18, color: muted),
       onTap: () => _open(template, visit, clients),
     );
   }

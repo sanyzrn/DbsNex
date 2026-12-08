@@ -76,6 +76,13 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
           ],
+          _NotebookRecap(
+            family: notebookFamilyOf(widget.store.module),
+            template: template,
+            seed: _seed,
+            record: widget.record,
+            siblings: widget.siblings,
+          ),
           if (archived) ...[
             const SizedBox(height: NexSpacing.sm),
             Container(

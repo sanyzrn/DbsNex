@@ -1,0 +1,321 @@
+part of 'notebook_screen.dart';
+
+class _NotebookRecap extends StatelessWidget {
+  const _NotebookRecap({
+    required this.family,
+    required this.template,
+    required this.seed,
+    required this.record,
+    required this.siblings,
+  });
+
+  final NotebookFamily family;
+  final NotebookTemplate template;
+  final Map<String, Object?> seed;
+  final ModuleRecord? record;
+  final List<ModuleRecord> siblings;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = switch (family) {
+      NotebookFamily.beauty => _beauty(context),
+      NotebookFamily.orders => _orders(context),
+      NotebookFamily.sessions =>
+        _notebookCourseKey(template, seed).isEmpty ? null : _sessions(context),
+      NotebookFamily.homeCare => _homeCare(context),
+      NotebookFamily.journals => _journals(context),
+      NotebookFamily.library => _library(context),
+      NotebookFamily.plain => null,
+    };
+    if (body == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      key: ValueKey('notebook-recap-${family.name}'),
+      padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.md),
+      child: Container(
+        padding: const EdgeInsetsDirectional.all(NexSpacing.sm),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(NexRadius.lg),
+        ),
+        child: body,
+      ),
+    );
+  }
+
+  Widget _line(
+    BuildContext context,
+    IconData icon,
+    String text, {
+    bool strong = false,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: strong
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: NexSpacing.xs),
+          Expanded(
+            child: Text(
+              text,
+              style: strong
+                  ? theme.textTheme.bodyMedium
+                  : theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _beauty(BuildContext context) {
+    final words = notebookScreenStrings;
+    final person = notebookClientKey(seed);
+    if (person.isEmpty) return const SizedBox.shrink();
+    final day = record == null
+        ? DateTime.now()
+        : _notebookDayOf(record!, template.dateKey);
+    final earlier =
+        [
+          for (final visit in siblings)
+            if (visit.id != record?.id &&
+                visit.body['archived'] != true &&
+                visit.body['template'] == template.key &&
+                notebookClientKey(visit.body) == person &&
+                !_notebookDayOf(visit, template.dateKey).isAfter(day))
+              visit,
+        ]..sort((a, b) {
+          final byDay = _notebookDayOf(
+            b,
+            template.dateKey,
+          ).compareTo(_notebookDayOf(a, template.dateKey));
+          return byDay != 0 ? byDay : b.updatedAt.compareTo(a.updatedAt);
+        });
+    final last = earlier.firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _line(
+          context,
+          Icons.history,
+          '${words(context, 'returningClient')} · '
+          '${last == null ? words(context, 'firstRecordedVisit') : words(context, 'lastSeen', {'date': nexModuleDateLabel(context, _notebookDayOf(last, template.dateKey))})}',
+          strong: true,
+        ),
+        if (last != null)
+          for (final visit in earlier.take(2))
+            _line(
+              context,
+              Icons.event_note_outlined,
+              [
+                nexModuleDateLabel(
+                  context,
+                  _notebookDayOf(visit, template.dateKey),
+                ),
+                if (notebookText(visit.body['service']).isNotEmpty)
+                  notebookText(visit.body['service']),
+                if (notebookText(visit.body['result']).isNotEmpty)
+                  notebookText(visit.body['result'])
+                else if (notebookRecordEcho(template, visit.body)
+                    case final echo when echo.isNotEmpty)
+                  echo,
+              ].join(' · '),
+            ),
+        if (earlier.length > 2)
+          _line(
+            context,
+            Icons.more_horiz,
+            words(context, 'earlierVisits', {'n': earlier.length}),
+          ),
+      ],
+    );
+  }
+
+  Widget _orders(BuildContext context) {
+    final reading = notebookMoneyReading(seed);
+    if (reading.total == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final words = notebookScreenStrings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _line(
+          context,
+          Icons.receipt_long_outlined,
+          words(context, 'orderTotalLine', {
+            'amount': nexTomanText(reading.total!, l10n),
+          }),
+          strong: true,
+        ),
+        if (reading.paid != null)
+          _line(
+            context,
+            Icons.south_west,
+            words(context, 'orderPaidLine', {
+              'amount': nexTomanText(reading.paid!, l10n),
+            }),
+          ),
+        if (reading.balance != null)
+          _line(
+            context,
+            reading.balance == BigInt.zero
+                ? Icons.check_circle_outline
+                : Icons.north_east,
+            words(context, 'orderBalanceLine', {
+              'amount': nexTomanText(reading.balance!, l10n),
+            }),
+          ),
+      ],
+    );
+  }
+
+  Widget _sessions(BuildContext context) {
+    final words = notebookScreenStrings;
+    final numbers = notebookSessionNumbers([
+      ?record,
+      ...siblings.where((sibling) => sibling.id != record?.id),
+    ], template);
+    final number = record == null ? null : numbers[record!.id];
+    final previous = notebookPreviousSession(
+      template,
+      record,
+      siblings,
+      body: seed,
+    );
+    final echo = previous == null
+        ? ''
+        : notebookRecordEcho(template, previous.body);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (number != null)
+          _line(
+            context,
+            Icons.timeline,
+            words(context, 'sessionNumber', {'n': number}),
+            strong: true,
+          ),
+        if (previous != null)
+          _line(
+            context,
+            Icons.subdirectory_arrow_right,
+            '${words(context, 'buildingOn', {'date': nexModuleDateLabel(context, _notebookDayOf(previous, template.dateKey))})}'
+            '${echo.isEmpty ? '' : ' · $echo'}',
+          ),
+        if (previous == null && (number == null || number == 1))
+          _line(context, Icons.timeline, words(context, 'firstSession')),
+      ],
+    );
+  }
+
+  Widget _homeCare(BuildContext context) {
+    final words = notebookScreenStrings;
+    final previous = _notebookEarlier(template, record, siblings).firstOrNull;
+    final echo = previous == null
+        ? ''
+        : notebookRecordEcho(template, previous.body);
+    return _line(
+      context,
+      previous == null ? Icons.spa_outlined : Icons.history,
+      previous == null
+          ? words(context, 'firstEntry')
+          : '${words(context, 'lastTime', {'date': nexModuleDateLabel(context, _notebookDayOf(previous, template.dateKey))})}'
+                '${echo.isEmpty ? '' : ' · $echo'}',
+      strong: true,
+    );
+  }
+
+  Widget _journals(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      notebookScreenStrings(context, 'journalQuiet'),
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        height: 1.5,
+      ),
+    );
+  }
+
+  Widget _library(BuildContext context) {
+    final words = notebookScreenStrings;
+    final theme = Theme.of(context);
+    final state = notebookText(seed['state']);
+    final options = template.status?.options ?? const <NotebookOption>[];
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final lent = notebookText(seed['person']);
+    final started = notebookDay(seed['started']);
+    final ended = notebookDay(seed['ended']);
+    final dates = [
+      if (started != null)
+        words(context, 'startedOn', {
+          'date': nexModuleDateLabel(context, started),
+        }),
+      if (ended != null)
+        words(context, 'finishedOn', {
+          'date': nexModuleDateLabel(context, ended),
+        }),
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (options.isNotEmpty)
+          Row(
+            children: [
+              for (final (index, option) in options.indexed) ...[
+                if (index > 0)
+                  Expanded(
+                    child: Divider(
+                      color: theme.colorScheme.outlineVariant,
+                      height: 1,
+                    ),
+                  ),
+                Semantics(
+                  selected: option.key == state,
+                  child: Container(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: NexSpacing.xs,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: option.key == state
+                          ? theme.colorScheme.primaryContainer
+                          : null,
+                      borderRadius: BorderRadius.circular(NexRadius.sm),
+                    ),
+                    child: Text(
+                      option.label.inContext(context),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: option.key == state
+                            ? theme.colorScheme.onPrimaryContainer
+                            : muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        if (dates.isNotEmpty) ...[
+          const SizedBox(height: NexSpacing.xs),
+          _line(context, Icons.menu_book_outlined, dates, strong: true),
+        ],
+        if (lent.isNotEmpty)
+          _line(
+            context,
+            Icons.person_outline,
+            words(context, 'lentTo', {'name': lent}),
+          ),
+      ],
+    );
+  }
+}

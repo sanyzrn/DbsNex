@@ -4,7 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Each notebook speaks its own words.** The button, the empty list and the screen title now say what that notebook keeps — a new visit, a new order, a new book — and a saved record opens as an edit with its own date and state at the top, so it is never mistaken for a new one.
+- **Each notebook reads a saved record its own way.** A returning client's visit opens with their earlier visits and results; an order shows its total, paid and balance as a ledger; a session counts its place in the course and follows the previous session; housework is read week by week; a journal leads with the day and the writing; a book shows its reading state and where it sits in the journey.
+- **Client history is easier to follow and harder to mistake.** Visits are numbered, the last completed visit is marked, and every row shows that opening it edits that visit rather than starting a new one.
+- **Each notebook speaks its own words.** The button, the empty list and the screen title now say what that notebook keeps — a new visit, a new order, a new book — and a saved record opens as an edit with its own date and state at the top, so it is never mistaken for a new one. The “Start a new visit with these details” action makes it clear that it creates a separate record.
 - **Notebooks are easier to browse and arrange.** Drag to reorder notebooks, see status filters at a glance, and get clearer feedback when saving, archiving, restoring, or correcting a page.
 
 ## v2.9.16

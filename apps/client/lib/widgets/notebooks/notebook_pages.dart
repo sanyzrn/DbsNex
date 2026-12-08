@@ -76,6 +76,10 @@ class _NotebookPagesState extends State<_NotebookPages> {
       final clients = widget.sharedClients
           ? await widget.store.list('client')
           : <ModuleRecord>[];
+      // The record's own notebook, so the editor can say what came before
+      // without reading the store again: the recap of a returning client or
+      // the previous session belongs to this family, not to a new query.
+      final siblings = await widget.store.list(widget.kind);
       if (!mounted) return;
       final outcome = await _notebookPush<_NotebookOutcome>(
         context,
@@ -86,6 +90,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
           clients: clients,
           sharedClients: widget.sharedClients,
           record: record,
+          siblings: siblings,
         ),
       );
       _reload();
@@ -216,6 +221,48 @@ class _NotebookPagesState extends State<_NotebookPages> {
               final byDay = right.compareTo(left);
               return byDay != 0 ? byDay : b.updatedAt.compareTo(a.updatedAt);
             });
+          final family = notebookFamilyOf(widget.store.module);
+          final solar = NexModuleCalendar.solarOf(context);
+          final sessionNumbers = notebookSessionNumbers(
+            loaded,
+            widget.template,
+          );
+          // A home-care list reads week by week; the band is a place in
+          // time, so the rows in it keep their own grouping corners. Other
+          // families keep the single continuous list.
+          final items = <Object>[];
+          final positions = <String, (int, int)>{};
+          if (family == NotebookFamily.homeCare) {
+            var week = <ModuleRecord>[];
+            void closeWeek() {
+              for (final (i, entry) in week.indexed) {
+                positions[entry.id] = (i, week.length);
+              }
+            }
+
+            DateTime? band;
+            for (final row in rows) {
+              final day =
+                  notebookDay(row.body[widget.template.dateKey]) ??
+                  row.updatedAt;
+              final start = notebookWeekStart(day, solar: solar);
+              if (band != start) {
+                closeWeek();
+                week = [];
+                items.add(start);
+                band = start;
+              }
+              week.add(row);
+              items.add(row);
+            }
+            closeWeek();
+          } else {
+            items.addAll(rows);
+            for (final (i, row) in rows.indexed) {
+              positions[row.id] = (i, rows.length);
+            }
+          }
+          final currentWeek = notebookWeekStart(DateTime.now(), solar: solar);
           return ListView.builder(
             padding: EdgeInsetsDirectional.fromSTEB(
               NexSpacing.md,
@@ -224,13 +271,31 @@ class _NotebookPagesState extends State<_NotebookPages> {
               // Clear of the extended button and the system bars.
               NexSpacing.xl * 3 + nexBottomInset(context),
             ),
-            itemCount: 2 + rows.length,
+            itemCount: 1 + (rows.isEmpty ? 1 : items.length),
             itemBuilder: (context, index) {
-              if (index == 0) return _header(context, rows.length, inView);
+              if (index == 0) {
+                return _header(context, rows.length, inView, rows);
+              }
               if (rows.isEmpty) return _empty(context, inView);
-              final row = index - 1;
-              if (row >= rows.length) return const SizedBox.shrink();
-              return _row(context, rows[row], row, rows.length);
+              final item = items[index - 1];
+              if (item is DateTime) {
+                return _NotebookWeekBand(
+                  week: item,
+                  current: currentWeek,
+                  solar: solar,
+                );
+              }
+              final entry = item as ModuleRecord;
+              final position = positions[entry.id] ?? (0, 1);
+              return _row(
+                context,
+                entry,
+                position.$1,
+                position.$2,
+                family,
+                sessionNumbers,
+                loaded,
+              );
             },
           );
         },
@@ -238,11 +303,17 @@ class _NotebookPagesState extends State<_NotebookPages> {
     );
   }
 
-  Widget _header(BuildContext context, int shown, int inView) {
+  Widget _header(
+    BuildContext context,
+    int shown,
+    int inView,
+    List<ModuleRecord> rows,
+  ) {
     final words = notebookScreenStrings;
     final theme = Theme.of(context);
     final status = widget.template.status;
     final month = _month;
+    final family = notebookFamilyOf(widget.store.module);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -250,6 +321,12 @@ class _NotebookPagesState extends State<_NotebookPages> {
           hero,
           const SizedBox(height: NexSpacing.md),
         ],
+        if (family == NotebookFamily.homeCare)
+          _NotebookWeekStrip(
+            records: rows,
+            solar: NexModuleCalendar.solarOf(context),
+            dateKey: widget.template.dateKey,
+          ),
         // The word, not a lone box-and-arrow icon: that read as Download to
         // the people who live in this list. Selected is the archived view;
         // the row below is the way back.
@@ -424,7 +501,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
     );
   }
 
-  Widget _row(BuildContext context, ModuleRecord record, int i, int count) {
+  Widget _row(
+    BuildContext context,
+    ModuleRecord record,
+    int i,
+    int count,
+    NotebookFamily family,
+    Map<String, int> sessionNumbers,
+    List<ModuleRecord> siblings,
+  ) {
     final theme = Theme.of(context);
     final template = widget.template;
     final body = record.body;
@@ -445,6 +530,24 @@ class _NotebookPagesState extends State<_NotebookPages> {
         ? template.label.inContext(context)
         : title;
     final muted = theme.colorScheme.onSurfaceVariant;
+    final note = notebookRowNote(
+      context,
+      family,
+      template,
+      record,
+      siblings,
+      sessionNumbers,
+    );
+    final leading = notebookRowLeading(
+      context,
+      family,
+      template,
+      record,
+      sessionNumbers[record.id],
+      done ? Icons.check : template.icon,
+      done ? null : widget.hue.of(theme.brightness),
+    );
+    final trailing = notebookRowTrailing(context, family, body);
     return NexGroupedRow(
       index: i,
       count: count,
@@ -460,11 +563,10 @@ class _NotebookPagesState extends State<_NotebookPages> {
             ),
             child: Row(
               children: [
-                NexIconTile(
-                  done ? Icons.check : template.icon,
-                  color: done ? null : widget.hue.of(theme.brightness),
-                ),
-                const SizedBox(width: NexSpacing.md),
+                if (leading case final mark?) ...[
+                  mark,
+                  const SizedBox(width: NexSpacing.md),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,10 +588,30 @@ class _NotebookPagesState extends State<_NotebookPages> {
                             color: muted,
                           ),
                         ),
+                      if (note != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(top: 2),
+                          child: Text(
+                            note,
+                            key: ValueKey('notebook-note-${record.id}'),
+                            maxLines: family == NotebookFamily.journals ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: family == NotebookFamily.beauty
+                                  ? theme.colorScheme.primary
+                                  : muted,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: muted),
+                ?trailing,
+                Icon(
+                  Icons.chevron_right,
+                  color: muted,
+                  size: family == NotebookFamily.journals ? 18 : null,
+                ),
               ],
             ),
           ),

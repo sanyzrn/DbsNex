@@ -158,6 +158,7 @@ void main() {
     expect(clientName(tester), 'Sara');
     await tap(tester, 'notebook-save');
     await tap(tester, 'notebook-page-v1');
+    expect(find.text('Start a new visit with these details'), findsOneWidget);
     await tap(tester, 'notebook-copy-visit');
     expect(clientName(tester), 'Sara');
     await tap(tester, 'notebook-save');
