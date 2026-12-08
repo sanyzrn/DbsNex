@@ -22,6 +22,7 @@ void main() {
     required String text,
     TextSelection? selection,
     bool autofocus = true,
+    ValueChanged<String>? onChanged,
   }) async {
     final controller = TextEditingController(text: text);
     if (selection != null) controller.selection = selection;
@@ -34,6 +35,7 @@ void main() {
             child: NexParagraphEditor(
               controller: controller,
               autofocus: autofocus,
+              onChanged: onChanged,
             ),
           ),
         ),
@@ -116,6 +118,171 @@ void main() {
     }
     return false;
   }
+
+  for (final (original, cut, inserted, expected) in [
+    ('AکِB', 1, 'X', 'AXB'),
+    ('بéپ', 1, 'ژ', 'بژپ'),
+    ('A👍🏽B', 2, 'X', 'AXB'),
+  ]) {
+    testWidgets(
+      'IME batch replaces a partially deleted grapheme in $original',
+      (tester) async {
+        final originalCaret = original.length - 1;
+        final changes = <String>[];
+        final controller = await pump(
+          tester,
+          text: original,
+          selection: TextSelection.collapsed(offset: originalCaret),
+          onChanged: changes.add,
+        );
+        final value = imeValue(tester);
+        final end = value.selection.extentOffset;
+        final start = end - cut;
+        imeClientGetter().updateEditingValueWithDeltas([
+          TextEditingDeltaDeletion(
+            oldText: value.text,
+            deletedRange: TextRange(start: start, end: end),
+            selection: TextSelection.collapsed(offset: start),
+            composing: TextRange.empty,
+          ),
+          TextEditingDeltaInsertion(
+            oldText: value.text.replaceRange(start, end, ''),
+            textInserted: inserted,
+            insertionOffset: start,
+            selection: TextSelection.collapsed(offset: start + inserted.length),
+            composing: TextRange.empty,
+          ),
+        ]);
+        await tester.pumpAndSettle();
+
+        final editor = engine(tester);
+        expect(
+          (editor.document.first as ParagraphNode).text.toPlainText(),
+          expected,
+        );
+        expect(controller.text, expected);
+        expect(changes, [expected]);
+        expect(controller.selection, const TextSelection.collapsed(offset: 2));
+        expect(
+          (editor.composer.selection!.extent.nodePosition as TextNodePosition)
+              .offset,
+          2,
+        );
+        final prefix = value.text.substring(
+          0,
+          value.text.length - original.length,
+        );
+        expect(imeValue(tester).text, '$prefix$expected');
+        expect(imeValue(tester).selection.extentOffset, prefix.length + 2);
+
+        editor.undo();
+        await tester.pumpAndSettle();
+        expect(controller.text, original);
+        expect(controller.selection.extentOffset, originalCaret);
+        editor.redo();
+        await tester.pumpAndSettle();
+        expect(controller.text, expected);
+        expect(controller.selection.extentOffset, 2);
+      },
+    );
+  }
+
+  testWidgets('IME offsets follow two widened deletions and later edits', (
+    tester,
+  ) async {
+    const original = 'AکِBنِC';
+    final controller = await pump(
+      tester,
+      text: original,
+      selection: const TextSelection.collapsed(offset: 3),
+    );
+    final value = imeValue(tester);
+    final prefix = value.text.substring(0, value.text.length - original.length);
+    TextSelection at(int offset) =>
+        TextSelection.collapsed(offset: prefix.length + offset);
+    TextRange range(int start, int end) =>
+        TextRange(start: prefix.length + start, end: prefix.length + end);
+    imeClientGetter().updateEditingValueWithDeltas([
+      TextEditingDeltaDeletion(
+        oldText: value.text,
+        deletedRange: range(2, 3),
+        selection: at(2),
+        composing: TextRange.empty,
+      ),
+      TextEditingDeltaDeletion(
+        oldText: '${prefix}AکBنِC',
+        deletedRange: range(4, 5),
+        selection: at(4),
+        composing: TextRange.empty,
+      ),
+      TextEditingDeltaInsertion(
+        oldText: '${prefix}AکBنC',
+        insertionOffset: prefix.length + 2,
+        textInserted: 'X',
+        selection: at(3),
+        composing: TextRange.empty,
+      ),
+      TextEditingDeltaReplacement(
+        oldText: '${prefix}AکXBنC',
+        replacedRange: range(5, 6),
+        replacementText: 'Z',
+        selection: at(6),
+        composing: range(5, 6),
+      ),
+      TextEditingDeltaNonTextUpdate(
+        oldText: '${prefix}AکXBنZ',
+        selection: TextSelection(
+          baseOffset: prefix.length + 6,
+          extentOffset: prefix.length + 2,
+        ),
+        composing: range(5, 6),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(controller.text, 'AXBZ');
+    expect(controller.value.composing, const TextRange(start: 3, end: 4));
+    expect(
+      controller.selection,
+      const TextSelection(baseOffset: 4, extentOffset: 1),
+    );
+    expect(imeValue(tester).text, '${prefix}AXBZ');
+  });
+
+  testWidgets('ordinary multi-delta Persian composition stays intact', (
+    tester,
+  ) async {
+    final controller = await pump(
+      tester,
+      text: 'AکB',
+      selection: const TextSelection.collapsed(offset: 2),
+    );
+    final value = imeValue(tester);
+    final at = value.selection.extentOffset;
+    final caret = TextSelection.collapsed(offset: at + 1);
+    final composing = TextRange(start: at - 1, end: at + 1);
+    imeClientGetter().updateEditingValueWithDeltas([
+      TextEditingDeltaInsertion(
+        oldText: value.text,
+        insertionOffset: at,
+        textInserted: 'ِ',
+        selection: caret,
+        composing: composing,
+      ),
+      TextEditingDeltaReplacement(
+        oldText: value.text.replaceRange(at, at, 'ِ'),
+        replacedRange: composing,
+        replacementText: 'گِ',
+        selection: caret,
+        composing: composing,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(controller.text, 'AگِB');
+    expect(controller.selection, const TextSelection.collapsed(offset: 3));
+    expect(controller.value.composing, const TextRange(start: 1, end: 3));
+  });
 
   testWidgets('a restored draft repairs only the broken UTF-16 units', (
     tester,
