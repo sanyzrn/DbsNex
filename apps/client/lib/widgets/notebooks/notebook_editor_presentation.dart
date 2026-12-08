@@ -1,0 +1,113 @@
+part of 'notebook_screen.dart';
+
+extension _NotebookEditorPresentation on _NotebookEditorState {
+  /// The words of the screen, so a record that exists never reads as a form
+  /// for one that does not. Every family says it in its own word — «ویرایش
+  /// مراجعه» against «مراجعهٔ تازه», «ویرایش کتاب» against «کتاب تازه» — and
+  /// a booking keeps the words of a booking.
+  String _title(BuildContext context) {
+    final words = notebookScreenStrings;
+    if (widget.booking) return words(context, 'bookAppointment');
+    final noun = widget.template.noun;
+    return widget.record != null
+        ? noun.editing.inContext(context)
+        : noun.fresh.inContext(context);
+  }
+
+  /// The button says what saving will do: create one, or change the one on
+  /// screen. «ذخیره» alone left both to the imagination.
+  String _saveLabel(BuildContext context) {
+    final words = notebookScreenStrings;
+    if (widget.booking) return words(context, 'bookAppointment');
+    final noun = widget.template.noun;
+    return widget.record != null
+        ? noun.update.inContext(context)
+        : noun.create.inContext(context);
+  }
+
+  /// The first problem in the words of its field — «Phone: Required» —
+  /// because a bare «Required» does not say where.
+  String _issueLine(BuildContext context) {
+    final words = notebookScreenStrings;
+    final entry = _issues.entries.first;
+    final top = entry.key.split('.').first;
+    final field = _fields.where((field) => field.key == top).firstOrNull;
+    final message = entry.value.inContext(context);
+    final line = field == null
+        ? message
+        : '${field.label.inContext(context)}: $message';
+    return _issues.length > 1
+        ? '$line · ${words(context, 'fixIssues', {'n': _issues.length})}'
+        : line;
+  }
+
+  /// Who this form is about, before the first field: the notebook the record
+  /// belongs to, and — for one that exists — the day and the state it is
+  /// stored with. Reopening a journal entry must not read like starting a new
+  /// one, and an archived page says so before it is edited again.
+  Widget _recordHead(BuildContext context) {
+    final theme = Theme.of(context);
+    final words = notebookScreenStrings;
+    final template = widget.template;
+    final day = notebookDay(_seed[template.dateKey]);
+    final status = template.status?.options
+        .where((option) => option.key == _seed[template.statusKey])
+        .firstOrNull;
+    final archived = _seed['archived'] == true;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final meta = [
+      if (day != null) nexModuleDateLabel(context, day),
+      if (status != null) status.label.inContext(context),
+    ].join(' · ');
+    return Padding(
+      key: const ValueKey('notebook-record-head'),
+      padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            template.label.inContext(context),
+            style: theme.textTheme.labelMedium?.copyWith(color: muted),
+          ),
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              meta,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ],
+          _NotebookRecap(
+            family: notebookFamilyOf(widget.store.module),
+            template: template,
+            seed: _seed,
+            record: widget.record,
+            siblings: widget.siblings,
+          ),
+          if (archived) ...[
+            const SizedBox(height: NexSpacing.sm),
+            Container(
+              key: const ValueKey('notebook-archived-note'),
+              padding: const EdgeInsetsDirectional.all(NexSpacing.sm),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(NexRadius.lg),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.archive_outlined, size: 18, color: muted),
+                  const SizedBox(width: NexSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      words(context, 'archiveNotice'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

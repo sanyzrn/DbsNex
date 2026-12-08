@@ -12,6 +12,7 @@ class _NotebookEditor extends StatefulWidget {
     this.copyFrom,
     this.bookingClient,
     this.previousVisit,
+    this.siblings = const [],
   });
 
   final NexModuleStore store;
@@ -32,6 +33,11 @@ class _NotebookEditor extends StatefulWidget {
   /// The latest visit of the same customer, for the optional "use details
   /// from previous visit". Nothing of it is copied until the person asks.
   final Map<String, Object?>? previousVisit;
+
+  /// The other records of this notebook, so the head of a saved page can
+  /// recall the visit before it. Read-only: nothing here is copied unless
+  /// the person asks for it.
+  final List<ModuleRecord> siblings;
 
   @override
   State<_NotebookEditor> createState() => _NotebookEditorState();
@@ -235,6 +241,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         _issues = issues;
         _details = true;
       });
+      _revealFirstIssue(issues);
       return;
     }
     await _write(() async {
@@ -270,6 +277,33 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       }
       await widget.store.put(widget.kind, _id, saved);
       await _draft.clear();
+    }, _NotebookOutcome.saved);
+  }
+
+  final _anchors = <String, GlobalKey>{};
+
+  /// Brings the first field that needs attention into view and gives it the
+  /// keyboard's focus path, however far down the form or deep in the optional
+  /// details it is. The message under the form names it; this takes the
+  /// person there.
+  void _revealFirstIssue(Map<String, NotebookWords> issues) {
+    final first = _fields
+        .map((field) => field.key)
+        .firstWhere(
+          (key) => issues.keys.any((issue) => issue.split('.').first == key),
+          orElse: () => '',
+        );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _anchors[first]?.currentContext;
+      if (!mounted || target == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.1,
+          duration: NexMotion.of(target, NexMotion.standard),
+          curve: NexMotion.curve,
+        ),
+      );
     });
   }
 
@@ -377,17 +411,25 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     );
   }
 
-  Future<void> _archive() => _write(() async {
-    if (!await _draft.flush()) throw StateError('Could not keep the draft');
-    final body = await widget.store.get(widget.kind, _id);
-    if (body == null) throw StateError('Page disappeared');
-    await widget.store.put(widget.kind, _id, {
-      ...body,
-      'archived': body['archived'] != true,
-    });
-  });
+  Future<void> _archive() => _write(
+    () async {
+      if (!await _draft.flush()) throw StateError('Could not keep the draft');
+      final body = await widget.store.get(widget.kind, _id);
+      if (body == null) throw StateError('Page disappeared');
+      await widget.store.put(widget.kind, _id, {
+        ...body,
+        'archived': body['archived'] != true,
+      });
+    },
+    _seed['archived'] == true
+        ? _NotebookOutcome.restored
+        : _NotebookOutcome.archived,
+  );
 
-  Future<void> _write(Future<void> Function() action) async {
+  Future<void> _write(
+    Future<void> Function() action,
+    _NotebookOutcome outcome,
+  ) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -396,7 +438,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     try {
       await action();
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(outcome);
       }
     } catch (_) {
       if (mounted) {
@@ -417,29 +459,6 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     _clientPerson = {...notebookMap(client.body['person']), 'id': client.id};
     controller.text = notebookText(client.body['person']);
     _draft.changed();
-  }
-
-  /// The words of the screen, so an existing visit never again reads as a
-  /// form for a new one. A visit notebook says what a visit is for; the
-  /// other notebooks keep the words they already had.
-  String _title(BuildContext context) {
-    final words = notebookScreenStrings;
-    if (_visitNotebook && widget.record != null) {
-      return words(context, 'editVisit');
-    }
-    if (_visitNotebook && widget.booking) {
-      return words(context, 'bookAppointment');
-    }
-    return widget.template.label.inContext(context);
-  }
-
-  String _saveLabel(BuildContext context, AppLocalizations l10n) {
-    final words = notebookScreenStrings;
-    if (!_visitNotebook) return l10n.save;
-    if (widget.record != null) return words(context, 'updateVisit');
-    return widget.booking
-        ? words(context, 'bookAppointment')
-        : words(context, 'saveNewVisit');
   }
 
   @override
@@ -485,25 +504,27 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_issues.isNotEmpty)
-                      Text(
-                        _issues.values.first.inContext(context),
+                      _Notice(
                         key: const ValueKey('notebook-invalid'),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
+                        message: _issueLine(context),
                       ),
                     if (_error case final error?)
-                      Text(
-                        words(context, error),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
+                      _Notice(
+                        key: const ValueKey('notebook-save-error'),
+                        message: words(context, error),
                       ),
                     FilledButton.icon(
                       key: const ValueKey('notebook-save'),
                       onPressed: _busy ? null : _save,
-                      icon: const Icon(Icons.check),
-                      label: Text(_saveLabel(context, l10n)),
+                      icon: _busy
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check),
+                      label: Text(
+                        _busy ? words(context, 'working') : _saveLabel(context),
+                      ),
                     ),
                   ],
                 ),
@@ -520,77 +541,86 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                 child: Text(words(context, 'retry')),
               ),
             )
-          : ListView(
+          : SingleChildScrollView(
               key: const ValueKey('notebook-editor-scroll'),
               padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-              children: [
-                if (widget.record != null &&
-                    widget.template.repeatVisitFields != null &&
-                    _visitNotebook)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: const ValueKey('notebook-copy-visit'),
-                      onPressed: _busy ? null : _copyVisit,
-                      icon: const Icon(Icons.content_copy_outlined),
-                      label: Text(words(context, 'copyVisit')),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _recordHead(context),
+                  if (widget.record != null &&
+                      widget.template.repeatVisitFields != null &&
+                      _visitNotebook)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const ValueKey('notebook-copy-visit'),
+                        onPressed: _busy ? null : _copyVisit,
+                        icon: const Icon(Icons.content_copy_outlined),
+                        label: Text(words(context, 'copyVisit')),
+                      ),
                     ),
-                  ),
-                if (widget.booking &&
-                    previous != null &&
-                    widget.template.repeatVisitFields != null &&
-                    !_usedPreviousDetails)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: const ValueKey('notebook-use-previous'),
-                      onPressed: _busy ? null : _usePreviousDetails,
-                      icon: const Icon(Icons.library_books_outlined),
-                      label: Text(words(context, 'usePreviousDetails')),
+                  if (widget.booking &&
+                      previous != null &&
+                      widget.template.repeatVisitFields != null &&
+                      !_usedPreviousDetails)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const ValueKey('notebook-use-previous'),
+                        onPressed: _busy ? null : _usePreviousDetails,
+                        icon: const Icon(Icons.library_books_outlined),
+                        label: Text(words(context, 'usePreviousDetails')),
+                      ),
                     ),
-                  ),
-                for (final field in _fields.where(
-                  (field) => _primary(field) && _visible(field),
-                ))
-                  _field(field),
-                if (_fields.any((field) => !_primary(field) && _visible(field)))
-                  NexMoreDetails(
-                    title: words(context, 'details'),
-                    toggleKey: const ValueKey('notebook-details'),
-                    open: _details,
-                    onChanged: (value) => setState(() => _details = value),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final field in _fields.where(
-                          (field) => !_primary(field),
-                        ))
-                          _field(field),
-                      ],
-                    ),
-                  ),
-                if (widget.template.orderAmounts)
-                  ListenableBuilder(
-                    listenable: Listenable.merge(_controllers.values.toList()),
-                    builder: (context, _) {
-                      final amounts = notebookOrderAmounts(_raw);
-                      final total = amounts.total, balance = amounts.balance;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  for (final field in _fields.where(
+                    (field) => _primary(field) && _visible(field),
+                  ))
+                    _field(field),
+                  if (_fields.any(
+                    (field) => !_primary(field) && _visible(field),
+                  ))
+                    NexMoreDetails(
+                      title: words(context, 'details'),
+                      toggleKey: const ValueKey('notebook-details'),
+                      open: _details,
+                      onChanged: (value) => setState(() => _details = value),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (total != null)
-                            Text(
-                              '${words(context, 'total')} · ${nexTomanText(total, l10n)}',
-                            ),
-                          if (balance != null)
-                            Text(
-                              '${words(context, 'balance')} · ${nexTomanText(balance, l10n)}',
-                            ),
+                          for (final field in _fields.where(
+                            (field) => !_primary(field) && _visible(field),
+                          ))
+                            _field(field),
                         ],
-                      );
-                    },
-                  ),
-              ],
+                      ),
+                    ),
+                  if (widget.template.orderAmounts)
+                    ListenableBuilder(
+                      listenable: Listenable.merge(
+                        _controllers.values.toList(),
+                      ),
+                      builder: (context, _) {
+                        final amounts = notebookOrderAmounts(_raw);
+                        final total = amounts.total, balance = amounts.balance;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (total != null)
+                              Text(
+                                '${words(context, 'total')} · ${nexTomanText(total, l10n)}',
+                              ),
+                            if (balance != null)
+                              Text(
+                                '${words(context, 'balance')} · ${nexTomanText(balance, l10n)}',
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                ],
+              ),
             ),
     );
   }
@@ -598,6 +628,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   Widget _field(NotebookField field) {
     final controller = _controllers[field.key];
     return Padding(
+      key: _anchors.putIfAbsent(field.key, GlobalKey.new),
       padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -635,6 +666,36 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A line under the form that has to be read: the reason a save did not
+/// happen. Announced when it appears, with an icon so colour is not the only
+/// signal.
+class _Notice extends StatelessWidget {
+  const _Notice({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.error;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 18, color: color),
+            const SizedBox(width: NexSpacing.xs),
+            Expanded(
+              child: Text(message, style: TextStyle(color: color)),
+            ),
+          ],
+        ),
       ),
     );
   }

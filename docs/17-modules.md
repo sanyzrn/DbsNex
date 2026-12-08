@@ -172,3 +172,25 @@ Updates follow module/cycle change streams, relevant preferences, resume and civ
 midnight. Generations discard stale loads after removal or locale changes.
 The compact shelf tile keeps its icon and uses two short lines in the title slot;
 module names remain in semantics. Private tools never query vault contents here.
+
+## Notebook families: presentation, not new records (2.9.x review)
+
+The six notebook modules share `NotebookScreen`, `_NotebookPages` and
+`_NotebookEditor`, and share one page kind (`page`) and one client kind
+(`client`). Round two of the notebooks review added a presentation layer only
+(`apps/client/lib/widgets/notebooks/notebook_character.dart`): a record's
+family decides the second sentence a row says and the recap at the head of a
+saved page. It derives everything from fields the family already writes —
+`person`, `visitDate`/`date`, `service`, `result`, money fields read through
+`notebookOrderAmounts`, the status option, and the record's own siblings.
+
+What this deliberately does **not** do: add a field, record kind, migration,
+setting, notification, or sync path. Archive/restore, drafts, photos, CSV
+import/export, calendar dues and the shared client list keep their existing
+code paths. A family with an unknown module id falls back to the plain shell,
+so installed modules outside these six are unaffected.
+
+Two readings worth keeping when changing this layer: a session's place is
+counted by stored date (never edit time), and a client is matched by their
+stored name the way the shared list files them, so visits saved before the
+client list existed still appear in a returning client's recap.

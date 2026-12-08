@@ -1,6 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+const _noun = NotebookNoun(
+  one: (en: 'note', fa: 'یادداشت'),
+  fresh: (en: 'New note', fa: 'یادداشت تازه'),
+  editing: (en: 'Edit note', fa: 'ویرایش یادداشت'),
+  create: (en: 'Save new note', fa: 'ثبت یادداشت تازه'),
+  update: (en: 'Update note', fa: 'به‌روزرسانی یادداشت'),
+  none: (en: 'No notes to show', fa: 'یادداشتی برای نمایش نیست'),
+);
+
+const _nounRecipe = NotebookNoun(
+  one: (en: 'recipe', fa: 'دستور'),
+  fresh: (en: 'New recipe', fa: 'دستور تازه'),
+  editing: (en: 'Edit recipe', fa: 'ویرایش دستور'),
+  create: (en: 'Save new recipe', fa: 'ثبت دستور تازه'),
+  update: (en: 'Update recipe', fa: 'به‌روزرسانی دستور'),
+  none: (en: 'No recipes to show', fa: 'دستوری برای نمایش نیست'),
+);
+
+const _nounPlan = NotebookNoun(
+  one: (en: 'plan', fa: 'برنامه'),
+  fresh: (en: 'New plan', fa: 'برنامهٔ تازه'),
+  editing: (en: 'Edit plan', fa: 'ویرایش برنامه'),
+  create: (en: 'Save new plan', fa: 'ثبت برنامهٔ تازه'),
+  update: (en: 'Update plan', fa: 'به‌روزرسانی برنامه'),
+  none: (en: 'No plans to show', fa: 'برنامه‌ای برای نمایش نیست'),
+);
+
+const _nounPlant = NotebookNoun(
+  one: (en: 'plant', fa: 'گیاه'),
+  fresh: (en: 'New plant', fa: 'گیاه تازه'),
+  editing: (en: 'Edit plant', fa: 'ویرایش گیاه'),
+  create: (en: 'Save new plant', fa: 'ثبت گیاه تازه'),
+  update: (en: 'Update plant', fa: 'به‌روزرسانی گیاه'),
+  none: (en: 'No plants to show', fa: 'گیاهی برای نمایش نیست'),
+);
+
 const homeCareTemplates = <NotebookTemplate>[
   NotebookTemplate(
     15,
@@ -10,6 +46,7 @@ const homeCareTemplates = <NotebookTemplate>[
     icon: Icons.restaurant_menu_outlined,
     titleKey: 'recipe',
     dateKey: 'mealDay',
+    noun: _nounRecipe,
     fields: [
       NotebookField('recipe', 'Recipe name', 'نام دستور', required: true),
       NotebookField(
@@ -83,6 +120,7 @@ const homeCareTemplates = <NotebookTemplate>[
     icon: Icons.child_care,
     titleKey: 'date',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField(
         'date',
@@ -154,6 +192,7 @@ const homeCareTemplates = <NotebookTemplate>[
     icon: Icons.cleaning_services_outlined,
     titleKey: 'area',
     dateKey: 'week',
+    noun: _nounPlan,
     fields: [
       NotebookField('area', 'Room or area', 'اتاق یا ناحیه', required: true),
       NotebookField(
@@ -209,6 +248,7 @@ const homeCareTemplates = <NotebookTemplate>[
     icon: Icons.local_florist_outlined,
     titleKey: 'plant',
     dateKey: 'nextDate',
+    noun: _nounPlant,
     fields: [
       NotebookField(
         'plant',

@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+const _noun = NotebookNoun(
+  one: (en: 'book', fa: 'کتاب'),
+  fresh: (en: 'New book', fa: 'کتاب تازه'),
+  editing: (en: 'Edit book', fa: 'ویرایش کتاب'),
+  create: (en: 'Save new book', fa: 'ثبت کتاب تازه'),
+  update: (en: 'Update book', fa: 'به‌روزرسانی کتاب'),
+  none: (en: 'No books to show', fa: 'کتابی برای نمایش نیست'),
+);
+
 const myLibraryTemplates = <NotebookTemplate>[
   NotebookTemplate(
     28,
@@ -12,6 +21,7 @@ const myLibraryTemplates = <NotebookTemplate>[
     dateKey: 'started',
     statusKey: 'state',
     ordered: [('started', 'ended')],
+    noun: _noun,
     fields: [
       NotebookField('title', 'Book title', 'عنوان کتاب', required: true),
       NotebookField('author', 'Author', 'نویسنده', featured: true),
