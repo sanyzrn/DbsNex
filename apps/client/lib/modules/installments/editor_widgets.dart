@@ -131,8 +131,9 @@ class InstallmentDateField extends StatelessWidget {
   );
 }
 
-/// What the rows add up to against what was agreed. The difference is on
-/// screen before Save, never discovered as a rejected record.
+/// What the rows add up to against what was agreed. The total is on screen
+/// before Save; the difference is shown only when there is one — a settled
+/// schedule needs no arithmetic read back to the person who just built it.
 class ScheduleSummary extends StatelessWidget {
   const ScheduleSummary({
     super.key,
@@ -158,8 +159,8 @@ class ScheduleSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = installmentsStrings;
-    final expected = total - down;
-    final difference = _rowsSum - expected;
+    final rowsSum = _rowsSum;
+    final difference = rowsSum + down - total;
     Widget line(String label, BigInt amount, {Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs / 2),
       child: Row(
@@ -183,22 +184,28 @@ class ScheduleSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          line(s(context, 'sumRows'), _rowsSum),
+          line(s(context, 'sumRows'), rowsSum),
           if (down > BigInt.zero) line(s(context, 'downPayment'), down),
-          line(
-            s(context, 'difference'),
-            difference,
-            color: difference == BigInt.zero
-                ? theme.colorScheme.primary
-                : theme.colorScheme.error,
-          ),
+          line(s(context, 'scheduleTotal'), rowsSum + down),
+          // The difference appears only when it is not zero: an equal split
+          // does not need its own zero pointed out.
+          if (difference != BigInt.zero)
+            line(
+              s(context, 'difference'),
+              difference,
+              color: theme.colorScheme.error,
+            ),
         ],
       ),
     );
   }
 }
 
-class InstallmentRowCard extends StatelessWidget {
+/// One instalment as a minimalist accordion row: collapsed, it says number,
+/// amount and due date (and a deadline or a needs-attention mark when there
+/// is one); expanded, it is the same editable fields as before. Expanding or
+/// editing a row never rebuilds the schedule — only the fields above it do.
+class InstallmentRowCard extends StatefulWidget {
   const InstallmentRowCard({
     super.key,
     required this.index,
@@ -206,17 +213,153 @@ class InstallmentRowCard extends StatelessWidget {
     required this.unit,
     required this.onChanged,
     this.onRemove,
+    this.initiallyExpanded = true,
+    this.forceExpanded = false,
   });
+
   final int index;
   final InstallmentRowDraft row;
   final String unit;
   final VoidCallback onChanged;
   final VoidCallback? onRemove;
 
+  /// Whether this row starts open. A generated schedule previews collapsed;
+  /// a row a person has just added starts open, ready for its values.
+  final bool initiallyExpanded;
+
+  /// Set by the editor when this row failed validation: the row opens and
+  /// stays marked until the next attempt, so the error is never folded away.
+  final bool forceExpanded;
+
+  @override
+  State<InstallmentRowCard> createState() => _InstallmentRowCardState();
+}
+
+class _InstallmentRowCardState extends State<InstallmentRowCard> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  BigInt? get _amount {
+    final value = parseAmount(
+      widget.row.amount.text,
+      'IRR',
+      0,
+      IrrUnit.fromKey(widget.unit),
+    );
+    return value == null ? null : BigInt.from(value);
+  }
+
+  DateTime? get _due => instalmentTypedDay(widget.row.due.text);
+
+  DateTime? get _deadline => instalmentTypedDay(widget.row.deadline.text);
+
+  /// Whether this row would not save as it stands: an amount that is not a
+  /// positive number, a date that is not a day, or a deadline before the due
+  /// date. Shown on the collapsed row as a mark, so nothing hides.
+  bool get _invalid {
+    final amount = _amount;
+    final due = _due;
+    if (amount == null || amount <= BigInt.zero) return true;
+    if (due == null) return true;
+    if (widget.row.deadline.text.trim().isNotEmpty) {
+      final deadline = _deadline;
+      if (deadline == null || deadline.isBefore(due)) return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = installmentsStrings;
+    final invalid = _invalid;
+    final expanded = _expanded || widget.forceExpanded;
+    final amount = _amount;
+    final due = _due;
+    final deadline = _deadline;
+    final errorColor = theme.colorScheme.error;
+
+    Widget header() => InkWell(
+      onTap: () => setState(() => _expanded = !_expanded),
+      borderRadius: BorderRadius.circular(NexRadius.lg),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                s(context, 'rowNumber', {'n': widget.index + 1}),
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            if (invalid) ...[
+              Icon(Icons.error_outline, size: 18, color: errorColor),
+              const SizedBox(width: NexSpacing.xs),
+            ],
+            Text(
+              amount == null || amount <= BigInt.zero
+                  ? s(context, 'rowNeedsAttention')
+                  : instalmentMoney(context, amount, widget.unit),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: invalid && amount == null ? errorColor : null,
+              ),
+            ),
+            const SizedBox(width: NexSpacing.sm),
+            Text(
+              due == null ? '' : nexModuleDateLabel(context, due),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (widget.row.deadline.text.trim().isNotEmpty &&
+                deadline != null) ...[
+              const SizedBox(width: NexSpacing.xs),
+              Icon(Icons.schedule, size: 14, color: theme.colorScheme.tertiary),
+            ],
+            const SizedBox(width: NexSpacing.xs),
+            Icon(
+              expanded ? Icons.expand_less : Icons.expand_more,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Widget fields() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InstallmentAmountField(
+          controller: widget.row.amount,
+          label: s(context, 'rowAmount'),
+          unit: widget.unit,
+          onChanged: widget.onChanged,
+        ),
+        const SizedBox(height: NexSpacing.sm),
+        InstallmentDateField(
+          controller: widget.row.due,
+          label: s(context, 'rowDue'),
+          onChanged: widget.onChanged,
+        ),
+        const SizedBox(height: NexSpacing.sm),
+        InstallmentDateField(
+          controller: widget.row.deadline,
+          label:
+              '${s(context, 'rowDeadline')} (${s(context, 'deadlineOptional')})',
+          helper: s(context, 'noDeadline'),
+          onChanged: widget.onChanged,
+        ),
+        if (widget.row.deadline.text.trim().isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () {
+                widget.row.deadline.clear();
+                widget.onChanged();
+              },
+              child: Text(s(context, 'clearRange')),
+            ),
+          ),
+      ],
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
       child: NexPanel(
@@ -227,52 +370,21 @@ class InstallmentRowCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      s(context, 'rowNumber', {'n': index + 1}),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                  if (onRemove != null)
+                  Expanded(child: header()),
+                  if (widget.onRemove != null)
                     IconButton(
                       tooltip: s(context, 'removeRow'),
-                      onPressed: onRemove,
+                      onPressed: widget.onRemove,
                       icon: const Icon(Icons.remove_circle_outline),
                     ),
                 ],
               ),
-              const SizedBox(height: NexSpacing.sm),
-              InstallmentAmountField(
-                controller: row.amount,
-                label: s(context, 'rowAmount'),
-                unit: unit,
-                onChanged: onChanged,
+              AnimatedSize(
+                duration: NexMotion.of(context, NexMotion.standard),
+                curve: NexMotion.curve,
+                alignment: AlignmentDirectional.topStart,
+                child: expanded ? fields() : const SizedBox(width: 1),
               ),
-              const SizedBox(height: NexSpacing.sm),
-              InstallmentDateField(
-                controller: row.due,
-                label: s(context, 'rowDue'),
-                onChanged: onChanged,
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              InstallmentDateField(
-                controller: row.deadline,
-                label:
-                    '${s(context, 'rowDeadline')} (${s(context, 'deadlineOptional')})',
-                helper: s(context, 'noDeadline'),
-                onChanged: onChanged,
-              ),
-              if (row.deadline.text.trim().isNotEmpty)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: () {
-                      row.deadline.clear();
-                      onChanged();
-                    },
-                    child: Text(s(context, 'clearRange')),
-                  ),
-                ),
             ],
           ),
         ),

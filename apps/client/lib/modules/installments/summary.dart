@@ -8,8 +8,13 @@ ModuleSummary? summarize(ModuleRecord record) {
   final parsed = InstalmentRecord.fromRecord(record);
   if (!parsed.valid) return null;
   final due = parsed.rows.isEmpty ? null : parsed.rows.first.due;
+  // A custom provider's own name, when the record carries one, before the
+  // raw id.
+  final own = parsed.providerName.trim();
   return ModuleSummary(
-    title: parsed.title.isEmpty ? parsed.provider : parsed.title,
+    title: parsed.title.isEmpty
+        ? (own.isEmpty ? parsed.provider : own)
+        : parsed.title,
     detail: due == null ? null : instalmentDayKey(due),
     private: true,
   );
