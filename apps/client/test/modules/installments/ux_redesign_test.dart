@@ -834,6 +834,14 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.textContaining('Reduced: 60,000'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NexShelfHeading),
+          matching: find.text('Reduced'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Paid'), findsNothing);
       expect(find.textContaining('Paid: 60,000'), findsNothing);
     });
 

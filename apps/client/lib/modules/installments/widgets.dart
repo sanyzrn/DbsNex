@@ -41,6 +41,12 @@ String instalmentStatusName(BuildContext context, RowStanding standing) {
   if (standing.cancelled) {
     return installmentsStrings(context, 'statusCancelled');
   }
+  if (standing.isPaid && standing.adjusted > BigInt.zero) {
+    return installmentsStrings(
+      context,
+      standing.paid > BigInt.zero ? 'statusSettled' : 'rowReduced',
+    );
+  }
   // The word tables say statusFuture, statusDueToday, … — a raw
   // 'status_${…}' lookup shows the key itself, never the words.
   final status = standing.status;
@@ -264,9 +270,7 @@ class InstalmentLineTile extends StatelessWidget {
   }
 }
 
-/// A record with no open payment: paid, cancelled, a reconciliation-only
-/// statement or one that could not be read. It stays reachable so it can be
-/// edited, archived or deleted.
+/// Opens records that have no visible dashboard line.
 class InstallmentRecordTile extends StatelessWidget {
   const InstallmentRecordTile({
     super.key,
@@ -278,13 +282,31 @@ class InstallmentRecordTile extends StatelessWidget {
   final DateTime today;
   final VoidCallback onTap;
 
+  String _status() {
+    if (record.isStatement) {
+      return record.mode == 'debt' ? 'debtStatement' : 'reconcileOnly';
+    }
+    if (!record.valid) return 'invalidRecord';
+    final standings = record.standings(today);
+    if (standings.any((row) => row.remaining > BigInt.zero)) {
+      return 'openPurchase';
+    }
+    if (standings.every((row) => row.cancelled)) return 'statusCancelled';
+    if (standings.every((row) => !row.cancelled && row.paid == BigInt.zero)) {
+      return 'rowReduced';
+    }
+    if (standings.every(
+      (row) => !row.cancelled && row.adjusted == BigInt.zero,
+    )) {
+      return 'statusPaid';
+    }
+    return 'statusSettled';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = installmentsStrings;
-    final remaining = record.valid ? record.remainingOn(today) : BigInt.zero;
-    final paid =
-        record.valid && record.rows.isNotEmpty && remaining == BigInt.zero;
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
       child: NexPanel(
@@ -314,11 +336,7 @@ class InstallmentRecordTile extends StatelessWidget {
                         style: theme.textTheme.titleSmall,
                       ),
                       Text(
-                        '${instalmentProviderLabel(context, record)} · ${record.isStatement
-                            ? s(context, record.mode == 'debt' ? 'debtStatement' : 'reconcileOnly')
-                            : record.valid
-                            ? (paid ? s(context, 'statusPaid') : s(context, 'openPurchase'))
-                            : s(context, 'invalidRecord')}',
+                        '${instalmentProviderLabel(context, record)} · ${s(context, _status())}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

@@ -184,6 +184,7 @@ const installmentsEN = <String, String>{
   'statusInGrace': 'In grace period',
   'statusOverdue': 'Overdue',
   'statusPaid': 'Paid',
+  'statusSettled': 'Settled',
   'statusCancelled': 'Cancelled',
   'statusPending': 'Pending confirmation',
   'partial': 'Partial',
@@ -290,6 +291,8 @@ const installmentsEN = <String, String>{
   'reminderBodyPrivate': 'An instalment is due. Open Nex.',
   'reminderBodyDetail': '{provider} · {amount} is due.',
   'reminderBodyDeadline': 'The payment deadline for an instalment is near.',
+  'reminderBodyDeadlineDetail':
+      '{provider} · the payment deadline for {amount} is near.',
   'reminderDays': '{n} days before',
   'reminderToday': 'On the due day',
 

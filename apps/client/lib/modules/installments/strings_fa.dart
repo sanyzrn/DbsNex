@@ -189,6 +189,7 @@ const installmentsFA = <String, String>{
   'statusInGrace': 'در مهلت',
   'statusOverdue': 'معوق',
   'statusPaid': 'پرداخت‌شده',
+  'statusSettled': 'تسویه‌شده',
   'statusCancelled': 'لغوشده',
   'statusPending': 'در انتظار تأیید',
   'partial': 'جزئی',
@@ -296,6 +297,8 @@ const installmentsFA = <String, String>{
   'reminderBodyPrivate': 'یک قسط سررسید دارد. نکس را باز کن.',
   'reminderBodyDetail': '{provider} · {amount} سررسید دارد.',
   'reminderBodyDeadline': 'آخرین مهلت پرداخت یک قسط نزدیک است.',
+  'reminderBodyDeadlineDetail':
+      '{provider} · آخرین مهلت پرداخت {amount} نزدیک است.',
   'reminderDays': '{n} روز قبل',
   'reminderToday': 'روز سررسید',
 
