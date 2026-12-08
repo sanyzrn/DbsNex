@@ -889,7 +889,7 @@ void main() {
     ) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(320, 568);
-      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.reset);
       await store.put(
         'purchase',
         'p1',
@@ -1034,6 +1034,11 @@ void main() {
         find.textContaining('only the remainder is split'),
         findsOneWidget,
       );
+      await tester.scrollUntilVisible(
+        find.text("I've paid the first instalment"),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text("I've paid the first instalment"), findsOneWidget);
       expect(find.text('Outside the table'), findsNothing);
       expect(find.text('First instalment paid at purchase'), findsNothing);
@@ -1048,6 +1053,11 @@ void main() {
       );
       await settle(tester);
       expect(find.text('پیش‌پرداخت جداگانه'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('قسط اول را پرداخت کرده‌ام'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('قسط اول را پرداخت کرده‌ام'), findsOneWidget);
       expect(find.textContaining('دو بار حساب می‌شود'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1080,13 +1090,19 @@ void main() {
       tester,
     ) async {
       await buildSchedulePreview(tester);
+      await tester.scrollUntilVisible(
+        find.text('Instalment 1'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       // Collapsed: the number, the amount and the due date are on the row,
       // and the editing fields are not.
       expect(find.text('Instalment 1'), findsOneWidget);
       expect(find.text('Instalment 4'), findsOneWidget);
       expect(find.text('Instalment amount'), findsNothing);
       expect(find.text('Payment deadline'), findsNothing);
-      await tester.tap(find.text('Instalment 1'));
+      await tester.tap(find.text('Instalment 1').hitTestable());
       await settle(tester);
       expect(find.text('Instalment amount'), findsOneWidget);
       expect(find.text('Due date'), findsOneWidget);
@@ -1145,7 +1161,7 @@ void main() {
     ) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(320, 568);
-      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.reset);
       final body = purchaseBody(
         title: 'پالتوی زمستانی',
         total: 12500000,
@@ -1197,7 +1213,7 @@ void main() {
       (tester) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(320, 568);
-        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.reset);
         await store.put(
           'purchase',
           'p1',
@@ -1245,7 +1261,11 @@ void main() {
 
     testWidgets('editing a row never regenerates the schedule', (tester) async {
       await buildSchedulePreview(tester);
-      await tester.tap(find.text('Instalment 1'));
+      final scrollable = find.byType(Scrollable).first;
+      final firstRow = find.text('Instalment 1');
+      await tester.scrollUntilVisible(firstRow, 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(firstRow.hitTestable());
       await settle(tester);
       // Change a row's due date by hand.
       final rowFields = find.byWidgetPredicate(
@@ -1257,9 +1277,10 @@ void main() {
       // A count change must not wipe the hand-edited rows: the schedule is
       // still the four rows that were there.
       final count = find.byKey(const ValueKey('installments-count-plus'));
-      await tester.ensureVisible(count);
+      await tester.scrollUntilVisible(count, -200, scrollable: scrollable);
       await tester.tap(count);
       await settle(tester);
+      await tester.scrollUntilVisible(firstRow, 200, scrollable: scrollable);
       expect(find.text('Instalment 5'), findsNothing);
       final saved = await store.list('purchase');
       expect(saved, isEmpty);
@@ -1273,6 +1294,7 @@ void main() {
       await tester.tap(find.text('Close').hitTestable());
       await settle(tester);
       expect(find.text('Regenerate the schedule?'), findsNothing);
+      await tester.scrollUntilVisible(firstRow, 200, scrollable: scrollable);
       expect(find.text('Instalment 5'), findsNothing);
       // Confirmed, it does rebuild — from the settings above.
       await tester.ensureVisible(regenerate);
@@ -1467,26 +1489,28 @@ void main() {
       );
       await settle(tester);
       final row = find.text('Instalment 1');
-      await tester.ensureVisible(row);
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(row, 200, scrollable: scrollable);
       expect(find.byKey(const ValueKey('installments-rebuild')), findsNothing);
-      expect(
-        tester
-            .widget<IconButton>(
-              find.byKey(const ValueKey('installments-count-plus')),
-            )
-            .onPressed,
-        isNull,
-      );
+      final count = find.byKey(const ValueKey('installments-count-plus'));
+      await tester.scrollUntilVisible(count, -200, scrollable: scrollable);
+      expect(tester.widget<IconButton>(count).onPressed, isNull);
     });
 
     testWidgets('the total is always shown; the difference only when real', (
       tester,
     ) async {
       await buildSchedulePreview(tester);
-      expect(find.text('Schedule total'), findsOneWidget);
+      final scrollable = find.byType(Scrollable).first;
+      final total = find.text('Schedule total');
+      await tester.scrollUntilVisible(total, 200, scrollable: scrollable);
+      expect(total, findsOneWidget);
       expect(find.text('Difference'), findsNothing);
       // Break the split by hand and the difference appears.
-      await tester.tap(find.text('Instalment 4'));
+      final fourth = find.text('Instalment 4');
+      await tester.ensureVisible(fourth);
+      await tester.pumpAndSettle();
+      await tester.tap(fourth.hitTestable());
       await settle(tester);
       final amountFields = find.byWidgetPredicate(
         (widget) =>
@@ -1512,7 +1536,7 @@ void main() {
       }
 
       // Empty a row's amount.
-      await tester.ensureVisible(row);
+      await tester.scrollUntilVisible(row, 200, scrollable: scrollable);
       await tester.pumpAndSettle();
       await tester.tap(row.hitTestable());
       await settle(tester);
