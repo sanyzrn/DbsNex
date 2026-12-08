@@ -21,6 +21,7 @@ import 'gold_quotes_page.dart';
 import 'gold_receipt.dart';
 import 'draft_guard.dart';
 import 'gold_save_sheet.dart';
+import 'gold_dates.dart' show goldQuoteDayKey;
 import 'gold_strings.dart';
 
 class GoldScreen extends StatefulWidget {
@@ -105,7 +106,9 @@ class _GoldScreenState extends State<GoldScreen> {
       title: _title.text.trim(),
       shop: _shop.text.trim(),
       savedAtIso: DateTime.now().toIso8601String(),
-      quoteDateIso: normalizeGoldDate(_quoteDate.text),
+      quoteDateIso:
+          goldQuoteDayKey(_quoteDate.text) ??
+          normalizeGoldDate(_quoteDate.text),
       notes: _notes.text.trim(),
       input: input,
       metalValueRial: result.metalValueRial,

@@ -126,6 +126,54 @@ extension NexModuleServices on NexServices {
   Future<void> cancelModuleReminders(String module) =>
       reminders.cancelModule(module);
 
+  /// A photo for a module record, picked with the app's own camera and
+  /// gallery, written under the app's media root flat like every other
+  /// capture and riding in every backup. The reference a record keeps is
+  /// the file's name relative to the media root — never an absolute path,
+  /// so a backup restored onto another phone still opens it.
+  ///
+  /// Null when the person cancelled or the copy failed; the original stays
+  /// untouched, and a half-written copy is swept with any other stray.
+  Future<String?> pickModulePhoto(String module, {required bool camera}) async {
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(module)) return null;
+    final shot = await mediaPicker.pickImage(
+      camera ? MediaSource.camera : MediaSource.gallery,
+    );
+    if (shot == null) return null;
+    final extension = p.extension(shot.path).toLowerCase();
+    final dest = p.join(
+      mediaDir,
+      'module-$module-${newUuidV7()}'
+      '${RegExp(r'^\.[a-z0-9]{1,10}$').hasMatch(extension) ? extension : '.jpg'}',
+    );
+    try {
+      await File(shot.path).copy(dest);
+    } catch (_) {
+      return null;
+    }
+    return p.basename(dest);
+  }
+
+  /// Resolves files issued for this module and legacy picker filenames.
+  /// Other basenames remain text references even if a matching file exists.
+  String? modulePhotoPath(String module, String reference) {
+    final name = reference.trim();
+    final owned = RegExp(
+      '^${RegExp.escape('module-$module-')}'
+      r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9]{1,10}$',
+    );
+    final legacy = RegExp(r'^module-[0-9]+\.[a-z0-9]{1,10}$');
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(module) ||
+        !(owned.hasMatch(name) || legacy.hasMatch(name))) {
+      return null;
+    }
+    final candidate = p.join(p.canonicalize(mediaDir), name);
+    return FileSystemEntity.typeSync(candidate, followLinks: false) ==
+            FileSystemEntityType.file
+        ? candidate
+        : null;
+  }
+
   /// Rebuilds only available, installed modules; paused modules stay silent.
   Future<Set<int>> restoreModuleReminders() async {
     final wanted = <int>{};

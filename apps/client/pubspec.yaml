@@ -152,6 +152,10 @@ dev_dependencies:
   # is this package's class, and counting its reads/writes needs the type.
   shared_preferences_platform_interface: ^2.4.2
   plugin_platform_interface: ^2.1.8
+  # Only for beauty_customers_csv_test.dart's fake: the customer import and
+  # export stand in for the platform's own file dialogs behind this
+  # interface, the same way the other platform-interface fakes here do.
+  file_selector_platform_interface: ^2.7.0
   video_player_platform_interface: ^6.3.0
   webview_flutter_platform_interface: ^2.15.1
   # Only for card_audio_test.dart's fake: card playback builds a real

@@ -104,7 +104,10 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('loan-field-issued')),
-      '1405/07/14',
+      // A year neither calendar's window holds is refused outright. (A
+      // Jalali year such as 1405 converts to its civil day now — see the
+      // regressions test.)
+      '0999/07/14',
     );
     final save = find.byKey(const ValueKey('loan-save'));
     await tester.ensureVisible(save);

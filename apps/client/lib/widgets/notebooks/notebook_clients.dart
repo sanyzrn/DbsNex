@@ -1,5 +1,14 @@
 part of 'notebook_screen.dart';
 
+enum _NotebookClientSort { recent, name }
+
+/// The shared client history: earlier records and upcoming appointments,
+/// with a booking action for every customer.
+///
+/// The filters — a name, a service, a range of days on the calendar the app
+/// is set to — combine, and when any of them is at work the counts and the
+/// dates say so: the line above the cards names the subset the cards
+/// below are speaking for.
 class _NotebookClients extends StatefulWidget {
   const _NotebookClients({required this.store, required this.templates});
 
@@ -14,6 +23,9 @@ class _NotebookClientsState extends State<_NotebookClients> {
   final _search = TextEditingController();
   late var _data = _load();
   bool _opening = false;
+  _NotebookClientSort _sort = _NotebookClientSort.recent;
+  String? _service;
+  DateTime? _from, _until;
 
   Future<(List<ModuleRecord>, List<ModuleRecord>)> _load() async =>
       (await widget.store.list('client'), await widget.store.list('page'));
@@ -22,6 +34,36 @@ class _NotebookClientsState extends State<_NotebookClients> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  bool get _filtering => _service != null || _from != null || _until != null;
+
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _data = _load();
+    });
+  }
+
+  bool _pageMatchesFilters(ModuleRecord record) {
+    if (_service != null && record.body['template'] != _service) {
+      return false;
+    }
+    final from = _from, until = _until;
+    if (from != null || until != null) {
+      final day = notebookDay(record.body['visitDate']);
+      if (day == null) return false;
+      if (from != null &&
+          day.isBefore(DateTime(from.year, from.month, from.day))) {
+        return false;
+      }
+      // Until is the day itself included, the way a person reads "until".
+      if (until != null &&
+          day.isAfter(DateTime(until.year, until.month, until.day))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> _open(
@@ -43,24 +85,139 @@ class _NotebookClientsState extends State<_NotebookClients> {
           record: record,
         ),
       );
-      if (mounted) {
-        setState(() {
-          _data = _load();
-        });
-      }
+      _reload();
     } finally {
       _opening = false;
     }
   }
 
+  /// The next appointment for a customer, on the service they last came
+  /// for: a record of its own, the customer already selected, and nothing
+  /// of the old visit carried over unless the person asks for it.
+  Future<void> _book(
+    ModuleRecord client,
+    List<ModuleRecord> clients,
+    List<ModuleRecord> visits,
+    Map<String, NotebookTemplate> lookup,
+  ) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      final now = DateTime.now();
+      final previous = visits
+          .where(
+            (visit) =>
+                !notebookVisitIsUpcoming(visit.body, now) &&
+                notebookVisitNoService(visit.body) == null &&
+                visit.body['status'] != 'booked',
+          )
+          .toList();
+      final previousBody = previous.isEmpty ? null : previous.first.body;
+      final template =
+          (previousBody == null ? null : lookup[previousBody['template']]) ??
+          widget.templates.first;
+      await _notebookPush<void>(
+        context,
+        _NotebookEditor(
+          store: widget.store,
+          template: template,
+          kind: 'page',
+          clients: clients,
+          sharedClients: true,
+          bookingClient: client,
+          previousVisit: previousBody,
+        ),
+      );
+      _reload();
+    } finally {
+      _opening = false;
+    }
+  }
+
+  Future<void> _export() async {
+    final words = notebookScreenStrings;
+    final ok = await exportNotebookClients(
+      widget.store,
+      header: words(context, 'csvNameColumn'),
+    );
+    if (!ok && mounted) {
+      nexShowBanner(context, message: words(context, 'exportEmpty'));
+    }
+  }
+
+  Future<void> _import() async {
+    final words = notebookScreenStrings;
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'CSV', extensions: ['csv', 'txt']),
+      ],
+    );
+    if (file == null) return;
+    String text;
+    try {
+      text = await File(file.path).readAsString(encoding: utf8);
+    } on Exception {
+      if (mounted) {
+        nexShowBanner(context, message: words(context, 'importReadError'));
+      }
+      return;
+    }
+    final read = readNotebookClientsCsv(text);
+    if (!read.headerOk) {
+      if (mounted) {
+        nexShowBanner(context, message: words(context, 'importInvalidHeader'));
+      }
+      return;
+    }
+    final clients = await widget.store.list('client');
+    final preview = previewNotebookClientsCsv(read, {
+      for (final client in clients) ...[
+        client.id,
+        notebookClientId(notebookText(client.body['person'])),
+      ],
+    });
+    if (!mounted) return;
+    final added = await nexShowSheet<int>(
+      context: context,
+      builder: (context) => _NotebookImportSheet(
+        store: widget.store,
+        preview: preview,
+        title: words(context, 'importTitle'),
+      ),
+    );
+    if (added != null && added > 0) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = notebookScreenStrings;
+    final theme = Theme.of(context);
     final lookup = {
       for (final template in widget.templates) template.key: template,
     };
+    final now = DateTime.now();
     return Scaffold(
-      appBar: NexAppBar(title: Text(words(context, 'history'))),
+      appBar: NexAppBar(
+        title: Text(words(context, 'history')),
+        actions: [
+          IconButton(
+            key: const ValueKey('notebook-clients-sort'),
+            tooltip: _sort == _NotebookClientSort.recent
+                ? words(context, 'sortByVisit')
+                : words(context, 'sortByName'),
+            onPressed: () => setState(() {
+              _sort = _sort == _NotebookClientSort.recent
+                  ? _NotebookClientSort.name
+                  : _NotebookClientSort.recent;
+            }),
+            icon: Icon(
+              _sort == _NotebookClientSort.recent
+                  ? Icons.schedule
+                  : Icons.sort_by_alpha,
+            ),
+          ),
+        ],
+      ),
       body: FutureBuilder(
         future: _data,
         builder: (context, snapshot) {
@@ -79,36 +236,163 @@ class _NotebookClientsState extends State<_NotebookClients> {
             return const Center(child: CircularProgressIndicator());
           }
           final (clients, records) = data;
-          final query = notebookClientId(_search.text);
-          final groups = <Object?, List<ModuleRecord>>{};
-          for (final record in records) {
-            final person = notebookMap(record.body['person']);
-            if (record.body['archived'] != true &&
-                lookup.containsKey(record.body['template'])) {
-              (groups[person['id']] ??= []).add(record);
-            }
-          }
+
           // A history reads in visit order, not in "last edited" order:
           // correcting an old page must not move it to the top of the list.
           DateTime visitDay(ModuleRecord record) =>
               notebookDay(record.body['visitDate']) ?? record.updatedAt;
-          final byVisit = <Object?, DateTime>{};
-          for (final entry in groups.entries) {
-            entry.value.sort((a, b) {
+          final groups = <Object?, List<ModuleRecord>>{};
+          final services = <String>{};
+          for (final record in records) {
+            if (record.body['archived'] == true ||
+                !lookup.containsKey(record.body['template'])) {
+              continue;
+            }
+            services.add(record.body['template'] as String);
+            (groups[notebookMap(record.body['person'])['id']] ??= []).add(
+              record,
+            );
+          }
+          for (final visits in groups.values) {
+            visits.sort((a, b) {
               final day = visitDay(b).compareTo(visitDay(a));
               return day != 0 ? day : b.updatedAt.compareTo(a.updatedAt);
             });
-            byVisit[entry.key] = visitDay(entry.value.first);
           }
-          final shown =
-              clients
-                  .where(
-                    (client) =>
-                        groups.containsKey(client.id) &&
-                        client.id.contains(query),
-                  )
-                  .toList()
-                ..sort((a, b) => byVisit[b.id]!.compareTo(byVisit[a.id]!));
+
+          if (_service case final selected?) services.add(selected);
+          final filtering = _filtering || _search.text.trim().isNotEmpty;
+          final totalVisits = groups.values.expand((visits) => visits).length;
+
+          String visitSummary(int count, DateTime last) => words(
+            context,
+            'visitSummary',
+            {'n': count, 'date': nexModuleDateLabel(context, last)},
+          );
+
+          // The history counts dated records. A past date says nothing
+          // about whether the customer arrived.
+          final cards = <Widget>[];
+          final query = notebookClientId(_search.text);
+          final sorted = clients.where((client) {
+            final name = notebookClientId(notebookText(client.body['person']));
+            return name.isNotEmpty && name.contains(query);
+          }).toList();
+          sorted.sort((a, b) {
+            if (_sort == _NotebookClientSort.name) {
+              return notebookNameSortKey(
+                notebookText(a.body['person']),
+              ).compareTo(notebookNameSortKey(notebookText(b.body['person'])));
+            }
+            DateTime? lastHistoryDay(ModuleRecord client) {
+              for (final visit in groups[client.id] ?? const <ModuleRecord>[]) {
+                if (!notebookVisitIsUpcoming(visit.body, now) &&
+                    notebookVisitNoService(visit.body) == null) {
+                  return visitDay(visit);
+                }
+              }
+              return null;
+            }
+
+            final first = lastHistoryDay(a), second = lastHistoryDay(b);
+            if (first == null) return second == null ? 0 : 1;
+            return second == null ? -1 : second.compareTo(first);
+          });
+          var shownVisits = 0;
+          for (final client in sorted) {
+            final visits = groups[client.id] ?? const <ModuleRecord>[];
+            final matching = filtering
+                ? visits.where(_pageMatchesFilters).toList()
+                : visits;
+            if (_filtering && matching.isEmpty) continue;
+            shownVisits += matching.length;
+            final upcoming = matching
+                .where((visit) => notebookVisitIsUpcoming(visit.body, now))
+                .toList();
+            final earlier = matching.where(
+              (visit) => !notebookVisitIsUpcoming(visit.body, now),
+            );
+            final countSource = (_filtering ? matching : earlier)
+                .where((visit) => notebookVisitNoService(visit.body) == null)
+                .toList();
+            final latest = countSource.isEmpty
+                ? client.updatedAt
+                : visitDay(countSource.first);
+            final latestSource = countSource.isEmpty ? null : countSource.first;
+            cards.add(
+              ExpansionTile(
+                key: ValueKey('notebook-client-tile-${client.id}'),
+                leading: CircleAvatar(
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  foregroundColor: theme.colorScheme.onSurfaceVariant,
+                  child: Text(
+                    nexDigits(
+                      notebookText(client.body['person']).characters.first,
+                      persian: NexModuleStrings.persian(context),
+                    ),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                title: Row(
+                  children: [
+                    Expanded(child: Text(notebookText(client.body['person']))),
+                    IconButton(
+                      key: ValueKey('notebook-client-book-${client.id}'),
+                      tooltip: words(context, 'bookNew'),
+                      onPressed: () => _book(client, clients, visits, lookup),
+                      icon: const Icon(Icons.event_available_outlined),
+                    ),
+                  ],
+                ),
+                subtitle: Text(
+                  latestSource == null
+                      ? words(context, 'noHistoryRecords')
+                      : _serviceText(latestSource, lookup, context) == null
+                      ? visitSummary(countSource.length, latest)
+                      : '${visitSummary(countSource.length, latest)} · '
+                            '${_serviceText(latestSource, lookup, context)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      NexSpacing.md,
+                      0,
+                      NexSpacing.md,
+                      NexSpacing.sm,
+                    ),
+                    child: FilledButton.tonalIcon(
+                      key: ValueKey('notebook-client-book-cta-${client.id}'),
+                      onPressed: () => _book(client, clients, visits, lookup),
+                      icon: const Icon(Icons.event_available_outlined),
+                      label: Text(words(context, 'bookNew')),
+                    ),
+                  ),
+                  for (final visit in earlier)
+                    _visitRow(visit, clients, lookup),
+                  if (upcoming.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        NexSpacing.lg,
+                        NexSpacing.sm,
+                        NexSpacing.md,
+                        NexSpacing.xs,
+                      ),
+                      child: Text(
+                        words(context, 'upcoming'),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    for (final visit in upcoming.reversed)
+                      _visitRow(visit, clients, lookup),
+                  ],
+                ],
+              ),
+            );
+          }
+
           return ListView(
             padding: const EdgeInsetsDirectional.all(NexSpacing.md),
             children: [
@@ -118,51 +402,178 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 hintText: words(context, 'clientSearch'),
                 onChanged: (_) => setState(() {}),
               ),
-              if (shown.isEmpty)
+              const SizedBox(height: NexSpacing.sm),
+              Wrap(
+                spacing: NexSpacing.sm,
+                runSpacing: NexSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ActionChip(
+                    key: const ValueKey('notebook-clients-sort-chip'),
+                    avatar: Icon(
+                      _sort == _NotebookClientSort.recent
+                          ? Icons.schedule
+                          : Icons.sort_by_alpha,
+                    ),
+                    label: Text(
+                      _sort == _NotebookClientSort.recent
+                          ? words(context, 'sortByVisit')
+                          : words(context, 'sortByName'),
+                    ),
+                    onPressed: () => setState(() {
+                      _sort = _sort == _NotebookClientSort.recent
+                          ? _NotebookClientSort.name
+                          : _NotebookClientSort.recent;
+                    }),
+                  ),
+                  if (services.length > 1)
+                    DropdownButton<String?>(
+                      key: const ValueKey('notebook-clients-service'),
+                      isDense: true,
+                      value: _service,
+                      onChanged: (value) => setState(() => _service = value),
+                      items: [
+                        DropdownMenuItem(
+                          value: null,
+                          child: Text(words(context, 'allServices')),
+                        ),
+                        for (final key in services)
+                          DropdownMenuItem(
+                            value: key,
+                            child: Text(lookup[key]!.label.inContext(context)),
+                          ),
+                      ],
+                    ),
+                  ActionChip(
+                    key: const ValueKey('notebook-clients-date'),
+                    avatar: const Icon(Icons.date_range_outlined),
+                    label: Text(_rangeLabel(context, words)),
+                    onPressed: () async {
+                      await nexShowSheet<void>(
+                        context: context,
+                        builder: (context) => _NotebookDateRangeSheet(
+                          title: words(context, 'dateFilter'),
+                          from: _from,
+                          until: _until,
+                          onChanged: (from, until) => setState(() {
+                            _from = from;
+                            _until = until;
+                          }),
+                        ),
+                      );
+                    },
+                  ),
+                  if (filtering)
+                    ActionChip(
+                      key: const ValueKey('notebook-clients-reset'),
+                      avatar: const Icon(Icons.filter_alt_off_outlined),
+                      label: Text(words(context, 'resetFilters')),
+                      onPressed: () => setState(() {
+                        _search.clear();
+                        _service = null;
+                        _from = null;
+                        _until = null;
+                      }),
+                    ),
+                  ActionChip(
+                    key: const ValueKey('notebook-clients-export'),
+                    avatar: const Icon(Icons.ios_share_outlined),
+                    label: Text(words(context, 'exportCustomers')),
+                    onPressed: _export,
+                  ),
+                  ActionChip(
+                    key: const ValueKey('notebook-clients-import'),
+                    avatar: const Icon(Icons.file_open_outlined),
+                    label: Text(words(context, 'importCustomers')),
+                    onPressed: _import,
+                  ),
+                ],
+              ),
+              if (filtering)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+                  child: Text(
+                    key: const ValueKey('notebook-clients-filtered'),
+                    words(context, 'filteredVisits', {
+                      'n': shownVisits,
+                      'm': totalVisits,
+                    }),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (cards.isEmpty)
                 Padding(
                   padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-                  child: Text(words(context, 'empty')),
-                ),
-              for (final client in shown)
-                ExpansionTile(
-                  key: ValueKey('notebook-client-tile-${client.id}'),
-                  title: Text(notebookText(client.body['person'])),
-                  subtitle: Text(
-                    notebookScreenStrings(context, 'visitSummary', {
-                      'n': groups[client.id]!.length,
-                      'date': nexModuleDateLabel(context, byVisit[client.id]!),
-                    }),
-                    style: Theme.of(context).textTheme.bodySmall,
+                  child: Center(
+                    child: Text(
+                      filtering
+                          ? words(context, 'clientsEmpty')
+                          : words(context, 'clientEmpty'),
+                    ),
                   ),
-                  children: [
-                    for (final record in groups[client.id]!)
-                      ListTile(
-                        key: ValueKey('notebook-client-visit-${record.id}'),
-                        title: Text(
-                          lookup[record.body['template']]!.label.inContext(
-                            context,
-                          ),
-                        ),
-                        subtitle: switch (notebookDay(
-                          record.body['visitDate'],
-                        )) {
-                          final date? => Text(
-                            nexModuleDateLabel(context, date),
-                          ),
-                          null => null,
-                        },
-                        onTap: () => _open(
-                          lookup[record.body['template']]!,
-                          record,
-                          clients,
-                        ),
-                      ),
-                  ],
-                ),
+                )
+              else
+                ...cards,
             ],
           );
         },
       ),
+    );
+  }
+
+  String? _serviceText(
+    ModuleRecord visit,
+    Map<String, NotebookTemplate> lookup,
+    BuildContext context,
+  ) {
+    final service = notebookText(visit.body['service']);
+    if (service.isNotEmpty) return service;
+    final template = lookup[visit.body['template']];
+    return template?.label.inContext(context);
+  }
+
+  String _rangeLabel(BuildContext context, NexModuleStrings words) =>
+      switch ((_from, _until)) {
+        (final from?, final until?) => words(context, 'dateRange', {
+          'from': nexModuleDateLabel(context, from),
+          'to': nexModuleDateLabel(context, until),
+        }),
+        (final from?, null) => words(context, 'fromDate', {
+          'date': nexModuleDateLabel(context, from),
+        }),
+        (null, final until?) => words(context, 'untilDate', {
+          'date': nexModuleDateLabel(context, until),
+        }),
+        (null, null) => words(context, 'anyDate'),
+      };
+
+  Widget _visitRow(
+    ModuleRecord visit,
+    List<ModuleRecord> clients,
+    Map<String, NotebookTemplate> lookup,
+  ) {
+    final template = lookup[visit.body['template']]!;
+    final day = notebookDay(visit.body['visitDate']);
+    final service = _serviceText(visit, lookup, context);
+    final details = [
+      if (day != null) nexModuleDateLabel(context, day),
+      if (notebookVisitNoService(visit.body) case final state?)
+        notebookScreenStrings(context, state),
+    ];
+    return ListTile(
+      key: ValueKey('notebook-client-visit-${visit.id}'),
+      leading: Icon(
+        template.icon,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      dense: true,
+      title: service == null
+          ? Text(template.label.inContext(context))
+          : Text(service),
+      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+      onTap: () => _open(template, visit, clients),
     );
   }
 }

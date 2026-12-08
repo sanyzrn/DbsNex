@@ -1,12 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/material.dart';
 
 import '../../modules/module_api.dart';
+import '../../platform/sharing.dart' show nexSendFileOut;
+import '../photo_viewer.dart';
 
 part 'notebook_editor.dart';
 part 'notebook_clients.dart';
+part 'notebook_clients_sheets.dart';
+part 'notebook_csv.dart';
 part 'notebook_fields.dart';
+part 'notebook_landing.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -16,6 +24,7 @@ const notebookScreenStrings = NexModuleStrings(
     'all': 'All states',
     'month': 'Filter by month',
     'archive': 'Archive page',
+    'archiveFilter': 'Archive',
     'archived': 'Archived pages',
     'active': 'Active pages',
     'restore': 'Restore page',
@@ -28,7 +37,7 @@ const notebookScreenStrings = NexModuleStrings(
     'history': 'Client visit history',
     'clientSearch': 'Search clients',
     'clientEmpty': 'No client with that name.',
-    'visitSummary': '{n} visits · last {date}',
+    'visitSummary': '{n} records · latest {date}',
     'copyVisit': 'New visit from previous visit',
     'clientHint': 'Use a name or nickname you can recognize',
     'week': 'This week',
@@ -36,9 +45,65 @@ const notebookScreenStrings = NexModuleStrings(
     'addRow': 'Add row',
     'removeRow': 'Remove row',
     'moveEarlier': 'Move row earlier',
+    'moveLater': 'Move row later',
     'reference': 'Filename, document reference or web link',
     'total': 'Order total',
     'balance': 'Balance',
+    'editVisit': 'Edit visit',
+    'updateVisit': 'Update visit',
+    'saveNewVisit': 'Save new visit',
+    'bookAppointment': 'Book appointment',
+    'bookNew': 'Book new appointment',
+    'usePreviousDetails': 'Use details from previous visit',
+    'gallery': 'Choose from gallery',
+    'camera': 'Take photo',
+    'photoOpen': 'Open photo',
+    'photoReplace': 'Replace photo',
+    'photoRemove': 'Remove photo',
+    'photoMissing': 'This photo is not in this library.',
+    'arrange': 'Arrange notebooks',
+    'arrangeNote': 'Reorder, or hide a notebook from this page. Hidden notebooks keep their pages.',
+    'hide': 'Hide',
+    'show': 'Show',
+    'hidden': 'Hidden',
+    'allHidden': 'All notebooks are hidden on this page.',
+    'showHidden': 'Show hidden notebooks',
+    'pagesCount': '{count} pages',
+    'clientsCount': '{count} customers',
+    'sortByVisit': 'Most recent record',
+    'sortByName': 'Alphabetical',
+    'upcoming': 'Upcoming appointments',
+    'noHistoryRecords': 'No earlier visit records.',
+    'cancelledVisit': 'Cancelled',
+    'missedVisit': 'No-show',
+    'filteredVisits': 'Showing {n} of {m} records',
+    'allServices': 'All services',
+    'anyDate': 'Any date',
+    'dateFilter': 'Date range',
+    'clearDate': 'Clear dates',
+    'clientsEmpty': 'No customer matches.',
+    'fromDate': 'From {date}',
+    'untilDate': 'Until {date}',
+    'dateRange': '{from} – {to}',
+    'resetFilters': 'Reset filters',
+    'exportCustomers': 'Export customers',
+    'importCustomers': 'Import customers',
+    'exportEmpty': 'There is no customer to export yet.',
+    'exportHint': 'A text file with one customer a line. It opens in Excel.',
+    'importPick': 'Choose a CSV file',
+    'importTitle': 'Import customers',
+    'importPreview': '{newCount} to add · {duplicates} possible duplicates · {invalid} invalid',
+    'importConfirm': 'Add {n} customers',
+    'importDone': '{n} customers added.',
+    'importNothing': 'There is nothing to add.',
+    'importReadError': 'This file could not be read as UTF-8 text.',
+    'importInvalidHeader': 'The first row must be one column, named Name.',
+    'importDuplicate': 'Already on this list. Nex files customers by name, so a second entry with the same name would overwrite it — edit the name to keep both.',
+    'importDuplicateFile': 'Same name as an earlier row of this file.',
+    'importInvalidRow': 'This row has no customer name.',
+    'importInvalidColumns': 'This row has more values than the header.',
+    'sampleFile': 'Get sample file',
+    'csvNameColumn': 'Name',
   },
   fa: {
     'add': 'برگهٔ تازه',
@@ -47,6 +112,7 @@ const notebookScreenStrings = NexModuleStrings(
     'all': 'همهٔ وضعیت‌ها',
     'month': 'فیلتر ماه',
     'archive': 'بایگانی برگه',
+    'archiveFilter': 'بایگانی',
     'archived': 'برگه‌های بایگانی‌شده',
     'active': 'برگه‌های فعال',
     'restore': 'بازگردانی برگه',
@@ -59,7 +125,7 @@ const notebookScreenStrings = NexModuleStrings(
     'history': 'سابقهٔ مراجعهٔ مشتری‌ها',
     'clientSearch': 'جست‌وجوی مشتری‌ها',
     'clientEmpty': 'مشتری‌ای با این نام نیست.',
-    'visitSummary': '{n} مراجعه · آخرین {date}',
+    'visitSummary': '{n} برگه · تازه‌ترین {date}',
     'copyVisit': 'مراجعهٔ تازه از روی مراجعهٔ قبلی',
     'clientHint': 'نام یا نشانه‌ای بنویسید که به یاد می‌آورید',
     'week': 'این هفته',
@@ -67,9 +133,66 @@ const notebookScreenStrings = NexModuleStrings(
     'addRow': 'افزودن ردیف',
     'removeRow': 'برداشتن ردیف',
     'moveEarlier': 'انتقال ردیف به بالا',
+    'moveLater': 'انتقال ردیف به پایین',
     'reference': 'نام فایل، مرجع مدرک یا پیوند وب',
     'total': 'مبلغ کل سفارش',
     'balance': 'مانده',
+    'editVisit': 'ویرایش مراجعه',
+    'updateVisit': 'به‌روزرسانی مراجعه',
+    'saveNewVisit': 'ثبت مراجعهٔ تازه',
+    'bookAppointment': 'ثبت نوبت',
+    'bookNew': 'ثبت نوبت تازه',
+    'usePreviousDetails': 'استفاده از جزئیات مراجعهٔ قبلی',
+    'gallery': 'انتخاب از گالری',
+    'camera': 'گرفتن عکس',
+    'photoOpen': 'بازکردن عکس',
+    'photoReplace': 'تعویض عکس',
+    'photoRemove': 'برداشتن عکس',
+    'photoMissing': 'این عکس در این کتابخانه نیست.',
+    'arrange': 'چیدمان دفترها',
+    'arrangeNote': 'ترتیب را عوض کنید یا دفتری را از این صفحه پنهان کنید. برگه‌های دفتر پنهان می‌مانند.',
+    'hide': 'پنهان‌کردن',
+    'show': 'نمایش',
+    'hidden': 'پنهان',
+    'allHidden': 'همهٔ دفترها در این صفحه پنهان‌اند.',
+    'showHidden': 'نمایش دفترهای پنهان',
+    'pagesCount': '{count} برگه',
+    'clientsCount': '{count} مشتری',
+    'sortByVisit': 'تازه‌ترین برگه',
+    'sortByName': 'بر اساس نام',
+    'upcoming': 'نوبت‌های پیش‌رو',
+    'noHistoryRecords': 'برگه‌ای از مراجعه‌های قبلی نیست.',
+    'cancelledVisit': 'لغوشده',
+    'missedVisit': 'عدم مراجعه',
+    'filteredVisits': 'نمایش {n} از {m} برگه',
+    'allServices': 'همهٔ خدمات',
+    'anyDate': 'هر تاریخی',
+    'dateFilter': 'بازهٔ تاریخ',
+    'clearDate': 'حذف بازهٔ تاریخ',
+    'clientsEmpty': 'مشتری‌ای مطابق نیست.',
+    'fromDate': 'از {date}',
+    'untilDate': 'تا {date}',
+    'dateRange': '{from} – {to}',
+    'resetFilters': 'پاک‌کردن فیلترها',
+    'exportCustomers': 'برون‌بری مشتری‌ها',
+    'importCustomers': 'درون‌ریزی مشتری‌ها',
+    'exportEmpty': 'هنوز مشتری‌ای برای برون‌بری نیست.',
+    'exportHint': 'یک پروندهٔ متنی با یک مشتری در هر سطر. در اکسل باز می‌شود.',
+    'importPick': 'انتخاب پروندهٔ CSV',
+    'importTitle': 'درون‌ریزی مشتری‌ها',
+    'importPreview':
+        '{newCount} تازه · {duplicates} نام تکراری · {invalid} نامعتبر',
+    'importConfirm': 'افزودن {n} مشتری',
+    'importDone': '{n} مشتری افزوده شد.',
+    'importNothing': 'چیزی برای افزودن نیست.',
+    'importReadError': 'این پرونده به شکل متن UTF-8 خوانده نشد.',
+    'importInvalidHeader': 'سطر نخست باید یک ستون باشد با نام «نام».',
+    'importDuplicate': 'از قبل در فهرست است. نِکس مشتری‌ها را با نام نگه می‌دارد، پس نام تکراری روی همین مشتری نوشته می‌شود — برای نگه‌داشتن هر دو، نام را کمی تغییر دهید.',
+    'importDuplicateFile': 'هم‌نام با سطر بالاتر همین پرونده.',
+    'importInvalidRow': 'در این سطر نام مشتری نیست.',
+    'importInvalidColumns': 'این سطر بیشتر از سرستون مقدار دارد.',
+    'sampleFile': 'نمونهٔ پرونده',
+    'csvNameColumn': 'نام',
   },
 );
 
@@ -91,6 +214,7 @@ class NotebookScreen extends StatelessWidget {
     required this.icon,
     this.sharedClients = false,
     this.kind = 'page',
+    this.hue = NexHue.slate,
   });
 
   final NexModuleStore store;
@@ -99,6 +223,7 @@ class NotebookScreen extends StatelessWidget {
   final IconData icon;
   final bool sharedClients;
   final String kind;
+  final NexHue hue;
 
   @override
   Widget build(BuildContext context) {
@@ -113,40 +238,15 @@ class NotebookScreen extends StatelessWidget {
         hero: _hero(context),
       );
     }
-    return Scaffold(
-      appBar: NexAppBar(title: Text(title)),
-      body: ListView(
-        padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-        children: [
-          _hero(context),
-          const SizedBox(height: NexSpacing.md),
-          if (sharedClients)
-            ListTile(
-              key: const ValueKey('notebook-client-history'),
-              leading: const Icon(Icons.people_outline),
-              title: Text(notebookScreenStrings(context, 'history')),
-              onTap: () => _notebookPush<void>(
-                context,
-                _NotebookClients(store: store, templates: templates),
-              ),
-            ),
-          for (final template in templates)
-            ListTile(
-              key: ValueKey('notebook-template-${template.key}'),
-              title: Text(template.label.inContext(context)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _notebookPush<void>(
-                context,
-                _NotebookPages(
-                  template: template,
-                  store: store,
-                  kind: kind,
-                  sharedClients: sharedClients,
-                ),
-              ),
-            ),
-        ],
-      ),
+    return _NotebookLanding(
+      store: store,
+      templates: templates,
+      strings: strings,
+      icon: icon,
+      hue: hue,
+      sharedClients: sharedClients,
+      kind: kind,
+      title: title,
     );
   }
 
@@ -326,16 +426,6 @@ class _NotebookPagesState extends State<_NotebookPages> {
     return Scaffold(
       appBar: NexAppBar(
         title: Text(widget.title ?? widget.template.label.inContext(context)),
-        actions: [
-          IconButton(
-            key: const ValueKey('notebook-archive-filter'),
-            tooltip: words(context, _archive ? 'active' : 'archived'),
-            onPressed: () => setState(() => _archive = !_archive),
-            icon: Icon(
-              _archive ? Icons.inbox_outlined : Icons.archive_outlined,
-            ),
-          ),
-        ],
       ),
       floatingActionButton: _archive
           ? null
@@ -401,10 +491,30 @@ class _NotebookPagesState extends State<_NotebookPages> {
                     hero,
                     const SizedBox(height: NexSpacing.md),
                   ],
+                  // The word, not a lone box-and-arrow icon: that read as
+                  // Download to the people who live in this list. Selected is
+                  // the archived view; the row below is the way back.
                   if (_archive)
-                    Text(
-                      words(context, 'archived'),
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: NexSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              key: const ValueKey('notebook-archived-view'),
+                              words(context, 'archived'),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          TextButton(
+                            key: const ValueKey('notebook-back-to-active'),
+                            onPressed: () => setState(() => _archive = false),
+                            child: Text(words(context, 'active')),
+                          ),
+                        ],
+                      ),
                     ),
                   NexSearchField(
                     controller: _search,
@@ -424,6 +534,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
                           ),
                           onPressed: _pickMonth,
                         ),
+                      // Beside the month filter, where a person is already
+                      // choosing what this list shows.
+                      FilterChip(
+                        key: const ValueKey('notebook-archive-filter'),
+                        avatar: const Icon(Icons.archive_outlined),
+                        label: Text(words(context, 'archiveFilter')),
+                        selected: _archive,
+                        onSelected: (value) => setState(() => _archive = value),
+                      ),
                       if (const {
                         'study',
                         'appointments',

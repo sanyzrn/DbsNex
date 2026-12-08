@@ -3,6 +3,7 @@ import 'package:nex_core/nex_core.dart' show nexSearchFold;
 import 'package:nex_data/nex_data.dart' show ModuleRecord;
 
 import '../l10n/app_localizations.dart';
+import 'module_dates.dart';
 import 'module_shared.dart';
 import 'nex_module_store.dart';
 import 'nex_stored_module.dart';
@@ -31,6 +32,7 @@ enum NotebookInput {
   checks,
   rows,
   reference,
+  photo,
 }
 
 class NotebookOption {
@@ -84,6 +86,7 @@ class NotebookTemplate {
     this.ordered = const [],
     this.orderAmounts = false,
     this.repeatVisitFields,
+    this.icon = Icons.menu_book_outlined,
   });
 
   final int number;
@@ -98,6 +101,10 @@ class NotebookTemplate {
   final List<(String, String)> ordered;
   final bool orderAmounts;
   final List<String>? repeatVisitFields;
+
+  /// What the entry on the module's landing page carries, so each notebook
+  /// reads as itself at a glance rather than one line among many.
+  final IconData icon;
   NotebookWords get label => notebookWords(en, fa);
   NotebookField? get status =>
       fields.where((field) => field.key == statusKey).firstOrNull;
@@ -193,17 +200,19 @@ String notebookAscii(String value) =>
 
 DateTime? notebookDay(Object? value) {
   final raw = notebookAscii(notebookText(value)).replaceAll('/', '-');
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}(?:T00:00:00\.000)?$').hasMatch(raw)) {
-    return null;
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}(?:T00:00:00\.000)?$').hasMatch(raw)) {
+    final date = DateTime.tryParse(raw);
+    if (date != null &&
+        date.year >= 1900 &&
+        date.year <= 2100 &&
+        date.toIso8601String().startsWith(raw.substring(0, 10))) {
+      return date;
+    }
   }
-  final date = DateTime.tryParse(raw);
-  if (date == null ||
-      date.year < 1900 ||
-      date.year > 2100 ||
-      !date.toIso8601String().startsWith(raw.substring(0, 10))) {
-    return null;
-  }
-  return date;
+  // The field itself is on the person's own calendar now: a day typed there
+  // («۱۴۰۵/۰۹/۱۴») is the same day as the civil one a record keeps. Stored
+  // dates always took the branch above, so nothing recorded ever moves.
+  return nexModuleTypedDay(notebookText(value));
 }
 
 String notebookDateText(DateTime date) =>
@@ -253,7 +262,7 @@ NotebookWords? validateNotebookField(NotebookField field, Object? value) {
         'Enter a whole number of zero or more.',
         'صفر یا عدد صحیح مثبت بنویسید.',
       ),
-    NotebookInput.reference
+    NotebookInput.reference || NotebookInput.photo
         when text.contains('://') && !_isWebReference(text) =>
       notebookWords(
         'Enter a valid HTTP or HTTPS address.',
@@ -352,15 +361,104 @@ Map<String, Object?> encodeNotebookFields(
 String notebookClientId(String name) =>
     nexSearchFold(name.trim()).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
+/// The Persian alphabet, in order, for a list a person scans by name. Code
+/// points alone do not read: «و» (0648) sorts after «ه» (0647), and a list
+/// starting «هانا، هدیه، ویدا» is one nobody can find a name in.
+const _persianAlphabet = {
+  0x0622: '\u0001\x01', // آ
+  0x0627: '\u0001\x02', // ا
+  0x0628: '\u0001\x03', // ب
+  0x067E: '\u0001\x04', // پ
+  0x062A: '\u0001\x05', // ت
+  0x062B: '\u0001\x06', // ث
+  0x062C: '\u0001\x07', // ج
+  0x0686: '\u0001\x08', // چ
+  0x062D: '\u0001\x09', // ح
+  0x062E: '\u0001\x0A', // خ
+  0x062F: '\u0001\x0B', // د
+  0x0630: '\u0001\x0C', // ذ
+  0x0631: '\u0001\x0D', // ر
+  0x0632: '\u0001\x0E', // ز
+  0x0698: '\u0001\x0F', // ژ
+  0x0633: '\u0001\x10', // س
+  0x0634: '\u0001\x11', // ش
+  0x0635: '\u0001\x12', // ص
+  0x0636: '\u0001\x13', // ض
+  0x0637: '\u0001\x14', // ط
+  0x0638: '\u0001\x15', // ظ
+  0x0639: '\u0001\x16', // ع
+  0x063A: '\u0001\x17', // غ
+  0x0641: '\u0001\x18', // ف
+  0x0642: '\u0001\x19', // ق
+  0x06A9: '\u0001\x1A', // ک
+  0x06AF: '\u0001\x1B', // گ
+  0x0644: '\u0001\x1C', // ل
+  0x0645: '\u0001\x1D', // م
+  0x0646: '\u0001\x1E', // ن
+  0x0648: '\u0001\x1F', // و
+  0x0647: '\u0001\x20', // ه
+  0x06CC: '\u0001\x21', // ی
+};
+
+/// A name as an alphabetical list orders it. Persian reads in the Persian
+/// alphabet whatever way it was spelled (nexSearchFold); Latin reads case
+/// folded. Persian names lead a mixed list, the way a Persian dictionary
+/// orders its own letters first.
+String notebookNameSortKey(String name) {
+  final folded = nexSearchFold(name);
+  final buffer = StringBuffer();
+  for (final letter in folded.runes) {
+    final mapped = _persianAlphabet[letter];
+    if (mapped != null) {
+      buffer.write(mapped);
+    } else if (letter < 0x0300) {
+      // Latin, digits and punctuation.
+      buffer
+        ..write('\u0002')
+        ..writeCharCode(
+          letter >= 0x41 && letter <= 0x5A ? letter + 0x20 : letter,
+        );
+    } else {
+      // Everything else keeps its place after both alphabets.
+      buffer
+        ..write('\u0003')
+        ..writeCharCode(letter);
+    }
+  }
+  return buffer.toString();
+}
+
+/// The appointment statuses that establish that a service did not happen.
+String? notebookVisitNoService(Map<String, Object?> body) =>
+    switch (body['status']) {
+      'cancelled' => 'cancelledVisit',
+      'no_show' => 'missedVisit',
+      _ => null,
+    };
+
+/// Used for date-based grouping only. A calendar day does not mark a visit
+/// completed. An explicit cancellation or no-show stays outside Upcoming.
+bool notebookVisitIsUpcoming(Map<String, Object?> body, DateTime now) {
+  final day = notebookDay(body['visitDate']);
+  return notebookVisitNoService(body) == null &&
+      day != null &&
+      day.isAfter(DateTime(now.year, now.month, now.day));
+}
+
 /// A shared client is an independent record. Each visit stores its stable
 /// reference and a readable name, so old visits survive edits and backups.
-Future<void> ensureNotebookClient(NexModuleStore store, Object? person) async {
+Future<void> ensureNotebookClient(
+  NexModuleStore store,
+  Object? person, {
+  String? id,
+}) async {
   final name = notebookText(person);
   if (name.isEmpty) return;
-  final id = notebookClientId(name);
-  if (await store.get('client', id) == null) {
-    await store.put('client', id, {
-      'person': {'id': id, 'name': name},
+  final key = id ?? notebookClientId(name);
+  if (key.isEmpty) return;
+  if (await store.get('client', key) == null) {
+    await store.put('client', key, {
+      'person': {'id': key, 'name': name},
     });
   }
 }
@@ -378,6 +476,7 @@ abstract class NotebookShelfModule extends NexStoredModule {
     strings: strings,
     icon: icon,
     sharedClients: sharedClients,
+    hue: hue,
   );
 
   @override

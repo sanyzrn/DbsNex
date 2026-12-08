@@ -1,3 +1,5 @@
+import 'package:nex_client/modules/module_api.dart';
+
 /// Strict parsing owned by this module.
 class LocalValues {
   static const maxExact = 9007199254740991;
@@ -41,18 +43,21 @@ class LocalValues {
   static String two(int value) => value < 10 ? '0$value' : '$value';
 
   static DateTime? day(String text) {
-    final match = RegExp(
-      r'^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$',
-    ).firstMatch(ascii(text.trim()));
+    final match = RegExp(r'^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$')
+        .firstMatch(ascii(text.trim()));
     if (match == null) {
       return null;
     }
     final y = int.parse(match[1]!);
     final m = int.parse(match[2]!);
     final d = int.parse(match[3]!);
-    return y >= 1900 && y <= 2100 && realDay(y, m, d)
+    final civil = y >= 1900 && y <= 2100 && realDay(y, m, d)
         ? DateTime(y, m, d)
         : null;
+    // The field is on the person's own calendar: a year this window
+    // cannot hold as a civil year is a Jalali year, and the day
+    // converts. A stored day always took the civil branch above.
+    return civil ?? nexModuleTypedDay(text);
   }
 
   static DateTime? stamp(Object? raw) {

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 const myLibraryTemplates = <NotebookTemplate>[
@@ -6,6 +7,7 @@ const myLibraryTemplates = <NotebookTemplate>[
     'books',
     'My Library',
     'کتابخانهٔ من',
+    icon: Icons.menu_book_outlined,
     titleKey: 'title',
     dateKey: 'started',
     statusKey: 'state',

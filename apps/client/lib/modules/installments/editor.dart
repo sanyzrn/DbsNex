@@ -165,16 +165,19 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
             {
               'id': row.id,
               'amount': row.amount.text,
-              'due': row.due.text,
-              'deadline': row.deadline.text,
+              'due': instalmentDraftDayText(row.due.text),
+              'deadline': instalmentDraftDayText(row.deadline.text),
             },
         ],
       },
+      snapshotText: (key, text) => key == 'purchaseDate' || key == 'firstDue'
+          ? instalmentDraftDayText(text)
+          : text,
     );
     if (_existing == null) {
       unawaited(_initNew());
     } else {
-      _draft?.start();
+      _draft?.resume(markCurrentAsClean: true);
       unawaited(_loadManagedProviders());
     }
   }
@@ -195,7 +198,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       }
       _initializing = false;
     });
-    _draft?.start();
+    _draft?.resume(markCurrentAsClean: true);
     if (body != null && _rows.isEmpty) _rebuild();
   }
 

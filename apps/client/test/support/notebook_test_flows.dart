@@ -46,7 +46,8 @@ void testNotebookModule(NotebookShelfModule module, List<int> numbers) {
             NotebookInput.date => '2026-02-30',
             NotebookInput.time => '27:75',
             NotebookInput.money || NotebookInput.count => '1.5',
-            NotebookInput.reference => 'javascript://unsafe',
+            NotebookInput.reference ||
+            NotebookInput.photo => 'javascript://unsafe',
             _ => null,
           };
           if (invalid != null) {
@@ -136,7 +137,8 @@ Object notebookFixture(NotebookField field) => switch (field.input) {
       'future': true,
     },
   ],
-  NotebookInput.reference => 'https://example.org/photo.jpg',
+  NotebookInput.reference ||
+  NotebookInput.photo => 'https://example.org/photo.jpg',
   _ => 'Sample',
 };
 

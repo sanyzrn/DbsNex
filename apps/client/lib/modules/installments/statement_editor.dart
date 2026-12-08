@@ -112,16 +112,18 @@ class _StatementEditorState extends State<StatementEditor> {
             {
               'id': row.id,
               'amount': row.amount.text,
-              'due': row.due.text,
-              'deadline': row.deadline.text,
+              'due': instalmentDraftDayText(row.due.text),
+              'deadline': instalmentDraftDayText(row.deadline.text),
             },
         ],
       },
+      snapshotText: (key, text) =>
+          key == 'date' ? instalmentDraftDayText(text) : text,
     );
     if (existing == null) {
       unawaited(_initNew());
     } else {
-      _draft?.start();
+      _draft?.resume(markCurrentAsClean: true);
       unawaited(_loadManagedProviders());
     }
     unawaited(_loadPurchases());
@@ -174,7 +176,7 @@ class _StatementEditorState extends State<StatementEditor> {
         }
       }
     });
-    _draft?.start();
+    _draft?.resume(markCurrentAsClean: true);
   }
 
   Future<void> _loadManagedProviders() async {
