@@ -228,8 +228,9 @@ class _NexDirectionResolver {
     return fallback;
   }
 
-  static TextDirection? _strongDirection(DocumentNode node) =>
-      node is TextNode ? nexDirectionOf(node.text.toPlainText()) : null;
+  static TextDirection? _strongDirection(DocumentNode node) => node is TextNode
+      ? nexDirectionOf(nexProseWithoutLinkDestinations(node.text.toPlainText()))
+      : null;
 }
 
 class _NexParagraphHighlightPainter extends CustomPainter {

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:super_editor/super_editor.dart';
+import 'package:super_editor/super_editor_test.dart';
+
+import 'support/text_input.dart';
 
 /// The editor's contract with the rest of Nex: a note is one plain string,
 /// whatever the editor does inside.
@@ -26,10 +31,17 @@ void main() {
     }
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SizedBox(
             height: 400,
-            child: NexParagraphEditor(controller: controller, autofocus: true),
+            child: NexParagraphEditor(
+              controller: controller,
+              autofocus: true,
+              formatting: true,
+            ),
           ),
         ),
       ),
@@ -127,5 +139,102 @@ void main() {
     expect(nexDirectionOf('سلام'), TextDirection.rtl);
     expect(nexDirectionOf('Hello'), TextDirection.ltr);
     expect(nexDirectionOf('۱۲۳'), isNull);
+  });
+
+  testWidgets('a linked neutral paragraph keeps the direction it inherited', (
+    tester,
+  ) async {
+    // The reported bug: «سلام» then «۱۲۳», the digits selected and given a
+    // link. The URL's Latin letters are not what the paragraph says, so they
+    // must not decide its direction — the label «۱۲۳» carries no strong
+    // character and the paragraph stays right to left, as the paragraph
+    // above it is.
+    final linked = NexTextFormatting.link(
+      'سلام\n۱۲۳',
+      5,
+      8,
+      'https://example.com',
+    );
+    final controller = await pump(tester, text: linked.text);
+    expect(controller.text, linked.text);
+
+    final lines = laidOut(tester);
+    expect(lines.map((line) => line.text.toPlainText()), [
+      'سلام',
+      '[۱۲۳](https://example.com)',
+    ]);
+    expect(lines.map((line) => line.textDirection), [
+      TextDirection.rtl,
+      TextDirection.rtl,
+    ]);
+  });
+
+  testWidgets(
+    'adding a link to digits keeps the live paragraph RTL through undo and redo',
+    (tester) async {
+      final controller = await pump(tester, text: 'سلام\n۱۲۳');
+      void expectRtl() =>
+          expect(laidOut(tester).last.textDirection, TextDirection.rtl);
+      expectRtl();
+      final editor = find.byType(SuperEditor);
+      final digits = tester.widget<SuperEditor>(editor).editor.document.last;
+      await tester.doubleTapAtDocumentPosition(
+        DocumentPosition(
+          nodeId: digits.id,
+          nodePosition: const TextNodePosition(offset: 1),
+        ),
+        editor,
+      );
+      await tester.pumpAndSettle();
+      expect(controller.selection.textInside(controller.text), '۱۲۳');
+      await chooseNexFormat(tester, 'Link');
+      await tester.enterText(find.byType(TextField), 'https://example.com');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(controller.text, 'سلام\n[۱۲۳](https://example.com)');
+      expectRtl();
+      final state = tester.state<NexParagraphEditorState>(
+        find.byType(NexParagraphEditor),
+      );
+      state.undo();
+      await tester.pumpAndSettle();
+      expect(controller.text, 'سلام\n۱۲۳');
+      expectRtl();
+      state.redo();
+      await tester.pumpAndSettle();
+      expect(controller.text, 'سلام\n[۱۲۳](https://example.com)');
+      expectRtl();
+    },
+  );
+
+  testWidgets('a link with a Latin label lays its paragraph left to right', (
+    tester,
+  ) async {
+    // The label is the person's own words: when it is Latin, the paragraph
+    // is left to right whatever its destination says.
+    const text = 'سلام\n[docs](https://example.com)';
+    await pump(tester, text: text);
+
+    expect(laidOut(tester).map((line) => line.textDirection), [
+      TextDirection.rtl,
+      TextDirection.ltr,
+    ]);
+  });
+
+  testWidgets('a plain URL a person typed stays in their paragraph as it is', (
+    tester,
+  ) async {
+    // A bare address is not a Markdown destination, and it is the person's
+    // own words: a Persian paragraph with one stays right to left — its
+    // first strong character is Persian, with or without the address.
+    const text = 'سلام\nhttps://example.com\nببین https://example.com را';
+    await pump(tester, text: text);
+
+    expect(laidOut(tester).map((line) => line.textDirection), [
+      TextDirection.rtl,
+      TextDirection.ltr,
+      TextDirection.rtl,
+    ]);
   });
 }

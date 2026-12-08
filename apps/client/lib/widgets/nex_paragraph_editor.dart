@@ -464,7 +464,11 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
       final line = lines[i];
       final id = 'nex-$generation-$i';
       nodes.add(ParagraphNode(id: id, text: AttributedText(line)));
-      previous = nexDirectionOf(line) ?? previous;
+      // Links read as their labels, never their destinations — see
+      // [_NexDirectionResolver._strongDirection]. A URL's Latin letters are
+      // not what the paragraph says, and must not turn it.
+      previous =
+          nexDirectionOf(nexProseWithoutLinkDestinations(line)) ?? previous;
       if (previous == null) {
         leadingNeutralIds.add(id);
       } else {
