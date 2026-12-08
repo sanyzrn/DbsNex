@@ -16,6 +16,27 @@ String instalmentProviderName(BuildContext context, String id) =>
       _ => 'providerOther',
     });
 
+/// The name a record's provider is shown by: the name the person gave it,
+/// when they gave one, and the built-in provider's name otherwise. Old
+/// generic "other" records keep reading "Other provider".
+String instalmentProviderLabel(BuildContext context, InstalmentRecord record) {
+  final own = record.provider == 'other' ? record.providerName.trim() : '';
+  return own.isEmpty ? instalmentProviderName(context, record.provider) : own;
+}
+
+/// The same label without a context, for the reminder body.
+String instalmentProviderText(InstalmentRecord record, AppLocalizations l10n) {
+  final own = record.provider == 'other' ? record.providerName.trim() : '';
+  return own.isEmpty
+      ? installmentsStrings.text(l10n, switch (record.provider) {
+          'snappay' => 'providerSnappay',
+          'digipay' => 'providerDigipay',
+          'torobpay' => 'providerTorobpay',
+          _ => 'providerOther',
+        })
+      : own;
+}
+
 String instalmentStatusName(BuildContext context, RowStanding standing) {
   if (standing.cancelled) {
     return installmentsStrings(context, 'statusCancelled');
@@ -33,6 +54,9 @@ String instalmentMoney(BuildContext context, BigInt rial, String unit) {
   final persian = NexModuleStrings.persian(context);
   final value = int.tryParse(rial.toString());
   if (value == null) return nexTomanText(rial, AppLocalizations.of(context));
+  // The reference formatter already says the unit in words («تومان»,
+  // "tomans"), so a list of records said in different units never shows a
+  // bare number that could be read in the wrong one.
   return formatAmount(value, 'IRR', 0, persian, IrrUnit.fromKey(unit));
 }
 
@@ -105,9 +129,10 @@ class InstalmentStatusChip extends StatelessWidget {
   }
 }
 
-/// One payment in the dashboard's scan list: only what decides the next
-/// action — what it is, who provides it, how much is left, when it is due,
-/// and whether the deadline is different.
+/// One payment in the dashboard's scan list, as a compact row: what it is,
+/// who provides it, how much is left or how much was actually paid, when it
+/// is due, and whether the deadline is different — everything a decision
+/// needs, without a second card saying the same thing again.
 class InstalmentLineTile extends StatelessWidget {
   const InstalmentLineTile({
     super.key,
@@ -123,8 +148,25 @@ class InstalmentLineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final s = installmentsStrings;
     final standing = line.standing;
     final delta = instalmentDaysBetween(today, standing.due);
+    final money = instalmentMoney(
+      context,
+      standing.remaining,
+      line.record.unit,
+    );
+    // A closed row says what actually happened to it — an amount really
+    // paid, or a reduction that settled it — never a bare zero that reads
+    // like a mistake. The face value is never substituted for a payment
+    // that was not recorded.
+    final closedLine = standing.cancelled
+        ? null
+        : standing.paid > BigInt.zero
+        ? '${s(context, 'paidAmount')}: ${instalmentMoney(context, standing.paid, line.record.unit)}'
+        : standing.adjusted > BigInt.zero
+        ? '${s(context, 'rowReduced')}: ${instalmentMoney(context, standing.adjusted, line.record.unit)}'
+        : money;
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
       child: NexPanel(
@@ -146,39 +188,31 @@ class InstalmentLineTile extends StatelessWidget {
                     ),
                     const SizedBox(width: NexSpacing.sm),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          NexTextDirection(
-                            text: line.title,
-                            child: Text(
-                              line.title,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            instalmentProviderName(context, line.provider),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                      child: NexTextDirection(
+                        text: line.title,
+                        child: Text(
+                          line.title,
+                          style: theme.textTheme.titleSmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     InstalmentStatusChip(standing: standing),
                   ],
                 ),
-                const SizedBox(height: NexSpacing.sm),
+                const SizedBox(height: NexSpacing.xs),
                 Text(
-                  instalmentMoney(
-                    context,
-                    standing.remaining,
-                    line.record.unit,
+                  instalmentProviderLabel(context, line.record),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  style: theme.textTheme.titleLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: NexSpacing.xs),
+                Text(closedLine ?? money, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
                 Text(
                   '${nexModuleDateLabel(context, standing.due)} · ${installmentsStrings(context, delta == 0
                       ? 'dueToday'
@@ -275,12 +309,12 @@ class InstallmentRecordTile extends StatelessWidget {
                     children: [
                       Text(
                         record.title.isEmpty
-                            ? instalmentProviderName(context, record.provider)
+                            ? instalmentProviderLabel(context, record)
                             : record.title,
                         style: theme.textTheme.titleSmall,
                       ),
                       Text(
-                        '${instalmentProviderName(context, record.provider)} · ${record.isStatement
+                        '${instalmentProviderLabel(context, record)} · ${record.isStatement
                             ? s(context, record.mode == 'debt' ? 'debtStatement' : 'reconcileOnly')
                             : record.valid
                             ? (paid ? s(context, 'statusPaid') : s(context, 'openPurchase'))

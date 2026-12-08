@@ -5,6 +5,7 @@ import 'model.dart';
 import 'money_format.dart';
 import 'irr_unit.dart';
 import 'strings.dart';
+import 'widgets.dart' show instalmentProviderText;
 
 /// One alarm this row wants: a due-date alarm or a payment-deadline alarm.
 typedef InstalmentAlarm = ({String type, int days, DateTime at});
@@ -72,18 +73,13 @@ String instalmentAlarmText(
   String t(String key, [Map<String, Object?> args = const {}]) =>
       installmentsStrings.text(l10n, key, args);
   if (record.privateAlert != true) return t('reminderBodyPrivate');
-  final provider = t(_providerKey(record.provider));
+  // A custom provider's own name — the one the record was saved with — not
+  // a generic "other".
+  final provider = instalmentProviderText(record, l10n);
   final amount = _money(standing.remaining, record.unit, l10n);
   if (type == 'deadline') return t('reminderBodyDeadline');
   return t('reminderBodyDetail', {'provider': provider, 'amount': amount});
 }
-
-String _providerKey(String id) => switch (id) {
-  'snappay' => 'providerSnappay',
-  'digipay' => 'providerDigipay',
-  'torobpay' => 'providerTorobpay',
-  _ => 'providerOther',
-};
 
 // A module write and its alarm reconciliation must stay together, including
 // when separate screens or the host's recovery hook are using different stores.

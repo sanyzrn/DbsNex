@@ -4,7 +4,9 @@ import 'number_input.dart';
 
 /// The providers this module knows. A brand is a shortcut for entry,
 /// filtering and a name — never a contract: dates, amounts and penalties
-/// come from the person's own statement.
+/// come from the person's own statement. A custom provider is entered as
+/// `other` plus its own `providerName` (and the managed entry's stable
+/// `providerId` when there was one), so every older record stays valid.
 const instalmentProviders = ['snappay', 'digipay', 'torobpay', 'other'];
 
 const instalmentKinds = ['purchase', 'statement'];
@@ -301,6 +303,25 @@ class InstalmentRecord {
 
   String get provider => text('provider');
   String get title => text('title');
+
+  /// The name a person gave an "other" provider, kept on the record itself
+  /// so it reads the same even after the managed entry is renamed or gone.
+  String get providerName => text('providerName');
+
+  /// The stable id of the managed provider entry this was saved with, or
+  /// '' for the built-in providers and a one-off name.
+  String get providerId => text('providerId');
+
+  /// Dashboard identity. Managed providers survive a rename; one-off names
+  /// group by the same spelling fold used by the module search.
+  String get providerFilterKey {
+    if (provider != 'other') return provider;
+    final id = providerId.trim();
+    if (id.isNotEmpty) return 'custom:$id';
+    final name = nexSearchFold(providerName).trim().toLowerCase();
+    return name.isEmpty ? 'other' : 'name:$name';
+  }
+
   String get unit => text('unit');
   String get scheduleMode => text('scheduleMode');
   String get mode => text('mode');
@@ -347,6 +368,17 @@ class InstalmentRecord {
     if (!instalmentKinds.contains(kind)) return false;
     if (!instalmentProviders.contains(provider)) return false;
     if (title.length > 120) return false;
+    // A custom provider name is shown in lists, details and reminders, so
+    // it must be a real name; an absent one is the old generic "other".
+    final ownName = raw['providerName'];
+    if (ownName is! String? ||
+        (ownName != null && (ownName.trim().isEmpty || ownName.length > 40))) {
+      return false;
+    }
+    final ownId = raw['providerId'];
+    if (ownId is! String? || (ownId != null && ownId.trim().isEmpty)) {
+      return false;
+    }
     if (!['rial', 'toman'].contains(unit)) return false;
     if (total == null) return false;
     final parsedRows = rows;

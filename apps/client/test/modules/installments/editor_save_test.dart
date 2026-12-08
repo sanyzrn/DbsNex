@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart'
+    show lookupAppLocalizations;
+import 'package:nex_client/modules/installments/editor.dart';
+import 'package:nex_client/modules/installments/model.dart';
+import 'package:nex_client/modules/installments/reminders.dart';
+import 'package:nex_client/modules/installments/statement_editor.dart';
+import 'package:nex_client/modules/module_api.dart';
+
+import '../../support/nex_harness.dart';
+import '../../support/text_input.dart';
+import 'fixtures.dart';
+
+void main() {
+  late NexTestHarness harness;
+  late _ReminderStore store;
+
+  setUp(() async {
+    harness = await NexTestHarness.create(name: 'installment_editor_save_');
+    store = _ReminderStore(harness);
+  });
+  tearDown(() => harness.dispose());
+
+  Finder key(String value) => find.byKey(ValueKey(value));
+
+  Future<void> open(WidgetTester tester, Widget editor) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: editor,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> scrollAndTap(
+    WidgetTester tester,
+    Finder finder, {
+    double delta = 180,
+  }) async {
+    await tester.scrollUntilVisible(
+      finder,
+      delta,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(finder.hitTestable());
+    await tester.pumpAndSettle();
+  }
+
+  for (final kind in ['purchase', 'statement']) {
+    testWidgets('title-only edit keeps the rial $kind total and rows', (
+      tester,
+    ) async {
+      final purchase = kind == 'purchase';
+      final body = {
+        ...(purchase
+            ? purchaseBody(
+                total: 1000000,
+                downPayment: 200000,
+                rows: [
+                  rowBody(
+                    'a',
+                    400000,
+                    due: '2027-02-10',
+                    deadline: '2027-02-12',
+                  ),
+                  rowBody('b', 400000, due: '2027-03-10'),
+                ],
+              )
+            : statementBody(
+                total: 1000000,
+                rows: [rowBody('a', 1000000, due: '2027-03-10')],
+              )),
+        'unit': 'rial',
+      };
+      await store.put(kind, 'r', body);
+      final record = InstalmentRecord('r', kind, body);
+      final prefix = purchase ? 'installments' : 'statement';
+      await open(
+        tester,
+        purchase
+            ? InstallmentEditor(store: store, existing: record)
+            : StatementEditor(store: store, existing: record),
+      );
+      expect(
+        tester.widget<TextField>(key('$prefix-total')).controller!.text,
+        '1,000,000',
+      );
+      if (purchase) {
+        final down = key('installments-down');
+        await tester.scrollUntilVisible(
+          down,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.widget<TextField>(down).controller!.text, '200,000');
+      }
+      final title = key('$prefix-title');
+      await tester.scrollUntilVisible(
+        title,
+        -160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await enterNexText(tester, title, 'Updated title');
+      await scrollAndTap(tester, key('$prefix-save'));
+      final saved = (await store.get(kind, 'r'))!;
+      expect(saved['title'], 'Updated title');
+      expect(saved['unit'], 'rial');
+      expect(saved['totalRial'], '1000000');
+      expect(saved['downPaymentRial'], body['downPaymentRial']);
+      expect(saved['rows'], body['rows']);
+    });
+  }
+
+  testWidgets('keeping a four-row preview discards the proposed six-row rule', (
+    tester,
+  ) async {
+    final today = DateTime.now();
+    String day(int offset) =>
+        instalmentDayKey(DateTime(today.year, today.month, today.day + offset));
+    final body = purchaseBody(
+      remind: true,
+      remindDeadline: true,
+      rows: [
+        rowBody('r1', 100000, due: day(25), deadline: day(28)),
+        rowBody('r2', 200000, due: day(55)),
+        rowBody('r3', 300000, due: day(85)),
+        rowBody('r4', 400000, due: day(115)),
+      ],
+    );
+    await store.put('purchase', 'p', body);
+    await reconcileInstallmentAlarms(
+      store,
+      lookupAppLocalizations(const Locale('en')),
+    );
+    Future<Map<String, Object?>> alarms() async => {
+      for (final alarm in await store.list('__reminder')) alarm.id: alarm.body,
+    };
+    final before = await alarms();
+    expect(before.keys, contains('instalment:purchase:p:r1:deadline:0'));
+
+    await open(
+      tester,
+      InstallmentEditor(
+        store: store,
+        existing: InstalmentRecord('p', 'purchase', body),
+        now: today,
+      ),
+    );
+    final anchor = key('installments-first-due');
+    await tester.ensureVisible(anchor);
+    await tester.enterText(anchor, day(60));
+    await scrollAndTap(tester, key('installments-count-plus'));
+    await scrollAndTap(tester, key('installments-count-plus'));
+    await tester.tap(find.text('End of each Jalali month').hitTestable());
+    await tester.pumpAndSettle();
+    await scrollAndTap(tester, key('installments-save'));
+    expect(key('installments-keep-preview'), findsOneWidget);
+    await tester.tap(key('installments-back-to-schedule').hitTestable());
+    await tester.pumpAndSettle();
+    expect(await store.get('purchase', 'p'), body);
+    expect(await alarms(), before);
+
+    await scrollAndTap(tester, key('installments-save'));
+    await tester.tap(key('installments-keep-preview').hitTestable());
+    await tester.pumpAndSettle();
+    final saved = (await store.get('purchase', 'p'))!;
+    expect(saved['scheduleMode'], 'manual');
+    expect(saved['rows'], body['rows']);
+    expect(await alarms(), before);
+
+    await open(
+      tester,
+      InstallmentEditor(
+        store: store,
+        existing: InstalmentRecord('p', 'purchase', saved),
+        now: today,
+      ),
+    );
+    final count = key('installments-count');
+    await tester.ensureVisible(count);
+    expect(tester.widget<Text>(count).data, '4');
+    expect(tester.widget<TextField>(anchor).controller!.text, day(25));
+  });
+
+  testWidgets('a restored unapplied rule stays pending until regeneration', (
+    tester,
+  ) async {
+    final checkpoint = NexModuleFormDraft(
+      store,
+      'purchase:new',
+      instalmentNewPurchaseBase,
+      {},
+      () => {
+        'title': 'Draft',
+        'total': '20000',
+        'unit': 'toman',
+        'count': '2',
+        'mode': 'monthEnd',
+        'firstDue': '2027-01-08',
+        'schedulePending': true,
+        'rows': [
+          {
+            'id': 'first',
+            'amount': '20000',
+            'due': '2027-01-04',
+            'deadline': '2027-01-06',
+          },
+        ],
+      },
+    );
+    checkpoint.start();
+    checkpoint.changed();
+    expect(await checkpoint.finish(), isTrue);
+    await open(
+      tester,
+      InstallmentEditor(store: store, now: DateTime(2027, 1, 1)),
+    );
+    await scrollAndTap(tester, key('installments-save'));
+    expect(key('installments-keep-preview'), findsOneWidget);
+    await tester.tap(key('installments-back-to-schedule').hitTestable());
+    await tester.pumpAndSettle();
+    expect(await store.list('purchase'), isEmpty);
+    await scrollAndTap(tester, key('installments-rebuild'), delta: -200);
+    await tester.tap(key('installments-regenerate-ok').hitTestable());
+    await tester.pumpAndSettle();
+    await scrollAndTap(tester, key('installments-save'));
+    expect(key('installments-keep-preview'), findsNothing);
+    final saved = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(saved.scheduleMode, 'monthEnd');
+    expect(saved.rows, hasLength(2));
+    expect(saved.rows.first.id, 'first');
+    expect(saved.rows.first.deadline, isNull);
+    final first = nexPersianDate(saved.rows.first.due!);
+    expect(first.day, nexPersianMonthDays(first.year, first.month));
+  });
+}
+
+/// Capture the platform reminder requests while using the real local store.
+class _ReminderStore extends NexModuleStore {
+  _ReminderStore(this.harness) : super(harness.services, 'installments');
+
+  final NexTestHarness harness;
+
+  @override
+  Future<bool> setReminder(
+    String key, {
+    required String sourceKind,
+    required String sourceId,
+    required DateTime at,
+    required String title,
+    required String body,
+  }) async {
+    await harness.services.worker.modulePut(module, '__reminder', key, {
+      'sourceKind': sourceKind,
+      'sourceId': sourceId,
+      'at': at.toUtc().toIso8601String(),
+      'title': title,
+      'body': body,
+    });
+    return true;
+  }
+
+  @override
+  Future<void> clearReminder(String key) =>
+      harness.services.worker.moduleDelete(module, '__reminder', key);
+}
