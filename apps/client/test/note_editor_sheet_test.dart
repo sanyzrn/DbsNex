@@ -644,6 +644,49 @@ void main() {
     },
   );
 
+  testWidgets('an IME grapheme batch reaches draft storage and Save', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('nex_editor_ime_draft_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final drafts = EditorDrafts(dir.path);
+    preferences.editorDrafts = drafts;
+
+    final result = await open(
+      tester,
+      initial: 'AکِB',
+      initialSelection: 3,
+      draftKey: 'note-ime',
+    );
+    final ime = tester.testTextInput.editingState!;
+    final oldText = ime['text']! as String;
+    final end = ime['selectionExtent']! as int;
+    final start = end - 1;
+    imeClientGetter().updateEditingValueWithDeltas([
+      TextEditingDeltaDeletion(
+        oldText: oldText,
+        deletedRange: TextRange(start: start, end: end),
+        selection: TextSelection.collapsed(offset: start),
+        composing: TextRange.empty,
+      ),
+      TextEditingDeltaInsertion(
+        oldText: oldText.replaceRange(start, end, ''),
+        insertionOffset: start,
+        textInserted: 'X',
+        selection: TextSelection.collapsed(offset: start + 1),
+        composing: TextRange.empty,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    drafts.flushPending();
+    expect(drafts.read('note-ime')?['text'], 'AXB');
+    expect(controllerOf(tester).selection.extentOffset, 2);
+
+    await tester.tap(find.byTooltip('Save'));
+    await tester.pumpAndSettle();
+    expect(result(), 'AXB');
+  });
+
   testWidgets('the controls are the same shape in both sizes', (tester) async {
     // ✕ and ✓ with tooltips in either size, rather than words that became
     // icons the moment the sheet grew.

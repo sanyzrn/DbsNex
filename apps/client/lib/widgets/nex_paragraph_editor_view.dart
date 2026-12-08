@@ -490,18 +490,6 @@ class _RenderNexTextFieldBaseline extends RenderProxyBox {
   ) => _baseline;
 }
 
-class _NexImeActions extends DeltaTextInputClientDecorator {
-  _NexImeActions(this.onAction);
-
-  final ValueChanged<TextInputAction> onAction;
-
-  @override
-  void performAction(TextInputAction action) {
-    super.performAction(action);
-    onAction(action);
-  }
-}
-
 class _NexImeConfiguration extends SuperEditorImeConfiguration {
   const _NexImeConfiguration({
     required this.inputType,

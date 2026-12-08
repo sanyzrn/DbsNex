@@ -27,6 +27,7 @@ part 'nex_paragraph_editor_format_menu.dart';
 part 'nex_paragraph_editor_graphemes.dart';
 part 'nex_paragraph_editor_handles.dart';
 part 'nex_paragraph_editor_history.dart';
+part 'nex_paragraph_editor_ime.dart';
 part 'nex_paragraph_editor_keys.dart';
 part 'nex_paragraph_editor_layout.dart';
 part 'nex_paragraph_editor_selection.dart';
