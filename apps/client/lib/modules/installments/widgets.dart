@@ -370,13 +370,21 @@ class InstalmentDayHeading extends StatelessWidget {
               style: theme.textTheme.labelLarge,
             ),
           ),
-          Text(
-            installmentsStrings(context, 'dayPayments', {
-              'n': count,
-              'amount': amount,
-            }),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          // A day that carries several payments says the whole sum: large
+          // text scales it down instead of clipping it off the row.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                installmentsStrings(context, 'dayPayments', {
+                  'n': count,
+                  'amount': amount,
+                }),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         ],

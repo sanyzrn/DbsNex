@@ -117,6 +117,26 @@ void main() {
     });
   }
 
+  testWidgets('an existing statement opens as an edit, in its own words', (
+    tester,
+  ) async {
+    final body = statementBody(
+      rows: [rowBody('a', 1000000, due: '2027-03-10')],
+    );
+    await store.put('statement', 's', body);
+    await open(
+      tester,
+      StatementEditor(
+        store: store,
+        existing: InstalmentRecord('s', 'statement', body),
+      ),
+    );
+    // The words of an edit, not of a fresh entry — the purchase editor
+    // already says "Edit schedule" for the same action.
+    expect(find.text('Edit statement'), findsOneWidget);
+    expect(find.text('Statement only'), findsNothing);
+  });
+
   testWidgets('a focused dotted Jalali statement date saves as ISO', (
     tester,
   ) async {
