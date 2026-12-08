@@ -1,6 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+const _noun = NotebookNoun(
+  one: (en: 'session', fa: 'جلسه'),
+  fresh: (en: 'New session', fa: 'جلسهٔ تازه'),
+  editing: (en: 'Edit session', fa: 'ویرایش جلسه'),
+  create: (en: 'Save new session', fa: 'ثبت جلسهٔ تازه'),
+  update: (en: 'Update session', fa: 'به‌روزرسانی جلسه'),
+  none: (en: 'No sessions to show', fa: 'جلسه‌ای برای نمایش نیست'),
+);
+
+const _nounAppointment = NotebookNoun(
+  one: (en: 'appointment', fa: 'نوبت'),
+  fresh: (en: 'New appointment', fa: 'نوبت تازه'),
+  editing: (en: 'Edit appointment', fa: 'ویرایش نوبت'),
+  create: (en: 'Save new appointment', fa: 'ثبت نوبت تازه'),
+  update: (en: 'Update appointment', fa: 'به‌روزرسانی نوبت'),
+  none: (en: 'No appointments to show', fa: 'نوبتی برای نمایش نیست'),
+);
+
 const sessionsLearningTemplates = <NotebookTemplate>[
   NotebookTemplate(
     12,
@@ -11,6 +29,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'date',
     statusKey: 'progress',
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -78,6 +97,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.sports_outlined,
     titleKey: 'group',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField('group', 'Course or group', 'دوره یا گروه', required: true),
       NotebookField(
@@ -151,6 +171,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.fitness_center_outlined,
     titleKey: 'date',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField(
         'date',
@@ -207,6 +228,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.self_improvement_outlined,
     titleKey: 'date',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField(
         'date',
@@ -269,6 +291,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     statusKey: 'status',
     finished: ['completed', 'cancelled', 'no_show'],
     ordered: [('start', 'end')],
+    noun: _nounAppointment,
     fields: [
       NotebookField(
         'person',
@@ -318,6 +341,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.fact_check_outlined,
     titleKey: 'session',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField('session', 'Session', 'جلسه', featured: true),
       NotebookField(
@@ -379,6 +403,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     dateKey: 'date',
     statusKey: 'status',
     finished: ['submitted'],
+    noun: _noun,
     fields: [
       NotebookField('subject', 'Subject', 'درس', required: true),
       NotebookField(
@@ -438,6 +463,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     dateKey: 'date',
     statusKey: 'status',
     ordered: [('date', 'next')],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',

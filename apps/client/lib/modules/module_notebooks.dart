@@ -20,6 +20,43 @@ extension NotebookTranslation on NotebookWords {
       NexModuleStrings.persian(context) ? fa : en;
 }
 
+/// The words one record of a notebook is known by. A salon's page is a
+/// «مراجعه», a library's is a «کتاب»: the shared screens say this instead of
+/// calling everything a «برگه», so each family reads as its own app and the
+/// person can always tell an added record from a changed one.
+///
+/// Every form is written whole. Persian joins words with an ezafe no stem can
+/// supply («مراجعهٔ تازه», never «مراجعه تازه»), so the phrases are the units
+/// here, not the words they might be built from.
+class NotebookNoun {
+  const NotebookNoun({
+    required this.one,
+    required this.fresh,
+    required this.editing,
+    required this.create,
+    required this.update,
+    required this.none,
+  });
+
+  /// The record on its own: «مراجعه».
+  final NotebookWords one;
+
+  /// The screen of a record that does not exist yet: «مراجعهٔ تازه».
+  final NotebookWords fresh;
+
+  /// The screen of a record that does: «ویرایش مراجعه».
+  final NotebookWords editing;
+
+  /// The button that saves a first record: «ثبت مراجعهٔ تازه».
+  final NotebookWords create;
+
+  /// The button that saves changes to one: «به‌روزرسانی مراجعه».
+  final NotebookWords update;
+
+  /// The list with nothing in it: «مراجعه‌ای برای نمایش نیست».
+  final NotebookWords none;
+}
+
 enum NotebookInput {
   text,
   notes,
@@ -87,6 +124,14 @@ class NotebookTemplate {
     this.orderAmounts = false,
     this.repeatVisitFields,
     this.icon = Icons.menu_book_outlined,
+    this.noun = const NotebookNoun(
+      one: (en: 'page', fa: 'برگه'),
+      fresh: (en: 'New page', fa: 'برگهٔ تازه'),
+      editing: (en: 'Edit page', fa: 'ویرایش برگه'),
+      create: (en: 'Save new page', fa: 'ثبت برگهٔ تازه'),
+      update: (en: 'Update page', fa: 'به‌روزرسانی برگه'),
+      none: (en: 'No pages to show', fa: 'برگه‌ای برای نمایش نیست'),
+    ),
   });
 
   final int number;
@@ -105,6 +150,11 @@ class NotebookTemplate {
   /// What the entry on the module's landing page carries, so each notebook
   /// reads as itself at a glance rather than one line among many.
   final IconData icon;
+
+  /// What one record of this notebook is called, so the shared screens say
+  /// «مراجعه» where a visit is meant and «کتاب» where a book is — and say
+  /// which of the two the person is looking at.
+  final NotebookNoun noun;
   NotebookWords get label => notebookWords(en, fa);
   NotebookField? get status =>
       fields.where((field) => field.key == statusKey).firstOrNull;

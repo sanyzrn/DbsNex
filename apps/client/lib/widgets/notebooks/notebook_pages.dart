@@ -184,7 +184,6 @@ class _NotebookPagesState extends State<_NotebookPages> {
 
   @override
   Widget build(BuildContext context) {
-    final words = notebookScreenStrings;
     return Scaffold(
       appBar: NexAppBar(
         title: Text(widget.title ?? widget.template.label.inContext(context)),
@@ -196,7 +195,10 @@ class _NotebookPagesState extends State<_NotebookPages> {
               heroTag: null,
               onPressed: _edit,
               icon: const Icon(Icons.add),
-              label: Text(words(context, 'add')),
+              // The family's own word, not «برگه»: a library says «کتاب تازه»
+              // and a salon says «مراجعهٔ تازه» on the button a person taps
+              // to record the thing they actually did.
+              label: Text(widget.template.noun.fresh.inContext(context)),
             ),
       body: FutureBuilder<List<ModuleRecord>>(
         future: _pages,
@@ -397,21 +399,20 @@ class _NotebookPagesState extends State<_NotebookPages> {
           ),
           const SizedBox(height: NexSpacing.md),
           Text(
-            words(
-              context,
-              filtered
-                  ? 'noMatch'
-                  : _archive
-                  ? 'noArchived'
-                  : 'empty',
-            ),
+            filtered
+                ? words(context, 'noMatch')
+                : _archive
+                ? words(context, 'noArchived')
+                : widget.template.noun.none.inContext(context),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
           if (!filtered && !_archive) ...[
             const SizedBox(height: NexSpacing.xs),
             Text(
-              words(context, 'emptyHint'),
+              words(context, 'emptyHint', {
+                'name': widget.template.noun.fresh.inContext(context),
+              }),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

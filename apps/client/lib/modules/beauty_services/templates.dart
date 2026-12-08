@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+const _noun = NotebookNoun(
+  one: (en: 'visit', fa: 'مراجعه'),
+  fresh: (en: 'New visit', fa: 'مراجعهٔ تازه'),
+  editing: (en: 'Edit visit', fa: 'ویرایش مراجعه'),
+  create: (en: 'Save new visit', fa: 'ثبت مراجعهٔ تازه'),
+  update: (en: 'Update visit', fa: 'به‌روزرسانی مراجعه'),
+  none: (en: 'No visits to show', fa: 'مراجعه‌ای برای نمایش نیست'),
+);
+
 const beautyServicesTemplates = <NotebookTemplate>[
   NotebookTemplate(
     1,
@@ -12,6 +21,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['product'],
     ordered: [('visitDate', 'nextVisit')],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -61,6 +71,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'visitDate',
     repeatVisitFields: ['service', 'products'],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -120,6 +131,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'visitDate',
     repeatVisitFields: ['goal', 'formula'],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -180,6 +192,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     repeatVisitFields: ['style', 'map'],
     statusKey: 'type',
     ordered: [('visitDate', 'nextVisit')],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -246,6 +259,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['design', 'placement'],
     statusKey: 'status',
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -337,6 +351,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['shape', 'colorCode', 'materials', 'design', 'details'],
     statusKey: 'type',
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -414,6 +429,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['style', 'accessories'],
     ordered: [('trialDate', 'visitDate')],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -488,6 +504,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['area', 'pigment', 'shade'],
     statusKey: 'type',
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -550,6 +567,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['style', 'products'],
     ordered: [('readyAt', 'eventTime')],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -621,6 +639,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'visitDate',
     repeatVisitFields: ['style', 'length', 'colour'],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',

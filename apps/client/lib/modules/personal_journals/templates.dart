@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+const _noun = NotebookNoun(
+  one: (en: 'entry', fa: 'نوشته'),
+  fresh: (en: 'New entry', fa: 'نوشتهٔ تازه'),
+  editing: (en: 'Edit entry', fa: 'ویرایش نوشته'),
+  create: (en: 'Save new entry', fa: 'ثبت نوشتهٔ تازه'),
+  update: (en: 'Update entry', fa: 'به‌روزرسانی نوشته'),
+  none: (en: 'No entries to show', fa: 'نوشته‌ای برای نمایش نیست'),
+);
+
 const personalJournalsTemplates = <NotebookTemplate>[
   NotebookTemplate(
     21,
@@ -10,6 +19,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     icon: Icons.volunteer_activism_outlined,
     titleKey: 'date',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField(
         'date',
@@ -55,6 +65,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     icon: Icons.child_friendly_outlined,
     titleKey: 'date',
     dateKey: 'date',
+    noun: _noun,
     fields: [
       NotebookField(
         'date',
@@ -102,6 +113,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     titleKey: 'title',
     dateKey: 'date',
     statusKey: 'type',
+    noun: _noun,
     fields: [
       NotebookField('title', 'Memory title', 'عنوان خاطره', required: true),
       NotebookField(
@@ -154,6 +166,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     titleKey: 'event',
     dateKey: 'date',
     statusKey: 'type',
+    noun: _noun,
     fields: [
       NotebookField(
         'event',
@@ -214,6 +227,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     titleKey: 'date',
     dateKey: 'date',
     statusKey: 'phase',
+    noun: _noun,
     fields: [
       NotebookField(
         'date',

@@ -294,27 +294,11 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         Scrollable.ensureVisible(
           target,
           alignment: 0.1,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
+          duration: NexMotion.of(target, NexMotion.standard),
+          curve: NexMotion.curve,
         ),
       );
     });
-  }
-
-  /// The first problem in the words of its field — «Phone: Required» —
-  /// because a bare «Required» does not say where.
-  String _issueLine(BuildContext context) {
-    final words = notebookScreenStrings;
-    final entry = _issues.entries.first;
-    final top = entry.key.split('.').first;
-    final field = _fields.where((field) => field.key == top).firstOrNull;
-    final message = entry.value.inContext(context);
-    final line = field == null
-        ? message
-        : '${field.label.inContext(context)}: $message';
-    return _issues.length > 1
-        ? '$line · ${words(context, 'fixIssues', {'n': _issues.length})}'
-        : line;
   }
 
   /// The optional part of a booking: the suitable fields of the last visit,
@@ -471,29 +455,6 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     _draft.changed();
   }
 
-  /// The words of the screen, so an existing visit never again reads as a
-  /// form for a new one. A visit notebook says what a visit is for; the
-  /// other notebooks keep the words they already had.
-  String _title(BuildContext context) {
-    final words = notebookScreenStrings;
-    if (_visitNotebook && widget.record != null) {
-      return words(context, 'editVisit');
-    }
-    if (_visitNotebook && widget.booking) {
-      return words(context, 'bookAppointment');
-    }
-    return widget.template.label.inContext(context);
-  }
-
-  String _saveLabel(BuildContext context, AppLocalizations l10n) {
-    final words = notebookScreenStrings;
-    if (!_visitNotebook) return l10n.save;
-    if (widget.record != null) return words(context, 'updateVisit');
-    return widget.booking
-        ? words(context, 'bookAppointment')
-        : words(context, 'saveNewVisit');
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -556,9 +517,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                             )
                           : const Icon(Icons.check),
                       label: Text(
-                        _busy
-                            ? words(context, 'working')
-                            : _saveLabel(context, l10n),
+                        _busy ? words(context, 'working') : _saveLabel(context),
                       ),
                     ),
                   ],
@@ -583,6 +542,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _recordHead(context),
                   if (widget.record != null &&
                       widget.template.repeatVisitFields != null &&
                       _visitNotebook)

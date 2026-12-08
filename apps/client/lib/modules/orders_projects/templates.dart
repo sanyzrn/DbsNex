@@ -1,6 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+const _noun = NotebookNoun(
+  one: (en: 'order', fa: 'سفارش'),
+  fresh: (en: 'New order', fa: 'سفارش تازه'),
+  editing: (en: 'Edit order', fa: 'ویرایش سفارش'),
+  create: (en: 'Save new order', fa: 'ثبت سفارش تازه'),
+  update: (en: 'Update order', fa: 'به‌روزرسانی سفارش'),
+  none: (en: 'No orders to show', fa: 'سفارشی برای نمایش نیست'),
+);
+
+const _nounProject = NotebookNoun(
+  one: (en: 'project', fa: 'پروژه'),
+  fresh: (en: 'New project', fa: 'پروژهٔ تازه'),
+  editing: (en: 'Edit project', fa: 'ویرایش پروژه'),
+  create: (en: 'Save new project', fa: 'ثبت پروژهٔ تازه'),
+  update: (en: 'Update project', fa: 'به‌روزرسانی پروژه'),
+  none: (en: 'No projects to show', fa: 'پروژه‌ای برای نمایش نیست'),
+);
+
+const _nounPost = NotebookNoun(
+  one: (en: 'post', fa: 'پست'),
+  fresh: (en: 'New post', fa: 'پست تازه'),
+  editing: (en: 'Edit post', fa: 'ویرایش پست'),
+  create: (en: 'Save new post', fa: 'ثبت پست تازه'),
+  update: (en: 'Update post', fa: 'به‌روزرسانی پست'),
+  none: (en: 'No posts to show', fa: 'پستی برای نمایش نیست'),
+);
+
 const ordersProjectsTemplates = <NotebookTemplate>[
   NotebookTemplate(
     11,
@@ -11,6 +38,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     titleKey: 'project',
     dateKey: 'shootDate',
     ordered: [('shootDate', 'deadline')],
+    noun: _nounProject,
     fields: [
       NotebookField(
         'project',
@@ -76,6 +104,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'measured',
     ordered: [('measured', 'fitting'), ('fitting', 'delivery')],
+    noun: _noun,
     fields: [
       NotebookField(
         'person',
@@ -160,6 +189,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     icon: Icons.cake_outlined,
     titleKey: 'product',
     dateKey: 'delivery',
+    noun: _noun,
     fields: [
       NotebookField('product', 'Product', 'محصول', required: true),
       NotebookField('person', 'Client', 'مشتری', input: NotebookInput.person),
@@ -232,6 +262,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     dateKey: 'planned',
     statusKey: 'stage',
     finished: ['published'],
+    noun: _nounPost,
     fields: [
       NotebookField('idea', 'Idea', 'ایده', required: true),
       NotebookField('channel', 'Channel', 'کانال', featured: true),
@@ -311,6 +342,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     finished: ['delivered'],
     ordered: [('date', 'delivery')],
     orderAmounts: true,
+    noun: _noun,
     fields: [
       NotebookField('number', 'Order number', 'شمارهٔ سفارش', required: true),
       NotebookField('person', 'Client', 'مشتری', input: NotebookInput.person),
@@ -411,6 +443,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     dateKey: 'deadline',
     statusKey: 'status',
     finished: ['delivered'],
+    noun: _noun,
     fields: [
       NotebookField(
         'brief',
@@ -489,6 +522,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     dateKey: 'date',
     statusKey: 'status',
     finished: ['delivered'],
+    noun: _noun,
     fields: [
       NotebookField(
         'device',

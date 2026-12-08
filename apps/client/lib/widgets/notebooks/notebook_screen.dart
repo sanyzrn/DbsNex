@@ -10,6 +10,7 @@ import '../../platform/sharing.dart' show nexSendFileOut;
 import '../photo_viewer.dart';
 
 part 'notebook_editor.dart';
+part 'notebook_editor_presentation.dart';
 part 'notebook_clients.dart';
 part 'notebook_clients_sheets.dart';
 part 'notebook_csv.dart';
@@ -20,9 +21,7 @@ part 'notebook_states.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
-    'add': 'New page',
-    'edit': 'Edit page',
-    'search': 'Search pages',
+    'search': 'Search',
     'all': 'All states',
     'month': 'Filter by month',
     'archive': 'Archive page',
@@ -30,8 +29,8 @@ const notebookScreenStrings = NexModuleStrings(
     'archived': 'Archived pages',
     'active': 'Active pages',
     'restore': 'Restore page',
-    'empty': 'No pages to show',
-    'emptyHint': 'Tap “New page” to add the first one.',
+    'emptyHint': 'Tap “{name}” to add the first one.',
+    'archiveNotice': 'This page is archived.',
     'noMatch': 'No page matches these filters.',
     'noArchived': 'Nothing is archived.',
     'saved': 'Saved.',
@@ -63,9 +62,6 @@ const notebookScreenStrings = NexModuleStrings(
     'reference': 'Filename, document reference or web link',
     'total': 'Order total',
     'balance': 'Balance',
-    'editVisit': 'Edit visit',
-    'updateVisit': 'Update visit',
-    'saveNewVisit': 'Save new visit',
     'bookAppointment': 'Book appointment',
     'bookNew': 'Book new appointment',
     'usePreviousDetails': 'Use details from previous visit',
@@ -120,9 +116,7 @@ const notebookScreenStrings = NexModuleStrings(
     'csvNameColumn': 'Name',
   },
   fa: {
-    'add': 'برگهٔ تازه',
-    'edit': 'ویرایش برگه',
-    'search': 'جست‌وجوی برگه‌ها',
+    'search': 'جست‌وجو',
     'all': 'همهٔ وضعیت‌ها',
     'month': 'فیلتر ماه',
     'archive': 'بایگانی برگه',
@@ -130,8 +124,8 @@ const notebookScreenStrings = NexModuleStrings(
     'archived': 'برگه‌های بایگانی‌شده',
     'active': 'برگه‌های فعال',
     'restore': 'بازگردانی برگه',
-    'empty': 'برگه‌ای برای نمایش نیست',
-    'emptyHint': 'برای افزودن نخستین برگه، «برگهٔ تازه» را بزنید.',
+    'emptyHint': 'برای افزودن نخستین مورد، «{name}» را بزنید.',
+    'archiveNotice': 'این برگه بایگانی شده است.',
     'noMatch': 'برگه‌ای با این فیلترها نیست.',
     'noArchived': 'چیزی بایگانی نشده است.',
     'saved': 'ذخیره شد.',
@@ -164,9 +158,6 @@ const notebookScreenStrings = NexModuleStrings(
     'reference': 'نام فایل، مرجع مدرک یا پیوند وب',
     'total': 'مبلغ کل سفارش',
     'balance': 'مانده',
-    'editVisit': 'ویرایش مراجعه',
-    'updateVisit': 'به‌روزرسانی مراجعه',
-    'saveNewVisit': 'ثبت مراجعهٔ تازه',
     'bookAppointment': 'ثبت نوبت',
     'bookNew': 'ثبت نوبت تازه',
     'usePreviousDetails': 'استفاده از جزئیات مراجعهٔ قبلی',

@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Each notebook speaks its own words.** The button, the empty list and the screen title now say what that notebook keeps — a new visit, a new order, a new book — and a saved record opens as an edit with its own date and state at the top, so it is never mistaken for a new one.
 - **Notebooks are easier to browse and arrange.** Drag to reorder notebooks, see status filters at a glance, and get clearer feedback when saving, archiving, restoring, or correcting a page.
 
 ## v2.9.16
