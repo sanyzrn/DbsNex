@@ -14,6 +14,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Keyboard edits stay in the right place.** When a keyboard deletes part of a Persian character or emoji and sends more edits in the same batch, Nex removes the whole character and keeps the next edit at the intended position.
 - **Linked digits keep their paragraph direction.** Adding a link to Persian digits keeps the surrounding right-to-left layout.
 - **Installment dates and reminder settings stay current.** Open screens refresh after midnight or when you return to the app. Rapid reminder changes continue saving after you leave the record, and Nex reports any failed or conflicting change.
+- **The note editor keeps your scroll position when the keyboard resizes.** Typing or moving the caret brings it into view.
 
 ## v2.9.15
 

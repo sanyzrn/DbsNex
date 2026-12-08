@@ -162,13 +162,16 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
       widget.asField || widget.minLines != null || widget.maxLines != null;
 
   late final _scroll = _NexCaretScrollController(
+    onManualScroll: _onManualScroll,
     deferAutoScroll: () =>
         _caretRevealQueued &&
         WidgetsBinding.instance.schedulerPhase ==
             SchedulerPhase.postFrameCallbacks,
   );
   bool _caretRevealPending = false;
+  bool _metricsRevealPending = false;
   bool _caretRevealQueued = false;
+  bool _scrolledAwayFromCaret = false;
 
   /// Why a selection changed when the caller set it rather than a finger.
   ///
@@ -314,7 +317,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   }
 
   @override
-  void didChangeMetrics() => _queueCaretReveal();
+  void didChangeMetrics() => _queueCaretReveal(fromMetrics: true);
 
   @override
   void didChangeDependencies() {
@@ -689,6 +692,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
         selection == widget.controller.selection) {
       return;
     }
+    _scrolledAwayFromCaret = false;
     _syncController(widget.controller.value.copyWith(selection: selection));
   }
 
