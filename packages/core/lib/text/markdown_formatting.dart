@@ -538,6 +538,24 @@ class _Range {
       unit == 0x20 || unit == 0x09 || unit == 0x0A || unit == 0x0D;
 }
 
+/// [source] with its link destinations taken off, labels kept.
+///
+/// For direction: a paragraph's first strong character is how Nex lays a
+/// paragraph out, and a link's destination is not part of what the paragraph
+/// says — the reader sees only the label. A URL is Latin letters in every
+/// language, so letting one answer the question turns a neutral paragraph —
+/// Persian digits under a Persian paragraph — left to right the moment its
+/// digits are linked. Reading the note as its own reading surfaces do — the
+/// label stands for the link — keeps the paragraph on the side its own words
+/// are written on.
+///
+/// Only a bracketed Markdown destination is dropped: `[label](url)` becomes
+/// `label`. A bare address someone typed is that person's own words and stays
+/// exactly as written. No other marker is touched: the direction scan asks
+/// one question and this answers it with the smallest change that can.
+String nexProseWithoutLinkDestinations(String source) =>
+    source.replaceAllMapped(NexMarkdownText._link, (match) => match[1] ?? '');
+
 /// Whether [text] is worth rendering as Markdown rather than showing plain.
 ///
 /// Three callers, one question. The assistant's replies are Markdown only when

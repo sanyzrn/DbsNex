@@ -354,6 +354,36 @@ void main() {
       expect(nexDirectionOf(''), isNull);
     });
 
+    test('a link reads as its label for direction, never its destination', () {
+      // The editor's paragraph rule on the same question: a linked neutral
+      // label inherits, a Latin label answers left to right, and a bare
+      // address is the person's own words. See nexProseWithoutLinkDestinations.
+      expect(
+        nexDirectionOf(
+          nexProseWithoutLinkDestinations('[۱۲۳](https://example.com)'),
+        ),
+        isNull,
+      );
+      expect(
+        nexDirectionOf(
+          nexProseWithoutLinkDestinations('[docs](https://x.dev)'),
+        ),
+        TextDirection.ltr,
+      );
+      expect(
+        nexDirectionOf(nexProseWithoutLinkDestinations('[متن](https://x.dev)')),
+        TextDirection.rtl,
+      );
+      // A plain URL that is not a Markdown destination stays as written.
+      expect(nexDirectionOf('ببین https://example.com را'), TextDirection.rtl);
+      expect(
+        nexDirectionOf(
+          nexProseWithoutLinkDestinations('ببین https://example.com را'),
+        ),
+        TextDirection.rtl,
+      );
+    });
+
     test('dominance counts the letters, and ties fall back to the first', () {
       expect(nexDominantDirectionOf('Nex را باز کن'), TextDirection.rtl);
       expect(nexDominantDirectionOf('سلام this is English'), TextDirection.ltr);

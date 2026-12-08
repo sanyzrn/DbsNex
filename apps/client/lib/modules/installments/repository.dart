@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:nex_client/modules/module_api.dart';
 
+import 'dues.dart';
 import 'model.dart';
 import 'reminders.dart';
 import 'schedule.dart';
@@ -12,6 +13,15 @@ class InstallmentFailure implements Exception {
   @override
   String toString() => 'InstallmentFailure($code)';
 }
+
+/// The reminder settings a person can change from a detail screen, and the
+/// only fields [InstallmentRepository.saveReminderFields] will ever write.
+const _reminderFields = {
+  'remind',
+  'reminderDays',
+  'remindDeadline',
+  'privateAlert',
+};
 
 /// Every write goes through here, one at a time: a record is saved whole,
 /// its balance is always derived from its events, and its reminders are
@@ -87,6 +97,52 @@ class InstallmentRepository {
       );
     }
     return _put(record, l10n);
+  });
+
+  /// Saves only the reminder fields the person just changed, rebased onto
+  /// the record as it exists right now. A detail screen takes a field or two
+  /// at a time — often while its previous save is still in the air — so
+  /// this keeps the newest choice for those fields without touching a
+  /// concurrent payment, deadline, reschedule or any other setting another
+  /// writer added in between: only [_reminderFields] are written.
+  ///
+  /// [base] is the record the screen last saw. When one of the same
+  /// reminder fields has moved since — a real external edit, not this
+  /// screen's own save — nothing is written: 'reminderConflict' says so,
+  /// and the caller shows the stored state instead of guessing.
+  Future<InstalmentRecord> saveReminderFields(
+    String kind,
+    String id,
+    Map<String, Object?> base,
+    Map<String, Object?> changes, {
+    required AppLocalizations l10n,
+  }) => serializeInstallments(() async {
+    final fields = <String, Object?>{
+      for (final key in changes.keys)
+        if (_reminderFields.contains(key)) key: changes[key],
+    };
+    final current = await store.get(kind, id);
+    if (current == null) throw const InstallmentFailure('missing');
+    if (fields.isEmpty) return InstalmentRecord(id, kind, current);
+    for (final key in fields.keys) {
+      if (jsonEncode(current[key]) != jsonEncode(base[key])) {
+        throw const InstallmentFailure('reminderConflict');
+      }
+    }
+    final next = InstalmentRecord(id, kind, {...current, ...fields});
+    if (!next.valid) throw const InstallmentFailure('validation');
+    final debts = InstallmentDues([
+      next,
+      if (next.kind == 'purchase')
+        for (final statement in await store.list('statement'))
+          InstalmentRecord.fromRecord(statement),
+    ]);
+    if (!debts.counted.contains(next)) {
+      throw const InstallmentFailure('reminderUnavailable');
+    }
+    await store.put(kind, id, next.toBody());
+    await _updateAlarms(l10n);
+    return next;
   });
 
   Future<void> _validateLinks(

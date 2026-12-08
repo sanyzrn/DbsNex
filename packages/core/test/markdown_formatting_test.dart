@@ -114,6 +114,66 @@ void main() {
       final out = NexTextFormatting.link('see docs', 4, 8, '   ');
       expect(out.text, 'see docs');
     });
+
+    test('a neutral label stays neutral under a Latin destination', () {
+      // The reported bug: «سلام» then «۱۲۳», the digits linked. The URL's
+      // Latin letters are not what the paragraph says, so they must not
+      // decide its direction — the label «۱۲۳» carries no strong character
+      // and the paragraph keeps the one it inherited. What the editor reads
+      // for direction is the label-only text.
+      final out = NexTextFormatting.link(
+        'سلام\n۱۲۳',
+        5,
+        8,
+        'https://example.com',
+      );
+      expect(out.text, 'سلام\n[۱۲۳](https://example.com)');
+      expect(nexProseWithoutLinkDestinations(out.text), 'سلام\n۱۲۳');
+    });
+  });
+
+  group('nexProseWithoutLinkDestinations', () {
+    test('a Markdown link reads as its label alone', () {
+      expect(
+        nexProseWithoutLinkDestinations('see [docs](https://x.dev) now'),
+        'see docs now',
+      );
+      expect(
+        nexProseWithoutLinkDestinations('[۱۲۳](https://example.com)'),
+        '۱۲۳',
+      );
+    });
+
+    test('a genuinely Latin label still answers left to right', () {
+      // The label is the person's own words; when those words are Latin, the
+      // paragraph is left to right — the destination changes nothing either
+      // way, and this is the case that keeps the helper honest.
+      expect(nexProseWithoutLinkDestinations('[docs](https://x.dev)'), 'docs');
+      // A Persian label decides the paragraph right to left on its own.
+      expect(nexProseWithoutLinkDestinations('[متن](https://x.dev)'), 'متن');
+    });
+
+    test('a plain URL is not a Markdown destination and stays as written', () {
+      // A bare address in the note's own text is the person's words, not a
+      // bracketed destination; it is left exactly alone.
+      const plain = 'ببین https://example.com را';
+      expect(nexProseWithoutLinkDestinations(plain), plain);
+      // And a label that is itself the address is still a label: brackets
+      // make the destination, and only the part in them is replaced.
+      expect(
+        nexProseWithoutLinkDestinations('[https://x.dev](https://x.dev)'),
+        'https://x.dev',
+      );
+    });
+
+    test('multiple links each keep their own label', () {
+      expect(
+        nexProseWithoutLinkDestinations(
+          '[یک](https://a.dev) و [دو](https://b.dev)',
+        ),
+        'یک و دو',
+      );
+    });
   });
 
   group('quote', () {

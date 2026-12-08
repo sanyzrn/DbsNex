@@ -2,10 +2,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:super_editor/src/test/ime.dart';
 import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart' show SuperEditorInspector;
+import 'package:super_editor/super_editor_test.dart'
+    show SuperEditorInspector, SuperEditorRobot;
 
 /// The caret in a bounded paragraph field: visible when a long draft opens,
 /// when the text is typed or pasted, when the keyboard takes room, and after
@@ -90,6 +92,7 @@ void main() {
     WidgetTester tester,
     String inserted, {
     bool composing = false,
+    bool settle = true,
   }) async {
     final client = imeClientGetter();
     final state = tester.testTextInput.editingState!;
@@ -106,13 +109,25 @@ void main() {
             : TextRange.empty,
       ),
     ]);
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
-  Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+  Future<void> press(
+    WidgetTester tester,
+    LogicalKeyboardKey key, {
+    bool settle = true,
+  }) async {
     await simulateKeyDownEvent(key);
     await simulateKeyUpEvent(key);
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
   void expectCaretVisible(WidgetTester tester) {
@@ -233,6 +248,249 @@ void main() {
       expect(fieldAfter.height, lessThan(fieldBefore.height));
       expectCaretVisible(tester);
     });
+
+    // The engine's Android interactor answers a metrics change — the
+    // keyboard animating in — by jumping the old caret back into view, even
+    // when the finger is mid-drag over the text and never touched the caret.
+    // These hold that geometry alone cannot own the viewport again.
+
+    /// The long note from the sheet's perspective: dozens of paragraphs in
+    /// a fixed-height box, so the editor's own viewport has real distance
+    /// to scroll (mixedDraft's 14 lines are too short to fling).
+    final longNote = List.generate(
+      60,
+      (i) => i.isEven ? '$persian $i' : '$english $i',
+    ).join('\n');
+
+    /// Pumps a full-height note editor the way the note sheet does: the
+    /// viewport is the editor's own, and it is tall enough to scroll.
+    Future<void> pumpNote(WidgetTester tester, {required String text}) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 0);
+      addTearDown(tester.view.resetViewInsets);
+      final controller = TextEditingController(text: text);
+      controller.selection = TextSelection.collapsed(offset: text.length);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                height: 300,
+                child: NexParagraphEditor(
+                  controller: controller,
+                  autofocus: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Drags the note's viewport up with a finger that stays down, and
+    /// returns the gesture so the caller can end it later.
+    Future<TestGesture> dragUpwardAndHold(WidgetTester tester) async {
+      final gesture = await tester.createGesture();
+      await gesture.down(tester.getCenter(find.byType(SuperEditor)));
+      for (var i = 0; i < 6; i++) {
+        await gesture.moveBy(const Offset(0, 40));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return gesture;
+    }
+
+    testWidgets(
+      'the keyboard animating in mid-drag does not reclaim the viewport',
+      (tester) async {
+        await pumpNote(tester, text: longNote);
+        // The caret sits at the end of the note, parked at the bottom.
+        final parked = scrollOffset(tester);
+        expect(parked, greaterThan(0));
+
+        final gesture = await dragUpwardAndHold(tester);
+        final dragged = scrollOffset(tester);
+        expect(
+          dragged,
+          lessThan(parked - 100),
+          reason: 'the manual drag must scroll the viewport up',
+        );
+
+        // The keyboard animates in while the finger is still down. The old
+        // caret is far below; geometry alone must not take the view back.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 96);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          (scrollOffset(tester) - dragged).abs(),
+          lessThan(48),
+          reason: 'the inset change must not hijack the manual scroll',
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android}),
+    );
+
+    testWidgets(
+      'a fling settling under an inset change keeps its resting place',
+      (tester) async {
+        await pumpNote(tester, text: longNote);
+        final parked = scrollOffset(tester);
+        expect(parked, greaterThan(0));
+
+        // A flick: drag up, then several fast moves before release so the
+        // ballistic activity carries real momentum.
+        final gesture = await tester.createGesture();
+        await gesture.down(tester.getCenter(find.byType(SuperEditor)));
+        for (var i = 0; i < 6; i++) {
+          await gesture.moveBy(const Offset(0, 40));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final dragged = scrollOffset(tester);
+        expect(dragged, lessThan(parked));
+        for (var i = 0; i < 8; i++) {
+          await gesture.moveBy(
+            const Offset(0, 60),
+            timeStamp: Duration(milliseconds: 96 + i * 8),
+          );
+        }
+        await gesture.up(timeStamp: const Duration(milliseconds: 200));
+
+        // The fling is in flight. Now the keyboard insets change mid-flight.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 96);
+        await tester.pump(const Duration(milliseconds: 100));
+        final mid = scrollOffset(tester);
+        expect(
+          mid,
+          lessThan(dragged),
+          reason: 'the momentum must be carrying the viewport up',
+        );
+        await tester.pumpAndSettle();
+        final settled = scrollOffset(tester);
+        // The momentum carried the viewport up, and it stayed there — the
+        // caret never moved, so nothing may pull the view back down to it.
+        expect(
+          settled,
+          lessThan(dragged),
+          reason: 'the fling must rest where the reader flung it',
+        );
+        // And it never went back to the old caret's parked offset either.
+        expect((settled - parked).abs(), greaterThan(200));
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android}),
+    );
+
+    testWidgets(
+      'a deliberate edit after a manual scroll still reveals the caret',
+      (tester) async {
+        await pumpNote(tester, text: longNote);
+        final parked = scrollOffset(tester);
+
+        // The reader drags up, away from the caret at the end...
+        final gesture = await dragUpwardAndHold(tester);
+        final dragged = scrollOffset(tester);
+        expect(dragged, lessThan(parked - 100));
+        await gesture.up();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 96);
+        // Type before pumping a frame or waiting for the scroll to settle.
+        await typeThroughIme(tester, '!', settle: false);
+        expect(
+          scrollOffset(tester),
+          greaterThan(dragged),
+          reason: 'the edit must move the scroll position in the first frame',
+        );
+        await tester.pump();
+        expectCaretVisible(tester);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android}),
+    );
+
+    testWidgets(
+      'an arrow-key caret move after a manual scroll still reveals the caret',
+      (tester) async {
+        await pumpNote(tester, text: longNote);
+        final parked = scrollOffset(tester);
+
+        final gesture = await dragUpwardAndHold(tester);
+        final dragged = scrollOffset(tester);
+        expect(dragged, lessThan(parked - 100));
+        await gesture.up();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 96);
+        await press(tester, LogicalKeyboardKey.arrowUp, settle: false);
+        expect(scrollOffset(tester), greaterThan(dragged));
+        await tester.pump();
+        expectCaretVisible(tester);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android}),
+    );
+
+    testWidgets(
+      'dragging an Android selection handle still auto-scrolls across a resize',
+      (tester) async {
+        await pumpNote(tester, text: longNote);
+        final scroll = await dragUpwardAndHold(tester);
+        await scroll.up();
+        await tester.pumpAndSettle();
+
+        final editor = find.byType(SuperEditor);
+        final field = tester.getRect(editor);
+        final layout = SuperEditorInspector.findDocumentLayout(editor);
+        final point = layout.getDocumentOffsetFromAncestorOffset(field.center);
+        final position = layout.getDocumentPositionNearestToOffset(point)!;
+        await tester.doubleTapAtDocumentPosition(position, editor);
+        await tester.pumpAndSettle();
+
+        final handle = find.byKey(DocumentKeys.downstreamHandle);
+        expect(handle, findsOneWidget);
+        final center = tester.getCenter(handle);
+        final drag = await tester.startGesture(center);
+        await drag.moveBy(const Offset(0, 28));
+        await drag.moveTo(Offset(center.dx, field.bottom - 4));
+        final before = scrollOffset(tester);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 96);
+        await tester.pump(const Duration(milliseconds: 16));
+        await drag.moveBy(const Offset(0, 2));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(scrollOffset(tester), greaterThan(before + 8));
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(engine(tester).composer.selection?.isCollapsed, isFalse);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android}),
+    );
+
+    testWidgets(
+      'refocusing after manual reading reveals the caret on the first frame',
+      (tester) async {
+        await pumpNote(tester, text: longNote);
+        final parked = scrollOffset(tester);
+        final drag = await dragUpwardAndHold(tester);
+        expect(scrollOffset(tester), lessThan(parked - 100));
+        await drag.up();
+
+        final focus = tester
+            .widget<SuperEditor>(find.byType(SuperEditor))
+            .focusNode!;
+        focus.unfocus();
+        await tester.pump();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 96);
+        focus.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        expectCaretVisible(tester);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.android}),
+    );
   });
 
   group('arrow keys scroll one line at a time', () {

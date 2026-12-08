@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import 'adjust_sheet.dart';
+import 'day_clock.dart';
 import 'detail_widgets.dart';
 import 'dues.dart';
 import 'editor.dart';
@@ -23,41 +25,100 @@ class InstallmentDetailPage extends StatefulWidget {
     required this.kind,
     required this.id,
     this.now,
+    this.clock,
   });
   final NexModuleStore store;
   final String kind, id;
+
+  /// A fixed day the page shows facts for. A screen pinned this way keeps
+  /// the day it opened with, midnight or not: tests and previews depend on
+  /// that determinism.
   final DateTime? now;
+
+  /// The civil-day source the page follows while it stays open. Null in
+  /// production, where the phone's local clock is the truth; ignored when
+  /// [now] pins the day.
+  final DateTime Function()? clock;
   @override
   State<InstallmentDetailPage> createState() => _InstallmentDetailPageState();
 }
 
-class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
+class _ReminderEdit {
+  _ReminderEdit(this.expected, this.value);
+
+  Object? expected;
+  final Object? value;
+}
+
+class _InstallmentDetailPageState extends State<InstallmentDetailPage>
+    with WidgetsBindingObserver {
   late final _repo = InstallmentRepository(widget.store);
-  late final DateTime _today = widget.now ?? DateTime.now();
+
+  /// The day the page is showing facts for. It turns at local midnight and
+  /// on a resume after one — the schedule's status chips, the remaining
+  /// figure and the pay and adjust sheets all follow it.
+  late DateTime _today;
+  late final InstalmentDayClock? _dayClock;
   InstalmentRecord? _record;
   bool _loading = true, _failed = false;
   StreamSubscription<void>? _changes;
+  int _loadSeq = 0;
   Set<int> _days = {0, 2};
   bool _remind = false, _remindDeadline = false, _privateAlert = false;
   bool _ownsDebt = false;
 
+  final _reminderQueue = <String, _ReminderEdit>{};
+  bool _reminderSaving = false;
+
   @override
   void initState() {
     super.initState();
+    if (widget.now != null) {
+      _dayClock = null;
+      _today = widget.now!;
+    } else {
+      final clock = InstalmentDayClock(
+        onDayChanged: _onDayChanged,
+        now: widget.clock,
+      );
+      _dayClock = clock;
+      _today = clock.day;
+      clock.start();
+      WidgetsBinding.instance.addObserver(this);
+    }
     _changes = widget.store.changes.listen((_) => unawaited(_load()));
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    if (_dayClock != null) WidgetsBinding.instance.removeObserver(this);
+    _dayClock?.dispose();
     unawaited(_changes?.cancel());
     super.dispose();
   }
 
+  /// Midnight passed, or a resume found a new day: only the calendar day
+  /// turns; the record and the person's choices stay as they are.
+  void _onDayChanged() {
+    if (!mounted) return;
+    setState(() => _today = _dayClock!.day);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Resumed the next morning: reread the day. The armed midnight stays
+    // armed; a date change alone never reschedules it.
+    if (state == AppLifecycleState.resumed) {
+      _dayClock?.checkNow();
+    }
+  }
+
   Future<void> _load() async {
+    final seq = ++_loadSeq;
     try {
       final body = await widget.store.get(widget.kind, widget.id);
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       if (body == null) {
         setState(() {
           _loading = false;
@@ -74,30 +135,35 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
             ])
           : InstallmentDues([record]);
       final ownsDebt = debts.counted.contains(record);
-      if (!mounted) return;
-      final days = record.raw['reminderDays'];
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _record = record;
-        _remind = record.remind;
-        _remindDeadline = record.remindDeadline;
-        _privateAlert = record.privateAlert;
         _ownsDebt = ownsDebt;
-        if (days is List) {
-          _days = {
-            for (final d in days)
-              if (d is int) d,
-          };
-        }
+        _showReminderValues();
         _loading = false;
         _failed = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _loading = false;
         _failed = true;
       });
     }
+  }
+
+  void _showReminderValues() {
+    final record = _record;
+    if (record == null) return;
+    _remind = _reminderQueue['remind']?.value as bool? ?? record.remind;
+    _remindDeadline =
+        _reminderQueue['remindDeadline']?.value as bool? ??
+        record.remindDeadline;
+    _privateAlert =
+        _reminderQueue['privateAlert']?.value as bool? ?? record.privateAlert;
+    final days =
+        _reminderQueue['reminderDays']?.value ?? record.raw['reminderDays'];
+    _days = days is List ? days.whereType<int>().toSet() : {0, 2};
   }
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
@@ -278,38 +344,95 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
     }
   }
 
-  List<int>? _sortedDays(Set<int>? days) {
-    if (days == null) return null;
+  List<int> _sortedDays(Set<int> days) {
     final list = days.isEmpty ? <int>{0} : days;
     return list.toList()..sort();
   }
 
-  Future<void> _saveReminder({
-    bool? remind,
-    Set<int>? days,
-    bool? deadline,
-    bool? privateAlert,
-  }) async {
+  void _queueReminder(String key, Object value) {
     final record = _record;
     if (record == null || !_ownsDebt) return;
-    final next = InstalmentRecord(record.id, record.kind, {
-      ...record.raw,
-      'remind': ?remind,
-      'reminderDays': ?_sortedDays(days),
-      'remindDeadline': ?deadline,
-      'privateAlert': ?privateAlert,
+    final previous = _reminderQueue[key];
+    setState(() {
+      _reminderQueue[key] = _ReminderEdit(
+        previous == null ? record.raw[key] : previous.expected,
+        value,
+      );
+      _showReminderValues();
     });
+    if (_reminderSaving) return;
+    _reminderSaving = true;
+    unawaited(_flushReminders(record, _l10n, NexBannerHost.of(context)));
+  }
+
+  // An accepted edit outlives this route. The drain uses captured dependencies,
+  // and mounting only controls whether it can update the detail screen.
+  Future<void> _flushReminders(
+    InstalmentRecord source,
+    AppLocalizations l10n,
+    NexBannerHost? banners,
+  ) async {
+    void notify(String key, {bool failed = false}) => banners?.show(
+      message: installmentsStrings.text(l10n, key),
+      kind: failed ? NexBannerKind.failed : NexBannerKind.done,
+    );
+
     try {
-      final updated = await _repo.save(next, expected: record.raw, l10n: _l10n);
-      await _afterWrite(updated, 'reminderSet');
-    } catch (_) {
-      if (mounted) {
-        nexShowBanner(
-          context,
-          message: installmentsStrings(context, 'reminderFailed'),
-          kind: NexBannerKind.failed,
-        );
+      while (_reminderQueue.isNotEmpty) {
+        final entry = _reminderQueue.entries.first;
+        final key = entry.key;
+        final edit = entry.value;
+        try {
+          final updated = await _repo.saveReminderFields(
+            source.kind,
+            source.id,
+            {key: edit.expected},
+            {key: edit.value},
+            l10n: l10n,
+          );
+          final latest = _reminderQueue[key];
+          if (identical(latest, edit)) {
+            _reminderQueue.remove(key);
+          } else {
+            // The next edit of this field should compare against our own
+            // committed value, even if a store notification is still pending.
+            latest?.expected = updated.raw[key];
+          }
+
+          if (mounted) {
+            setState(() {
+              final visible = _record;
+              if (visible != null &&
+                  jsonEncode(visible.raw[key]) == jsonEncode(edit.expected)) {
+                _record = InstalmentRecord(visible.id, visible.kind, {
+                  ...visible.raw,
+                  key: updated.raw[key],
+                });
+              }
+              _showReminderValues();
+            });
+          }
+          if (!_repo.lastReminderOk) {
+            notify('reminderFailed', failed: true);
+          } else if (mounted && _reminderQueue.isEmpty) {
+            notify('reminderSet');
+          }
+        } catch (error) {
+          final conflict =
+              error is InstallmentFailure && error.code == 'reminderConflict';
+          // An external edit owns this field. Other fields still drain. On
+          // storage failure only the attempted choice fails, so a newer
+          // choice of the same field can still be tried.
+          if (conflict || identical(_reminderQueue[key], edit)) {
+            _reminderQueue.remove(key);
+          }
+          if (mounted) setState(_showReminderValues);
+          notify(conflict ? 'validationConflict' : 'writeFailed', failed: true);
+        }
       }
+    } finally {
+      _reminderSaving = false;
+      if (mounted) unawaited(_load());
     }
   }
 
@@ -644,22 +767,10 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
               remindDeadline: _remindDeadline,
               privateAlert: _privateAlert,
               onChanged: () {},
-              onRemind: (v) {
-                setState(() => _remind = v);
-                unawaited(_saveReminder(remind: v));
-              },
-              onDays: (v) {
-                setState(() => _days = v);
-                unawaited(_saveReminder(days: v));
-              },
-              onDeadline: (v) {
-                setState(() => _remindDeadline = v);
-                unawaited(_saveReminder(deadline: v));
-              },
-              onPrivate: (v) {
-                setState(() => _privateAlert = v);
-                unawaited(_saveReminder(privateAlert: v));
-              },
+              onRemind: (v) => _queueReminder('remind', v),
+              onDays: (v) => _queueReminder('reminderDays', _sortedDays(v)),
+              onDeadline: (v) => _queueReminder('remindDeadline', v),
+              onPrivate: (v) => _queueReminder('privateAlert', v),
             )
           else if (record.valid)
             Text(

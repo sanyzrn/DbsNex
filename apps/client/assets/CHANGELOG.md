@@ -12,6 +12,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Installment filters and payment labels are clearer.** Status and month apply to the same installment, and a purchase no longer appears in both the schedule and Other records. Purchase details show confirmed payments separately from reductions and refunds.
 - **Deadline notifications follow your privacy setting.** Lock-screen reminders keep the provider and amount private by default. Turn on details to see them for both due dates and payment deadlines.
 - **Keyboard edits stay in the right place.** When a keyboard deletes part of a Persian character or emoji and sends more edits in the same batch, Nex removes the whole character and keeps the next edit at the intended position.
+- **Linked digits keep their paragraph direction.** Adding a link to Persian digits keeps the surrounding right-to-left layout.
+- **Installment dates and reminder settings stay current.** Open screens refresh after midnight or when you return to the app. Rapid reminder changes continue saving after you leave the record, and Nex reports any failed or conflicting change.
+- **The note editor keeps your scroll position when the keyboard resizes.** Typing or moving the caret brings it into view.
 
 ## v2.9.15
 
