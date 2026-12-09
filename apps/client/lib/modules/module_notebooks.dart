@@ -411,6 +411,102 @@ Map<String, Object?> encodeNotebookFields(
 String notebookClientId(String name) =>
     nexSearchFold(name.trim()).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
+/// The state of an order's money in the words a person reads first: a
+/// balance of zero is «settled», a payment with no amount yet is not a
+/// smaller number, and «nothing paid yet» is a state, not arithmetic on a
+/// total. The list row, the card on the record and the tests all read this
+/// one place, so none of them can disagree about what an order is.
+enum NotebookOrderState {
+  /// No total: no item rows that can be summed and no manual total.
+  noTotal,
+
+  /// Item rows exist but at least one is missing a quantity or a price, and
+  /// no manual total stands in for them.
+  itemsUnpriced,
+
+  /// Nothing is recorded as paid.
+  unpaid,
+
+  /// A payment row has no amount yet, so the balance is not knowable.
+  awaitingAmount,
+
+  /// Deposit and payments leave part of the total open.
+  partial,
+
+  /// The recorded balance is zero.
+  settled,
+
+  /// More was recorded as paid than the total asks for.
+  overpaid,
+}
+
+/// Total, paid and balance, together with the facts behind them — the
+/// deposit, the payment rows and where the total came from — through the
+/// shared [notebookOrderAmounts] sums, so no screen that tells this story
+/// invents its own arithmetic.
+typedef NotebookOrderSettlement = ({
+  NotebookOrderState state,
+  BigInt? total,
+  BigInt? paid,
+  BigInt? balance,
+  BigInt? deposit,
+  int paymentRows,
+  BigInt? paymentsSum,
+  int itemRows,
+  bool manualTotal,
+});
+
+NotebookOrderSettlement notebookOrderSettlement(Map<String, Object?> body) {
+  BigInt? number(Object? raw) {
+    final parsed = _whole(notebookText(raw), money: true);
+    return parsed == null ? null : BigInt.from(parsed);
+  }
+
+  final (:total, :balance) = notebookOrderAmounts(body);
+  final deposit = number(body['depositRial']);
+  final payments = notebookRows(body['payments']);
+  final amounts = [for (final row in payments) number(row['amountRial'])];
+  final paymentsSum = amounts.any((amount) => amount == null)
+      ? null
+      : amounts.fold<BigInt>(BigInt.zero, (sum, amount) => sum + amount!);
+  final paid = total == null || balance == null ? null : total - balance;
+  final itemRows = notebookRows(body['items']);
+  final state = () {
+    if (total == null) {
+      // With no total, an empty items table and one with rows are different
+      // problems: nothing recorded yet, against rows that cannot be summed.
+      return itemRows.isEmpty
+          ? NotebookOrderState.noTotal
+          : NotebookOrderState.itemsUnpriced;
+    }
+    if (balance == null) {
+      // A null balance with nothing recorded as paid is unpaid; with any
+      // payment row present it is unfinished — and saying which is the
+      // difference between «nothing to do» and «fix this row».
+      return deposit == null && payments.isEmpty
+          ? NotebookOrderState.unpaid
+          : NotebookOrderState.awaitingAmount;
+    }
+    if (balance == BigInt.zero) return NotebookOrderState.settled;
+    if (balance.isNegative) return NotebookOrderState.overpaid;
+    // A balance equal to the whole total is a record that has never been
+    // paid, not a partial payment of nothing to show as arithmetic.
+    if (paid == BigInt.zero) return NotebookOrderState.unpaid;
+    return NotebookOrderState.partial;
+  }();
+  return (
+    state: state,
+    total: total,
+    paid: paid,
+    balance: balance,
+    deposit: deposit,
+    paymentRows: payments.length,
+    paymentsSum: paymentsSum,
+    itemRows: itemRows.length,
+    manualTotal: number(body['totalRial']) != null,
+  );
+}
+
 /// The Persian alphabet, in order, for a list a person scans by name. Code
 /// points alone do not read: «و» (0648) sorts after «ه» (0647), and a list
 /// starting «هانا، هدیه، ویدا» is one nobody can find a name in.
