@@ -55,11 +55,37 @@ DateTime notebookWeekStart(DateTime day, {required bool solar}) {
 Map<String, List<ModuleRecord>> notebookVisitsByClient(
   List<ModuleRecord> pages, {
   String? dateKey = 'visitDate',
+  List<ModuleRecord> clients = const [],
 }) {
+  // The stable id is what keeps two customers with one name apart. A legacy
+  // visit carries only a name, so it joins a client only when exactly one
+  // client has that name; an ambiguous name is left unassigned rather than
+  // given to the wrong person.
+  final idsByName = <String, Set<String>>{};
+  for (final client in clients) {
+    final name = notebookClientId(notebookText(client.body['person']));
+    if (name.isNotEmpty) (idsByName[name] ??= <String>{}).add(client.id);
+  }
+  String keyOf(Map<String, Object?> body) {
+    final person = body['person'];
+    final name = notebookClientId(
+      notebookText(person is Map ? person['name'] : person),
+    );
+    final id = notebookText(notebookMap(person)['id']);
+    if (id.isNotEmpty) return 'id:$id';
+    if (name.isEmpty) return '';
+    final ids = idsByName[name];
+    return ids != null && ids.length == 1
+        ? 'id:${ids.single}'
+        : 'name:$name';
+  }
+
   final grouped = <String, List<ModuleRecord>>{};
   for (final page in pages) {
     if (page.body['archived'] == true) continue;
-    final key = notebookClientKey(page.body);
+    final key = clients.isEmpty
+        ? notebookClientKey(page.body)
+        : keyOf(page.body);
     if (key.isEmpty) continue;
     (grouped[key] ??= []).add(page);
   }

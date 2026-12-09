@@ -427,6 +427,57 @@ void main() {
       );
     });
 
+    testWidgets('two clients with one name keep their own visits', (
+      tester,
+    ) async {
+      await store.put('client', 'sara-a', {
+        'person': {'id': 'sara-a', 'name': 'Sara'},
+      });
+      await store.put('client', 'sara-b', {
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+      });
+      await store.put('page', 'linked', {
+        'template': 'nails',
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+        'visitDate': '2026-11-02',
+      });
+      await store.put('page', 'legacy', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-11-01',
+      });
+      await openHistory(tester);
+      final a = find.byKey(const ValueKey('notebook-client-tile-sara-a'));
+      final b = find.byKey(const ValueKey('notebook-client-tile-sara-b'));
+      expect(a, findsOneWidget);
+      expect(b, findsOneWidget);
+
+      await tester.tap(b);
+      await settleNotebook(tester);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-linked')),
+        findsOneWidget,
+      );
+      // A name shared by two customers is not evidence for either one.
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-legacy')),
+        findsNothing,
+      );
+      await tester.tap(find.descendant(of: b, matching: find.text('Sara')));
+      await settleNotebook(tester);
+
+      await tester.tap(a);
+      await settleNotebook(tester);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-linked')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-legacy')),
+        findsNothing,
+      );
+    });
+
     testWidgets('a cancelled visit is not the next appointment on the shelf', (
       tester,
     ) async {

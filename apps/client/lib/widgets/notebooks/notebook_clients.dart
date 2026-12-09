@@ -263,8 +263,8 @@ class _NotebookClientsState extends State<_NotebookClients> {
           DateTime visitDay(ModuleRecord record) =>
               notebookDay(record.body['visitDate']) ?? record.updatedAt;
           // A visit saved before the shared client list existed carries a
-          // name and no stable id. Grouping by the id alone hid it from the
-          // history; the shared grouping reads the name both have.
+          // name and no stable id. The shared grouping uses the stable id
+          // first and falls back to the name only when one client has it.
           final known = [
             for (final record in records)
               if (record.body['archived'] != true &&
@@ -277,6 +277,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           final groups = notebookVisitsByClient(
             known,
             dateKey: 'visitDate',
+            clients: clients,
           );
 
           if (_service case final selected?) services.add(selected);
@@ -305,8 +306,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
             }
             DateTime? lastHistoryDay(ModuleRecord client) {
               for (final visit
-                  in groups[notebookClientKey(client.body)] ??
-                      const <ModuleRecord>[]) {
+                  in groups['id:${client.id}'] ?? const <ModuleRecord>[]) {
                 if (!notebookVisitIsUpcoming(visit.body, now) &&
                     notebookVisitNoService(visit.body) == null) {
                   return visitDay(visit);
@@ -322,8 +322,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           var shownVisits = 0;
           for (final client in sorted) {
             final visits =
-                groups[notebookClientKey(client.body)] ??
-                const <ModuleRecord>[];
+                groups['id:${client.id}'] ?? const <ModuleRecord>[];
             final numberById = {
               for (final (index, visit) in visits.indexed)
                 visit.id: visits.length - index,

@@ -44,6 +44,34 @@ void main() {
     expect(summary!.detail, '2026-02-01');
   });
 
+  test('the summary follows a rescheduled due date', () {
+    final record = purchase(
+      rows: [
+        rowBody('r1', 100000, due: '2026-02-01'),
+        rowBody('r2', 100000, due: '2026-03-01'),
+      ],
+      events: [
+        eventBody(
+          'e1',
+          'r1',
+          'reschedule',
+          '2026-01-10',
+          newDue: '2026-04-01',
+        ),
+      ],
+    );
+    final summary = summarize(
+      ModuleRecord(
+        module: 'installments',
+        kind: 'purchase',
+        id: record.id,
+        body: record.toBody(),
+        updatedAt: DateTime(2026, 1, 1),
+      ),
+    );
+    expect(summary!.detail, '2026-03-01');
+  });
+
   test('an invalid or foreign record has no summary', () {
     expect(
       summarize(

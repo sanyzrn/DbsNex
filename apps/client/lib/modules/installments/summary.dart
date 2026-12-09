@@ -8,10 +8,11 @@ ModuleSummary? summarize(ModuleRecord record) {
   final parsed = InstalmentRecord.fromRecord(record);
   if (!parsed.valid) return null;
   // The next date the record asks for, not the first row as it happens to
-  // be stored: a rescheduled or hand-entered table can be out of order.
+  // be stored: a rescheduled or hand-entered table can be out of order, and
+  // a reschedule moves the date the person sees in the schedule.
   DateTime? due;
   for (final row in parsed.rows) {
-    final day = row.due;
+    final day = parsed.effectiveDue(row.id);
     if (day == null) continue;
     if (due == null || day.isBefore(due)) due = day;
   }

@@ -236,6 +236,8 @@ const installmentsFA = <String, String>{
   'pendingPayment': 'در انتظار تأیید',
   'pendingPaymentHint':
       'هنوز در سرویس ثبت نشده است. تا تأیید تو، قسط بسته نمی‌شود.',
+  'paymentNoMatchLeft':
+      'یک پرداخت در انتظار تأیید تمام مانده را نگه داشته است. آن را تأیید یا حذف کنید، یا این پرداخت را برای تطبیق ذخیره کنید.',
   'confirmPending': 'تأیید پرداخت',
   'discardPending': 'حذف پرداخت در انتظار',
   'manualRecorded': 'به‌صورت دستی ثبت شد. نکس هیچ پرداختی انجام نداد.',

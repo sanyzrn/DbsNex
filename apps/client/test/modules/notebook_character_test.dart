@@ -179,6 +179,60 @@ void main() {
     );
   });
 
+  testWidgets('a cancelled visit is not counted as an earlier visit', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (builderContext) {
+            context = builderContext;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final record = _record('current', {
+      'template': 'appointments',
+      'person': 'Sara',
+      'date': '2026-01-10',
+    });
+    final siblings = [
+      record,
+      _record('earlier', {
+        'template': 'appointments',
+        'person': 'Sara',
+        'date': '2026-01-01',
+      }),
+      _record('cancelled', {
+        'template': 'appointments',
+        'person': 'Sara',
+        'date': '2026-01-02',
+        'status': 'cancelled',
+      }),
+      _record('noShow', {
+        'template': 'appointments',
+        'person': 'Sara',
+        'date': '2026-01-03',
+        'status': 'no_show',
+      }),
+    ];
+    final note = notebookRowNote(
+      context,
+      NotebookFamily.beauty,
+      template,
+      record,
+      siblings,
+    );
+    expect(
+      note?.text,
+      notebookScreenStrings(context, 'earlierVisits', {'n': 1}),
+    );
+  });
+
   test('a gratitude page leads with the first thing, not its notes', () {
     const gratitude = NotebookTemplate(
       21,
