@@ -19,6 +19,7 @@ part 'notebook_landing.dart';
 part 'notebook_pages.dart';
 part 'notebook_states.dart';
 part 'notebook_character.dart';
+part 'notebook_overview.dart';
 part 'notebook_recap.dart';
 part 'notebook_settlement.dart';
 
@@ -157,6 +158,7 @@ const notebookScreenStrings = NexModuleStrings(
     'settlementFromItems': 'Counted from {n} items',
     'settlementFromItemsOne': 'Counted from 1 item',
     'settlementManualTotal': 'Manual total',
+    'settlementAgreedAmount': 'Agreed amount',
     'settlementEdit': 'Edit payments',
     'rowNotPaid': 'Not paid yet',
     'rowOverpaid': 'Overpaid {amount}',
@@ -328,6 +330,7 @@ const notebookScreenStrings = NexModuleStrings(
     'settlementFromItems': 'از مجموع {n} قلم',
     'settlementFromItemsOne': 'از مجموع ۱ قلم',
     'settlementManualTotal': 'مبلغ دستی',
+    'settlementAgreedAmount': 'مبلغ توافق‌شده',
     'settlementEdit': 'ویرایش پرداخت‌ها',
     'rowNotPaid': 'پرداخت نشده',
     'rowOverpaid': 'بیش‌پرداخت {amount}',

@@ -66,8 +66,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
   static const _layoutKind = 'layout';
   static const _layoutId = 'landing';
 
-  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)>?
-  _data;
+  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)>? _data;
 
   @override
   void initState() {

@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **See what’s left to pay on tailoring and confectionery orders.** The payment card shows the agreed amount, deposit, and payment progress. On narrow screens and at larger text sizes, amounts have their own line in the list.
 - **See an order’s payment status at a glance.** The Order intake list shows payment status, and a live payment summary lets you jump straight to the payment fields.
 - **Each notebook reads a saved record its own way.** A returning client's visit opens with their earlier visits and results; an order shows its total, paid and balance as a ledger; a session counts its place in the course and follows the previous session; housework is read week by week; a journal leads with the day and the writing; a book shows its reading state and where it sits in the journey.
 - **Client history is easier to follow and harder to mistake.** Visits are numbered, the last completed visit is marked, and every row shows that opening it edits that visit rather than starting a new one. The next appointment appears on the client row.

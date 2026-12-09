@@ -262,7 +262,8 @@ class _NotebookPagesState extends State<_NotebookPages> {
           // grouping corners. Other families keep the single continuous list.
           final items = <Object>[];
           final positions = <String, (int, int)>{};
-          final banded = family == NotebookFamily.homeCare ||
+          final banded =
+              family == NotebookFamily.homeCare ||
               family == NotebookFamily.journals;
           if (banded) {
             var group = <ModuleRecord>[];
@@ -414,9 +415,11 @@ class _NotebookPagesState extends State<_NotebookPages> {
         ),
         const SizedBox(height: NexSpacing.xs),
         if (widget.template.dateKey != null ||
-            const {'study', 'appointments', 'housekeeping'}.contains(
-              widget.template.key,
-            ))
+            const {
+              'study',
+              'appointments',
+              'housekeeping',
+            }.contains(widget.template.key))
           Wrap(
             spacing: NexSpacing.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -433,8 +436,8 @@ class _NotebookPagesState extends State<_NotebookPages> {
                   onDeleted: month == null
                       ? null
                       : () => setState(() => _month = null),
-                  deleteButtonTooltipMessage:
-                      MaterialLocalizations.of(context).deleteButtonTooltip,
+                  deleteButtonTooltipMessage: MaterialLocalizations.of(context)
+                      .deleteButtonTooltip,
                 ),
               if (const {
                 'study',
@@ -540,9 +543,8 @@ class _NotebookPagesState extends State<_NotebookPages> {
           'name': widget.template.noun.fresh.inContext(context),
         }),
         textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }
@@ -603,7 +605,17 @@ class _NotebookPagesState extends State<_NotebookPages> {
       // date; the stamp then carries the day alone.
       stampMonth: template.titleKey != template.dateKey,
     );
-    final trailing = notebookRowTrailing(context, family, body);
+    // Give amounts the whole row on compact or accessibility-sized layouts.
+    final stackMoney =
+        family == NotebookFamily.orders &&
+        (MediaQuery.sizeOf(context).width <= 360 ||
+            MediaQuery.textScalerOf(context).scale(14) >= 18);
+    final trailing = notebookRowTrailing(
+      context,
+      family,
+      body,
+      fullWidth: stackMoney,
+    );
     // A row with nothing but its own day says what it is waiting for
     // instead — unless it already says what stage it is in. Home care says
     // neither, because its note is the day's own distance from today.
@@ -628,13 +640,12 @@ class _NotebookPagesState extends State<_NotebookPages> {
     // one place to look for «how is this doing», and it can never squeeze the
     // name it belongs to, however large the type.
     final state = notebookRowState(context, family, template, body, done);
-    final end = trailing ??
+    final end =
+        trailing ??
         (state == null
             ? null
             : Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: NexSpacing.sm,
-                ),
+                padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 132),
                   child: state,
@@ -653,43 +664,50 @@ class _NotebookPagesState extends State<_NotebookPages> {
               horizontal: NexSpacing.md,
               vertical: NexSpacing.sm,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (leading case final mark?) ...[
-                  mark,
-                  const SizedBox(width: NexSpacing.md),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        heading,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: done ? muted : null,
-                        ),
-                      ),
-                      if (meta.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(top: 2),
-                          child: Text(
-                            meta.join(' · '),
-                            key: ValueKey('notebook-note-${record.id}'),
-                            maxLines: journals ? 2 : 1,
+                Row(
+                  children: [
+                    if (leading case final mark?) ...[
+                      mark,
+                      const SizedBox(width: NexSpacing.md),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            heading,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: alert
-                                  ? theme.colorScheme.error
-                                  : muted,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: done ? muted : null,
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                          if (meta.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(top: 2),
+                              child: Text(
+                                meta.join(' · '),
+                                key: ValueKey('notebook-note-${record.id}'),
+                                maxLines: journals ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: alert
+                                      ? theme.colorScheme.error
+                                      : muted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!stackMoney) ?end,
+                  ],
                 ),
-                ?end,
+                if (stackMoney) ?trailing,
               ],
             ),
           ),

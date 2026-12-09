@@ -242,8 +242,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 label: words(context, 'importCustomers'),
               ),
             ],
-            onSelected: (value) =>
-                value == 'export' ? _export() : _import(),
+            onSelected: (value) => value == 'export' ? _export() : _import(),
           ),
         ],
       ),
@@ -390,7 +389,9 @@ class _NotebookClientsState extends State<_NotebookClients> {
                   ),
                   title: Row(
                     children: [
-                      Expanded(child: Text(notebookText(client.body['person']))),
+                      Expanded(
+                        child: Text(notebookText(client.body['person'])),
+                      ),
                       // The one thing to do from here, and it is always in
                       // reach: the same booking, offered twice, was two taps
                       // to learn and one to choose between.
@@ -440,7 +441,9 @@ class _NotebookClientsState extends State<_NotebookClients> {
                           NexSpacing.xs,
                         ),
                         child: Text(
-                          words(context, 'earlierVisits', {'n': earlier.length}),
+                          words(context, 'earlierVisits', {
+                            'n': earlier.length,
+                          }),
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
