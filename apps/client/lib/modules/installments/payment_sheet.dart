@@ -57,9 +57,18 @@ class PaymentSheet extends StatefulWidget {
 }
 
 class _PaymentSheetState extends State<PaymentSheet> {
+  // What can be matched now, not the whole remaining: a pending payment
+  // already holds part of it, and a default that cannot be saved is a
+  // form that starts with an error.
   late final _amount = NexMoneyController(
     text: amountInput(
-      int.tryParse(widget.remaining.toString()) ?? 0,
+      int.tryParse(
+            (widget.available > BigInt.zero
+                    ? widget.available
+                    : widget.remaining)
+                .toString(),
+          ) ??
+          0,
       'IRR',
       0,
       IrrUnit.fromKey(widget.unit),
@@ -150,18 +159,24 @@ class _PaymentSheetState extends State<PaymentSheet> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               key: const ValueKey('payment-full'),
-              onPressed: () {
-                final value = int.tryParse(widget.remaining.toString());
-                if (value == null) return;
-                setState(() {
-                  _amount.text = amountInput(
-                    value,
-                    'IRR',
-                    0,
-                    IrrUnit.fromKey(widget.unit),
-                  );
-                });
-              },
+              // «Full» fills what can be matched now. When a pending
+              // payment already holds the rest, there is nothing to fill.
+              onPressed: widget.available <= BigInt.zero
+                  ? null
+                  : () {
+                      final value = int.tryParse(
+                        widget.available.toString(),
+                      );
+                      if (value == null) return;
+                      setState(() {
+                        _amount.text = amountInput(
+                          value,
+                          'IRR',
+                          0,
+                          IrrUnit.fromKey(widget.unit),
+                        );
+                      });
+                    },
               child: Text(s(context, 'paymentFull')),
             ),
           ),

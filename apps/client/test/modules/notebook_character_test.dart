@@ -179,6 +179,78 @@ void main() {
     );
   });
 
+  test('a gratitude page leads with the first thing, not its notes', () {
+    const gratitude = NotebookTemplate(
+      21,
+      'gratitude',
+      'Gratitude',
+      'شکرگزاری',
+      titleKey: 'date',
+      dateKey: 'date',
+      fields: [
+        NotebookField('date', 'Date', 'تاریخ', input: NotebookInput.date),
+        NotebookField('first', 'First', 'اول', input: NotebookInput.notes),
+        NotebookField('notes', 'Notes', 'یادداشت', input: NotebookInput.notes),
+      ],
+    );
+    expect(
+      notebookRecordEcho(gratitude, {
+        'first': 'My family',
+        'notes': 'A long note',
+      }),
+      'My family',
+    );
+  });
+
+  test('a cancelled visit asks for no next appointment', () {
+    const template = NotebookTemplate(
+      1,
+      'keratin',
+      'Keratin',
+      'کراتین',
+      titleKey: 'person',
+      dateKey: 'visitDate',
+      fields: [
+        NotebookField('person', 'Client', 'مشتری', input: NotebookInput.person),
+        NotebookField(
+          'visitDate',
+          'Visit date',
+          'تاریخ مراجعه',
+          input: NotebookInput.date,
+        ),
+        NotebookField(
+          'nextVisit',
+          'Next visit',
+          'مراجعهٔ بعدی',
+          input: NotebookInput.date,
+          due: true,
+        ),
+      ],
+    );
+    final records = [
+      _record('cancelled', {
+        'template': 'keratin',
+        'person': 'Sara',
+        'visitDate': '2026-01-01',
+        'nextVisit': '2026-02-01',
+        'status': 'cancelled',
+      }),
+      _record('open', {
+        'template': 'keratin',
+        'person': 'Reza',
+        'visitDate': '2026-01-02',
+        'nextVisit': '2026-02-02',
+      }),
+    ];
+    final dues = notebookDues(
+      records,
+      [template],
+      DateTime(2026, 1, 1),
+      DateTime(2026, 3, 1),
+    );
+    expect(dues.map((due) => due.recordId), ['open']);
+  });
+
   test('an order reads total, paid and balance from the same sums', () {
     final reading = notebookMoneyReading({
       'totalRial': 1000000,

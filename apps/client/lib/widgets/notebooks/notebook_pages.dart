@@ -617,10 +617,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
       fullWidth: stackMoney,
     );
     // A row with nothing but its own day says what it is waiting for
-    // instead — unless it already says what stage it is in. Home care says
-    // neither, because its note is the day's own distance from today.
+    // instead — unless it already says what stage it is in. An order is
+    // the exception: its stage says how far the work is, not when it is
+    // owed, so its due date stays beside it. Home care says neither,
+    // because its note is the day's own distance from today.
     final due =
-        note == null && status == null && family != NotebookFamily.homeCare
+        note == null &&
+            family != NotebookFamily.homeCare &&
+            (status == null || family == NotebookFamily.orders)
         ? notebookRowDue(context, template, body, DateTime.now())
         : null;
     final alert = note?.alert ?? due?.alert ?? false;
@@ -630,9 +634,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
     final meta = [
       if (date != null && template.titleKey != template.dateKey && !stamped)
         nexModuleDateLabel(context, date),
-      if (family == NotebookFamily.orders && status != null)
-        status.label.inContext(context),
-      ?due?.text,
+      // An order's due date comes before its stage: the deadline is the
+      // fact a person acts on, and the stage is the one they read after.
+      if (family == NotebookFamily.orders) ...[
+        ?due?.text,
+        if (status != null) status.label.inContext(context),
+      ] else ...[
+        if (status != null) status.label.inContext(context),
+        ?due?.text,
+      ],
       if (note != null && !journalPage) note.text,
     ];
     final journals = family == NotebookFamily.journals;

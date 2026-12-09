@@ -262,24 +262,22 @@ class _NotebookClientsState extends State<_NotebookClients> {
           // correcting an old page must not move it to the top of the list.
           DateTime visitDay(ModuleRecord record) =>
               notebookDay(record.body['visitDate']) ?? record.updatedAt;
-          final groups = <Object?, List<ModuleRecord>>{};
-          final services = <String>{};
-          for (final record in records) {
-            if (record.body['archived'] == true ||
-                !lookup.containsKey(record.body['template'])) {
-              continue;
-            }
-            services.add(record.body['template'] as String);
-            (groups[notebookMap(record.body['person'])['id']] ??= []).add(
-              record,
-            );
-          }
-          for (final visits in groups.values) {
-            visits.sort((a, b) {
-              final day = visitDay(b).compareTo(visitDay(a));
-              return day != 0 ? day : b.updatedAt.compareTo(a.updatedAt);
-            });
-          }
+          // A visit saved before the shared client list existed carries a
+          // name and no stable id. Grouping by the id alone hid it from the
+          // history; the shared grouping reads the name both have.
+          final known = [
+            for (final record in records)
+              if (record.body['archived'] != true &&
+                  lookup.containsKey(record.body['template']))
+                record,
+          ];
+          final services = <String>{
+            for (final record in known) record.body['template'] as String,
+          };
+          final groups = notebookVisitsByClient(
+            known,
+            dateKey: 'visitDate',
+          );
 
           if (_service case final selected?) services.add(selected);
           final filtering = _filtering || _search.text.trim().isNotEmpty;
@@ -306,7 +304,9 @@ class _NotebookClientsState extends State<_NotebookClients> {
               ).compareTo(notebookNameSortKey(notebookText(b.body['person'])));
             }
             DateTime? lastHistoryDay(ModuleRecord client) {
-              for (final visit in groups[client.id] ?? const <ModuleRecord>[]) {
+              for (final visit
+                  in groups[notebookClientKey(client.body)] ??
+                      const <ModuleRecord>[]) {
                 if (!notebookVisitIsUpcoming(visit.body, now) &&
                     notebookVisitNoService(visit.body) == null) {
                   return visitDay(visit);
@@ -321,7 +321,9 @@ class _NotebookClientsState extends State<_NotebookClients> {
           });
           var shownVisits = 0;
           for (final client in sorted) {
-            final visits = groups[client.id] ?? const <ModuleRecord>[];
+            final visits =
+                groups[notebookClientKey(client.body)] ??
+                const <ModuleRecord>[];
             final numberById = {
               for (final (index, visit) in visits.indexed)
                 visit.id: visits.length - index,

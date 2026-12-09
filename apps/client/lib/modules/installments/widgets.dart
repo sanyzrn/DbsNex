@@ -217,7 +217,11 @@ class InstalmentLineTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: NexSpacing.xs),
-                Text(closedLine ?? money, style: theme.textTheme.titleMedium),
+                // A cancelled row has no amount to show: the status chip
+                // already says what happened, and a bare zero reads like a
+                // mistake.
+                if (closedLine != null)
+                  Text(closedLine, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 2),
                 Text(
                   '${nexModuleDateLabel(context, standing.due)} · ${installmentsStrings(context, delta == 0

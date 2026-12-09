@@ -403,6 +403,62 @@ void main() {
       );
     });
 
+    testWidgets('a visit saved before the shared list still finds its client', (
+      tester,
+    ) async {
+      await store.put('client', 'sara', {
+        'person': {'id': 'sara', 'name': 'Sara'},
+      });
+      await store.put('page', 'legacy', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-11-01',
+      });
+      await openHistory(tester);
+      final sara = find.byKey(
+        ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+      );
+      expect(sara, findsOneWidget);
+      await tester.tap(sara);
+      await settleNotebook(tester);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-legacy')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a cancelled visit is not the next appointment on the shelf', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final cancelledDay = DateTime(now.year, now.month, now.day + 5);
+      final nextDay = DateTime(now.year, now.month, now.day + 10);
+      await putVisit(
+        'cancelled',
+        'nails',
+        'Sara',
+        notebookDateText(cancelledDay),
+      );
+      await store.put('page', 'cancelled', {
+        ...(await store.get('page', 'cancelled'))!,
+        'status': 'cancelled',
+      });
+      await putVisit('next', 'nails', 'Sara', notebookDateText(nextDay));
+      await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+      await settleNotebook(tester);
+      final tile = tester.widget<NexShelfTile>(
+        find.byKey(const ValueKey('notebook-template-nails')),
+      );
+      final context = tester.element(
+        find.byKey(const ValueKey('notebook-template-nails')),
+      );
+      expect(tile.subtitle, contains(nexModuleDateLabel(context, nextDay)));
+      expect(
+        tile.subtitle,
+        isNot(contains(nexModuleDateLabel(context, cancelledDay))),
+      );
+    });
+
     testWidgets('alphabetical reads in the Persian order, and in English', (
       tester,
     ) async {

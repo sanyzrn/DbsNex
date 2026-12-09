@@ -207,6 +207,7 @@ String notebookRecordEcho(
     'formula',
     'goal',
     'takeaway',
+    'first',
     'notes',
     'details',
     'opinion',
@@ -280,6 +281,7 @@ NotebookRowNote? notebookRowNote(
       final earlier = [
         for (final visit in history[key] ?? const <ModuleRecord>[])
           if (visit.id != record.id &&
+              notebookVisitNoService(visit.body) == null &&
               !_notebookDayOf(visit, template.dateKey).isAfter(day))
             visit,
       ];

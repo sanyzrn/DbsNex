@@ -585,9 +585,14 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
     }
     final standings = record.standings(_today);
     final remaining = record.remainingOn(_today);
-    final next = standings
-        .where((s) => s.remaining > BigInt.zero && !s.cancelled)
-        .firstOrNull;
+    // The earliest open row, not the first one in the table: a reschedule
+    // can move a later row ahead of an earlier one, and the one action on
+    // this page must pay what is due first.
+    RowStanding? next;
+    for (final standing in standings) {
+      if (standing.remaining <= BigInt.zero || standing.cancelled) continue;
+      if (next == null || standing.due.isBefore(next.due)) next = standing;
+    }
     return Scaffold(
       appBar: NexAppBar(
         title: Text(
@@ -725,19 +730,19 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
             ),
           ),
           const SizedBox(height: NexSpacing.md),
-          if (next != null && !record.archived)
+          if (next case final nextRow? when !record.archived)
             Wrap(
               spacing: NexSpacing.sm,
               children: [
                 FilledButton.icon(
                   key: const ValueKey('installments-detail-pay'),
-                  onPressed: () => _pay(next.row.id),
+                  onPressed: () => _pay(nextRow.row.id),
                   icon: const Icon(Icons.payments_outlined),
                   label: Text(s(context, 'recordPayment')),
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('installments-detail-adjust'),
-                  onPressed: () => _adjust(next.row.id),
+                  onPressed: () => _adjust(nextRow.row.id),
                   icon: const Icon(Icons.tune_outlined),
                   label: Text(s(context, 'adjust')),
                 ),

@@ -882,6 +882,15 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Cancelled'), findsWidgets);
+      // A cancelled row has no amount to show: the status chip says what
+      // happened, and a bare zero would read like a mistake.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('installments-line-r3')),
+          matching: find.textContaining('0 tomans'),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('Persian dashboard and editor fit a narrow phone', (
