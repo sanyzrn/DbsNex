@@ -8,6 +8,7 @@ const _noun = NotebookNoun(
   create: (en: 'Save new visit', fa: 'ثبت مراجعهٔ تازه'),
   update: (en: 'Update visit', fa: 'به‌روزرسانی مراجعه'),
   none: (en: 'No visits to show', fa: 'مراجعه‌ای برای نمایش نیست'),
+  count: (en: 'visits', fa: 'مراجعه'),
 );
 
 const beautyServicesTemplates = <NotebookTemplate>[

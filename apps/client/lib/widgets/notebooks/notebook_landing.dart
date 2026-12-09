@@ -66,7 +66,8 @@ class _NotebookLandingState extends State<_NotebookLanding> {
   static const _layoutKind = 'layout';
   static const _layoutId = 'landing';
 
-  Future<(Map<String, int>, int, _NotebookLayout)>? _data;
+  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)>?
+  _data;
 
   @override
   void initState() {
@@ -83,7 +84,8 @@ class _NotebookLandingState extends State<_NotebookLanding> {
     }
   }
 
-  Future<(Map<String, int>, int, _NotebookLayout)> _load() async {
+  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)>
+  _load() async {
     final pages = await widget.store.list('page');
     final clients = widget.sharedClients
         ? await widget.store.list('client')
@@ -95,9 +97,13 @@ class _NotebookLandingState extends State<_NotebookLanding> {
     final counts = <String, int>{};
     for (final page in pages) {
       final template = page.body['template'];
-      if (template is String) counts[template] = (counts[template] ?? 0) + 1;
+      // An archived page is out of the list the tile opens: counting it here
+      // made a tile say «3 pages» over a list of two.
+      if (template is String && page.body['archived'] != true) {
+        counts[template] = (counts[template] ?? 0) + 1;
+      }
     }
-    return (counts, clients.length, layout);
+    return (counts, clients.length, layout, pages);
   }
 
   Future<void> _openArrange() async {
@@ -172,7 +178,9 @@ class _NotebookLandingState extends State<_NotebookLanding> {
       ),
       body: data == null
           ? const _NotebookLoading()
-          : FutureBuilder<(Map<String, int>, int, _NotebookLayout)>(
+          : FutureBuilder<
+              (Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)
+            >(
               future: data,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -180,7 +188,9 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                 }
                 final loaded = snapshot.data;
                 if (loaded == null) return const _NotebookLoading();
-                final (counts, clients, layout) = loaded;
+                final (counts, clients, layout, pages) = loaded;
+                final family = notebookFamilyOf(widget.store.module);
+                final now = DateTime.now();
                 final visible = [
                   for (final key in layout.order)
                     if (byKey[key] case final template?)
@@ -273,9 +283,27 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                           NexShelfTile(
                             key: ValueKey('notebook-template-${template.key}'),
                             title: template.label.inContext(context),
-                            subtitle: words(context, 'pagesCount', {
-                              'count': counts[template.key] ?? 0,
-                            }),
+                            // The count says how much is in there; the note
+                            // says why to open it now. A shelf of doors that
+                            // only counted was a shelf nobody could choose
+                            // from without opening every door.
+                            // The count says how much is in there; the note
+                            // says why to open it now. Each takes its own
+                            // line, so a tile never breaks «next» away from
+                            // the day it belongs to.
+                            subtitle: [
+                              words(context, 'pagesCount', {
+                                'count': counts[template.key] ?? 0,
+                                'noun': template.noun.count.inContext(context),
+                              }),
+                              ?notebookShelfNote(
+                                context,
+                                family,
+                                template,
+                                pages,
+                                now,
+                              ),
+                            ].join('\n'),
                             icon: template.icon,
                             hue: widget.hue,
                             onTap: () => _openPages(template),

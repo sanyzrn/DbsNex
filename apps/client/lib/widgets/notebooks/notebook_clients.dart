@@ -222,24 +222,40 @@ class _NotebookClientsState extends State<_NotebookClients> {
                   : Icons.sort_by_alpha,
             ),
           ),
+          // Taking the list out and bringing one in is not a way of looking
+          // at it, so it does not sit among the filters.
+          NexPopupMenuButton<String>(
+            key: const ValueKey('notebook-clients-more'),
+            tooltip: words(context, 'more'),
+            icon: const Icon(Icons.more_vert),
+            itemBuilder: (context) => [
+              nexMenuItem(
+                key: const ValueKey('notebook-clients-export'),
+                value: 'export',
+                icon: Icons.ios_share_outlined,
+                label: words(context, 'exportCustomers'),
+              ),
+              nexMenuItem(
+                key: const ValueKey('notebook-clients-import'),
+                value: 'import',
+                icon: Icons.file_open_outlined,
+                label: words(context, 'importCustomers'),
+              ),
+            ],
+            onSelected: (value) =>
+                value == 'export' ? _export() : _import(),
+          ),
         ],
       ),
       body: FutureBuilder(
         future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: TextButton(
-                child: Text(words(context, 'loadError')),
-                onPressed: () => setState(() {
-                  _data = _load();
-                }),
-              ),
-            );
+            return _NotebookFailure(onRetry: _reload);
           }
           final data = snapshot.data;
           if (data == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const _NotebookLoading();
           }
           final (clients, records) = data;
 
@@ -337,107 +353,133 @@ class _NotebookClientsState extends State<_NotebookClients> {
                     ?_serviceText(latestSource, lookup, context),
                   ].join(' · ');
             cards.add(
-              ExpansionTile(
-                key: ValueKey('notebook-client-tile-${client.id}'),
-                leading: CircleAvatar(
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  bottom: NexSpacing.sm,
+                ),
+                child: ExpansionTile(
+                  key: ValueKey('notebook-client-tile-${client.id}'),
+                  // The same rounded card every other list in the app draws,
+                  // rather than Material's own flat tile with its dividers.
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(NexRadius.lg),
+                  ),
+                  collapsedShape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(NexRadius.lg),
+                  ),
                   backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  foregroundColor: theme.colorScheme.onSurfaceVariant,
-                  child: Text(
-                    nexDigits(
-                      notebookText(client.body['person']).characters.first,
-                      persian: NexModuleStrings.persian(context),
-                    ),
-                    style: theme.textTheme.titleSmall,
+                  collapsedBackgroundColor:
+                      theme.colorScheme.surfaceContainerHighest,
+                  tilePadding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: NexSpacing.md,
+                    vertical: NexSpacing.xs,
                   ),
-                ),
-                title: Row(
+                  childrenPadding: const EdgeInsetsDirectional.only(
+                    bottom: NexSpacing.sm,
+                  ),
+                  leading: CircleAvatar(
+                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                    child: Text(
+                      nexDigits(
+                        notebookText(client.body['person']).characters.first,
+                        persian: NexModuleStrings.persian(context),
+                      ),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  title: Row(
+                    children: [
+                      Expanded(child: Text(notebookText(client.body['person']))),
+                      // The one thing to do from here, and it is always in
+                      // reach: the same booking, offered twice, was two taps
+                      // to learn and one to choose between.
+                      IconButton(
+                        key: ValueKey('notebook-client-book-${client.id}'),
+                        tooltip: words(context, 'bookNew'),
+                        onPressed: () => _book(client, clients, visits, lookup),
+                        icon: const Icon(Icons.event_available_outlined),
+                      ),
+                    ],
+                  ),
+                  subtitle: nextDay == null
+                      ? Text(summary, style: theme.textTheme.bodySmall)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(summary, style: theme.textTheme.bodySmall),
+                            Text(
+                              words(context, 'nextAppointmentLine', {
+                                'date': nexModuleDateLabel(context, nextDay),
+                              }),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
                   children: [
-                    Expanded(child: Text(notebookText(client.body['person']))),
-                    IconButton(
-                      key: ValueKey('notebook-client-book-${client.id}'),
-                      tooltip: words(context, 'bookNew'),
-                      onPressed: () => _book(client, clients, visits, lookup),
-                      icon: const Icon(Icons.event_available_outlined),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        NexSpacing.md,
+                        0,
+                        NexSpacing.md,
+                        NexSpacing.sm,
+                      ),
+                      child: FilledButton.tonalIcon(
+                        key: ValueKey('notebook-client-book-cta-${client.id}'),
+                        onPressed: () => _book(client, clients, visits, lookup),
+                        icon: const Icon(Icons.event_available_outlined),
+                        label: Text(words(context, 'bookNew')),
+                      ),
                     ),
-                  ],
-                ),
-                subtitle: nextDay == null
-                    ? Text(summary, style: theme.textTheme.bodySmall)
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(summary, style: theme.textTheme.bodySmall),
-                          Text(
-                            words(context, 'nextAppointmentLine', {
-                              'date': nexModuleDateLabel(context, nextDay),
-                            }),
-                            style: theme.textTheme.bodySmall,
+                    if (earlier.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          NexSpacing.lg,
+                          NexSpacing.sm,
+                          NexSpacing.md,
+                          NexSpacing.xs,
+                        ),
+                        child: Text(
+                          words(context, 'earlierVisits', {'n': earlier.length}),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                        ],
-                      ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      NexSpacing.md,
-                      0,
-                      NexSpacing.md,
-                      NexSpacing.sm,
-                    ),
-                    child: FilledButton.tonalIcon(
-                      key: ValueKey('notebook-client-book-cta-${client.id}'),
-                      onPressed: () => _book(client, clients, visits, lookup),
-                      icon: const Icon(Icons.event_available_outlined),
-                      label: Text(words(context, 'bookNew')),
-                    ),
-                  ),
-                  if (earlier.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        NexSpacing.lg,
-                        NexSpacing.sm,
-                        NexSpacing.md,
-                        NexSpacing.xs,
-                      ),
-                      child: Text(
-                        words(context, 'earlierVisits', {'n': earlier.length}),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-                  for (final visit in earlier)
-                    _visitRow(
-                      visit,
-                      clients,
-                      lookup,
-                      number: numberById[visit.id] ?? 1,
-                      last: visit.id == latestSource?.id,
-                    ),
-                  if (upcoming.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        NexSpacing.lg,
-                        NexSpacing.sm,
-                        NexSpacing.md,
-                        NexSpacing.xs,
-                      ),
-                      child: Text(
-                        words(context, 'upcoming'),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    for (final visit in upcoming.reversed)
+                    for (final visit in earlier)
                       _visitRow(
                         visit,
                         clients,
                         lookup,
                         number: numberById[visit.id] ?? 1,
-                        last: false,
+                        last: visit.id == latestSource?.id,
                       ),
+                    if (upcoming.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          NexSpacing.lg,
+                          NexSpacing.sm,
+                          NexSpacing.md,
+                          NexSpacing.xs,
+                        ),
+                        child: Text(
+                          words(context, 'upcoming'),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      for (final visit in upcoming.reversed)
+                        _visitRow(
+                          visit,
+                          clients,
+                          lookup,
+                          number: numberById[visit.id] ?? 1,
+                          last: false,
+                        ),
+                    ],
                   ],
-                ],
+                ),
               ),
             );
           }
@@ -479,6 +521,8 @@ class _NotebookClientsState extends State<_NotebookClients> {
                     DropdownButton<String?>(
                       key: const ValueKey('notebook-clients-service'),
                       isDense: true,
+                      borderRadius: nexDropdownRadius,
+                      dropdownColor: nexDropdownColor(context),
                       value: _service,
                       onChanged: (value) => setState(() => _service = value),
                       items: [
@@ -524,18 +568,6 @@ class _NotebookClientsState extends State<_NotebookClients> {
                         _until = null;
                       }),
                     ),
-                  ActionChip(
-                    key: const ValueKey('notebook-clients-export'),
-                    avatar: const Icon(Icons.ios_share_outlined),
-                    label: Text(words(context, 'exportCustomers')),
-                    onPressed: _export,
-                  ),
-                  ActionChip(
-                    key: const ValueKey('notebook-clients-import'),
-                    avatar: const Icon(Icons.file_open_outlined),
-                    label: Text(words(context, 'importCustomers')),
-                    onPressed: _import,
-                  ),
                 ],
               ),
               if (filtering)
@@ -553,15 +585,22 @@ class _NotebookClientsState extends State<_NotebookClients> {
                   ),
                 ),
               if (cards.isEmpty)
-                Padding(
-                  padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-                  child: Center(
-                    child: Text(
-                      filtering
-                          ? words(context, 'clientsEmpty')
-                          : words(context, 'clientEmpty'),
-                    ),
-                  ),
+                NexEmptyState(
+                  icon: filtering ? Icons.search_off : Icons.people_outline,
+                  message: filtering
+                      ? words(context, 'clientsEmpty')
+                      : words(context, 'clientEmpty'),
+                  action: filtering
+                      ? TextButton(
+                          onPressed: () => setState(() {
+                            _search.clear();
+                            _service = null;
+                            _from = null;
+                            _until = null;
+                          }),
+                          child: Text(words(context, 'resetFilters')),
+                        )
+                      : null,
                 )
               else
                 ...cards,

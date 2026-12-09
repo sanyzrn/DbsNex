@@ -8,6 +8,7 @@ const _noun = NotebookNoun(
   create: (en: 'Save new order', fa: 'ثبت سفارش تازه'),
   update: (en: 'Update order', fa: 'به‌روزرسانی سفارش'),
   none: (en: 'No orders to show', fa: 'سفارشی برای نمایش نیست'),
+  count: (en: 'orders', fa: 'سفارش'),
 );
 
 const _nounProject = NotebookNoun(
@@ -17,6 +18,7 @@ const _nounProject = NotebookNoun(
   create: (en: 'Save new project', fa: 'ثبت پروژهٔ تازه'),
   update: (en: 'Update project', fa: 'به‌روزرسانی پروژه'),
   none: (en: 'No projects to show', fa: 'پروژه‌ای برای نمایش نیست'),
+  count: (en: 'projects', fa: 'پروژه'),
 );
 
 const _nounPost = NotebookNoun(
@@ -26,6 +28,7 @@ const _nounPost = NotebookNoun(
   create: (en: 'Save new post', fa: 'ثبت پست تازه'),
   update: (en: 'Update post', fa: 'به‌روزرسانی پست'),
   none: (en: 'No posts to show', fa: 'پستی برای نمایش نیست'),
+  count: (en: 'posts', fa: 'پست'),
 );
 
 const ordersProjectsTemplates = <NotebookTemplate>[

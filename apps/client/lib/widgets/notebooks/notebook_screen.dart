@@ -82,7 +82,7 @@ const notebookScreenStrings = NexModuleStrings(
     'hidden': 'Hidden',
     'allHidden': 'All notebooks are hidden on this page.',
     'showHidden': 'Show hidden notebooks',
-    'pagesCount': '{count} pages',
+    'pagesCount': '{count} {noun}',
     'clientsCount': '{count} customers',
     'sortByVisit': 'Most recent record',
     'sortByName': 'Alphabetical',
@@ -119,7 +119,7 @@ const notebookScreenStrings = NexModuleStrings(
     'sampleFile': 'Get sample file',
     'csvNameColumn': 'Name',
     'returningClient': 'Returning client',
-    'firstRecordedVisit': 'First recorded visit',
+    'firstRecordedVisit': 'First visit',
     'earlierVisits': '{n} earlier visits',
     'lastSeen': 'last {date}',
     'sessionNumber': 'Session {n}',
@@ -165,6 +165,32 @@ const notebookScreenStrings = NexModuleStrings(
     'weekStripNote': 'Entries this week',
     'visitNumber': 'Visit {n}',
     'lastVisitMark': 'Last visit',
+    // The second line of a notebook's tile on the module's shelf: the one
+    // thing worth knowing about that notebook before opening it.
+    'tileLatest': 'latest {date}',
+    'tileNext': 'next {date}',
+    'tileOpen': '{n} open',
+    'tileOverdue': '{n} overdue',
+    'tileReading': '{n} reading',
+    // The weekday a home-care note belongs to — the family reads week by week.
+    'weekday1': 'Mon',
+    'weekday2': 'Tue',
+    'weekday3': 'Wed',
+    'weekday4': 'Thu',
+    'weekday5': 'Fri',
+    'weekday6': 'Sat',
+    'weekday7': 'Sun',
+    'weekdayFull1': 'Monday',
+    'weekdayFull2': 'Tuesday',
+    'weekdayFull3': 'Wednesday',
+    'weekdayFull4': 'Thursday',
+    'weekdayFull5': 'Friday',
+    'weekdayFull6': 'Saturday',
+    'weekdayFull7': 'Sunday',
+    'stateDone': 'Done',
+    'stateStarted': 'Started',
+    'stateWaiting': 'Not started',
+    'more': 'More',
   },
   fa: {
     'search': 'جست‌وجو',
@@ -226,7 +252,7 @@ const notebookScreenStrings = NexModuleStrings(
     'hidden': 'پنهان',
     'allHidden': 'همهٔ دفترها در این صفحه پنهان‌اند.',
     'showHidden': 'نمایش دفترهای پنهان',
-    'pagesCount': '{count} برگه',
+    'pagesCount': '{count} {noun}',
     'clientsCount': '{count} مشتری',
     'sortByVisit': 'تازه‌ترین برگه',
     'sortByName': 'بر اساس نام',
@@ -264,7 +290,7 @@ const notebookScreenStrings = NexModuleStrings(
     'sampleFile': 'نمونهٔ پرونده',
     'csvNameColumn': 'نام',
     'returningClient': 'مشتری بازگشتی',
-    'firstRecordedVisit': 'نخستین مراجعهٔ ثبت‌شده',
+    'firstRecordedVisit': 'نخستین مراجعه',
     'earlierVisits': '{n} مراجعهٔ پیشین',
     'lastSeen': 'آخرین {date}',
     'sessionNumber': 'جلسهٔ {n}',
@@ -310,6 +336,29 @@ const notebookScreenStrings = NexModuleStrings(
     'weekStripNote': 'نوشته‌های این هفته',
     'visitNumber': 'مراجعهٔ {n}',
     'lastVisitMark': 'آخرین مراجعه',
+    'tileLatest': 'تازه‌ترین {date}',
+    'tileNext': 'بعدی {date}',
+    'tileOpen': '{n} باز',
+    'tileOverdue': '{n} گذشته',
+    'tileReading': '{n} در حال خواندن',
+    'weekday1': 'د',
+    'weekday2': 'س',
+    'weekday3': 'چ',
+    'weekday4': 'پ',
+    'weekday5': 'ج',
+    'weekday6': 'ش',
+    'weekday7': 'ی',
+    'weekdayFull1': 'دوشنبه',
+    'weekdayFull2': 'سه‌شنبه',
+    'weekdayFull3': 'چهارشنبه',
+    'weekdayFull4': 'پنج‌شنبه',
+    'weekdayFull5': 'جمعه',
+    'weekdayFull6': 'شنبه',
+    'weekdayFull7': 'یکشنبه',
+    'stateDone': 'انجام شد',
+    'stateStarted': 'شروع شده',
+    'stateWaiting': 'شروع نشده',
+    'more': 'بیشتر',
   },
 );
 
@@ -352,7 +401,15 @@ class NotebookScreen extends StatelessWidget {
         kind: kind,
         sharedClients: sharedClients,
         title: title,
-        hero: _hero(context),
+        // The hero's large line is the notebook's own count, read where the
+        // records are: a module page opens on a real number, never on its
+        // own name repeated in a larger size.
+        hero: (
+          icon: icon,
+          moduleId: store.module,
+          eyebrow: title,
+          caption: strings(context, 'tagline'),
+        ),
         hue: hue,
       );
     }
@@ -367,11 +424,4 @@ class NotebookScreen extends StatelessWidget {
       title: title,
     );
   }
-
-  Widget _hero(BuildContext context) => NexModuleHero(
-    icon: icon,
-    moduleId: store.module,
-    headline: strings(context, 'title'),
-    caption: strings(context, 'tagline'),
-  );
 }

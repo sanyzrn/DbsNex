@@ -9,6 +9,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Client history is easier to follow and harder to mistake.** Visits are numbered, the last completed visit is marked, and every row shows that opening it edits that visit rather than starting a new one. The next appointment appears on the client row.
 - **Each notebook speaks its own words.** The button, the empty list and the screen title now say what that notebook keeps — a new visit, a new order, a new book — and a saved record opens as an edit with its own date and state at the top, so it is never mistaken for a new one. The “Start a new visit with these details” action makes it clear that it creates a separate record.
 - **Notebooks are easier to browse and arrange.** Drag to reorder notebooks, see status filters at a glance, and get clearer feedback when saving, archiving, restoring, or correcting a page.
+- **The six notebooks are quicker to read and to act on.** Each notebook's tile says what is worth opening it for — the next appointment, the orders still owing, the notes past their day, the book being read — and each list row leads with what that notebook is about: a client, a session's number, a weekday, a day, a book's reading state. A row that would otherwise show only its date says what it is waiting for, overdue notes are marked in red, and amounts are never cut off. The archive is a labelled button at the top of a list, and taking the client list in or out is in that page's ⋮ menu.
 
 ## v2.9.16
 
