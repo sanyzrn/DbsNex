@@ -106,7 +106,14 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     icon: Icons.checkroom_outlined,
     titleKey: 'person',
     dateKey: 'measured',
-    ordered: [('measured', 'fitting'), ('fitting', 'delivery')],
+    // The fitting is optional, and the pair through it is skipped while it is
+    // empty — so the measuring day is also held against the delivery itself,
+    // or a delivery before the garment was measured would save quietly.
+    ordered: [
+      ('measured', 'fitting'),
+      ('fitting', 'delivery'),
+      ('measured', 'delivery'),
+    ],
     orderAmounts: true,
     noun: _noun,
     fields: [

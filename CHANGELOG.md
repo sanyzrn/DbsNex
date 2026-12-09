@@ -4,6 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Switching a journal page between Morning and Evening keeps your writing.** In “Five Minutes with Myself”, changing a saved page from one half to the other no longer erases what you wrote in the half that goes out of sight.
+- **Tailoring checks the delivery date even without a fitting.** A delivery date before the measuring day is now flagged, whether or not a fitting date is filled in.
+
 ## v2.9.17
 
 - **Six notebooks, easier to browse.** Each notebook highlights what matters: the next appointment, orders with a balance, upcoming sessions, overdue pages, or the book you’re reading. Drag to rearrange notebooks, use clearer status filters, and open Archive from a labeled button.

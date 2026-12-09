@@ -223,8 +223,14 @@ class NotebookTemplate {
     Map<String, Object?> raw,
   ) => {
     ...encodeNotebookFields(seed, fields, {
+      // A field the current state hides is not a field the person cleared:
+      // «Five Minutes with Myself» shows the morning half or the evening
+      // half, and switching the page from one to the other must not erase
+      // what was already written in the half that went out of sight. What
+      // is hidden keeps its stored value; it is only ever dropped when the
+      // page never had one.
       for (final field in fields)
-        if (shows(field, raw)) field.key: raw[field.key],
+        field.key: shows(field, raw) ? raw[field.key] : seed[field.key],
     }),
     'template': key,
   };
