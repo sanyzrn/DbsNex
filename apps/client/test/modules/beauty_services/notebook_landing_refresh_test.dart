@@ -72,7 +72,7 @@ void main() {
         findsNothing,
       );
       // Nine tiles left on the page, all still empty.
-      expect(find.textContaining('0 pages'), findsNWidgets(9));
+      expect(find.textContaining('0 visits'), findsNWidgets(9));
 
       // Away: a visit is saved in one of the notebooks.
       await tester.tap(find.byKey(const ValueKey('notebook-template-keratin')));
@@ -90,8 +90,8 @@ void main() {
           .pop();
       await settleNotebook(tester);
       // The count followed the person back.
-      expect(find.textContaining('1 pages'), findsOneWidget);
-      expect(find.textContaining('0 pages'), findsNWidgets(8));
+      expect(find.textContaining('1 visits'), findsOneWidget);
+      expect(find.textContaining('0 visits'), findsNWidgets(8));
       // And the arrangement was read back, not reset: facial stays hidden.
       expect(
         find.byKey(const ValueKey('notebook-template-facial')),
@@ -119,7 +119,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
     await settleNotebook(tester);
-    // The file is read on the platform's own loop, the way the CSV tests tap.
+    // Taking the list in and out lives in the page's own menu. Both taps are
+    // given to the platform's own loop, so the whole import — the menu's
+    // answer, the file, the preview — runs where real I/O can finish.
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('notebook-clients-more')));
+    });
+    await settleNotebook(tester);
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const ValueKey('notebook-clients-import')));
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -134,7 +140,7 @@ void main() {
 
     // Back on the landing page.
     Navigator.of(
-      tester.element(find.byKey(const ValueKey('notebook-clients-import'))),
+      tester.element(find.byKey(const ValueKey('notebook-clients-more'))),
     ).pop();
     await settleNotebook(tester);
     expect(find.text('2 customers'), findsOneWidget);

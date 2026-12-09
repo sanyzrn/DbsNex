@@ -36,6 +36,7 @@ class NotebookNoun {
     required this.create,
     required this.update,
     required this.none,
+    this.count = (en: 'pages', fa: 'برگه'),
   });
 
   /// The record on its own: «مراجعه».
@@ -55,6 +56,11 @@ class NotebookNoun {
 
   /// The list with nothing in it: «مراجعه‌ای برای نمایش نیست».
   final NotebookWords none;
+
+  /// How a number of these records is counted: «۲ مراجعه», «۲ کتاب». A
+  /// library counted in «برگه» reads as a pile of paper, so each family
+  /// says its own word here too.
+  final NotebookWords count;
 }
 
 enum NotebookInput {
@@ -369,6 +375,15 @@ Map<String, Object?> encodeNotebookFields(
     }
   }
   return result;
+}
+
+/// A money figure a record holds, as whole rials — null when the field is
+/// empty or holds something that is not a whole number. The one place a
+/// screen reads a single stored amount, so a list row and the record itself
+/// can never disagree about what was written.
+BigInt? notebookMoneyAmount(Object? raw) {
+  final parsed = _whole(notebookText(raw), money: true);
+  return parsed == null ? null : BigInt.from(parsed);
 }
 
 ({BigInt? total, BigInt? balance}) notebookOrderAmounts(

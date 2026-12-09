@@ -484,6 +484,9 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               icon: const Icon(Icons.copy_outlined),
               onPressed: _busy || !ready ? null : _copyWeek,
             ),
+          // An icon with its tooltip, as a page's secondary action: the
+          // editor's bar has no room for the word at large text, and this
+          // one sits beside the copy-week action rather than alone.
           if (widget.record != null)
             IconButton(
               key: const ValueKey('notebook-archive'),
@@ -664,7 +667,8 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.error;
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.error;
     return Semantics(
       liveRegion: true,
       child: Padding(
@@ -675,7 +679,10 @@ class _Notice extends StatelessWidget {
             Icon(Icons.error_outline, size: 18, color: color),
             const SizedBox(width: NexSpacing.xs),
             Expanded(
-              child: Text(message, style: TextStyle(color: color)),
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(color: color),
+              ),
             ),
           ],
         ),

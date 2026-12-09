@@ -8,6 +8,7 @@ const _noun = NotebookNoun(
   create: (en: 'Save new session', fa: 'ثبت جلسهٔ تازه'),
   update: (en: 'Update session', fa: 'به‌روزرسانی جلسه'),
   none: (en: 'No sessions to show', fa: 'جلسه‌ای برای نمایش نیست'),
+  count: (en: 'sessions', fa: 'جلسه'),
 );
 
 const _nounAppointment = NotebookNoun(
@@ -17,6 +18,7 @@ const _nounAppointment = NotebookNoun(
   create: (en: 'Save new appointment', fa: 'ثبت نوبت تازه'),
   update: (en: 'Update appointment', fa: 'به‌روزرسانی نوبت'),
   none: (en: 'No appointments to show', fa: 'نوبتی برای نمایش نیست'),
+  count: (en: 'appointments', fa: 'نوبت'),
 );
 
 const sessionsLearningTemplates = <NotebookTemplate>[

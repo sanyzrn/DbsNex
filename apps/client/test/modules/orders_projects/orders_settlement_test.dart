@@ -201,6 +201,50 @@ void main() {
       await settleNotebook(tester);
     }
 
+    testWidgets('shelf counts orders owed even without a recorded payment', (
+      tester,
+    ) async {
+      const module = OrdersProjectsModule();
+      final store = NexModuleStore(harness.services, module.id);
+      const records = <String, Map<String, Object?>>{
+        'unpaid': {},
+        'explicit-zero': {'depositRial': 0},
+        'partial': {'depositRial': 1000000},
+        'paid': {'depositRial': 2000000},
+        'overpaid': {'depositRial': 3000000},
+        'free': {'totalRial': 0},
+        'missing-total': {'totalRial': null},
+        'invalid-payment': {
+          'payments': [
+            {'note': 'Missing amount'},
+          ],
+        },
+        'archived': {'archived': true},
+        'other-template': {'template': 'tailoring'},
+      };
+      for (final entry in records.entries) {
+        await store.put('page', entry.key, {
+          'template': 'order_intake',
+          'totalRial': 2000000,
+          ...entry.value,
+        });
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: module.screen(store),
+        ),
+      );
+      await settleNotebook(tester);
+
+      final tile = find.byKey(const ValueKey('notebook-template-order_intake'));
+      expect(
+        find.descendant(of: tile, matching: find.textContaining('3 open')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the card tells the whole story where the record opens', (
       tester,
     ) async {

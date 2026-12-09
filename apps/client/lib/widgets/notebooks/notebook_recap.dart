@@ -23,7 +23,9 @@ class _NotebookRecap extends StatelessWidget {
       NotebookFamily.sessions =>
         _notebookCourseKey(template, seed).isEmpty ? null : _sessions(context),
       NotebookFamily.homeCare => _homeCare(context),
-      NotebookFamily.journals => _journals(context),
+      // A page that is already written needs no recap: the entry below it is
+      // the entry. The invitation belongs to the blank one only.
+      NotebookFamily.journals => record == null ? _journals(context) : null,
       NotebookFamily.library => _library(context),
       NotebookFamily.plain => null,
     };

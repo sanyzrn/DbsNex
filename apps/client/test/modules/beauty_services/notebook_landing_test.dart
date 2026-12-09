@@ -88,8 +88,8 @@ void main() {
     expect(find.text('Nail planner'), findsOneWidget);
     expect(find.byIcon(Icons.back_hand_outlined), findsOneWidget);
     expect(find.byIcon(Icons.face_retouching_natural_outlined), findsOneWidget);
-    // Each says how much it holds.
-    expect(find.textContaining('0 pages'), findsNWidgets(10));
+    // Each says how much it holds, in its own word.
+    expect(find.textContaining('0 visits'), findsNWidgets(10));
     // The visible way to arrange them, on every landing page.
     expect(find.byKey(const ValueKey('notebook-arrange')), findsOneWidget);
     expect(find.text('Arrange notebooks'), findsOneWidget);

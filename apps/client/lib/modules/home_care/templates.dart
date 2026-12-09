@@ -8,6 +8,7 @@ const _noun = NotebookNoun(
   create: (en: 'Save new note', fa: 'ثبت یادداشت تازه'),
   update: (en: 'Update note', fa: 'به‌روزرسانی یادداشت'),
   none: (en: 'No notes to show', fa: 'یادداشتی برای نمایش نیست'),
+  count: (en: 'notes', fa: 'یادداشت'),
 );
 
 const _nounRecipe = NotebookNoun(
@@ -17,6 +18,7 @@ const _nounRecipe = NotebookNoun(
   create: (en: 'Save new recipe', fa: 'ثبت دستور تازه'),
   update: (en: 'Update recipe', fa: 'به‌روزرسانی دستور'),
   none: (en: 'No recipes to show', fa: 'دستوری برای نمایش نیست'),
+  count: (en: 'recipes', fa: 'دستور'),
 );
 
 const _nounPlan = NotebookNoun(
@@ -26,6 +28,7 @@ const _nounPlan = NotebookNoun(
   create: (en: 'Save new plan', fa: 'ثبت برنامهٔ تازه'),
   update: (en: 'Update plan', fa: 'به‌روزرسانی برنامه'),
   none: (en: 'No plans to show', fa: 'برنامه‌ای برای نمایش نیست'),
+  count: (en: 'plans', fa: 'برنامه'),
 );
 
 const _nounPlant = NotebookNoun(
@@ -35,6 +38,7 @@ const _nounPlant = NotebookNoun(
   create: (en: 'Save new plant', fa: 'ثبت گیاه تازه'),
   update: (en: 'Update plant', fa: 'به‌روزرسانی گیاه'),
   none: (en: 'No plants to show', fa: 'گیاهی برای نمایش نیست'),
+  count: (en: 'plants', fa: 'گیاه'),
 );
 
 const homeCareTemplates = <NotebookTemplate>[

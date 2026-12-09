@@ -138,8 +138,12 @@ void main() {
 
   test('journal date stamp uses the selected calendar', () {
     final day = DateTime(2026, 12, 5);
-    expect(notebookDayStamp(day, solar: true), (day: 14, year: 1405));
-    expect(notebookDayStamp(day, solar: false), (day: 5, year: 2026));
+    expect(notebookDayStamp(day, solar: true), (day: 14, month: 9, year: 1405));
+    expect(notebookDayStamp(day, solar: false), (
+      day: 5,
+      month: 12,
+      year: 2026,
+    ));
   });
 
   test('one client is one person across spellings and keeps their history', () {

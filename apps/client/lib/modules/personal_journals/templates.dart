@@ -8,6 +8,7 @@ const _noun = NotebookNoun(
   create: (en: 'Save new entry', fa: 'ثبت نوشتهٔ تازه'),
   update: (en: 'Update entry', fa: 'به‌روزرسانی نوشته'),
   none: (en: 'No entries to show', fa: 'نوشته‌ای برای نمایش نیست'),
+  count: (en: 'entries', fa: 'نوشته'),
 );
 
 const personalJournalsTemplates = <NotebookTemplate>[

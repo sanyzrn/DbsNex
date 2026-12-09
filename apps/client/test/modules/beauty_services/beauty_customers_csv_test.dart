@@ -187,8 +187,12 @@ void main() {
       FileSelectorPlatform.instance = _FakeFileSelector(pickPath: file.path);
 
       await openHistory(tester);
-      // The file is read on the platform's own loop, so the tap that
-      // opens it is given to it, the way the kit's own test taps.
+      // The menu and the import are both given to the platform's own loop, so
+      // the file is read where real I/O can finish.
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('notebook-clients-more')));
+      });
+      await settleNotebook(tester);
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('notebook-clients-import')));
         await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -243,6 +247,10 @@ void main() {
       FileSelectorPlatform.instance = _FakeFileSelector(savePath: out);
 
       await openHistory(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('notebook-clients-more')));
+      });
+      await settleNotebook(tester);
       // The export writes a real file and hands it to the platform's save
       // dialog — both on the platform's own loop, so the tap is given to
       // it, the way the kit's own end-to-end test taps.
@@ -268,6 +276,10 @@ void main() {
     ) async {
       FileSelectorPlatform.instance = _FakeFileSelector(savePath: '/dev/null');
       await openHistory(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('notebook-clients-more')));
+      });
+      await settleNotebook(tester);
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('notebook-clients-export')));
         await Future<void>.delayed(const Duration(milliseconds: 200));

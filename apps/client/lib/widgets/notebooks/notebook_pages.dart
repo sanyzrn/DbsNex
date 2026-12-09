@@ -18,7 +18,12 @@ class _NotebookPages extends StatefulWidget {
   final String kind;
   final bool sharedClients;
   final String? title;
-  final Widget? hero;
+
+  /// What a single-notebook module opens with: its icon, its id and the two
+  /// lines of words. The large line itself is read from the records here, so
+  /// the hero always states a real number rather than repeating the title.
+  final ({IconData icon, String moduleId, String eyebrow, String caption})?
+  hero;
   final NexHue hue;
 
   @override
@@ -189,9 +194,29 @@ class _NotebookPagesState extends State<_NotebookPages> {
 
   @override
   Widget build(BuildContext context) {
+    final words = notebookScreenStrings;
     return Scaffold(
       appBar: NexAppBar(
         title: Text(widget.title ?? widget.template.label.inContext(context)),
+        actions: [
+          // The archive is a different list, not a narrower one, so it sits
+          // with the title rather than among the filters — and it keeps its
+          // word, because a lone box-and-arrow icon here read as Download.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: NexSpacing.xs),
+            child: _archive
+                ? FilledButton.tonal(
+                    key: const ValueKey('notebook-archive-filter'),
+                    onPressed: () => setState(() => _archive = false),
+                    child: Text(words(context, 'archiveFilter')),
+                  )
+                : TextButton(
+                    key: const ValueKey('notebook-archive-filter'),
+                    onPressed: () => setState(() => _archive = true),
+                    child: Text(words(context, 'archiveFilter')),
+                  ),
+          ),
+        ],
       ),
       floatingActionButton: _archive
           ? null
@@ -227,35 +252,45 @@ class _NotebookPagesState extends State<_NotebookPages> {
             loaded,
             widget.template,
           );
-          // A home-care list reads week by week; the band is a place in
-          // time, so the rows in it keep their own grouping corners. Other
-          // families keep the single continuous list.
+          // One grouping for the whole list, not one per row: a returning
+          // client's history used to be rebuilt for every visit on screen.
+          final visitsByClient = family == NotebookFamily.beauty
+              ? notebookVisitsByClient(loaded, dateKey: widget.template.dateKey)
+              : null;
+          // A home-care list reads week by week and a journal month by month;
+          // the band is a place in time, so the rows in it keep their own
+          // grouping corners. Other families keep the single continuous list.
           final items = <Object>[];
           final positions = <String, (int, int)>{};
-          if (family == NotebookFamily.homeCare) {
-            var week = <ModuleRecord>[];
-            void closeWeek() {
-              for (final (i, entry) in week.indexed) {
-                positions[entry.id] = (i, week.length);
+          final banded =
+              family == NotebookFamily.homeCare ||
+              family == NotebookFamily.journals;
+          if (banded) {
+            var group = <ModuleRecord>[];
+            void closeGroup() {
+              for (final (i, entry) in group.indexed) {
+                positions[entry.id] = (i, group.length);
               }
             }
 
-            DateTime? band;
+            Object? band;
             for (final row in rows) {
               final day =
                   notebookDay(row.body[widget.template.dateKey]) ??
                   row.updatedAt;
-              final start = notebookWeekStart(day, solar: solar);
-              if (band != start) {
-                closeWeek();
-                week = [];
-                items.add(start);
-                band = start;
+              final place = family == NotebookFamily.homeCare
+                  ? notebookWeekStart(day, solar: solar)
+                  : NexModuleMonth.of(day, solar: solar);
+              if (band != place) {
+                closeGroup();
+                group = [];
+                items.add(place);
+                band = place;
               }
-              week.add(row);
+              group.add(row);
               items.add(row);
             }
-            closeWeek();
+            closeGroup();
           } else {
             items.addAll(rows);
             for (final (i, row) in rows.indexed) {
@@ -274,10 +309,13 @@ class _NotebookPagesState extends State<_NotebookPages> {
             itemCount: 1 + (rows.isEmpty ? 1 : items.length),
             itemBuilder: (context, index) {
               if (index == 0) {
-                return _header(context, rows.length, inView, rows);
+                return _header(context, rows.length, inView, rows, loaded);
               }
               if (rows.isEmpty) return _empty(context, inView);
               final item = items[index - 1];
+              if (item is NexModuleMonth) {
+                return _NotebookBand(label: item.title(context));
+              }
               if (item is DateTime) {
                 return _NotebookWeekBand(
                   week: item,
@@ -295,6 +333,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
                 family,
                 sessionNumbers,
                 loaded,
+                visitsByClient,
               );
             },
           );
@@ -308,6 +347,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
     int shown,
     int inView,
     List<ModuleRecord> rows,
+    List<ModuleRecord> loaded,
   ) {
     final words = notebookScreenStrings;
     final theme = Theme.of(context);
@@ -318,7 +358,25 @@ class _NotebookPagesState extends State<_NotebookPages> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.hero case final hero?) ...[
-          hero,
+          NexModuleHero(
+            icon: hero.icon,
+            moduleId: hero.moduleId,
+            eyebrow: hero.eyebrow,
+            headline: words(context, 'pagesCount', {
+              'count': inView,
+              'noun': widget.template.noun.count.inContext(context),
+            }),
+            caption: hero.caption,
+            chips: [
+              ?notebookShelfNote(
+                context,
+                family,
+                widget.template,
+                loaded,
+                DateTime.now(),
+              ),
+            ],
+          ),
           const SizedBox(height: NexSpacing.md),
         ],
         if (family == NotebookFamily.homeCare)
@@ -328,8 +386,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
             dateKey: widget.template.dateKey,
           ),
         // The word, not a lone box-and-arrow icon: that read as Download to
-        // the people who live in this list. Selected is the archived view;
-        // the row below is the way back.
+        // the people who live in this list.
         if (_archive)
           Padding(
             padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.sm),
@@ -357,50 +414,47 @@ class _NotebookPagesState extends State<_NotebookPages> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: NexSpacing.xs),
-        Wrap(
-          spacing: NexSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (widget.template.dateKey != null)
-              InputChip(
-                key: const ValueKey('notebook-month-filter'),
-                avatar: const Icon(Icons.calendar_month_outlined),
-                label: Text(month?.title(context) ?? words(context, 'month')),
-                selected: month != null,
-                showCheckmark: false,
-                onPressed: _pickMonth,
-                // Clearing is on the chip itself, where the filter is.
-                onDeleted: month == null
-                    ? null
-                    : () => setState(() => _month = null),
-                deleteButtonTooltipMessage: MaterialLocalizations.of(context)
-                    .deleteButtonTooltip,
-              ),
-            if (const {
+        if (widget.template.dateKey != null ||
+            const {
               'study',
               'appointments',
               'housekeeping',
             }.contains(widget.template.key))
-              FilterChip(
-                key: const ValueKey('notebook-week-filter'),
-                label: Text(words(context, 'week')),
-                selected: _week,
-                onSelected: (value) => setState(() {
-                  _week = value;
-                  _month = null;
-                }),
-              ),
-            // Beside the month filter, where a person is already choosing
-            // what this list shows.
-            FilterChip(
-              key: const ValueKey('notebook-archive-filter'),
-              avatar: const Icon(Icons.archive_outlined),
-              label: Text(words(context, 'archiveFilter')),
-              selected: _archive,
-              onSelected: (value) => setState(() => _archive = value),
-            ),
-          ],
-        ),
+          Wrap(
+            spacing: NexSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (widget.template.dateKey != null)
+                InputChip(
+                  key: const ValueKey('notebook-month-filter'),
+                  avatar: const Icon(Icons.calendar_month_outlined),
+                  label: Text(month?.title(context) ?? words(context, 'month')),
+                  selected: month != null,
+                  showCheckmark: false,
+                  onPressed: _pickMonth,
+                  // Clearing is on the chip itself, where the filter is.
+                  onDeleted: month == null
+                      ? null
+                      : () => setState(() => _month = null),
+                  deleteButtonTooltipMessage: MaterialLocalizations.of(context)
+                      .deleteButtonTooltip,
+                ),
+              if (const {
+                'study',
+                'appointments',
+                'housekeeping',
+              }.contains(widget.template.key))
+                FilterChip(
+                  key: const ValueKey('notebook-week-filter'),
+                  label: Text(words(context, 'week')),
+                  selected: _week,
+                  onSelected: (value) => setState(() {
+                    _week = value;
+                    _month = null;
+                  }),
+                ),
+            ],
+          ),
         if (status != null)
           // Every state is one tap away instead of behind a drop-down.
           SingleChildScrollView(
@@ -463,40 +517,34 @@ class _NotebookPagesState extends State<_NotebookPages> {
 
   Widget _empty(BuildContext context, int inView) {
     final words = notebookScreenStrings;
-    final theme = Theme.of(context);
     final filtered = inView > 0;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(top: NexSpacing.lg),
-      child: Column(
-        children: [
-          Icon(
-            filtered ? Icons.search_off : widget.template.icon,
-            size: NexEmptyState.iconSize,
-            color: theme.colorScheme.outline,
-          ),
-          const SizedBox(height: NexSpacing.md),
-          Text(
-            filtered
-                ? words(context, 'noMatch')
-                : _archive
-                ? words(context, 'noArchived')
-                : widget.template.noun.none.inContext(context),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium,
-          ),
-          if (!filtered && !_archive) ...[
-            const SizedBox(height: NexSpacing.xs),
-            Text(
-              words(context, 'emptyHint', {
-                'name': widget.template.noun.fresh.inContext(context),
-              }),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
+    if (filtered) {
+      return NexEmptyState(
+        icon: Icons.search_off,
+        message: words(context, 'noMatch'),
+        action: TextButton(
+          key: const ValueKey('notebook-reset-empty'),
+          onPressed: _resetFilters,
+          child: Text(words(context, 'resetFilters')),
+        ),
+      );
+    }
+    if (_archive) {
+      return NexEmptyState(
+        icon: Icons.inventory_2_outlined,
+        message: words(context, 'noArchived'),
+      );
+    }
+    return NexEmptyState(
+      icon: widget.template.icon,
+      message: widget.template.noun.none.inContext(context),
+      action: Text(
+        words(context, 'emptyHint', {
+          'name': widget.template.noun.fresh.inContext(context),
+        }),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }
@@ -509,6 +557,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
     NotebookFamily family,
     Map<String, int> sessionNumbers,
     List<ModuleRecord> siblings,
+    Map<String, List<ModuleRecord>>? visitsByClient,
   ) {
     final theme = Theme.of(context);
     final template = widget.template;
@@ -519,16 +568,6 @@ class _NotebookPagesState extends State<_NotebookPages> {
         .where((option) => option.key == body[template.statusKey])
         .firstOrNull;
     final done = template.complete(body);
-    final detail = [
-      if (date != null && template.titleKey != template.dateKey)
-        nexModuleDateLabel(context, date),
-      if (status != null) status.label.inContext(context),
-    ];
-    final heading = template.titleKey == template.dateKey && date != null
-        ? nexModuleDateLabel(context, date)
-        : title.isEmpty
-        ? template.label.inContext(context)
-        : title;
     final muted = theme.colorScheme.onSurfaceVariant;
     final note = notebookRowNote(
       context,
@@ -536,8 +575,24 @@ class _NotebookPagesState extends State<_NotebookPages> {
       template,
       record,
       siblings,
-      sessionNumbers,
+      visitsByClient: visitsByClient,
     );
+    // A journal row leads with its day and sits under a band that names its
+    // month, so the numeric date beside it would say the same thing twice —
+    // and the writing, which is the page itself, is what a person came back
+    // to read.
+    final stamped = family == NotebookFamily.journals && date != null;
+    final journalPage =
+        stamped && template.titleKey == template.dateKey && note != null;
+    final heading = switch ((
+      template.titleKey == template.dateKey,
+      date,
+      journalPage,
+    )) {
+      (true, _, true) => note!.text,
+      (true, final day?, false) => nexModuleDateLabel(context, day),
+      _ => title.isEmpty ? template.label.inContext(context) : title,
+    };
     final leading = notebookRowLeading(
       context,
       family,
@@ -546,6 +601,9 @@ class _NotebookPagesState extends State<_NotebookPages> {
       sessionNumbers[record.id],
       done ? Icons.check : template.icon,
       done ? null : widget.hue.of(theme.brightness),
+      // The heading already names the month when the row's own title is its
+      // date; the stamp then carries the day alone.
+      stampMonth: template.titleKey != template.dateKey,
     );
     // Give amounts the whole row on compact or accessibility-sized layouts.
     final stackMoney =
@@ -558,6 +616,41 @@ class _NotebookPagesState extends State<_NotebookPages> {
       body,
       fullWidth: stackMoney,
     );
+    // A row with nothing but its own day says what it is waiting for
+    // instead — unless it already says what stage it is in. Home care says
+    // neither, because its note is the day's own distance from today.
+    final due =
+        note == null && status == null && family != NotebookFamily.homeCare
+        ? notebookRowDue(context, template, body, DateTime.now())
+        : null;
+    final alert = note?.alert ?? due?.alert ?? false;
+    // The date is the record's own time; the state is a tag on its name.
+    // Putting both on one grey line left three facts competing at the same
+    // weight, and the one a person scans for was the hardest to find.
+    final meta = [
+      if (date != null && template.titleKey != template.dateKey && !stamped)
+        nexModuleDateLabel(context, date),
+      if (family == NotebookFamily.orders && status != null)
+        status.label.inContext(context),
+      ?due?.text,
+      if (note != null && !journalPage) note.text,
+    ];
+    final journals = family == NotebookFamily.journals;
+    // The state lives at the end of the row, where an order's money does:
+    // one place to look for «how is this doing», and it can never squeeze the
+    // name it belongs to, however large the type.
+    final state = notebookRowState(context, family, template, body, done);
+    final end =
+        trailing ??
+        (state == null
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 132),
+                  child: state,
+                ),
+              ));
     return NexGroupedRow(
       index: i,
       count: count,
@@ -593,28 +686,17 @@ class _NotebookPagesState extends State<_NotebookPages> {
                               color: done ? muted : null,
                             ),
                           ),
-                          if (detail.isNotEmpty)
-                            Text(
-                              detail.join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: muted,
-                              ),
-                            ),
-                          if (note != null)
+                          if (meta.isNotEmpty)
                             Padding(
                               padding: const EdgeInsetsDirectional.only(top: 2),
                               child: Text(
-                                note,
+                                meta.join(' · '),
                                 key: ValueKey('notebook-note-${record.id}'),
-                                maxLines: family == NotebookFamily.journals
-                                    ? 2
-                                    : 1,
+                                maxLines: journals ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: family == NotebookFamily.beauty
-                                      ? theme.colorScheme.primary
+                                  color: alert
+                                      ? theme.colorScheme.error
                                       : muted,
                                 ),
                               ),
@@ -622,12 +704,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
                         ],
                       ),
                     ),
-                    if (!stackMoney) ?trailing,
-                    Icon(
-                      Icons.chevron_right,
-                      color: muted,
-                      size: family == NotebookFamily.journals ? 18 : null,
-                    ),
+                    if (!stackMoney) ?end,
                   ],
                 ),
                 if (stackMoney) ?trailing,

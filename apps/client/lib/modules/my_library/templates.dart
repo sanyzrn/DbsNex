@@ -8,6 +8,7 @@ const _noun = NotebookNoun(
   create: (en: 'Save new book', fa: 'ثبت کتاب تازه'),
   update: (en: 'Update book', fa: 'به‌روزرسانی کتاب'),
   none: (en: 'No books to show', fa: 'کتابی برای نمایش نیست'),
+  count: (en: 'books', fa: 'کتاب'),
 );
 
 const myLibraryTemplates = <NotebookTemplate>[
@@ -20,6 +21,9 @@ const myLibraryTemplates = <NotebookTemplate>[
     titleKey: 'title',
     dateKey: 'started',
     statusKey: 'state',
+    // A book that has been read is out of the way of the one being read, the
+    // same way a delivered order is: the list leads with what is still open.
+    finished: ['finished'],
     ordered: [('started', 'ended')],
     noun: _noun,
     fields: [
