@@ -321,8 +321,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           });
           var shownVisits = 0;
           for (final client in sorted) {
-            final visits =
-                groups['id:${client.id}'] ?? const <ModuleRecord>[];
+            final visits = groups['id:${client.id}'] ?? const <ModuleRecord>[];
             final numberById = {
               for (final (index, visit) in visits.indexed)
                 visit.id: visits.length - index,

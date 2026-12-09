@@ -184,9 +184,7 @@ class _PaymentSheetState extends State<PaymentSheet> {
               onPressed: widget.available <= BigInt.zero
                   ? null
                   : () {
-                      final value = int.tryParse(
-                        widget.available.toString(),
-                      );
+                      final value = int.tryParse(widget.available.toString());
                       if (value == null) return;
                       setState(() {
                         _amount.text = amountInput(

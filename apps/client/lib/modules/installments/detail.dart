@@ -640,94 +640,10 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
           NexSpacing.xl + nexBottomInset(context),
         ),
         children: [
-          NexPanel(
-            child: Padding(
-              padding: const EdgeInsets.all(NexSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.credit_score_outlined,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: NexSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          record.title.isEmpty
-                              ? instalmentProviderLabel(context, record)
-                              : record.title,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                      if (record.archived)
-                        Text(
-                          s(context, 'archivedBadge'),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.outline,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: NexSpacing.xs),
-                  Text(
-                    instalmentProviderLabel(context, record),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  Text(
-                    s(context, 'remaining'),
-                    style: theme.textTheme.labelMedium,
-                  ),
-                  Text(
-                    instalmentMoney(context, remaining, record.unit),
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  if (record.kind == 'purchase' && !_ownsDebt)
-                    Padding(
-                      padding: const EdgeInsets.only(top: NexSpacing.sm),
-                      child: Text(
-                        s(context, 'notCounted'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  if (record.isStatement)
-                    Padding(
-                      padding: const EdgeInsets.only(top: NexSpacing.sm),
-                      child: Text(
-                        s(
-                          context,
-                          record.mode == 'debt'
-                              ? 'debtStatement'
-                              : 'reconcileOnly',
-                        ),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  if (record.text('receiptRef').trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: NexSpacing.sm),
-                      child: Text(
-                        '${s(context, 'receiptRef')}: ${record.text('receiptRef')}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  if (record.archived)
-                    Padding(
-                      padding: const EdgeInsets.only(top: NexSpacing.sm),
-                      child: Text(
-                        s(context, 'archivedHint'),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          DetailSummaryPanel(
+            record: record,
+            remaining: remaining,
+            ownsDebt: _ownsDebt,
           ),
           const SizedBox(height: NexSpacing.md),
           if (next case final nextRow? when !record.archived)

@@ -5,6 +5,117 @@ import 'model.dart';
 import 'strings.dart';
 import 'widgets.dart';
 
+/// The card above a record's schedule: who the instalment is with, what is
+/// still owed today, and the facts that change how the record is read — a
+/// statement's mode, a purchase a statement already counts, the archive
+/// state. It states the same numbers the schedule below it derives, from the
+/// same record.
+class DetailSummaryPanel extends StatelessWidget {
+  const DetailSummaryPanel({
+    super.key,
+    required this.record,
+    required this.remaining,
+    required this.ownsDebt,
+  });
+
+  final InstalmentRecord record;
+  final BigInt remaining;
+
+  /// Whether this purchase owns its debt; one a statement already carries is
+  /// shown but not counted twice.
+  final bool ownsDebt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = installmentsStrings;
+    return NexPanel(
+      child: Padding(
+        padding: const EdgeInsets.all(NexSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.credit_score_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: NexSpacing.sm),
+                Expanded(
+                  child: Text(
+                    record.title.isEmpty
+                        ? instalmentProviderLabel(context, record)
+                        : record.title,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (record.archived)
+                  Text(
+                    s(context, 'archivedBadge'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            Text(
+              instalmentProviderLabel(context, record),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: NexSpacing.sm),
+            Text(s(context, 'remaining'), style: theme.textTheme.labelMedium),
+            Text(
+              instalmentMoney(context, remaining, record.unit),
+              style: theme.textTheme.headlineSmall,
+            ),
+            if (record.kind == 'purchase' && !ownsDebt)
+              Padding(
+                padding: const EdgeInsets.only(top: NexSpacing.sm),
+                child: Text(
+                  s(context, 'notCounted'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            if (record.isStatement)
+              Padding(
+                padding: const EdgeInsets.only(top: NexSpacing.sm),
+                child: Text(
+                  s(
+                    context,
+                    record.mode == 'debt' ? 'debtStatement' : 'reconcileOnly',
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            if (record.text('receiptRef').trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: NexSpacing.sm),
+                child: Text(
+                  '${s(context, 'receiptRef')}: ${record.text('receiptRef')}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            if (record.archived)
+              Padding(
+                padding: const EdgeInsets.only(top: NexSpacing.sm),
+                child: Text(
+                  s(context, 'archivedHint'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class DetailRowTile extends StatelessWidget {
   const DetailRowTile({
     super.key,
