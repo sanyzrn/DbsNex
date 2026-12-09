@@ -4,19 +4,18 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Switching a journal page between Morning and Evening keeps your writing.** In “Five Minutes with Myself”, you can write in both halves and save them together, even on a new page.
-- **Tailoring checks the delivery date even without a fitting.** A delivery date before the measuring day is now flagged, whether or not a fitting date is filled in.
-- **Notebook histories keep older visits.** A visit saved with a client name but no client id now appears in that client's history when the name belongs to one client. Beauty row notes and recaps also keep customers with the same name separate. A cancelled visit or no-show no longer counts as the next appointment or as a due date, and a book marked read is not counted as still being read.
-- **Order rows keep their due date.** An order with a stage now shows its due date beside the stage, with the date first.
-- **Installment payments start with the amount you can match.** A pending payment no longer makes the default amount exceed the balance. When it holds the whole balance, the sheet starts empty and says why, and the payment can still be saved as needing matching. The detail action pays the earliest open row, cancelled rows no longer show a bare zero, and a day heading sums what was paid or reduced.
-- **Installment summaries follow a reschedule.** The due date beside a record uses the moved date and skips cancelled installments. A second reschedule compares against it.
-
 ## v2.9.17
 
 - **Six notebooks, easier to browse.** Each notebook highlights what matters: the next appointment, orders with a balance, upcoming sessions, overdue pages, or the book you’re reading. Drag to rearrange notebooks, use clearer status filters, and open Archive from a labeled button.
 - **Client history is easier to follow.** See numbered visits, the last completed visit and the next appointment. Editing a visit is clearly separate from starting a new one with the same details. Import and export the client list from its menu.
 - **Order payments are clearer.** See payment status in the Order Intake list and jump from the payment summary to its fields. Tailoring and confectionery orders show the agreed amount, deposit and balance, with more room for amounts on narrow screens and at larger text sizes. Orders with a known total and no payments count as outstanding.
 - **Saved pages are easier to recognize and edit.** Titles, buttons and empty states use the language of each notebook, and feedback is clearer when saving, archiving or restoring a page.
+- **Switching a journal page between Morning and Evening keeps your writing.** In “Five Minutes with Myself”, you can write in both halves and save them together, even on a new page.
+- **Tailoring checks the delivery date even without a fitting.** A delivery date before the measuring day is now flagged, whether or not a fitting date is filled in.
+- **Notebook histories keep older visits.** A visit saved with a client name but no client id now appears in that client's history when the name belongs to one client. Beauty row notes and recaps also keep customers with the same name separate. A cancelled visit or no-show no longer counts as the next appointment or as a due date, and a book marked read is not counted as still being read. Gratitude entries preview the first thing you noted rather than the extra notes.
+- **Order rows keep their due date.** An order with a stage now shows its due date beside the stage, with the date first.
+- **Installment payments start with the amount you can match.** A pending payment no longer makes the default amount exceed the balance. When it holds the whole balance, the sheet starts empty and says why, and the payment can still be saved as needing matching. The detail action pays the earliest open row, cancelled rows no longer show a bare zero, and a day heading sums what was paid or reduced.
+- **Installment summaries follow a reschedule.** The due date beside a record uses the moved date and skips cancelled installments. A second reschedule compares against it.
 
 ## v2.9.16
 
