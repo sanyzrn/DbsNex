@@ -547,7 +547,17 @@ class _NotebookPagesState extends State<_NotebookPages> {
       done ? Icons.check : template.icon,
       done ? null : widget.hue.of(theme.brightness),
     );
-    final trailing = notebookRowTrailing(context, family, body);
+    // Give amounts the whole row on compact or accessibility-sized layouts.
+    final stackMoney =
+        family == NotebookFamily.orders &&
+        (MediaQuery.sizeOf(context).width <= 360 ||
+            MediaQuery.textScalerOf(context).scale(14) >= 18);
+    final trailing = notebookRowTrailing(
+      context,
+      family,
+      body,
+      fullWidth: stackMoney,
+    );
     return NexGroupedRow(
       index: i,
       count: count,
@@ -561,57 +571,66 @@ class _NotebookPagesState extends State<_NotebookPages> {
               horizontal: NexSpacing.md,
               vertical: NexSpacing.sm,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (leading case final mark?) ...[
-                  mark,
-                  const SizedBox(width: NexSpacing.md),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        heading,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: done ? muted : null,
-                        ),
-                      ),
-                      if (detail.isNotEmpty)
-                        Text(
-                          detail.join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: muted,
-                          ),
-                        ),
-                      if (note != null)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(top: 2),
-                          child: Text(
-                            note,
-                            key: ValueKey('notebook-note-${record.id}'),
-                            maxLines: family == NotebookFamily.journals ? 2 : 1,
+                Row(
+                  children: [
+                    if (leading case final mark?) ...[
+                      mark,
+                      const SizedBox(width: NexSpacing.md),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            heading,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: family == NotebookFamily.beauty
-                                  ? theme.colorScheme.primary
-                                  : muted,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: done ? muted : null,
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                          if (detail.isNotEmpty)
+                            Text(
+                              detail.join(' · '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                          if (note != null)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(top: 2),
+                              child: Text(
+                                note,
+                                key: ValueKey('notebook-note-${record.id}'),
+                                maxLines: family == NotebookFamily.journals
+                                    ? 2
+                                    : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: family == NotebookFamily.beauty
+                                      ? theme.colorScheme.primary
+                                      : muted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!stackMoney) ?trailing,
+                    Icon(
+                      Icons.chevron_right,
+                      color: muted,
+                      size: family == NotebookFamily.journals ? 18 : null,
+                    ),
+                  ],
                 ),
-                ?trailing,
-                Icon(
-                  Icons.chevron_right,
-                  color: muted,
-                  size: family == NotebookFamily.journals ? 18 : null,
-                ),
+                if (stackMoney) ?trailing,
               ],
             ),
           ),
