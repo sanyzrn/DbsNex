@@ -48,12 +48,15 @@ String? notebookShelfNote(
               ),
             });
     case NotebookFamily.orders:
-      final open = [
-        for (final page in mine)
-          if (notebookOrderSettlement(page.body).balance case final balance?
-              when balance > BigInt.zero)
-            page,
-      ].length;
+      final open = mine.where((page) {
+        final settlement = notebookOrderSettlement(page.body);
+        // An unpaid order owes its entire known total, even when the card
+        // has no payment breakdown from which to derive a balance.
+        final outstanding = settlement.state == NotebookOrderState.unpaid
+            ? settlement.total
+            : settlement.balance;
+        return outstanding != null && outstanding > BigInt.zero;
+      }).length;
       return open > 0 ? words(context, 'tileOpen', {'n': open}) : latest();
     case NotebookFamily.homeCare:
       final overdue = [
