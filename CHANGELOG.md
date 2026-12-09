@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **See an order’s payment status at a glance.** The Order intake list shows payment status, and a live payment summary lets you jump straight to the payment fields.
 - **Each notebook reads a saved record its own way.** A returning client's visit opens with their earlier visits and results; an order shows its total, paid and balance as a ledger; a session counts its place in the course and follows the previous session; housework is read week by week; a journal leads with the day and the writing; a book shows its reading state and where it sits in the journey.
 - **Client history is easier to follow and harder to mistake.** Visits are numbered, the last completed visit is marked, and every row shows that opening it edits that visit rather than starting a new one. The next appointment appears on the client row.
 - **Each notebook speaks its own words.** The button, the empty list and the screen title now say what that notebook keeps — a new visit, a new order, a new book — and a saved record opens as an edit with its own date and state at the top, so it is never mistaken for a new one. The “Start a new visit with these details” action makes it clear that it creates a separate record.

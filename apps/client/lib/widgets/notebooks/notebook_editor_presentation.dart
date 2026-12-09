@@ -1,6 +1,29 @@
 part of 'notebook_screen.dart';
 
 extension _NotebookEditorPresentation on _NotebookEditorState {
+  NotebookField? get _moneyField =>
+      const ['payments', 'depositRial', 'totalRial']
+          .map((key) => _fields.where((field) => field.key == key).firstOrNull)
+          .nonNulls
+          .firstOrNull;
+
+  // Wait for the details panel to finish growing before measuring the target.
+  void _scrollToPaymentsAfterOpening(Duration opening) {
+    Future.delayed(opening + const Duration(milliseconds: 60), () {
+      if (!mounted || !_details || _busy) return;
+      final target = _anchors[_moneyField?.key]?.currentContext;
+      if (target == null || !target.mounted) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.1,
+          duration: NexMotion.of(target, NexMotion.standard),
+          curve: NexMotion.curve,
+        ),
+      );
+    });
+  }
+
   /// The words of the screen, so a record that exists never reads as a form
   /// for one that does not. Every family says it in its own word — «ویرایش
   /// مراجعه» against «مراجعهٔ تازه», «ویرایش کتاب» against «کتاب تازه» — and
@@ -76,13 +99,26 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
           ],
-          _NotebookRecap(
-            family: notebookFamilyOf(widget.store.module),
-            template: template,
-            seed: _seed,
-            record: widget.record,
-            siblings: widget.siblings,
-          ),
+          // An order with amounts tells its money story here, live from the
+          // form: the numbers follow every keystroke, so the card can never
+          // be a stale copy of the last save. The static recap stays for the
+          // families whose story is not the form's own numbers.
+          if (template.orderAmounts)
+            ListenableBuilder(
+              listenable: Listenable.merge(_controllers.values.toList()),
+              builder: (context, _) => _NotebookOrderSettlement(
+                body: _raw,
+                onEditPayments: _moneyField == null ? null : _revealPayments,
+              ),
+            )
+          else
+            _NotebookRecap(
+              family: notebookFamilyOf(widget.store.module),
+              template: template,
+              seed: _seed,
+              record: widget.record,
+              siblings: widget.siblings,
+            ),
           if (archived) ...[
             const SizedBox(height: NexSpacing.sm),
             Container(

@@ -282,6 +282,13 @@ class _NotebookEditorState extends State<_NotebookEditor> {
 
   final _anchors = <String, GlobalKey>{};
 
+  void _revealPayments() {
+    if (_busy) return;
+    final opening = NexMotion.of(context, NexMotion.standard);
+    setState(() => _details = true);
+    _scrollToPaymentsAfterOpening(opening);
+  }
+
   /// Brings the first field that needs attention into view and gives it the
   /// keyboard's focus path, however far down the form or deep in the optional
   /// details it is. The message under the form names it; this takes the
@@ -463,7 +470,6 @@ class _NotebookEditorState extends State<_NotebookEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final words = notebookScreenStrings;
     final isArchived = _seed['archived'] == true;
     final previous = widget.previousVisit;
@@ -595,29 +601,6 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                             _field(field),
                         ],
                       ),
-                    ),
-                  if (widget.template.orderAmounts)
-                    ListenableBuilder(
-                      listenable: Listenable.merge(
-                        _controllers.values.toList(),
-                      ),
-                      builder: (context, _) {
-                        final amounts = notebookOrderAmounts(_raw);
-                        final total = amounts.total, balance = amounts.balance;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (total != null)
-                              Text(
-                                '${words(context, 'total')} · ${nexTomanText(total, l10n)}',
-                              ),
-                            if (balance != null)
-                              Text(
-                                '${words(context, 'balance')} · ${nexTomanText(balance, l10n)}',
-                              ),
-                          ],
-                        );
-                      },
                     ),
                 ],
               ),

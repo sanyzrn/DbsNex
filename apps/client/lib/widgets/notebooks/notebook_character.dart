@@ -387,25 +387,84 @@ Widget? notebookRowLeading(
   return icon == null ? null : NexIconTile(icon, color: hue);
 }
 
-/// The end of an order row: what was agreed and what is still open, aligned
-/// as a ledger.
+/// The end of an order row: what was agreed, and the state of paying it back,
+/// aligned as a ledger. The second line is the state in words rather than
+/// another number — «Balance 0» made a settled order read like arithmetic,
+/// and a row with no second line at all could be either settled or never
+/// paid. Finding the order that still owes something is now a scan for
+/// the open-balance mark, not a comparison of two numbers on every row.
 Widget? notebookRowTrailing(
   BuildContext context,
   NotebookFamily family,
   Map<String, Object?> body,
 ) {
   if (family != NotebookFamily.orders) return null;
-  final reading = notebookMoneyReading(body);
-  final total = reading.total;
+  final settlement = notebookOrderSettlement(body);
+  final total = settlement.total;
   if (total == null) return null;
   final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
   final muted = theme.colorScheme.onSurfaceVariant;
   final l10n = AppLocalizations.of(context);
-  final balance = reading.balance;
+  final words = notebookScreenStrings;
+  Widget mark(IconData icon, String text, Color color) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 14, color: color),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+          style: theme.textTheme.labelSmall?.copyWith(color: color),
+        ),
+      ),
+    ],
+  );
+  final stateLine = switch (settlement.state) {
+    // An unfinished payment row keeps the total only: the number it would
+    // show is not knowable, and the card on the record says exactly why.
+    NotebookOrderState.noTotal ||
+    NotebookOrderState.itemsUnpriced ||
+    NotebookOrderState.awaitingAmount => null,
+    NotebookOrderState.partial => mark(
+      Icons.schedule_outlined,
+      words(context, 'balanceOf', {
+        'amount': nexTomanText(settlement.balance!, l10n),
+      }),
+      scheme.primary,
+    ),
+    NotebookOrderState.settled => mark(
+      Icons.check_circle_outline,
+      words(context, 'settlementSettled'),
+      muted,
+    ),
+    NotebookOrderState.unpaid => mark(
+      Icons.radio_button_unchecked,
+      words(context, 'rowNotPaid'),
+      muted,
+    ),
+    NotebookOrderState.overpaid => mark(
+      Icons.warning_amber_outlined,
+      words(context, 'rowOverpaid', {
+        'amount': nexTomanText(settlement.balance!.abs(), l10n),
+      }),
+      scheme.error,
+    ),
+  };
   return ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 128),
     child: Padding(
-      padding: const EdgeInsetsDirectional.only(end: NexSpacing.xs),
+      // A breath between the order's name and its money: the two were
+      // touching, and a long title made them read as one line.
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        NexSpacing.sm,
+        0,
+        NexSpacing.xs,
+        0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
@@ -417,16 +476,7 @@ Widget? notebookRowTrailing(
             textAlign: TextAlign.end,
             style: theme.textTheme.labelLarge,
           ),
-          if (balance != null && balance != total)
-            Text(
-              notebookScreenStrings(context, 'balanceOf', {
-                'amount': nexTomanText(balance, l10n),
-              }),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.labelSmall?.copyWith(color: muted),
-            ),
+          ?stateLine,
         ],
       ),
     ),
