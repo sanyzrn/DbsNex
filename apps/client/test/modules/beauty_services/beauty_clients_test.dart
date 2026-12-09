@@ -341,6 +341,25 @@ void main() {
       });
     }
 
+    Future<void> openPages(WidgetTester tester, String template) async {
+      await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(ValueKey('notebook-template-$template')));
+      await settleNotebook(tester);
+    }
+
+    /// The recap's own lines, so a test reads what the record recalls without
+    /// depending on where a name sits in the widget tree.
+    String recapText(WidgetTester tester) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const ValueKey('notebook-recap-beauty')),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((text) => text.data ?? '')
+        .join('\n');
+
     Future<void> openHistory(
       WidgetTester tester, {
       String language = 'en',
@@ -400,6 +419,265 @@ void main() {
       expect(
         find.byKey(const ValueKey('notebook-client-visit-booked')),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('a visit saved before the shared list still finds its client', (
+      tester,
+    ) async {
+      await store.put('client', 'sara', {
+        'person': {'id': 'sara', 'name': 'Sara'},
+      });
+      await store.put('page', 'legacy', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-11-01',
+      });
+      await openHistory(tester);
+      final sara = find.byKey(
+        ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
+      );
+      expect(sara, findsOneWidget);
+      await tester.tap(sara);
+      await settleNotebook(tester);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-legacy')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('two clients with one name keep their own visits', (
+      tester,
+    ) async {
+      await store.put('client', 'sara-a', {
+        'person': {'id': 'sara-a', 'name': 'Sara'},
+      });
+      await store.put('client', 'sara-b', {
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+      });
+      await store.put('page', 'linked', {
+        'template': 'nails',
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+        'visitDate': '2026-11-02',
+      });
+      await store.put('page', 'legacy', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-11-01',
+      });
+      await openHistory(tester);
+      final a = find.byKey(const ValueKey('notebook-client-tile-sara-a'));
+      final b = find.byKey(const ValueKey('notebook-client-tile-sara-b'));
+      expect(a, findsOneWidget);
+      expect(b, findsOneWidget);
+
+      await tester.tap(b);
+      await settleNotebook(tester);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-linked')),
+        findsOneWidget,
+      );
+      // A name shared by two customers is not evidence for either one.
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-legacy')),
+        findsNothing,
+      );
+      await tester.tap(find.descendant(of: b, matching: find.text('Sara')));
+      await settleNotebook(tester);
+
+      await tester.tap(a);
+      await settleNotebook(tester);
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-linked')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('notebook-client-visit-legacy')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a namesake is not a returning client on the row', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await store.put('client', 'sara-a', {
+        'person': {'id': 'sara-a', 'name': 'Sara'},
+      });
+      await store.put('client', 'sara-b', {
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+      });
+      await store.put('page', 'a-visit', {
+        'template': 'nails',
+        'person': {'id': 'sara-a', 'name': 'Sara'},
+        'visitDate': '2026-11-01',
+      });
+      await store.put('page', 'b-old', {
+        'template': 'nails',
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+        'visitDate': '2026-10-01',
+      });
+      await store.put('page', 'b-visit', {
+        'template': 'nails',
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+        'visitDate': '2026-11-02',
+      });
+      // A visit from before the shared list: its name alone matches both
+      // customers, so it is evidence about neither.
+      await store.put('page', 'legacy', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-11-03',
+      });
+      await openPages(tester, 'nails');
+
+      String note(String id) =>
+          tester.widget<Text>(find.byKey(ValueKey('notebook-note-$id'))).data!;
+      // Her own earlier visit is counted; her namesake's and the ambiguous
+      // name-only visit are not.
+      expect(note('b-visit'), contains('1 earlier visits'));
+      expect(note('b-old'), contains('First visit'));
+      expect(note('a-visit'), contains('First visit'));
+      expect(note('legacy'), contains('First visit'));
+    });
+
+    testWidgets('a namesake is not in a returning client’s recap', (
+      tester,
+    ) async {
+      await store.put('client', 'sara-a', {
+        'person': {'id': 'sara-a', 'name': 'Sara'},
+      });
+      await store.put('client', 'sara-b', {
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+      });
+      await store.put('page', 'a-visit', {
+        'template': 'nails',
+        'person': {'id': 'sara-a', 'name': 'Sara'},
+        'visitDate': '2026-11-01',
+        'service': 'Hydra',
+      });
+      await store.put('page', 'b-old', {
+        'template': 'nails',
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+        'visitDate': '2026-10-01',
+        'service': 'Trim',
+      });
+      await store.put('page', 'b-visit', {
+        'template': 'nails',
+        'person': {'id': 'sara-b', 'name': 'Sara'},
+        'visitDate': '2026-11-02',
+        'service': 'Colour',
+      });
+      await openPages(tester, 'nails');
+      await tap(tester, 'notebook-page-b-visit');
+
+      // The recap recalls her own earlier visit and nothing of her namesake's.
+      final recap = recapText(tester);
+      expect(recap, contains('Returning client'));
+      expect(recap, contains('Trim'));
+      expect(recap, isNot(contains('Hydra')));
+    });
+
+    testWidgets(
+      'an ambiguous legacy visit is not recalled for either namesake',
+      (tester) async {
+        await store.put('client', 'sara-a', {
+          'person': {'id': 'sara-a', 'name': 'Sara'},
+        });
+        await store.put('client', 'sara-b', {
+          'person': {'id': 'sara-b', 'name': 'Sara'},
+        });
+        await store.put('page', 'legacy', {
+          'template': 'nails',
+          'person': 'Sara',
+          'visitDate': '2026-09-01',
+          'service': 'Old',
+        });
+        await store.put('page', 'a-visit', {
+          'template': 'nails',
+          'person': {'id': 'sara-a', 'name': 'Sara'},
+          'visitDate': '2026-11-01',
+        });
+        await store.put('page', 'b-visit', {
+          'template': 'nails',
+          'person': {'id': 'sara-b', 'name': 'Sara'},
+          'visitDate': '2026-11-02',
+        });
+        await openPages(tester, 'nails');
+        await tap(tester, 'notebook-page-b-visit');
+        final recap = recapText(tester);
+        expect(recap, contains('First visit'));
+        expect(recap, isNot(contains('Old')));
+
+        await tester.pageBack();
+        await settleNotebook(tester);
+        await tap(tester, 'notebook-page-a-visit');
+        final other = recapText(tester);
+        expect(other, contains('First visit'));
+        expect(other, isNot(contains('Old')));
+      },
+    );
+
+    testWidgets('an unambiguous legacy visit still returns to its client', (
+      tester,
+    ) async {
+      await store.put('client', 'sara', {
+        'person': {'id': 'sara', 'name': 'Sara'},
+      });
+      await store.put('page', 'legacy', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-09-01',
+        'service': 'Old',
+      });
+      await store.put('page', 'visit', {
+        'template': 'nails',
+        'person': {'id': 'sara', 'name': 'Sara'},
+        'visitDate': '2026-11-02',
+      });
+      await openPages(tester, 'nails');
+      await tap(tester, 'notebook-page-visit');
+      final recap = recapText(tester);
+      expect(recap, contains('Returning client'));
+      expect(recap, contains('Old'));
+    });
+
+    testWidgets('a cancelled visit is not the next appointment on the shelf', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final cancelledDay = DateTime(now.year, now.month, now.day + 5);
+      final nextDay = DateTime(now.year, now.month, now.day + 10);
+      await putVisit(
+        'cancelled',
+        'nails',
+        'Sara',
+        notebookDateText(cancelledDay),
+      );
+      await store.put('page', 'cancelled', {
+        ...(await store.get('page', 'cancelled'))!,
+        'status': 'cancelled',
+      });
+      await putVisit('next', 'nails', 'Sara', notebookDateText(nextDay));
+      await store.put('page', 'legacy-earlier', {
+        'template': 'nails',
+        'person': 'Sara',
+        'visitDate': '2026-09-01',
+      });
+      await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+      await settleNotebook(tester);
+      final tile = tester.widget<NexShelfTile>(
+        find.byKey(const ValueKey('notebook-template-nails')),
+      );
+      final context = tester.element(
+        find.byKey(const ValueKey('notebook-template-nails')),
+      );
+      expect(tile.subtitle, contains(nexModuleDateLabel(context, nextDay)));
+      expect(
+        tile.subtitle,
+        isNot(contains(nexModuleDateLabel(context, cancelledDay))),
       );
     });
 

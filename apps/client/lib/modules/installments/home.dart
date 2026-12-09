@@ -577,14 +577,21 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       final days = byDay.keys.toList()..sort();
       for (final day in days) {
         final dayItems = byDay[day]!;
-        if (dayItems.length > 1) {
+        // A closed group says what was paid or reduced, not a zero that
+        // reads like a mistake; a cancelled group has no amount to sum.
+        if (group != InstallmentGroup.cancelled && dayItems.length > 1) {
           result.add(
             InstalmentDayHeading(
               day: day,
               count: dayItems.length,
               amount: instalmentMoney(
                 context,
-                dayItems.fold(BigInt.zero, (sum, line) => sum + line.remaining),
+                dayItems.fold(BigInt.zero, (sum, line) {
+                  final standing = line.standing;
+                  return standing.remaining > BigInt.zero
+                      ? sum + standing.remaining
+                      : sum + standing.paid + standing.adjusted;
+                }),
                 dayItems.first.record.unit,
               ),
             ),

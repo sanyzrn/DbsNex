@@ -722,20 +722,23 @@ List<ModuleDue> notebookDues(
   return [
     for (final record in records)
       if (record.body['archived'] != true)
-        if (byKey[record.body['template']] case final template?)
-          if (!template.complete(record.body))
-            for (final field in template.fields)
-              if (field.due)
-                if (notebookDay(record.body[field.key]) case final day?)
-                  if (!day.isBefore(first) && !day.isAfter(last))
-                    ModuleDue(
-                      id: '${record.id}.${field.key}',
-                      recordKind: kind,
-                      recordId: record.id,
-                      at: day,
-                      title: template.title(record.body),
-                      kind: '${template.key}.${field.key}',
-                      private: true,
-                    ),
+        // A cancelled visit or a no-show is not a due date: its next
+        // appointment was called off with it.
+        if (notebookVisitNoService(record.body) == null)
+          if (byKey[record.body['template']] case final template?)
+            if (!template.complete(record.body))
+              for (final field in template.fields)
+                if (field.due)
+                  if (notebookDay(record.body[field.key]) case final day?)
+                    if (!day.isBefore(first) && !day.isAfter(last))
+                      ModuleDue(
+                        id: '${record.id}.${field.key}',
+                        recordKind: kind,
+                        recordId: record.id,
+                        at: day,
+                        title: template.title(record.body),
+                        kind: '${template.key}.${field.key}',
+                        private: true,
+                      ),
   ];
 }

@@ -7,6 +7,7 @@ class _NotebookRecap extends StatelessWidget {
     required this.seed,
     required this.record,
     required this.siblings,
+    this.clients = const [],
   });
 
   final NotebookFamily family;
@@ -14,6 +15,11 @@ class _NotebookRecap extends StatelessWidget {
   final Map<String, Object?> seed;
   final ModuleRecord? record;
   final List<ModuleRecord> siblings;
+
+  /// The shared client list, so a returning client's earlier visits are the
+  /// ones the same identity rules give them: the stable id first, and a
+  /// legacy name alone only where it names one customer.
+  final List<ModuleRecord> clients;
 
   @override
   Widget build(BuildContext context) {
@@ -82,18 +88,23 @@ class _NotebookRecap extends StatelessWidget {
 
   Widget _beauty(BuildContext context) {
     final words = notebookScreenStrings;
-    final person = notebookClientKey(seed);
+    final idsByName = notebookClientIdsByName(clients);
+    final person = notebookClientVisitKey(seed, idsByName);
     if (person.isEmpty) return const SizedBox.shrink();
     final day = record == null
         ? DateTime.now()
         : _notebookDayOf(record!, template.dateKey);
+    final history = notebookVisitsByClientIndex(
+      siblings,
+      dateKey: template.dateKey,
+      idsByName: idsByName,
+    );
     final earlier =
         [
-          for (final visit in siblings)
+          for (final visit in history[person] ?? const <ModuleRecord>[])
             if (visit.id != record?.id &&
-                visit.body['archived'] != true &&
+                notebookVisitNoService(visit.body) == null &&
                 visit.body['template'] == template.key &&
-                notebookClientKey(visit.body) == person &&
                 !_notebookDayOf(visit, template.dateKey).isAfter(day))
               visit,
         ]..sort((a, b) {

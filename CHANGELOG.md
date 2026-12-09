@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Notebook histories keep older visits.** A visit saved with a client name but no client id now appears in that client's history when the name belongs to one client. Beauty row notes and recaps also keep customers with the same name separate. A cancelled visit or no-show no longer counts as the next appointment or as a due date, and a book marked read is not counted as still being read.
+- **Order rows keep their due date.** An order with a stage now shows its due date beside the stage, with the date first.
+- **Installment payments start with the amount you can match.** A pending payment no longer makes the default amount exceed the balance. When it holds the whole balance, the sheet starts empty and says why, and the payment can still be saved as needing matching. The detail action pays the earliest open row, cancelled rows no longer show a bare zero, and a day heading sums what was paid or reduced.
+- **Installment summaries follow a reschedule.** The due date beside a record uses the moved date and skips cancelled installments. A second reschedule compares against it.
+
 ## v2.9.17
 
 - **Six notebooks, easier to browse.** Each notebook highlights what matters: the next appointment, orders with a balance, upcoming sessions, overdue pages, or the book you’re reading. Drag to rearrange notebooks, use clearer status filters, and open Archive from a labeled button.

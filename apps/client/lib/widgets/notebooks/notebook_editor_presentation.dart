@@ -118,6 +118,7 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
               seed: _seed,
               record: widget.record,
               siblings: widget.siblings,
+              clients: widget.clients,
             ),
           if (archived) ...[
             const SizedBox(height: NexSpacing.sm),

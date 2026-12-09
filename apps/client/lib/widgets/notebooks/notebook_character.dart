@@ -47,19 +47,69 @@ DateTime notebookWeekStart(DateTime day, {required bool solar}) {
   return DateTime(day.year, day.month, day.day - (day.weekday - start) % 7);
 }
 
+/// The stable ids of the shared client list, folded name by name.
+///
+/// Building it once per list is what lets a row note, a list and a recap
+/// resolve identity the same way: a record keeps the id it was saved with,
+/// and a legacy name-only record joins the one client that has that name.
+Map<String, Set<String>> notebookClientIdsByName(List<ModuleRecord> clients) {
+  final idsByName = <String, Set<String>>{};
+  for (final client in clients) {
+    final name = notebookClientId(notebookText(client.body['person']));
+    if (name.isNotEmpty) (idsByName[name] ??= <String>{}).add(client.id);
+  }
+  return idsByName;
+}
+
+/// The key one record is grouped under, given the ids of the shared list.
+///
+/// The stable id is what keeps two customers with one name apart. A legacy
+/// visit carries only a name, so it joins a client only when exactly one
+/// client has that name; an ambiguous name is left unassigned rather than
+/// given to the wrong person. Without a client list — a notebook that has no
+/// shared customers — the name remains the only thing a record is known by.
+String notebookClientVisitKey(
+  Map<String, Object?> body,
+  Map<String, Set<String>>? idsByName,
+) {
+  if (idsByName == null) return notebookClientKey(body);
+  final person = body['person'];
+  final name = notebookClientId(
+    notebookText(person is Map ? person['name'] : person),
+  );
+  final id = notebookText(notebookMap(person)['id']);
+  if (id.isNotEmpty) return 'id:$id';
+  if (name.isEmpty) return '';
+  final ids = idsByName[name];
+  if (ids == null) return 'name:$name';
+  return ids.length == 1 ? 'id:${ids.single}' : '';
+}
+
 /// Every visit of one client, newest first, so «سارا» and «سارا » are one
-/// person. Nex files customers by name: a visit saved before the shared list
-/// existed carries only a name, and one saved from it carries the same name
-/// and a stable id. The name is what both have, and reading the stable id
-/// alone would hide the older visit from the returning client's recap.
+/// person through an unambiguous name while two customers who share a name
+/// keep their own visits.
 Map<String, List<ModuleRecord>> notebookVisitsByClient(
   List<ModuleRecord> pages, {
   String? dateKey = 'visitDate',
+  List<ModuleRecord> clients = const [],
+}) => notebookVisitsByClientIndex(
+  pages,
+  dateKey: dateKey,
+  idsByName: clients.isEmpty ? null : notebookClientIdsByName(clients),
+);
+
+/// [notebookVisitsByClient] over an index already built by
+/// [notebookClientIdsByName], for a screen that resolves the same customers
+/// row by row without rebuilding the index for every one of them.
+Map<String, List<ModuleRecord>> notebookVisitsByClientIndex(
+  List<ModuleRecord> pages, {
+  String? dateKey = 'visitDate',
+  Map<String, Set<String>>? idsByName,
 }) {
   final grouped = <String, List<ModuleRecord>>{};
   for (final page in pages) {
     if (page.body['archived'] == true) continue;
-    final key = notebookClientKey(page.body);
+    final key = notebookClientVisitKey(page.body, idsByName);
     if (key.isEmpty) continue;
     (grouped[key] ??= []).add(page);
   }
@@ -207,6 +257,7 @@ String notebookRecordEcho(
     'formula',
     'goal',
     'takeaway',
+    'first',
     'notes',
     'details',
     'opinion',
@@ -268,18 +319,24 @@ NotebookRowNote? notebookRowNote(
   ModuleRecord record,
   List<ModuleRecord> siblings, {
   Map<String, List<ModuleRecord>>? visitsByClient,
+  Map<String, Set<String>>? clientsByName,
 }) {
   final words = notebookScreenStrings;
   switch (family) {
     case NotebookFamily.beauty:
-      final key = notebookClientKey(record.body);
+      final key = notebookClientVisitKey(record.body, clientsByName);
       final day = _notebookDayOf(record, template.dateKey);
       final history =
           visitsByClient ??
-          notebookVisitsByClient(siblings, dateKey: template.dateKey);
+          notebookVisitsByClientIndex(
+            siblings,
+            dateKey: template.dateKey,
+            idsByName: clientsByName,
+          );
       final earlier = [
         for (final visit in history[key] ?? const <ModuleRecord>[])
           if (visit.id != record.id &&
+              notebookVisitNoService(visit.body) == null &&
               !_notebookDayOf(visit, template.dateKey).isAfter(day))
             visit,
       ];

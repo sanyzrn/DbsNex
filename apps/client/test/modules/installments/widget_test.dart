@@ -214,6 +214,180 @@ void main() {
     expect(record.standing('r1', DateTime(2026, 1, 15)).status, 'paid');
   });
 
+  testWidgets('a pending payment leaves only the available amount to match', (
+    tester,
+  ) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        rows: [rowBody('r1', 100000, due: '2026-02-01')],
+        events: [
+          eventBody(
+            'e1',
+            'r1',
+            'payment',
+            '2026-01-10',
+            amount: 40000,
+            pending: true,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-pay-r1')));
+    await settle(tester);
+    final amount = find.descendant(
+      of: find.byKey(const ValueKey('payment-amount')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(amount).controller!.text, '6,000');
+    await tester.tap(find.byKey(const ValueKey('payment-full')));
+    await settle(tester);
+    expect(tester.widget<TextField>(amount).controller!.text, '6,000');
+  });
+
+  testWidgets('a pending payment that covers the balance leaves no match', (
+    tester,
+  ) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        rows: [rowBody('r1', 100000, due: '2026-02-01')],
+        events: [
+          eventBody(
+            'e1',
+            'r1',
+            'payment',
+            '2026-01-10',
+            amount: 100000,
+            pending: true,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-pay-r1')));
+    await settle(tester);
+    final amount = find.descendant(
+      of: find.byKey(const ValueKey('payment-amount')),
+      matching: find.byType(TextField),
+    );
+    // Nothing can be matched, so the form does not start with an amount
+    // that Save would refuse.
+    expect(tester.widget<TextField>(amount).controller!.text, isEmpty);
+    expect(find.byKey(const ValueKey('payment-no-match-left')), findsOneWidget);
+    final full = tester.widget<TextButton>(
+      find.byKey(const ValueKey('payment-full')),
+    );
+    expect(full.onPressed, isNull);
+
+    // The unmatched flow is unchanged: the balance stays, and the payment
+    // waits for matching.
+    await tester.enterText(amount, '10,000');
+    await settle(tester);
+    final sheetScrollable = find
+        .descendant(
+          of: find.byType(PaymentSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('payment-unmatched')),
+      150,
+      scrollable: sheetScrollable,
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('payment-unmatched')));
+    await settle(tester);
+    final save = find.byKey(const ValueKey('payment-save'));
+    await tester.scrollUntilVisible(save, 150, scrollable: sheetScrollable);
+    await tester.tap(save.hitTestable());
+    await settle(tester);
+    final record = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(
+      record.standing('r1', DateTime(2026, 1, 15)).remaining,
+      BigInt.from(100000),
+    );
+    final unmatched = record.events.where(
+      (event) => event.kind == 'unmatchedPayment',
+    );
+    expect(unmatched, hasLength(1));
+    expect(unmatched.single.amountRial, BigInt.from(100000));
+  });
+
+  testWidgets('the detail action pays the earliest open row', (tester) async {
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        rows: [
+          rowBody('r1', 100000, due: '2026-03-01'),
+          rowBody('r2', 100000, due: '2026-02-01'),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: DateTime(2026, 1, 15),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-detail-pay')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('payment-full')));
+    await settle(tester);
+    final save = find.byKey(const ValueKey('payment-save'));
+    await tester.scrollUntilVisible(
+      save,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(PaymentSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(save.hitTestable());
+    await settle(tester);
+    final record = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(record.standing('r2', DateTime(2026, 1, 15)).remaining, BigInt.zero);
+    expect(
+      record.standing('r1', DateTime(2026, 1, 15)).remaining,
+      BigInt.from(100000),
+    );
+  });
+
   testWidgets(
     'a reconciliation statement stays reachable and says it is not counted',
     (tester) async {

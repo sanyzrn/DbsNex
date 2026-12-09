@@ -10,6 +10,7 @@ import 'package:nex_client/modules/installments/model.dart';
 import 'package:nex_client/modules/installments/privacy.dart';
 import 'package:nex_client/modules/installments/settings.dart';
 import 'package:nex_client/modules/installments/statement_editor.dart';
+import 'package:nex_client/modules/installments/widgets.dart';
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/platform/nex_services.dart';
 
@@ -882,6 +883,48 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Cancelled'), findsWidgets);
+      // A cancelled row has no amount to show: the status chip says what
+      // happened, and a bare zero would read like a mistake.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('installments-line-r3')),
+          matching: find.textContaining('0 tomans'),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a day of paid rows says what was paid', (tester) async {
+      await store.put(
+        'purchase',
+        'p1',
+        purchaseBody(
+          title: 'Two paid',
+          rows: [
+            rowBody('r1', 600000, due: '2026-01-10'),
+            rowBody('r2', 600000, due: '2026-01-10'),
+          ],
+          events: [
+            eventBody('e1', 'r1', 'payment', '2026-01-10', amount: 600000),
+            eventBody('e2', 'r2', 'payment', '2026-01-10', amount: 600000),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+      );
+      await settle(tester);
+      final heading = find.byType(InstalmentDayHeading);
+      await tester.scrollUntilVisible(
+        heading,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
+      final widget = tester.widget<InstalmentDayHeading>(heading);
+      expect(widget.count, 2);
+      expect(widget.amount, contains('120,000'));
+      expect(widget.amount, isNot('0 tomans'));
     });
 
     testWidgets('Persian dashboard and editor fit a narrow phone', (
