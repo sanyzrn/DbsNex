@@ -228,6 +228,7 @@ const personalJournalsTemplates = <NotebookTemplate>[
     titleKey: 'date',
     dateKey: 'date',
     statusKey: 'phase',
+    retainHiddenInput: true,
     noun: _noun,
     fields: [
       NotebookField(

@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Switching a journal page between Morning and Evening keeps your writing.** In “Five Minutes with Myself”, changing a saved page from one half to the other no longer erases what you wrote in the half that goes out of sight.
+- **Switching a journal page between Morning and Evening keeps your writing.** In “Five Minutes with Myself”, you can write in both halves and save them together, even on a new page.
 - **Tailoring checks the delivery date even without a fitting.** A delivery date before the measuring day is now flagged, whether or not a fitting date is filled in.
 - **Notebook histories keep older visits.** A visit saved with a client name but no client id now appears in that client's history when the name belongs to one client. Beauty row notes and recaps also keep customers with the same name separate. A cancelled visit or no-show no longer counts as the next appointment or as a due date, and a book marked read is not counted as still being read.
 - **Order rows keep their due date.** An order with a stage now shows its due date beside the stage, with the date first.
