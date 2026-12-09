@@ -391,6 +391,12 @@ Map<String, Object?> encodeNotebookFields(
       total = amounts.fold<BigInt>(BigInt.zero, (sum, amount) => sum + amount);
     }
   }
+  // Tailoring and confectionery call the agreed total `amountRial` and
+  // record only a deposit against it. Reading it last — the manual total
+  // and the item sum keep their precedence and their sums — makes the
+  // balance those templates already store readable on every screen that
+  // reads amounts, without rewriting either field on save.
+  total ??= number(body['amountRial']);
   final deposit = number(body['depositRial']);
   final payments = notebookRows(body['payments']);
   final paid = [
@@ -454,6 +460,7 @@ typedef NotebookOrderSettlement = ({
   BigInt? paymentsSum,
   int itemRows,
   bool manualTotal,
+  bool amountTotal,
 });
 
 NotebookOrderSettlement notebookOrderSettlement(Map<String, Object?> body) {
@@ -471,6 +478,12 @@ NotebookOrderSettlement notebookOrderSettlement(Map<String, Object?> body) {
       : amounts.fold<BigInt>(BigInt.zero, (sum, amount) => sum + amount!);
   final paid = total == null || balance == null ? null : total - balance;
   final itemRows = notebookRows(body['items']);
+  final itemsPriced =
+      itemRows.isNotEmpty &&
+      itemRows.every(
+        (row) =>
+            number(row['quantity']) != null && number(row['priceRial']) != null,
+      );
   final state = () {
     if (total == null) {
       // With no total, an empty items table and one with rows are different
@@ -504,6 +517,14 @@ NotebookOrderSettlement notebookOrderSettlement(Map<String, Object?> body) {
     paymentsSum: paymentsSum,
     itemRows: itemRows.length,
     manualTotal: number(body['totalRial']) != null,
+    // The agreed `amountRial` stands in for the total only where neither
+    // a manual total nor a priced item list already does — the same
+    // precedence `notebookOrderAmounts` reads them in.
+    amountTotal:
+        total != null &&
+        number(body['totalRial']) == null &&
+        !itemsPriced &&
+        number(body['amountRial']) != null,
   );
 }
 

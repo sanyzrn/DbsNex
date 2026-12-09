@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/module_api.dart';
@@ -102,6 +103,40 @@ void main() {
       );
     });
 
+    test('an agreed amount is the total where nothing else prices it', () {
+      // Tailoring / confectionery shape: `amountRial` is the agreed total
+      // and the deposit is the only paid piece. It fills in last, so a
+      // manual total or a priced item list still stands in front of it.
+      final agreed = notebookOrderSettlement({
+        'amountRial': 8000000,
+        'depositRial': 3000000,
+      });
+      expect(agreed.state, NotebookOrderState.partial);
+      expect(agreed.total, BigInt.from(8000000));
+      expect(agreed.paid, BigInt.from(3000000));
+      expect(agreed.balance, BigInt.from(5000000));
+      expect(agreed.manualTotal, isFalse);
+      expect(agreed.amountTotal, isTrue);
+
+      final manual = notebookOrderSettlement({
+        'amountRial': 8000000,
+        'totalRial': 9000000,
+        'depositRial': 3000000,
+      });
+      expect(manual.total, BigInt.from(9000000));
+      expect(manual.amountTotal, isFalse);
+
+      final items = notebookOrderSettlement({
+        'amountRial': 8000000,
+        'items': [
+          {'quantity': 2, 'priceRial': 2000000},
+        ],
+        'depositRial': 1000000,
+      });
+      expect(items.total, BigInt.from(4000000));
+      expect(items.amountTotal, isFalse);
+    });
+
     test('a payment row without an amount is unfinished, and says so', () {
       final awaiting = notebookOrderSettlement({
         'totalRial': 1000000,
@@ -143,6 +178,26 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey('notebook-template-order_intake')),
       );
+      await settleNotebook(tester);
+    }
+
+    Future<void> openTemplate(
+      WidgetTester tester,
+      OrdersProjectsModule module,
+      NexModuleStore store,
+      String templateKey, {
+      String language = 'en',
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: module.screen(store),
+        ),
+      );
+      await settleNotebook(tester);
+      await tester.tap(find.byKey(ValueKey('notebook-template-$templateKey')));
       await settleNotebook(tester);
     }
 
@@ -385,15 +440,13 @@ void main() {
     ) async {
       const module = OrdersProjectsModule();
       final store = NexModuleStore(harness.services, module.id);
-      final tailoring = module.templates.firstWhere(
-        (template) => template.key == 'tailoring',
+      final photography = module.templates.firstWhere(
+        (template) => template.key == 'photography',
       );
       await store.put('page', 'a', {
-        'template': tailoring.key,
-        'person': {'name': 'Sara'},
-        'measured': '2026-12-01',
-        'amountRial': 10000000,
-        'depositRial': 2000000,
+        'template': photography.key,
+        'project': 'Sara',
+        'shootDate': '2026-12-01',
       });
       await tester.pumpWidget(
         MaterialApp(
@@ -404,13 +457,13 @@ void main() {
       );
       await settleNotebook(tester);
       await tester.tap(
-        find.byKey(const ValueKey('notebook-template-tailoring')),
+        find.byKey(const ValueKey('notebook-template-photography')),
       );
       await settleNotebook(tester);
       await tester.tap(find.byKey(const ValueKey('notebook-page-a')));
       await settleNotebook(tester);
-      // The static recap stays where this family always had it, and the
-      // settlement card never appears for a template without order amounts.
+      // A notebook that stores no amounts keeps the shell it always had:
+      // the static recap stays, and no settlement card appears.
       expect(
         find.byKey(const ValueKey('notebook-recap-orders')),
         findsOneWidget,
@@ -418,6 +471,157 @@ void main() {
       expect(
         find.byKey(const ValueKey('notebook-order-settlement')),
         findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tailoring: the agreed amount settles like any order', (
+      tester,
+    ) async {
+      const module = OrdersProjectsModule();
+      final store = NexModuleStore(harness.services, module.id);
+      await store.put('page', 't1', {
+        'template': 'tailoring',
+        'person': {'name': 'Sara'},
+        'measured': '2026-12-06',
+        'amountRial': 8000000,
+        'depositRial': 3000000,
+      });
+      await openTemplate(tester, module, store, 'tailoring');
+
+      // Finding it: the row carries the open balance, like an order does.
+      expect(
+        find.text('Balance ${tomanEn(BigInt.from(5000000))}'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('notebook-page-t1')));
+      await settleNotebook(tester);
+
+      // The settlement card, not the static recap — and the total says
+      // where it came from: the agreed amount this template stores.
+      expect(
+        find.byKey(const ValueKey('notebook-order-settlement')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('notebook-recap-orders')), findsNothing);
+      expect(find.text('Agreed amount'), findsOneWidget);
+      expect(find.text('Partially paid'), findsOneWidget);
+      final progress = tester.widget<LinearProgressIndicator>(
+        find.byKey(const ValueKey('notebook-order-settlement-progress')),
+      );
+      expect(progress.value, closeTo(0.375, 1e-9));
+      // The deposit is in the primary flow, with the details still shut.
+      expect(
+        find.byKey(const ValueKey('notebook-field-depositRial')),
+        findsOneWidget,
+      );
+
+      // Paying the rest in full moves the card, the fill and the chip.
+      await enterNotebook(tester, 'depositRial', '8000000');
+      await settleNotebook(tester);
+      expect(find.text('Paid in full'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byKey(const ValueKey('notebook-order-settlement-progress')),
+            )
+            .value,
+        1.0,
+      );
+
+      final save = find.byKey(const ValueKey('notebook-save'));
+      await scrollNotebook(tester, save);
+      await tester.tap(save);
+      await settleNotebook(tester);
+
+      // One record, the amounts it was saved with — reopening agrees.
+      final records = await tester.runAsync(() => store.list('page'));
+      expect(records, hasLength(1));
+      expect(records!.single.id, 't1');
+      expect(records.single.body['amountRial'], 8000000);
+      expect(records.single.body['depositRial'], 8000000);
+      await tester.tap(find.byKey(const ValueKey('notebook-page-t1')));
+      await settleNotebook(tester);
+      expect(find.text('Paid in full'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Persian, narrow: a settled tailoring order mirrors', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const module = OrdersProjectsModule();
+      final store = NexModuleStore(harness.services, module.id);
+      await store.put('page', 't1', {
+        'template': 'tailoring',
+        'person': {'name': 'سارا'},
+        'measured': '2026-12-06',
+        'amountRial': 8000000,
+        'depositRial': 8000000,
+      });
+      await openTemplate(tester, module, store, 'tailoring', language: 'fa');
+      await tester.tap(find.byKey(const ValueKey('notebook-page-t1')));
+      await settleNotebook(tester);
+
+      expect(
+        Directionality.of(
+          tester.element(
+            find.byKey(const ValueKey('notebook-order-settlement')),
+          ),
+        ),
+        TextDirection.rtl,
+      );
+      expect(find.text('تسویه شد'), findsOneWidget);
+      expect(find.text('مبلغ توافق‌شده'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byKey(const ValueKey('notebook-order-settlement-progress')),
+            )
+            .value,
+        1.0,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a large Persian balance fits the compact confectionery list', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const module = OrdersProjectsModule();
+      final store = NexModuleStore(harness.services, module.id);
+      await store.put('page', 'cake', {
+        'template': 'confectionery',
+        'product': 'کیک',
+        'amountRial': 160000000,
+        'depositRial': 30000000,
+      });
+      await openTemplate(
+        tester,
+        module,
+        store,
+        'confectionery',
+        language: 'fa',
+      );
+
+      final balance = find.text('مانده ${tomanFa(BigInt.from(130000000))}');
+      expect(balance, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(balance);
+      expect(paragraph.textScaler.scale(14), 28);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final row = find.byKey(const ValueKey('notebook-page-cake'));
+      expect(tester.getRect(row).contains(tester.getCenter(balance)), isTrue);
+      expect(
+        tester.getTopLeft(balance).dy,
+        greaterThan(tester.getBottomLeft(find.text('کیک')).dy),
       );
       expect(tester.takeException(), isNull);
     });

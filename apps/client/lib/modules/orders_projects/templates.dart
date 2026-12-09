@@ -104,6 +104,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'measured',
     ordered: [('measured', 'fitting'), ('fitting', 'delivery')],
+    orderAmounts: true,
     noun: _noun,
     fields: [
       NotebookField(
@@ -154,12 +155,19 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         input: NotebookInput.date,
         due: true,
       ),
-      NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
+      NotebookField(
+        'amountRial',
+        'Amount',
+        'مبلغ',
+        input: NotebookInput.money,
+        featured: true,
+      ),
       NotebookField(
         'depositRial',
         'Deposit',
         'بیعانه',
         input: NotebookInput.money,
+        featured: true,
       ),
       NotebookField(
         'stages',
@@ -189,6 +197,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     icon: Icons.cake_outlined,
     titleKey: 'product',
     dateKey: 'delivery',
+    orderAmounts: true,
     noun: _noun,
     fields: [
       NotebookField('product', 'Product', 'محصول', required: true),
@@ -227,12 +236,19 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         'ساعت تحویل',
         input: NotebookInput.time,
       ),
-      NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
+      NotebookField(
+        'amountRial',
+        'Amount',
+        'مبلغ',
+        input: NotebookInput.money,
+        featured: true,
+      ),
       NotebookField(
         'depositRial',
         'Deposit',
         'بیعانه',
         input: NotebookInput.money,
+        featured: true,
       ),
       NotebookField(
         'steps',

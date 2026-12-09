@@ -396,8 +396,9 @@ Widget? notebookRowLeading(
 Widget? notebookRowTrailing(
   BuildContext context,
   NotebookFamily family,
-  Map<String, Object?> body,
-) {
+  Map<String, Object?> body, {
+  bool fullWidth = false,
+}) {
   if (family != NotebookFamily.orders) return null;
   final settlement = notebookOrderSettlement(body);
   final total = settlement.total;
@@ -407,18 +408,27 @@ Widget? notebookRowTrailing(
   final muted = theme.colorScheme.onSurfaceVariant;
   final l10n = AppLocalizations.of(context);
   final words = notebookScreenStrings;
-  Widget mark(IconData icon, String text, Color color) => Row(
+  Widget mark(
+    IconData icon,
+    String text,
+    Color color, {
+    bool prominent = false,
+  }) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 14, color: color),
+      Icon(icon, size: prominent ? 16 : 14, color: color),
       const SizedBox(width: 4),
       Flexible(
         child: Text(
           text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.end,
-          style: theme.textTheme.labelSmall?.copyWith(color: color),
+          maxLines: fullWidth ? null : (prominent ? 2 : 1),
+          overflow: fullWidth ? TextOverflow.visible : TextOverflow.ellipsis,
+          textAlign: fullWidth ? TextAlign.start : TextAlign.end,
+          style:
+              (prominent
+                      ? theme.textTheme.labelMedium
+                      : theme.textTheme.labelSmall)
+                  ?.copyWith(color: color),
         ),
       ),
     ],
@@ -435,6 +445,7 @@ Widget? notebookRowTrailing(
         'amount': nexTomanText(settlement.balance!, l10n),
       }),
       scheme.primary,
+      prominent: true,
     ),
     NotebookOrderState.settled => mark(
       Icons.check_circle_outline,
@@ -454,31 +465,36 @@ Widget? notebookRowTrailing(
       scheme.error,
     ),
   };
+  final amounts = Column(
+    crossAxisAlignment: fullWidth
+        ? CrossAxisAlignment.start
+        : CrossAxisAlignment.end,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        nexTomanText(total, l10n),
+        maxLines: fullWidth ? null : 1,
+        overflow: fullWidth ? TextOverflow.visible : TextOverflow.ellipsis,
+        textAlign: fullWidth ? TextAlign.start : TextAlign.end,
+        style: theme.textTheme.labelLarge,
+      ),
+      ?stateLine,
+    ],
+  );
+  if (fullWidth) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+      child: amounts,
+    );
+  }
   return ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 128),
     child: Padding(
-      // A breath between the order's name and its money: the two were
-      // touching, and a long title made them read as one line.
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.sm,
-        0,
-        NexSpacing.xs,
-        0,
+      padding: const EdgeInsetsDirectional.only(
+        start: NexSpacing.sm,
+        end: NexSpacing.xs,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            nexTomanText(total, l10n),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge,
-          ),
-          ?stateLine,
-        ],
-      ),
+      child: amounts,
     ),
   );
 }

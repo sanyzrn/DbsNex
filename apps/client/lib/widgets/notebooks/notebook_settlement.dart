@@ -182,7 +182,10 @@ class _NotebookOrderSettlement extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              maxLines: 1,
+              // Two lines, not one with an ellipsis: on a narrow phone at
+              // large text the state word is the first thing read, and
+              // cutting it off («مبلغ کل ثبت نشده» → «مبلغ کل…») loses it.
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(color: foreground),
             ),
@@ -249,8 +252,15 @@ class _NotebookOrderSettlement extends StatelessWidget {
         }),
       if (paymentRows > 0) paymentsPart,
     ];
+    final fill = state == NotebookOrderState.unpaid
+        ? 0.0
+        : paid != null && total > BigInt.zero
+        ? (paid.toDouble() / total.toDouble()).clamp(0.0, 1.0).toDouble()
+        : null;
     final basis = settlement.manualTotal
         ? words(context, 'settlementManualTotal')
+        : settlement.amountTotal
+        ? words(context, 'settlementAgreedAmount')
         : counted(
             'settlementFromItemsOne',
             'settlementFromItems',
@@ -275,6 +285,25 @@ class _NotebookOrderSettlement extends StatelessWidget {
           context,
           words(context, 'settlementPaidLabel'),
           amountText(paid),
+        ),
+      // The fill: how much of the total the paid pieces already cover,
+      // pictured under the Paid line. An unpaid order shows the empty
+      // track rather than nothing — «nothing paid yet» is a position on
+      // this same scale — while an unfinished payment row hides it,
+      // because no honest proportion exists yet. Clamped, so an
+      // overpayment fills the track and still says so in the row below.
+      if (fill != null)
+        ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
+            child: LinearProgressIndicator(
+              key: const ValueKey('notebook-order-settlement-progress'),
+              value: fill,
+              color: state == NotebookOrderState.overpaid
+                  ? theme.colorScheme.error
+                  : null,
+            ),
+          ),
         ),
       // The pieces of what was paid — also the ones a person must finish
       // counting when a payment row has no amount yet.
