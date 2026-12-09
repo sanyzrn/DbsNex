@@ -129,6 +129,7 @@ class NotebookTemplate {
     this.ordered = const [],
     this.orderAmounts = false,
     this.repeatVisitFields,
+    this.retainHiddenInput = false,
     this.icon = Icons.menu_book_outlined,
     this.noun = const NotebookNoun(
       one: (en: 'page', fa: 'برگه'),
@@ -152,6 +153,10 @@ class NotebookTemplate {
   final List<(String, String)> ordered;
   final bool orderAmounts;
   final List<String>? repeatVisitFields;
+
+  /// Allows a multi-phase form to save text entered before a phase switch.
+  /// Other templates continue to keep the stored value for hidden fields.
+  final bool retainHiddenInput;
 
   /// What the entry on the module's landing page carries, so each notebook
   /// reads as itself at a glance rather than one line among many.
@@ -224,7 +229,11 @@ class NotebookTemplate {
   ) => {
     ...encodeNotebookFields(seed, fields, {
       for (final field in fields)
-        if (shows(field, raw)) field.key: raw[field.key],
+        field.key:
+            shows(field, raw) ||
+                (retainHiddenInput && raw.containsKey(field.key))
+            ? raw[field.key]
+            : seed[field.key],
     }),
     'template': key,
   };
