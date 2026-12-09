@@ -33,7 +33,7 @@ class _NotebookPages extends StatefulWidget {
 class _NotebookPagesState extends State<_NotebookPages> {
   final _search = TextEditingController();
   late final StreamSubscription<void> _changes;
-  late Future<List<ModuleRecord>> _pages;
+  late Future<(List<ModuleRecord>, List<ModuleRecord>)> _pages;
   bool _archive = false;
   bool _opening = false;
   NexModuleMonth? _month;
@@ -43,14 +43,25 @@ class _NotebookPagesState extends State<_NotebookPages> {
   @override
   void initState() {
     super.initState();
-    _pages = widget.store.list(widget.kind);
+    _pages = _load();
     _changes = widget.store.changes.listen((_) => _reload());
+  }
+
+  /// The pages of this notebook, and the shared client list that decides who
+  /// a visit belongs to. Reading them together lets a row note and the client
+  /// history resolve an identity the same way.
+  Future<(List<ModuleRecord>, List<ModuleRecord>)> _load() async {
+    final pages = await widget.store.list(widget.kind);
+    final clients = widget.sharedClients
+        ? await widget.store.list('client')
+        : const <ModuleRecord>[];
+    return (pages, clients);
   }
 
   void _reload() {
     if (!mounted) return;
     setState(() {
-      _pages = widget.store.list(widget.kind);
+      _pages = _load();
     });
   }
 
@@ -230,14 +241,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
               // to record the thing they actually did.
               label: Text(widget.template.noun.fresh.inContext(context)),
             ),
-      body: FutureBuilder<List<ModuleRecord>>(
+      body: FutureBuilder<(List<ModuleRecord>, List<ModuleRecord>)>(
         future: _pages,
         builder: (context, snapshot) {
           if (snapshot.hasError) return _NotebookFailure(onRetry: _reload);
           final loaded = snapshot.data;
           if (loaded == null) return const _NotebookLoading();
-          final inView = loaded.where(_inView).length;
-          final rows = loaded.where(_matches).toList()
+          final (pages, clients) = loaded;
+          final inView = pages.where(_inView).length;
+          final rows = pages.where(_matches).toList()
             ..sort((a, b) {
               final left =
                   notebookDay(a.body[widget.template.dateKey]) ?? a.updatedAt;
@@ -248,14 +260,19 @@ class _NotebookPagesState extends State<_NotebookPages> {
             });
           final family = notebookFamilyOf(widget.store.module);
           final solar = NexModuleCalendar.solarOf(context);
-          final sessionNumbers = notebookSessionNumbers(
-            loaded,
-            widget.template,
-          );
-          // One grouping for the whole list, not one per row: a returning
-          // client's history used to be rebuilt for every visit on screen.
+          final sessionNumbers = notebookSessionNumbers(pages, widget.template);
+          // One index and one grouping for the whole list, not one per row:
+          // a returning client's history used to be rebuilt for every visit
+          // on screen, with a name alone deciding who it belonged to.
+          final clientsByName = family == NotebookFamily.beauty
+              ? notebookClientIdsByName(clients)
+              : const <String, Set<String>>{};
           final visitsByClient = family == NotebookFamily.beauty
-              ? notebookVisitsByClient(loaded, dateKey: widget.template.dateKey)
+              ? notebookVisitsByClientIndex(
+                  pages,
+                  dateKey: widget.template.dateKey,
+                  idsByName: clientsByName,
+                )
               : null;
           // A home-care list reads week by week and a journal month by month;
           // the band is a place in time, so the rows in it keep their own
@@ -309,7 +326,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
             itemCount: 1 + (rows.isEmpty ? 1 : items.length),
             itemBuilder: (context, index) {
               if (index == 0) {
-                return _header(context, rows.length, inView, rows, loaded);
+                return _header(context, rows.length, inView, rows, pages);
               }
               if (rows.isEmpty) return _empty(context, inView);
               final item = items[index - 1];
@@ -332,8 +349,9 @@ class _NotebookPagesState extends State<_NotebookPages> {
                 position.$2,
                 family,
                 sessionNumbers,
-                loaded,
+                pages,
                 visitsByClient,
+                clientsByName,
               );
             },
           );
@@ -558,6 +576,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
     Map<String, int> sessionNumbers,
     List<ModuleRecord> siblings,
     Map<String, List<ModuleRecord>>? visitsByClient,
+    Map<String, Set<String>> clientsByName,
   ) {
     final theme = Theme.of(context);
     final template = widget.template;
@@ -576,6 +595,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
       record,
       siblings,
       visitsByClient: visitsByClient,
+      clientsByName: clientsByName,
     );
     // A journal row leads with its day and sits under a band that names its
     // month, so the numeric date beside it would say the same thing twice —
@@ -617,10 +637,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
       fullWidth: stackMoney,
     );
     // A row with nothing but its own day says what it is waiting for
-    // instead — unless it already says what stage it is in. Home care says
-    // neither, because its note is the day's own distance from today.
+    // instead — unless it already says what stage it is in. An order is
+    // the exception: its stage says how far the work is, not when it is
+    // owed, so its due date stays beside it. Home care says neither,
+    // because its note is the day's own distance from today.
     final due =
-        note == null && status == null && family != NotebookFamily.homeCare
+        note == null &&
+            family != NotebookFamily.homeCare &&
+            (status == null || family == NotebookFamily.orders)
         ? notebookRowDue(context, template, body, DateTime.now())
         : null;
     final alert = note?.alert ?? due?.alert ?? false;
@@ -630,9 +654,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
     final meta = [
       if (date != null && template.titleKey != template.dateKey && !stamped)
         nexModuleDateLabel(context, date),
-      if (family == NotebookFamily.orders && status != null)
-        status.label.inContext(context),
-      ?due?.text,
+      // An order's due date comes before its stage: the deadline is the
+      // fact a person acts on, and the stage is the one they read after.
+      if (family == NotebookFamily.orders) ...[
+        ?due?.text,
+        if (status != null) status.label.inContext(context),
+      ] else ...[
+        if (status != null) status.label.inContext(context),
+        ?due?.text,
+      ],
       if (note != null && !journalPage) note.text,
     ];
     final journals = family == NotebookFamily.journals;

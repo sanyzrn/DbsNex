@@ -192,6 +192,42 @@ void main() {
     expect(record.standing('r1', today).due, DateTime(2026, 2, 1));
   });
 
+  test('a second reschedule compares against the moved due date', () async {
+    var record = await savedPurchase();
+    record = await repo.addEvent(
+      record,
+      InstalmentEvent(
+        id: 'e1',
+        rowId: 'r1',
+        kind: 'reschedule',
+        day: DateTime(2026, 1, 10),
+        newDue: DateTime(2026, 3, 1),
+        newDeadline: '2026-03-05',
+      ),
+      l10n: l10n,
+    );
+    await expectLater(
+      repo.addEvent(
+        record,
+        InstalmentEvent(
+          id: 'e2',
+          rowId: 'r1',
+          kind: 'reschedule',
+          day: DateTime(2026, 1, 11),
+          newDeadline: '2026-02-01',
+        ),
+        l10n: l10n,
+      ),
+      throwsA(
+        isA<InstallmentFailure>().having(
+          (error) => error.code,
+          'code',
+          'deadline',
+        ),
+      ),
+    );
+  });
+
   test('overpaying is refused and the record is unchanged', () async {
     final record = await savedPurchase();
     await expectLater(

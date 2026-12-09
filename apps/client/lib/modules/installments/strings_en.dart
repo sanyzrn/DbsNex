@@ -231,6 +231,7 @@ const installmentsEN = <String, String>{
   'matchPayment': 'Match payment',
   'pendingPayment': 'Pending confirmation',
   'pendingPaymentHint': 'The provider has not settled it yet. It does not close the instalment until you confirm it.',
+  'paymentNoMatchLeft': 'A pending payment already holds the whole balance. Confirm or discard it, or save this payment as needing matching.',
   'confirmPending': 'Confirm payment',
   'discardPending': 'Discard pending payment',
   'manualRecorded': 'Recorded by you. Nothing was paid from Nex.',

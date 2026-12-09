@@ -35,9 +35,13 @@ String? notebookShelfNote(
 
   switch (family) {
     case NotebookFamily.beauty:
+      // A cancelled visit or a no-show is not the next appointment: the
+      // client history already leaves it out of Upcoming, and the tile
+      // must say the same thing.
       final next = [
-        for (final day in days)
-          if (!day.isBefore(today)) day,
+        for (final page in mine)
+          if (notebookVisitNoService(page.body) == null)
+            if (dayOf(page) case final day? when !day.isBefore(today)) day,
       ];
       return next.isEmpty
           ? latest()
@@ -72,10 +76,15 @@ String? notebookShelfNote(
           ? words(context, 'tileOverdue', {'n': overdue})
           : latest();
     case NotebookFamily.library:
+      // A book marked read is not still being read, even when its finish
+      // date was never filled in. Older records without a state keep the
+      // started-and-not-ended reading.
       final reading = [
         for (final page in mine)
-          if (notebookDay(page.body['started']) != null &&
-              notebookDay(page.body['ended']) == null)
+          if (notebookText(page.body['state']) == 'reading' ||
+              (notebookText(page.body['state']).isEmpty &&
+                  notebookDay(page.body['started']) != null &&
+                  notebookDay(page.body['ended']) == null))
             page,
       ].length;
       return reading > 0

@@ -217,9 +217,12 @@ class InstallmentRepository {
       if (event.newDue == null && event.newDeadline == null) {
         throw const InstallmentFailure('validation');
       }
-      final due = event.newDue ?? row.due;
+      // Compare against the dates the row has now, after any earlier
+      // reschedule — not the original row, which a second change no longer
+      // describes.
+      final due = event.newDue ?? record.effectiveDue(event.rowId);
       final deadline = event.newDeadline == null
-          ? row.deadline
+          ? record.effectiveDeadline(event.rowId)
           : instalmentDay(event.newDeadline!);
       if (due != null && deadline != null && deadline.isBefore(due)) {
         throw const InstallmentFailure('deadline');
