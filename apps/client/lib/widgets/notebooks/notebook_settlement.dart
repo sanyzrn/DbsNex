@@ -79,7 +79,11 @@ class _NotebookOrderSettlement extends StatelessWidget {
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
-                      _stateMark(context, settlement.state),
+                      const SizedBox(width: NexSpacing.xs),
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child: _stateMark(context, settlement.state),
+                      ),
                     ],
                   ),
                   const SizedBox(height: NexSpacing.sm),
@@ -345,6 +349,14 @@ class _NotebookOrderSettlement extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
           child: Text(
             parts.join(' · '),
+            semanticsLabel: masked
+                ? parts
+                      .join(' · ')
+                      .replaceAll(
+                        notebookMaskedAmount,
+                        words(context, 'amountHidden'),
+                      )
+                : null,
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
         ),
@@ -395,6 +407,9 @@ class _NotebookOrderSettlement extends StatelessWidget {
             flex: 2,
             child: Text(
               amount,
+              semanticsLabel: amount == notebookMaskedAmount
+                  ? notebookScreenStrings(context, 'amountHidden')
+                  : null,
               textAlign: TextAlign.end,
               style: strong
                   ? theme.textTheme.titleMedium?.copyWith(

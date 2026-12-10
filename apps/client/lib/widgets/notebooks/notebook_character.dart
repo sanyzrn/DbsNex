@@ -663,6 +663,7 @@ Widget? notebookRowTrailing(
       padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
       child: Text(
         notebookMaskedAmount,
+        semanticsLabel: notebookScreenStrings(context, 'amountHidden'),
         style: Theme.of(context).textTheme.labelLarge
             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),

@@ -34,13 +34,18 @@ class _NotebookTemplateSheet extends StatefulWidget {
 }
 
 class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
-  late List<NotebookField> _fields = widget.template.fields;
+  late List<NotebookField> _fields = List<NotebookField>.of(
+    widget.template.fields,
+  );
   late final _baseKeys = {
     for (final field in widget.base?.fields ?? const <NotebookField>[])
       field.key,
   };
   bool _hasOverride = false;
   bool _busy = false;
+  bool _persisting = false;
+  bool _needsPersist = false;
+  Completer<void>? _persistIdle;
 
   bool get _personal => widget.base == null;
 
@@ -73,20 +78,39 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
     }
   }
 
+  /// Writes every customization in order without ever dropping a rapid
+  /// second edit: while one store write is in flight, later edits coalesce
+  /// into a follow-up pass that always persists the latest [_fields].
   Future<void> _persist() async {
-    if (_busy) return;
-    _busy = true;
+    _needsPersist = true;
+    if (_persisting) {
+      await _persistIdle?.future;
+      return;
+    }
+    _persisting = true;
+    final idle = Completer<void>();
+    _persistIdle = idle;
     try {
-      if (_personal) {
-        final stored =
-            await widget.store.get(notebookTemplateKind, widget.template.key) ??
-            const <String, Object?>{};
-        await widget.store.put(notebookTemplateKind, widget.template.key, {
-          ...stored,
-          'fields': [for (final field in _fields) notebookFieldToMap(field)],
-        });
-      } else {
-        await putNotebookOverride(widget.store, widget.base!, _fields);
+      while (_needsPersist) {
+        _needsPersist = false;
+        final snapshot = List<NotebookField>.of(_fields);
+        if (_personal) {
+          final stored =
+              await widget.store.get(
+                notebookTemplateKind,
+                widget.template.key,
+              ) ??
+              const <String, Object?>{};
+          await widget.store.put(notebookTemplateKind, widget.template.key, {
+            ...stored,
+            'fields': [for (final field in snapshot) notebookFieldToMap(field)],
+          });
+        } else {
+          await putNotebookOverride(widget.store, widget.base!, snapshot);
+          if (mounted && !_hasOverride) {
+            setState(() => _hasOverride = true);
+          }
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -97,14 +121,20 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
         );
       }
     } finally {
-      _busy = false;
+      _persisting = false;
+      if (!idle.isCompleted) idle.complete();
+      if (identical(_persistIdle, idle)) _persistIdle = null;
     }
   }
 
+  Future<void> _flushPersist() async {
+    if (_persisting) await _persistIdle?.future;
+  }
+
   void _reorder(int from, int to) {
-    setState(() {
-      _fields.insert(to, _fields.removeAt(from));
-    });
+    final next = List<NotebookField>.of(_fields);
+    next.insert(to, next.removeAt(from));
+    setState(() => _fields = next);
     unawaited(_persist());
   }
 
@@ -138,7 +168,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
     final field = await nexShowSheet<NotebookField>(
       context: context,
       builder: (context) => _NotebookFieldEditorSheet(
-        taken: {for (final entry in _fields) entry.key},
+        taken: {for (final entry in _fields) entry.key, ..._baseKeys},
       ),
     );
     if (field == null || !mounted) return;
@@ -156,6 +186,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
         taken: {
           for (final entry in _fields)
             if (entry.key != field.key) entry.key,
+          ..._baseKeys,
         },
       ),
     );
@@ -176,33 +207,52 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
   }
 
   Future<void> _reset() async {
-    await clearNotebookOverride(widget.store, widget.base!);
-    if (!mounted) return;
-    Navigator.pop(context);
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _flushPersist();
+      await clearNotebookOverride(widget.store, widget.base!);
+      if (!mounted) return;
+      Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// Saves this arrangement as a notebook of the person's own — the
   /// built-in keeps its form, and the copy is editable outright, its every
   /// field the person's to hide, order, change and remove.
   Future<void> _savePersonal() async {
+    if (_busy) return;
     final name = await nexShowSheet<(String, String)>(
       context: context,
       builder: (context) => const _NotebookNameSheet(),
     );
     if (name == null || !mounted) return;
-    final base = widget.base;
-    await putNotebookPersonal(
-      widget.store,
-      name: name.$1,
-      nameFa: name.$2,
-      fields: _fields,
-      titleKey: widget.template.titleKey,
-      dateKey: widget.template.dateKey,
-      statusKey: widget.template.statusKey,
-      base: base,
-    );
-    if (!mounted) return;
-    Navigator.pop(context);
+    setState(() => _busy = true);
+    try {
+      await _flushPersist();
+      final base = widget.base;
+      await putNotebookPersonal(
+        widget.store,
+        name: name.$1,
+        nameFa: name.$2,
+        fields: _fields,
+        titleKey: widget.template.titleKey,
+        dateKey: widget.template.dateKey,
+        statusKey: widget.template.statusKey,
+        base: base,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _done() async {
+    await _flushPersist();
+    if (mounted) Navigator.pop(context);
   }
 
   /// Removing a notebook of the person's own takes its pages with it, in one
@@ -386,6 +436,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
                             IconButton(
                               key: ValueKey('notebook-field-edit-${field.key}'),
                               tooltip: words(context, 'editField'),
+                              visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: _locked(field)
                                   ? null
@@ -396,6 +447,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
                                 'notebook-field-remove-${field.key}',
                               ),
                               tooltip: words(context, 'removeField'),
+                              visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.delete_outline),
                               onPressed: _locked(field)
                                   ? null
@@ -482,7 +534,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
                 // says what actually happened — nothing is waiting on it.
                 FilledButton.tonal(
                   key: const ValueKey('notebook-customize-done'),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => unawaited(_done()),
                   child: Text(l10n.closeLabel),
                 ),
               ],

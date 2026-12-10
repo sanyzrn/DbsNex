@@ -27,19 +27,24 @@ class JournalsReviewPage extends StatefulWidget {
 }
 
 class _JournalsReviewPageState extends State<JournalsReviewPage> {
-  late Future<List<ModuleRecord>> _pages;
+  late Future<(List<ModuleRecord>, List<NotebookTemplate>)> _data;
   late final StreamSubscription<void> _changes;
   bool _month = false;
   int _shift = 0;
 
+  Future<(List<ModuleRecord>, List<NotebookTemplate>)> _load() async => (
+    await widget.store.list('page'),
+    await widget.module.effectiveTemplates(widget.store),
+  );
+
   @override
   void initState() {
     super.initState();
-    _pages = widget.store.list('page');
+    _data = _load();
     _changes = widget.store.changes.listen((_) {
       if (mounted) {
         setState(() {
-          _pages = widget.store.list('page');
+          _data = _load();
         });
       }
     });
@@ -111,8 +116,8 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
     final (:from, :to) = _window(now, solar);
     return Scaffold(
       appBar: NexAppBar(title: Text(words(context, 'reviewTitle'))),
-      body: FutureBuilder<List<ModuleRecord>>(
-        future: _pages,
+      body: FutureBuilder<(List<ModuleRecord>, List<NotebookTemplate>)>(
+        future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return NexEmptyState(
@@ -120,8 +125,8 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
               message: words(context, 'loadError'),
             );
           }
-          final pages = snapshot.data;
-          if (pages == null) {
+          final loaded = snapshot.data;
+          if (loaded == null) {
             return Center(
               child: Semantics(
                 label: MaterialLocalizations.of(context)
@@ -130,20 +135,28 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
               ),
             );
           }
-          final templates = widget.module.templates;
+          final (pages, templates) = loaded;
           final review = journalReview(pages, templates, from, to);
           // The period before this one, for the line that says which way
           // the mood went — a review that states a direction states it
           // against something real.
           final span = to.difference(from).inDays + 1;
-          final before = journalReview(
-            pages,
-            templates,
-            from.subtract(Duration(days: span)),
-            from.subtract(const Duration(days: 1)),
-          );
-          final marks = journalRangeMarks(pages, templates, from, to);
           final month = NexModuleMonth.of(from, solar: solar);
+          final prevMonth = month.shift(-1);
+          final before = _month
+              ? journalReview(
+                  pages,
+                  templates,
+                  prevMonth.first,
+                  prevMonth.dayAt(prevMonth.days),
+                )
+              : journalReview(
+                  pages,
+                  templates,
+                  from.subtract(Duration(days: span)),
+                  from.subtract(const Duration(days: 1)),
+                );
+          final marks = journalRangeMarks(pages, templates, from, to);
           return ListView(
             key: const ValueKey('journals-review'),
             padding: EdgeInsetsDirectional.fromSTEB(
@@ -319,7 +332,13 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
                           key: const ValueKey('journals-review-copy'),
                           onPressed: () => _handOver(
                             context,
-                            _reviewText(context, review, words, solar),
+                            _reviewText(
+                              context,
+                              review,
+                              templates,
+                              words,
+                              solar,
+                            ),
                           ),
                           icon: const Icon(Icons.copy_outlined),
                           label: Text(words(context, 'copyReview')),
@@ -330,7 +349,7 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
                       key: const ValueKey('journals-review-share'),
                       onPressed: () => _share(
                         context,
-                        _reviewText(context, review, words, solar),
+                        _reviewText(context, review, templates, words, solar),
                       ),
                       icon: const Icon(Icons.north_east_outlined),
                       label: Text(words(context, 'shareReview')),
@@ -352,6 +371,7 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
   String _reviewText(
     BuildContext context,
     JournalReview review,
+    List<NotebookTemplate> templates,
     NexModuleStrings words,
     bool solar,
   ) {
@@ -378,7 +398,7 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
           'date': nexModuleDateLabel(
             context,
             journalEntryDay(
-                  widget.module.templates
+                  templates
                       .where(
                         (template) => template.key == entry.body['template'],
                       )
@@ -388,7 +408,7 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
                 entry.updatedAt,
           ),
           'echo': journalEcho(
-            widget.module.templates
+            templates
                 .where((template) => template.key == entry.body['template'])
                 .firstOrNull,
             entry.body,
@@ -465,7 +485,9 @@ class _JournalsReviewStats extends StatelessWidget {
     String? direction(double? now, double? before) {
       if (now == null || before == null) return null;
       final delta = now - before;
-      if (delta.abs() < 0.05) return words(context, 'trendFlat');
+      if (delta.abs() < 0.05) {
+        return words(context, 'trendFlat', {'period': monthWord});
+      }
       return words(context, 'trendLine', {
         'x': (delta.abs() * 10).round() / 10,
         'direction': delta > 0
@@ -475,53 +497,63 @@ class _JournalsReviewStats extends StatelessWidget {
       });
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: tile(
-            key: const ValueKey('journals-review-entries'),
-            icon: Icons.edit_note_outlined,
-            value: words(context, 'count', {'count': review.entries}),
-            label: words(context, 'reviewEntries'),
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: tile(
+                key: const ValueKey('journals-review-entries'),
+                icon: Icons.edit_note_outlined,
+                value: words(context, 'count', {'count': review.entries}),
+                label: words(context, 'reviewEntries'),
+              ),
+            ),
+            const SizedBox(width: NexSpacing.sm),
+            Expanded(
+              child: tile(
+                key: const ValueKey('journals-review-days'),
+                icon: Icons.event_available_outlined,
+                value: words(context, 'count', {'count': review.days}),
+                label: words(context, 'reviewDays'),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: NexSpacing.sm),
-        Expanded(
-          child: tile(
-            key: const ValueKey('journals-review-days'),
-            icon: Icons.event_available_outlined,
-            value: words(context, 'count', {'count': review.days}),
-            label: words(context, 'reviewDays'),
-          ),
-        ),
-        const SizedBox(width: NexSpacing.sm),
-        Expanded(
-          child: tile(
-            key: const ValueKey('journals-review-mood'),
-            icon: Icons.mood_outlined,
-            value: review.mood == null
-                ? words(context, 'reviewNone')
-                : words(context, 'moodOf', {
-                    'x': (review.mood! * 10).round() / 10,
-                  }),
-            label: words(context, 'reviewMood'),
-            trend: direction(review.mood, before.mood),
-          ),
-        ),
-        const SizedBox(width: NexSpacing.sm),
-        Expanded(
-          child: tile(
-            key: const ValueKey('journals-review-energy'),
-            icon: Icons.bolt_outlined,
-            value: review.energy == null
-                ? words(context, 'reviewNone')
-                : words(context, 'energyOf', {
-                    'x': (review.energy! * 10).round() / 10,
-                  }),
-            label: words(context, 'reviewEnergy'),
-            trend: direction(review.energy, before.energy),
-          ),
+        const SizedBox(height: NexSpacing.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: tile(
+                key: const ValueKey('journals-review-mood'),
+                icon: Icons.mood_outlined,
+                value: review.mood == null
+                    ? words(context, 'reviewNone')
+                    : words(context, 'moodOf', {
+                        'x': (review.mood! * 10).round() / 10,
+                      }),
+                label: words(context, 'reviewMood'),
+                trend: direction(review.mood, before.mood),
+              ),
+            ),
+            const SizedBox(width: NexSpacing.sm),
+            Expanded(
+              child: tile(
+                key: const ValueKey('journals-review-energy'),
+                icon: Icons.bolt_outlined,
+                value: review.energy == null
+                    ? words(context, 'reviewNone')
+                    : words(context, 'energyOf', {
+                        'x': (review.energy! * 10).round() / 10,
+                      }),
+                label: words(context, 'reviewEnergy'),
+                trend: direction(review.energy, before.energy),
+              ),
+            ),
+          ],
         ),
       ],
     );

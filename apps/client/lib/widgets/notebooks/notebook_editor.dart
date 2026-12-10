@@ -73,6 +73,8 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       if (widget.sharedClients) 'clientPerson': _clientPerson,
       'usedPreviousDetails': _usedPreviousDetails,
       'reminderChoice': _reminderChoice,
+      'reminderExplicitlyOff': _reminderExplicitlyOff,
+      if (_courseId != null) 'courseId': _courseId,
     },
     snapshotText: _draftDateText,
     ignoredBaseFields: widget.record == null ? const {} : const {'archived'},
@@ -139,11 +141,26 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   final _values = <String, Object?>{};
   late var _clientPerson = notebookMap(_initial['person']);
   late String _id = widget.record?.id ?? widget.store.newId();
+  late String? _courseId = () {
+    final existing = notebookText(_initial['courseId']);
+    if (existing.isNotEmpty) return existing;
+    // Brand-new sessions in a course template receive their own course ID so
+    // repeat courses for the same student and different students sharing a
+    // name never mix. Existing legacy sessions stay without a course ID so we
+    // never guess which course they belong to.
+    if (widget.record == null &&
+        notebookFamilyOf(widget.store.module) == NotebookFamily.sessions &&
+        _hasCourse) {
+      return _id;
+    }
+    return null;
+  }();
   Map<String, NotebookWords> _issues = {};
   bool _busy = false;
   bool _loading = true;
   bool _details = false;
   bool _usedPreviousDetails = false;
+  int _rowsRevision = 0;
   String? _error;
 
   /// The reminder this record stands for, as the person chose to hear about
@@ -156,6 +173,11 @@ class _NotebookEditorState extends State<_NotebookEditor> {
             ? notebookText(_seed['reminderLead'])
             : 'at')
       : 'off';
+
+  /// True when the person deliberately turned reminders off (either saved
+  /// as `remind: false` or tapped Off during this edit), so "Done today" or
+  /// rhythm booking never silently re-enables a reminder they turned off.
+  late bool _reminderExplicitlyOff = _seed['remind'] == false;
 
   /// Whether this notebook's form can carry a reminder at all — a day to
   /// ring on. A journal of numbered sessions or a blank personal notebook
@@ -242,6 +264,13 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           when const {'off', 'at', '1h', '1d'}.contains(choice)) {
         _reminderChoice = choice;
       }
+      if (restored['reminderExplicitlyOff'] is bool) {
+        _reminderExplicitlyOff = restored['reminderExplicitlyOff'] == true;
+      }
+      if (restored['courseId'] case final String courseId
+          when widget.record == null && courseId.isNotEmpty) {
+        _courseId = courseId;
+      }
       _details = true;
     }
     // The values on screen now are the baseline: the calendar settling a
@@ -287,6 +316,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       return;
     }
     final l10n = AppLocalizations.of(context);
+    final solar = NexModuleCalendar.solarOf(context);
     await _write(() async {
       final latest = widget.record == null
           ? _seed
@@ -296,42 +326,48 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         widget.sharedClients ? ({...latest}..remove('person')) : latest,
         raw,
       );
+      if (_courseId case final courseId? when courseId.isNotEmpty) {
+        saved['courseId'] = courseId;
+      }
+      _recordRhythmClearMarkers(saved, latest);
       // The reminder choice is part of the record, kept in step with the
-      // fields it is measured from: 'off' leaves nothing behind — not even
-      // the reminder an earlier save had set.
+      // fields it is measured from: 'off' leaves no lead behind, and records
+      // `remind: false` when turned off deliberately so later rhythm actions
+      // respect that choice.
       if (_reminderChoice == 'off') {
-        saved.remove('remind');
         saved.remove('reminderLead');
+        if (_reminderExplicitlyOff ||
+            latest['remind'] == true ||
+            latest['remind'] == false ||
+            _seed['remind'] == true ||
+            _seed['remind'] == false) {
+          saved['remind'] = false;
+        } else {
+          saved.remove('remind');
+        }
       } else {
         saved['remind'] = true;
         saved['reminderLead'] = _reminderChoice;
       }
-      // The touch-up rhythm (2.9.18): a visit that has already happened
-      // books its own follow-up when the record does not hold one — and
-      // the follow-up is what the record stands for from then on, so the
-      // reminder is armed with it. A person who turned the reminder off on
-      // a record that exists has said so; a fresh record's untouched choice
-      // is a default, not a decision, and the rhythm books.
-      //
-      // A record's own rhythm (2.9.19) runs the same way — every N days,
-      // months or years from the day the work was done — and the completion
-      // it is logging rides along with the due day it books: the history row
-      // the "done today" action started, finished here, so a page that is
-      // saved through whatever path keeps the history its rhythm promises.
+      // The touch-up rhythm (2.9.18) and record rhythm (2.9.19):
       final booking = notebookRhythmBooking(
         widget.template,
         saved,
-        _seed,
+        latest,
         DateTime.now(),
+        solar: solar,
       );
       var outcome = _NotebookOutcome.saved;
       if (booking != null && saved['archived'] != true) {
         saved[booking.field] = notebookDateText(booking.day);
+        saved.remove('cycleCleared');
+        saved.remove('rhythmDueClearedFor');
         if (widget.template.rhythm case final rhythm?) {
           notebookRhythmLogCompletion(saved, rhythm);
         }
         outcome = _NotebookOutcome.cycle;
-        if (_reminderChoice != 'off' || widget.record == null) {
+        if (_reminderChoice != 'off' ||
+            (widget.record == null && !_reminderExplicitlyOff)) {
           saved['remind'] = true;
           saved['reminderLead'] =
               _reminderChoice == '1h' || _reminderChoice == '1d'
@@ -647,13 +683,19 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                       raw: _raw,
                       choice: _reminderChoice,
                       onChoice: (choice) {
-                        setState(() => _reminderChoice = choice);
+                        setState(() {
+                          _reminderChoice = choice;
+                          _reminderExplicitlyOff = choice == 'off';
+                        });
                         _draft.changed();
                       },
                       store: widget.record == null ? null : widget.store,
                       kind: widget.kind,
                       recordId: widget.record?.id,
                       initial: notebookDay(_seed[widget.template.dateKey]),
+                      onCustomSet: widget.record == null
+                          ? null
+                          : (at) => unawaited(_onCustomReminderSet(at)),
                     ),
                   if (_fields.any(
                     (field) => !_primary(field) && _visible(field),
@@ -689,7 +731,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         children: [
           _NotebookFieldView(
             key: field.input == NotebookInput.rows
-                ? ValueKey((field.key, _usedPreviousDetails))
+                ? ValueKey((field.key, _usedPreviousDetails, _rowsRevision))
                 : null,
             enabled: !_busy && !(widget.booking && field.key == 'person'),
             field: field,

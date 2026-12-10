@@ -1,13 +1,14 @@
 part of 'notebook_screen.dart';
 
-/// The reminder a record's own date and time stand for, as the person chose
-/// to hear about it: off, at its moment, an hour before, a day before. The
-/// choice is part of the record — it is written on save and armed with the
-/// same save, so the reminder is always what the record now says, never a
-/// memory of what it used to. The line under the segments says when the ring
-/// would land, read as «3 days», «today» — the same words a due date is said
-/// in, so a person sets a reminder knowing when it will arrive.
-class _NotebookReminderSection extends StatelessWidget {
+/// The reminder controls for a notebook record:
+/// 1. Automatic reminder (synced to this record's date and time when saved:
+///    off, at its time, 1 hour before, 1 day before).
+/// 2. Custom date & time reminder (for saved records: one-time alarm at any
+///    date and time the person picks).
+///
+/// The two modes are labeled clearly and mutually exclusive by default so a
+/// person never sets both by accident and gets duplicate notifications.
+class _NotebookReminderSection extends StatefulWidget {
   const _NotebookReminderSection({
     required this.template,
     required this.raw,
@@ -17,6 +18,7 @@ class _NotebookReminderSection extends StatelessWidget {
     this.kind = 'page',
     this.recordId,
     this.initial,
+    this.onCustomSet,
   });
 
   final NotebookTemplate template;
@@ -32,21 +34,68 @@ class _NotebookReminderSection extends StatelessWidget {
   final String? recordId;
   final DateTime? initial;
 
+  /// Called when the person picks a custom date & time reminder so the editor
+  /// can disarm any automatic lead reminder and prevent duplicate alerts.
+  final ValueChanged<DateTime>? onCustomSet;
+
+  @override
+  State<_NotebookReminderSection> createState() =>
+      _NotebookReminderSectionState();
+}
+
+class _NotebookReminderSectionState extends State<_NotebookReminderSection> {
+  DateTime? _customAt;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadCustom());
+  }
+
+  @override
+  void didUpdateWidget(_NotebookReminderSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recordId != widget.recordId ||
+        oldWidget.store != widget.store) {
+      unawaited(_loadCustom());
+    }
+  }
+
+  Future<void> _loadCustom() async {
+    final store = widget.store;
+    final id = widget.recordId;
+    if (store == null || id == null) return;
+    try {
+      final stored = await store.get('__reminder', '${widget.kind}:$id');
+      final atRaw = stored?['at'];
+      final at = atRaw is String ? DateTime.tryParse(atRaw) : null;
+      if (mounted) {
+        setState(() {
+          _customAt = at != null && at.isAfter(DateTime.now()) ? at : null;
+        });
+      }
+    } catch (_) {
+      // Quietly ignore; custom reminder status is advisory.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final words = notebookScreenStrings;
     final l10n = AppLocalizations.of(context);
+    final persian = NexModuleStrings.persian(context);
     final leads = [
       for (final lead in NotebookReminderLead.values)
         (key: lead.key, label: lead.label.inContext(context)),
     ];
-    final plan = notebookReminderPlan(template, {
-      ...raw,
+    final plan = notebookReminderPlan(widget.template, {
+      ...widget.raw,
       'remind': true,
-      'reminderLead': choice == 'off' ? 'at' : choice,
+      'reminderLead': widget.choice == 'off' ? 'at' : widget.choice,
     });
     final when = plan.isEmpty ? null : plan.single.at;
+    final customAt = _customAt;
     return Padding(
       key: const ValueKey('notebook-reminder'),
       padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.md),
@@ -61,11 +110,20 @@ class _NotebookReminderSection extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: NexSpacing.xs),
-              Text(
-                words(context, 'reminder'),
-                style: theme.textTheme.titleSmall,
+              Expanded(
+                child: Text(
+                  words(context, 'reminder'),
+                  style: theme.textTheme.titleSmall,
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            words(context, 'reminderAutoNote'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: NexSpacing.xs),
           NexAdaptiveSegments<String>(
@@ -78,10 +136,10 @@ class _NotebookReminderSection extends StatelessWidget {
               for (final lead in leads)
                 ButtonSegment(value: lead.key, label: Text(lead.label)),
             ],
-            selected: {choice},
-            onSelectionChanged: (selection) => onChoice(selection.first),
+            selected: {widget.choice},
+            onSelectionChanged: (selection) => widget.onChoice(selection.first),
           ),
-          if (choice != 'off' && when != null)
+          if (widget.choice != 'off' && when != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
               child: Text(
@@ -93,34 +151,101 @@ class _NotebookReminderSection extends StatelessWidget {
                 ),
               ),
             ),
-          // A record that exists can ask for a reminder of its own, at a
-          // moment of its own choosing — the generic control every module
-          // shares, opened on the record's own day, saying what the record
-          // is. Its key (`page:{id}`) is its own; the leads above
-          // (`page:{id}:{lead}`) never touch it.
-          if (store != null && recordId != null) ...[
+          if (widget.choice != 'off' && when == null)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+              child: Text(
+                words(context, 'reminderNeedFuture'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (widget.choice != 'off' && customAt != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+              child: Text(
+                key: const ValueKey('notebook-reminder-replace-note'),
+                words(context, 'reminderWillReplaceCustom'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          // A record that exists can ask for a custom one-time reminder at a
+          // moment of its own choosing. Setting it turns off any automatic
+          // lead reminder so the person never receives duplicate alerts.
+          if (widget.store != null && widget.recordId != null) ...[
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: NexSpacing.sm),
               child: Divider(
                 height: 1,
                 color: theme.colorScheme.outlineVariant,
               ),
             ),
             Padding(
+              padding: const EdgeInsetsDirectional.only(top: NexSpacing.sm),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.alarm_add_outlined,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: NexSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      words(context, 'reminderCustomTitle'),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              words(context, 'reminderCustomNote'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (customAt != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+                child: Text(
+                  key: const ValueKey('notebook-reminder-custom-status'),
+                  words(context, 'reminderCustomSetAt', {
+                    'date': nexModuleDateLabel(context, customAt),
+                    'time': nexDigits(
+                      '${nexPad2(customAt.hour)}:${nexPad2(customAt.minute)}',
+                      persian: persian,
+                    ),
+                  }),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: NexModuleReminderControl(
-                  store: store!,
-                  sourceKind: kind,
-                  sourceId: recordId!,
+                  store: widget.store!,
+                  sourceKind: widget.kind,
+                  sourceId: widget.recordId!,
                   body: notebookReminderText(
-                    template,
-                    raw,
-                    persian: NexModuleStrings.persian(context),
+                    widget.template,
+                    widget.raw,
+                    persian: persian,
                     solar: NexModuleCalendar.solarOf(context),
                   ),
-                  initial: initial,
+                  initial: widget.initial,
+                  onSet: (at) {
+                    setState(() => _customAt = at);
+                    widget.onCustomSet?.call(at);
+                  },
+                  onCleared: () => setState(() => _customAt = null),
                 ),
               ),
             ),

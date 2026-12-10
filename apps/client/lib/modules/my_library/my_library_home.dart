@@ -80,18 +80,33 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
     MyLibraryQuotesPage(module: widget.module, store: widget.store),
   );
 
-  /// A quick page written straight to the record the shared editor keeps —
-  /// the one number that changes daily, made one tap instead of a whole
-  /// form, keeping every other value the record holds exactly as it was.
-  /// A book that never said its pages keeps its own silence: nothing is
-  /// written for it, and the shelf and the day alone are what change.
+  /// A quick page written straight to the latest stored record — merging only
+  /// the progress/finish fields so newer edits are never overwritten and an
+  /// archived or deleted book is never resurrected or unarchived.
   Future<void> _writePage(
     ModuleRecord book,
     int? page, {
     bool finish = false,
+    bool useTotal = false,
   }) async {
-    final body = {...book.body};
-    if (page != null) body['currentPage'] = page;
+    final latest = await widget.store.get('page', book.id);
+    if (latest == null || latest['archived'] == true) {
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: _word(
+            context,
+            latest == null ? 'bookMissing' : 'bookArchived',
+          ),
+        );
+      }
+      return;
+    }
+    final body = {...latest};
+    final targetPage = useTotal
+        ? (myLibraryProgress(latest)?.total ?? page)
+        : page;
+    if (targetPage != null) body['currentPage'] = targetPage;
     if (finish) {
       body['state'] = 'finished';
       body['ended'] = notebookDateText(DateTime.now());
@@ -102,7 +117,7 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
       context,
       message: finish
           ? _word(context, 'finishedBook', {
-              'title': notebookText(book.body['title']),
+              'title': notebookText(latest['title']),
             })
           : _word(context, 'pageSaved'),
     );
@@ -229,13 +244,11 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
               _MyLibraryReading(
                 strings: _strings,
                 books: reading,
+                emptyLibrary: active == 0,
                 onOpen: _openBooks,
                 onUpdate: _updatePage,
-                onFinished: (book) => _writePage(
-                  book,
-                  myLibraryProgress(book.body)?.total,
-                  finish: true,
-                ),
+                onFinished: (book) =>
+                    _writePage(book, null, finish: true, useTotal: true),
               ),
               const SizedBox(height: NexSpacing.md),
               _MyLibraryShelfRow(
@@ -398,6 +411,7 @@ class _MyLibraryReading extends StatelessWidget {
   const _MyLibraryReading({
     required this.strings,
     required this.books,
+    required this.emptyLibrary,
     required this.onOpen,
     required this.onUpdate,
     required this.onFinished,
@@ -405,6 +419,7 @@ class _MyLibraryReading extends StatelessWidget {
 
   final NexModuleStrings strings;
   final List<ModuleRecord> books;
+  final bool emptyLibrary;
   final ValueChanged<ModuleRecord?> onOpen;
   final ValueChanged<ModuleRecord> onUpdate;
   final ValueChanged<ModuleRecord> onFinished;
@@ -419,7 +434,7 @@ class _MyLibraryReading extends StatelessWidget {
         key: const ValueKey('library-reading-quiet'),
         padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
         child: Text(
-          strings(context, 'readingQuiet'),
+          strings(context, emptyLibrary ? 'libraryEmptyHint' : 'readingQuiet'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -542,18 +557,17 @@ class _MyLibraryBookCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: NexSpacing.xs),
-            Row(
+            Wrap(
+              spacing: NexSpacing.sm,
+              runSpacing: NexSpacing.xs,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: ValueKey('library-update-${book.id}'),
-                      onPressed: onUpdate,
-                      icon: const Icon(Icons.bookmark_added_outlined),
-                      label: Text(strings(context, 'updatePage')),
-                    ),
-                  ),
+                TextButton.icon(
+                  key: ValueKey('library-update-${book.id}'),
+                  onPressed: onUpdate,
+                  icon: const Icon(Icons.bookmark_added_outlined),
+                  label: Text(strings(context, 'updatePage')),
                 ),
                 FilledButton.tonal(
                   key: ValueKey('library-finish-${book.id}'),

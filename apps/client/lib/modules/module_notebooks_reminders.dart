@@ -187,12 +187,20 @@ Future<bool> armNotebookReminders(
 }) async {
   final plan = notebookReminderPlan(template, record.body, now: now);
   final alarms = existing ?? await store.list('__reminder');
+  final manualKey = 'page:${record.id}';
+  final hasManual = alarms.any((alarm) => alarm.id == manualKey);
   final keys = {
     for (final alarm in plan) notebookReminderKey(record.id, alarm.lead),
     for (final alarm in alarms)
       if (_isNotebookReminderKey(alarm.id, record.id)) alarm.id,
   };
   var ok = true;
+  // When an explicit save arms an automatic lead reminder, clear any manual
+  // custom reminder on the same page so the person does not receive duplicate
+  // notifications for one record.
+  if (!upkeep && plan.isNotEmpty && hasManual) {
+    await store.clearReminder(manualKey);
+  }
   for (final key in keys) {
     final planned = plan
         .where((alarm) => notebookReminderKey(record.id, alarm.lead) == key)

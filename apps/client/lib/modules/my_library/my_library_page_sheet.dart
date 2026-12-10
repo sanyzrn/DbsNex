@@ -83,11 +83,22 @@ class MyLibraryPageSheetState extends State<MyLibraryPageSheet> {
             const SizedBox(height: NexSpacing.md),
             Row(
               children: [
-                IconButton(
-                  key: const ValueKey('library-page-minus-ten'),
-                  tooltip: words(context, 'pageLess'),
-                  onPressed: () => _step(-10),
-                  icon: const Icon(Icons.keyboard_double_arrow_left),
+                Tooltip(
+                  message: words(context, 'pageMinusTen'),
+                  child: TextButton(
+                    key: const ValueKey('library-page-minus-ten'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    onPressed: () => _step(-10),
+                    child: Text(
+                      nexDigits(
+                        '−10',
+                        persian: NexModuleStrings.persian(context),
+                      ),
+                    ),
+                  ),
                 ),
                 IconButton(
                   key: const ValueKey('library-page-minus'),
@@ -120,11 +131,22 @@ class MyLibraryPageSheetState extends State<MyLibraryPageSheet> {
                   onPressed: () => _step(1),
                   icon: const Icon(Icons.add),
                 ),
-                IconButton(
-                  key: const ValueKey('library-page-plus-ten'),
-                  tooltip: words(context, 'pageMore'),
-                  onPressed: () => _step(10),
-                  icon: const Icon(Icons.keyboard_double_arrow_right),
+                Tooltip(
+                  message: words(context, 'pagePlusTen'),
+                  child: TextButton(
+                    key: const ValueKey('library-page-plus-ten'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    onPressed: () => _step(10),
+                    child: Text(
+                      nexDigits(
+                        '+10',
+                        persian: NexModuleStrings.persian(context),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

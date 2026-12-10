@@ -123,13 +123,19 @@ extension _NotebookEditorFlows on _NotebookEditorState {
     if (rhythm == null || _busy) return;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final solar = NexModuleCalendar.solarOf(context);
     final every = notebookWholeRial(
       notebookText(_raw[rhythm.every]),
       money: false,
     );
     final next = every == null || every < 1
         ? null
-        : notebookRhythmAdvance(today, every, notebookText(_raw[rhythm.unit]));
+        : notebookRhythmAdvance(
+            today,
+            every,
+            notebookText(_raw[rhythm.unit]),
+            solar: solar,
+          );
     _applyFormChange(() {
       _controllers[rhythm.from]?.text = notebookDateText(today);
       if (next != null) {
@@ -141,15 +147,20 @@ extension _NotebookEditorFlows on _NotebookEditorState {
           ...rows,
           {rhythm.logDate: notebookDateText(today)},
         ];
+        _rowsRevision++;
       }
-      // A completion asks for its own next turn: a reminder still off —
-      // the untouched default of a record that never chose — is turned to
-      // the day itself, so the next due day rings. A person who does not
-      // want it rings turns it off below; the save then says so.
-      if (_reminderChoice == 'off') _reminderChoice = 'at';
+      // A completion asks for its own next turn — unless the person
+      // deliberately turned reminders off on this record.
+      if (_reminderChoice == 'off' && !_reminderExplicitlyOff) {
+        _reminderChoice = 'at';
+      }
       _details = true;
       _draft.changed();
     });
+    nexShowBanner(
+      context,
+      message: notebookScreenStrings(context, 'rhythmDoneMarked'),
+    );
   }
 
   /// The next session of the course this record belongs to (2.9.19): the
@@ -169,10 +180,17 @@ extension _NotebookEditorFlows on _NotebookEditorState {
       if (next == null || candidate.isBefore(next)) next = candidate;
     }
     next ??= DateTime(day.year, day.month, day.day + 7);
+    final courseId = notebookText(_seed['courseId']);
+    final hasProgramField = _fields.any(
+      (field) => field.key == 'programSessions',
+    );
     final copy = {
       ..._repeatVisitDetails(_seed),
       template.titleKey: _seed[template.titleKey],
       template.dateKey!: notebookDateText(next),
+      if (courseId.isNotEmpty) 'courseId': courseId,
+      if (hasProgramField && _seed['programSessions'] != null)
+        'programSessions': _seed['programSessions'],
     };
     await _notebookPush<void>(
       context,
@@ -186,5 +204,66 @@ extension _NotebookEditorFlows on _NotebookEditorState {
         copyFrom: _id,
       ),
     );
+  }
+
+  /// Tracks deliberate clears of follow-up / maintenance due dates so
+  /// reopening and re-saving does not resurrect a date the person cleared,
+  /// while preserving first-time automatic suggestions.
+  void _recordRhythmClearMarkers(
+    Map<String, Object?> saved,
+    Map<String, Object?> latest,
+  ) {
+    if (widget.template.cycle case final cycle?) {
+      if (saved.containsKey(cycle.field)) {
+        saved.remove('cycleCleared');
+      } else if (latest.containsKey(cycle.field) ||
+          _seed.containsKey(cycle.field)) {
+        saved['cycleCleared'] = true;
+      }
+    }
+    if (widget.template.rhythm case final rhythm?) {
+      final done = notebookDay(saved[rhythm.from]);
+      if (saved.containsKey(rhythm.due)) {
+        saved.remove('rhythmDueClearedFor');
+      } else if (done != null &&
+          (latest.containsKey(rhythm.due) || _seed.containsKey(rhythm.due)) &&
+          (notebookDay(latest[rhythm.from]) == done ||
+              notebookDay(_seed[rhythm.from]) == done)) {
+        saved['rhythmDueClearedFor'] = notebookDateText(done);
+      } else if (done != null &&
+          notebookDay(saved['rhythmDueClearedFor']) != done) {
+        saved.remove('rhythmDueClearedFor');
+      }
+    }
+  }
+
+  /// Disarms automatic lead reminders when the person sets a custom one-time
+  /// alarm so one page never rings twice.
+  Future<void> _onCustomReminderSet(DateTime _) async {
+    final hadAuto = _reminderChoice != 'off' || _seed['remind'] == true;
+    if (mounted) {
+      _applyFormChange(() {
+        _reminderChoice = 'off';
+        _reminderExplicitlyOff = true;
+      });
+      _draft.changed();
+    }
+    if (!hadAuto) return;
+    for (final lead in NotebookReminderLead.values) {
+      await widget.store.clearReminder(notebookReminderKey(_id, lead));
+    }
+    final latest = await widget.store.get(widget.kind, _id);
+    if (latest != null && latest['remind'] == true) {
+      final updated = {...latest}
+        ..['remind'] = false
+        ..remove('reminderLead');
+      await widget.store.put(widget.kind, _id, updated);
+    }
+    if (mounted) {
+      nexShowBanner(
+        context,
+        message: notebookScreenStrings(context, 'reminderCustomReplacedAuto'),
+      );
+    }
   }
 }

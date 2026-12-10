@@ -49,10 +49,12 @@ class HomeCareModule extends NotebookShelfModule {
     );
     var overdue = reading.overdue;
     ModuleRecord? next = reading.next;
+    ModuleRecord? over = reading.over;
     // The other notebooks keep their own due days: plants' next care, the
     // child log's — a due day past is a due day past, whatever notebook it
     // belongs to, and the tile says the whole module's rhythm, not one
     // notebook's.
+    final today = DateTime(now.year, now.month, now.day);
     for (final record in records) {
       final template = byKey[record.body['template']];
       if (template == null) continue;
@@ -61,8 +63,11 @@ class HomeCareModule extends NotebookShelfModule {
         if (!field.due || field.hidden) continue;
         final day = notebookDay(record.body[field.key]);
         if (day == null) continue;
-        if (day.isBefore(DateTime(now.year, now.month, now.day))) {
+        if (day.isBefore(today)) {
           overdue++;
+          if (over == null || day.isBefore(_nextDayOf(over, byKey))) {
+            over = record;
+          }
         } else if (next == null || day.isBefore(_nextDayOf(next, byKey))) {
           next = record;
         }
@@ -71,7 +76,7 @@ class HomeCareModule extends NotebookShelfModule {
     String t(String key, [Map<String, Object?> args = const {}]) =>
         strings.text(l10n, key, args);
     final persian = l10n.localeName.startsWith('fa');
-    final soonest = reading.over ?? next;
+    final soonest = over ?? next;
     return ModuleGlance(
       headline: overdue > 0
           ? t('glanceOverdue', {'count': overdue})

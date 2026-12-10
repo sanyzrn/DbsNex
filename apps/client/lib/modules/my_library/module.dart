@@ -41,6 +41,7 @@ class MyLibraryModule extends NotebookShelfModule {
   ) async {
     final records = await store.list('page');
     final year = myLibraryYear(records, now);
+    final persian = l10n.localeName.startsWith('fa');
     if (year.reading > 0) {
       return ModuleGlance(
         headline: _strings.text(l10n, 'glanceReading', {'count': year.reading}),
@@ -48,12 +49,12 @@ class MyLibraryModule extends NotebookShelfModule {
           if (year.finished > 0)
             ModuleGlanceFact(
               _strings.text(l10n, 'shelfRead'),
-              nexDigits('$year.finished', persian: l10n.localeName == 'fa'),
+              nexDigits('${year.finished}', persian: persian),
             ),
           if (year.quotes > 0)
             ModuleGlanceFact(
               _strings.text(l10n, 'statQuotes'),
-              nexDigits('$year.quotes', persian: l10n.localeName == 'fa'),
+              nexDigits('${year.quotes}', persian: persian),
             ),
         ],
       );
@@ -93,6 +94,8 @@ const _strings = NexModuleStrings(
     'readingSection': 'Currently reading',
     'readingQuiet':
         'Nothing is being read right now — the shelf is one tap away.',
+    'libraryEmptyHint':
+        'Your shelf is empty — tap “New book” to start tracking what you read.',
     'statFinished': 'Read this year',
     'statPages': 'Pages read',
     'statQuotes': 'Quotes kept',
@@ -106,16 +109,20 @@ const _strings = NexModuleStrings(
     'startedOn': 'started {date}',
     'updatePage': 'Update page',
     'currentPage': 'Page you are on',
-    'pageLess': 'Fewer pages',
-    'pageMore': 'More pages',
+    'pageLess': '1 page back',
+    'pageMore': '1 page forward',
+    'pageMinusTen': '10 pages back',
+    'pagePlusTen': '10 pages forward',
     'pageNumberError': 'Enter a whole number of zero or more.',
     'savePage': 'Save page',
     'saveAndFinish': 'Save and mark read',
     'pageSaved': 'Page saved.',
+    'bookMissing': 'This book is no longer on the shelf.',
+    'bookArchived': 'This book is archived. Restore it before updating.',
     'finishBook': 'Finished it',
     'finishedBook': '“{title}” moved to the read shelf.',
     'quotesTitle': 'Quotes & highlights',
-    'quotesOf': '{n} quotes',
+    'quotesOf': '{count} quotes',
     'quotesEmpty': 'No excerpt is kept yet. Add one from a book’s own page.',
     'quotesQuiet': 'Excerpts you keep on a book appear here.',
     'allQuotes': 'All quotes',
@@ -127,7 +134,7 @@ const _strings = NexModuleStrings(
     'shareFailed': 'Could not share.',
     'glanceReading': '{count} being read',
     'glanceFinishedYear': '{count} read this year',
-    'wishlistNudge': '{n} on the wishlist',
+    'wishlistNudge': '{count} on the wishlist',
   },
   fa: {
     'title': 'کتابخانهٔ من',
@@ -143,6 +150,7 @@ const _strings = NexModuleStrings(
     'retry': 'تلاش دوباره',
     'readingSection': 'در حال خواندن',
     'readingQuiet': 'چیزی در حال خواندن نیست — قفسه یک لمس فاصله دارد.',
+    'libraryEmptyHint': 'قفسه هنوز خالی است — برای شروع، «کتاب تازه» را بزنید.',
     'statFinished': 'امسال خوانده‌شده',
     'statPages': 'صفحات خوانده‌شده',
     'statQuotes': 'گزیده‌های ذخیره',
@@ -156,16 +164,21 @@ const _strings = NexModuleStrings(
     'startedOn': 'شروع {date}',
     'updatePage': 'به‌روزرسانی صفحه',
     'currentPage': 'صفحه‌ای که هستید',
-    'pageLess': 'صفحه‌های کمتر',
-    'pageMore': 'صفحه‌های بیشتر',
+    'pageLess': '۱ صفحه قبل',
+    'pageMore': '۱ صفحه بعد',
+    'pageMinusTen': '۱۰ صفحه قبل',
+    'pagePlusTen': '۱۰ صفحه بعد',
     'pageNumberError': 'صفر یا عدد صحیح مثبت بنویسید.',
     'savePage': 'ذخیرهٔ صفحه',
     'saveAndFinish': 'ذخیره و خوانده‌شده',
     'pageSaved': 'صفحه ذخیره شد.',
+    'bookMissing': 'این کتاب دیگر روی قفسه نیست.',
+    'bookArchived':
+        'این کتاب بایگانی شده است؛ پیش از ویرایش آن را بازگردانی کنید.',
     'finishBook': 'تمامش کردم',
     'finishedBook': '«{title}» به قفسهٔ خوانده‌شده‌ها رفت.',
     'quotesTitle': 'گزیده‌ها و نشانه‌ها',
-    'quotesOf': '{n} گزیده',
+    'quotesOf': '{count} گزیده',
     'quotesEmpty': 'هنوز گزیده‌ای نگه نشده است. از برگهٔ خودِ کتاب بیفزایید.',
     'quotesQuiet': 'گزیده‌هایی که روی کتاب نگه می‌کنید این‌جا می‌آیند.',
     'allQuotes': 'همهٔ گزیده‌ها',
@@ -177,7 +190,7 @@ const _strings = NexModuleStrings(
     'shareFailed': 'هم‌رسانی انجام نشد.',
     'glanceReading': '{count} کتاب در حال خواندن',
     'glanceFinishedYear': '{count} کتاب امسال خوانده شد',
-    'wishlistNudge': '{n} در فهرست خرید',
+    'wishlistNudge': '{count} در فهرست خرید',
   },
 );
 

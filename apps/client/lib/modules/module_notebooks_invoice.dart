@@ -19,6 +19,7 @@ String notebookInvoiceText(
   required bool persian,
   required bool solar,
   bool maskAmounts = false,
+  bool unsaved = false,
 }) {
   bool hidden(String key) =>
       template.fields.any((field) => field.key == key && field.hidden);
@@ -27,6 +28,7 @@ String notebookInvoiceText(
   String day(DateTime value) =>
       nexReadableDate(value, persian: persian, solar: solar);
   final lines = <String>[
+    if (unsaved) persian ? 'پیش‌نویس ذخیره‌نشده' : 'Unsaved draft',
     '${persian ? 'فاکتور' : 'Invoice'} — ${template.title(body)}',
     if (!hidden('person') && notebookText(body['person']).isNotEmpty)
       '${persian ? 'مشتری' : 'Client'}: ${notebookText(body['person'])}',
@@ -39,11 +41,15 @@ String notebookInvoiceText(
         if (notebookDay(body[field.key]) case final due?)
           '${persian ? field.fa : field.en}: ${day(due)}',
   ];
-  final settlement = notebookOrderSettlement(body);
+  final visibleBody = <String, Object?>{
+    for (final entry in body.entries)
+      if (!hidden(entry.key)) entry.key: entry.value,
+  };
+  final settlement = notebookOrderSettlement(visibleBody);
   final total = settlement.total;
   if (total != null) {
     if (!hidden('items')) {
-      final items = notebookRows(body['items']);
+      final items = notebookRows(visibleBody['items']);
       if (items.isNotEmpty) {
         lines.add(persian ? 'اقلام:' : 'Items:');
         for (final row in items) {
@@ -68,7 +74,9 @@ String notebookInvoiceText(
       '${persian ? 'مجموع' : 'Total'}: ${money(total)}'
       '${settlement.manualTotal || settlement.amountTotal || settlement.itemRows == 0 ? '' : ' (${nexDigits('${settlement.itemRows}', persian: persian)} ${persian ? 'قلم' : 'items'})'}',
     );
-    if (settlement.deposit != null && settlement.deposit != BigInt.zero) {
+    if (!hidden('depositRial') &&
+        settlement.deposit != null &&
+        settlement.deposit != BigInt.zero) {
       lines.add(
         '${persian ? 'بیعانه' : 'Deposit'}: ${money(settlement.deposit!)}',
       );

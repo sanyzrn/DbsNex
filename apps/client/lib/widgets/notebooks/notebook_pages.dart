@@ -362,17 +362,25 @@ class _NotebookPagesState extends State<_NotebookPages> {
             _autoOpened = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              _edit(
-                open.isEmpty
-                    ? null
-                    : pages
-                          .where(
-                            (page) =>
-                                page.id == open &&
-                                page.body['template'] == _template.key,
-                          )
-                          .firstOrNull,
-              );
+              if (open.isEmpty) {
+                unawaited(_edit());
+                return;
+              }
+              final target = pages
+                  .where(
+                    (page) =>
+                        page.id == open &&
+                        page.body['template'] == _template.key,
+                  )
+                  .firstOrNull;
+              if (target != null) {
+                unawaited(_edit(target));
+              } else {
+                nexShowBanner(
+                  context,
+                  message: notebookScreenStrings(context, 'recordMissing'),
+                );
+              }
             });
           }
           final inView = pages.where(_inView).length;

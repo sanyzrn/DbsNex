@@ -167,9 +167,11 @@ String notebookSummaryText(
   required bool persian,
   required bool solar,
   bool maskAmounts = false,
+  bool unsaved = false,
 }) {
   final title = template.title(body);
   final lines = <String>[
+    if (unsaved) persian ? 'پیش‌نویس ذخیره‌نشده' : 'Unsaved draft',
     if (title.isNotEmpty) title else (persian ? template.fa : template.en),
   ];
   String valueOf(NotebookField field, Object? value) {
@@ -195,10 +197,10 @@ String notebookSummaryText(
       ),
       NotebookInput.count => nexDigits(notebookText(value), persian: persian),
       NotebookInput.money =>
-        notebookMoneyAmount(value) == null
-            ? ''
-            : (maskAmounts
-                  ? '••••'
+        maskAmounts
+            ? (notebookText(value).isEmpty ? '' : '••••')
+            : (notebookMoneyAmount(value) == null
+                  ? ''
                   : _notebookSummaryMoney(
                       notebookMoneyAmount(value)!,
                       persian,
@@ -219,7 +221,7 @@ String notebookSummaryText(
   }
 
   for (final field in template.fields) {
-    if (field.hidden) continue;
+    if (field.hidden || !template.shows(field, body)) continue;
     final value = valueOf(field, body[field.key]);
     if (value.trim().isEmpty) continue;
     lines.add('${persian ? field.fa : field.en}: $value');

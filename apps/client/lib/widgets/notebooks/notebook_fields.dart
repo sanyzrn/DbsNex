@@ -115,21 +115,26 @@ class _NotebookFieldView extends StatelessWidget {
     // value behind them is left exactly as it was: the person toggles back
     // to edit it, and nothing else has to be re-entered.
     if (input == NotebookInput.money && notebookAmountsHidden(context)) {
-      return InputDecorator(
-        key: fieldKey,
-        decoration: InputDecoration(
-          labelText: label,
-          errorText: error,
-          errorMaxLines: 3,
-          suffixText: NexModuleStrings.persian(context) ? 'ریال' : 'IRR',
-        ),
-        child: SizedBox(
-          height: kMinInteractiveDimension,
-          child: Center(
-            child: Text(
-              notebookMaskedAmount,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+      return Semantics(
+        label: '$title, ${words(context, 'amountHidden')}',
+        excludeSemantics: true,
+        child: InputDecorator(
+          key: fieldKey,
+          decoration: InputDecoration(
+            labelText: label,
+            errorText: error,
+            errorMaxLines: 3,
+            suffixText: NexModuleStrings.persian(context) ? 'ریال' : 'IRR',
+          ),
+          child: SizedBox(
+            height: kMinInteractiveDimension,
+            child: Center(
+              child: Text(
+                notebookMaskedAmount,
+                semanticsLabel: words(context, 'amountHidden'),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),

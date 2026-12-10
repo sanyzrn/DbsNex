@@ -8,6 +8,8 @@ library;
 
 import 'package:nex_data/nex_data.dart' show ModuleRecord;
 
+import '../platform/display_date.dart' show nexPersianDate;
+import 'module_dates.dart' show NexModuleMonth;
 import 'module_notebooks.dart';
 
 /// The day a completed visit's follow-up is auto-calculated for (2.9.18):
@@ -24,7 +26,10 @@ DateTime? notebookCycleDay(
 ) {
   final cycle = template.cycle;
   if (cycle == null || template.dateKey == null) return null;
-  if (saved.containsKey(cycle.field) || seed.containsKey(cycle.field)) {
+  if (saved.containsKey(cycle.field) ||
+      seed.containsKey(cycle.field) ||
+      saved['cycleCleared'] == true ||
+      seed['cycleCleared'] == true) {
     return null;
   }
   final day = notebookDay(saved[template.dateKey]);
@@ -38,9 +43,18 @@ DateTime? notebookCycleDay(
 /// 'year'), the way a person counts maintenance — «every 6 months» is the
 /// same month-day six months on, and a month-day a shorter month cannot
 /// hold (the 31st of a 30-day month, the 29th of February in a common
-/// year) settles on that month's last day rather than skipping the month.
-/// Null when the unit is not one of the four.
-DateTime? notebookRhythmAdvance(DateTime day, int count, String unit) {
+/// year, or the 30th of Esfand in a common solar year) settles on that
+/// month's last day rather than skipping the month. Null when the unit is
+/// not one of the four.
+///
+/// When [solar] is true, monthly and yearly steps follow the Jalali (Solar
+/// Hijri) calendar boundaries instead of Gregorian months.
+DateTime? notebookRhythmAdvance(
+  DateTime day,
+  int count,
+  String unit, {
+  bool solar = false,
+}) {
   if (count < 1) return null;
   const days = {'day', 'week'};
   if (days.contains(unit)) {
@@ -56,6 +70,16 @@ DateTime? notebookRhythmAdvance(DateTime day, int count, String unit) {
     _ => null,
   };
   if (months == null) return null;
+  if (solar) {
+    final jalali = nexPersianDate(day);
+    final target = NexModuleMonth(
+      true,
+      jalali.year,
+      jalali.month,
+    ).shift(months);
+    final clamped = jalali.day > target.days ? target.days : jalali.day;
+    return target.dayAt(clamped);
+  }
   // The last day of the month the rhythm lands in, so the 31st of October
   // plus a month is the 30th of November and the 29th of February in a leap
   // year plus a year is the 28th of the next one.
@@ -104,8 +128,9 @@ void notebookRhythmLogCompletion(
   NotebookTemplate template,
   Map<String, Object?> saved,
   Map<String, Object?> seed,
-  DateTime now,
-) {
+  DateTime now, {
+  bool solar = false,
+}) {
   final rhythm = template.rhythm;
   if (rhythm != null) {
     final done = notebookDay(saved[rhythm.from]);
@@ -118,13 +143,15 @@ void notebookRhythmLogCompletion(
     );
     final unitKey = notebookText(saved[rhythm.unit]);
     if (count == null || count < 1) return null;
-    final computed = notebookRhythmAdvance(done, count, unitKey);
+    final computed = notebookRhythmAdvance(done, count, unitKey, solar: solar);
     if (computed == null) return null;
     final held = notebookDay(saved[rhythm.due]);
     if (held != null && !held.isBefore(computed)) return null;
     if (held == null &&
-        seed.containsKey(rhythm.due) &&
-        notebookDay(seed[rhythm.from]) == done) {
+        ((seed.containsKey(rhythm.due) &&
+                notebookDay(seed[rhythm.from]) == done) ||
+            notebookDay(saved['rhythmDueClearedFor']) == done ||
+            notebookDay(seed['rhythmDueClearedFor']) == done)) {
       return null;
     }
     return (field: rhythm.due, day: computed);
@@ -170,16 +197,40 @@ DateTime _notebookDayOf(ModuleRecord record, String? dateKey) =>
     notebookDay(dateKey == null ? null : record.body[dateKey]) ??
     record.updatedAt;
 
-/// The key one record's course is known by: the person or group its title
-/// names, folded — empty for a notebook whose records run in no course of
-/// their own.
-String notebookCourseKey(
-  NotebookTemplate template,
-  Map<String, Object?> body,
-) => switch (template.titleKey) {
-  'person' || 'group' => notebookClientId(template.title(body)),
-  _ => '',
-};
+/// The key one record's course is known by:
+/// - Explicit `courseId` first (`course:<id>`), so repeat courses for the same
+///   student and separate courses for different students who share a name
+///   never collide.
+/// - Legacy sessions saved without `courseId` stay in their own `legacy:`
+///   namespace so they are never guessed into an explicit course, and separate
+///   students by stable `person.id` (when present) plus course facets
+///   (`repeatVisitFields` such as subject, package, or group).
+/// - Empty for a notebook whose records run in no course of their own.
+String notebookCourseKey(NotebookTemplate template, Map<String, Object?> body) {
+  if (template.titleKey != 'person' && template.titleKey != 'group') {
+    return '';
+  }
+  final explicit = notebookText(body['courseId']);
+  if (explicit.isNotEmpty) return 'course:$explicit';
+  final title = notebookClientId(template.title(body));
+  if (title.isEmpty) return '';
+  final String identity;
+  if (template.titleKey == 'person') {
+    final personId = notebookText(notebookMap(body['person'])['id']);
+    identity = personId.isNotEmpty ? 'id:$personId' : 'name:$title';
+  } else {
+    identity = 'group:$title';
+  }
+  final facets = <String>[
+    for (final key in template.repeatVisitFields ?? const <String>[])
+      if (notebookClientId(notebookText(body[key])) case final value
+          when value.isNotEmpty)
+        '$key:$value',
+  ];
+  return facets.isEmpty
+      ? 'legacy:$identity'
+      : 'legacy:$identity|${facets.join('|')}';
+}
 
 /// The sessions a course's record promises in the whole program (2.9.19) —
 /// the count field the sessions family reads, `programSessions`, when the

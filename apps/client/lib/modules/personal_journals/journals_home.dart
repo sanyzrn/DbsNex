@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import 'journal_model.dart';
+import 'journals_mood_grid.dart';
 import 'journals_review.dart';
 import 'journals_search.dart';
 import 'templates.dart';
+
+export 'journals_mood_grid.dart' show JournalMoodCell, JournalMoodGrid;
 
 /// The journals' own front page: the notebooks themselves first — a shelf
 /// of doors, exactly the reading the shared landing always offered — and
@@ -25,21 +28,26 @@ class JournalsHome extends StatefulWidget {
 }
 
 class _JournalsHomeState extends State<JournalsHome> {
-  late Future<List<ModuleRecord>> _pages;
+  late Future<(List<ModuleRecord>, List<NotebookTemplate>)> _data;
   late final StreamSubscription<void> _changes;
   int _monthShift = 0;
   bool _energy = false;
 
+  Future<(List<ModuleRecord>, List<NotebookTemplate>)> _load() async => (
+    await widget.store.list('page'),
+    await widget.module.effectiveTemplates(widget.store),
+  );
+
   @override
   void initState() {
     super.initState();
-    _pages = widget.store.list('page');
-    // A page written while this home is showing is what it rebuilds on, so
-    // the month's marks and the streak are the ones the pages now hold.
+    _data = _load();
+    // A page or custom journal written while this home is showing is what it
+    // rebuilds on, so the shelf, month marks, and streak always stay current.
     _changes = widget.store.changes.listen((_) {
       if (mounted) {
         setState(() {
-          _pages = widget.store.list('page');
+          _data = _load();
         });
       }
     });
@@ -88,6 +96,7 @@ class _JournalsHomeState extends State<JournalsHome> {
       context: context,
       builder: (context) => _JournalsDaySheet(
         strings: _strings,
+        templates: templates,
         day: day,
         entries: entries,
         onOpen: (record) {
@@ -128,8 +137,8 @@ class _JournalsHomeState extends State<JournalsHome> {
     final solar = NexModuleCalendar.solarOf(context);
     return Scaffold(
       appBar: NexAppBar(title: Text(_word(context, 'title'))),
-      body: FutureBuilder<List<ModuleRecord>>(
-        future: _pages,
+      body: FutureBuilder<(List<ModuleRecord>, List<NotebookTemplate>)>(
+        future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return NexEmptyState(
@@ -138,14 +147,14 @@ class _JournalsHomeState extends State<JournalsHome> {
               action: FilledButton.tonal(
                 key: const ValueKey('journals-retry'),
                 onPressed: () => setState(() {
-                  _pages = widget.store.list('page');
+                  _data = _load();
                 }),
                 child: Text(_word(context, 'retry')),
               ),
             );
           }
-          final pages = snapshot.data;
-          if (pages == null) {
+          final loaded = snapshot.data;
+          if (loaded == null) {
             return Center(
               child: Semantics(
                 label: MaterialLocalizations.of(context)
@@ -154,8 +163,8 @@ class _JournalsHomeState extends State<JournalsHome> {
               ),
             );
           }
+          final (pages, templates) = loaded;
           final now = DateTime.now();
-          final templates = widget.module.templates;
           final month = NexModuleMonth.of(now, solar: solar).shift(_monthShift);
           final streak = journalStreak(pages, templates, now);
           final review = journalReview(
@@ -527,158 +536,24 @@ class _JournalsMoodSection extends StatelessWidget {
   }
 }
 
-/// The grid of one month: seven days a row, in the week the calendar being
-/// read begins, every day a rounded mark coloured by the level it holds.
-class JournalMoodGrid extends StatelessWidget {
-  const JournalMoodGrid({
-    super.key,
-    required this.month,
-    required this.marks,
-    required this.levelOf,
-    required this.accent,
-    required this.today,
-    this.onDay,
-  });
-
-  final NexModuleMonth month;
-  final Map<String, JournalDayMarks> marks;
-  final int? Function(JournalDayMarks marks) levelOf;
-  final Color accent;
-  final DateTime today;
-
-  /// Opens a marked day's pages; null keeps the marks quiet.
-  final ValueChanged<DateTime>? onDay;
-
-  @override
-  Widget build(BuildContext context) {
-    final solar = NexModuleCalendar.solarOf(context);
-    final firstWeekday = solar ? DateTime.saturday : DateTime.monday;
-    final blanks = month.leadingBlanks(firstWeekday);
-    final cells = <DateTime?>[
-      for (var i = 0; i < blanks; i++) null,
-      for (var day = 1; day <= month.days; day++) month.dayAt(day),
-    ];
-    return Column(
-      key: ValueKey('journals-mood-grid-${month.year}-${month.month}'),
-      children: [
-        for (var row = 0; row < cells.length; row += 7)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
-            child: Row(
-              children: [
-                for (
-                  var cell = row;
-                  cell < row + 7 && cell < cells.length;
-                  cell++
-                )
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: NexSpacing.xs,
-                      ),
-                      child: cells[cell] == null
-                          ? const SizedBox(height: 44)
-                          : JournalMoodCell(
-                              day: cells[cell]!,
-                              dayMarks: marks[notebookDateText(cells[cell]!)],
-                              levelOf: levelOf,
-                              accent: accent,
-                              isToday:
-                                  cells[cell]!.year == today.year &&
-                                  cells[cell]!.month == today.month &&
-                                  cells[cell]!.day == today.day,
-                              onDay: onDay,
-                            ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class JournalMoodCell extends StatelessWidget {
-  const JournalMoodCell({
-    super.key,
-    required this.day,
-    required this.dayMarks,
-    required this.levelOf,
-    required this.accent,
-    required this.isToday,
-    this.onDay,
-  });
-
-  final DateTime day;
-  final JournalDayMarks? dayMarks;
-  final int? Function(JournalDayMarks marks) levelOf;
-  final Color accent;
-  final bool isToday;
-  final ValueChanged<DateTime>? onDay;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final persian = NexModuleStrings.persian(context);
-    final level = dayMarks == null ? null : levelOf(dayMarks!);
-    final colour = journalLevelColor(level, accent, scheme);
-    final cell = Container(
-      key: ValueKey('journals-day-${notebookDateText(day)}'),
-      height: 44,
-      decoration: BoxDecoration(
-        color: colour,
-        borderRadius: BorderRadius.circular(NexRadius.sm),
-        border: isToday ? Border.all(color: scheme.outline) : null,
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            nexDigits('${day.day}', persian: persian),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: level == 1 ? scheme.onErrorContainer : scheme.onSurface,
-            ),
-          ),
-          if (dayMarks != null && level == null)
-            Container(
-              width: 4,
-              height: 4,
-              margin: const EdgeInsetsDirectional.only(top: 2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
-    );
-    if (dayMarks == null || onDay == null) return cell;
-    return InkWell(
-      borderRadius: BorderRadius.circular(NexRadius.sm),
-      onTap: () => onDay!(day),
-      child: cell,
-    );
-  }
-}
-
 /// The day's own sheet: the pages one day holds, each opening the shared
 /// editor at itself — a rereading, never a second list.
 class _JournalsDaySheet extends StatelessWidget {
   const _JournalsDaySheet({
     required this.strings,
+    required this.templates,
     required this.day,
     required this.entries,
     required this.onOpen,
   });
 
   final NexModuleStrings strings;
+  final List<NotebookTemplate> templates;
   final DateTime day;
   final List<ModuleRecord> entries;
   final ValueChanged<ModuleRecord> onOpen;
 
-  NotebookTemplate? _templateOf(ModuleRecord entry) => personalJournalsTemplates
+  NotebookTemplate? _templateOf(ModuleRecord entry) => templates
       .where((template) => template.key == entry.body['template'])
       .firstOrNull;
 

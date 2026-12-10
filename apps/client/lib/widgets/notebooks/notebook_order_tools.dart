@@ -7,13 +7,17 @@ part of 'notebook_screen.dart';
 /// summary: an invoice is a copy of the record, never a preview of the
 /// save.
 extension _NotebookEditorInvoice on _NotebookEditorState {
-  String _invoiceText(BuildContext context) => notebookInvoiceText(
-    widget.template,
-    _seed,
-    persian: NexModuleStrings.persian(context),
-    solar: NexModuleCalendar.solarOf(context),
-    maskAmounts: notebookAmountsHidden(context),
-  );
+  String _invoiceText(BuildContext context) {
+    final (:body, :unsaved) = _exportState();
+    return notebookInvoiceText(
+      widget.template,
+      body,
+      persian: NexModuleStrings.persian(context),
+      solar: NexModuleCalendar.solarOf(context),
+      maskAmounts: notebookAmountsHidden(context),
+      unsaved: unsaved,
+    );
+  }
 
   Future<void> _shareInvoice() async {
     final text = _invoiceText(context);
@@ -82,6 +86,7 @@ extension _NotebookEditorQuickLog on _NotebookEditorState {
     _applyFormChange(() {
       final rows = notebookRows(_values[field.key] ?? _seed[field.key]);
       _values[field.key] = [...rows, row];
+      _rowsRevision++;
       _details = true;
       _draft.changed();
     });
@@ -177,13 +182,23 @@ class _NotebookQuickLogSheetState extends State<_NotebookQuickLogSheet> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            for (final column in widget.field.columns)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: NexSpacing.md,
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final column in widget.field.columns)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          bottom: NexSpacing.md,
+                        ),
+                        child: _field(column),
+                      ),
+                  ],
                 ),
-                child: _field(column),
               ),
+            ),
             if (_issues.isNotEmpty)
               Padding(
                 padding: const EdgeInsetsDirectional.only(

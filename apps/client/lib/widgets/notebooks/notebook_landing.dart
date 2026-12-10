@@ -353,6 +353,8 @@ class _NotebookArrangeSheetState extends State<_NotebookArrangeSheet> {
   static const _layoutId = 'landing';
 
   late _NotebookLayout _layout;
+  bool _saving = false;
+  bool _needsSave = false;
 
   @override
   void initState() {
@@ -370,22 +372,34 @@ class _NotebookArrangeSheetState extends State<_NotebookArrangeSheet> {
     }
   }
 
-  Future<void> _save() =>
-      widget.store.put(_layoutKind, _layoutId, _layout.body);
+  Future<void> _save() async {
+    _needsSave = true;
+    if (_saving) return;
+    _saving = true;
+    try {
+      while (_needsSave) {
+        _needsSave = false;
+        final body = _layout.body;
+        await widget.store.put(_layoutKind, _layoutId, body);
+      }
+    } finally {
+      _saving = false;
+    }
+  }
 
   /// A drop is written straight away, like every other change here.
   void _reorder(int from, int to) {
     setState(() {
       _layout.order.insert(to, _layout.order.removeAt(from));
     });
-    _save();
+    unawaited(_save());
   }
 
   void _toggleHidden(String key) {
     setState(() {
       if (!_layout.hidden.remove(key)) _layout.hidden.add(key);
     });
-    _save();
+    unawaited(_save());
   }
 
   @override

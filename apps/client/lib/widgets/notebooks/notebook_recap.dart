@@ -56,6 +56,7 @@ class _NotebookRecap extends StatelessWidget {
     IconData icon,
     String text, {
     bool strong = false,
+    String? semanticsLabel,
   }) {
     final theme = Theme.of(context);
     return Padding(
@@ -74,6 +75,7 @@ class _NotebookRecap extends StatelessWidget {
           Expanded(
             child: Text(
               text,
+              semanticsLabel: semanticsLabel,
               style: strong
                   ? theme.textTheme.bodyMedium
                   : theme.textTheme.bodySmall?.copyWith(
@@ -164,30 +166,45 @@ class _NotebookRecap extends StatelessWidget {
     final masked = notebookAmountsHidden(context);
     String amount(BigInt value) =>
         masked ? notebookMaskedAmount : nexTomanText(value, l10n);
+    String? semanticFor(String line) => masked
+        ? line.replaceAll(notebookMaskedAmount, words(context, 'amountHidden'))
+        : null;
+    final totalLine = words(context, 'orderTotalLine', {
+      'amount': amount(reading.total!),
+    });
+    final paidLine = reading.paid == null
+        ? null
+        : words(context, 'orderPaidLine', {'amount': amount(reading.paid!)});
+    final balanceLine = reading.balance == null
+        ? null
+        : words(context, 'orderBalanceLine', {
+            'amount': amount(reading.balance!),
+          });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _line(
           context,
           Icons.receipt_long_outlined,
-          words(context, 'orderTotalLine', {'amount': amount(reading.total!)}),
+          totalLine,
           strong: true,
+          semanticsLabel: semanticFor(totalLine),
         ),
-        if (reading.paid != null)
+        if (paidLine != null)
           _line(
             context,
             Icons.south_west,
-            words(context, 'orderPaidLine', {'amount': amount(reading.paid!)}),
+            paidLine,
+            semanticsLabel: semanticFor(paidLine),
           ),
-        if (reading.balance != null)
+        if (balanceLine != null)
           _line(
             context,
             reading.balance == BigInt.zero
                 ? Icons.check_circle_outline
                 : Icons.north_east,
-            words(context, 'orderBalanceLine', {
-              'amount': amount(reading.balance!),
-            }),
+            balanceLine,
+            semanticsLabel: semanticFor(balanceLine),
           ),
       ],
     );

@@ -13,6 +13,97 @@ import 'nex_module_store.dart';
 /// from nothing. Like every module record they ride in every backup.
 const notebookTemplateKind = 'tpl';
 
+/// Record-body keys owned by the notebook engine itself — custom field IDs
+/// must never collide with these, or a person's own field could overwrite a
+/// page's template marker, archive state, reminder choice, follow-up clear
+/// marker, or course identity.
+const notebookReservedFieldKeys = <String>{
+  'template',
+  'archived',
+  'remind',
+  'reminderLead',
+  'cycleCleared',
+  'rhythmDueClearedFor',
+  'courseId',
+  'id',
+  'kind',
+  'recordId',
+  'clientPerson',
+  'usedPreviousDetails',
+  'reminderChoice',
+  'bookingClientId',
+};
+
+/// Generates a unique, valid, collision-safe key for a custom field from its
+/// label, guaranteed to match `^[a-zA-Z][a-zA-Z0-9_]{0,39}$` and never clash
+/// with [taken] or [reserved].
+String notebookCustomFieldKey(
+  String label, {
+  required Set<String> taken,
+  Set<String> reserved = notebookReservedFieldKeys,
+}) {
+  final cleaned = label
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9_]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  var base = cleaned;
+  if (base.isEmpty || !RegExp(r'^[a-z]').hasMatch(base)) {
+    base = base.isEmpty ? 'field' : 'f_$base';
+  }
+  if (base.length > 32) {
+    base = base.substring(0, 32).replaceAll(RegExp(r'_+$'), '');
+    if (base.isEmpty) base = 'field';
+  }
+  if (reserved.contains(base)) {
+    base = 'custom_$base';
+    if (base.length > 32) {
+      base = base.substring(0, 32).replaceAll(RegExp(r'_+$'), '');
+    }
+  }
+  final blocked = {...taken, ...reserved};
+  var key = base;
+  for (var n = 2; blocked.contains(key); n++) {
+    final suffix = '_$n';
+    final stem = base.length + suffix.length <= 40
+        ? base
+        : base.substring(0, 40 - suffix.length);
+    key = '$stem$suffix';
+  }
+  return key;
+}
+
+/// Generates a unique, valid key for a custom choice option, never colliding
+/// with [taken].
+String notebookCustomOptionKey(
+  String label, {
+  required Set<String> taken,
+  int index = 0,
+}) {
+  final cleaned = label
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9_]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  var base = cleaned;
+  if (base.isEmpty || !RegExp(r'^[a-z]').hasMatch(base)) {
+    base = 'o${index + 1}';
+  }
+  if (base.length > 32) {
+    base = base.substring(0, 32).replaceAll(RegExp(r'_+$'), '');
+    if (base.isEmpty) base = 'o${index + 1}';
+  }
+  var key = base;
+  for (var n = 2; taken.contains(key); n++) {
+    final suffix = '_$n';
+    final stem = base.length + suffix.length <= 40
+        ? base
+        : base.substring(0, 40 - suffix.length);
+    key = '$stem$suffix';
+  }
+  return key;
+}
+
 /// A field as a stored customization writes it. Every property the shared
 /// form reads is kept, so a record decodes into exactly what was arranged —
 /// and a built-in's field, serialized or not, stays byte-identical in its
@@ -261,7 +352,7 @@ List<NotebookTemplate> notebookMergeTemplates(
       // only key they are known by; a customization that drops it is not a
       // customization, it is a corruption, and it is not applied.
       if (fields != null && fields.any((field) => field.key == base.titleKey)) {
-        overridden[base.key] = fields;
+        overridden[base.key] = _mergeOverrideFields(base, fields);
       }
     }
   }
@@ -272,4 +363,60 @@ List<NotebookTemplate> notebookMergeTemplates(
           : template,
     ...personal,
   ];
+}
+
+/// Merges a stored override with the current built-in fields of [base]:
+/// - Preserves the person's field order, hidden choices (for hideable fields),
+///   custom fields, and field IDs.
+/// - Refreshes built-in field definitions (labels, options, columns, status
+///   rules) from [base] so updates carry through.
+/// - Appends any built-in fields added in newer versions of Nex that the older
+///   override did not yet know about, so older overrides never hide new
+///   built-in fields.
+List<NotebookField> _mergeOverrideFields(
+  NotebookTemplate base,
+  List<NotebookField> overrideFields,
+) {
+  final baseByKey = {for (final field in base.fields) field.key: field};
+  final seen = <String>{};
+  final merged = <NotebookField>[];
+  bool hideable(NotebookField field) =>
+      !field.required &&
+      field.key != base.titleKey &&
+      field.key != base.dateKey &&
+      field.key != base.statusKey;
+
+  for (final field in overrideFields) {
+    seen.add(field.key);
+    final builtIn = baseByKey[field.key];
+    if (builtIn != null) {
+      final hidden = field.hidden && hideable(builtIn);
+      merged.add(
+        hidden == builtIn.hidden
+            ? builtIn
+            : NotebookField(
+                builtIn.key,
+                builtIn.en,
+                builtIn.fa,
+                input: builtIn.input,
+                required: builtIn.required,
+                featured: builtIn.featured,
+                visibleForStatus: builtIn.visibleForStatus,
+                requiredForStatus: builtIn.requiredForStatus,
+                options: builtIn.options,
+                columns: builtIn.columns,
+                due: builtIn.due,
+                hidden: hidden,
+              ),
+      );
+    } else {
+      merged.add(field);
+    }
+  }
+  for (final builtIn in base.fields) {
+    if (!seen.contains(builtIn.key)) {
+      merged.add(builtIn);
+    }
+  }
+  return merged;
 }

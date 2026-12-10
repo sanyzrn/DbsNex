@@ -50,7 +50,7 @@ class PersonalJournalsModule extends NotebookShelfModule {
       month.first,
       month.dayAt(month.days),
     );
-    final persian = l10n.localeName == 'fa';
+    final persian = l10n.localeName.startsWith('fa');
     if (streak > 0 || review.entries > 0) {
       return ModuleGlance(
         headline: streak > 0
@@ -136,6 +136,7 @@ const _strings = NexModuleStrings(
     'reviewDays': 'Days',
     'reviewMood': 'Mood average',
     'reviewEnergy': 'Energy average',
+    'reviewNone': '—',
     'reviewSummary': '{entries} entries · {days} days',
     'reviewTagsLine': 'Tags: {tags}',
     'reviewHighlight': '{date} — {echo}',
@@ -204,6 +205,7 @@ const _strings = NexModuleStrings(
     'reviewDays': 'روز',
     'reviewMood': 'میانگین حال',
     'reviewEnergy': 'میانگین انرژی',
+    'reviewNone': '—',
     'reviewSummary': '{entries} نوشته · {days} روز',
     'reviewTagsLine': 'برچسب‌ها: {tags}',
     'reviewHighlight': '{date} — {echo}',

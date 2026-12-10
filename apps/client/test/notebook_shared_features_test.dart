@@ -321,10 +321,11 @@ void main() {
                     {'key': 'mild', 'en': 'Mild', 'fa': 'ملایم'},
                   ],
                 },
-                ..._visit.fields
-                    .skip(1)
-                    .where((field) => field.key != 'amountRial')
-                    .map(notebookFieldToMap),
+                for (final field in _visit.fields.skip(1))
+                  {
+                    ...notebookFieldToMap(field),
+                    if (field.key == 'amountRial') 'hidden': true,
+                  },
               ],
             },
             updatedAt: DateTime.now(),
@@ -338,21 +339,24 @@ void main() {
         'spice',
         'visitDate',
         'readyAt',
+        'amountRial',
         'status',
         'nextVisit',
       ]);
       expect(fields.first.key, 'person');
       // A hidden field stays a field — its values ride along in the record.
-      expect(fields.any((field) => field.hidden), isFalse);
+      expect(fields.where((field) => field.hidden).map((field) => field.key), [
+        'amountRial',
+      ]);
       // The template's own rules travel with the arrangement.
       expect(effective.single.titleKey, 'person');
       expect(effective.single.validate({'person': 'Sara'}), isEmpty);
       expect(
         effective.single.encode(
-          {'future': 7},
+          {'future': 7, 'amountRial': 200000},
           {'person': 'Sara', 'spice': 'mild'},
         ),
-        containsPair('future', 7),
+        allOf(containsPair('future', 7), containsPair('amountRial', 200000)),
       );
     });
 

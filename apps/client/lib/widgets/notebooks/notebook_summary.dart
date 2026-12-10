@@ -40,9 +40,10 @@ class _NotebookSummaryStrip extends StatelessWidget {
             .map(
               (metric) =>
                   '${metric.label.inContext(context)} '
-                  '${nexDigits('${metric.value}', persian: persian)}',
+                  '${_semanticValueOf(context, metric, persian, l10n)}',
             )
             .join(', '),
+        excludeSemantics: true,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -132,6 +133,18 @@ class _NotebookSummaryStrip extends StatelessWidget {
           : nexTomanText(amount, l10n);
     }
     return count;
+  }
+
+  String _semanticValueOf(
+    BuildContext context,
+    NotebookMetric metric,
+    bool persian,
+    AppLocalizations l10n,
+  ) {
+    if (metric.amountRial != null && notebookAmountsHidden(context)) {
+      return notebookScreenStrings(context, 'amountHidden');
+    }
+    return _valueOf(context, metric, persian, l10n);
   }
 }
 

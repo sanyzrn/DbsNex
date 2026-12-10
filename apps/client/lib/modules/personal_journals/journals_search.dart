@@ -30,19 +30,24 @@ class JournalsSearchPage extends StatefulWidget {
 
 class _JournalsSearchPageState extends State<JournalsSearchPage> {
   final _search = TextEditingController();
-  late Future<List<ModuleRecord>> _pages;
+  late Future<(List<ModuleRecord>, List<NotebookTemplate>)> _data;
   late final StreamSubscription<void> _changes;
   String? _tag;
+
+  Future<(List<ModuleRecord>, List<NotebookTemplate>)> _load() async => (
+    await widget.store.list('page'),
+    await widget.module.effectiveTemplates(widget.store),
+  );
 
   @override
   void initState() {
     super.initState();
-    _pages = widget.store.list('page');
+    _data = _load();
     _tag = widget.initialTag;
     _changes = widget.store.changes.listen((_) {
       if (mounted) {
         setState(() {
-          _pages = widget.store.list('page');
+          _data = _load();
         });
       }
     });
@@ -60,8 +65,8 @@ class _JournalsSearchPageState extends State<JournalsSearchPage> {
     final words = widget.module.strings;
     return Scaffold(
       appBar: NexAppBar(title: Text(words(context, 'searchTitle'))),
-      body: FutureBuilder<List<ModuleRecord>>(
-        future: _pages,
+      body: FutureBuilder<(List<ModuleRecord>, List<NotebookTemplate>)>(
+        future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return NexEmptyState(
@@ -69,8 +74,8 @@ class _JournalsSearchPageState extends State<JournalsSearchPage> {
               message: words(context, 'loadError'),
             );
           }
-          final pages = snapshot.data;
-          if (pages == null) {
+          final loaded = snapshot.data;
+          if (loaded == null) {
             return Center(
               child: Semantics(
                 label: MaterialLocalizations.of(context)
@@ -79,7 +84,7 @@ class _JournalsSearchPageState extends State<JournalsSearchPage> {
               ),
             );
           }
-          final templates = widget.module.templates;
+          final (pages, templates) = loaded;
           final byKey = {
             for (final template in templates) template.key: template,
           };

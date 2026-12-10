@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import '../widgets/nex_banner.dart';
 import '../widgets/nex_time_picker.dart';
@@ -13,6 +14,8 @@ class NexModuleReminderControl extends StatefulWidget {
     required this.sourceId,
     this.body,
     this.initial,
+    this.onSet,
+    this.onCleared,
   });
   final NexModuleStore store;
   final String sourceKind, sourceId;
@@ -24,6 +27,13 @@ class NexModuleReminderControl extends StatefulWidget {
   /// The day the date picker opens on, when the record has one that matters
   /// (a loan's due date).
   final DateTime? initial;
+
+  /// Called when a custom reminder was successfully scheduled.
+  final ValueChanged<DateTime>? onSet;
+
+  /// Called when the custom reminder was cleared.
+  final VoidCallback? onCleared;
+
   @override
   State<NexModuleReminderControl> createState() =>
       _NexModuleReminderControlState();
@@ -55,11 +65,18 @@ class _NexModuleReminderControlState extends State<NexModuleReminderControl> {
         initial: TimeOfDay.fromDateTime(now),
       );
       if (time == null || !mounted) return;
+      final at = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
       final ok = await widget.store.setReminder(
         reminderKey,
         sourceKind: widget.sourceKind,
         sourceId: widget.sourceId,
-        at: DateTime(date.year, date.month, date.day, time.hour, time.minute),
+        at: at,
         title: l10n.cycleNotifyTitle,
         body:
             widget.body ??
@@ -68,6 +85,7 @@ class _NexModuleReminderControlState extends State<NexModuleReminderControl> {
                 : 'Your chosen reminder is due. Open Nex.'),
       );
       if (!mounted) return;
+      if (ok) widget.onSet?.call(at);
       nexShowBanner(
         context,
         message: ok
@@ -110,6 +128,7 @@ class _NexModuleReminderControlState extends State<NexModuleReminderControl> {
                   setState(() => _busy = true);
                   try {
                     await widget.store.clearReminder(reminderKey);
+                    widget.onCleared?.call();
                   } catch (_) {
                     if (context.mounted) {
                       nexShowBanner(

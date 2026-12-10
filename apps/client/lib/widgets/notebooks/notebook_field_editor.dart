@@ -15,20 +15,23 @@ IconData _iconOf(NotebookInput input) => switch (input) {
   NotebookInput.photo => Icons.photo_outlined,
 };
 
-String _inputName(BuildContext context, NotebookInput input) => switch (input) {
-  NotebookInput.text => 'Text',
-  NotebookInput.notes => 'Notes',
-  NotebookInput.person => 'Person',
-  NotebookInput.date => 'Date',
-  NotebookInput.time => 'Time',
-  NotebookInput.count => 'Count',
-  NotebookInput.money => 'Money',
-  NotebookInput.choice => 'Choice',
-  NotebookInput.checks => 'Checklist',
-  NotebookInput.reference => 'Reference',
-  NotebookInput.photo => 'Photo',
-  NotebookInput.rows => 'Rows',
-};
+String _inputName(BuildContext context, NotebookInput input) {
+  final persian = NexModuleStrings.persian(context);
+  return switch (input) {
+    NotebookInput.text => persian ? 'متن' : 'Text',
+    NotebookInput.notes => persian ? 'یادداشت' : 'Notes',
+    NotebookInput.person => persian ? 'شخص' : 'Person',
+    NotebookInput.date => persian ? 'تاریخ' : 'Date',
+    NotebookInput.time => persian ? 'ساعت' : 'Time',
+    NotebookInput.count => persian ? 'عدد' : 'Count',
+    NotebookInput.money => persian ? 'مبلغ' : 'Money',
+    NotebookInput.choice => persian ? 'انتخاب' : 'Choice',
+    NotebookInput.checks => persian ? 'چک‌لیست' : 'Checklist',
+    NotebookInput.reference => persian ? 'مرجع' : 'Reference',
+    NotebookInput.photo => persian ? 'عکس' : 'Photo',
+    NotebookInput.rows => persian ? 'جدول' : 'Rows',
+  };
+}
 
 /// A field of the person's own: two labels, a kind, whether it is required,
 /// and the choices a kind of `choice` or `checks` offers. The key is never
@@ -59,9 +62,15 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
   late NotebookInput _input = widget.existing?.input ?? NotebookInput.text;
   late var _required = widget.existing?.required ?? false;
   late var _due = widget.existing?.due ?? false;
-  late final List<(String, String, String)> _options = [
+  int _nextOptionToken = 0;
+  late final List<({int token, String key, String en, String fa})> _options = [
     for (final option in widget.existing?.options ?? const <NotebookOption>[])
-      (option.key, option.en, option.fa),
+      (
+        token: _nextOptionToken++,
+        key: option.key,
+        en: option.en,
+        fa: option.fa,
+      ),
   ];
   bool _showErrors = false;
 
@@ -75,30 +84,37 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
   bool get _choiced =>
       _input == NotebookInput.choice || _input == NotebookInput.checks;
 
-  String _keyOf() {
-    final slug = _en.text
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9_]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    if (!RegExp(r'^[a-z][a-z0-9_]{0,39}$').hasMatch(slug)) {
-      return 'field';
-    }
-    var key = slug;
-    for (var n = 2; widget.taken.contains(key); n++) {
-      key = '$slug$n';
-    }
-    return key;
-  }
+  String _keyOf() => notebookCustomFieldKey(_en.text, taken: widget.taken);
 
   void _save() {
     final en = _en.text.trim();
     final fa = _fa.text.trim();
-    if (en.isEmpty || fa.isEmpty || (_choiced && _options.isEmpty)) {
+    final usableOptions = [
+      for (final option in _options)
+        if (option.en.trim().isNotEmpty || option.fa.trim().isNotEmpty) option,
+    ];
+    if (en.isEmpty || fa.isEmpty || (_choiced && usableOptions.isEmpty)) {
       setState(() => _showErrors = true);
       return;
     }
-    final key = widget.existing?.key ?? _keyOf();
+    final existing = widget.existing;
+    final key = existing?.key ?? _keyOf();
+    final usedOptionKeys = <String>{};
+    final builtOptions = <NotebookOption>[];
+    for (final (index, option) in usableOptions.indexed) {
+      final optEn = option.en.trim().isEmpty
+          ? option.fa.trim()
+          : option.en.trim();
+      final optFa = option.fa.trim().isEmpty
+          ? option.en.trim()
+          : option.fa.trim();
+      final optKey =
+          option.key.isNotEmpty && !usedOptionKeys.contains(option.key)
+          ? option.key
+          : notebookCustomOptionKey(optEn, taken: usedOptionKeys, index: index);
+      usedOptionKeys.add(optKey);
+      builtOptions.add(NotebookOption(optKey, optEn, optFa));
+    }
     Navigator.pop(
       context,
       NotebookField(
@@ -107,33 +123,16 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
         fa,
         input: _input,
         required: _required,
+        featured: existing?.featured ?? false,
+        visibleForStatus: existing?.visibleForStatus,
+        requiredForStatus: existing?.requiredForStatus,
+        columns: existing?.columns ?? const [],
         due: _due && _input == NotebookInput.date,
-        options: [
-          for (final (index, option) in _options.indexed)
-            NotebookOption(
-              option.$1.isEmpty ? _optionKey(option.$2, index) : option.$1,
-              option.$2,
-              option.$3.isEmpty ? option.$2 : option.$3,
-            ),
-        ],
+        hidden: existing?.hidden ?? false,
+        options: builtOptions,
       ),
     );
   }
-
-  String _optionKey(String en, int index) =>
-      RegExp(r'^[a-z][a-z0-9_]{0,39}$').hasMatch(
-        en
-            .trim()
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9_]+'), '_')
-            .replaceAll(RegExp(r'^_+|_+$'), ''),
-      )
-      ? en
-            .trim()
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9_]+'), '_')
-            .replaceAll(RegExp(r'^_+|_+$'), '')
-      : 'o${index + 1}';
 
   @override
   Widget build(BuildContext context) {
@@ -248,9 +247,15 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
                         ),
                       for (final (index, option) in _options.indexed)
                         _ChoiceRow(
+                          key: ValueKey('notebook-choice-row-${option.token}'),
                           index: index,
-                          initial: option,
-                          onChange: (value) => _options[index] = value,
+                          initial: (option.key, option.en, option.fa),
+                          onChange: (value) => _options[index] = (
+                            token: option.token,
+                            key: value.$1,
+                            en: value.$2,
+                            fa: value.$3,
+                          ),
                           onRemove: () =>
                               setState(() => _options.removeAt(index)),
                         ),
@@ -258,8 +263,14 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
                         alignment: AlignmentDirectional.centerStart,
                         child: TextButton.icon(
                           key: const ValueKey('notebook-add-choice'),
-                          onPressed: () =>
-                              setState(() => _options.add(('', '', ''))),
+                          onPressed: () => setState(
+                            () => _options.add((
+                              token: _nextOptionToken++,
+                              key: '',
+                              en: '',
+                              fa: '',
+                            )),
+                          ),
                           icon: const Icon(Icons.add),
                           label: Text(words(context, 'addChoice')),
                         ),
@@ -289,6 +300,7 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
 /// a word in each language, not a word and its translation.
 class _ChoiceRow extends StatefulWidget {
   const _ChoiceRow({
+    super.key,
     required this.index,
     required this.initial,
     required this.onChange,
