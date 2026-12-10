@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+import 'module_dates.dart';
 
 import '../l10n/app_localizations.dart';
 import '../widgets/notebooks/notebook_screen.dart' show NotebookScreen;
@@ -22,6 +25,39 @@ abstract class NotebookShelfModule extends NexStoredModule {
   /// works, and sees exactly the built-ins.
   Future<List<NotebookTemplate>> effectiveTemplates(NexModuleStore store) =>
       notebookEffectiveTemplates(templates, store);
+
+  /// The shared shelf this module's own home opens at one notebook — the
+  /// pages of [template], and the editor of [record] when the home sends the
+  /// person straight to a page (the empty string for one that does not exist
+  /// yet). A module's home gathers its own readings; the records stay the
+  /// shared engine's to list, edit and archive, so nothing is listed twice
+  /// and no editor is written twice.
+  NotebookScreen pagesScreen(
+    NexModuleStore store, {
+    String? template,
+    String? record,
+  }) => NotebookScreen(
+    store: store,
+    templates: templates,
+    strings: strings,
+    icon: icon,
+    sharedClients: sharedClients,
+    hue: hue,
+    openTemplate: template,
+    openRecord: record,
+  );
+
+  /// Opens [page] the way the shared screens open their own: the calendar
+  /// setting travels with it, so a module's home and the pages it opens read
+  /// the same dates. A page that shows no amounts keeps no privacy to carry.
+  static Future<T?> pushNotebookPage<T>(BuildContext context, Widget page) {
+    final solar = NexModuleCalendar.solarOf(context);
+    return Navigator.of(context).push(
+      NexPageRoute<T>(
+        builder: (_) => NexModuleCalendar(solar: solar, child: page),
+      ),
+    );
+  }
 
   @override
   Widget screen(NexModuleStore store) => NotebookScreen(

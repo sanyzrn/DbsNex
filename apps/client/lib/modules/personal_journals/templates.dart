@@ -30,6 +30,14 @@ const personalJournalsTemplates = <NotebookTemplate>[
         required: true,
       ),
       NotebookField(
+        'mood',
+        'Mood',
+        'حال و هوا',
+        input: NotebookInput.choice,
+        featured: true,
+        options: journalMoodOptions,
+      ),
+      NotebookField(
         'first',
         'One thing I’m grateful for',
         'یک چیز که بابتش قدردانم',
@@ -56,6 +64,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         featured: true,
       ),
       NotebookField('notes', 'Notes', 'یادداشت', input: NotebookInput.notes),
+      NotebookField(
+        'tags',
+        'Tags (separated by commas)',
+        'برچسب‌ها (با کاما جدا کنید)',
+      ),
     ],
   ),
   NotebookTemplate(
@@ -102,6 +115,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         'Letter to the child',
         'نامه برای کودک',
         input: NotebookInput.notes,
+      ),
+      NotebookField(
+        'tags',
+        'Tags (separated by commas)',
+        'برچسب‌ها (با کاما جدا کنید)',
       ),
     ],
   ),
@@ -155,6 +173,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         'Shared plan',
         'برنامهٔ مشترک',
         input: NotebookInput.notes,
+      ),
+      NotebookField(
+        'tags',
+        'Tags (separated by commas)',
+        'برچسب‌ها (با کاما جدا کنید)',
       ),
     ],
   ),
@@ -217,6 +240,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         'ایدهٔ دیدار بعد',
         input: NotebookInput.notes,
       ),
+      NotebookField(
+        'tags',
+        'Tags (separated by commas)',
+        'برچسب‌ها (با کاما جدا کنید)',
+      ),
     ],
   ),
   NotebookTemplate(
@@ -248,6 +276,21 @@ const personalJournalsTemplates = <NotebookTemplate>[
           NotebookOption('morning', 'Morning', 'صبح'),
           NotebookOption('evening', 'Evening', 'شب'),
         ],
+      ),
+      NotebookField(
+        'mood',
+        'Mood',
+        'حال و هوا',
+        input: NotebookInput.choice,
+        featured: true,
+        options: journalMoodOptions,
+      ),
+      NotebookField(
+        'energy',
+        'Energy',
+        'انرژی',
+        input: NotebookInput.choice,
+        options: journalEnergyOptions,
       ),
       NotebookField(
         'intention',
@@ -289,6 +332,33 @@ const personalJournalsTemplates = <NotebookTemplate>[
         featured: true,
         visibleForStatus: 'evening',
       ),
+      NotebookField(
+        'tags',
+        'Tags (separated by commas)',
+        'برچسب‌ها (با کاما جدا کنید)',
+      ),
     ],
   ),
+];
+
+// --- The day's own two readings, shared by the journals that keep them ------
+
+/// The five ways a day felt, worst to best — the option keys are the
+/// levels' names, so every screen that colours a mood reads the same words
+/// the record keeps.
+const journalMoodOptions = [
+  NotebookOption('very_low', 'Rough', 'خیلی بد'),
+  NotebookOption('low', 'Not great', 'بد'),
+  NotebookOption('ok', 'Okay', 'معمولی'),
+  NotebookOption('good', 'Good', 'خوب'),
+  NotebookOption('great', 'Great', 'عالی'),
+];
+
+/// The five ways a day's engine ran, drained to buzzing.
+const journalEnergyOptions = [
+  NotebookOption('drained', 'Drained', 'خالی'),
+  NotebookOption('low', 'Low', 'کم'),
+  NotebookOption('steady', 'Steady', 'متعادل'),
+  NotebookOption('high', 'High', 'پر'),
+  NotebookOption('buzzing', 'Buzzing', 'سرشار'),
 ];

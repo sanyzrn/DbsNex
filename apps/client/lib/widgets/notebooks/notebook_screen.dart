@@ -535,6 +535,8 @@ class NotebookScreen extends StatefulWidget {
     this.sharedClients = false,
     this.kind = 'page',
     this.hue = NexHue.slate,
+    this.openTemplate,
+    this.openRecord,
   });
 
   final NexModuleStore store;
@@ -544,6 +546,19 @@ class NotebookScreen extends StatefulWidget {
   final bool sharedClients;
   final String kind;
   final NexHue hue;
+
+  /// The notebook a module's own home opens this shelf at, by its key —
+  /// the pages of that notebook alone, the same way the landing page opens
+  /// them, so a home that gathers its own readings still leaves every
+  /// record to the shared list and editor. Null keeps the landing, or the
+  /// single notebook's own pages.
+  final String? openTemplate;
+
+  /// A record [openTemplate]'s pages open on, once: its id, or the empty
+  /// string for a page that does not exist yet — the editor of a new
+  /// record, opened the way the list's own button opens it. A record that
+  /// is not there opens nothing; the list stays.
+  final String? openRecord;
 
   @override
   State<NotebookScreen> createState() => _NotebookScreenState();
@@ -588,6 +603,25 @@ class _NotebookScreenState extends State<NotebookScreen> {
           if (snapshot.hasError) return _NotebookFailure(onRetry: _reload);
           final effective = snapshot.data;
           if (effective == null) return const _NotebookLoading();
+          // A module's own home opening this shelf at one notebook: that
+          // notebook's pages, the same way the landing opens them — no hero,
+          // the arrangement and every shared reading kept as they were.
+          final deep = widget.openTemplate == null
+              ? null
+              : effective
+                    .where((template) => template.key == widget.openTemplate)
+                    .firstOrNull;
+          if (deep != null) {
+            return _NotebookPages(
+              template: deep,
+              builtIn: widget.templates,
+              store: widget.store,
+              kind: widget.kind,
+              sharedClients: widget.sharedClients,
+              openRecord: widget.openRecord,
+              hue: widget.hue,
+            );
+          }
           if (effective.length == 1) {
             return _NotebookPages(
               template: effective.single,

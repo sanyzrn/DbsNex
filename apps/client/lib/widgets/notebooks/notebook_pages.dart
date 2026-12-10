@@ -9,6 +9,7 @@ class _NotebookPages extends StatefulWidget {
     required this.store,
     required this.kind,
     required this.sharedClients,
+    this.openRecord,
     this.title,
     this.hero,
     this.hue = NexHue.slate,
@@ -25,6 +26,13 @@ class _NotebookPages extends StatefulWidget {
   final String kind;
   final bool sharedClients;
   final String? title;
+
+  /// The record this list opens on, once — its id, or the empty string for
+  /// the editor of a page that does not exist yet — when a module's own
+  /// home sends the person straight to a page. Nothing opens a second
+  /// time: a page the person closed stays closed, and a save returns to
+  /// the list like every save does.
+  final String? openRecord;
 
   /// What a single-notebook module opens with: its icon, its id and the two
   /// lines of words. The large line itself is read from the records here, so
@@ -58,6 +66,10 @@ class _NotebookPagesState extends State<_NotebookPages> {
   /// *here*: the list is the screen the person is looking at, not a copy of
   /// what the landing page knew when they left it.
   late NotebookTemplate _template = widget.template;
+
+  /// Whether the page a module's home sent the person to has opened —
+  /// successfully or not, it opens once.
+  bool _autoOpened = false;
 
   @override
   void initState() {
@@ -342,6 +354,27 @@ class _NotebookPagesState extends State<_NotebookPages> {
           final loaded = snapshot.data;
           if (loaded == null) return const _NotebookLoading();
           final (pages, clients) = loaded;
+          // The page a module's own home sent the person to, opened now that
+          // the records it belongs among are here — once, and after this
+          // frame, because the editor is a push and a push is not made from
+          // inside a build.
+          if (widget.openRecord case final open? when !_autoOpened) {
+            _autoOpened = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _edit(
+                open.isEmpty
+                    ? null
+                    : pages
+                          .where(
+                            (page) =>
+                                page.id == open &&
+                                page.body['template'] == _template.key,
+                          )
+                          .firstOrNull,
+              );
+            });
+          }
           final inView = pages.where(_inView).length;
           final rows = pages.where(_matches).toList()
             ..sort((a, b) {
