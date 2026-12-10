@@ -125,6 +125,7 @@ part of '../../platform/nex_services.dart';
           // 2.8.4: ModuleDue and ModuleSummary, once copied in every module.
           'module_shared.dart',
           'module_notebooks.dart',
+          'module_notebooks_input.dart',
           'module_notebooks_views.dart',
           // 2.9.19: the rhythms a notebook runs on and the runs it counts.
           'module_notebooks_rhythm.dart',
