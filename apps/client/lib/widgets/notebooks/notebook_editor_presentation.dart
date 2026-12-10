@@ -102,7 +102,10 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
           // An order with amounts tells its money story here, live from the
           // form: the numbers follow every keystroke, so the card can never
           // be a stale copy of the last save. The static recap stays for the
-          // families whose story is not the form's own numbers.
+          // families whose story is not the form's own numbers. A record on
+          // a rhythm of its own (2.9.19) tells its maintenance story here
+          // instead — next due, history, and the one-tap completion — which
+          // is the form's own values too, for the same reason.
           if (template.orderAmounts)
             ListenableBuilder(
               listenable: Listenable.merge(_controllers.values.toList()),
@@ -114,6 +117,15 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
                 // the numbers it changes.
                 onLogPayment: _paymentField == null ? null : _logPayment,
                 onLogCost: _costField == null ? null : _logCost,
+              ),
+            )
+          else if (template.rhythm != null)
+            ListenableBuilder(
+              listenable: Listenable.merge(_controllers.values.toList()),
+              builder: (context, _) => _NotebookRhythmCard(
+                template: template,
+                body: _raw,
+                onDone: _busy ? null : _rhythmDone,
               ),
             )
           else

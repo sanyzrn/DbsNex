@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'maintenance.dart';
+
 const _noun = NotebookNoun(
   one: (en: 'note', fa: 'یادداشت'),
   fresh: (en: 'New note', fa: 'یادداشت تازه'),
@@ -39,6 +41,16 @@ const _nounPlant = NotebookNoun(
   update: (en: 'Update plant', fa: 'به‌روزرسانی گیاه'),
   none: (en: 'No plants to show', fa: 'گیاهی برای نمایش نیست'),
   count: (en: 'plants', fa: 'گیاه'),
+);
+
+const _nounMaintenance = NotebookNoun(
+  one: (en: 'maintenance', fa: 'نگهداری'),
+  fresh: (en: 'New maintenance', fa: 'نگهداری تازه'),
+  editing: (en: 'Edit maintenance', fa: 'ویرایش نگهداری'),
+  create: (en: 'Save new maintenance', fa: 'ثبت نگهداری تازه'),
+  update: (en: 'Update maintenance', fa: 'به‌روزرسانی نگهداری'),
+  none: (en: 'No maintenance to show', fa: 'نگهداری‌ای برای نمایش نیست'),
+  count: (en: 'maintenance', fa: 'نگهداری'),
 );
 
 const homeCareTemplates = <NotebookTemplate>[
@@ -312,6 +324,107 @@ const homeCareTemplates = <NotebookTemplate>[
         'تاریخ مراقبت بعدی',
         input: NotebookInput.date,
         due: true,
+      ),
+    ],
+  ),
+  NotebookTemplate(
+    19,
+    'appliance_care',
+    'Appliance & home maintenance',
+    'نگهداری لوازم و تجهیزات خانه',
+    icon: Icons.handyman_outlined,
+    titleKey: 'appliance',
+    dateKey: 'nextDue',
+    noun: _nounMaintenance,
+    rhythm: NotebookRhythm(
+      every: 'every',
+      unit: 'unit',
+      from: 'lastDone',
+      due: 'nextDue',
+      log: 'history',
+    ),
+    views: [homeCareRoomsView],
+    fields: [
+      NotebookField(
+        'appliance',
+        'Appliance or system',
+        'وسیله یا سیستم',
+        required: true,
+      ),
+      NotebookField('room', 'Room or place', 'اتاق یا محل', featured: true),
+      NotebookField(
+        'task',
+        'What the maintenance does',
+        'شرح نگهداری',
+        input: NotebookInput.notes,
+        featured: true,
+      ),
+      NotebookField('every', 'Every N', 'هر چند', input: NotebookInput.count),
+      NotebookField(
+        'unit',
+        'Unit',
+        'واحد',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('day', 'days', 'روز'),
+          NotebookOption('week', 'weeks', 'هفته'),
+          NotebookOption('month', 'months', 'ماه'),
+          NotebookOption('year', 'years', 'سال'),
+        ],
+      ),
+      NotebookField(
+        'lastDone',
+        'Last done',
+        'آخرین انجام',
+        input: NotebookInput.date,
+      ),
+      NotebookField(
+        'nextDue',
+        'Next due',
+        'موعد بعدی',
+        input: NotebookInput.date,
+        due: true,
+      ),
+      NotebookField(
+        'history',
+        'Completion history',
+        'سابقهٔ انجام',
+        input: NotebookInput.rows,
+        columns: [
+          NotebookField(
+            'date',
+            'Date',
+            'تاریخ',
+            input: NotebookInput.date,
+            required: true,
+          ),
+          NotebookField(
+            'note',
+            'What was done',
+            'شرح کار',
+            input: NotebookInput.notes,
+          ),
+        ],
+      ),
+      NotebookField('serviceContact', 'Service contact', 'تماس خدمات'),
+      NotebookField(
+        'warrantyDoc',
+        'Warranty document or web link',
+        'سند گارانتی یا پیوند',
+        input: NotebookInput.reference,
+      ),
+      NotebookField(
+        'warrantyUntil',
+        'Warranty until',
+        'گارانتی تا',
+        input: NotebookInput.date,
+        due: true,
+      ),
+      NotebookField(
+        'photo',
+        'Photo or manual',
+        'عکس یا دفترچهٔ راهنما',
+        input: NotebookInput.photo,
       ),
     ],
   ),

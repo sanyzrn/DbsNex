@@ -172,6 +172,13 @@ class _NotebookEditorState extends State<_NotebookEditor> {
 
   bool get _visitNotebook => widget.sharedClients;
 
+  /// Whether this notebook's records run in an identified course — the
+  /// person or group its title names — with a craft worth carrying, so the
+  /// "book the next session" flow is offered on it.
+  bool get _hasCourse =>
+      const ['person', 'group'].contains(widget.template.titleKey) &&
+      widget.template.repeatVisitFields != null;
+
   bool _hasController(NotebookField field) => !const {
     NotebookInput.choice,
     NotebookInput.rows,
@@ -305,15 +312,24 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       // reminder is armed with it. A person who turned the reminder off on
       // a record that exists has said so; a fresh record's untouched choice
       // is a default, not a decision, and the rhythm books.
-      final cycleDay = notebookCycleDay(
+      //
+      // A record's own rhythm (2.9.19) runs the same way — every N days,
+      // months or years from the day the work was done — and the completion
+      // it is logging rides along with the due day it books: the history row
+      // the "done today" action started, finished here, so a page that is
+      // saved through whatever path keeps the history its rhythm promises.
+      final booking = notebookRhythmBooking(
         widget.template,
         saved,
         _seed,
         DateTime.now(),
       );
       var outcome = _NotebookOutcome.saved;
-      if (cycleDay != null && saved['archived'] != true) {
-        saved[widget.template.cycle!.field] = notebookDateText(cycleDay);
+      if (booking != null && saved['archived'] != true) {
+        saved[booking.field] = notebookDateText(booking.day);
+        if (widget.template.rhythm case final rhythm?) {
+          notebookRhythmLogCompletion(saved, rhythm);
+        }
         outcome = _NotebookOutcome.cycle;
         if (_reminderChoice != 'off' || widget.record == null) {
           saved['remind'] = true;
@@ -370,7 +386,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           kind: NexBannerKind.failed,
         );
       }
-      return (outcome: outcome, cycle: cycleDay);
+      return (outcome: outcome, cycle: booking?.day);
     });
   }
 
@@ -411,110 +427,6 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         ),
       );
     });
-  }
-
-  /// The optional part of a booking: the suitable fields of the last visit,
-  /// offered once and never forced. The date, the amounts, the photos, the
-  /// reminder and the archive state of the old visit are never among them —
-  /// a new appointment starts on its own day.
-  Map<String, Object?> _repeatVisitDetails(Map<String, Object?> source) => {
-    for (final field in _fields)
-      if (widget.template.repeatVisitFields!.contains(field.key) &&
-          source[field.key] != null)
-        field.key: field.input == NotebookInput.rows
-            ? [
-                for (final row in notebookRows(source[field.key]))
-                  {
-                    for (final column in field.columns)
-                      if (row.containsKey(column.key))
-                        column.key: row[column.key],
-                  },
-              ]
-            : source[field.key],
-  };
-
-  void _usePreviousDetails() {
-    final previous = widget.previousVisit;
-    if (previous == null || widget.template.repeatVisitFields == null) return;
-    setState(() {
-      _usedPreviousDetails = true;
-      _details = true;
-      for (final entry in _repeatVisitDetails(previous).entries) {
-        if (_controllers[entry.key] case final controller?) {
-          controller.text = notebookText(entry.value);
-        } else {
-          _values[entry.key] = entry.value;
-        }
-      }
-      _draft.changed();
-    });
-  }
-
-  Future<void> _copyVisit() async {
-    final person = notebookMap(_seed['person']);
-    final savedId = person['id'];
-    final clientId = savedId is String && savedId.isNotEmpty
-        ? savedId
-        : notebookClientId(notebookText(_seed['person']));
-    final client = widget.clients
-        .where((row) => row.id == clientId)
-        .firstOrNull;
-    final copy = <String, Object?>{
-      ..._repeatVisitDetails(_seed),
-      'person': {
-        ...person,
-        ...notebookMap(client?.body['person']),
-        'name': notebookText(client?.body['person'] ?? _seed['person']),
-        'id': clientId,
-      },
-    };
-    await _notebookPush<void>(
-      context,
-      _NotebookEditor(
-        store: widget.store,
-        template: widget.template,
-        kind: widget.kind,
-        clients: widget.clients,
-        sharedClients: true,
-        copy: copy,
-        copyFrom: _id,
-      ),
-    );
-  }
-
-  Future<void> _copyWeek() async {
-    final raw = _raw;
-    final week = notebookDay(raw['week']) ?? DateTime.now();
-    final next = DateTime(week.year, week.month, week.day + 7);
-    final copy = {
-      ...raw,
-      'week': notebookDateText(next),
-      'tasks': [
-        for (final row in notebookRows(raw['tasks']))
-          {
-            ...row,
-            'done': null,
-            if (notebookDay(row['target']) case final day?)
-              'target': notebookDateText(
-                DateTime(day.year, day.month, day.day + 7),
-              ),
-            if (row['done'] is List && (row['done'] as List).contains('done'))
-              'last': row['target'],
-          },
-      ],
-    };
-    await _notebookPush<void>(
-      context,
-      _NotebookEditor(
-        store: widget.store,
-        template: widget.template,
-        kind: widget.kind,
-        clients: widget.clients,
-        sharedClients: widget.sharedClients,
-        copy: copy,
-        copyFrom: _id,
-      ),
-    );
   }
 
   Future<void> _archive() => _write(() async {
@@ -693,6 +605,23 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                         onPressed: _busy ? null : _copyVisit,
                         icon: const Icon(Icons.content_copy_outlined),
                         label: Text(words(context, 'copyVisit')),
+                      ),
+                    ),
+                  // The course's next session, in one tap (2.9.19): the
+                  // student or group already chosen, the craft carried, the
+                  // day suggested — a session of its own, opened from the
+                  // session it follows.
+                  if (widget.record != null &&
+                      notebookFamilyOf(widget.store.module) ==
+                          NotebookFamily.sessions &&
+                      _hasCourse)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const ValueKey('notebook-next-session'),
+                        onPressed: _busy ? null : _copySession,
+                        icon: const Icon(Icons.forward_outlined),
+                        label: Text(words(context, 'nextSessionNew')),
                       ),
                     ),
                   if (widget.booking &&

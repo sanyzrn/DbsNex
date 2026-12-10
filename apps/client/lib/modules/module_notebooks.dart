@@ -170,6 +170,53 @@ class NotebookGroup {
   final String Function(BuildContext context) label;
 }
 
+/// The rhythm a record carries in its own fields (2.9.19): the count and
+/// the unit a person sets on the record itself — «every 6 months» — the day
+/// the rhythm counts from, the due day it moves, and the table each
+/// completion is logged to. A template with a rhythm runs on the record's
+/// own rhythm, where [NotebookTemplate.cycle] is the one rhythm a template
+/// sets once for every record it holds; a notebook keeps one or the other,
+/// never both.
+///
+/// The unit is the choice field's own option key — 'day', 'week', 'month'
+/// or 'year' — so each module names the rhythm in its own words while the
+/// engine keeps one way of counting it.
+class NotebookRhythm {
+  const NotebookRhythm({
+    required this.every,
+    required this.unit,
+    required this.from,
+    required this.due,
+    required this.log,
+    this.logDate = 'date',
+  });
+
+  /// The count field: every N of the unit, a whole number of one or more.
+  final String every;
+
+  /// The choice field whose option keys name the units — 'day', 'week',
+  /// 'month', 'year'.
+  final String unit;
+
+  /// The day field a completion is dated by — «last done». The rhythm counts
+  /// from it, so the next due day always follows the day the work actually
+  /// happened, never the day it was written down.
+  final String from;
+
+  /// The day field the next turn is booked into — «next due». A due field:
+  /// the dues the home screen reads and the reminder the record stands for
+  /// both follow it.
+  final String due;
+
+  /// The rows field a completion is logged to — the history the rhythm
+  /// leaves behind, one row a completion, dated the day the work was done.
+  final String log;
+
+  /// The dated column of the log's rows, which the engine writes a
+  /// completion's own day into. 'date' unless a module names it otherwise.
+  final String logDate;
+}
+
 class NotebookTemplate {
   const NotebookTemplate(
     this.number,
@@ -187,6 +234,7 @@ class NotebookTemplate {
     this.retainHiddenInput = false,
     this.views = const [],
     this.cycle,
+    this.rhythm,
     this.icon = Icons.menu_book_outlined,
     this.noun = const NotebookNoun(
       one: (en: 'page', fa: 'برگه'),
@@ -227,6 +275,14 @@ class NotebookTemplate {
   /// that pass before it. Null for a notebook whose records do not recur.
   final ({String field, int days})? cycle;
 
+  /// The rhythm each record carries in its own fields (2.9.19) — every N
+  /// days, months or years, set on the record itself. A maintenance engine
+  /// rather than a touch-up: the completion is logged to its history, the
+  /// next due day is booked from the day the work happened, and the
+  /// reminder follows the due day. Null for a notebook that keeps no such
+  /// rhythm; [cycle] and [rhythm] are never both set.
+  final NotebookRhythm? rhythm;
+
   /// What the entry on the module's landing page carries, so each notebook
   /// reads as itself at a glance rather than one line among many.
   final IconData icon;
@@ -265,6 +321,7 @@ class NotebookTemplate {
     retainHiddenInput: base.retainHiddenInput,
     views: base.views,
     cycle: base.cycle,
+    rhythm: base.rhythm,
     icon: base.icon,
     noun: base.noun,
     fields: fields ?? base.fields,
@@ -532,30 +589,6 @@ Map<String, Object?> notebookRepeatVisitCopy(
             ]
           : source[field.key],
 };
-
-/// The day a completed visit's follow-up is auto-calculated for (2.9.18):
-/// the visit day moved on by the rhythm the notebook names — the lash
-/// fill three weeks later, the keratin session a month later. Null when
-/// the notebook keeps no rhythm, when the visit has not happened yet, or
-/// when the record already holds a follow-up of its own — including one
-/// the person deliberately cleared, which is a choice, not an omission.
-DateTime? notebookCycleDay(
-  NotebookTemplate template,
-  Map<String, Object?> saved,
-  Map<String, Object?> seed,
-  DateTime now,
-) {
-  final cycle = template.cycle;
-  if (cycle == null || template.dateKey == null) return null;
-  if (saved.containsKey(cycle.field) || seed.containsKey(cycle.field)) {
-    return null;
-  }
-  final day = notebookDay(saved[template.dateKey]);
-  if (day == null || day.isAfter(DateTime(now.year, now.month, now.day))) {
-    return null;
-  }
-  return DateTime(day.year, day.month, day.day + cycle.days);
-}
 
 /// The state of an order's money in the words a person reads first: a
 /// balance of zero is «settled», a payment with no amount yet is not a

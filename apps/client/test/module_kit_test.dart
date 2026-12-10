@@ -126,6 +126,8 @@ part of '../../platform/nex_services.dart';
           'module_shared.dart',
           'module_notebooks.dart',
           'module_notebooks_views.dart',
+          // 2.9.19: the rhythms a notebook runs on and the runs it counts.
+          'module_notebooks_rhythm.dart',
           'module_notebooks_reminders.dart',
           'module_notebooks_custom.dart',
           'module_notebooks_amounts.dart',
@@ -181,6 +183,8 @@ part of '../../platform/nex_services.dart';
           'module_shared.dart',
           'module_notebooks.dart',
           'module_notebooks_views.dart',
+          // 2.9.19: the rhythms a notebook runs on and the runs it counts.
+          'module_notebooks_rhythm.dart',
           'module_notebooks_reminders.dart',
           'module_notebooks_custom.dart',
           'module_notebooks_amounts.dart',

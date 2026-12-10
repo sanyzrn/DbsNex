@@ -135,46 +135,6 @@ String notebookClientKey(Map<String, Object?> body) {
   return id.isEmpty ? '' : 'id:$id';
 }
 
-/// The number a session has in its course: one person's sessions of one
-/// notebook, counted oldest first. The date comes from the record, never
-/// from its edit time, so correcting an old session does not renumber the
-/// course.
-Map<String, int> notebookSessionNumbers(
-  List<ModuleRecord> pages,
-  NotebookTemplate template,
-) {
-  final courses = <String, List<ModuleRecord>>{};
-  for (final page in pages) {
-    if (page.body['archived'] == true) continue;
-    if (page.body['template'] != template.key) continue;
-    final who = _notebookCourseKey(template, page.body);
-    if (who.isEmpty) continue;
-    (courses[who] ??= []).add(page);
-  }
-  final numbers = <String, int>{};
-  for (final sessions in courses.values) {
-    sessions.sort((a, b) {
-      final byDay = _notebookDayOf(
-        a,
-        template.dateKey,
-      ).compareTo(_notebookDayOf(b, template.dateKey));
-      return byDay != 0 ? byDay : a.id.compareTo(b.id);
-    });
-    for (final (index, session) in sessions.indexed) {
-      numbers[session.id] = index + 1;
-    }
-  }
-  return numbers;
-}
-
-String _notebookCourseKey(
-  NotebookTemplate template,
-  Map<String, Object?> body,
-) => switch (template.titleKey) {
-  'person' || 'group' => notebookClientId(template.title(body)),
-  _ => '',
-};
-
 /// The previous page in the same identified course, never another person's.
 ModuleRecord? notebookPreviousSession(
   NotebookTemplate template,
@@ -182,7 +142,7 @@ ModuleRecord? notebookPreviousSession(
   List<ModuleRecord> siblings, {
   required Map<String, Object?> body,
 }) {
-  final course = _notebookCourseKey(template, body);
+  final course = notebookCourseKey(template, body);
   if (course.isEmpty) return null;
   final day =
       _notebookDayOfBody(body, template.dateKey) ??
@@ -195,7 +155,7 @@ ModuleRecord? notebookPreviousSession(
         anchor: day,
         stableOrder: true,
       ).where((candidate) {
-        if (_notebookCourseKey(template, candidate.body) != course) {
+        if (notebookCourseKey(template, candidate.body) != course) {
           return false;
         }
         final candidateDay = _notebookDayOf(candidate, template.dateKey);
@@ -515,8 +475,20 @@ Widget? notebookRowLeading(
   final words = notebookScreenStrings;
   if (family == NotebookFamily.orders) return null;
   if (family == NotebookFamily.sessions && sessionNumber != null) {
+    // A course that promises its own total says how far it has run in the
+    // mark itself — «۴/۱۲» — read at a glance the way a person counts a
+    // program, and the plain number stays for a course that is open-ended.
+    final total = notebookCourseTotal(record.body);
+    final shown = total == null
+        ? nexDigits('$sessionNumber', persian: persian)
+        : nexDigits('$sessionNumber/$total', persian: persian);
     return Semantics(
-      label: words(context, 'sessionNumber', {'n': sessionNumber}),
+      label: total == null
+          ? words(context, 'sessionNumber', {'n': sessionNumber})
+          : words(context, 'sessionOfTotal', {
+              'n': sessionNumber,
+              'total': total,
+            }),
       child: Container(
         width: 40,
         height: 40,
@@ -526,8 +498,14 @@ Widget? notebookRowLeading(
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Text(
-          nexDigits('$sessionNumber', persian: persian),
-          style: theme.textTheme.titleSmall?.copyWith(color: hue ?? muted),
+          shown,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style:
+              (total == null
+                      ? theme.textTheme.titleSmall
+                      : theme.textTheme.labelMedium)
+                  ?.copyWith(color: hue ?? muted),
         ),
       ),
     );

@@ -43,6 +43,7 @@ export 'module_record_bundle.dart';
 export 'module_shared.dart';
 export 'money_entry.dart' show NexMoneyController, nexUngroupMoney;
 export 'module_notebooks.dart';
+export 'module_notebooks_rhythm.dart';
 export 'module_notebooks_views.dart';
 export 'module_notebooks_reminders.dart';
 export 'module_notebooks_custom.dart';

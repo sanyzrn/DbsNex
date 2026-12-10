@@ -29,8 +29,10 @@ part 'notebook_customize.dart';
 part 'notebook_field_editor.dart';
 part 'notebook_list.dart';
 part 'notebook_editor_actions.dart';
+part 'notebook_editor_flows.dart';
 part 'notebook_order_tools.dart';
 part 'notebook_gallery.dart';
+part 'notebook_rhythm.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -133,6 +135,10 @@ const notebookScreenStrings = NexModuleStrings(
     'earlierVisits': '{n} earlier visits',
     'lastSeen': 'last {date}',
     'sessionNumber': 'Session {n}',
+    'sessionOfTotal': 'Session {n} of {total}',
+    'sessionsRemaining': '{n} sessions remaining',
+    'sessionsStreak': 'Attended {n} in a row',
+    'nextSessionNew': 'Book the next session',
     'buildingOn': 'following {date}',
     'firstSession': 'The first session in this course',
     'lastTime': 'Last time {date}',
@@ -223,6 +229,14 @@ const notebookScreenStrings = NexModuleStrings(
     'repeatLast': 'Repeat last service',
     'visitPhotos': '{n} photos',
     'cycleBooked': 'Follow-up booked for {date}.',
+    'rhythmTitle': 'Maintenance rhythm',
+    'rhythmNext': 'Next due {date}',
+    'rhythmNoDue': 'No due day yet — mark it done to book the next one.',
+    'rhythmEvery': 'Every {n} {unit}',
+    'rhythmUnset': 'Set how often it repeats to keep it on a rhythm.',
+    'rhythmTimes': 'Completed {n} times',
+    'rhythmDoneToday': 'Done today',
+    'rhythmWarranty': 'Warranty until {date}',
     'hideAmounts': 'Hide amounts',
     'showAmounts': 'Show amounts',
     'reminder': 'Reminder',
@@ -359,6 +373,10 @@ const notebookScreenStrings = NexModuleStrings(
     'earlierVisits': '{n} مراجعهٔ پیشین',
     'lastSeen': 'آخرین {date}',
     'sessionNumber': 'جلسهٔ {n}',
+    'sessionOfTotal': 'جلسهٔ {n} از {total}',
+    'sessionsRemaining': '{n} جلسه مانده',
+    'sessionsStreak': '{n} جلسهٔ پیوسته با حضور',
+    'nextSessionNew': 'ثبت جلسهٔ بعد',
     'buildingOn': 'در ادامهٔ {date}',
     'firstSession': 'نخستین جلسهٔ این دوره',
     'lastTime': 'بار پیشین {date}',
@@ -443,6 +461,15 @@ const notebookScreenStrings = NexModuleStrings(
     'repeatLast': 'تکرار آخرین خدمت',
     'visitPhotos': '{n} عکس',
     'cycleBooked': 'نوبتِ بعدی برای {date} ثبت شد.',
+    'rhythmTitle': 'ریتم نگهداری',
+    'rhythmNext': 'موعد بعدی {date}',
+    'rhythmNoDue':
+        'هنوز موعدی ثبت نشده — با «امروز انجام شد» موعد بعدی را رزرو کنید.',
+    'rhythmEvery': 'هر {n} {unit}',
+    'rhythmUnset': 'برای ادامهٔ ریتم، فاصلهٔ تکرار را تعیین کنید.',
+    'rhythmTimes': '{n} بار انجام شده',
+    'rhythmDoneToday': 'امروز انجام شد',
+    'rhythmWarranty': 'گارانتی تا {date}',
     'hideAmounts': 'پنهان‌کردن مبالغ',
     'showAmounts': 'نمایش مبالغ',
     'reminder': 'یادآوری',
