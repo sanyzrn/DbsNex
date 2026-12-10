@@ -399,6 +399,7 @@ class _StudioHomeState extends State<StudioHome> {
                     ),
         trailing: NexPopupMenuButton<String>(
           tooltip: studioStrings(context, 'more'),
+          enabled: !_busy,
           icon: const Icon(Icons.more_horiz),
           onSelected: (v) {
             if (_busy) return;
@@ -427,6 +428,7 @@ class _StudioHomeState extends State<StudioHome> {
                 value: pair.$1,
                 icon: pair.$3,
                 label: studioStrings(c, pair.$2),
+                destructive: pair.$1 == 'delete',
               ),
           ],
         ),

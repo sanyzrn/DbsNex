@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -142,5 +143,45 @@ void main() {
       tester.widget(find.byKey(const ValueKey('the-search'))),
       isA<TextField>(),
     );
+  });
+
+  testWidgets(
+    'private search field can enable word suggestions independently of autocorrect and learning',
+    (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          NexSearchField(
+            controller: controller,
+            private: true,
+            enableSuggestions: true,
+          ),
+        ),
+      );
+      final field = editable(tester);
+      expect(field.enableSuggestions, isTrue);
+      expect(field.autocorrect, isFalse);
+      expect(field.enableIMEPersonalizedLearning, isFalse);
+    },
+  );
+
+  testWidgets('Persian search text moves caret visually on arrow keys', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'سلام');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      host(NexSearchField(controller: controller, autofocus: true)),
+    );
+    await tester.pumpAndSettle();
+    controller.selection = const TextSelection.collapsed(offset: 2);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(controller.selection.baseOffset, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(controller.selection.baseOffset, 2);
   });
 }

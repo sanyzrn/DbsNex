@@ -66,6 +66,13 @@ String instalmentMoney(BuildContext context, BigInt rial, String unit) {
   return formatAmount(value, 'IRR', 0, persian, IrrUnit.fromKey(unit));
 }
 
+/// Replaces masked bullet placeholders with a spoken "Amount hidden" label so
+/// TalkBack never reads raw bullets aloud.
+String? instalmentMoneySemantics(BuildContext context, String rendered) =>
+    rendered.contains('••••')
+    ? rendered.replaceAll('••••', installmentsStrings(context, 'amountHidden'))
+    : null;
+
 Color instalmentStatusColor(BuildContext context, RowStanding standing) {
   final scheme = Theme.of(context).colorScheme;
   if (standing.cancelled) return scheme.outline;
@@ -221,7 +228,14 @@ class InstalmentLineTile extends StatelessWidget {
                 // already says what happened, and a bare zero reads like a
                 // mistake.
                 if (closedLine != null)
-                  Text(closedLine, style: theme.textTheme.titleMedium),
+                  Text(
+                    closedLine,
+                    semanticsLabel: instalmentMoneySemantics(
+                      context,
+                      closedLine,
+                    ),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   '${nexModuleDateLabel(context, standing.due)} · ${installmentsStrings(context, delta == 0
@@ -398,14 +412,20 @@ class InstalmentDayHeading extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerEnd,
-              child: Text(
-                installmentsStrings(context, 'dayPayments', {
-                  'n': count,
-                  'amount': amount,
-                }),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              child: Builder(
+                builder: (context) {
+                  final text = installmentsStrings(context, 'dayPayments', {
+                    'n': count,
+                    'amount': amount,
+                  });
+                  return Text(
+                    text,
+                    semanticsLabel: instalmentMoneySemantics(context, text),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  );
+                },
               ),
             ),
           ),

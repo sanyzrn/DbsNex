@@ -66,9 +66,15 @@ class DetailSummaryPanel extends StatelessWidget {
             ),
             const SizedBox(height: NexSpacing.sm),
             Text(s(context, 'remaining'), style: theme.textTheme.labelMedium),
-            Text(
-              instalmentMoney(context, remaining, record.unit),
-              style: theme.textTheme.headlineSmall,
+            Builder(
+              builder: (context) {
+                final text = instalmentMoney(context, remaining, record.unit);
+                return Text(
+                  text,
+                  semanticsLabel: instalmentMoneySemantics(context, text),
+                  style: theme.textTheme.headlineSmall,
+                );
+              },
             ),
             if (record.kind == 'purchase' && !ownsDebt)
               Padding(
@@ -170,30 +176,70 @@ class DetailRowTile extends StatelessWidget {
                 runSpacing: NexSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    instalmentMoney(context, standing.remaining, record.unit),
-                    style: theme.textTheme.titleLarge,
+                  Builder(
+                    builder: (context) {
+                      final text = instalmentMoney(
+                        context,
+                        standing.remaining,
+                        record.unit,
+                      );
+                      return Text(
+                        text,
+                        semanticsLabel: instalmentMoneySemantics(context, text),
+                        style: theme.textTheme.titleLarge,
+                      );
+                    },
                   ),
                   if (standing.paid > BigInt.zero)
-                    Text(
-                      '${s(context, 'paidAmount')}: ${instalmentMoney(context, standing.paid, record.unit)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final text =
+                            '${s(context, 'paidAmount')}: ${instalmentMoney(context, standing.paid, record.unit)}';
+                        return Text(
+                          text,
+                          semanticsLabel: instalmentMoneySemantics(
+                            context,
+                            text,
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        );
+                      },
                     ),
                   if (standing.adjusted > BigInt.zero)
-                    Text(
-                      '${s(context, 'rowReduced')}: ${instalmentMoney(context, standing.adjusted, record.unit)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final text =
+                            '${s(context, 'rowReduced')}: ${instalmentMoney(context, standing.adjusted, record.unit)}';
+                        return Text(
+                          text,
+                          semanticsLabel: instalmentMoneySemantics(
+                            context,
+                            text,
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        );
+                      },
                     ),
                   if (standing.fees > BigInt.zero)
-                    Text(
-                      '${s(context, 'fee')}: ${instalmentMoney(context, standing.fees, record.unit)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final text =
+                            '${s(context, 'fee')}: ${instalmentMoney(context, standing.fees, record.unit)}';
+                        return Text(
+                          text,
+                          semanticsLabel: instalmentMoneySemantics(
+                            context,
+                            text,
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        );
+                      },
                     ),
                 ],
               ),
@@ -223,9 +269,19 @@ class DetailRowTile extends StatelessWidget {
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        '${s(context, event.kind == 'unmatchedPayment' ? 'unmatchedPayment' : 'statusPending')} · ${instalmentMoney(context, event.amountRial ?? BigInt.zero, record.unit)}',
-                        style: theme.textTheme.bodySmall,
+                      Builder(
+                        builder: (context) {
+                          final text =
+                              '${s(context, event.kind == 'unmatchedPayment' ? 'unmatchedPayment' : 'statusPending')} · ${instalmentMoney(context, event.amountRial ?? BigInt.zero, record.unit)}';
+                          return Text(
+                            text,
+                            semanticsLabel: instalmentMoneySemantics(
+                              context,
+                              text,
+                            ),
+                            style: theme.textTheme.bodySmall,
+                          );
+                        },
                       ),
                       TextButton(
                         key: ValueKey('installments-confirm-${event.id}'),
@@ -336,9 +392,19 @@ class DetailEventTile extends StatelessWidget {
                   ),
                 ),
                 if (event.amountRial != null)
-                  Text(
-                    instalmentMoney(context, event.amountRial!, record.unit),
-                    style: theme.textTheme.bodySmall,
+                  Builder(
+                    builder: (context) {
+                      final text = instalmentMoney(
+                        context,
+                        event.amountRial!,
+                        record.unit,
+                      );
+                      return Text(
+                        text,
+                        semanticsLabel: instalmentMoneySemantics(context, text),
+                        style: theme.textTheme.bodySmall,
+                      );
+                    },
                   ),
                 if (event.note.isNotEmpty)
                   Text(

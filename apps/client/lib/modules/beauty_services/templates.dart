@@ -1,6 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'appointments.dart';
+
+/// The starting point of a visit, as its own photo field (2.9.18): every
+/// salon notebook that keeps pictures keeps the same two — the before and
+/// the result — so the pair a comparison reads is one shape everywhere.
+const _beforePhoto = NotebookField(
+  'beforePhoto',
+  'Before photo',
+  'عکس قبل',
+  input: NotebookInput.photo,
+);
+
+/// What the visit left, as its own photo field (2.9.18).
+const _resultPhoto = NotebookField(
+  'resultPhoto',
+  'Result photo',
+  'عکس نتیجه',
+  input: NotebookInput.photo,
+);
+
 const _noun = NotebookNoun(
   one: (en: 'visit', fa: 'مراجعه'),
   fresh: (en: 'New visit', fa: 'مراجعهٔ تازه'),
@@ -22,6 +42,10 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['product'],
     ordered: [('visitDate', 'nextVisit')],
+    views: [beautyAppointmentsView],
+    // A keratin treatment runs on a monthly rhythm: a visit that has
+    // happened books its own follow-up when the record does not hold one.
+    cycle: (field: 'nextVisit', days: 28),
     noun: _noun,
     fields: [
       NotebookField(
@@ -48,6 +72,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
       NotebookField('product', 'Product used', 'محصول استفاده‌شده'),
       NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
       NotebookField('result', 'Result', 'نتیجه', input: NotebookInput.notes),
+      _beforePhoto,
       NotebookField(
         'photo',
         'Result photo reference',
@@ -72,6 +97,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'visitDate',
     repeatVisitFields: ['service', 'products'],
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -115,6 +141,8 @@ const beautyServicesTemplates = <NotebookTemplate>[
         'مشاهدهٔ بعد از جلسه',
         input: NotebookInput.notes,
       ),
+      _beforePhoto,
+      _resultPhoto,
       NotebookField(
         'nextTopic',
         'Review next session',
@@ -132,6 +160,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'visitDate',
     repeatVisitFields: ['goal', 'formula'],
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -174,6 +203,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
         ],
       ),
       NotebookField('result', 'Result', 'نتیجه', input: NotebookInput.notes),
+      _beforePhoto,
       NotebookField(
         'photo',
         'Photo reference',
@@ -193,6 +223,10 @@ const beautyServicesTemplates = <NotebookTemplate>[
     repeatVisitFields: ['style', 'map'],
     statusKey: 'type',
     ordered: [('visitDate', 'nextVisit')],
+    views: [beautyAppointmentsView],
+    // A lash fill runs on a three-week rhythm: a visit that has happened
+    // books its own fill when the record does not hold one.
+    cycle: (field: 'nextVisit', days: 21),
     noun: _noun,
     fields: [
       NotebookField(
@@ -234,6 +268,8 @@ const beautyServicesTemplates = <NotebookTemplate>[
           NotebookField('description', 'Map notes', 'شرح نقشه'),
         ],
       ),
+      _beforePhoto,
+      _resultPhoto,
       NotebookField(
         'photo',
         'Map image reference',
@@ -260,6 +296,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['design', 'placement'],
     statusKey: 'status',
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -289,6 +326,8 @@ const beautyServicesTemplates = <NotebookTemplate>[
         'مرجع تصویر طرح',
         input: NotebookInput.photo,
       ),
+      _beforePhoto,
+      _resultPhoto,
       NotebookField('placement', 'Placement and size', 'محل و اندازه'),
       NotebookField(
         'sessions',
@@ -352,6 +391,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['shape', 'colorCode', 'materials', 'design', 'details'],
     statusKey: 'type',
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -405,6 +445,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
           NotebookField('notes', 'Detail', 'جزئیات'),
         ],
       ),
+      _beforePhoto,
       NotebookField(
         'photo',
         'Photo reference',
@@ -430,6 +471,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['style', 'accessories'],
     ordered: [('trialDate', 'visitDate')],
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -455,6 +497,8 @@ const beautyServicesTemplates = <NotebookTemplate>[
         featured: true,
       ),
       NotebookField('style', 'Hairstyle', 'مدل مو'),
+      _beforePhoto,
+      _resultPhoto,
       NotebookField(
         'photo',
         'Photo reference',
@@ -505,6 +549,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['area', 'pigment', 'shade'],
     statusKey: 'type',
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -534,6 +579,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
       ),
       NotebookField('pigment', 'Pigment brand and ID', 'برند و شناسهٔ پیگمنت'),
       NotebookField('shade', 'Recorded shade', 'شرح رنگ ثبت‌شده'),
+      _beforePhoto,
       NotebookField(
         'photo',
         'Photo reference',
@@ -568,6 +614,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     dateKey: 'visitDate',
     repeatVisitFields: ['style', 'products'],
     ordered: [('readyAt', 'eventTime')],
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -598,6 +645,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
         input: NotebookInput.time,
       ),
       NotebookField('style', 'Look and style', 'سبک و ظاهر', featured: true),
+      _beforePhoto,
       NotebookField(
         'photo',
         'Photo reference',
@@ -640,6 +688,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'visitDate',
     repeatVisitFields: ['style', 'length', 'colour'],
+    views: [beautyAppointmentsView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -657,6 +706,7 @@ const beautyServicesTemplates = <NotebookTemplate>[
         required: true,
       ),
       NotebookField('style', 'Braid style', 'مدل بافت', featured: true),
+      _beforePhoto,
       NotebookField(
         'photo',
         'Photo reference',

@@ -175,9 +175,15 @@ class ScheduleSummary extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          Text(
-            instalmentMoney(context, amount, unit),
-            style: theme.textTheme.bodyMedium?.copyWith(color: color),
+          Builder(
+            builder: (context) {
+              final text = instalmentMoney(context, amount, unit);
+              return Text(
+                text,
+                semanticsLabel: instalmentMoneySemantics(context, text),
+                style: theme.textTheme.bodyMedium?.copyWith(color: color),
+              );
+            },
           ),
         ],
       ),
@@ -314,13 +320,19 @@ class _InstallmentRowCardState extends State<InstallmentRowCard> {
               runSpacing: NexSpacing.xs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  amount == null || amount <= BigInt.zero
-                      ? s(context, 'rowNeedsAttention')
-                      : instalmentMoney(context, amount, widget.unit),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: invalid && amount == null ? errorColor : null,
-                  ),
+                Builder(
+                  builder: (context) {
+                    final text = amount == null || amount <= BigInt.zero
+                        ? s(context, 'rowNeedsAttention')
+                        : instalmentMoney(context, amount, widget.unit);
+                    return Text(
+                      text,
+                      semanticsLabel: instalmentMoneySemantics(context, text),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: invalid && amount == null ? errorColor : null,
+                      ),
+                    );
+                  },
                 ),
                 if (due != null)
                   Text(

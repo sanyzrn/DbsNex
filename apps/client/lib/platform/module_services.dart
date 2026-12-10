@@ -82,6 +82,20 @@ extension NexModuleServices on NexServices {
         Habit.fromRecord(source).isPausedOn(at.toLocal())) {
       return false;
     }
+    final scheduled = await reminders.scheduleModule(
+      module,
+      key,
+      at: at,
+      title: title,
+      body: body,
+      daily: daily,
+      sourceKind: sourceKind,
+      sourceId: sourceId,
+      habitCounted: module == 'habits' && sourceKind == 'habit'
+          ? source.body['goal'] is num && (source.body['goal'] as num) > 1
+          : null,
+    );
+    if (!scheduled) return false;
     await worker.modulePut(module, '__reminder', key, {
       'sourceKind': sourceKind,
       'sourceId': sourceId,
@@ -97,19 +111,7 @@ extension NexModuleServices on NexServices {
       'body': body,
       if (daily) 'repeat': 'daily',
     });
-    return reminders.scheduleModule(
-      module,
-      key,
-      at: at,
-      title: title,
-      body: body,
-      daily: daily,
-      sourceKind: sourceKind,
-      sourceId: sourceId,
-      habitCounted: module == 'habits' && sourceKind == 'habit'
-          ? source.body['goal'] is num && (source.body['goal'] as num) > 1
-          : null,
-    );
+    return true;
   }
 
   Future<void> clearModuleReminder(String module, String key) async {
@@ -140,14 +142,22 @@ extension NexModuleServices on NexServices {
       camera ? MediaSource.camera : MediaSource.gallery,
     );
     if (shot == null) return null;
-    final extension = p.extension(shot.path).toLowerCase();
+    return saveModulePhoto(module, shot.path);
+  }
+
+  /// Copies a captured or picked image at [sourcePath] into the app's media
+  /// root for [module] and returns the bare reference basename, or null if
+  /// the module name is invalid or the copy fails.
+  Future<String?> saveModulePhoto(String module, String sourcePath) async {
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(module)) return null;
+    final extension = p.extension(sourcePath).toLowerCase();
     final dest = p.join(
       mediaDir,
       'module-$module-${newUuidV7()}'
       '${RegExp(r'^\.[a-z0-9]{1,10}$').hasMatch(extension) ? extension : '.jpg'}',
     );
     try {
-      await File(shot.path).copy(dest);
+      await File(sourcePath).copy(dest);
     } catch (_) {
       return null;
     }

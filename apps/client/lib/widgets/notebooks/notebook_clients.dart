@@ -27,6 +27,13 @@ class _NotebookClientsState extends State<_NotebookClients> {
   String? _service;
   DateTime? _from, _until;
 
+  /// The clients whose cards the person has opened, kept as real state
+  /// (2.9.18): a reload — the round-trip through a booking, a save, an
+  /// import — rebuilds the list, and a card a person had open survives it
+  /// by design rather than by build order, so the rows they were reading
+  /// are still there when they come back.
+  final _expandedClients = <String>{};
+
   Future<(List<ModuleRecord>, List<ModuleRecord>)> _load() async =>
       (await widget.store.list('client'), await widget.store.list('page'));
 
@@ -140,6 +147,45 @@ class _NotebookClientsState extends State<_NotebookClients> {
     }
   }
 
+  /// The last service again, in one tap (2.9.18): a new record of the
+  /// same notebook, the customer already chosen and the repeatable craft
+  /// of the last visit already in the form — the same copy the record's
+  /// own page offers, offered where the last visit is read. Nothing is
+  /// saved until the person saves the form.
+  Future<void> _repeat(
+    ModuleRecord visit,
+    List<ModuleRecord> clients,
+    Map<String, NotebookTemplate> lookup,
+  ) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      final template = lookup[visit.body['template']];
+      if (template == null) return;
+      final clientId = notebookText(notebookMap(visit.body['person'])['id']);
+      final client = clients.where((row) => row.id == clientId).firstOrNull;
+      final siblings = await widget.store.list('page');
+      if (!mounted) return;
+      await _notebookPush<void>(
+        context,
+        _NotebookEditor(
+          store: widget.store,
+          template: template,
+          kind: 'page',
+          clients: clients,
+          sharedClients: true,
+          copy: notebookRepeatVisitCopy(template, visit.body),
+          copyFrom: visit.id,
+          bookingClient: client,
+          siblings: siblings,
+        ),
+      );
+      _reload();
+    } finally {
+      _opening = false;
+    }
+  }
+
   Future<void> _export() async {
     final words = notebookScreenStrings;
     final ok = await exportNotebookClients(
@@ -206,6 +252,23 @@ class _NotebookClientsState extends State<_NotebookClients> {
       appBar: NexAppBar(
         title: Text(words(context, 'history')),
         actions: [
+          // The before-and-after gallery of the records this history reads
+          // (2.9.18): the photos of every visit, as the pairs a comparison
+          // reads. A salon keeps them; a notebook family that does not
+          // never sees the door.
+          if (notebookFamilyOf(widget.store.module) == NotebookFamily.beauty)
+            IconButton(
+              key: const ValueKey('notebook-clients-gallery'),
+              tooltip: words(context, 'photoGallery'),
+              icon: const Icon(Icons.photo_library_outlined),
+              onPressed: () => _notebookPush<void>(
+                context,
+                _NotebookPhotoGallery(
+                  store: widget.store,
+                  templates: widget.templates,
+                ),
+              ),
+            ),
           IconButton(
             key: const ValueKey('notebook-clients-sort'),
             tooltip: _sort == _NotebookClientSort.recent
@@ -358,6 +421,12 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 ),
                 child: ExpansionTile(
                   key: ValueKey('notebook-client-tile-${client.id}'),
+                  initiallyExpanded: _expandedClients.contains(client.id),
+                  onExpansionChanged: (open) => setState(
+                    () => open
+                        ? _expandedClients.add(client.id)
+                        : _expandedClients.remove(client.id),
+                  ),
                   // The same rounded card every other list in the app draws,
                   // rather than Material's own flat tile with its dividers.
                   shape: RoundedRectangleBorder(
@@ -432,6 +501,24 @@ class _NotebookClientsState extends State<_NotebookClients> {
                         label: Text(words(context, 'bookNew')),
                       ),
                     ),
+                    // The last service again, in one tap — offered where the
+                    // last visit is read, and only where there is one.
+                    if (latestSource != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          NexSpacing.md,
+                          0,
+                          NexSpacing.md,
+                          NexSpacing.sm,
+                        ),
+                        child: FilledButton.tonalIcon(
+                          key: ValueKey('notebook-client-repeat-${client.id}'),
+                          onPressed: () =>
+                              _repeat(latestSource, clients, lookup),
+                          icon: const Icon(Icons.repeat),
+                          label: Text(words(context, 'repeatLast')),
+                        ),
+                      ),
                     if (earlier.isNotEmpty)
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
@@ -493,6 +580,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
               NexSearchField(
                 controller: _search,
                 private: true,
+                enableSuggestions: true,
                 hintText: words(context, 'clientSearch'),
                 onChanged: (_) => setState(() {}),
               ),
@@ -652,12 +740,29 @@ class _NotebookClientsState extends State<_NotebookClients> {
     final service = _serviceText(visit, lookup, context);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    final photos = notebookPhotoCount(template, visit.body);
     final details = [
       if (day != null) nexModuleDateLabel(context, day),
       if (notebookVisitNoService(visit.body) case final state?)
         notebookScreenStrings(context, state),
+      if (photos > 0)
+        notebookScreenStrings(context, 'visitPhotos', {'n': photos}),
       if (last) notebookScreenStrings(context, 'lastVisitMark'),
     ];
+    // The craft of the visit, said under it (2.9.18): the formula, the
+    // colour code, the materials — so the person can read what was done
+    // last time without opening the record.
+    final craft = notebookVisitCraft(template, visit.body);
+    final subtitle = details.isEmpty && craft.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (details.isNotEmpty) Text(details.join(' · ')),
+              if (craft.isNotEmpty)
+                Text(craft, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          );
     return ListTile(
       key: ValueKey('notebook-client-visit-${visit.id}'),
       leading: Semantics(
@@ -678,7 +783,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
       title: service == null
           ? Text(template.label.inContext(context))
           : Text(service),
-      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+      subtitle: subtitle,
       trailing: Icon(Icons.edit_outlined, size: 18, color: muted),
       onTap: () => _open(template, visit, clients),
     );

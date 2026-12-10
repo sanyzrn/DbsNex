@@ -114,7 +114,8 @@ class NexServices {
     required this.backupDir,
     required this._backupPolicy,
     required this._preferences,
-  }) {
+    NexReminders? reminders,
+  }) : reminders = reminders ?? NexReminders() {
     _startDailyNudge();
     _armAutoSyncRhythm();
   }
@@ -128,7 +129,7 @@ class NexServices {
 
   /// The alarms behind the due dates, owned here: every path that changes a
   /// due date goes through this class, so none can miss scheduling one.
-  final reminders = NexReminders();
+  final NexReminders reminders;
 
   /// Notes whose reminder is ringing (2.3.0); [NexRingingServices] keeps it.
   final ringing = ValueNotifier<Set<String>>(const {});
@@ -466,6 +467,7 @@ class NexServices {
     required NexPreferences preferences,
     required BackupPolicy backupPolicy,
     MediaPicker? mediaPicker,
+    NexReminders? reminders,
     required String dbPath,
     required String mediaDir,
     required String backupDir,
@@ -479,6 +481,7 @@ class NexServices {
       backupDir: backupDir,
       backupPolicy: backupPolicy,
       preferences: preferences,
+      reminders: reminders,
     );
   }
 

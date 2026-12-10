@@ -247,26 +247,33 @@ class _LoansScreenState extends State<LoansScreen>
           ),
           NexPopupMenuButton<_MenuAction>(
             key: const ValueKey('loans-units'),
-            tooltip: strings(context, 'unitLabel'),
-            icon: const Icon(Icons.tune),
+            tooltip: strings(context, 'more'),
+            icon: const Icon(Icons.more_vert),
             onSelected: (value) => unawaited(_onMenu(value)),
             itemBuilder: (context) => [
-              // A menu that chooses a value: no icons, per the design
-              // language's menu rules.
               nexMenuItem(
                 value: _MenuAction.toman,
+                icon: _unit == IrrUnit.toman
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
                 label: strings(context, 'unitToman'),
               ),
               nexMenuItem(
                 value: _MenuAction.rial,
+                icon: _unit == IrrUnit.rial
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
                 label: strings(context, 'unitRial'),
               ),
+              const PopupMenuDivider(),
               nexMenuItem(
                 value: _MenuAction.splits,
+                icon: Icons.call_split_outlined,
                 label: upgradeWord(context, 'splitsTitle'),
               ),
               nexMenuItem(
                 value: _MenuAction.cards,
+                icon: Icons.credit_card_outlined,
                 label: upgradeWord(context, 'cardsTitle'),
               ),
             ],

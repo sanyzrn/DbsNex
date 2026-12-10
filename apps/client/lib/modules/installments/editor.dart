@@ -17,6 +17,7 @@ import 'schedule.dart';
 import 'settings.dart';
 import 'strings.dart';
 
+part 'editor_draft.dart';
 part 'editor_record.dart';
 
 /// The base a new-purchase draft is checked against, shared with the
@@ -67,6 +68,9 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
   Set<int> _days = {0, 2};
   bool _saving = false;
   bool _initializing = true;
+  bool _restoredDraft = false;
+  bool _startFreshShown = false;
+  String _defaultUnit = 'toman';
   String? _error;
   String? _invalidRowId;
   late final NexModuleFormDraft _draft;
@@ -181,118 +185,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     unawaited(_loadDraft());
   }
 
-  Future<void> _loadDraft() async {
-    final settings = await readInstalmentSettings(widget.store);
-    final body = await _draft.load();
-    if (!mounted) return;
-    setState(() {
-      _managedProviders = settings.providers;
-      _initializing = false;
-      if (_draft.loadFailed) return;
-      if (body != null) {
-        if (body['recordId'] case final String id
-            when _existing == null && id.isNotEmpty) {
-          _recordId = id;
-        }
-        _applyDraft(body);
-      } else if (_existing == null) {
-        _unit = settings.irrUnit.key;
-      }
-    });
-    if (_draft.loadFailed) return;
-    _draft.resume(markCurrentAsClean: true);
-    if (_existing == null && body != null && _rows.isEmpty) _rebuild();
-  }
-
-  void _retryDraft() {
-    setState(() => _initializing = true);
-    unawaited(_loadDraft());
-  }
-
-  void _applyDraft(Map<String, Object?> extra) {
-    _draft.apply(extra);
-    _provider = extra['provider'] as String? ?? _provider;
-    _providerName = extra['providerName'] as String? ?? _providerName;
-    _providerCustomId =
-        extra['providerCustomId'] as String? ?? _providerCustomId;
-    _unit = extra['unit'] as String? ?? _unit;
-    _mode = extra['mode'] as String? ?? _mode;
-    _downOutside = extra['downOutside'] == true;
-    _firstPaid = extra['firstPaid'] == true;
-    if (widget.ownsDebt) {
-      _remind = extra['remind'] == true;
-      _remindDeadline = extra['remindDeadline'] == true;
-      _privateAlert = extra['privateAlert'] == true;
-      final days = extra['days'];
-      if (days is List) {
-        _days = {
-          for (final d in days)
-            if (d is int) d,
-        };
-      }
-    }
-    final count = extra['count'];
-    if (count is int) {
-      _countValue = count.clamp(
-        InstalmentCountStepper.minimum,
-        InstalmentCountStepper.maximum,
-      );
-    } else if (count is String) {
-      final parsed = int.tryParse(
-        normalizeNumber(count).replaceAll(RegExp('[^0-9]'), ''),
-      );
-      if (parsed != null) {
-        _countValue = parsed.clamp(
-          InstalmentCountStepper.minimum,
-          InstalmentCountStepper.maximum,
-        );
-      }
-    }
-    final rows = extra['rows'];
-    if (rows is List) {
-      for (final row in _rows) {
-        row.dispose();
-      }
-      _rows.clear();
-      for (final raw in rows) {
-        if (raw is Map) {
-          _rows.add(
-            InstallmentRowDraft(
-              raw['id'] as String? ?? widget.store.newId(),
-              raw['amount'] as String? ?? '',
-              raw['due'] as String? ?? '',
-              raw['deadline'] as String? ?? '',
-            ),
-          );
-        }
-      }
-    }
-    _rowsTouched = _rows.isNotEmpty;
-    // Older drafts did not say whether their controls were ever applied.
-    _schedulePending =
-        _rowsTouched &&
-        (extra['schedulePending'] as bool? ?? _legacyDraftNeedsDecision());
-  }
-
-  bool _legacyDraftNeedsDecision() {
-    if (_countValue != _rows.length) return true;
-    if (_mode == 'manual') return false;
-    final first = instalmentTypedDay(_firstDue.text);
-    if (first == null) return true;
-    final generated = buildSchedule(
-      ScheduleInput(
-        totalRial: BigInt.from(_countValue),
-        count: _countValue,
-        firstDue: first,
-        mode: _mode,
-      ),
-      (index) => _rows[index].id,
-    );
-    return generated.length != _rows.length ||
-        generated.indexed.any(
-          (item) => item.$2.due != instalmentTypedDay(_rows[item.$1].due.text),
-        );
-  }
+  void _setEditorState(VoidCallback fn) => setState(fn);
 
   @override
   void dispose() {
@@ -324,11 +217,15 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     return value == null ? null : BigInt.from(value);
   }
 
-  void _touch() => _draft.changed();
+  void _touch() {
+    _draft.changed();
+    _syncStartFreshMenu();
+  }
 
   void _changed() {
     _draft.changed();
     if (!_rowsTouched && _existing == null) _rebuild();
+    _syncStartFreshMenu();
   }
 
   void _generationChanged() {
@@ -506,7 +403,26 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         title: Text(
           s(context, _existing == null ? 'addPurchase' : 'editSchedule'),
         ),
-        actions: const [InstallmentPrivacyButton()],
+        actions: [
+          const InstallmentPrivacyButton(),
+          if (_canStartFresh)
+            NexPopupMenuButton<String>(
+              key: const ValueKey('installments-editor-menu'),
+              tooltip: AppLocalizations.of(context).moreActions,
+              enabled: !_saving && !_initializing,
+              onSelected: (action) {
+                if (action == 'fresh') unawaited(_startFresh());
+              },
+              itemBuilder: (menuContext) => [
+                nexMenuItem(
+                  value: 'fresh',
+                  icon: Icons.restart_alt,
+                  label: s(menuContext, 'startFresh'),
+                  destructive: true,
+                ),
+              ],
+            ),
+        ],
       ),
       body: _initializing
           ? const Center(child: CircularProgressIndicator())
@@ -527,6 +443,10 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                 NexSpacing.xl + nexBottomInset(context),
               ),
               children: [
+                if (_existing == null && _restoredDraft) ...[
+                  _draftBanner(context),
+                  const SizedBox(height: NexSpacing.md),
+                ],
                 InstalmentProviderField(
                   fieldKey: const ValueKey('installments-provider'),
                   label: s(context, 'purchaseProvider'),

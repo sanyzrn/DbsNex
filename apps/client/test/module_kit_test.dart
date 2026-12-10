@@ -125,6 +125,17 @@ part of '../../platform/nex_services.dart';
           // 2.8.4: ModuleDue and ModuleSummary, once copied in every module.
           'module_shared.dart',
           'module_notebooks.dart',
+          'module_notebooks_input.dart',
+          'module_notebooks_views.dart',
+          // 2.9.19: the rhythms a notebook runs on and the runs it counts.
+          'module_notebooks_rhythm.dart',
+          'module_notebooks_reminders.dart',
+          'module_notebooks_custom.dart',
+          'module_notebooks_amounts.dart',
+          'module_notebooks_shelf.dart',
+          // 2.9.18: the invoice of an order, the shared formatter that
+          // hands a customer a copy of the record.
+          'module_notebooks_invoice.dart',
           'money_entry.dart',
           'module_hero.dart',
           'module_plans.dart',
@@ -172,6 +183,14 @@ part of '../../platform/nex_services.dart';
           'module_record_bundle.dart',
           'module_shared.dart',
           'module_notebooks.dart',
+          'module_notebooks_views.dart',
+          // 2.9.19: the rhythms a notebook runs on and the runs it counts.
+          'module_notebooks_rhythm.dart',
+          'module_notebooks_reminders.dart',
+          'module_notebooks_custom.dart',
+          'module_notebooks_amounts.dart',
+          'module_notebooks_shelf.dart',
+          'module_notebooks_invoice.dart',
           'money_entry.dart',
           'module_hero.dart',
           'module_reminder_control.dart',

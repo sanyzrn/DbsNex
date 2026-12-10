@@ -244,6 +244,8 @@ class _PlanEditorState extends State<PlanEditor> {
                         Text(s(context, 'planHint')),
                         DropdownButtonFormField<int>(
                           isExpanded: true,
+                          borderRadius: nexDropdownRadius,
+                          dropdownColor: nexDropdownColor(context),
                           initialValue:
                               int.tryParse(
                                 chequeDigits(fields['before']!.text),

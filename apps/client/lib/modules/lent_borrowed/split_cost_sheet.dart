@@ -188,6 +188,8 @@ class _SplitCostSheetState extends State<SplitCostSheet> {
                   const SizedBox(height: NexSpacing.sm),
                   DropdownButtonFormField<String>(
                     key: const ValueKey('split-cost-payer'),
+                    borderRadius: nexDropdownRadius,
+                    dropdownColor: nexDropdownColor(context),
                     initialValue: _payer,
                     decoration: InputDecoration(
                       labelText: strings(context, 'splitPaidBy'),

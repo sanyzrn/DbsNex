@@ -4,13 +4,18 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 
 import '../../modules/module_api.dart';
+import '../../platform/export_cache.dart' show discardPickedCopy;
 import '../../platform/sharing.dart' show nexSendFileOut;
+import '../../screens/camera_sheet.dart' show nexTakePhoto;
 import '../photo_viewer.dart';
 
 part 'notebook_editor.dart';
 part 'notebook_editor_presentation.dart';
+part 'notebook_editor_save.dart';
 part 'notebook_clients.dart';
 part 'notebook_clients_sheets.dart';
 part 'notebook_csv.dart';
@@ -22,6 +27,17 @@ part 'notebook_character.dart';
 part 'notebook_overview.dart';
 part 'notebook_recap.dart';
 part 'notebook_settlement.dart';
+part 'notebook_privacy.dart';
+part 'notebook_summary.dart';
+part 'notebook_reminders.dart';
+part 'notebook_customize.dart';
+part 'notebook_field_editor.dart';
+part 'notebook_list.dart';
+part 'notebook_editor_actions.dart';
+part 'notebook_editor_flows.dart';
+part 'notebook_order_tools.dart';
+part 'notebook_gallery.dart';
+part 'notebook_rhythm.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -124,6 +140,10 @@ const notebookScreenStrings = NexModuleStrings(
     'earlierVisits': '{n} earlier visits',
     'lastSeen': 'last {date}',
     'sessionNumber': 'Session {n}',
+    'sessionOfTotal': 'Session {n} of {total}',
+    'sessionsRemaining': '{n} sessions remaining',
+    'sessionsStreak': 'Attended {n} in a row',
+    'nextSessionNew': 'Book the next session',
     'buildingOn': 'following {date}',
     'firstSession': 'The first session in this course',
     'lastTime': 'Last time {date}',
@@ -193,6 +213,81 @@ const notebookScreenStrings = NexModuleStrings(
     'stateStarted': 'Started',
     'stateWaiting': 'Not started',
     'more': 'More',
+    // 2.9.18: the strip, the views, the person's own form.
+    'viewList': 'List',
+    'viewTimeline': 'Timeline',
+    'undated': 'No date',
+    'copySummary': 'Copy summary',
+    'shareSummary': 'Share summary',
+    'summaryCopied': 'Summary copied.',
+    'summaryCopiedUnsaved': 'Summary copied (includes unsaved edits).',
+    'summaryShareFailed': 'Could not share the summary.',
+    // 2.9.18: the invoice of an order, the quick log of a payment or a
+    // cost, the repeat of the last service, and the photo gallery.
+    'shareInvoice': 'Share invoice',
+    'invoiceShareFailed': 'Could not share the invoice.',
+    'logPayment': 'Log payment',
+    'logCost': 'Log cost',
+    'photoGallery': 'Photo gallery',
+    'photoGalleryEmpty': 'No photo is kept in this notebook yet.',
+    'photoBefore': 'Before',
+    'photoAfter': 'After',
+    'repeatLast': 'Repeat last service',
+    'visitPhotos': '{n} photos',
+    'cycleBooked': 'Follow-up booked for {date}.',
+    'rhythmTitle': 'Maintenance rhythm',
+    'rhythmNext': 'Next due {date}',
+    'rhythmNoDue': 'No due day yet — mark it done to book the next one.',
+    'rhythmEvery': 'Every {n} {unit}',
+    'rhythmUnset': 'Set how often it repeats to keep it on a rhythm.',
+    'rhythmTimes': 'Completed {n} times',
+    'rhythmDoneToday': 'Done today',
+    'rhythmDoneMarked': 'Marked done for today — save to keep the update.',
+    'rhythmWarranty': 'Warranty until {date}',
+    'hideAmounts': 'Hide amounts',
+    'showAmounts': 'Show amounts',
+    'amountHidden': 'Amount hidden',
+    'recordMissing': 'This page is no longer here.',
+    'reminder': 'Automatic reminder',
+    'reminderAutoNote': 'Follows this page’s date and time when saved.',
+    'reminderOff': 'Off',
+    'reminderRings': 'Rings {when}',
+    'reminderNeedFuture':
+        'Add a future date on this page to arm this reminder.',
+    'reminderWillReplaceCustom':
+        'Saving will replace the custom reminder to avoid duplicate alerts.',
+    'reminderCustomTitle': 'Custom date & time',
+    'reminderCustomNote': 'One-time alarm at any date and time you pick.',
+    'reminderCustomSetAt': 'Scheduled for {date} · {time}',
+    'reminderCustomReplacedAuto': 'Custom reminder set. Automatic reminder turned off to avoid duplicates.',
+    'reminderSetFailed': 'Reminder was not set. Check the future time and notification permission.',
+    'customize': 'Customize form',
+    'customizeTitle': 'Make this notebook yours',
+    'customizeNote': 'Hide a field you never use, move what matters to the top, add one of your own. Records keep everything they already hold.',
+    'addField': 'Add your own field',
+    'editField': 'Edit field',
+    'removeField': 'Remove field',
+    'fieldLabelEn': 'Label (English)',
+    'fieldLabelFa': 'Label (Persian)',
+    'fieldKind': 'Kind of field',
+    'fieldRequired': 'Required',
+    'fieldDue': 'Counts as a due date',
+    'fieldChoices': 'Choices',
+    'addChoice': 'Add choice',
+    'fieldLocked': 'The records need this one',
+    'builtInField': 'Built-in',
+    'ownField': 'Yours',
+    'resetForm': 'Reset to the built-in form',
+    'savePersonal': 'Save as my own notebook',
+    'nameEn': 'Name (English)',
+    'nameFa': 'Name (Persian)',
+    'deleteNotebook': 'Delete this notebook',
+    'deleteNotebookBody': 'Its {n} pages go with it.',
+    'personalMark': 'Your own notebook',
+    'fillRequired': 'Required',
+    'choiceEmpty': 'Add at least one choice.',
+    'save': 'Save',
+    'cancel2': 'Cancel',
   },
   fa: {
     'search': 'جست‌وجو',
@@ -296,6 +391,10 @@ const notebookScreenStrings = NexModuleStrings(
     'earlierVisits': '{n} مراجعهٔ پیشین',
     'lastSeen': 'آخرین {date}',
     'sessionNumber': 'جلسهٔ {n}',
+    'sessionOfTotal': 'جلسهٔ {n} از {total}',
+    'sessionsRemaining': '{n} جلسه مانده',
+    'sessionsStreak': '{n} جلسهٔ پیوسته با حضور',
+    'nextSessionNew': 'ثبت جلسهٔ بعد',
     'buildingOn': 'در ادامهٔ {date}',
     'firstSession': 'نخستین جلسهٔ این دوره',
     'lastTime': 'بار پیشین {date}',
@@ -362,19 +461,102 @@ const notebookScreenStrings = NexModuleStrings(
     'stateStarted': 'شروع شده',
     'stateWaiting': 'شروع نشده',
     'more': 'بیشتر',
+    'viewList': 'فهرست',
+    'viewTimeline': 'خط زمانی',
+    'undated': 'بدون تاریخ',
+    'copySummary': 'رونوشت خلاصه',
+    'shareSummary': 'هم‌رسانی خلاصه',
+    'summaryCopied': 'خلاصه رونوشت شد.',
+    'summaryCopiedUnsaved': 'خلاصه رونوشت شد (شامل ویرایش‌های ذخیره‌نشده).',
+    'summaryShareFailed': 'هم‌رسانی خلاصه انجام نشد.',
+    'shareInvoice': 'هم‌رسانی فاکتور',
+    'invoiceShareFailed': 'هم‌رسانی فاکتور انجام نشد.',
+    'logPayment': 'ثبت پرداخت',
+    'logCost': 'ثبت هزینه',
+    'photoGallery': 'گالری عکس‌ها',
+    'photoGalleryEmpty': 'هنوز عکسی در این دفتر نگه نشده است.',
+    'photoBefore': 'قبل',
+    'photoAfter': 'بعد',
+    'repeatLast': 'تکرار آخرین خدمت',
+    'visitPhotos': '{n} عکس',
+    'cycleBooked': 'نوبتِ بعدی برای {date} ثبت شد.',
+    'rhythmTitle': 'ریتم نگهداری',
+    'rhythmNext': 'موعد بعدی {date}',
+    'rhythmNoDue':
+        'هنوز موعدی ثبت نشده — با «امروز انجام شد» موعد بعدی را رزرو کنید.',
+    'rhythmEvery': 'هر {n} {unit}',
+    'rhythmUnset': 'برای ادامهٔ ریتم، فاصلهٔ تکرار را تعیین کنید.',
+    'rhythmTimes': '{n} بار انجام شده',
+    'rhythmDoneToday': 'امروز انجام شد',
+    'rhythmDoneMarked':
+        'برای امروز ثبت شد — برای نگهداری تغییر، ذخیره را بزنید.',
+    'rhythmWarranty': 'گارانتی تا {date}',
+    'hideAmounts': 'پنهان‌کردن مبالغ',
+    'showAmounts': 'نمایش مبالغ',
+    'amountHidden': 'مبلغ پنهان است',
+    'recordMissing': 'این برگه دیگر اینجا نیست.',
+    'reminder': 'یادآوری خودکار',
+    'reminderAutoNote': 'با ذخیره، روی تاریخ و ساعت همین برگه تنظیم می‌شود.',
+    'reminderOff': 'خاموش',
+    'reminderRings': 'زنگ می‌زند {when}',
+    'reminderNeedFuture': 'برای فعال شدن، تاریخ آینده در این برگه ثبت کنید.',
+    'reminderWillReplaceCustom':
+        'با ذخیره، جایگزین یادآوری دلخواه می‌شود تا اعلان تکراری نگیرید.',
+    'reminderCustomTitle': 'تاریخ و ساعت دلخواه',
+    'reminderCustomNote': 'یک زنگ مستقل در هر تاریخ و ساعتی که انتخاب کنید.',
+    'reminderCustomSetAt': 'تنظیم‌شده برای {date} · {time}',
+    'reminderCustomReplacedAuto': 'یادآوری دلخواه تنظیم شد؛ یادآوری خودکار برای جلوگیری از تکرار خاموش شد.',
+    'reminderSetFailed':
+        'یادآوری تنظیم نشد؛ زمان آینده و مجوز اعلان را بررسی کنید.',
+    'customize': 'شخصی‌سازی فرم',
+    'customizeTitle': 'این دفتر را خودت کن',
+    'customizeNote': 'فیلدی را که استفاده نمی‌کنی پنهان کن، مهم‌ترها را بالا ببر، فیلد خودت را بیفزا. آنچه برگه‌ها دارند می‌ماند.',
+    'addField': 'افزودن فیلد دلخواه',
+    'editField': 'ویرایش فیلد',
+    'removeField': 'برداشتن فیلد',
+    'fieldLabelEn': 'برچسب (انگلیسی)',
+    'fieldLabelFa': 'برچسب (فارسی)',
+    'fieldKind': 'نوع فیلد',
+    'fieldRequired': 'ضروری',
+    'fieldDue': 'به‌عنوان موعد',
+    'fieldChoices': 'گزینه‌ها',
+    'addChoice': 'افزودن گزینه',
+    'fieldLocked': 'برگه‌ها به این نیاز دارند',
+    'builtInField': 'اصلی',
+    'ownField': 'دلخواه',
+    'resetForm': 'بازگشت به فرم اصلی',
+    'savePersonal': 'به‌عنوان دفتر خودم ذخیره کن',
+    'nameEn': 'نام (انگلیسی)',
+    'nameFa': 'نام (فارسی)',
+    'deleteNotebook': 'حذف این دفتر',
+    'deleteNotebookBody': '«{n}» برگه‌اش هم با آن می‌رود.',
+    'personalMark': 'دفتر خودت',
+    'fillRequired': 'ضروری',
+    'choiceEmpty': 'دست‌کم یک گزینه بیفزا.',
+    'save': 'ذخیره',
+    'cancel2': 'انصراف',
   },
 );
 
 Future<T?> _notebookPush<T>(BuildContext context, Widget page) {
   final solar = NexModuleCalendar.solarOf(context);
+  // The privacy a notebook screen chose travels with the pages it opens —
+  // an editor pushed from a list that hides amounts hides them too, and
+  // turning it back on there is the same one tap it is on the list.
+  final privacy = NotebookVisibility.of(context);
   return Navigator.of(context).push(
     NexPageRoute<T>(
-      builder: (_) => NexModuleCalendar(solar: solar, child: page),
+      builder: (_) => NexModuleCalendar(
+        solar: solar,
+        child: privacy == null
+            ? page
+            : NotebookVisibility(notifier: privacy, child: page),
+      ),
     ),
   );
 }
 
-class NotebookScreen extends StatelessWidget {
+class NotebookScreen extends StatefulWidget {
   const NotebookScreen({
     super.key,
     required this.store,
@@ -384,6 +566,8 @@ class NotebookScreen extends StatelessWidget {
     this.sharedClients = false,
     this.kind = 'page',
     this.hue = NexHue.slate,
+    this.openTemplate,
+    this.openRecord,
   });
 
   final NexModuleStore store;
@@ -394,37 +578,122 @@ class NotebookScreen extends StatelessWidget {
   final String kind;
   final NexHue hue;
 
+  /// The notebook a module's own home opens this shelf at, by its key —
+  /// the pages of that notebook alone, the same way the landing page opens
+  /// them, so a home that gathers its own readings still leaves every
+  /// record to the shared list and editor. Null keeps the landing, or the
+  /// single notebook's own pages.
+  final String? openTemplate;
+
+  /// A record [openTemplate]'s pages open on, once: its id, or the empty
+  /// string for a page that does not exist yet — the editor of a new
+  /// record, opened the way the list's own button opens it. A record that
+  /// is not there opens nothing; the list stays.
+  final String? openRecord;
+
+  @override
+  State<NotebookScreen> createState() => _NotebookScreenState();
+}
+
+class _NotebookScreenState extends State<NotebookScreen> {
+  late Future<List<NotebookTemplate>> _templates;
+  late final StreamSubscription<void> _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _templates = _load();
+    // A form saved or a notebook made one's own while another screen of this
+    // module was open is what this screen rebuilds on, so the landing and
+    // the lists always show the templates as they now are.
+    _changes = widget.store.changes.listen((_) {
+      if (!mounted) return;
+      final templates = _load();
+      setState(() {
+        _templates = templates;
+      });
+    });
+  }
+
+  Future<List<NotebookTemplate>> _load() =>
+      notebookEffectiveTemplates(widget.templates, widget.store);
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final title = strings(context, 'title');
-    if (templates.length == 1) {
-      return _NotebookPages(
-        template: templates.single,
-        store: store,
-        kind: kind,
-        sharedClients: sharedClients,
-        title: title,
-        // The hero's large line is the notebook's own count, read where the
-        // records are: a module page opens on a real number, never on its
-        // own name repeated in a larger size.
-        hero: (
-          icon: icon,
-          moduleId: store.module,
-          eyebrow: title,
-          caption: strings(context, 'tagline'),
-        ),
-        hue: hue,
-      );
-    }
-    return _NotebookLanding(
-      store: store,
-      templates: templates,
-      strings: strings,
-      icon: icon,
-      hue: hue,
-      sharedClients: sharedClients,
-      kind: kind,
-      title: title,
+    final title = widget.strings(context, 'title');
+    return _NotebookPrivacy(
+      child: FutureBuilder<List<NotebookTemplate>>(
+        future: _templates,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _NotebookFailure(onRetry: _reload);
+          final effective = snapshot.data;
+          if (effective == null) return const _NotebookLoading();
+          // A module's own home opening this shelf at one notebook: that
+          // notebook's pages, the same way the landing opens them — no hero,
+          // the arrangement and every shared reading kept as they were.
+          final deep = widget.openTemplate == null
+              ? null
+              : effective
+                    .where((template) => template.key == widget.openTemplate)
+                    .firstOrNull;
+          if (deep != null) {
+            return _NotebookPages(
+              template: deep,
+              builtIn: widget.templates,
+              store: widget.store,
+              kind: widget.kind,
+              sharedClients: widget.sharedClients,
+              openRecord: widget.openRecord,
+              hue: widget.hue,
+            );
+          }
+          if (effective.length == 1) {
+            return _NotebookPages(
+              template: effective.single,
+              builtIn: widget.templates,
+              store: widget.store,
+              kind: widget.kind,
+              sharedClients: widget.sharedClients,
+              title: title,
+              // The hero's large line is the notebook's own count, read where the
+              // records are: a module page opens on a real number, never on its
+              // own name repeated in a larger size.
+              hero: (
+                icon: widget.icon,
+                moduleId: widget.store.module,
+                eyebrow: title,
+                caption: widget.strings(context, 'tagline'),
+              ),
+              hue: widget.hue,
+            );
+          }
+          return _NotebookLanding(
+            store: widget.store,
+            templates: effective,
+            builtIn: widget.templates,
+            strings: widget.strings,
+            icon: widget.icon,
+            hue: widget.hue,
+            sharedClients: widget.sharedClients,
+            kind: widget.kind,
+            title: title,
+          );
+        },
+      ),
     );
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    final templates = _load();
+    setState(() {
+      _templates = templates;
+    });
   }
 }

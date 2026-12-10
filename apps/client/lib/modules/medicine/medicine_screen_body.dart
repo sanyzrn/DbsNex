@@ -58,7 +58,7 @@ extension _MedicineScreenBody on _MedicineScreenState {
           ),
           NexPopupMenuButton<String>(
             key: const ValueKey('medicine-screen-menu'),
-            tooltip: strings(context, 'detailsTitle'),
+            tooltip: AppLocalizations.of(context).moreActions,
             onSelected: (value) => unawaited(_runMenu(value)),
             itemBuilder: (menuContext) => [
               nexMenuItem(

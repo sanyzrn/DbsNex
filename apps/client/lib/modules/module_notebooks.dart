@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart' show nexSearchFold;
 import 'package:nex_data/nex_data.dart' show ModuleRecord;
 
-import '../l10n/app_localizations.dart';
 import 'module_dates.dart';
 import 'module_shared.dart';
 import 'nex_module_store.dart';
-import 'nex_stored_module.dart';
 import 'nex_module_strings.dart';
 import 'money_entry.dart' show nexUngroupMoney;
-import '../widgets/notebooks/notebook_screen.dart';
+
+part 'module_notebooks_input.dart';
 
 typedef NotebookWords = ({String en, String fa});
 
@@ -99,6 +98,7 @@ class NotebookField {
     this.options = const [],
     this.columns = const [],
     this.due = false,
+    this.hidden = false,
   });
 
   final String key;
@@ -112,7 +112,111 @@ class NotebookField {
   final List<NotebookOption> options;
   final List<NotebookField> columns;
   final bool due;
+
+  /// Hidden by the person who uses this notebook, not by the template's own
+  /// status rules ([visibleForStatus]): the field stays in the template so
+  /// the values a record already holds ride along untouched — hidden is a
+  /// way of reading the form, never a way of forgetting the data. A field
+  /// that a save needs (required, the title, the date, the state) cannot be
+  /// hidden, so a hidden field is always one an empty value survives.
+  final bool hidden;
   NotebookWords get label => notebookWords(en, fa);
+}
+
+/// One way of reading a notebook's records besides the plain list, and the
+/// hook a module uses to offer a way of its own: how the records group.
+/// The shared list screen renders every view the same way — bands of a
+/// [NotebookGroup], the rows exactly as the list shows them — so a new view
+/// is one grouper, never a new screen.
+class NotebookViewSpec {
+  const NotebookViewSpec(
+    this.key,
+    this.en,
+    this.fa, {
+    required this.grouper,
+    this.icon = Icons.apps_outlined,
+  });
+
+  final String key;
+  final String en;
+  final String fa;
+
+  /// The mark of the view on the switcher.
+  final IconData icon;
+
+  /// The group each record belongs to in this view. Null leaves the record
+  /// out of the bands, gathered under the view's own "no date" corner.
+  final NotebookGrouper grouper;
+  NotebookWords get label => notebookWords(en, fa);
+}
+
+/// The group one record belongs to in a grouped view: the band it sits in
+/// ([key]), where that band sorts ([order], ascending — the list reads
+/// newest first, so a day's order is its date), and the band's own words
+/// ([label]) — built at runtime, so a group may name itself with the
+/// calendar the person reading it is reading.
+typedef NotebookGrouper = NotebookGroup? Function(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+);
+
+class NotebookGroup {
+  const NotebookGroup({
+    required this.key,
+    required this.order,
+    required this.label,
+  });
+
+  final String key;
+  final Comparable<Object> order;
+  final String Function(BuildContext context) label;
+}
+
+/// The rhythm a record carries in its own fields (2.9.19): the count and
+/// the unit a person sets on the record itself — «every 6 months» — the day
+/// the rhythm counts from, the due day it moves, and the table each
+/// completion is logged to. A template with a rhythm runs on the record's
+/// own rhythm, where [NotebookTemplate.cycle] is the one rhythm a template
+/// sets once for every record it holds; a notebook keeps one or the other,
+/// never both.
+///
+/// The unit is the choice field's own option key — 'day', 'week', 'month'
+/// or 'year' — so each module names the rhythm in its own words while the
+/// engine keeps one way of counting it.
+class NotebookRhythm {
+  const NotebookRhythm({
+    required this.every,
+    required this.unit,
+    required this.from,
+    required this.due,
+    required this.log,
+    this.logDate = 'date',
+  });
+
+  /// The count field: every N of the unit, a whole number of one or more.
+  final String every;
+
+  /// The choice field whose option keys name the units — 'day', 'week',
+  /// 'month', 'year'.
+  final String unit;
+
+  /// The day field a completion is dated by — «last done». The rhythm counts
+  /// from it, so the next due day always follows the day the work actually
+  /// happened, never the day it was written down.
+  final String from;
+
+  /// The day field the next turn is booked into — «next due». A due field:
+  /// the dues the home screen reads and the reminder the record stands for
+  /// both follow it.
+  final String due;
+
+  /// The rows field a completion is logged to — the history the rhythm
+  /// leaves behind, one row a completion, dated the day the work was done.
+  final String log;
+
+  /// The dated column of the log's rows, which the engine writes a
+  /// completion's own day into. 'date' unless a module names it otherwise.
+  final String logDate;
 }
 
 class NotebookTemplate {
@@ -130,6 +234,9 @@ class NotebookTemplate {
     this.orderAmounts = false,
     this.repeatVisitFields,
     this.retainHiddenInput = false,
+    this.views = const [],
+    this.cycle,
+    this.rhythm,
     this.icon = Icons.menu_book_outlined,
     this.noun = const NotebookNoun(
       one: (en: 'page', fa: 'برگه'),
@@ -154,9 +261,29 @@ class NotebookTemplate {
   final bool orderAmounts;
   final List<String>? repeatVisitFields;
 
+  /// Ways of reading this notebook's records the module adds to the two the
+  /// shared screen offers on its own — a client view, a course view, whatever
+  /// the family reads by. Empty for every notebook today; the hook is the
+  /// point, not the population of it.
+  final List<NotebookViewSpec> views;
+
   /// Allows a multi-phase form to save text entered before a phase switch.
   /// Other templates continue to keep the stored value for hidden fields.
   final bool retainHiddenInput;
+
+  /// The touch-up rhythm a completed visit of this notebook runs on
+  /// (2.9.18): the field the next visit is booked into — the lash fill
+  /// three weeks later, the keratin session a month later — and the days
+  /// that pass before it. Null for a notebook whose records do not recur.
+  final ({String field, int days})? cycle;
+
+  /// The rhythm each record carries in its own fields (2.9.19) — every N
+  /// days, months or years, set on the record itself. A maintenance engine
+  /// rather than a touch-up: the completion is logged to its history, the
+  /// next due day is booked from the day the work happened, and the
+  /// reminder follows the due day. Null for a notebook that keeps no such
+  /// rhythm; [cycle] and [rhythm] are never both set.
+  final NotebookRhythm? rhythm;
 
   /// What the entry on the module's landing page carries, so each notebook
   /// reads as itself at a glance rather than one line among many.
@@ -170,6 +297,38 @@ class NotebookTemplate {
   NotebookField? get status =>
       fields.where((field) => field.key == statusKey).firstOrNull;
 
+  /// The same notebook with the field list a person has made of it — the one
+  /// constructor the stored customizations (2.9.18) build from, keeping every
+  /// rule the built-in carries: its title key, its dates, its shell.
+  factory NotebookTemplate.rewrite(
+    NotebookTemplate base, {
+    List<NotebookField>? fields,
+    String? en,
+    String? fa,
+    String? titleKey,
+    String? dateKey,
+    String? statusKey,
+  }) => NotebookTemplate(
+    base.number,
+    base.key,
+    en ?? base.en,
+    fa ?? base.fa,
+    titleKey: titleKey ?? base.titleKey,
+    dateKey: dateKey ?? base.dateKey,
+    statusKey: statusKey ?? base.statusKey,
+    finished: base.finished,
+    ordered: base.ordered,
+    orderAmounts: base.orderAmounts,
+    repeatVisitFields: base.repeatVisitFields,
+    retainHiddenInput: base.retainHiddenInput,
+    views: base.views,
+    cycle: base.cycle,
+    rhythm: base.rhythm,
+    icon: base.icon,
+    noun: base.noun,
+    fields: fields ?? base.fields,
+  );
+
   String title(Map<String, Object?> body) => notebookText(body[titleKey]);
   bool shows(NotebookField field, Map<String, Object?> raw) =>
       field.visibleForStatus == null ||
@@ -181,7 +340,7 @@ class NotebookTemplate {
   Map<String, NotebookWords> validate(Map<String, Object?> raw) {
     final issues = <String, NotebookWords>{};
     for (final field in fields) {
-      if (!shows(field, raw)) continue;
+      if (!shows(field, raw) || field.hidden) continue;
       final value = raw[field.key];
       final error =
           field.requiredForStatus != null &&
@@ -229,8 +388,12 @@ class NotebookTemplate {
   ) => {
     ...encodeNotebookFields(seed, fields, {
       for (final field in fields)
+        // A field the form showed is written from it; one it did not —
+        // hidden by the person's own arrangement, or by the state the
+        // record is in — keeps what the record already holds. Hidden is a
+        // way of reading a form, never a way of forgetting what it held.
         field.key:
-            shows(field, raw) ||
+            (shows(field, raw) && !field.hidden) ||
                 (retainHiddenInput && raw.containsKey(field.key))
             ? raw[field.key]
             : seed[field.key],
@@ -283,7 +446,21 @@ DateTime? notebookDay(Object? value) {
 String notebookDateText(DateTime date) =>
     date.toIso8601String().substring(0, 10);
 
-int? _whole(String text, {required bool money}) {
+/// The field whose title is its own date — a journal's way of keeping a
+/// page, where the title and the day are one field. Null for a notebook
+/// whose title is not a date.
+String? notebookTitleDateKey(NotebookTemplate template) {
+  for (final field in template.fields) {
+    if (field.input != NotebookInput.date) continue;
+    if (field.key == template.titleKey) return field.key;
+  }
+  return null;
+}
+
+/// A whole, non-negative number as the shared engine accepts one — money
+/// through its grouping commas. The one reader of a stored amount, so a
+/// list row and the record itself can never disagree about what was written.
+int? notebookWholeRial(String text, {required bool money}) {
   final value = notebookAscii(money ? nexUngroupMoney(text) : text);
   if (!RegExp(r'^\d+$').hasMatch(value)) return null;
   final parsed = int.tryParse(value);
@@ -322,7 +499,11 @@ NotebookWords? validateNotebookField(NotebookField field, Object? value) {
         'ساعت را به شکل ساعت:دقیقه بنویسید.',
       ),
     NotebookInput.count || NotebookInput.money
-        when _whole(text, money: field.input == NotebookInput.money) == null =>
+        when notebookWholeRial(
+              text,
+              money: field.input == NotebookInput.money,
+            ) ==
+            null =>
       notebookWords(
         'Enter a whole number of zero or more.',
         'صفر یا عدد صحیح مثبت بنویسید.',
@@ -365,7 +546,7 @@ Map<String, Object?> encodeNotebookFields(
               },
       NotebookInput.date => notebookDay(text)?.toIso8601String(),
       NotebookInput.time => text.isEmpty ? null : notebookAscii(text),
-      NotebookInput.money || NotebookInput.count => _whole(
+      NotebookInput.money || NotebookInput.count => notebookWholeRial(
         text,
         money: field.input == NotebookInput.money,
       ),
@@ -386,60 +567,30 @@ Map<String, Object?> encodeNotebookFields(
   return result;
 }
 
-/// A money figure a record holds, as whole rials — null when the field is
-/// empty or holds something that is not a whole number. The one place a
-/// screen reads a single stored amount, so a list row and the record itself
-/// can never disagree about what was written.
-BigInt? notebookMoneyAmount(Object? raw) {
-  final parsed = _whole(notebookText(raw), money: true);
-  return parsed == null ? null : BigInt.from(parsed);
-}
-
-({BigInt? total, BigInt? balance}) notebookOrderAmounts(
-  Map<String, Object?> body,
-) {
-  BigInt? number(Object? raw) {
-    final parsed = _whole(notebookText(raw), money: true);
-    return parsed == null ? null : BigInt.from(parsed);
-  }
-
-  BigInt? total = number(body['totalRial']);
-  final items = notebookRows(body['items']);
-  if (total == null && items.isNotEmpty) {
-    final amounts = [
-      for (final row in items)
-        if (number(row['quantity']) case final quantity?)
-          if (number(row['priceRial']) case final price?) quantity * price,
-    ];
-    if (amounts.length == items.length) {
-      total = amounts.fold<BigInt>(BigInt.zero, (sum, amount) => sum + amount);
-    }
-  }
-  // Tailoring and confectionery call the agreed total `amountRial` and
-  // record only a deposit against it. Reading it last — the manual total
-  // and the item sum keep their precedence and their sums — makes the
-  // balance those templates already store readable on every screen that
-  // reads amounts, without rewriting either field on save.
-  total ??= number(body['amountRial']);
-  final deposit = number(body['depositRial']);
-  final payments = notebookRows(body['payments']);
-  final paid = [
-    ?deposit,
-    for (final row in payments) ?number(row['amountRial']),
-  ];
-  return (
-    total: total,
-    balance:
-        total != null &&
-            paid.isNotEmpty &&
-            paid.length == payments.length + (deposit == null ? 0 : 1)
-        ? total - paid.fold(BigInt.zero, (sum, amount) => sum + amount)
-        : null,
-  );
-}
-
 String notebookClientId(String name) =>
     nexSearchFold(name.trim()).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// The repeatable craft of one visit, as the copy of a new one (2.9.18):
+/// the fields the notebook itself marks as repeating — the formula, the
+/// colour code, the materials — carried over exactly as they were, and
+/// nothing else. A field the person has hidden stays out, the same as it
+/// stays out of the form; rows keep their own columns. The dates, the
+/// amounts and the photos of the old visit are never among them: a new
+/// appointment starts on its own day.
+Map<String, Object?> notebookRepeatVisitCopy(
+  NotebookTemplate template,
+  Map<String, Object?> source,
+) => {
+  for (final field in template.fields)
+    if (!field.hidden &&
+        (template.repeatVisitFields ?? const <String>[]).contains(field.key) &&
+        source[field.key] != null)
+      field.key: field.input == NotebookInput.rows
+          ? [
+              for (final row in notebookRows(source[field.key])) {...row},
+            ]
+          : source[field.key],
+};
 
 /// The state of an order's money in the words a person reads first: a
 /// balance of zero is «settled», a payment with no amount yet is not a
@@ -468,88 +619,6 @@ enum NotebookOrderState {
 
   /// More was recorded as paid than the total asks for.
   overpaid,
-}
-
-/// Total, paid and balance, together with the facts behind them — the
-/// deposit, the payment rows and where the total came from — through the
-/// shared [notebookOrderAmounts] sums, so no screen that tells this story
-/// invents its own arithmetic.
-typedef NotebookOrderSettlement = ({
-  NotebookOrderState state,
-  BigInt? total,
-  BigInt? paid,
-  BigInt? balance,
-  BigInt? deposit,
-  int paymentRows,
-  BigInt? paymentsSum,
-  int itemRows,
-  bool manualTotal,
-  bool amountTotal,
-});
-
-NotebookOrderSettlement notebookOrderSettlement(Map<String, Object?> body) {
-  BigInt? number(Object? raw) {
-    final parsed = _whole(notebookText(raw), money: true);
-    return parsed == null ? null : BigInt.from(parsed);
-  }
-
-  final (:total, :balance) = notebookOrderAmounts(body);
-  final deposit = number(body['depositRial']);
-  final payments = notebookRows(body['payments']);
-  final amounts = [for (final row in payments) number(row['amountRial'])];
-  final paymentsSum = amounts.any((amount) => amount == null)
-      ? null
-      : amounts.fold<BigInt>(BigInt.zero, (sum, amount) => sum + amount!);
-  final paid = total == null || balance == null ? null : total - balance;
-  final itemRows = notebookRows(body['items']);
-  final itemsPriced =
-      itemRows.isNotEmpty &&
-      itemRows.every(
-        (row) =>
-            number(row['quantity']) != null && number(row['priceRial']) != null,
-      );
-  final state = () {
-    if (total == null) {
-      // With no total, an empty items table and one with rows are different
-      // problems: nothing recorded yet, against rows that cannot be summed.
-      return itemRows.isEmpty
-          ? NotebookOrderState.noTotal
-          : NotebookOrderState.itemsUnpriced;
-    }
-    if (balance == null) {
-      // A null balance with nothing recorded as paid is unpaid; with any
-      // payment row present it is unfinished — and saying which is the
-      // difference between «nothing to do» and «fix this row».
-      return deposit == null && payments.isEmpty
-          ? NotebookOrderState.unpaid
-          : NotebookOrderState.awaitingAmount;
-    }
-    if (balance == BigInt.zero) return NotebookOrderState.settled;
-    if (balance.isNegative) return NotebookOrderState.overpaid;
-    // A balance equal to the whole total is a record that has never been
-    // paid, not a partial payment of nothing to show as arithmetic.
-    if (paid == BigInt.zero) return NotebookOrderState.unpaid;
-    return NotebookOrderState.partial;
-  }();
-  return (
-    state: state,
-    total: total,
-    paid: paid,
-    balance: balance,
-    deposit: deposit,
-    paymentRows: payments.length,
-    paymentsSum: paymentsSum,
-    itemRows: itemRows.length,
-    manualTotal: number(body['totalRial']) != null,
-    // The agreed `amountRial` stands in for the total only where neither
-    // a manual total nor a priced item list already does — the same
-    // precedence `notebookOrderAmounts` reads them in.
-    amountTotal:
-        total != null &&
-        number(body['totalRial']) == null &&
-        !itemsPriced &&
-        number(body['amountRial']) != null,
-  );
 }
 
 /// The Persian alphabet, in order, for a list a person scans by name. Code
@@ -654,57 +723,6 @@ Future<void> ensureNotebookClient(
   }
 }
 
-abstract class NotebookShelfModule extends NexStoredModule {
-  const NotebookShelfModule();
-
-  List<NotebookTemplate> get templates => const [];
-  bool get sharedClients => false;
-
-  @override
-  Widget screen(NexModuleStore store) => NotebookScreen(
-    store: store,
-    templates: templates,
-    strings: strings,
-    icon: icon,
-    sharedClients: sharedClients,
-    hue: hue,
-  );
-
-  @override
-  Future<ModuleGlance> glance(
-    NexModuleStore store,
-    AppLocalizations l10n,
-    DateTime now,
-  ) async {
-    final records = await store.list('page');
-    final count = records
-        .where((record) => record.body['archived'] != true)
-        .length;
-    return ModuleGlance(
-      headline: strings.text(l10n, 'pageCount', {'count': count}),
-    );
-  }
-
-  @override
-  Future<List<ModuleDue>> dues(
-    NexModuleStore store,
-    DateTime from,
-    DateTime to,
-  ) async => notebookDues(await store.list('page'), templates, from, to);
-
-  @override
-  String? dueLabel(AppLocalizations l10n, String kind) {
-    for (final template in templates) {
-      for (final field in template.fields) {
-        if (kind == '${template.key}.${field.key}') {
-          return l10n.localeName.startsWith('fa') ? field.fa : field.en;
-        }
-      }
-    }
-    return null;
-  }
-}
-
 ModuleSummary? summarizeNotebook(
   ModuleRecord record,
   List<NotebookTemplate> templates,
@@ -737,7 +755,7 @@ List<ModuleDue> notebookDues(
           if (byKey[record.body['template']] case final template?)
             if (!template.complete(record.body))
               for (final field in template.fields)
-                if (field.due)
+                if (field.due && !field.hidden)
                   if (notebookDay(record.body[field.key]) case final day?)
                     if (!day.isBefore(first) && !day.isAfter(last))
                       ModuleDue(

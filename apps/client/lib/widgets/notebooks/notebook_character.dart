@@ -135,46 +135,6 @@ String notebookClientKey(Map<String, Object?> body) {
   return id.isEmpty ? '' : 'id:$id';
 }
 
-/// The number a session has in its course: one person's sessions of one
-/// notebook, counted oldest first. The date comes from the record, never
-/// from its edit time, so correcting an old session does not renumber the
-/// course.
-Map<String, int> notebookSessionNumbers(
-  List<ModuleRecord> pages,
-  NotebookTemplate template,
-) {
-  final courses = <String, List<ModuleRecord>>{};
-  for (final page in pages) {
-    if (page.body['archived'] == true) continue;
-    if (page.body['template'] != template.key) continue;
-    final who = _notebookCourseKey(template, page.body);
-    if (who.isEmpty) continue;
-    (courses[who] ??= []).add(page);
-  }
-  final numbers = <String, int>{};
-  for (final sessions in courses.values) {
-    sessions.sort((a, b) {
-      final byDay = _notebookDayOf(
-        a,
-        template.dateKey,
-      ).compareTo(_notebookDayOf(b, template.dateKey));
-      return byDay != 0 ? byDay : a.id.compareTo(b.id);
-    });
-    for (final (index, session) in sessions.indexed) {
-      numbers[session.id] = index + 1;
-    }
-  }
-  return numbers;
-}
-
-String _notebookCourseKey(
-  NotebookTemplate template,
-  Map<String, Object?> body,
-) => switch (template.titleKey) {
-  'person' || 'group' => notebookClientId(template.title(body)),
-  _ => '',
-};
-
 /// The previous page in the same identified course, never another person's.
 ModuleRecord? notebookPreviousSession(
   NotebookTemplate template,
@@ -182,7 +142,7 @@ ModuleRecord? notebookPreviousSession(
   List<ModuleRecord> siblings, {
   required Map<String, Object?> body,
 }) {
-  final course = _notebookCourseKey(template, body);
+  final course = notebookCourseKey(template, body);
   if (course.isEmpty) return null;
   final day =
       _notebookDayOfBody(body, template.dateKey) ??
@@ -195,7 +155,7 @@ ModuleRecord? notebookPreviousSession(
         anchor: day,
         stableOrder: true,
       ).where((candidate) {
-        if (_notebookCourseKey(template, candidate.body) != course) {
+        if (notebookCourseKey(template, candidate.body) != course) {
           return false;
         }
         final candidateDay = _notebookDayOf(candidate, template.dateKey);
@@ -264,15 +224,78 @@ String notebookRecordEcho(
     'quote',
     'brief',
   ]) {
-    final value = notebookExcerpt(body[key]);
+    final value = _notebookEchoValue(template, key, body[key]);
     if (value.isNotEmpty) return value;
   }
   for (final field in template.fields) {
     if (field.input != NotebookInput.notes) continue;
-    final value = notebookExcerpt(body[field.key]);
+    // A field the person has hidden is not echoed from: the list reads the
+    // form as it was arranged, the same as the editor does.
+    if (field.hidden) continue;
+    final value = _notebookEchoValue(template, field.key, body[field.key]);
     if (value.isNotEmpty) return value;
   }
   return '';
+}
+
+/// What one field's value reads as, as a line of prose: a text as itself,
+/// a table as one line a row — the row's own columns in their own order —
+/// because a formula's story is its rows, and «[object]» is not a story
+/// anybody can hand over.
+String _notebookEchoValue(
+  NotebookTemplate template,
+  String key,
+  Object? value,
+) {
+  final field = template.fields.where((field) => field.key == key).firstOrNull;
+  if (field != null && field.input == NotebookInput.rows) {
+    final lines = [
+      for (final row in notebookRows(value))
+        [
+          for (final column in field.columns)
+            if (notebookText(row[column.key]).isNotEmpty)
+              notebookText(row[column.key]),
+        ].join(' · '),
+    ].where((line) => line.isNotEmpty).join(' · ');
+    return notebookExcerpt(lines);
+  }
+  return notebookExcerpt(value);
+}
+
+/// The craft line of a salon visit (2.9.18): what the person's own hands
+/// did last time — the style, the colour formula, the materials — read
+/// from the fields the notebook itself says repeat. The service's own
+/// name is not repeated (the row already leads with it), the hidden fields
+/// are not echoed from, and rows read as one line a row.
+String notebookVisitCraft(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+) {
+  final parts = <String>[];
+  for (final key in template.repeatVisitFields ?? const <String>[]) {
+    if (key == 'service') continue;
+    final field = template.fields
+        .where((field) => field.key == key)
+        .firstOrNull;
+    if (field == null || field.hidden) continue;
+    final value = _notebookEchoValue(template, key, body[key]);
+    if (value.isNotEmpty) parts.add(value);
+  }
+  return notebookExcerpt(parts.join(' · '));
+}
+
+/// How many picture references a record holds — the before, the after, the
+/// map — for the badge a client's history marks each visit with.
+int notebookPhotoCount(NotebookTemplate template, Map<String, Object?> body) {
+  var count = 0;
+  for (final field in template.fields) {
+    if (field.input != NotebookInput.photo &&
+        field.input != NotebookInput.reference) {
+      continue;
+    }
+    if (notebookText(body[field.key]).isNotEmpty) count++;
+  }
+  return count;
 }
 
 /// The record's own earlier siblings of the same notebook, newest first.
@@ -452,8 +475,20 @@ Widget? notebookRowLeading(
   final words = notebookScreenStrings;
   if (family == NotebookFamily.orders) return null;
   if (family == NotebookFamily.sessions && sessionNumber != null) {
+    // A course that promises its own total says how far it has run in the
+    // mark itself — «۴/۱۲» — read at a glance the way a person counts a
+    // program, and the plain number stays for a course that is open-ended.
+    final total = notebookCourseTotal(record.body);
+    final shown = total == null
+        ? nexDigits('$sessionNumber', persian: persian)
+        : nexDigits('$sessionNumber/$total', persian: persian);
     return Semantics(
-      label: words(context, 'sessionNumber', {'n': sessionNumber}),
+      label: total == null
+          ? words(context, 'sessionNumber', {'n': sessionNumber})
+          : words(context, 'sessionOfTotal', {
+              'n': sessionNumber,
+              'total': total,
+            }),
       child: Container(
         width: 40,
         height: 40,
@@ -463,8 +498,14 @@ Widget? notebookRowLeading(
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Text(
-          nexDigits('$sessionNumber', persian: persian),
-          style: theme.textTheme.titleSmall?.copyWith(color: hue ?? muted),
+          shown,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style:
+              (total == null
+                      ? theme.textTheme.titleSmall
+                      : theme.textTheme.labelMedium)
+                  ?.copyWith(color: hue ?? muted),
         ),
       ),
     );
@@ -614,6 +655,20 @@ Widget? notebookRowTrailing(
   bool fullWidth = false,
 }) {
   if (family != NotebookFamily.orders) return null;
+  // The whole ledger hides with the amounts: a balance alone, of a total
+  // nobody can see, is arithmetic without a sum — the row keeps its stage
+  // in the line under its name and hides the numbers as one thing.
+  if (notebookAmountsHidden(context)) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
+      child: Text(
+        notebookMaskedAmount,
+        semanticsLabel: notebookScreenStrings(context, 'amountHidden'),
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
   final settlement = notebookOrderSettlement(body);
   final total = settlement.total;
   final theme = Theme.of(context);

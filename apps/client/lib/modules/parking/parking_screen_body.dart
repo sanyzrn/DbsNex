@@ -68,13 +68,14 @@ extension _ParkingScreenBody on _ParkingScreenState {
           if (historyAll.isNotEmpty)
             NexPopupMenuButton<String>(
               key: const ValueKey('parking-menu'),
-              tooltip: strings(context, 'history'),
+              tooltip: AppLocalizations.of(context).moreActions,
               onSelected: (_) => unawaited(_clearHistory()),
               itemBuilder: (menuContext) => [
                 nexMenuItem(
                   value: 'clear',
                   icon: Icons.delete_sweep_outlined,
                   label: strings(menuContext, 'clearHistory'),
+                  destructive: true,
                 ),
               ],
             ),

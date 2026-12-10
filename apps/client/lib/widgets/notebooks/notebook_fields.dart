@@ -86,6 +86,8 @@ class _NotebookFieldView extends StatelessWidget {
             value: current,
             isDense: true,
             isExpanded: true,
+            borderRadius: nexDropdownRadius,
+            dropdownColor: nexDropdownColor(context),
             items: [
               DropdownMenuItem(value: '', child: Text(words(context, 'unset'))),
               if (current.isNotEmpty &&
@@ -110,6 +112,39 @@ class _NotebookFieldView extends StatelessWidget {
       NotebookInput.date,
       NotebookInput.photo,
     }.contains(input);
+    // A money figure the screen is hiding is hidden here too — not a blur
+    // to peer through but the same four bullets the cheques show, and the
+    // value behind them is left exactly as it was: the person toggles back
+    // to edit it, and nothing else has to be re-entered.
+    if (input == NotebookInput.money && notebookAmountsHidden(context)) {
+      return Semantics(
+        label: error == null
+            ? '$title, ${words(context, 'amountHidden')}'
+            : '$title, ${words(context, 'amountHidden')}, $error',
+        excludeSemantics: true,
+        child: InputDecorator(
+          key: fieldKey,
+          decoration: InputDecoration(
+            labelText: label,
+            errorText: error,
+            errorMaxLines: 3,
+            suffixText: NexModuleStrings.persian(context) ? 'ریال' : 'IRR',
+          ),
+          child: SizedBox(
+            height: kMinInteractiveDimension,
+            child: Center(
+              child: Text(
+                notebookMaskedAmount,
+                semanticsLabel: words(context, 'amountHidden'),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final decoration = InputDecoration(
       labelText: label,
       errorText: error,
@@ -125,6 +160,7 @@ class _NotebookFieldView extends StatelessWidget {
           ? (NexModuleStrings.persian(context) ? 'ریال' : 'IRR')
           : null,
     );
+    final ime = notebookTextInputPolicy(field);
     final box = NexTextField(
       key: fieldKey,
       controller: text,
@@ -133,9 +169,9 @@ class _NotebookFieldView extends StatelessWidget {
       maxLines: input == NotebookInput.notes ? 5 : 1,
       textDirection: numeric ? TextDirection.ltr : null,
       decoration: decoration,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
+      autocorrect: ime.autocorrect,
+      enableSuggestions: ime.enableSuggestions,
+      enableIMEPersonalizedLearning: ime.enableIMEPersonalizedLearning,
       keyboardType: switch (input) {
         NotebookInput.count || NotebookInput.money => TextInputType.number,
         NotebookInput.time || NotebookInput.date => TextInputType.datetime,
@@ -144,7 +180,15 @@ class _NotebookFieldView extends StatelessWidget {
       },
       onChanged: (_) => onChanged(text.text),
     );
-    if (input == NotebookInput.photo) {
+    if (input == NotebookInput.photo || input == NotebookInput.reference) {
+      // A reference field is a photo field with a longer history: the same
+      // two ways of choosing one, the same thumbnail of the picture behind
+      // the reference, and the same graceful nothing when the reference is
+      // a filename nobody has or a web link — text remains text either way.
+      // The actions carry the field's own name in their keys (2.9.18): a
+      // form now holds more than one photo field — the before and the
+      // after — and a test or a person reading the tree must be able to
+      // tell the two chips apart.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -154,6 +198,7 @@ class _NotebookFieldView extends StatelessWidget {
               store: store,
               controller: text,
               onChanged: onChanged,
+              fieldKey: field.key,
             ),
         ],
       );
@@ -197,6 +242,11 @@ class _NotebookFieldView extends StatelessWidget {
   }
 }
 
+/// Test hook to intercept "Take photo" in widget tests without invoking
+/// platform camera channels.
+@visibleForTesting
+Future<XFile?> Function(BuildContext)? notebookCameraOverride;
+
 /// The photo a notebook field carries: the actual picture behind the
 /// reference, or the two ways of choosing one. The reference itself stays
 /// plain text — a filename or a web address a person typed by hand still
@@ -207,16 +257,34 @@ class _NotebookPhotoActions extends StatelessWidget {
     required this.store,
     required this.controller,
     required this.onChanged,
+    required this.fieldKey,
   });
 
   final NexModuleStore? store;
   final TextEditingController controller;
   final ValueChanged<Object?> onChanged;
 
+  /// The field these actions belong to, for the keys below: one form can
+  /// hold several photo fields, and each keeps its own chips.
+  final String fieldKey;
+
   Future<void> pick(BuildContext context, {required bool camera}) async {
     final store = this.store;
     if (store == null) return;
-    final reference = await store.pickModulePhoto(camera: camera);
+    final String? reference;
+    if (!camera) {
+      reference = await store.pickModulePhoto(camera: false);
+    } else {
+      final shot = await (notebookCameraOverride ?? nexTakePhoto)(context);
+      if (shot == null) return;
+      try {
+        reference = await store.saveModulePhoto(shot.path);
+      } finally {
+        try {
+          await discardPickedCopy(shot.path, await getTemporaryDirectory());
+        } catch (_) {}
+      }
+    }
     if (reference == null || !context.mounted) return;
     controller.text = reference;
     onChanged(reference);
@@ -264,14 +332,14 @@ class _PhotoActionsBody extends StatelessWidget {
           children: [
             if (store != null)
               ActionChip(
-                key: const ValueKey('notebook-photo-gallery'),
+                key: ValueKey('notebook-photo-gallery-${actions.fieldKey}'),
                 avatar: const Icon(Icons.photo_library_outlined),
                 label: Text(words(context, 'gallery')),
                 onPressed: () => actions.pick(context, camera: false),
               ),
             if (store?.hasCamera == true)
               ActionChip(
-                key: const ValueKey('notebook-photo-camera'),
+                key: ValueKey('notebook-photo-camera-${actions.fieldKey}'),
                 avatar: const Icon(Icons.photo_camera_outlined),
                 label: Text(words(context, 'camera')),
                 onPressed: () => actions.pick(context, camera: true),
@@ -293,13 +361,13 @@ class _PhotoActionsBody extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
       child: Row(
-        key: const ValueKey('notebook-photo-attached'),
+        key: ValueKey('notebook-photo-attached-${actions.fieldKey}'),
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(NexRadius.sm),
             child: Image.file(
               File(path),
-              key: const ValueKey('notebook-photo-thumb'),
+              key: ValueKey('notebook-photo-thumb-${actions.fieldKey}'),
               width: 44,
               height: 44,
               fit: BoxFit.cover,
@@ -322,20 +390,20 @@ class _PhotoActionsBody extends StatelessWidget {
             ),
           ),
           IconButton(
-            key: const ValueKey('notebook-photo-open'),
+            key: ValueKey('notebook-photo-open-${actions.fieldKey}'),
             tooltip: words(context, 'photoOpen'),
             onPressed: () => actions.open(context, path),
             icon: const Icon(Icons.open_in_new_outlined),
           ),
           if (store != null)
             IconButton(
-              key: const ValueKey('notebook-photo-replace'),
+              key: ValueKey('notebook-photo-replace-${actions.fieldKey}'),
               tooltip: words(context, 'photoReplace'),
               onPressed: () => actions.pick(context, camera: false),
               icon: const Icon(Icons.refresh),
             ),
           IconButton(
-            key: const ValueKey('notebook-photo-remove'),
+            key: ValueKey('notebook-photo-remove-${actions.fieldKey}'),
             tooltip: words(context, 'photoRemove'),
             onPressed: () {
               controller.text = '';

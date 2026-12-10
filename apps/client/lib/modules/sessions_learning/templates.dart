@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'schedule.dart';
+
 const _noun = NotebookNoun(
   one: (en: 'session', fa: 'جلسه'),
   fresh: (en: 'New session', fa: 'جلسهٔ تازه'),
@@ -31,6 +33,8 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     titleKey: 'person',
     dateKey: 'date',
     statusKey: 'progress',
+    repeatVisitFields: ['group'],
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -41,6 +45,12 @@ const sessionsLearningTemplates = <NotebookTemplate>[
         required: true,
       ),
       NotebookField('group', 'Group', 'گروه'),
+      NotebookField(
+        'programSessions',
+        'Sessions in the course',
+        'جلسات دوره',
+        input: NotebookInput.count,
+      ),
       NotebookField(
         'date',
         'Date',
@@ -99,9 +109,17 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.sports_outlined,
     titleKey: 'group',
     dateKey: 'date',
+    repeatVisitFields: [],
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField('group', 'Course or group', 'دوره یا گروه', required: true),
+      NotebookField(
+        'programSessions',
+        'Sessions in the program',
+        'جلسات دوره',
+        input: NotebookInput.count,
+      ),
       NotebookField(
         'date',
         'Date',
@@ -152,6 +170,30 @@ const sessionsLearningTemplates = <NotebookTemplate>[
         ],
       ),
       NotebookField(
+        'homework',
+        'Homework',
+        'تکلیف',
+        input: NotebookInput.notes,
+      ),
+      NotebookField(
+        'homeworkItems',
+        'Homework checklist',
+        'چک‌لیست تکالیف',
+        input: NotebookInput.rows,
+        featured: true,
+        columns: [
+          NotebookField('item', 'Item', 'مورد', required: true),
+          NotebookField('due', 'Due', 'موعد', input: NotebookInput.date),
+          NotebookField(
+            'done',
+            'Completed',
+            'انجام شده',
+            input: NotebookInput.checks,
+            options: [NotebookOption('done', 'Done', 'انجام شد')],
+          ),
+        ],
+      ),
+      NotebookField(
         'observation',
         'Post-session feedback',
         'بازخورد پس از اجرا',
@@ -173,6 +215,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.fitness_center_outlined,
     titleKey: 'date',
     dateKey: 'date',
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -230,6 +273,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.self_improvement_outlined,
     titleKey: 'date',
     dateKey: 'date',
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -293,6 +337,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     statusKey: 'status',
     finished: ['completed', 'cancelled', 'no_show'],
     ordered: [('start', 'end')],
+    views: [sessionsScheduleView],
     noun: _nounAppointment,
     fields: [
       NotebookField(
@@ -343,6 +388,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     icon: Icons.fact_check_outlined,
     titleKey: 'session',
     dateKey: 'date',
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField('session', 'Session', 'جلسه', featured: true),
@@ -405,6 +451,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     dateKey: 'date',
     statusKey: 'status',
     finished: ['submitted'],
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField('subject', 'Subject', 'درس', required: true),
@@ -465,6 +512,8 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     dateKey: 'date',
     statusKey: 'status',
     ordered: [('date', 'next')],
+    repeatVisitFields: ['subject', 'package'],
+    views: [sessionsScheduleView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -475,6 +524,12 @@ const sessionsLearningTemplates = <NotebookTemplate>[
         required: true,
       ),
       NotebookField('subject', 'Subject', 'درس', featured: true),
+      NotebookField(
+        'programSessions',
+        'Sessions in the package or course',
+        'جلسات بسته یا دوره',
+        input: NotebookInput.count,
+      ),
       NotebookField(
         'date',
         'Date',
@@ -503,9 +558,34 @@ const sessionsLearningTemplates = <NotebookTemplate>[
       ),
       NotebookField(
         'homework',
-        'Homework',
-        'تکلیف',
+        'Homework notes',
+        'توضیح تکلیف',
         input: NotebookInput.notes,
+      ),
+      NotebookField(
+        'homeworkItems',
+        'Homework checklist',
+        'چک‌لیست تکالیف',
+        input: NotebookInput.rows,
+        featured: true,
+        columns: [
+          NotebookField('item', 'Item', 'مورد', required: true),
+          NotebookField('due', 'Due', 'موعد', input: NotebookInput.date),
+          NotebookField(
+            'done',
+            'Completed',
+            'انجام شده',
+            input: NotebookInput.checks,
+            options: [NotebookOption('done', 'Done', 'انجام شد')],
+          ),
+        ],
+      ),
+      NotebookField(
+        'observation',
+        'Session notes',
+        'یادداشت جلسه',
+        input: NotebookInput.notes,
+        featured: true,
       ),
       NotebookField(
         'status',

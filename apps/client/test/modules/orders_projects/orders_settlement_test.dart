@@ -484,13 +484,15 @@ void main() {
     ) async {
       const module = OrdersProjectsModule();
       final store = NexModuleStore(harness.services, module.id);
-      final photography = module.templates.firstWhere(
-        (template) => template.key == 'photography',
+      // The content planner is the family's notebook without amounts: its
+      // story is the work, not the money, and it keeps the static recap.
+      final content = module.templates.firstWhere(
+        (template) => template.key == 'content',
       );
       await store.put('page', 'a', {
-        'template': photography.key,
-        'project': 'Sara',
-        'shootDate': '2026-12-01',
+        'template': content.key,
+        'idea': 'Launch video',
+        'planned': '2026-12-01',
       });
       await tester.pumpWidget(
         MaterialApp(
@@ -500,9 +502,7 @@ void main() {
         ),
       );
       await settleNotebook(tester);
-      await tester.tap(
-        find.byKey(const ValueKey('notebook-template-photography')),
-      );
+      await tester.tap(find.byKey(const ValueKey('notebook-template-content')));
       await settleNotebook(tester);
       await tester.tap(find.byKey(const ValueKey('notebook-page-a')));
       await settleNotebook(tester);

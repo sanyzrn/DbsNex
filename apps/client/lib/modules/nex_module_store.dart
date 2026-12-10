@@ -188,6 +188,20 @@ extension NexModulePhotoStore on NexModuleStore {
     }
   }
 
+  /// Copies an already-captured image at [sourcePath] (for example from Nex's
+  /// custom camera) into the app's media root for this module and returns the
+  /// stored reference basename, or null if the copy fails.
+  Future<String?> saveModulePhoto(String sourcePath) async {
+    try {
+      return await _logged(
+        'savePhoto',
+        () => _services.saveModulePhoto(module, sourcePath),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// The photo behind a stored reference, as a path this sandbox can open —
   /// or null when the reference is not one of this library's photos: a
   /// filename typed by hand, or a web address. What a person reads offline

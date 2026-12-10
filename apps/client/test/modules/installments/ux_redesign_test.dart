@@ -326,6 +326,146 @@ void main() {
         '',
       );
     });
+
+    testWidgets(
+      'restored draft offers in-form Start fresh without silently discarding',
+      (tester) async {
+        await store.put(
+          'purchase',
+          'p1',
+          purchaseBody(rows: [rowBody('r1', 100000, due: '2026-02-01')]),
+        );
+        await tester.pumpWidget(
+          app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+        );
+        await settle(tester);
+
+        // Create and save a draft, then reopen via "Continue draft".
+        await openNewPurchase(tester);
+        await enterNexText(
+          tester,
+          find.byKey(const ValueKey('installments-title')),
+          'Winter coat',
+        );
+        await settle(tester);
+        await tester.pageBack();
+        await settle(tester);
+
+        await openNewPurchase(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('installments-draft-continue')),
+        );
+        await settle(tester);
+
+        expect(
+          find.byKey(const ValueKey('installments-draft-banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('installments-start-fresh')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('installments-editor-menu')),
+          findsOneWidget,
+        );
+
+        // Tapping Start fresh asks for confirmation; cancelling keeps both
+        // the form values and the saved draft intact.
+        await tester.tap(
+          find.byKey(const ValueKey('installments-start-fresh')),
+        );
+        await settle(tester);
+        expect(find.text('Discard the draft?'), findsOneWidget);
+        await tester.tap(find.text('Close').hitTestable());
+        await settle(tester);
+        expect(
+          nexInputController(
+            tester,
+            find.byKey(const ValueKey('installments-title')),
+          ).text,
+          'Winter coat',
+        );
+        expect(await store.get('draft', 'purchase:new'), isNotNull);
+
+        // Confirming Start fresh clears the draft and resets the form cleanly.
+        await tester.tap(
+          find.byKey(const ValueKey('installments-start-fresh')),
+        );
+        await settle(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('installments-editor-draft-discard')),
+        );
+        await settle(tester);
+
+        expect(
+          find.byKey(const ValueKey('installments-draft-banner')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('installments-editor-menu')),
+          findsNothing,
+        );
+        expect(
+          nexInputController(
+            tester,
+            find.byKey(const ValueKey('installments-title')),
+          ).text,
+          '',
+        );
+
+        // Leaving immediately writes no empty draft behind.
+        await tester.pageBack();
+        await settle(tester);
+        await openNewPurchase(tester);
+        expect(
+          find.byKey(const ValueKey('installments-draft-continue')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'typing in a blank purchase form enables AppBar Start fresh menu action',
+      (tester) async {
+        await tester.pumpWidget(
+          app(InstallmentEditor(store: store, now: DateTime(2026, 1, 15))),
+        );
+        await settle(tester);
+        expect(
+          find.byKey(const ValueKey('installments-editor-menu')),
+          findsNothing,
+        );
+        await enterNexText(
+          tester,
+          find.byKey(const ValueKey('installments-title')),
+          'New laptop',
+        );
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('installments-editor-menu')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('installments-editor-menu')),
+        );
+        await settle(tester);
+        await tester.tap(find.text('Start fresh'));
+        await settle(tester);
+        expect(find.text('Discard the draft?'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('installments-editor-draft-discard')),
+        );
+        await settle(tester);
+        expect(
+          nexInputController(
+            tester,
+            find.byKey(const ValueKey('installments-title')),
+          ).text,
+          '',
+        );
+      },
+    );
   });
 
   group('the provider picker', () {
@@ -1615,6 +1755,50 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'masked Installments amounts announce Amount hidden instead of raw bullets or digits',
+    (tester) async {
+      await store.put(
+        'purchase',
+        'p1',
+        purchaseBody(
+          title: 'Phone',
+          total: 200000,
+          rows: [rowBody('r1', 200000, due: '2026-02-01')],
+        ),
+      );
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          app(
+            InstallmentPrivacy(
+              child: InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
+            ),
+          ),
+        );
+        await settle(tester);
+
+        // Toggle privacy ON via AppBar button.
+        await tester.tap(find.byIcon(Icons.visibility_outlined));
+        await settle(tester);
+
+        expect(find.bySemanticsLabel(RegExp('Amount hidden')), findsWidgets);
+
+        // Also verify InstallmentPrivateInput in isolation.
+        await tester.pumpWidget(
+          app(
+            const InstallmentPrivateInput(hidden: true, child: Text('200000')),
+          ),
+        );
+        await tester.pump();
+        expect(find.bySemanticsLabel('Amount hidden'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('200000')), findsNothing);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 }
 
 class _DelayedSettingsStore extends NexModuleStore {

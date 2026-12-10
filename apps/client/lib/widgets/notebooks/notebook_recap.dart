@@ -27,7 +27,7 @@ class _NotebookRecap extends StatelessWidget {
       NotebookFamily.beauty => _beauty(context),
       NotebookFamily.orders => _orders(context),
       NotebookFamily.sessions =>
-        _notebookCourseKey(template, seed).isEmpty ? null : _sessions(context),
+        notebookCourseKey(template, seed).isEmpty ? null : _sessions(context),
       NotebookFamily.homeCare => _homeCare(context),
       // A page that is already written needs no recap: the entry below it is
       // the entry. The invitation belongs to the blank one only.
@@ -56,6 +56,7 @@ class _NotebookRecap extends StatelessWidget {
     IconData icon,
     String text, {
     bool strong = false,
+    String? semanticsLabel,
   }) {
     final theme = Theme.of(context);
     return Padding(
@@ -74,6 +75,7 @@ class _NotebookRecap extends StatelessWidget {
           Expanded(
             child: Text(
               text,
+              semanticsLabel: semanticsLabel,
               style: strong
                   ? theme.textTheme.bodyMedium
                   : theme.textTheme.bodySmall?.copyWith(
@@ -159,34 +161,50 @@ class _NotebookRecap extends StatelessWidget {
     if (reading.total == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final words = notebookScreenStrings;
+    // The amounts here hide with the amounts everywhere: the recap is part
+    // of the same screen, not a place the privacy forgot.
+    final masked = notebookAmountsHidden(context);
+    String amount(BigInt value) =>
+        masked ? notebookMaskedAmount : nexTomanText(value, l10n);
+    String? semanticFor(String line) => masked
+        ? line.replaceAll(notebookMaskedAmount, words(context, 'amountHidden'))
+        : null;
+    final totalLine = words(context, 'orderTotalLine', {
+      'amount': amount(reading.total!),
+    });
+    final paidLine = reading.paid == null
+        ? null
+        : words(context, 'orderPaidLine', {'amount': amount(reading.paid!)});
+    final balanceLine = reading.balance == null
+        ? null
+        : words(context, 'orderBalanceLine', {
+            'amount': amount(reading.balance!),
+          });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _line(
           context,
           Icons.receipt_long_outlined,
-          words(context, 'orderTotalLine', {
-            'amount': nexTomanText(reading.total!, l10n),
-          }),
+          totalLine,
           strong: true,
+          semanticsLabel: semanticFor(totalLine),
         ),
-        if (reading.paid != null)
+        if (paidLine != null)
           _line(
             context,
             Icons.south_west,
-            words(context, 'orderPaidLine', {
-              'amount': nexTomanText(reading.paid!, l10n),
-            }),
+            paidLine,
+            semanticsLabel: semanticFor(paidLine),
           ),
-        if (reading.balance != null)
+        if (balanceLine != null)
           _line(
             context,
             reading.balance == BigInt.zero
                 ? Icons.check_circle_outline
                 : Icons.north_east,
-            words(context, 'orderBalanceLine', {
-              'amount': nexTomanText(reading.balance!, l10n),
-            }),
+            balanceLine,
+            semanticsLabel: semanticFor(balanceLine),
           ),
       ],
     );
@@ -194,6 +212,8 @@ class _NotebookRecap extends StatelessWidget {
 
   Widget _sessions(BuildContext context) {
     final words = notebookScreenStrings;
+    final theme = Theme.of(context);
+    final persian = NexModuleStrings.persian(context);
     final numbers = notebookSessionNumbers([
       ?record,
       ...siblings.where((sibling) => sibling.id != record?.id),
@@ -208,15 +228,96 @@ class _NotebookRecap extends StatelessWidget {
     final echo = previous == null
         ? ''
         : notebookRecordEcho(template, previous.body);
+    // The program a course promises (2.9.19), when the record itself names
+    // its total: the number of this session over it, the sessions still
+    // owed, and a bar that fills with the course — the tracker a person
+    // reads first, ahead of anything the fields below say.
+    final progress = number == null
+        ? null
+        : notebookCourseProgress(seed, number);
+    // The course's own attendance, as its consistency: consecutive present
+    // sessions, counted only where the notebook keeps attendance at all.
+    final keepsAttendance = template.fields.any(
+      (field) => field.key == 'attendance' && !field.hidden,
+    );
+    final List<ModuleRecord> course;
+    if (keepsAttendance) {
+      final same =
+          siblings
+              .where(
+                (sibling) =>
+                    sibling.body['template'] == template.key &&
+                    sibling.body['archived'] != true &&
+                    notebookCourseKey(template, sibling.body) ==
+                        notebookCourseKey(template, seed),
+              )
+              .toList()
+            ..sort((a, b) {
+              final byDay = _notebookDayOf(
+                b,
+                template.dateKey,
+              ).compareTo(_notebookDayOf(a, template.dateKey));
+              return byDay != 0 ? byDay : b.id.compareTo(a.id);
+            });
+      course = same;
+    } else {
+      course = const <ModuleRecord>[];
+    }
+    final streak = course.isEmpty ? 0 : notebookAttendanceStreak(course);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (number != null)
+        if (progress != null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  words(context, 'sessionOfTotal', {
+                    'n': nexDigits('${progress.number}', persian: persian),
+                    'total': nexDigits('${progress.total}', persian: persian),
+                  }),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+              Text(
+                words(context, 'sessionsRemaining', {
+                  'n': nexDigits('${progress.remaining}', persian: persian),
+                }),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            key: const ValueKey('notebook-course-progress'),
+            padding: const EdgeInsetsDirectional.only(top: 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(NexRadius.xs),
+              child: LinearProgressIndicator(
+                minHeight: 6,
+                value: progress.number / progress.total,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
+        if (number != null && progress == null)
           _line(
             context,
             Icons.timeline,
             words(context, 'sessionNumber', {'n': number}),
             strong: true,
+          ),
+        if (streak >= 2)
+          _line(
+            context,
+            Icons.local_fire_department_outlined,
+            words(context, 'sessionsStreak', {
+              'n': nexDigits('$streak', persian: persian),
+            }),
           ),
         if (previous != null)
           _line(
