@@ -121,6 +121,15 @@ const beautyServicesTemplates = <NotebookTemplate>[
         'موضوع برای جلسهٔ بعد',
         input: NotebookInput.notes,
       ),
+      // A facial returns: the follow-up cycle the editor offers a day for,
+      // and the reminder hangs from.
+      NotebookField(
+        'nextVisit',
+        'Next visit',
+        'مراجعهٔ بعدی',
+        input: NotebookInput.date,
+        due: true,
+      ),
     ],
   ),
   NotebookTemplate(
@@ -179,6 +188,14 @@ const beautyServicesTemplates = <NotebookTemplate>[
         'Photo reference',
         'مرجع عکس',
         input: NotebookInput.photo,
+      ),
+      // Colour grows out: the touch-up cycle a returning client books by.
+      NotebookField(
+        'nextVisit',
+        'Next visit',
+        'مراجعهٔ بعدی',
+        input: NotebookInput.date,
+        due: true,
       ),
     ],
   ),
@@ -418,6 +435,15 @@ const beautyServicesTemplates = <NotebookTemplate>[
         'یادداشت مراجعهٔ بعد',
         input: NotebookInput.notes,
       ),
+      // A fill's own cycle: three weeks is where the editor starts
+      // counting from.
+      NotebookField(
+        'nextVisit',
+        'Next fill date',
+        'تاریخ ترمیم بعدی',
+        input: NotebookInput.date,
+        due: true,
+      ),
     ],
   ),
   NotebookTemplate(
@@ -555,6 +581,15 @@ const beautyServicesTemplates = <NotebookTemplate>[
         'Observation at touch-up',
         'مشاهده در مراجعهٔ ترمیم',
         input: NotebookInput.notes,
+      ),
+      // Pigment fades on its own schedule: the touch-up this service is
+      // built around.
+      NotebookField(
+        'nextVisit',
+        'Next touch-up',
+        'ترمیم بعدی',
+        input: NotebookInput.date,
+        due: true,
       ),
     ],
   ),

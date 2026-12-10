@@ -4,6 +4,17 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Every notebook can carry a real reminder.** On any dated page — an appointment, a delivery, a plant's next care day — choose to be notified at its own moment, an hour before it or a day before it. Reminders are armed as local notifications when the page saves, survive restarts, and stop when the page is archived.
+- **Read a notebook three ways.** A dated notebook opens on a month calendar with its records laid under the day you tap, and one with stages — or a home notebook with rooms — reads as a board with a section per group. The strip above the list states what the family acts on: upcoming appointments, orders still owing, sessions due this week, the shelf's reading count, a journal's run of days.
+- **Make a notebook yours.** Long-press its tile (or choose Customize in the list) to turn a field off, add your own — one line, a paragraph, a number, a date or an amount — or save the whole state as a notebook of your own. The 35 built-ins stay as they were; nothing already saved is erased.
+- **Share a page as clean text.** An order leaves as a receipt with its items, total and balance; an appointment as a card with its hour; a book as its quotes with their pages. Copy it or send it through the system share sheet, in the language you're reading.
+- **Hide amounts when it matters.** The eye in the app bar of a money-keeping notebook masks every figure on its list, cards and shared text until you turn it back.
+- **Home care runs on cycles.** A plant with a repeat interval ("every 2 weeks", say) is completed from its own row: one tick logs today into its care history, schedules the next due day from the interval and re-arms its reminder.
+- **Orders follow their pipeline.** Photography, tailoring and confectionery carry the same Received → … → Delivered stages the intake form has, with "Record payment" writing today's date on the new payment row for you.
+- **Courses and shelves count their progress.** A session of a course with a length says «Session 3 of 12» with its own progress line; a book with its current page and page count carries a reading progress line, earns a star rating, and the shelf's states include "To buy".
+- **Journals read back.** An entry can carry its day's mood and the month's calendar shows the pattern in colour, with a review of the month under it — how much was written, the mood that ran through it, the words that kept coming back. Entries can be tagged, and an empty journal starts with a question worth answering today.
+- **Reference fields can hold photos.** A reference to a photo in the module's library shows its thumbnail and opens it full screen; a photos view gathers every photo a notebook keeps. Salon planners whose service returns on a cycle offer a suggested next visit — 3, 4 or 6 weeks out.
+
 ## v2.9.17
 
 - **Six notebooks, easier to browse.** Each notebook highlights what matters: the next appointment, orders with a balance, upcoming sessions, overdue pages, or the book you’re reading. Drag to rearrange notebooks, use clearer status filters, and open Archive from a labeled button.

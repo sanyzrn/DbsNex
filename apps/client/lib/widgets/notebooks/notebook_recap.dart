@@ -157,7 +157,6 @@ class _NotebookRecap extends StatelessWidget {
   Widget _orders(BuildContext context) {
     final reading = notebookMoneyReading(seed);
     if (reading.total == null) return const SizedBox.shrink();
-    final l10n = AppLocalizations.of(context);
     final words = notebookScreenStrings;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,7 +165,7 @@ class _NotebookRecap extends StatelessWidget {
           context,
           Icons.receipt_long_outlined,
           words(context, 'orderTotalLine', {
-            'amount': nexTomanText(reading.total!, l10n),
+            'amount': _notebookMoneyText(context, reading.total!),
           }),
           strong: true,
         ),
@@ -175,7 +174,7 @@ class _NotebookRecap extends StatelessWidget {
             context,
             Icons.south_west,
             words(context, 'orderPaidLine', {
-              'amount': nexTomanText(reading.paid!, l10n),
+              'amount': _notebookMoneyText(context, reading.paid!),
             }),
           ),
         if (reading.balance != null)
@@ -185,7 +184,7 @@ class _NotebookRecap extends StatelessWidget {
                 ? Icons.check_circle_outline
                 : Icons.north_east,
             words(context, 'orderBalanceLine', {
-              'amount': nexTomanText(reading.balance!, l10n),
+              'amount': _notebookMoneyText(context, reading.balance!),
             }),
           ),
       ],

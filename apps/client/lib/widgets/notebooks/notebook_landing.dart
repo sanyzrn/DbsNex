@@ -66,7 +66,8 @@ class _NotebookLandingState extends State<_NotebookLanding> {
   static const _layoutKind = 'layout';
   static const _layoutId = 'landing';
 
-  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)>? _data;
+  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>, List<ModuleRecord>)>?
+  _data;
 
   @override
   void initState() {
@@ -83,15 +84,20 @@ class _NotebookLandingState extends State<_NotebookLanding> {
     }
   }
 
-  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)>
+  Future<(Map<String, int>, int, _NotebookLayout, List<ModuleRecord>, List<ModuleRecord>)>
   _load() async {
     final pages = await widget.store.list('page');
     final clients = widget.sharedClients
         ? await widget.store.list('client')
         : const <ModuleRecord>[];
+    // The person's own notebooks, made from the built-ins: read with the
+    // layout, because a duplicate is a tile like any other and a hidden
+    // field changes what its tile opens onto.
+    final stored = await widget.store.list('template');
+    final templates = notebookEffectiveTemplates(widget.templates, stored);
     final layout = _NotebookLayout.of(
       await widget.store.get(_layoutKind, _layoutId),
-      widget.templates,
+      templates,
     );
     final counts = <String, int>{};
     for (final page in pages) {
@@ -102,16 +108,18 @@ class _NotebookLandingState extends State<_NotebookLanding> {
         counts[template] = (counts[template] ?? 0) + 1;
       }
     }
-    return (counts, clients.length, layout, pages);
+    return (counts, clients.length, layout, pages, stored);
   }
 
   Future<void> _openArrange() async {
     final words = notebookScreenStrings;
+    final stored = await widget.store.list('template');
+    if (!mounted) return;
     await nexShowSheet<void>(
       context: context,
       builder: (context) => _NotebookArrangeSheet(
         store: widget.store,
-        templates: widget.templates,
+        templates: notebookEffectiveTemplates(widget.templates, stored),
         title: words(context, 'arrange'),
         hue: widget.hue,
       ),
@@ -119,15 +127,56 @@ class _NotebookLandingState extends State<_NotebookLanding> {
     if (mounted) _reload();
   }
 
-  /// The counts follow the person back: a visit saved or customers imported
-  /// while away is what the landing shows on return, through the same reload
-  /// the arrange sheet uses. The arrangement itself is a record of the
-  /// module, so reading it back keeps the landing exactly as it was left.
-  Future<void> _openPages(NotebookTemplate template) async {
+  /// The built-in a notebook on this shelf stands on, and the settings record
+  /// that holds its own fields: a tweak of a built-in opens onto the built-in
+  /// with its tweaks applied, and a made one opens onto the built-in it came
+  /// from with its own settings.
+  (NotebookTemplate, String) _baseOf(
+    NotebookTemplate effective,
+    List<ModuleRecord> stored,
+  ) {
+    for (final builtIn in widget.templates) {
+      if (builtIn.key == effective.key) return (builtIn, builtIn.key);
+    }
+    for (final record in stored) {
+      final settings = NotebookTemplateSettings.of(record.id, record.body);
+      if (settings.key != effective.key) continue;
+      for (final builtIn in widget.templates) {
+        if (builtIn.key == settings.base) return (builtIn, record.id);
+      }
+    }
+    return (effective, effective.key);
+  }
+
+  Future<void> _openTemplateSettings(
+    NotebookTemplate effective,
+    List<ModuleRecord> stored,
+  ) async {
+    final (base, settingsId) = _baseOf(effective, stored);
+    await nexShowSheet<void>(
+      context: context,
+      builder: (sheetContext) => _NotebookTemplateSheet(
+        store: widget.store,
+        template: base,
+        settingsId: settingsId,
+        title: notebookScreenStrings(sheetContext, 'templateSettings'),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  /// The pages of one notebook, opened with the built-in it stands on and
+  /// the settings that make it the person's own.
+  Future<void> _openPages(
+    NotebookTemplate effective,
+    List<ModuleRecord> stored,
+  ) async {
+    final (base, settingsId) = _baseOf(effective, stored);
     await _notebookPush<void>(
       context,
       _NotebookPages(
-        template: template,
+        template: base,
+        settingsId: settingsId,
         store: widget.store,
         kind: widget.kind,
         sharedClients: widget.sharedClients,
@@ -137,10 +186,10 @@ class _NotebookLandingState extends State<_NotebookLanding> {
     if (mounted) _reload();
   }
 
-  Future<void> _openClients() async {
+  Future<void> _openClients(List<NotebookTemplate> effective) async {
     await _notebookPush<void>(
       context,
-      _NotebookClients(store: widget.store, templates: widget.templates),
+      _NotebookClients(store: widget.store, templates: effective),
     );
     if (mounted) _reload();
   }
@@ -148,9 +197,6 @@ class _NotebookLandingState extends State<_NotebookLanding> {
   @override
   Widget build(BuildContext context) {
     final words = notebookScreenStrings;
-    final byKey = {
-      for (final template in widget.templates) template.key: template,
-    };
     final data = _data;
     return Scaffold(
       appBar: NexAppBar(
@@ -178,7 +224,13 @@ class _NotebookLandingState extends State<_NotebookLanding> {
       body: data == null
           ? const _NotebookLoading()
           : FutureBuilder<
-              (Map<String, int>, int, _NotebookLayout, List<ModuleRecord>)
+              (
+                Map<String, int>,
+                int,
+                _NotebookLayout,
+                List<ModuleRecord>,
+                List<ModuleRecord>,
+              )
             >(
               future: data,
               builder: (context, snapshot) {
@@ -187,9 +239,16 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                 }
                 final loaded = snapshot.data;
                 if (loaded == null) return const _NotebookLoading();
-                final (counts, clients, layout, pages) = loaded;
+                final (counts, clients, layout, pages, stored) = loaded;
                 final family = notebookFamilyOf(widget.store.module);
                 final now = DateTime.now();
+                final templates = notebookEffectiveTemplates(
+                  widget.templates,
+                  stored,
+                );
+                final byKey = {
+                  for (final template in templates) template.key: template,
+                };
                 final visible = [
                   for (final key in layout.order)
                     if (byKey[key] case final template?)
@@ -207,7 +266,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                           child: InkWell(
                             key: const ValueKey('notebook-client-history'),
                             borderRadius: BorderRadius.circular(NexRadius.lg),
-                            onTap: () => _openClients(),
+                            onTap: () => _openClients(templates),
                             child: Padding(
                               padding: const EdgeInsetsDirectional.all(
                                 NexSpacing.sm,
@@ -305,7 +364,13 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                             ].join('\n'),
                             icon: template.icon,
                             hue: widget.hue,
-                            onTap: () => _openPages(template),
+                            onTap: () => _openPages(template, stored),
+                            // A notebook's own fields are one long press
+                            // away from the door itself — the place a person
+                            // already is when the form asks one time too many.
+                            onLongPress: () =>
+                                _openTemplateSettings(template, stored),
+                            longPressLabel: words(context, 'templateCustomize'),
                           ),
                       ]),
                   ],

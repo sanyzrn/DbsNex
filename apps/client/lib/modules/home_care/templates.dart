@@ -267,6 +267,35 @@ const homeCareTemplates = <NotebookTemplate>[
         'تاریخ تهیه',
         input: NotebookInput.date,
       ),
+      // The cycle a plant's care runs on: every N days, weeks, months or
+      // years. The row's own tick completes a cycle — logging the day into
+      // the history below and scheduling the next one from today.
+      NotebookField(
+        'everyCount',
+        'Repeat every',
+        'تکرار هر',
+        input: NotebookInput.count,
+      ),
+      NotebookField(
+        'everyUnit',
+        'Repeat unit',
+        'واحد تکرار',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('day', 'Days', 'روز'),
+          NotebookOption('week', 'Weeks', 'هفته'),
+          NotebookOption('month', 'Months', 'ماه'),
+          NotebookOption('year', 'Years', 'سال'),
+        ],
+      ),
+      // Where it was bought or who to call about it: a shop, a service,
+      // a number kept where the plant itself is.
+      NotebookField(
+        'contact',
+        'Shop or service reference',
+        'مرجع فروشگاه یا خدمات',
+        input: NotebookInput.reference,
+      ),
       NotebookField(
         'history',
         'Care and observations',

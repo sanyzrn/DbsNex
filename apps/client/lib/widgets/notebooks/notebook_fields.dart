@@ -144,13 +144,23 @@ class _NotebookFieldView extends StatelessWidget {
       },
       onChanged: (_) => onChanged(text.text),
     );
-    if (input == NotebookInput.photo) {
+    if (input == NotebookInput.photo || input == NotebookInput.reference) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           box,
-          if (enabled)
+          if (enabled && input == NotebookInput.photo)
             _NotebookPhotoActions(
+              store: store,
+              controller: text,
+              onChanged: onChanged,
+            ),
+          // A reference can be a photo too — the picker writes the same
+          // library path a photo field keeps, and the thumbnail reads it the
+          // same way. A typed filename or a web address stays exactly what it
+          // was: the actions below only ever appear for a real library photo.
+          if (enabled && input == NotebookInput.reference)
+            _NotebookReferenceActions(
               store: store,
               controller: text,
               onChanged: onChanged,
@@ -345,6 +355,104 @@ class _PhotoActionsBody extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A reference that is a photo in this module's own library: the thumbnail
+/// and the ways of choosing one, the same as a photo field. Shown only when
+/// the reference resolves to a real library photo — a filename or a web
+/// address a person typed stays a plain reference, never a broken preview.
+class _NotebookReferenceActions extends StatelessWidget {
+  const _NotebookReferenceActions({
+    required this.store,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final NexModuleStore? store;
+  final TextEditingController controller;
+  final ValueChanged<Object?> onChanged;
+
+  Future<void> pick(BuildContext context) async {
+    final store = this.store;
+    if (store == null) return;
+    final reference = await store.pickModulePhoto(camera: false);
+    if (reference == null || !context.mounted) return;
+    controller.text = reference;
+    onChanged(reference);
+  }
+
+  Future<void> open(BuildContext context, String path) =>
+      Navigator.of(context)
+          .push(NexPageRoute<void>(builder: (_) => NexPhotoViewer.file(path)));
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final reference = value.text.trim();
+        final path = store?.modulePhotoPath(reference);
+        if (path == null) {
+          return store == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ActionChip(
+                      key: const ValueKey('notebook-reference-photo'),
+                      avatar: const Icon(Icons.photo_library_outlined),
+                      label: Text(
+                        notebookScreenStrings(context, 'gallery'),
+                      ),
+                      onPressed: () => pick(context),
+                    ),
+                  ),
+                );
+        }
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+          child: Row(
+            key: const ValueKey('notebook-reference-attached'),
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(NexRadius.sm),
+                child: Image.file(
+                  File(path),
+                  key: const ValueKey('notebook-reference-thumb'),
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stack) => const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(Icons.broken_image_outlined),
+                  ),
+                ),
+              ),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(
+                child: Text(
+                  reference,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('notebook-reference-open'),
+                tooltip: notebookScreenStrings(context, 'photoOpen'),
+                onPressed: () => open(context, path),
+                icon: const Icon(Icons.open_in_new_outlined),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

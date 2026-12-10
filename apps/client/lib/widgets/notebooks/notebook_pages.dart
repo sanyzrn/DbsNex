@@ -1,22 +1,30 @@
 part of 'notebook_screen.dart';
 
 /// The pages of one notebook: a list the person can search, narrow by state,
-/// month or week, and switch to the archive — and one obvious way to add.
+/// month, week or tag, read on a calendar or in groups, and switch to the
+/// archive — and one obvious way to add.
 class _NotebookPages extends StatefulWidget {
   const _NotebookPages({
     required this.template,
     required this.store,
     required this.kind,
     required this.sharedClients,
+    this.settingsId,
     this.title,
     this.hero,
     this.hue = NexHue.slate,
   });
 
+  /// The built-in this notebook is: its own tweaks, and the ones the person
+  /// made, are read from the store and applied onto it.
   final NotebookTemplate template;
   final NexModuleStore store;
   final String kind;
   final bool sharedClients;
+
+  /// Which settings record holds this notebook's own fields: the built-in's
+  /// key, or the id a duplicate was born from.
+  final String? settingsId;
   final String? title;
 
   /// What a single-notebook module opens with: its icon, its id and the two
@@ -33,12 +41,14 @@ class _NotebookPages extends StatefulWidget {
 class _NotebookPagesState extends State<_NotebookPages> {
   final _search = TextEditingController();
   late final StreamSubscription<void> _changes;
-  late Future<(List<ModuleRecord>, List<ModuleRecord>)> _pages;
+  late Future<(List<ModuleRecord>, List<ModuleRecord>, NotebookTemplate)> _pages;
   bool _archive = false;
   bool _opening = false;
   NexModuleMonth? _month;
   bool _week = false;
   String? _status;
+  String? _tag;
+  _NotebookView _view = _NotebookView.list;
 
   @override
   void initState() {
@@ -47,15 +57,25 @@ class _NotebookPagesState extends State<_NotebookPages> {
     _changes = widget.store.changes.listen((_) => _reload());
   }
 
-  /// The pages of this notebook, and the shared client list that decides who
-  /// a visit belongs to. Reading them together lets a row note and the client
-  /// history resolve an identity the same way.
-  Future<(List<ModuleRecord>, List<ModuleRecord>)> _load() async {
+  /// The pages of this notebook, the shared client list that decides who a
+  /// visit belongs to, and this person's own fields for it — read together,
+  /// so a row note, a client history and a made field all resolve an
+  /// identity the same way.
+  Future<(List<ModuleRecord>, List<ModuleRecord>, NotebookTemplate)>
+  _load() async {
     final pages = await widget.store.list(widget.kind);
     final clients = widget.sharedClients
         ? await widget.store.list('client')
         : const <ModuleRecord>[];
-    return (pages, clients);
+    final id = widget.settingsId ?? widget.template.key;
+    final stored = await widget.store.get('template', id);
+    final template = stored == null
+        ? widget.template
+        : notebookEffectiveTemplate(
+            widget.template,
+            NotebookTemplateSettings.of(id, stored),
+          );
+    return (pages, clients, template);
   }
 
   void _reload() {
@@ -76,13 +96,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
       _search.text.trim().isNotEmpty ||
       _status != null ||
       _month != null ||
-      _week;
+      _week ||
+      _tag != null;
 
   void _resetFilters() => setState(() {
     _search.clear();
     _status = null;
     _month = null;
     _week = false;
+    _tag = null;
   });
 
   Future<void> _edit([ModuleRecord? record]) async {
@@ -96,12 +118,25 @@ class _NotebookPagesState extends State<_NotebookPages> {
       // without reading the store again: the recap of a returning client or
       // the previous session belongs to this family, not to a new query.
       final siblings = await widget.store.list(widget.kind);
+      final stored = await widget.store.get(
+        'template',
+        widget.settingsId ?? widget.template.key,
+      );
+      final template = stored == null
+          ? widget.template
+          : notebookEffectiveTemplate(
+              widget.template,
+              NotebookTemplateSettings.of(
+                widget.settingsId ?? widget.template.key,
+                stored,
+              ),
+            );
       if (!mounted) return;
       final outcome = await _notebookPush<_NotebookOutcome>(
         context,
         _NotebookEditor(
           store: widget.store,
-          template: widget.template,
+          template: template,
           kind: widget.kind,
           clients: clients,
           sharedClients: widget.sharedClients,
@@ -122,6 +157,111 @@ class _NotebookPagesState extends State<_NotebookPages> {
     } finally {
       _opening = false;
     }
+  }
+
+  /// One tap on a recurring care row: the day is logged into its history and
+  /// the next one is scheduled from today by the interval the record keeps,
+  /// with the reminder it carries re-armed for the new day.
+  Future<void> _completeCycle(
+    NotebookTemplate template,
+    ModuleRecord record,
+  ) async {
+    final recurrence = notebookRecurrence(template);
+    if (recurrence == null) return;
+    final every = int.tryParse(
+      notebookAscii(notebookText(record.body[recurrence.everyKey])),
+    );
+    if (every == null || every <= 0) {
+      nexShowBanner(
+        context,
+        message: notebookScreenStrings(context, 'cycleNeedsInterval'),
+      );
+      return;
+    }
+    final persian = NexModuleStrings.persian(context);
+    final unit = notebookText(record.body[recurrence.unitKey]);
+    final today = DateTime.now();
+    final next = notebookAdvanceDate(
+      today,
+      every,
+      unit.isEmpty ? 'day' : unit,
+    );
+    final history = [
+      ...notebookRows(record.body[recurrence.historyKey]),
+      {
+        'date': notebookDateText(today),
+        if (notebookText(record.body['nextAction'])
+            case final action
+            when action.isNotEmpty)
+          'observation': action,
+      },
+    ];
+    final saved = {
+      ...record.body,
+      recurrence.historyKey: history,
+      recurrence.nextKey: notebookDateText(next),
+    };
+    try {
+      await widget.store.put(widget.kind, record.id, saved);
+      await armNotebookReminder(
+        widget.store,
+        template,
+        saved,
+        record.id,
+        kind: widget.kind,
+        persian: persian,
+      );
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: notebookScreenStrings(context, 'cycleDone', {
+            'date': nexModuleDateLabel(context, next),
+          }),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: notebookScreenStrings(context, 'saveError'),
+          kind: NexBannerKind.failed,
+        );
+      }
+    }
+  }
+
+  Future<void> _openTemplateSettings(NotebookTemplate template) async {
+    await nexShowSheet<void>(
+      context: context,
+      builder: (sheetContext) => _NotebookTemplateSheet(
+        store: widget.store,
+        template: widget.template,
+        settingsId: widget.settingsId ?? widget.template.key,
+        title: notebookScreenStrings(sheetContext, 'templateSettings'),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _openGallery() async {
+    final pages = await widget.store.list(widget.kind);
+    if (!mounted) return;
+    final rows = pages.where(_inView).toList();
+    await _notebookPush<void>(
+      context,
+      _NotebookGallery(
+        store: widget.store,
+        template: _galleryTemplate(rows),
+        rows: rows,
+      ),
+    );
+  }
+
+  /// The template the gallery labels its photos with: the person's own
+  /// fields, when the notebook has any.
+  NotebookTemplate _galleryTemplate(List<ModuleRecord> rows) {
+    final loaded = _loadedTemplate;
+    return loaded ?? widget.template;
   }
 
   Future<void> _pickMonth() async {
@@ -146,13 +286,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
       record.body['template'] == widget.template.key &&
       (record.body['archived'] == true) == _archive;
 
-  bool _matches(ModuleRecord record) {
+  bool _matches(NotebookTemplate template, ModuleRecord record) {
     if (!_inView(record)) return false;
     final body = record.body;
-    final status = notebookText(body[widget.template.statusKey]);
+    final status = notebookText(body[template.statusKey]);
     if (_status != null && status != _status) return false;
+    if (_tag != null && !notebookTagsOf(body).contains(_tag)) return false;
     if (_month case final month?) {
-      final date = notebookDay(body[widget.template.dateKey]);
+      final date = notebookDay(body[template.dateKey]);
       if (date == null ||
           NexModuleMonth.of(date, solar: month.solar) != month) {
         return false;
@@ -170,9 +311,9 @@ class _NotebookPagesState extends State<_NotebookPages> {
       );
       final end = DateTime(start.year, start.month, start.day + 7);
       final keys = [
-        widget.template.dateKey,
-        for (final field in widget.template.fields)
-          if (field.due && !widget.template.complete(body)) field.key,
+        template.dateKey,
+        for (final field in template.fields)
+          if (field.due && !template.complete(body)) field.key,
       ];
       if (!keys.any((key) {
         final day = notebookDay(body[key]);
@@ -210,6 +351,31 @@ class _NotebookPagesState extends State<_NotebookPages> {
       appBar: NexAppBar(
         title: Text(widget.title ?? widget.template.label.inContext(context)),
         actions: [
+          if (_hasMoney) _notebookPrivacyButton(context),
+          NexPopupMenuButton<String>(
+            key: const ValueKey('notebook-pages-menu'),
+            tooltip: words(context, 'more'),
+            icon: const Icon(Icons.more_vert),
+            itemBuilder: (menuContext) => [
+              nexMenuItem(
+                value: 'settings',
+                icon: Icons.tune,
+                label: words(menuContext, 'templateCustomize'),
+              ),
+              nexMenuItem(
+                value: 'gallery',
+                icon: Icons.photo_library_outlined,
+                label: words(menuContext, 'galleryTitle'),
+              ),
+            ],
+            onSelected: (choice) {
+              if (choice == 'gallery') {
+                unawaited(_openGallery());
+              } else {
+                unawaited(_openTemplateSettings(widget.template));
+              }
+            },
+          ),
           // The archive is a different list, not a narrower one, so it sits
           // with the title rather than among the filters — and it keeps its
           // word, because a lone box-and-arrow icon here read as Download.
@@ -241,26 +407,28 @@ class _NotebookPagesState extends State<_NotebookPages> {
               // to record the thing they actually did.
               label: Text(widget.template.noun.fresh.inContext(context)),
             ),
-      body: FutureBuilder<(List<ModuleRecord>, List<ModuleRecord>)>(
+      body: FutureBuilder<
+        (List<ModuleRecord>, List<ModuleRecord>, NotebookTemplate)
+      >(
         future: _pages,
         builder: (context, snapshot) {
           if (snapshot.hasError) return _NotebookFailure(onRetry: _reload);
           final loaded = snapshot.data;
           if (loaded == null) return const _NotebookLoading();
-          final (pages, clients) = loaded;
+          final (pages, clients, template) = loaded;
+          final family = notebookFamilyOf(widget.store.module);
           final inView = pages.where(_inView).length;
-          final rows = pages.where(_matches).toList()
+          final rows = pages.where((row) => _matches(template, row)).toList()
             ..sort((a, b) {
-              final left =
-                  notebookDay(a.body[widget.template.dateKey]) ?? a.updatedAt;
-              final right =
-                  notebookDay(b.body[widget.template.dateKey]) ?? b.updatedAt;
+              final left = notebookDay(a.body[template.dateKey]) ?? a.updatedAt;
+              final right = notebookDay(b.body[template.dateKey]) ?? b.updatedAt;
               final byDay = right.compareTo(left);
               return byDay != 0 ? byDay : b.updatedAt.compareTo(a.updatedAt);
             });
-          final family = notebookFamilyOf(widget.store.module);
+          _rowsNow = rows;
+          _loadedTemplate = template;
           final solar = NexModuleCalendar.solarOf(context);
-          final sessionNumbers = notebookSessionNumbers(pages, widget.template);
+          final sessionNumbers = notebookSessionNumbers(pages, template);
           // One index and one grouping for the whole list, not one per row:
           // a returning client's history used to be rebuilt for every visit
           // on screen, with a name alone deciding who it belonged to.
@@ -270,51 +438,26 @@ class _NotebookPagesState extends State<_NotebookPages> {
           final visitsByClient = family == NotebookFamily.beauty
               ? notebookVisitsByClientIndex(
                   pages,
-                  dateKey: widget.template.dateKey,
+                  dateKey: template.dateKey,
                   idsByName: clientsByName,
                 )
               : null;
-          // A home-care list reads week by week and a journal month by month;
-          // the band is a place in time, so the rows in it keep their own
-          // grouping corners. Other families keep the single continuous list.
-          final items = <Object>[];
-          final positions = <String, (int, int)>{};
-          final banded =
-              family == NotebookFamily.homeCare ||
-              family == NotebookFamily.journals;
-          if (banded) {
-            var group = <ModuleRecord>[];
-            void closeGroup() {
-              for (final (i, entry) in group.indexed) {
-                positions[entry.id] = (i, group.length);
-              }
-            }
-
-            Object? band;
-            for (final row in rows) {
-              final day =
-                  notebookDay(row.body[widget.template.dateKey]) ??
-                  row.updatedAt;
-              final place = family == NotebookFamily.homeCare
-                  ? notebookWeekStart(day, solar: solar)
-                  : NexModuleMonth.of(day, solar: solar);
-              if (band != place) {
-                closeGroup();
-                group = [];
-                items.add(place);
-                band = place;
-              }
-              group.add(row);
-              items.add(row);
-            }
-            closeGroup();
-          } else {
-            items.addAll(rows);
-            for (final (i, row) in rows.indexed) {
-              positions[row.id] = (i, rows.length);
-            }
-          }
-          final currentWeek = notebookWeekStart(DateTime.now(), solar: solar);
+          Widget rowFor(ModuleRecord record, int i, int count) =>
+              _notebookRecordRow(
+                context,
+                this,
+                template: template,
+                record: record,
+                i: i,
+                count: count,
+                family: family,
+                sessionNumbers: sessionNumbers,
+                siblings: pages,
+                visitsByClient: visitsByClient,
+                clientsByName: clientsByName,
+              );
+          final views = _notebookViewsFor(template, family);
+          if (!views.contains(_view)) _view = _NotebookView.list;
           return ListView.builder(
             padding: EdgeInsetsDirectional.fromSTEB(
               NexSpacing.md,
@@ -323,36 +466,55 @@ class _NotebookPagesState extends State<_NotebookPages> {
               // Clear of the extended button and the system bars.
               NexSpacing.xl * 3 + nexBottomInset(context),
             ),
-            itemCount: 1 + (rows.isEmpty ? 1 : items.length),
+            itemCount: 1 +
+                (rows.isEmpty
+                    ? 1
+                    : _itemCount(template, rows, family, solar)),
             itemBuilder: (context, index) {
               if (index == 0) {
-                return _header(context, rows.length, inView, rows, pages);
-              }
-              if (rows.isEmpty) return _empty(context, inView);
-              final item = items[index - 1];
-              if (item is NexModuleMonth) {
-                return _NotebookBand(label: item.title(context));
-              }
-              if (item is DateTime) {
-                return _NotebookWeekBand(
-                  week: item,
-                  current: currentWeek,
-                  solar: solar,
+                return _header(
+                  context,
+                  template,
+                  family,
+                  views,
+                  rows,
+                  inView,
+                  pages,
                 );
               }
-              final entry = item as ModuleRecord;
-              final position = positions[entry.id] ?? (0, 1);
-              return _row(
-                context,
-                entry,
-                position.$1,
-                position.$2,
-                family,
-                sessionNumbers,
-                pages,
-                visitsByClient,
-                clientsByName,
-              );
+              if (rows.isEmpty) {
+                return _notebookEmpty(this, context, template, family, inView);
+              }
+              return switch (_view) {
+                _NotebookView.calendar => _notebookCalendarBody(
+                  context,
+                  template: template,
+                  family: family,
+                  rows: rows,
+                  solar: solar,
+                  rowFor: rowFor,
+                ),
+                _NotebookView.board => _notebookBoardBody(
+                  context,
+                  template: template,
+                  family: family,
+                  rows: rows,
+                  rowFor: rowFor,
+                ),
+                _NotebookView.list => _notebookListBody(
+                  context,
+                  this,
+                  template: template,
+                  family: family,
+                  rows: rows,
+                  solar: solar,
+                  sessionNumbers: sessionNumbers,
+                  pages: pages,
+                  visitsByClient: visitsByClient,
+                  clientsByName: clientsByName,
+                  itemIndex: index - 1,
+                ),
+              };
             },
           );
         },
@@ -360,18 +522,46 @@ class _NotebookPagesState extends State<_NotebookPages> {
     );
   }
 
+  List<ModuleRecord>? _rowsNow;
+  NotebookTemplate? _loadedTemplate;
+
+  /// The family this notebook reads as, for the helpers split out of the
+  /// screen (its views and its tag chips).
+  NotebookFamily get family =>
+      notebookFamilyOf(widget.store.module);
+
+  bool get _hasMoney =>
+      widget.template.orderAmounts ||
+      widget.template.fields.any(
+        (field) => field.input == NotebookInput.money,
+      );
+
+  int _itemCount(
+    NotebookTemplate template,
+    List<ModuleRecord> rows,
+    NotebookFamily family,
+    bool solar,
+  ) => switch (_view) {
+        _NotebookView.list =>
+          _notebookListItems(template, rows, family, solar).length,
+        _NotebookView.calendar => 1,
+        _NotebookView.board => 1,
+      };
+
   Widget _header(
     BuildContext context,
-    int shown,
-    int inView,
+    NotebookTemplate template,
+    NotebookFamily family,
+    List<_NotebookView> views,
     List<ModuleRecord> rows,
+    int inView,
     List<ModuleRecord> loaded,
   ) {
     final words = notebookScreenStrings;
     final theme = Theme.of(context);
-    final status = widget.template.status;
+    final status = template.status;
     final month = _month;
-    final family = notebookFamilyOf(widget.store.module);
+    final solar = NexModuleCalendar.solarOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -382,14 +572,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
             eyebrow: hero.eyebrow,
             headline: words(context, 'pagesCount', {
               'count': inView,
-              'noun': widget.template.noun.count.inContext(context),
+              'noun': template.noun.count.inContext(context),
             }),
             caption: hero.caption,
             chips: [
               ?notebookShelfNote(
                 context,
                 family,
-                widget.template,
+                template,
                 loaded,
                 DateTime.now(),
               ),
@@ -400,8 +590,8 @@ class _NotebookPagesState extends State<_NotebookPages> {
         if (family == NotebookFamily.homeCare)
           _NotebookWeekStrip(
             records: rows,
-            solar: NexModuleCalendar.solarOf(context),
-            dateKey: widget.template.dateKey,
+            solar: solar,
+            dateKey: template.dateKey,
           ),
         // The word, not a lone box-and-arrow icon: that read as Download to
         // the people who live in this list.
@@ -425,6 +615,52 @@ class _NotebookPagesState extends State<_NotebookPages> {
               ],
             ),
           ),
+        if (!_archive && rows.isNotEmpty)
+          _NotebookMetricsStrip(
+            family: family,
+            template: template,
+            summary: notebookSummaryOf(
+              rows,
+              template,
+              solar: solar,
+            ),
+          ),
+        if (views.length > 1 && !_archive)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.sm),
+            child: NexAdaptiveSegments<_NotebookView>(
+              key: const ValueKey('notebook-views'),
+              segments: [
+                for (final view in views)
+                  ButtonSegment(
+                    value: view,
+                    icon: Icon(switch (view) {
+                      _NotebookView.list => Icons.view_list_outlined,
+                      _NotebookView.calendar => Icons.calendar_month_outlined,
+                      _NotebookView.board => Icons.view_week_outlined,
+                    }),
+                    label: Text(
+                      words(
+                        context,
+                        switch (view) {
+                          _NotebookView.list => 'viewList',
+                          _NotebookView.calendar => 'viewCalendar',
+                          _NotebookView.board =>
+                            family == NotebookFamily.homeCare &&
+                                template.status == null
+                            ? 'viewPlaces'
+                            : 'viewBoard',
+                        },
+                      ),
+                    ),
+                  ),
+              ],
+              selected: {_view},
+              onSelectionChanged: (selection) => setState(
+                () => _view = selection.first,
+              ),
+            ),
+          ),
         NexSearchField(
           controller: _search,
           hintText: words(context, 'search'),
@@ -432,17 +668,15 @@ class _NotebookPagesState extends State<_NotebookPages> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: NexSpacing.xs),
-        if (widget.template.dateKey != null ||
-            const {
-              'study',
-              'appointments',
-              'housekeeping',
-            }.contains(widget.template.key))
+        if (template.dateKey != null ||
+            const {'study', 'appointments', 'housekeeping'}.contains(
+              template.key,
+            ))
           Wrap(
             spacing: NexSpacing.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (widget.template.dateKey != null)
+              if (template.dateKey != null)
                 InputChip(
                   key: const ValueKey('notebook-month-filter'),
                   avatar: const Icon(Icons.calendar_month_outlined),
@@ -461,7 +695,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
                 'study',
                 'appointments',
                 'housekeeping',
-              }.contains(widget.template.key))
+              }.contains(template.key))
                 FilterChip(
                   key: const ValueKey('notebook-week-filter'),
                   label: Text(words(context, 'week')),
@@ -503,6 +737,33 @@ class _NotebookPagesState extends State<_NotebookPages> {
               ],
             ),
           ),
+        if (_notebookTagChips(this, template) case final tags? when tags.isNotEmpty)
+          SingleChildScrollView(
+            key: const ValueKey('notebook-tag-filter'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsetsDirectional.symmetric(
+              vertical: NexSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                for (final (key, label) in [
+                  (null, words(context, 'tagAll')),
+                  for (final tag in tags) (tag, tag),
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      end: NexSpacing.sm,
+                    ),
+                    child: ChoiceChip(
+                      key: ValueKey('notebook-tag-${key ?? 'all'}'),
+                      label: Text(label),
+                      selected: _tag == key,
+                      onSelected: (_) => setState(() => _tag = key),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (inView > 0 && _narrowed)
           Padding(
             padding: const EdgeInsetsDirectional.only(
@@ -513,7 +774,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
               children: [
                 Expanded(
                   child: Text(
-                    words(context, 'filteredVisits', {'n': shown, 'm': inView}),
+                    words(context, 'filteredVisits', {'n': rows.length, 'm': inView}),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -533,216 +794,5 @@ class _NotebookPagesState extends State<_NotebookPages> {
     );
   }
 
-  Widget _empty(BuildContext context, int inView) {
-    final words = notebookScreenStrings;
-    final filtered = inView > 0;
-    if (filtered) {
-      return NexEmptyState(
-        icon: Icons.search_off,
-        message: words(context, 'noMatch'),
-        action: TextButton(
-          key: const ValueKey('notebook-reset-empty'),
-          onPressed: _resetFilters,
-          child: Text(words(context, 'resetFilters')),
-        ),
-      );
-    }
-    if (_archive) {
-      return NexEmptyState(
-        icon: Icons.inventory_2_outlined,
-        message: words(context, 'noArchived'),
-      );
-    }
-    return NexEmptyState(
-      icon: widget.template.icon,
-      message: widget.template.noun.none.inContext(context),
-      action: Text(
-        words(context, 'emptyHint', {
-          'name': widget.template.noun.fresh.inContext(context),
-        }),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
 
-  Widget _row(
-    BuildContext context,
-    ModuleRecord record,
-    int i,
-    int count,
-    NotebookFamily family,
-    Map<String, int> sessionNumbers,
-    List<ModuleRecord> siblings,
-    Map<String, List<ModuleRecord>>? visitsByClient,
-    Map<String, Set<String>> clientsByName,
-  ) {
-    final theme = Theme.of(context);
-    final template = widget.template;
-    final body = record.body;
-    final title = template.title(body);
-    final date = notebookDay(body[template.dateKey]);
-    final status = template.status?.options
-        .where((option) => option.key == body[template.statusKey])
-        .firstOrNull;
-    final done = template.complete(body);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final note = notebookRowNote(
-      context,
-      family,
-      template,
-      record,
-      siblings,
-      visitsByClient: visitsByClient,
-      clientsByName: clientsByName,
-    );
-    // A journal row leads with its day and sits under a band that names its
-    // month, so the numeric date beside it would say the same thing twice —
-    // and the writing, which is the page itself, is what a person came back
-    // to read.
-    final stamped = family == NotebookFamily.journals && date != null;
-    final journalPage =
-        stamped && template.titleKey == template.dateKey && note != null;
-    final heading = switch ((
-      template.titleKey == template.dateKey,
-      date,
-      journalPage,
-    )) {
-      (true, _, true) => note!.text,
-      (true, final day?, false) => nexModuleDateLabel(context, day),
-      _ => title.isEmpty ? template.label.inContext(context) : title,
-    };
-    final leading = notebookRowLeading(
-      context,
-      family,
-      template,
-      record,
-      sessionNumbers[record.id],
-      done ? Icons.check : template.icon,
-      done ? null : widget.hue.of(theme.brightness),
-      // The heading already names the month when the row's own title is its
-      // date; the stamp then carries the day alone.
-      stampMonth: template.titleKey != template.dateKey,
-    );
-    // Give amounts the whole row on compact or accessibility-sized layouts.
-    final stackMoney =
-        family == NotebookFamily.orders &&
-        (MediaQuery.sizeOf(context).width <= 360 ||
-            MediaQuery.textScalerOf(context).scale(14) >= 18);
-    final trailing = notebookRowTrailing(
-      context,
-      family,
-      body,
-      fullWidth: stackMoney,
-    );
-    // A row with nothing but its own day says what it is waiting for
-    // instead — unless it already says what stage it is in. An order is
-    // the exception: its stage says how far the work is, not when it is
-    // owed, so its due date stays beside it. Home care says neither,
-    // because its note is the day's own distance from today.
-    final due =
-        note == null &&
-            family != NotebookFamily.homeCare &&
-            (status == null || family == NotebookFamily.orders)
-        ? notebookRowDue(context, template, body, DateTime.now())
-        : null;
-    final alert = note?.alert ?? due?.alert ?? false;
-    // The date is the record's own time; the state is a tag on its name.
-    // Putting both on one grey line left three facts competing at the same
-    // weight, and the one a person scans for was the hardest to find.
-    final meta = [
-      if (date != null && template.titleKey != template.dateKey && !stamped)
-        nexModuleDateLabel(context, date),
-      // An order's due date comes before its stage: the deadline is the
-      // fact a person acts on, and the stage is the one they read after.
-      if (family == NotebookFamily.orders) ...[
-        ?due?.text,
-        if (status != null) status.label.inContext(context),
-      ] else ...[
-        if (status != null) status.label.inContext(context),
-        ?due?.text,
-      ],
-      if (note != null && !journalPage) note.text,
-    ];
-    final journals = family == NotebookFamily.journals;
-    // The state lives at the end of the row, where an order's money does:
-    // one place to look for «how is this doing», and it can never squeeze the
-    // name it belongs to, however large the type.
-    final state = notebookRowState(context, family, template, body, done);
-    final end =
-        trailing ??
-        (state == null
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 132),
-                  child: state,
-                ),
-              ));
-    return NexGroupedRow(
-      index: i,
-      count: count,
-      child: InkWell(
-        key: ValueKey('notebook-page-${record.id}'),
-        onTap: () => _edit(record),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: NexSpacing.md,
-              vertical: NexSpacing.sm,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    if (leading case final mark?) ...[
-                      mark,
-                      const SizedBox(width: NexSpacing.md),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            heading,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: done ? muted : null,
-                            ),
-                          ),
-                          if (meta.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(top: 2),
-                              child: Text(
-                                meta.join(' · '),
-                                key: ValueKey('notebook-note-${record.id}'),
-                                maxLines: journals ? 2 : 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: alert
-                                      ? theme.colorScheme.error
-                                      : muted,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (!stackMoney) ?end,
-                  ],
-                ),
-                if (stackMoney) ?trailing,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

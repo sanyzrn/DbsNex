@@ -66,6 +66,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       'recordId': _id,
       if (widget.sharedClients) 'clientPerson': _clientPerson,
       'usedPreviousDetails': _usedPreviousDetails,
+      if (_reminderLead != null) 'reminderLead': _reminderLead,
     },
     snapshotText: _draftDateText,
     ignoredBaseFields: widget.record == null ? const {} : const {'archived'},
@@ -139,6 +140,14 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   bool _usedPreviousDetails = false;
   String? _error;
 
+  /// The reminder the person has chosen for this page, when they have: which
+  /// lead its alarm rings ahead of the page's own moment. Absent otherwise.
+  String? _reminderLead;
+
+  /// Bumped when a row is added from outside the form (a recorded payment),
+  /// so the rows field rebuilds with the row that was added.
+  var _rowsVersion = 0;
+
   bool get _visitNotebook => widget.sharedClients;
 
   bool _hasController(NotebookField field) => !const {
@@ -173,6 +182,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         _values[field.key] = value;
       }
     }
+    _reminderLead = notebookReminderLead(_initial);
     unawaited(_load());
   }
 
@@ -198,6 +208,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           !widget.booking &&
           restored.containsKey('clientPerson')) {
         _clientPerson = notebookMap(restored['clientPerson']);
+      }
+      if (restored['reminderLead'] case final lead?
+          when notebookReminderLead({'reminder': {'lead': lead}}) != null) {
+        _reminderLead = notebookText(lead);
       }
       _usedPreviousDetails = restored['usedPreviousDetails'] == true;
       _details = true;
@@ -235,6 +249,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   Future<void> _save() async {
     if (_busy) return;
     final raw = _raw;
+    final persian = NexModuleStrings.persian(context);
     final issues = widget.template.validate(raw);
     if (issues.isNotEmpty) {
       setState(() {
@@ -275,7 +290,28 @@ class _NotebookEditorState extends State<_NotebookEditor> {
           saved.remove('person');
         }
       }
+      // The reminder a person chose for this page, kept with it: the choice
+      // is part of the record, and arming is what the store does with it.
+      if (_reminderLead case final lead?) {
+        saved['reminder'] = {'lead': lead};
+      } else {
+        saved.remove('reminder');
+      }
       await widget.store.put(widget.kind, _id, saved);
+      try {
+        await armNotebookReminder(
+          widget.store,
+          widget.template,
+          saved,
+          _id,
+          kind: widget.kind,
+          persian: persian,
+        );
+      } catch (_) {
+        // The page saved; a reminder that could not be armed (a permission
+        // refused, a scheduler refusing) is not a page that failed to save.
+        // The choice stays on the record, and the next save tries again.
+      }
       await _draft.clear();
     }, _NotebookOutcome.saved);
   }
@@ -349,6 +385,39 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       }
       _draft.changed();
     });
+  }
+
+  /// Writes a touch-up cycle onto the visit's own next-visit field: a
+  /// starting point the person can still move, and nothing more than the day
+  /// plus the cycle they picked.
+  void _suggestNextVisit(int days) {
+    final controller = _controllers['nextVisit'];
+    if (controller == null) return;
+    final day = notebookDay(_raw['visitDate']) ?? DateTime.now();
+    controller.text = notebookDateText(
+      DateTime(day.year, day.month, day.day + days),
+    );
+    _draft.changed();
+    setState(() {});
+  }
+
+  /// One tap on "Record payment": today's day already written on a new
+  /// payment row, the optional fields opened, and the form taken to it. The
+  /// amount is the one thing left to type, because that is the only part
+  /// the day itself cannot know.
+  void _addPayment() {
+    setState(() {
+      _details = true;
+      _rowsVersion++;
+      _values['payments'] = [
+        ...notebookRows(_values['payments']),
+        {'date': notebookDateText(DateTime.now())},
+      ];
+      _draft.changed();
+    });
+    _scrollToPaymentsAfterOpening(
+      NexMotion.of(context, NexMotion.standard),
+    );
   }
 
   Future<void> _copyVisit() async {
@@ -427,6 +496,13 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         ...body,
         'archived': body['archived'] != true,
       });
+      // An archived page has no day left to ring about, whichever way it
+      // went: restored arms it again on its next save.
+      try {
+        await withdrawNotebookReminder(widget.store, widget.kind, _id);
+      } catch (_) {
+        // The archive stands even if its alarm could not be taken down.
+      }
     },
     _seed['archived'] == true
         ? _NotebookOutcome.restored
@@ -483,6 +559,21 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               tooltip: words(context, 'copyWeek'),
               icon: const Icon(Icons.copy_outlined),
               onPressed: _busy || !ready ? null : _copyWeek,
+            ),
+          // A saved page leaves the app as clean text: an order as a
+          // receipt, an appointment as a card, a book as its quotes.
+          if (widget.record != null)
+            IconButton(
+              key: const ValueKey('notebook-share'),
+              tooltip: words(context, 'shareRecord'),
+              icon: const Icon(Icons.ios_share_outlined),
+              onPressed: _busy || !ready
+                  ? null
+                  : () => _notebookShareRecord(
+                      context,
+                      widget.template,
+                      _seed,
+                    ),
             ),
           // An icon with its tooltip, as a page's secondary action: the
           // editor's bar has no room for the word at large text, and this
@@ -558,6 +649,22 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _recordHead(context),
+                  // An order with a payment ledger records money as it
+                  // arrives: one tap opens the fields and writes today's day
+                  // on the row it adds.
+                  if (widget.template.orderAmounts &&
+                      widget.template.fields.any(
+                        (field) => field.key == 'payments',
+                      ))
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const ValueKey('notebook-add-payment'),
+                        onPressed: _busy || !ready ? null : _addPayment,
+                        icon: const Icon(Icons.payments_outlined),
+                        label: Text(words(context, 'addPayment')),
+                      ),
+                    ),
                   if (widget.record != null &&
                       widget.template.repeatVisitFields != null &&
                       _visitNotebook)
@@ -605,6 +712,33 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                         ],
                       ),
                     ),
+                  // A salon's next visit, offered where it is written.
+                  if (notebookFamilyOf(widget.store.module) ==
+                          NotebookFamily.beauty &&
+                      _fields.any((field) => field.key == 'visitDate') &&
+                      _fields.any((field) => field.key == 'nextVisit'))
+                    _NotebookFollowUpTile(
+                      visitDay: notebookDay(_raw['visitDate']),
+                      onPick: _suggestNextVisit,
+                    ),
+                  // The reminder a dated page can carry, wherever its
+                  // family keeps its day: the last thing on the form,
+                  // after everything the page itself asks for.
+                  if (notebookReminderAnchor(widget.template) != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        top: NexSpacing.sm,
+                      ),
+                      child: _NotebookReminderTile(
+                        template: widget.template,
+                        body: _raw,
+                        lead: _reminderLead,
+                        onChanged: (lead) => setState(() {
+                          _reminderLead = lead;
+                          _draft.changed();
+                        }),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -621,7 +755,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         children: [
           _NotebookFieldView(
             key: field.input == NotebookInput.rows
-                ? ValueKey((field.key, _usedPreviousDetails))
+                ? ValueKey((field.key, _usedPreviousDetails, _rowsVersion))
                 : null,
             enabled: !_busy && !(widget.booking && field.key == 'person'),
             field: field,
@@ -649,127 +783,6 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                 icon: const Icon(Icons.person_search_outlined),
                 onPressed: _busy ? null : () => _chooseClient(controller),
                 label: Text(notebookScreenStrings(context, 'client')),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A line under the form that has to be read: the reason a save did not
-/// happen. Announced when it appears, with an icon so colour is not the only
-/// signal.
-class _Notice extends StatelessWidget {
-  const _Notice({super.key, required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.error;
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline, size: 18, color: color),
-            const SizedBox(width: NexSpacing.xs),
-            Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.bodyMedium?.copyWith(color: color),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The shared-clients picker: the whole client list behind one search field,
-/// because a busy book has more names than a sheet can show. Only modules
-/// with shared clients (Beauty services) ever open it.
-class _NotebookClientPicker extends StatefulWidget {
-  const _NotebookClientPicker({required this.clients});
-
-  final List<ModuleRecord> clients;
-
-  @override
-  State<_NotebookClientPicker> createState() => _NotebookClientPickerState();
-}
-
-class _NotebookClientPickerState extends State<_NotebookClientPicker> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final words = notebookScreenStrings;
-    final query = notebookClientId(_search.text);
-    final shown = [
-      for (final client in widget.clients)
-        if (query.isEmpty ||
-            notebookClientId(notebookText(client.body['person']))
-                .contains(query))
-          client,
-    ];
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-            child: Text(
-              words(context, 'client'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              0,
-              NexSpacing.md,
-              NexSpacing.sm,
-            ),
-            child: NexSearchField(
-              fieldKey: const ValueKey('notebook-client-search'),
-              controller: _search,
-              private: true,
-              hintText: words(context, 'clientSearch'),
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
-          if (shown.isEmpty)
-            Padding(
-              padding: const EdgeInsetsDirectional.all(NexSpacing.lg),
-              child: Text(words(context, 'clientEmpty')),
-            )
-          else
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: NexSpacing.md,
-                ),
-                children: [
-                  for (final client in shown)
-                    ListTile(
-                      key: ValueKey('notebook-client-pick-${client.id}'),
-                      title: Text(notebookText(client.body['person'])),
-                      onTap: () => Navigator.of(context).pop(client),
-                    ),
-                ],
               ),
             ),
         ],

@@ -42,5 +42,7 @@ export 'module_segments.dart';
 export 'module_record_bundle.dart';
 export 'module_shared.dart';
 export 'money_entry.dart' show NexMoneyController, nexUngroupMoney;
+export 'notebook_model.dart';
+export 'notebook_records.dart';
 export 'module_notebooks.dart';
 export '../widgets/notebooks/notebook_screen.dart' show NotebookScreen;

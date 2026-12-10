@@ -40,6 +40,8 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     icon: Icons.photo_camera_outlined,
     titleKey: 'project',
     dateKey: 'shootDate',
+    statusKey: 'status',
+    finished: ['delivered'],
     ordered: [('shootDate', 'deadline')],
     noun: _nounProject,
     fields: [
@@ -96,6 +98,21 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         'فایل‌های تحویلی و یادداشت',
         input: NotebookInput.notes,
       ),
+      // The shoot's own pipeline, from a booked day to the delivery that
+      // closes it: the board groups by it, and delivered is out of the way
+      // of the work still open.
+      NotebookField(
+        'status',
+        'Stage',
+        'مرحله',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('booked', 'Booked', 'رزرو شده'),
+          NotebookOption('shot', 'Shot taken', 'عکس گرفته شد'),
+          NotebookOption('editing', 'Editing', 'در حال ویرایش'),
+          NotebookOption('delivered', 'Delivered', 'تحویل شد'),
+        ],
+      ),
     ],
   ),
   NotebookTemplate(
@@ -115,6 +132,8 @@ const ordersProjectsTemplates = <NotebookTemplate>[
       ('measured', 'delivery'),
     ],
     orderAmounts: true,
+    statusKey: 'status',
+    finished: ['delivered'],
     noun: _noun,
     fields: [
       NotebookField(
@@ -197,6 +216,21 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         'تغییرات پرو',
         input: NotebookInput.notes,
       ),
+      // Where the garment stands on its way to the client: the same stages
+      // the steps checklist names, said once, where the board reads them.
+      NotebookField(
+        'status',
+        'Stage',
+        'مرحله',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('cutting', 'Cutting', 'برش'),
+          NotebookOption('sewing', 'Sewing', 'دوخت'),
+          NotebookOption('fitting', 'Fitting', 'پرو'),
+          NotebookOption('ready', 'Ready', 'آماده'),
+          NotebookOption('delivered', 'Delivered', 'تحویل'),
+        ],
+      ),
     ],
   ),
   NotebookTemplate(
@@ -208,6 +242,8 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     titleKey: 'product',
     dateKey: 'delivery',
     orderAmounts: true,
+    statusKey: 'status',
+    finished: ['delivered'],
     noun: _noun,
     fields: [
       NotebookField('product', 'Product', 'محصول', required: true),
@@ -274,6 +310,20 @@ const ordersProjectsTemplates = <NotebookTemplate>[
           NotebookOption('shop', 'Supplies purchased', 'خرید مواد'),
           NotebookOption('prepare', 'Prepared', 'آماده‌سازی'),
           NotebookOption('delivered', 'Delivered', 'تحویل'),
+        ],
+      ),
+      // From a promise to a pickup: the bakery's own few stages, from the
+      // board a person scans for what is owed today.
+      NotebookField(
+        'status',
+        'Stage',
+        'مرحله',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('received', 'Received', 'ثبت‌شده'),
+          NotebookOption('preparing', 'Preparing', 'در حال آماده‌سازی'),
+          NotebookOption('ready', 'Ready', 'آماده'),
+          NotebookOption('delivered', 'Delivered', 'تحویل‌شده'),
         ],
       ),
     ],

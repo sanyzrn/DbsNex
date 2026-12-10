@@ -125,6 +125,8 @@ part of '../../platform/nex_services.dart';
           // 2.8.4: ModuleDue and ModuleSummary, once copied in every module.
           'module_shared.dart',
           'module_notebooks.dart',
+          'notebook_model.dart',
+          'notebook_records.dart',
           'money_entry.dart',
           'module_hero.dart',
           'module_plans.dart',
@@ -172,6 +174,8 @@ part of '../../platform/nex_services.dart';
           'module_record_bundle.dart',
           'module_shared.dart',
           'module_notebooks.dart',
+          'notebook_model.dart',
+          'notebook_records.dart',
           'money_entry.dart',
           'module_hero.dart',
           'module_reminder_control.dart',

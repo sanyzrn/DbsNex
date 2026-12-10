@@ -10,6 +10,7 @@ import '../../platform/sharing.dart' show nexSendFileOut;
 import '../photo_viewer.dart';
 
 part 'notebook_editor.dart';
+part 'notebook_editor_dialogs.dart';
 part 'notebook_editor_presentation.dart';
 part 'notebook_clients.dart';
 part 'notebook_clients_sheets.dart';
@@ -17,11 +18,16 @@ part 'notebook_csv.dart';
 part 'notebook_fields.dart';
 part 'notebook_landing.dart';
 part 'notebook_pages.dart';
+part 'notebook_row.dart';
 part 'notebook_states.dart';
 part 'notebook_character.dart';
 part 'notebook_overview.dart';
 part 'notebook_recap.dart';
 part 'notebook_settlement.dart';
+part 'notebook_reminders.dart';
+part 'notebook_views.dart';
+part 'notebook_template_settings.dart';
+part 'notebook_share.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -193,6 +199,89 @@ const notebookScreenStrings = NexModuleStrings(
     'stateStarted': 'Started',
     'stateWaiting': 'Not started',
     'more': 'More',
+    // The views a list can be read in, and the words of the switch.
+    'viewList': 'List',
+    'viewCalendar': 'Calendar',
+    'viewBoard': 'Board',
+    'viewPlaces': 'By place',
+    // The counts the strip above a list states first.
+    'metricOpen': 'Open',
+    'metricOverdue': 'Overdue',
+    'metricUpcoming': 'Upcoming',
+    'metricDueSoon': 'Due this week',
+    'metricThisMonth': 'This month',
+    'metricStreak': 'days in a row',
+    'metricReading': 'Reading',
+    'metricToRead': 'To read',
+    'metricFinished': 'Finished',
+    'metricOwing': 'Owing',
+    'metricCompletion': '{n}% done',
+    // The calendar view of a dated notebook.
+    'calendarToday': 'Today',
+    'calendarEmpty': 'Nothing on this day.',
+    'calendarCount': '{n} on this day',
+    'calendarMore': 'Tap a day to see its pages.',
+    // A journal's month, read back to its writer.
+    'reviewTitle': 'This month',
+    'reviewEntries': '{n} entries',
+    'reviewMoodTop': 'Mostly {mood}',
+    'reviewMoodNone': 'No mood recorded yet',
+    'reviewTags': 'Tags',
+    'moodLabel': 'Mood',
+    // A page's reminder.
+    'reminderTitle': 'Reminder',
+    'reminderOn': 'Remind me',
+    'remindLeadAt': 'At the time',
+    'remindLeadHour': '1 hour before',
+    'remindLeadDay': '1 day before',
+    'reminderRings': 'Alerts {when}',
+    // Sharing a page as text.
+    'shareRecord': 'Share this page',
+    'shareTitle': 'Share page',
+    'shareCopy': 'Copy text',
+    'shareSend': 'Share',
+    'shareCopied': 'Copied.',
+    // Amounts, off a shoulder's view.
+    'hideAmounts': 'Hide amounts',
+    'showAmounts': 'Show amounts',
+    // A notebook a person makes their own.
+    'templateCustomize': 'Customize',
+    'templateSettings': 'Customize notebook',
+    'templateSettingsNote':
+        'Turn a field off to stop being asked for it. Add your own to keep something the built-in has no field for.',
+    'templateFields': 'Fields',
+    'templateRequired': 'Needed to save',
+    'templateMyFields': 'My own fields',
+    'templateAddField': 'Add my field',
+    'templateFieldName': 'Field name (English)',
+    'templateFieldNameFa': 'Field name (Persian)',
+    'templateFieldType': 'Kind of answer',
+    'templateRemoveField': 'Remove field',
+    'templateSave': 'Save changes',
+    'templateSaved': 'Notebook updated.',
+    'templateReset': 'Back to built-in',
+    'templateResetDone': 'Back to the built-in notebook.',
+    'templateDuplicate': 'Save as my own notebook',
+    'templateDuplicateName': 'Notebook name (optional)',
+    'templateDuplicateDone': 'Added to your notebooks.',
+    // The photos a notebook keeps.
+    'galleryTitle': 'Photos',
+    'galleryEmpty': 'No photo has been added to a page yet.',
+    // Recording money as it arrives.
+    'addPayment': 'Record payment',
+    // A salon's next visit, offered when it is left open.
+    'followUpTitle': 'Next visit',
+    'followUpWeeks': '{n} weeks',
+    'followUpHint': 'Touch-ups usually return every 3–4 weeks.',
+    // A home notebook's care cycle, completed in one tap.
+    'cycleTitle': 'Care done today',
+    'cycleDone': 'Done — next {date}',
+    'cycleNeedsInterval': 'Add a repeat interval to schedule the next one.',
+    // The distances a family counts in a row's own line.
+    'readingPages': '{current} of {total} pages',
+    'sessionOfTotal': 'Session {n} of {m}',
+    // A journal's tags.
+    'tagAll': 'All tags',
   },
   fa: {
     'search': 'جست‌وجو',
@@ -362,15 +451,159 @@ const notebookScreenStrings = NexModuleStrings(
     'stateStarted': 'شروع شده',
     'stateWaiting': 'شروع نشده',
     'more': 'بیشتر',
+    'viewList': 'فهرست',
+    'viewCalendar': 'تقویم',
+    'viewBoard': 'تخته',
+    'viewPlaces': 'بر اساس محل',
+    'metricOpen': 'باز',
+    'metricOverdue': 'گذشته',
+    'metricUpcoming': 'پیش‌رو',
+    'metricDueSoon': 'همین هفته',
+    'metricThisMonth': 'این ماه',
+    'metricStreak': 'روز پیوسته',
+    'metricReading': 'در حال خواندن',
+    'metricToRead': 'برای خواندن',
+    'metricFinished': 'تمام‌شده',
+    'metricOwing': 'مانده',
+    'metricCompletion': '{n}٪ کامل',
+    'calendarToday': 'امروز',
+    'calendarEmpty': 'در این روز چیزی نیست.',
+    'calendarCount': '{n} مورد در این روز',
+    'calendarMore': 'برای دیدن برگه‌ها روزی را انتخاب کنید.',
+    'reviewTitle': 'این ماه',
+    'reviewEntries': '{n} نوشته',
+    'reviewMoodTop': 'بیشتر {mood}',
+    'reviewMoodNone': 'هنوز حال‌وهوایی ثبت نشده',
+    'reviewTags': 'برچسب‌ها',
+    'moodLabel': 'حال‌وهوا',
+    'reminderTitle': 'یادآور',
+    'reminderOn': 'یادآوری کن',
+    'remindLeadAt': 'سر وقت',
+    'remindLeadHour': '۱ ساعت قبل‌تر',
+    'remindLeadDay': '۱ روز قبل‌تر',
+    'reminderRings': 'هشدار {when}',
+    'shareRecord': 'هم‌رسانی این برگه',
+    'shareTitle': 'هم‌رسانی برگه',
+    'shareCopy': 'رونوشت متن',
+    'shareSend': 'هم‌رسانی',
+    'shareCopied': 'رونوشت شد.',
+    'hideAmounts': 'پنهان‌کردن مبالغ',
+    'showAmounts': 'نمایش مبالغ',
+    'templateCustomize': 'سفارشی‌سازی',
+    'templateSettings': 'سفارشی‌کردن دفتر',
+    'templateSettingsNote':
+        'فیلدی را خاموش کنید تا دیگر پرسیده نشود؛ فیلد خودتان را بسازید تا چیزهایی را نگه دارید که دفتر آماده برایشان جایی ندارد.',
+    'templateFields': 'فیلدها',
+    'templateRequired': 'برای ذخیره لازم است',
+    'templateMyFields': 'فیلدهای خودم',
+    'templateAddField': 'افزودن فیلد خودم',
+    'templateFieldName': 'نام فیلد (انگلیسی)',
+    'templateFieldNameFa': 'نام فیلد (فارسی)',
+    'templateFieldType': 'نوع پاسخ',
+    'templateRemoveField': 'برداشتن فیلد',
+    'templateSave': 'ذخیرهٔ تغییرها',
+    'templateSaved': 'دفتر به‌روزرسانی شد.',
+    'templateReset': 'بازگشت به پیش‌فرض',
+    'templateResetDone': 'دفتر به حالت پیش‌فرض برگشت.',
+    'templateDuplicate': 'ذخیره به‌عنوان دفتر خودم',
+    'templateDuplicateName': 'نام دفتر (اختیاری)',
+    'templateDuplicateDone': 'به دفترهای شما افزوده شد.',
+    'galleryTitle': 'عکس‌ها',
+    'galleryEmpty': 'هنوز عکسی به برگه‌ای اضافه نشده است.',
+    'addPayment': 'ثبت پرداخت',
+    'followUpTitle': 'مراجعهٔ بعدی',
+    'followUpWeeks': '{n} هفته',
+    'followUpHint': 'ترمیم‌ها معمولاً هر ۳ تا ۴ هفته برمی‌گردند.',
+    'cycleTitle': 'مراقبت امروز انجام شد',
+    'cycleDone': 'انجام شد — بعدی {date}',
+    'cycleNeedsInterval': 'برای زمان‌بندیِ بعدی، بازهٔ تکرار را ثبت کنید.',
+    'readingPages': 'صفحهٔ {current} از {total}',
+    'sessionOfTotal': 'جلسهٔ {n} از {m}',
+    'tagAll': 'همهٔ برچسب‌ها',
   },
 );
 
 Future<T?> _notebookPush<T>(BuildContext context, Widget page) {
   final solar = NexModuleCalendar.solarOf(context);
+  // The page being opened carries the reader's hidden-amounts choice with
+  // it, the same notifier and not a copy: one toggle above, one below, and
+  // neither can disagree with the other.
+  final visibility = _NotebookVisibility.of(context);
   return Navigator.of(context).push(
     NexPageRoute<T>(
-      builder: (_) => NexModuleCalendar(solar: solar, child: page),
+      builder: (_) => NexModuleCalendar(
+        solar: solar,
+        child: visibility == null
+            ? page
+            : _NotebookVisibility(notifier: visibility, child: page),
+      ),
     ),
+  );
+}
+
+/// Whether the amounts of the notebook being read are hidden right now. A
+/// session's choice, like the cheques' own: nothing is written, and every
+/// notebook that shows no money never shows the toggle at all.
+bool _notebookAmountsHidden(BuildContext context) =>
+    _NotebookVisibility.of(context)?.value ?? false;
+
+/// One money figure as the page shows it: masked to dots while the reader
+/// has hidden amounts, and in whole tomans otherwise.
+String _notebookMoneyText(BuildContext context, BigInt rial) =>
+    _notebookAmountsHidden(context)
+        ? '••••'
+        : nexTomanText(rial, AppLocalizations.of(context));
+
+/// The scope a notebook's hidden-amounts choice lives in. An
+/// [InheritedNotifier] over one [ValueNotifier], so every money line on a
+/// page repaints at once the moment the eye icon is tapped.
+class _NotebookVisibility extends InheritedNotifier<ValueNotifier<bool>> {
+  const _NotebookVisibility({super.notifier, required super.child});
+
+  static ValueNotifier<bool>? of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_NotebookVisibility>()
+          ?.notifier;
+}
+
+/// Wraps a notebook tree in the scope its toggle lives in. Rebuilt per page;
+/// pushed pages re-provide the same notifier through [_notebookPush].
+class _NotebookPrivacy extends StatefulWidget {
+  const _NotebookPrivacy({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_NotebookPrivacy> createState() => _NotebookPrivacyState();
+}
+
+class _NotebookPrivacyState extends State<_NotebookPrivacy> {
+  late final _hidden = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _hidden.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _NotebookVisibility(notifier: _hidden, child: widget.child);
+}
+
+/// The eye in a notebook's own app bar. Only where a notebook has money to
+/// hide is it ever placed there; its tooltip says what it does.
+Widget _notebookPrivacyButton(BuildContext context) {
+  final words = notebookScreenStrings;
+  final hidden = _notebookAmountsHidden(context);
+  final notifier = _NotebookVisibility.of(context);
+  return IconButton(
+    key: const ValueKey('notebook-privacy'),
+    tooltip: words(context, hidden ? 'showAmounts' : 'hideAmounts'),
+    icon: Icon(
+      hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+    ),
+    onPressed: notifier == null ? null : () => notifier.value = !notifier.value,
   );
 }
 
@@ -397,34 +630,37 @@ class NotebookScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = strings(context, 'title');
-    if (templates.length == 1) {
-      return _NotebookPages(
-        template: templates.single,
-        store: store,
-        kind: kind,
-        sharedClients: sharedClients,
-        title: title,
-        // The hero's large line is the notebook's own count, read where the
-        // records are: a module page opens on a real number, never on its
-        // own name repeated in a larger size.
-        hero: (
-          icon: icon,
-          moduleId: store.module,
-          eyebrow: title,
-          caption: strings(context, 'tagline'),
-        ),
-        hue: hue,
-      );
-    }
-    return _NotebookLanding(
-      store: store,
-      templates: templates,
-      strings: strings,
-      icon: icon,
-      hue: hue,
-      sharedClients: sharedClients,
-      kind: kind,
-      title: title,
+    // One scope for the whole tree a notebook opens: the landing, its pages,
+    // their editors and the sheets below them all read one toggle.
+    return _NotebookPrivacy(
+      child: templates.length == 1
+          ? _NotebookPages(
+              template: templates.single,
+              store: store,
+              kind: kind,
+              sharedClients: sharedClients,
+              title: title,
+              // The hero's large line is the notebook's own count, read where
+              // the records are: a module page opens on a real number, never
+              // on its own name repeated in a larger size.
+              hero: (
+                icon: icon,
+                moduleId: store.module,
+                eyebrow: title,
+                caption: strings(context, 'tagline'),
+              ),
+              hue: hue,
+            )
+          : _NotebookLanding(
+              store: store,
+              templates: templates,
+              strings: strings,
+              icon: icon,
+              hue: hue,
+              sharedClients: sharedClients,
+              kind: kind,
+              title: title,
+            ),
     );
   }
 }

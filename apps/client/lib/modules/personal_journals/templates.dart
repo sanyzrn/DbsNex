@@ -29,6 +29,21 @@ const personalJournalsTemplates = <NotebookTemplate>[
         input: NotebookInput.date,
         required: true,
       ),
+      // The day's own colour, said once: the month's calendar reads the
+      // pattern back without opening a single page.
+      NotebookField(
+        'mood',
+        'Mood',
+        'حال‌وهوا',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('great', 'Great', 'عالی'),
+          NotebookOption('good', 'Good', 'خوب'),
+          NotebookOption('okay', 'Okay', 'قابل قبول'),
+          NotebookOption('low', 'Low', 'کم‌حال'),
+          NotebookOption('tough', 'Rough', 'سخت'),
+        ],
+      ),
       NotebookField(
         'first',
         'One thing I’m grateful for',
@@ -54,6 +69,13 @@ const personalJournalsTemplates = <NotebookTemplate>[
         'دلیل قدردانی',
         input: NotebookInput.notes,
         featured: true,
+      ),
+      // The words an entry comes back by: written with commas, read back
+      // as one-tap filters on the list.
+      NotebookField(
+        'tags',
+        'Tags (comma separated)',
+        'برچسب‌ها (با ویرگول)',
       ),
       NotebookField('notes', 'Notes', 'یادداشت', input: NotebookInput.notes),
     ],
@@ -144,6 +166,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         featured: true,
       ),
       NotebookField(
+        'tags',
+        'Tags (comma separated)',
+        'برچسب‌ها (با ویرگول)',
+      ),
+      NotebookField(
         'keepsake',
         'Photo or keepsake reference',
         'مرجع عکس یا یادگاری',
@@ -206,6 +233,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         input: NotebookInput.notes,
       ),
       NotebookField(
+        'tags',
+        'Tags (comma separated)',
+        'برچسب‌ها (با ویرگول)',
+      ),
+      NotebookField(
         'keepsake',
         'Photo or keepsake reference',
         'مرجع عکس یا یادگاری',
@@ -249,6 +281,21 @@ const personalJournalsTemplates = <NotebookTemplate>[
           NotebookOption('evening', 'Evening', 'شب'),
         ],
       ),
+      // The day's own colour, said once at the top: morning or evening, the
+      // calendar reads the month's pattern back.
+      NotebookField(
+        'mood',
+        'Mood',
+        'حال‌وهوا',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('great', 'Great', 'عالی'),
+          NotebookOption('good', 'Good', 'خوب'),
+          NotebookOption('okay', 'Okay', 'قابل قبول'),
+          NotebookOption('low', 'Low', 'کم‌حال'),
+          NotebookOption('tough', 'Rough', 'سخت'),
+        ],
+      ),
       NotebookField(
         'intention',
         'My intention today',
@@ -288,6 +335,11 @@ const personalJournalsTemplates = <NotebookTemplate>[
         input: NotebookInput.notes,
         featured: true,
         visibleForStatus: 'evening',
+      ),
+      NotebookField(
+        'tags',
+        'Tags (comma separated)',
+        'برچسب‌ها (با ویرگول)',
       ),
     ],
   ),

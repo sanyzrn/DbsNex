@@ -40,7 +40,24 @@ const myLibraryTemplates = <NotebookTemplate>[
           NotebookOption('queued', 'To read', 'برای خواندن'),
           NotebookOption('reading', 'Reading', 'در حال خواندن'),
           NotebookOption('finished', 'Read', 'خوانده‌شده'),
+          // A book not yet owned: the shelf knows what it is waiting for.
+          NotebookOption('wishlist', 'To buy', 'برای خرید'),
         ],
+      ),
+      // Where the reading stands: with both numbers, the row carries its own
+      // progress and the shelf counts what is underway.
+      NotebookField(
+        'currentPage',
+        'Current page',
+        'صفحهٔ فعلی',
+        input: NotebookInput.count,
+        featured: true,
+      ),
+      NotebookField(
+        'pages',
+        'Total pages',
+        'کل صفحات',
+        input: NotebookInput.count,
       ),
       NotebookField(
         'started',
@@ -59,6 +76,21 @@ const myLibraryTemplates = <NotebookTemplate>[
         'Short review',
         'نظر کوتاه',
         input: NotebookInput.notes,
+      ),
+      // The rating a finished book earns, in whole stars: one tap, no
+      // arithmetic, next to the review that says why.
+      NotebookField(
+        'rating',
+        'Rating',
+        'امتیاز',
+        input: NotebookInput.choice,
+        options: [
+          NotebookOption('1', '1 star', '۱ ستاره'),
+          NotebookOption('2', '2 stars', '۲ ستاره'),
+          NotebookOption('3', '3 stars', '۳ ستاره'),
+          NotebookOption('4', '4 stars', '۴ ستاره'),
+          NotebookOption('5', '5 stars', '۵ ستاره'),
+        ],
       ),
       NotebookField(
         'person',

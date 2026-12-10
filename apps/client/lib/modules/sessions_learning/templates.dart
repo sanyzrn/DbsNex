@@ -41,6 +41,14 @@ const sessionsLearningTemplates = <NotebookTemplate>[
         required: true,
       ),
       NotebookField('group', 'Group', 'گروه'),
+      // How long the course runs: with it, every session row says where it
+      // stands in the whole («Session 3 of 12») and carries its own progress.
+      NotebookField(
+        'courseSessions',
+        'Sessions in the course',
+        'جلسه‌های دوره',
+        input: NotebookInput.count,
+      ),
       NotebookField(
         'date',
         'Date',
@@ -102,6 +110,12 @@ const sessionsLearningTemplates = <NotebookTemplate>[
     noun: _noun,
     fields: [
       NotebookField('group', 'Course or group', 'دوره یا گروه', required: true),
+      NotebookField(
+        'courseSessions',
+        'Sessions in the course',
+        'جلسه‌های دوره',
+        input: NotebookInput.count,
+      ),
       NotebookField(
         'date',
         'Date',
@@ -503,9 +517,28 @@ const sessionsLearningTemplates = <NotebookTemplate>[
       ),
       NotebookField(
         'homework',
-        'Homework',
-        'تکلیف',
+        'Homework summary',
+        'خلاصهٔ تکلیف',
         input: NotebookInput.notes,
+      ),
+      // The homework a session leaves, ticked off one item at a time: the
+      // rows are actionable where the summary is a sentence.
+      NotebookField(
+        'homeworkItems',
+        'Homework items',
+        'بندهای تکلیف',
+        input: NotebookInput.rows,
+        featured: true,
+        columns: [
+          NotebookField('item', 'Item', 'بند', required: true),
+          NotebookField(
+            'done',
+            'Done',
+            'انجام شد',
+            input: NotebookInput.checks,
+            options: [NotebookOption('done', 'Done', 'انجام شد')],
+          ),
+        ],
       ),
       NotebookField(
         'status',

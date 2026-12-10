@@ -619,7 +619,6 @@ Widget? notebookRowTrailing(
   final theme = Theme.of(context);
   final scheme = theme.colorScheme;
   final muted = theme.colorScheme.onSurfaceVariant;
-  final l10n = AppLocalizations.of(context);
   final words = notebookScreenStrings;
   Widget mark(
     IconData icon,
@@ -655,7 +654,7 @@ Widget? notebookRowTrailing(
     NotebookOrderState.partial => mark(
       Icons.schedule_outlined,
       words(context, 'balanceOf', {
-        'amount': nexTomanText(settlement.balance!, l10n),
+        'amount': _notebookMoneyText(context, settlement.balance!),
       }),
       scheme.primary,
       prominent: true,
@@ -673,7 +672,7 @@ Widget? notebookRowTrailing(
     NotebookOrderState.overpaid => mark(
       Icons.warning_amber_outlined,
       words(context, 'rowOverpaid', {
-        'amount': nexTomanText(settlement.balance!.abs(), l10n),
+        'amount': _notebookMoneyText(context, settlement.balance!.abs()),
       }),
       scheme.error,
     ),
@@ -690,7 +689,7 @@ Widget? notebookRowTrailing(
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
-        nexTomanText(amount, l10n),
+        _notebookMoneyText(context, amount),
         maxLines: fullWidth ? null : 1,
         overflow: fullWidth ? TextOverflow.visible : TextOverflow.ellipsis,
         textAlign: fullWidth ? TextAlign.start : TextAlign.end,

@@ -205,7 +205,6 @@ class _NotebookOrderSettlement extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final words = notebookScreenStrings;
-    final l10n = AppLocalizations.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final total = settlement.total;
     final paid = settlement.paid;
@@ -227,7 +226,7 @@ class _NotebookOrderSettlement extends StatelessWidget {
         ),
       ];
     }
-    String amountText(BigInt value) => nexTomanText(value, l10n);
+    String amountText(BigInt value) => _notebookMoneyText(context, value);
     String counted(String one, String many, int n) =>
         words(context, n == 1 ? one : many, {'n': n});
     // The count words carry their own singular: «۱ payment» against
