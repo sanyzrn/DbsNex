@@ -423,213 +423,203 @@ void main() {
   });
 
   group('real reminder storage rollback on failed reschedule', () {
-    test(
-      'failed same-key reschedule preserves prior __reminder row in SQLite',
-      () async {
-        NexReminders.debugSupported = true;
-        addTearDown(() => NexReminders.debugSupported = null);
-        final plugin = _FakeNotificationPlugin();
-        final local = await NexTestHarness.create(
-          name: 'nex_rem_resched_',
-          reminders: NexReminders(plugin: plugin),
-        );
-        addTearDown(local.dispose);
-        await local.preferences.setModuleOn('beauty_services', true);
-        final store = NexModuleStore(local.services, 'beauty_services');
-        final template = const BeautyServicesModule().templates.first;
-        final l10n = lookupAppLocalizations(const Locale('en'));
+    test('failed same-key reschedule preserves prior __reminder row in SQLite', () async {
+      NexReminders.debugSupported = true;
+      addTearDown(() => NexReminders.debugSupported = null);
+      final plugin = _FakeNotificationPlugin();
+      final local = await NexTestHarness.create(
+        name: 'nex_rem_resched_',
+        reminders: NexReminders(plugin: plugin),
+      );
+      addTearDown(local.dispose);
+      await local.preferences.setModuleOn('beauty_services', true);
+      final store = NexModuleStore(local.services, 'beauty_services');
+      final template = const BeautyServicesModule().templates.first;
+      final l10n = lookupAppLocalizations(const Locale('en'));
 
-        final now = DateTime.now();
-        final dayOne = DateTime(now.year, now.month, now.day + 10);
-        final dayTwo = DateTime(now.year, now.month, now.day + 20);
-        String fmt(DateTime d) =>
-            '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final now = DateTime.now();
+      final dayOne = DateTime(now.year, now.month, now.day + 10);
+      final dayTwo = DateTime(now.year, now.month, now.day + 20);
+      String fmt(DateTime d) =>
+          '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-        final initialBody = {
-          'template': template.key,
-          template.titleKey: 'Sara',
-          template.dateKey!: fmt(dayOne),
-          'remind': true,
-          'reminderLead': '1d',
-        };
-        await store.put('page', 'p1', initialBody);
-        final armedInitial = await armNotebookReminders(
-          store,
-          template,
-          ModuleRecord(
-            module: 'beauty_services',
-            kind: 'page',
-            id: 'p1',
-            body: initialBody,
-            updatedAt: now,
-          ),
-          l10n,
-        );
-        expect(armedInitial, isTrue);
+      final initialBody = {
+        'template': template.key,
+        template.titleKey: 'Sara',
+        template.dateKey!: fmt(dayOne),
+        'remind': true,
+        'reminderLead': '1d',
+      };
+      await store.put('page', 'p1', initialBody);
+      final armedInitial = await armNotebookReminders(
+        store,
+        template,
+        ModuleRecord(
+          module: 'beauty_services',
+          kind: 'page',
+          id: 'p1',
+          body: initialBody,
+          updatedAt: now,
+        ),
+        l10n,
+      );
+      expect(armedInitial, isTrue);
 
-        final key = notebookReminderKey('p1', NotebookReminderLead.day);
-        final storedBefore = await store.get('__reminder', key);
-        expect(storedBefore, isNotNull);
-        final previousAt = storedBefore!['at'];
-        final previousBody = storedBefore['body'];
+      final key = notebookReminderKey('p1', NotebookReminderLead.day);
+      final storedBefore = await store.get('__reminder', key);
+      expect(storedBefore, isNotNull);
+      final previousAt = storedBefore!['at'];
+      final previousBody = storedBefore['body'];
 
-        // Attempt same-key reschedule when platform rejects or permission is denied.
-        final updatedBody = {
-          ...initialBody,
-          template.titleKey: 'Sara Updated',
-          template.dateKey!: fmt(dayTwo),
-        };
-        await store.put('page', 'p1', updatedBody);
+      // Attempt same-key reschedule when platform rejects or permission is denied.
+      final updatedBody = {
+        ...initialBody,
+        template.titleKey: 'Sara Updated',
+        template.dateKey!: fmt(dayTwo),
+      };
+      await store.put('page', 'p1', updatedBody);
 
-        // Case A: plugin throws during zonedSchedule (existing pending alarm stays
-        // in OS, SQLite row must keep the previous schedule).
-        plugin.throwOnSchedule = true;
-        final armedThrow = await armNotebookReminders(
-          store,
-          template,
-          ModuleRecord(
-            module: 'beauty_services',
-            kind: 'page',
-            id: 'p1',
-            body: updatedBody,
-            updatedAt: DateTime.now(),
-          ),
-          l10n,
-        );
-        expect(armedThrow, isFalse);
-        final afterThrow = await store.get('__reminder', key);
-        expect(afterThrow?['at'], previousAt);
-        expect(afterThrow?['body'], previousBody);
+      // Case A: plugin throws during zonedSchedule (existing pending alarm stays
+      // in OS, SQLite row must keep the previous schedule).
+      plugin.throwOnSchedule = true;
+      final armedThrow = await armNotebookReminders(
+        store,
+        template,
+        ModuleRecord(
+          module: 'beauty_services',
+          kind: 'page',
+          id: 'p1',
+          body: updatedBody,
+          updatedAt: DateTime.now(),
+        ),
+        l10n,
+      );
+      expect(armedThrow, isFalse);
+      final afterThrow = await store.get('__reminder', key);
+      expect(afterThrow?['at'], previousAt);
+      expect(afterThrow?['body'], previousBody);
 
-        // Case B: OS accepts zonedSchedule call without keeping the alarm.
-        plugin.throwOnSchedule = false;
-        plugin.dropSchedules = true;
-        final armedDrop = await armNotebookReminders(
-          store,
-          template,
-          ModuleRecord(
-            module: 'beauty_services',
-            kind: 'page',
-            id: 'p1',
-            body: updatedBody,
-            updatedAt: DateTime.now(),
-          ),
-          l10n,
-        );
-        expect(armedDrop, isFalse);
-        final afterDrop = await store.get('__reminder', key);
-        expect(afterDrop?['at'], previousAt);
-        expect(afterDrop?['body'], previousBody);
-      },
-    );
+      // Case B: OS accepts zonedSchedule call without keeping the alarm.
+      plugin.throwOnSchedule = false;
+      plugin.dropSchedules = true;
+      final armedDrop = await armNotebookReminders(
+        store,
+        template,
+        ModuleRecord(
+          module: 'beauty_services',
+          kind: 'page',
+          id: 'p1',
+          body: updatedBody,
+          updatedAt: DateTime.now(),
+        ),
+        l10n,
+      );
+      expect(armedDrop, isFalse);
+      final afterDrop = await store.get('__reminder', key);
+      expect(afterDrop?['at'], previousAt);
+      expect(afterDrop?['body'], previousBody);
+    });
 
-    test(
-      'failed manual-to-automatic switch preserves manual __reminder and OS alarm',
-      () async {
-        NexReminders.debugSupported = true;
-        addTearDown(() => NexReminders.debugSupported = null);
-        final plugin = _FakeNotificationPlugin();
-        final local = await NexTestHarness.create(
-          name: 'nex_rem_manual_',
-          reminders: NexReminders(plugin: plugin),
-        );
-        addTearDown(local.dispose);
-        await local.preferences.setModuleOn('beauty_services', true);
-        final store = NexModuleStore(local.services, 'beauty_services');
-        final template = const BeautyServicesModule().templates.first;
-        final l10n = lookupAppLocalizations(const Locale('en'));
+    test('failed manual-to-automatic switch preserves manual __reminder and OS alarm', () async {
+      NexReminders.debugSupported = true;
+      addTearDown(() => NexReminders.debugSupported = null);
+      final plugin = _FakeNotificationPlugin();
+      final local = await NexTestHarness.create(
+        name: 'nex_rem_manual_',
+        reminders: NexReminders(plugin: plugin),
+      );
+      addTearDown(local.dispose);
+      await local.preferences.setModuleOn('beauty_services', true);
+      final store = NexModuleStore(local.services, 'beauty_services');
+      final template = const BeautyServicesModule().templates.first;
+      final l10n = lookupAppLocalizations(const Locale('en'));
 
-        final now = DateTime.now();
-        final visitDay = DateTime(now.year, now.month, now.day + 10);
-        final manualAt = DateTime(now.year, now.month, now.day + 5, 11, 30);
-        String fmt(DateTime d) =>
-            '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final now = DateTime.now();
+      final visitDay = DateTime(now.year, now.month, now.day + 10);
+      final manualAt = DateTime(now.year, now.month, now.day + 5, 11, 30);
+      String fmt(DateTime d) =>
+          '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-        final body = {
-          'template': template.key,
-          template.titleKey: 'Mina',
-          template.dateKey!: fmt(visitDay),
-          'remind': false,
-        };
-        await store.put('page', 'p2', body);
-        final setManual = await store.setReminder(
-          'page:p2',
-          sourceKind: 'page',
-          sourceId: 'p2',
-          at: manualAt,
-          title: 'Custom reminder',
-          body: 'Mina custom note',
-        );
-        expect(setManual, isTrue);
-        final manualRowBefore = await store.get('__reminder', 'page:p2');
-        expect(manualRowBefore?['at'], manualAt.toUtc().toIso8601String());
-        final manualOsId = NexModuleAlarms.moduleId('beauty_services', 'page:p2');
-        expect(plugin.pending, contains(manualOsId));
+      final body = {
+        'template': template.key,
+        template.titleKey: 'Mina',
+        template.dateKey!: fmt(visitDay),
+        'remind': false,
+      };
+      await store.put('page', 'p2', body);
+      final setManual = await store.setReminder(
+        'page:p2',
+        sourceKind: 'page',
+        sourceId: 'p2',
+        at: manualAt,
+        title: 'Custom reminder',
+        body: 'Mina custom note',
+      );
+      expect(setManual, isTrue);
+      final manualRowBefore = await store.get('__reminder', 'page:p2');
+      expect(manualRowBefore?['at'], manualAt.toUtc().toIso8601String());
+      final manualOsId = NexModuleAlarms.moduleId('beauty_services', 'page:p2');
+      expect(plugin.pending, contains(manualOsId));
 
-        // Permission revoked before switching: _reconcileModuleSources on page save
-        // does not delete the manual alarm, and setReminder returns false before
-        // touching OS or SQLite state.
-        plugin.allowPermission = false;
-        final autoBody = {
-          ...body,
-          'remind': true,
-          'reminderLead': '1d',
-        };
-        await store.put('page', 'p2', autoBody);
-        final armedPermissionDenied = await armNotebookReminders(
-          store,
-          template,
-          ModuleRecord(
-            module: 'beauty_services',
-            kind: 'page',
-            id: 'p2',
-            body: autoBody,
-            updatedAt: DateTime.now(),
-          ),
-          l10n,
-        );
-        expect(armedPermissionDenied, isFalse);
-        final manualAfterPerm = await store.get('__reminder', 'page:p2');
-        expect(manualAfterPerm?['at'], manualAt.toUtc().toIso8601String());
-        expect(plugin.pending, contains(manualOsId));
-        expect(
-          await store.get(
-            '__reminder',
-            notebookReminderKey('p2', NotebookReminderLead.day),
-          ),
-          isNull,
-        );
+      // Permission revoked before switching: _reconcileModuleSources on page save
+      // does not delete the manual alarm, and setReminder returns false before
+      // touching OS or SQLite state.
+      plugin.allowPermission = false;
+      final autoBody = {...body, 'remind': true, 'reminderLead': '1d'};
+      await store.put('page', 'p2', autoBody);
+      final armedPermissionDenied = await armNotebookReminders(
+        store,
+        template,
+        ModuleRecord(
+          module: 'beauty_services',
+          kind: 'page',
+          id: 'p2',
+          body: autoBody,
+          updatedAt: DateTime.now(),
+        ),
+        l10n,
+      );
+      expect(armedPermissionDenied, isFalse);
+      final manualAfterPerm = await store.get('__reminder', 'page:p2');
+      expect(manualAfterPerm?['at'], manualAt.toUtc().toIso8601String());
+      expect(plugin.pending, contains(manualOsId));
+      expect(
+        await store.get(
+          '__reminder',
+          notebookReminderKey('p2', NotebookReminderLead.day),
+        ),
+        isNull,
+      );
 
-        // Scheduling the new automatic alarm fails at zonedSchedule: manual
-        // record and OS alarm remain intact, and no automatic __reminder row
-        // is created.
-        plugin.allowPermission = true;
-        plugin.dropSchedules = true;
-        final armedAuto = await armNotebookReminders(
-          store,
-          template,
-          ModuleRecord(
-            module: 'beauty_services',
-            kind: 'page',
-            id: 'p2',
-            body: autoBody,
-            updatedAt: DateTime.now(),
-          ),
-          l10n,
-        );
-        expect(armedAuto, isFalse);
-        final manualRowAfter = await store.get('__reminder', 'page:p2');
-        expect(manualRowAfter?['at'], manualAt.toUtc().toIso8601String());
-        expect(plugin.pending, contains(manualOsId));
-        expect(
-          await store.get(
-            '__reminder',
-            notebookReminderKey('p2', NotebookReminderLead.day),
-          ),
-          isNull,
-        );
-      },
-    );
+      // Scheduling the new automatic alarm fails at zonedSchedule: manual
+      // record and OS alarm remain intact, and no automatic __reminder row
+      // is created.
+      plugin.allowPermission = true;
+      plugin.dropSchedules = true;
+      final armedAuto = await armNotebookReminders(
+        store,
+        template,
+        ModuleRecord(
+          module: 'beauty_services',
+          kind: 'page',
+          id: 'p2',
+          body: autoBody,
+          updatedAt: DateTime.now(),
+        ),
+        l10n,
+      );
+      expect(armedAuto, isFalse);
+      final manualRowAfter = await store.get('__reminder', 'page:p2');
+      expect(manualRowAfter?['at'], manualAt.toUtc().toIso8601String());
+      expect(plugin.pending, contains(manualOsId));
+      expect(
+        await store.get(
+          '__reminder',
+          notebookReminderKey('p2', NotebookReminderLead.day),
+        ),
+        isNull,
+      );
+    });
   });
 }
 
