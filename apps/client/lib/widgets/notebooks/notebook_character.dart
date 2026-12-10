@@ -269,6 +269,9 @@ String notebookRecordEcho(
   }
   for (final field in template.fields) {
     if (field.input != NotebookInput.notes) continue;
+    // A field the person has hidden is not echoed from: the list reads the
+    // form as it was arranged, the same as the editor does.
+    if (field.hidden) continue;
     final value = notebookExcerpt(body[field.key]);
     if (value.isNotEmpty) return value;
   }
@@ -614,6 +617,20 @@ Widget? notebookRowTrailing(
   bool fullWidth = false,
 }) {
   if (family != NotebookFamily.orders) return null;
+  // The whole ledger hides with the amounts: a balance alone, of a total
+  // nobody can see, is arithmetic without a sum — the row keeps its stage
+  // in the line under its name and hides the numbers as one thing.
+  if (notebookAmountsHidden(context)) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
+      child: Text(
+        notebookMaskedAmount,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
   final settlement = notebookOrderSettlement(body);
   final total = settlement.total;
   final theme = Theme.of(context);

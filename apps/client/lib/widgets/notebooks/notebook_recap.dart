@@ -159,6 +159,11 @@ class _NotebookRecap extends StatelessWidget {
     if (reading.total == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final words = notebookScreenStrings;
+    // The amounts here hide with the amounts everywhere: the recap is part
+    // of the same screen, not a place the privacy forgot.
+    final masked = notebookAmountsHidden(context);
+    String amount(BigInt value) =>
+        masked ? notebookMaskedAmount : nexTomanText(value, l10n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -166,7 +171,7 @@ class _NotebookRecap extends StatelessWidget {
           context,
           Icons.receipt_long_outlined,
           words(context, 'orderTotalLine', {
-            'amount': nexTomanText(reading.total!, l10n),
+            'amount': amount(reading.total!),
           }),
           strong: true,
         ),
@@ -175,7 +180,7 @@ class _NotebookRecap extends StatelessWidget {
             context,
             Icons.south_west,
             words(context, 'orderPaidLine', {
-              'amount': nexTomanText(reading.paid!, l10n),
+              'amount': amount(reading.paid!),
             }),
           ),
         if (reading.balance != null)
@@ -185,7 +190,7 @@ class _NotebookRecap extends StatelessWidget {
                 ? Icons.check_circle_outline
                 : Icons.north_east,
             words(context, 'orderBalanceLine', {
-              'amount': nexTomanText(reading.balance!, l10n),
+              'amount': amount(reading.balance!),
             }),
           ),
       ],

@@ -52,3 +52,37 @@ void _notebookAnnounce(BuildContext context, _NotebookOutcome outcome) {
     }),
   );
 }
+
+/// A line under the form that has to be read: the reason a save did not
+/// happen. Announced when it appears, with an icon so colour is not the only
+/// signal.
+class _Notice extends StatelessWidget {
+  const _Notice({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.error;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 18, color: color),
+            const SizedBox(width: NexSpacing.xs),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

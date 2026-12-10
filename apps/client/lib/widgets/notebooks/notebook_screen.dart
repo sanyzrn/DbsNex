@@ -22,6 +22,13 @@ part 'notebook_character.dart';
 part 'notebook_overview.dart';
 part 'notebook_recap.dart';
 part 'notebook_settlement.dart';
+part 'notebook_privacy.dart';
+part 'notebook_summary.dart';
+part 'notebook_reminders.dart';
+part 'notebook_customize.dart';
+part 'notebook_field_editor.dart';
+part 'notebook_list.dart';
+part 'notebook_editor_actions.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -193,6 +200,49 @@ const notebookScreenStrings = NexModuleStrings(
     'stateStarted': 'Started',
     'stateWaiting': 'Not started',
     'more': 'More',
+    // 2.9.18: the strip, the views, the person's own form.
+    'viewList': 'List',
+    'viewTimeline': 'Timeline',
+    'undated': 'No date',
+    'copySummary': 'Copy summary',
+    'shareSummary': 'Share summary',
+    'summaryCopied': 'Summary copied.',
+    'summaryShareFailed': 'Could not share the summary.',
+    'hideAmounts': 'Hide amounts',
+    'showAmounts': 'Show amounts',
+    'reminder': 'Reminder',
+    'reminderOff': 'Off',
+    'reminderRings': 'Rings {when}',
+    'reminderSetFailed':
+        'Reminder was not set. Check the future time and notification permission.',
+    'customize': 'Customize form',
+    'customizeTitle': 'Make this notebook yours',
+    'customizeNote':
+        'Hide a field you never use, move what matters to the top, add one of your own. Records keep everything they already hold.',
+    'addField': 'Add your own field',
+    'editField': 'Edit field',
+    'removeField': 'Remove field',
+    'fieldLabelEn': 'Label (English)',
+    'fieldLabelFa': 'Label (Persian)',
+    'fieldKind': 'Kind of field',
+    'fieldRequired': 'Required',
+    'fieldDue': 'Counts as a due date',
+    'fieldChoices': 'Choices',
+    'addChoice': 'Add choice',
+    'fieldLocked': 'The records need this one',
+    'builtInField': 'Built-in',
+    'ownField': 'Yours',
+    'resetForm': 'Reset to the built-in form',
+    'savePersonal': 'Save as my own notebook',
+    'nameEn': 'Name (English)',
+    'nameFa': 'Name (Persian)',
+    'deleteNotebook': 'Delete this notebook',
+    'deleteNotebookBody': 'Its {n} pages go with it.',
+    'personalMark': 'Your own notebook',
+    'fillRequired': 'Required',
+    'choiceEmpty': 'Add at least one choice.',
+    'save': 'Save',
+    'cancel2': 'Cancel',
   },
   fa: {
     'search': 'جست‌وجو',
@@ -362,19 +412,70 @@ const notebookScreenStrings = NexModuleStrings(
     'stateStarted': 'شروع شده',
     'stateWaiting': 'شروع نشده',
     'more': 'بیشتر',
+    'viewList': 'فهرست',
+    'viewTimeline': 'خط زمانی',
+    'undated': 'بدون تاریخ',
+    'copySummary': 'رونوشت خلاصه',
+    'shareSummary': 'هم‌رسانی خلاصه',
+    'summaryCopied': 'خلاصه رونوشت شد.',
+    'summaryShareFailed': 'هم‌رسانی خلاصه انجام نشد.',
+    'hideAmounts': 'پنهان‌کردن مبالغ',
+    'showAmounts': 'نمایش مبالغ',
+    'reminder': 'یادآوری',
+    'reminderOff': 'خاموش',
+    'reminderRings': 'زنگ می‌زند {when}',
+    'reminderSetFailed':
+        'یادآوری تنظیم نشد؛ زمان آینده و مجوز اعلان را بررسی کنید.',
+    'customize': 'شخصی‌سازی فرم',
+    'customizeTitle': 'این دفتر را خودت کن',
+    'customizeNote':
+        'فیلدی را که استفاده نمی‌کنی پنهان کن، مهم‌ترها را بالا ببر، فیلد خودت را بیفزا. آنچه برگه‌ها دارند می‌ماند.',
+    'addField': 'افزودن فیلد دلخواه',
+    'editField': 'ویرایش فیلد',
+    'removeField': 'برداشتن فیلد',
+    'fieldLabelEn': 'برچسب (انگلیسی)',
+    'fieldLabelFa': 'برچسب (فارسی)',
+    'fieldKind': 'نوع فیلد',
+    'fieldRequired': 'ضروری',
+    'fieldDue': 'به‌عنوان موعد',
+    'fieldChoices': 'گزینه‌ها',
+    'addChoice': 'افزودن گزینه',
+    'fieldLocked': 'برگه‌ها به این نیاز دارند',
+    'builtInField': 'اصلی',
+    'ownField': 'دلخواه',
+    'resetForm': 'بازگشت به فرم اصلی',
+    'savePersonal': 'به‌عنوان دفتر خودم ذخیره کن',
+    'nameEn': 'نام (انگلیسی)',
+    'nameFa': 'نام (فارسی)',
+    'deleteNotebook': 'حذف این دفتر',
+    'deleteNotebookBody': '«{n}» برگه‌اش هم با آن می‌رود.',
+    'personalMark': 'دفتر خودت',
+    'fillRequired': 'ضروری',
+    'choiceEmpty': 'دست‌کم یک گزینه بیفزا.',
+    'save': 'ذخیره',
+    'cancel2': 'انصراف',
   },
 );
 
 Future<T?> _notebookPush<T>(BuildContext context, Widget page) {
   final solar = NexModuleCalendar.solarOf(context);
+  // The privacy a notebook screen chose travels with the pages it opens —
+  // an editor pushed from a list that hides amounts hides them too, and
+  // turning it back on there is the same one tap it is on the list.
+  final privacy = NotebookVisibility.of(context);
   return Navigator.of(context).push(
     NexPageRoute<T>(
-      builder: (_) => NexModuleCalendar(solar: solar, child: page),
+      builder: (_) => NexModuleCalendar(
+        solar: solar,
+        child: privacy == null
+            ? page
+            : NotebookVisibility(notifier: privacy, child: page),
+      ),
     ),
   );
 }
 
-class NotebookScreen extends StatelessWidget {
+class NotebookScreen extends StatefulWidget {
   const NotebookScreen({
     super.key,
     required this.store,
@@ -395,36 +496,89 @@ class NotebookScreen extends StatelessWidget {
   final NexHue hue;
 
   @override
+  State<NotebookScreen> createState() => _NotebookScreenState();
+}
+
+class _NotebookScreenState extends State<NotebookScreen> {
+  late Future<List<NotebookTemplate>> _templates;
+  late final StreamSubscription<void> _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _templates = _load();
+    // A form saved or a notebook made one's own while another screen of this
+    // module was open is what this screen rebuilds on, so the landing and
+    // the lists always show the templates as they now are.
+    _changes = widget.store.changes.listen((_) {
+      if (!mounted) return;
+      final templates = _load();
+      setState(() {
+        _templates = templates;
+      });
+    });
+  }
+
+  Future<List<NotebookTemplate>> _load() =>
+      notebookEffectiveTemplates(widget.templates, widget.store);
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final title = strings(context, 'title');
-    if (templates.length == 1) {
-      return _NotebookPages(
-        template: templates.single,
-        store: store,
-        kind: kind,
-        sharedClients: sharedClients,
-        title: title,
-        // The hero's large line is the notebook's own count, read where the
-        // records are: a module page opens on a real number, never on its
-        // own name repeated in a larger size.
-        hero: (
-          icon: icon,
-          moduleId: store.module,
-          eyebrow: title,
-          caption: strings(context, 'tagline'),
-        ),
-        hue: hue,
-      );
-    }
-    return _NotebookLanding(
-      store: store,
-      templates: templates,
-      strings: strings,
-      icon: icon,
-      hue: hue,
-      sharedClients: sharedClients,
-      kind: kind,
-      title: title,
+    final title = widget.strings(context, 'title');
+    return _NotebookPrivacy(
+      child: FutureBuilder<List<NotebookTemplate>>(
+        future: _templates,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _NotebookFailure(onRetry: _reload);
+          final effective = snapshot.data;
+          if (effective == null) return const _NotebookLoading();
+          if (effective.length == 1) {
+            return _NotebookPages(
+              template: effective.single,
+              builtIn: widget.templates,
+              store: widget.store,
+              kind: widget.kind,
+              sharedClients: widget.sharedClients,
+              title: title,
+              // The hero's large line is the notebook's own count, read where the
+              // records are: a module page opens on a real number, never on its
+              // own name repeated in a larger size.
+              hero: (
+                icon: widget.icon,
+                moduleId: widget.store.module,
+                eyebrow: title,
+                caption: widget.strings(context, 'tagline'),
+              ),
+              hue: widget.hue,
+            );
+          }
+          return _NotebookLanding(
+            store: widget.store,
+            templates: effective,
+            builtIn: widget.templates,
+            strings: widget.strings,
+            icon: widget.icon,
+            hue: widget.hue,
+            sharedClients: widget.sharedClients,
+            kind: widget.kind,
+            title: title,
+          );
+        },
+      ),
     );
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    final templates = _load();
+    setState(() {
+      _templates = templates;
+    });
   }
 }

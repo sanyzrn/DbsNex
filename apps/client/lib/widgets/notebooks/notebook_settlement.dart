@@ -230,6 +230,10 @@ class _NotebookOrderSettlement extends StatelessWidget {
     String amountText(BigInt value) => nexTomanText(value, l10n);
     String counted(String one, String many, int n) =>
         words(context, n == 1 ? one : many, {'n': n});
+    // The amounts hide together or show together — a hidden total beside
+    // a visible balance would say less than either alone.
+    final masked = notebookAmountsHidden(context);
+    String shown(BigInt value) => masked ? notebookMaskedAmount : amountText(value);
     // The count words carry their own singular: «۱ payment» against
     // «2 payments», and Persian needs neither.
     final paymentRows = settlement.paymentRows;
@@ -243,12 +247,12 @@ class _NotebookOrderSettlement extends StatelessWidget {
         : words(
             context,
             paymentRows == 1 ? 'settlementPaymentsOne' : 'settlementPayments',
-            {'n': paymentRows, 'amount': amountText(paymentsSum)},
+            {'n': paymentRows, 'amount': shown(paymentsSum)},
           );
     final parts = <String>[
       if (settlement.deposit != null && settlement.deposit != BigInt.zero)
         words(context, 'settlementDeposit', {
-          'amount': amountText(settlement.deposit!),
+          'amount': shown(settlement.deposit!),
         }),
       if (paymentRows > 0) paymentsPart,
     ];
@@ -270,7 +274,7 @@ class _NotebookOrderSettlement extends StatelessWidget {
       _amountRow(
         context,
         words(context, 'settlementTotalLabel'),
-        amountText(total),
+        shown(total),
       ),
       Padding(
         padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
@@ -284,7 +288,7 @@ class _NotebookOrderSettlement extends StatelessWidget {
         _amountRow(
           context,
           words(context, 'settlementPaidLabel'),
-          amountText(paid),
+          shown(paid),
         ),
       // The fill: how much of the total the paid pieces already cover,
       // pictured under the Paid line. An unpaid order shows the empty
@@ -319,14 +323,14 @@ class _NotebookOrderSettlement extends StatelessWidget {
         _amountRow(
           context,
           words(context, 'settlementOverpaidBy'),
-          amountText(balance.abs()),
+          shown(balance.abs()),
           color: theme.colorScheme.error,
         )
       else if (balance != null && balance != BigInt.zero)
         _amountRow(
           context,
           words(context, 'settlementBalanceLabel'),
-          amountText(balance),
+          shown(balance),
           strong: true,
         ),
     ];

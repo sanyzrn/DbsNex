@@ -41,6 +41,7 @@ class _NotebookLanding extends StatefulWidget {
   const _NotebookLanding({
     required this.store,
     required this.templates,
+    required this.builtIn,
     required this.strings,
     required this.icon,
     required this.hue,
@@ -50,7 +51,15 @@ class _NotebookLanding extends StatefulWidget {
   });
 
   final NexModuleStore store;
+
+  /// The templates as the person has made them — overrides applied, personal
+  /// notebooks following.
   final List<NotebookTemplate> templates;
+
+  /// The built-ins themselves, so a pages screen can tell an arrangement
+  /// from a notebook of the person's own.
+  final List<NotebookTemplate> builtIn;
+
   final NexModuleStrings strings;
   final IconData icon;
   final NexHue hue;
@@ -128,6 +137,7 @@ class _NotebookLandingState extends State<_NotebookLanding> {
       context,
       _NotebookPages(
         template: template,
+        builtIn: widget.builtIn,
         store: widget.store,
         kind: widget.kind,
         sharedClients: widget.sharedClients,

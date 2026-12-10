@@ -110,6 +110,32 @@ class _NotebookFieldView extends StatelessWidget {
       NotebookInput.date,
       NotebookInput.photo,
     }.contains(input);
+    // A money figure the screen is hiding is hidden here too — not a blur
+    // to peer through but the same four bullets the cheques show, and the
+    // value behind them is left exactly as it was: the person toggles back
+    // to edit it, and nothing else has to be re-entered.
+    if (input == NotebookInput.money && notebookAmountsHidden(context)) {
+      return InputDecorator(
+        key: fieldKey,
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: error,
+          errorMaxLines: 3,
+          suffixText: NexModuleStrings.persian(context) ? 'ریال' : 'IRR',
+        ),
+        child: SizedBox(
+          height: kMinInteractiveDimension,
+          child: Center(
+            child: Text(
+              notebookMaskedAmount,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final decoration = InputDecoration(
       labelText: label,
       errorText: error,
@@ -144,7 +170,11 @@ class _NotebookFieldView extends StatelessWidget {
       },
       onChanged: (_) => onChanged(text.text),
     );
-    if (input == NotebookInput.photo) {
+    if (input == NotebookInput.photo || input == NotebookInput.reference) {
+      // A reference field is a photo field with a longer history: the same
+      // two ways of choosing one, the same thumbnail of the picture behind
+      // the reference, and the same graceful nothing when the reference is
+      // a filename nobody has or a web link — text remains text either way.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
