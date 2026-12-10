@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import 'nex_caret_movement.dart';
 
 /// How tall the search field's sliver is: the field itself plus its padding.
 const nexSearchHeaderExtent = nexMinTapTarget + NexSpacing.md * 2;

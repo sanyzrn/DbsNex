@@ -153,7 +153,7 @@ class _FundDetailState extends State<FundDetail> {
             icon: const Icon(Icons.ios_share),
           ),
           NexPopupMenuButton<String>(
-            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+            tooltip: AppLocalizations.of(context).moreActions,
             enabled: !busy,
             icon: const Icon(Icons.more_vert),
             onSelected: (action) {

@@ -4,9 +4,13 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 
 import '../../modules/module_api.dart';
+import '../../platform/export_cache.dart' show discardPickedCopy;
 import '../../platform/sharing.dart' show nexSendFileOut;
+import '../../screens/camera_sheet.dart' show nexTakePhoto;
 import '../photo_viewer.dart';
 
 part 'notebook_editor.dart';

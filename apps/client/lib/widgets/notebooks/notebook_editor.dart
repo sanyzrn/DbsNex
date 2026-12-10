@@ -10,6 +10,7 @@ class _NotebookEditor extends StatefulWidget {
     this.record,
     this.copy,
     this.copyFrom,
+    this.continueLegacyCourse = false,
     this.bookingClient,
     this.previousVisit,
     this.siblings = const [],
@@ -23,6 +24,7 @@ class _NotebookEditor extends StatefulWidget {
   final ModuleRecord? record;
   final Map<String, Object?>? copy;
   final String? copyFrom;
+  final bool continueLegacyCourse;
 
   /// Opened from a client's history as the next appointment: a separate
   /// record of its own, the customer already selected, and the words of a
@@ -144,6 +146,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   late String? _courseId = () {
     final existing = notebookText(_initial['courseId']);
     if (existing.isNotEmpty) return existing;
+    if (widget.continueLegacyCourse) return null;
     // Brand-new sessions in a course template receive their own course ID so
     // repeat courses for the same student and different students sharing a
     // name never mix. Existing legacy sessions stay without a course ID so we
@@ -326,8 +329,32 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         widget.sharedClients ? ({...latest}..remove('person')) : latest,
         raw,
       );
+      if (!widget.sharedClients &&
+          widget.continueLegacyCourse &&
+          widget.template.titleKey == 'person') {
+        final copiedPerson = notebookMap(_initial['person']);
+        final copiedId = notebookText(copiedPerson['id']);
+        if (copiedId.isNotEmpty &&
+            saved['person'] != null &&
+            notebookClientId(notebookText(saved['person'])) ==
+                notebookClientId(notebookText(copiedPerson))) {
+          saved['person'] = {
+            ...copiedPerson,
+            ...notebookMap(saved['person']),
+            'id': copiedId,
+          };
+        }
+      }
       if (_courseId case final courseId? when courseId.isNotEmpty) {
         saved['courseId'] = courseId;
+      } else if (widget.continueLegacyCourse) {
+        final sourceKey = notebookCourseKey(widget.template, _initial);
+        final candidateKey = notebookCourseKey(widget.template, saved);
+        if (sourceKey.isNotEmpty && candidateKey == sourceKey) {
+          saved.remove('courseId');
+        } else {
+          saved['courseId'] = _id;
+        }
       }
       _recordRhythmClearMarkers(saved, latest);
       // The reminder choice is part of the record, kept in step with the
@@ -399,6 +426,16 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       }
       await widget.store.put(widget.kind, _id, saved);
       await _draft.clear();
+      // Check if an active future manual reminder exists before arming an
+      // automatic replacement so we can keep record state in sync if arming
+      // fails.
+      final manualAlarm = saved['remind'] == true
+          ? await widget.store.get('__reminder', '${widget.kind}:$_id')
+          : null;
+      final manualAtRaw = manualAlarm?['at'];
+      final manualAt = manualAtRaw is String ? DateTime.tryParse(manualAtRaw) : null;
+      final hasActiveManual =
+          manualAt != null && manualAt.isAfter(DateTime.now());
       // The reminders the page now stands for, armed from what it now is —
       // a change of date moves the ring, and a turn of "remind" off takes
       // it away, without waiting for the app to start again. A reminder
@@ -415,12 +452,27 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         ),
         l10n,
       );
-      if (!armed && saved['remind'] == true && mounted) {
-        nexShowBanner(
-          context,
-          message: notebookScreenStrings(context, 'reminderSetFailed'),
-          kind: NexBannerKind.failed,
-        );
+      if (!armed && saved['remind'] == true) {
+        if (hasActiveManual) {
+          saved['remind'] = false;
+          saved.remove('reminderLead');
+          await widget.store.put(widget.kind, _id, saved);
+        } else if (latest['remind'] == true) {
+          final previousLead = notebookText(latest['reminderLead']);
+          if (previousLead.isNotEmpty) {
+            saved['reminderLead'] = previousLead;
+          } else {
+            saved.remove('reminderLead');
+          }
+          await widget.store.put(widget.kind, _id, saved);
+        }
+        if (mounted) {
+          nexShowBanner(
+            context,
+            message: notebookScreenStrings(context, 'reminderSetFailed'),
+            kind: NexBannerKind.failed,
+          );
+        }
       }
       return (outcome: outcome, cycle: booking?.day);
     });

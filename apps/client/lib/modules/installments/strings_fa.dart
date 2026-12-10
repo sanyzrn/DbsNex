@@ -68,9 +68,15 @@ const installmentsFA = <String, String>{
       'خواندن پیش‌نویس انجام نشد. برای باز کردن فرم دوباره تلاش کنید.',
   'draftContinue': 'ادامهٔ پیش‌نویس',
   'draftFresh': 'شروع با فرم خالی',
+  'startFresh': 'شروع از نو',
+  'draftRestored': 'پیش‌نویس ذخیره‌شده بازگردانی شد',
+  'draftRestoredHint':
+      'خرید نیمه‌تمامت اینجاست. می‌توانی ادامه دهی یا از نو شروع کنی.',
+  'draftCleared': 'فرم خالی آماده شد',
   'draftDiscardTitle': 'پیش‌نویس دور ریخته شود؟',
   'draftDiscardBody': 'فرم ذخیره‌نشده پاک می‌شود. خریدها، پرداخت‌ها و یادآورهای ذخیره‌شده دست نمی‌خورند.',
   'draftDiscardConfirm': 'دور بریز',
+  'amountHidden': 'مبلغ پنهان است',
 
   // Providers
   'provider': 'سرویس',

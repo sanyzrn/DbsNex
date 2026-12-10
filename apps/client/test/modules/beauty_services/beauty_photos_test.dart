@@ -3,8 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/modules/beauty_services/module.dart';
+import 'package:nex_client/widgets/notebooks/notebook_screen.dart'
+    show notebookCameraOverride;
 import 'package:nex_client/widgets/photo_viewer.dart';
 import 'package:nex_core/nex_core.dart'
     show CapturedMedia, MediaPicker, MediaSource;
@@ -103,12 +106,15 @@ class FakePicker implements MediaPicker {
 
   @override
   Future<CapturedMedia?> pickImage(MediaSource source) async {
+    sources.add(source);
     final file = File(
       '${directory.path}${Platform.pathSeparator}shot-${taken++}.png',
     );
     await file.writeAsBytes(png, flush: true);
     return CapturedMedia(path: file.path, name: 'shot.png');
   }
+
+  final sources = <MediaSource>[];
 
   @override
   Future<List<CapturedMedia>> pickMedia() async => const [];
@@ -405,4 +411,67 @@ void main() {
     expect(store.modulePhotoPath('module-nothing.jpg'), isNull);
     expect(store.modulePhotoPath('missing/module-1.jpg'), isNull);
   });
+
+  testWidgets(
+    'Take photo uses Nex custom camera hook while gallery uses MediaPicker',
+    (tester) async {
+      await openNailsEditor(tester);
+      await enterNexText(
+        tester,
+        find.byKey(const ValueKey('notebook-field-person')),
+        'Mina',
+      );
+      await openDetails(tester);
+
+      final cameraChip = find.byKey(
+        const ValueKey('notebook-photo-camera-photo'),
+      );
+      await reveal(tester, cameraChip);
+
+      var customCalls = 0;
+      notebookCameraOverride = (context) async {
+        customCalls++;
+        final file = File(p.join(pickerDir.path, 'custom-camera-shot.png'));
+        await file.writeAsBytes(png, flush: true);
+        return XFile(file.path);
+      };
+      addTearDown(() => notebookCameraOverride = null);
+
+      await tester.tap(cameraChip);
+      await realTime(tester, rounds: 10);
+
+      expect(customCalls, 1);
+      expect(
+        picker.sources,
+        isEmpty,
+        reason: 'Take photo must not route through MediaPicker camera',
+      );
+      expect(
+        find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+        findsOneWidget,
+      );
+      final afterCamera =
+          nexInputController(
+            tester,
+            find.byKey(const ValueKey('notebook-field-photo')),
+          ).text;
+      expect(afterCamera, startsWith('module-beauty_services-'));
+      expect(store.modulePhotoPath(afterCamera), isNotNull);
+
+      // Removing and choosing from gallery still uses MediaPicker(gallery).
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-photo-remove-photo')),
+      );
+      await settleNotebook(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-photo-gallery-photo')),
+      );
+      await realTime(tester, rounds: 10);
+      expect(picker.sources, [MediaSource.gallery]);
+      expect(
+        find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+        findsOneWidget,
+      );
+    },
+  );
 }

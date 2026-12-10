@@ -160,33 +160,33 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
                   children: [
                     // Every label states its direction (ADR-037): a field's
                     // own words are written in whichever alphabet they come.
-                    NexAutoDirection(
+                    NexTextField(
+                      key: const ValueKey('notebook-field-en'),
                       controller: _en,
-                      builder: (context, direction) => TextField(
-                        key: const ValueKey('notebook-field-en'),
-                        controller: _en,
-                        textDirection: direction,
-                        decoration: InputDecoration(
-                          labelText: words(context, 'fieldLabelEn'),
-                          errorText: _en.text.trim().isEmpty && _showErrors
-                              ? words(context, 'fillRequired')
-                              : null,
-                        ),
+                      maxLines: 1,
+                      autocorrect: false,
+                      enableSuggestions: true,
+                      enableIMEPersonalizedLearning: false,
+                      decoration: InputDecoration(
+                        labelText: words(context, 'fieldLabelEn'),
+                        errorText: _en.text.trim().isEmpty && _showErrors
+                            ? words(context, 'fillRequired')
+                            : null,
                       ),
                     ),
                     const SizedBox(height: NexSpacing.md),
-                    NexAutoDirection(
+                    NexTextField(
+                      key: const ValueKey('notebook-field-fa'),
                       controller: _fa,
-                      builder: (context, direction) => TextField(
-                        key: const ValueKey('notebook-field-fa'),
-                        controller: _fa,
-                        textDirection: direction,
-                        decoration: InputDecoration(
-                          labelText: words(context, 'fieldLabelFa'),
-                          errorText: _fa.text.trim().isEmpty && _showErrors
-                              ? words(context, 'fillRequired')
-                              : null,
-                        ),
+                      maxLines: 1,
+                      autocorrect: false,
+                      enableSuggestions: true,
+                      enableIMEPersonalizedLearning: false,
+                      decoration: InputDecoration(
+                        labelText: words(context, 'fieldLabelFa'),
+                        errorText: _fa.text.trim().isEmpty && _showErrors
+                            ? words(context, 'fillRequired')
+                            : null,
                       ),
                     ),
                     const SizedBox(height: NexSpacing.md),
@@ -200,6 +200,8 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
                           value: _input,
                           isDense: true,
                           isExpanded: true,
+                          borderRadius: nexDropdownRadius,
+                          dropdownColor: nexDropdownColor(context),
                           items: [
                             for (final input in NotebookInput.values)
                               if (notebookCustomFieldInputs.contains(input))
@@ -341,32 +343,32 @@ class _ChoiceRowState extends State<_ChoiceRow> {
           Expanded(
             child: Column(
               children: [
-                NexAutoDirection(
+                NexTextField(
+                  key: ValueKey('notebook-choice-en-${widget.index}'),
                   controller: _en,
-                  builder: (context, direction) => TextField(
-                    key: ValueKey('notebook-choice-en-${widget.index}'),
-                    controller: _en,
-                    textDirection: direction,
-                    decoration: InputDecoration(
-                      labelText: words(context, 'fieldLabelEn'),
-                    ),
-                    onChanged: (value) =>
-                        widget.onChange((widget.initial.$1, value, _fa.text)),
+                  maxLines: 1,
+                  autocorrect: false,
+                  enableSuggestions: true,
+                  enableIMEPersonalizedLearning: false,
+                  decoration: InputDecoration(
+                    labelText: words(context, 'fieldLabelEn'),
                   ),
+                  onChanged: (value) =>
+                      widget.onChange((widget.initial.$1, value, _fa.text)),
                 ),
                 const SizedBox(height: NexSpacing.xs),
-                NexAutoDirection(
+                NexTextField(
+                  key: ValueKey('notebook-choice-fa-${widget.index}'),
                   controller: _fa,
-                  builder: (context, direction) => TextField(
-                    key: ValueKey('notebook-choice-fa-${widget.index}'),
-                    controller: _fa,
-                    textDirection: direction,
-                    decoration: InputDecoration(
-                      labelText: words(context, 'fieldLabelFa'),
-                    ),
-                    onChanged: (value) =>
-                        widget.onChange((widget.initial.$1, _en.text, value)),
+                  maxLines: 1,
+                  autocorrect: false,
+                  enableSuggestions: true,
+                  enableIMEPersonalizedLearning: false,
+                  decoration: InputDecoration(
+                    labelText: words(context, 'fieldLabelFa'),
                   ),
+                  onChanged: (value) =>
+                      widget.onChange((widget.initial.$1, _en.text, value)),
                 ),
               ],
             ),
@@ -428,33 +430,33 @@ class _NotebookNameSheetState extends State<_NotebookNameSheet> {
               style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: NexSpacing.md),
-            NexAutoDirection(
+            NexTextField(
+              key: const ValueKey('notebook-name-en'),
               controller: _en,
-              builder: (context, direction) => TextField(
-                key: const ValueKey('notebook-name-en'),
-                controller: _en,
-                textDirection: direction,
-                decoration: InputDecoration(
-                  labelText: words(context, 'nameEn'),
-                  errorText: _en.text.trim().isEmpty && _showErrors
-                      ? words(context, 'fillRequired')
-                      : null,
-                ),
+              maxLines: 1,
+              autocorrect: false,
+              enableSuggestions: true,
+              enableIMEPersonalizedLearning: false,
+              decoration: InputDecoration(
+                labelText: words(context, 'nameEn'),
+                errorText: _en.text.trim().isEmpty && _showErrors
+                    ? words(context, 'fillRequired')
+                    : null,
               ),
             ),
             const SizedBox(height: NexSpacing.md),
-            NexAutoDirection(
+            NexTextField(
+              key: const ValueKey('notebook-name-fa'),
               controller: _fa,
-              builder: (context, direction) => TextField(
-                key: const ValueKey('notebook-name-fa'),
-                controller: _fa,
-                textDirection: direction,
-                decoration: InputDecoration(
-                  labelText: words(context, 'nameFa'),
-                  errorText: _fa.text.trim().isEmpty && _showErrors
-                      ? words(context, 'fillRequired')
-                      : null,
-                ),
+              maxLines: 1,
+              autocorrect: false,
+              enableSuggestions: true,
+              enableIMEPersonalizedLearning: false,
+              decoration: InputDecoration(
+                labelText: words(context, 'nameFa'),
+                errorText: _fa.text.trim().isEmpty && _showErrors
+                    ? words(context, 'fillRequired')
+                    : null,
               ),
             ),
             const SizedBox(height: NexSpacing.md),

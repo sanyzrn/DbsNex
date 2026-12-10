@@ -242,6 +242,8 @@ class _AssetsScreenState extends State<AssetsScreen>
 
   Widget entryMenu(ModuleRecord record, VoidCallback edit) =>
       NexPopupMenuButton<String>(
+        tooltip: AppLocalizations.of(context).moreActions,
+        enabled: !writing,
         onSelected: (choice) {
           if (!revealed.value) return;
           if (choice == 'edit') {

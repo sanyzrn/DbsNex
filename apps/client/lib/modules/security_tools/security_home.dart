@@ -235,6 +235,7 @@ class _SecurityHomeState extends State<SecurityHome> {
                         onTap: _busy ? null : () => _edit(a),
                         trailing: NexPopupMenuButton<String>(
                           tooltip: s(context, 'more'),
+                          enabled: !_busy,
                           icon: const Icon(Icons.more_horiz),
                           onSelected: (v) {
                             if (!_busy && v == 'delete') unawaited(_delete(a));
@@ -244,6 +245,7 @@ class _SecurityHomeState extends State<SecurityHome> {
                               value: 'delete',
                               icon: Icons.delete_outline,
                               label: s(c, 'delete'),
+                              destructive: true,
                             ),
                           ],
                         ),

@@ -250,6 +250,7 @@ class _NotebookQuickLogSheetState extends State<_NotebookQuickLogSheet> {
     final label = column.label.inContext(context);
     final error = _issues[column.key]?.inContext(context);
     final controller = _controllers[column.key]!;
+    final ime = notebookTextInputPolicy(column);
     final box = NexTextField(
       key: ValueKey('notebook-quick-log-${column.key}'),
       controller: controller,
@@ -266,9 +267,9 @@ class _NotebookQuickLogSheetState extends State<_NotebookQuickLogSheet> {
               column.input == NotebookInput.date
           ? TextDirection.ltr
           : null,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
+      autocorrect: ime.autocorrect,
+      enableSuggestions: ime.enableSuggestions,
+      enableIMEPersonalizedLearning: ime.enableIMEPersonalizedLearning,
       keyboardType: switch (column.input) {
         NotebookInput.money => TextInputType.number,
         NotebookInput.date => TextInputType.datetime,

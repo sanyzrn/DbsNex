@@ -411,6 +411,11 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       );
     }
     final delta = instalmentDaysBetween(_today, next.due);
+    final heroAmount = instalmentMoney(
+      context,
+      next.remaining,
+      next.record.unit,
+    );
     final chips = [
       installmentsStrings(
         context,
@@ -432,12 +437,12 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       moduleId: 'installments',
       icon: Icons.calendar_view_month_outlined,
       eyebrow: s(context, 'nextPayment'),
-      headline: instalmentMoney(context, next.remaining, next.record.unit),
+      headline: heroAmount,
       caption:
           '${next.title} · ${instalmentProviderLabel(context, next.record)}',
       chips: chips,
       semanticsLabel:
-          '${s(context, 'nextPayment')}: ${instalmentMoney(context, next.remaining, next.record.unit)}',
+          '${s(context, 'nextPayment')}: ${instalmentMoneySemantics(context, heroAmount) ?? heroAmount}',
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: TextButton.icon(
@@ -456,6 +461,12 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
   Widget _summary(InstallmentTotals totals, String unit) {
     final s = installmentsStrings;
     final theme = Theme.of(context);
+    final totalText = instalmentMoney(context, totals.total, unit);
+    final summaryDetail = [
+      s(context, 'nextOf', {'n': totals.lines.length}),
+      if (totals.overdue > BigInt.zero)
+        '${s(context, 'overdue')}: ${instalmentMoney(context, totals.overdue, unit)}',
+    ].join(' · ');
     return NexPanel(
       child: Padding(
         padding: const EdgeInsets.all(NexSpacing.md),
@@ -482,7 +493,11 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
                     child: Text(
-                      instalmentMoney(context, totals.total, unit),
+                      totalText,
+                      semanticsLabel: instalmentMoneySemantics(
+                        context,
+                        totalText,
+                      ),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: theme.colorScheme.primary,
                       ),
@@ -493,11 +508,8 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
             ),
             const SizedBox(height: NexSpacing.xs),
             Text(
-              [
-                s(context, 'nextOf', {'n': totals.lines.length}),
-                if (totals.overdue > BigInt.zero)
-                  '${s(context, 'overdue')}: ${instalmentMoney(context, totals.overdue, unit)}',
-              ].join(' · '),
+              summaryDetail,
+              semanticsLabel: instalmentMoneySemantics(context, summaryDetail),
               style: theme.textTheme.bodySmall,
             ),
           ],

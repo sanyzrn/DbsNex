@@ -47,7 +47,7 @@ extension _MedicineDetailBody on _MedicineDetailSheetState {
                 ),
                 NexPopupMenuButton<String>(
                   key: const ValueKey('medicine-detail-menu'),
-                  tooltip: strings(context, 'detailsTitle'),
+                  tooltip: AppLocalizations.of(context).moreActions,
                   onSelected: (value) => unawaited(_runAction(value)),
                   itemBuilder: (menuContext) => [
                     nexMenuItem(

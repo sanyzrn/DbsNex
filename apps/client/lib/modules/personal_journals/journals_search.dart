@@ -121,6 +121,7 @@ class _JournalsSearchPageState extends State<JournalsSearchPage> {
                   controller: _search,
                   hintText: words(context, 'searchHint'),
                   private: true,
+                  enableSuggestions: true,
                   onChanged: (_) => setState(() {}),
                 ),
               ),

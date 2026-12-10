@@ -609,4 +609,56 @@ void main() {
     expect(move(5, forward: true), isNull);
     expect(move(0, forward: false), isNull);
   });
+
+  testWidgets(
+    'Persian arrow movement stays visual while IME composing is active',
+    (tester) async {
+      // Multiline NexParagraphEditor (Installments / Notebook notes)
+      final multiline = await pump(tester, 'سلام');
+      multiline.value = const TextEditingValue(
+        text: 'سلام',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 4),
+      );
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(multiline.selection.baseOffset, 1);
+      expect(multiline.value.composing.isCollapsed, isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(multiline.selection.baseOffset, 2);
+
+      // Single-line NexTextField (Notebook text fields)
+      final single = TextEditingController(text: 'سلام');
+      addTearDown(single.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                child: NexTextField(
+                  controller: single,
+                  maxLines: 1,
+                  autofocus: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      single.value = const TextEditingValue(
+        text: 'سلام',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 4),
+      );
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(single.selection.baseOffset, 1);
+      expect(single.value.composing.isCollapsed, isTrue);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(single.selection.baseOffset, 2);
+    },
+  );
 }

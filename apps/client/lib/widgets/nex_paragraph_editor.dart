@@ -18,7 +18,6 @@ import 'package:nex_ui/widgets/nex_selection_highlight.dart'
 import 'package:super_editor/super_editor.dart';
 
 import '../l10n/app_localizations.dart';
-import 'nex_caret_movement.dart';
 import 'text_format_menu.dart';
 
 part 'nex_paragraph_editor_caret_scroll.dart';

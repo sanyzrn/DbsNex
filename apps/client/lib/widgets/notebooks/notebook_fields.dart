@@ -86,6 +86,8 @@ class _NotebookFieldView extends StatelessWidget {
             value: current,
             isDense: true,
             isExpanded: true,
+            borderRadius: nexDropdownRadius,
+            dropdownColor: nexDropdownColor(context),
             items: [
               DropdownMenuItem(value: '', child: Text(words(context, 'unset'))),
               if (current.isNotEmpty &&
@@ -116,7 +118,9 @@ class _NotebookFieldView extends StatelessWidget {
     // to edit it, and nothing else has to be re-entered.
     if (input == NotebookInput.money && notebookAmountsHidden(context)) {
       return Semantics(
-        label: '$title, ${words(context, 'amountHidden')}',
+        label: error == null
+            ? '$title, ${words(context, 'amountHidden')}'
+            : '$title, ${words(context, 'amountHidden')}, $error',
         excludeSemantics: true,
         child: InputDecorator(
           key: fieldKey,
@@ -156,6 +160,7 @@ class _NotebookFieldView extends StatelessWidget {
           ? (NexModuleStrings.persian(context) ? 'ریال' : 'IRR')
           : null,
     );
+    final ime = notebookTextInputPolicy(field);
     final box = NexTextField(
       key: fieldKey,
       controller: text,
@@ -164,9 +169,9 @@ class _NotebookFieldView extends StatelessWidget {
       maxLines: input == NotebookInput.notes ? 5 : 1,
       textDirection: numeric ? TextDirection.ltr : null,
       decoration: decoration,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
+      autocorrect: ime.autocorrect,
+      enableSuggestions: ime.enableSuggestions,
+      enableIMEPersonalizedLearning: ime.enableIMEPersonalizedLearning,
       keyboardType: switch (input) {
         NotebookInput.count || NotebookInput.money => TextInputType.number,
         NotebookInput.time || NotebookInput.date => TextInputType.datetime,
@@ -237,6 +242,11 @@ class _NotebookFieldView extends StatelessWidget {
   }
 }
 
+/// Test hook to intercept "Take photo" in widget tests without invoking
+/// platform camera channels.
+@visibleForTesting
+Future<XFile?> Function(BuildContext)? notebookCameraOverride;
+
 /// The photo a notebook field carries: the actual picture behind the
 /// reference, or the two ways of choosing one. The reference itself stays
 /// plain text — a filename or a web address a person typed by hand still
@@ -261,7 +271,20 @@ class _NotebookPhotoActions extends StatelessWidget {
   Future<void> pick(BuildContext context, {required bool camera}) async {
     final store = this.store;
     if (store == null) return;
-    final reference = await store.pickModulePhoto(camera: camera);
+    final String? reference;
+    if (!camera) {
+      reference = await store.pickModulePhoto(camera: false);
+    } else {
+      final shot = await (notebookCameraOverride ?? nexTakePhoto)(context);
+      if (shot == null) return;
+      try {
+        reference = await store.saveModulePhoto(shot.path);
+      } finally {
+        try {
+          await discardPickedCopy(shot.path, await getTemporaryDirectory());
+        } catch (_) {}
+      }
+    }
     if (reference == null || !context.mounted) return;
     controller.text = reference;
     onChanged(reference);

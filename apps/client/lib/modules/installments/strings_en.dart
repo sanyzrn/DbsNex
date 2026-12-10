@@ -65,9 +65,15 @@ const installmentsEN = <String, String>{
   'draftReadError': 'Could not read the draft. Retry to open the form.',
   'draftContinue': 'Continue draft',
   'draftFresh': 'Start with an empty form',
+  'startFresh': 'Start fresh',
+  'draftRestored': 'Saved draft restored',
+  'draftRestoredHint':
+      'Your unfinished purchase is still here. Keep editing or start fresh.',
+  'draftCleared': 'Started with an empty form',
   'draftDiscardTitle': 'Discard the draft?',
   'draftDiscardBody': 'The unsaved purchase form will be cleared. Saved purchases, payments and reminders are not touched.',
   'draftDiscardConfirm': 'Discard',
+  'amountHidden': 'Amount hidden',
 
   // Providers
   'provider': 'Provider',

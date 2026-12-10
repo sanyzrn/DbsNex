@@ -227,7 +227,7 @@ class _OccasionDetailScreenState extends State<OccasionDetailScreen> {
             itemBuilder: (context) => [
               nexMenuItem(
                 value: 'favorite',
-                icon: Icons.star_outline,
+                icon: occasion.favorite ? Icons.star : Icons.star_outline,
                 label: strings(
                   context,
                   occasion.favorite ? 'unfavorite' : 'favorite',
@@ -235,12 +235,16 @@ class _OccasionDetailScreenState extends State<OccasionDetailScreen> {
               ),
               nexMenuItem(
                 value: 'mute',
-                icon: Icons.notifications_off_outlined,
+                icon: occasion.muted
+                    ? Icons.notifications_outlined
+                    : Icons.notifications_off_outlined,
                 label: strings(context, occasion.muted ? 'unmute' : 'mute'),
               ),
               nexMenuItem(
                 value: 'archive',
-                icon: Icons.archive_outlined,
+                icon: occasion.archived
+                    ? Icons.unarchive_outlined
+                    : Icons.archive_outlined,
                 label: strings(
                   context,
                   occasion.archived ? 'unarchive' : 'archive',

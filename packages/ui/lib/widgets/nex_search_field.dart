@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens/nex_text_direction.dart';
 import '../tokens/nex_tokens.dart';
+import 'nex_caret_movement.dart';
 
 /// Where a [NexSearchField] sits, which decides only its ground.
 enum NexSearchFieldGround {
@@ -51,6 +52,9 @@ class NexSearchField extends StatefulWidget {
     this.enabled = true,
     this.clearable = true,
     this.private = false,
+    this.autocorrect,
+    this.enableSuggestions,
+    this.enableIMEPersonalizedLearning,
     this.dense = false,
     this.textDirection,
     this.textInputAction = TextInputAction.search,
@@ -75,6 +79,9 @@ class NexSearchField extends StatefulWidget {
 
   /// No suggestions, autocorrect or keyboard learning.
   final bool private;
+  final bool? autocorrect;
+  final bool? enableSuggestions;
+  final bool? enableIMEPersonalizedLearning;
   final bool dense;
 
   /// Fixed direction; null follows the text.
@@ -155,25 +162,29 @@ class _NexSearchFieldState extends State<NexSearchField> {
     );
   }
 
-  Widget _field(BuildContext context, TextDirection? direction) => TextField(
-    key: widget.fieldKey,
-    controller: widget.controller,
-    focusNode: widget.focusNode,
-    autofocus: widget.autofocus,
-    enabled: widget.enabled,
-    textDirection: widget.textDirection ?? direction,
-    textAlign: TextAlign.start,
-    // A word's own width, as the app's other fields select (not the line's).
-    selectionWidthStyle: BoxWidthStyle.tight,
-    textInputAction: widget.textInputAction,
-    autocorrect: !widget.private,
-    enableSuggestions: !widget.private,
-    enableIMEPersonalizedLearning: !widget.private,
-    contextMenuBuilder: widget.contextMenuBuilder ?? _defaultMenu,
-    onChanged: widget.onChanged,
-    onSubmitted: widget.onSubmitted,
-    decoration: _decoration(context),
-  );
+  Widget _field(BuildContext context, TextDirection? direction) =>
+      NexVisualCaretKeys(
+        child: TextField(
+          key: widget.fieldKey,
+          controller: widget.controller,
+          focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
+          enabled: widget.enabled,
+          textDirection: widget.textDirection ?? direction,
+          textAlign: TextAlign.start,
+          // A word's own width, as the app's other fields select (not the line's).
+          selectionWidthStyle: BoxWidthStyle.tight,
+          textInputAction: widget.textInputAction,
+          autocorrect: widget.autocorrect ?? !widget.private,
+          enableSuggestions: widget.enableSuggestions ?? !widget.private,
+          enableIMEPersonalizedLearning:
+              widget.enableIMEPersonalizedLearning ?? !widget.private,
+          contextMenuBuilder: widget.contextMenuBuilder ?? _defaultMenu,
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          decoration: _decoration(context),
+        ),
+      );
 
   static Widget _defaultMenu(
     BuildContext context,

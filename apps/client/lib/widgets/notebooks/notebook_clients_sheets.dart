@@ -335,6 +335,7 @@ class _NotebookClientPickerState extends State<_NotebookClientPicker> {
               fieldKey: const ValueKey('notebook-client-search'),
               controller: _search,
               private: true,
+              enableSuggestions: true,
               hintText: words(context, 'clientSearch'),
               onChanged: (_) => setState(() {}),
             ),

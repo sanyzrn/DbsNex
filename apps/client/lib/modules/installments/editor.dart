@@ -67,6 +67,9 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
   Set<int> _days = {0, 2};
   bool _saving = false;
   bool _initializing = true;
+  bool _restoredDraft = false;
+  bool _startFreshShown = false;
+  String _defaultUnit = 'toman';
   String? _error;
   String? _invalidRowId;
   late final NexModuleFormDraft _draft;
@@ -187,9 +190,11 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     if (!mounted) return;
     setState(() {
       _managedProviders = settings.providers;
+      _defaultUnit = settings.irrUnit.key;
       _initializing = false;
       if (_draft.loadFailed) return;
       if (body != null) {
+        if (_existing == null) _restoredDraft = true;
         if (body['recordId'] case final String id
             when _existing == null && id.isNotEmpty) {
           _recordId = id;
@@ -198,6 +203,7 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
       } else if (_existing == null) {
         _unit = settings.irrUnit.key;
       }
+      _startFreshShown = _canStartFresh;
     });
     if (_draft.loadFailed) return;
     _draft.resume(markCurrentAsClean: true);
@@ -324,11 +330,118 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
     return value == null ? null : BigInt.from(value);
   }
 
-  void _touch() => _draft.changed();
+  void _touch() {
+    _draft.changed();
+    _syncStartFreshMenu();
+  }
 
   void _changed() {
     _draft.changed();
     if (!_rowsTouched && _existing == null) _rebuild();
+    _syncStartFreshMenu();
+  }
+
+  bool get _canStartFresh {
+    if (_existing != null || _initializing || _draft.loadFailed) return false;
+    if (_restoredDraft) return true;
+    final todayKey = instalmentDayKey(_today);
+    return _title.text.trim().isNotEmpty ||
+        _total.text.trim().isNotEmpty ||
+        _order.text.trim().isNotEmpty ||
+        _seller.text.trim().isNotEmpty ||
+        _note.text.trim().isNotEmpty ||
+        _receipt.text.trim().isNotEmpty ||
+        _down.text.trim().isNotEmpty ||
+        _rows.isNotEmpty ||
+        _provider != 'digipay' ||
+        _providerName.isNotEmpty ||
+        _providerCustomId.isNotEmpty ||
+        _mode != 'monthly' ||
+        _countValue != 4 ||
+        _downOutside ||
+        _firstPaid ||
+        _remind ||
+        _remindDeadline ||
+        _privateAlert ||
+        instalmentDraftDayText(_firstDue.text) != todayKey ||
+        instalmentDraftDayText(_purchaseDate.text) != todayKey;
+  }
+
+  void _syncStartFreshMenu() {
+    final show = _canStartFresh;
+    if (show != _startFreshShown && mounted) {
+      setState(() => _startFreshShown = show);
+    }
+  }
+
+  Future<void> _startFresh() async {
+    if (_existing != null || _saving || _initializing) return;
+    final s = installmentsStrings;
+    final discard = await nexShowDialog<bool>(
+      context: context,
+      builder: (dialogContext) => NexAlertDialog(
+        title: Text(s(dialogContext, 'draftDiscardTitle')),
+        content: NexDialogBody(
+          child: Text(s(dialogContext, 'draftDiscardBody')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(s(dialogContext, 'close')),
+          ),
+          TextButton(
+            key: const ValueKey('installments-editor-draft-discard'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: Text(s(dialogContext, 'draftDiscardConfirm')),
+          ),
+        ],
+      ),
+    );
+    if (discard != true || !mounted) return;
+    await _draft.clear();
+    if (!mounted) return;
+    final todayKey = instalmentDayKey(_today);
+    setState(() {
+      for (final row in _rows) {
+        row.dispose();
+      }
+      _rows.clear();
+      _rowKeys.clear();
+      _title.clear();
+      _total.clear();
+      _order.clear();
+      _seller.clear();
+      _note.clear();
+      _receipt.clear();
+      _down.clear();
+      _firstDue.text = todayKey;
+      _purchaseDate.text = todayKey;
+      _provider = 'digipay';
+      _providerName = '';
+      _providerCustomId = '';
+      _unit = _defaultUnit;
+      _mode = 'monthly';
+      _countValue = 4;
+      _downOutside = false;
+      _firstPaid = false;
+      _rowsTouched = false;
+      _schedulePending = false;
+      _remind = false;
+      _remindDeadline = false;
+      _privateAlert = false;
+      _days = {0, 2};
+      _error = null;
+      _invalidRowId = null;
+      _detailsOpen = false;
+      _restoredDraft = false;
+      _startFreshShown = false;
+      _recordId = widget.store.newId();
+    });
+    _draft.resume(markCurrentAsClean: true);
+    nexShowBanner(context, message: s(context, 'draftCleared'));
   }
 
   void _generationChanged() {
@@ -506,7 +619,26 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
         title: Text(
           s(context, _existing == null ? 'addPurchase' : 'editSchedule'),
         ),
-        actions: const [InstallmentPrivacyButton()],
+        actions: [
+          const InstallmentPrivacyButton(),
+          if (_canStartFresh)
+            NexPopupMenuButton<String>(
+              key: const ValueKey('installments-editor-menu'),
+              tooltip: AppLocalizations.of(context).moreActions,
+              enabled: !_saving && !_initializing,
+              onSelected: (action) {
+                if (action == 'fresh') unawaited(_startFresh());
+              },
+              itemBuilder: (menuContext) => [
+                nexMenuItem(
+                  value: 'fresh',
+                  icon: Icons.restart_alt,
+                  label: s(menuContext, 'startFresh'),
+                  destructive: true,
+                ),
+              ],
+            ),
+        ],
       ),
       body: _initializing
           ? const Center(child: CircularProgressIndicator())
@@ -527,6 +659,64 @@ class _InstallmentEditorState extends State<InstallmentEditor> {
                 NexSpacing.xl + nexBottomInset(context),
               ),
               children: [
+                if (_existing == null && _restoredDraft) ...[
+                  NexPanel(
+                    key: const ValueKey('installments-draft-banner'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(NexSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.edit_note_outlined,
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: NexSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s(context, 'draftRestored'),
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                    const SizedBox(height: NexSpacing.xs),
+                                    Text(
+                                      s(context, 'draftRestoredHint'),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: NexSpacing.xs),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              key: const ValueKey('installments-start-fresh'),
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(_startFresh()),
+                              icon: const Icon(Icons.restart_alt),
+                              label: Text(s(context, 'startFresh')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                ],
                 InstalmentProviderField(
                   fieldKey: const ValueKey('installments-provider'),
                   label: s(context, 'purchaseProvider'),

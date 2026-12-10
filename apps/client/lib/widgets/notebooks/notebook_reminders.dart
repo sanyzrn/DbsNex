@@ -161,7 +161,7 @@ class _NotebookReminderSectionState extends State<_NotebookReminderSection> {
                 ),
               ),
             ),
-          if (widget.choice != 'off' && customAt != null)
+          if (widget.choice != 'off' && when != null && customAt != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
               child: Text(

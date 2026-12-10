@@ -237,6 +237,7 @@ class _StudioLabState extends State<StudioLab> {
                             alignment: AlignmentDirectional.centerEnd,
                             child: NexPopupMenuButton<String>(
                               key: const ValueKey('studio-lab-version'),
+                              tooltip: s(c, 'runVersion'),
                               initialValue: versionKey,
                               onSelected: (v) => setSheet(() => versionKey = v),
                               itemBuilder: (c) => [

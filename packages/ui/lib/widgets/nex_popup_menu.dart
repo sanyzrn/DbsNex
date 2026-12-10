@@ -544,7 +544,10 @@ class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
       constraints: nexMenuConstraints,
       popUpAnimationStyle:
           widget.popUpAnimationStyle ??
-          AnimationStyle(duration: NexMotion.standard, curve: NexMotion.curve),
+          AnimationStyle(
+            duration: NexMotion.of(context, NexMotion.standard),
+            curve: NexMotion.curve,
+          ),
       initialValue: glass ? null : widget.initialValue,
       onOpened: () {
         _showScrim();

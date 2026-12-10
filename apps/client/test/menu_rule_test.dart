@@ -2,7 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nex_ui/nex_ui.dart';
+import 'package:nex_client/modules/lent_borrowed/loans_screen.dart';
+import 'package:nex_client/modules/module_api.dart';
+import 'package:nex_client/modules/occasions/occasion_detail.dart';
+import 'package:nex_client/modules/parking/parking_screen.dart';
+
+import 'support/nex_harness.dart';
 
 /// Every menu in the app is the card's hold menu: the same width, corners,
 /// surface and padding, an icon on every action line, red for what destroys.
@@ -27,6 +32,37 @@ void main() {
       reason:
           'Use NexPopupMenuButton with nexMenuItem (or nexShowContextMenu); '
           'see docs/16-design-language.md, Menus.',
+    );
+  });
+
+  test('every module dropdown uses nexDropdownRadius and nexDropdownColor', () {
+    final dropdownCall = RegExp(r'\bDropdownButton(?:FormField)?\s*<');
+    final offenders = <String>[];
+    for (final root in [
+      Directory('lib/modules'),
+      Directory('lib/widgets/notebooks'),
+    ]) {
+      for (final file in root.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final text = file.readAsStringSync();
+        for (final match in dropdownCall.allMatches(text)) {
+          final end = (match.start + 600).clamp(0, text.length);
+          final window = text.substring(match.start, end);
+          if (!window.contains('nexDropdownRadius') ||
+              !window.contains('nexDropdownColor')) {
+            offenders.add(file.path);
+            break;
+          }
+        }
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Set borderRadius: nexDropdownRadius and dropdownColor: '
+          'nexDropdownColor(context) on every DropdownButton / '
+          'DropdownButtonFormField (docs/16-design-language.md, Menus).',
     );
   });
 
@@ -85,4 +121,82 @@ void main() {
       BorderRadius.circular(NexRadius.lg),
     );
   });
+
+  testWidgets(
+    'module menus match More Actions reference: icons, destructive ink, tooltips, and toggled state icons',
+    (tester) async {
+      final h = await NexTestHarness.create(name: 'menu_parity_');
+      addTearDown(h.dispose);
+
+      Widget app(Widget home) => MaterialApp(
+        theme: nexLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      );
+
+      // 1. Lent & Borrowed: every item has an icon + active radio indicator.
+      await tester.pumpWidget(
+        app(LoansScreen(store: NexModuleStore(h.services, 'lent_borrowed'))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('loans-units')));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+      expect(find.byIcon(Icons.call_split_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.credit_card_outlined), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // 2. Parking: Clear past parking uses destructive error ink and More actions tooltip.
+      final parkingStore = NexModuleStore(h.services, 'parking');
+      await tester.runAsync(() async {
+        await parkingStore.put('session', 'p1', {
+          'place': 'North',
+          'startedAt': DateTime(2026, 1, 1, 9).toUtc().toIso8601String(),
+          'foundAt': DateTime(2026, 1, 1, 10).toUtc().toIso8601String(),
+        });
+      });
+      await tester.pumpWidget(app(ParkingScreen(store: parkingStore)));
+      await tester.pumpAndSettle();
+      final parkingMenu = tester.widget<NexPopupMenuButton<String>>(
+        find.byKey(const ValueKey('parking-menu')),
+      );
+      expect(parkingMenu.tooltip, 'More actions');
+      await tester.tap(find.byKey(const ValueKey('parking-menu')));
+      await tester.pumpAndSettle();
+      final clearLabel = tester.widget<Text>(find.text('Clear past parking'));
+      expect(
+        clearLabel.style?.color,
+        nexMenuErrorColor(tester.element(find.text('Clear past parking'))),
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // 3. Occasions: active toggle states flip their icons.
+      final occStore = NexModuleStore(h.services, 'occasions');
+      await tester.runAsync(() async {
+        await occStore.put('occasion', 'o1', {
+          'title': 'Birthday',
+          'kind': 'birthday',
+          'calendar': 'gregorian',
+          'month': 5,
+          'day': 10,
+          'favorite': true,
+          'muted': true,
+          'archived': true,
+        });
+      });
+      await tester.pumpWidget(
+        app(OccasionDetailScreen(store: occStore, occasionId: 'o1')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('occasion-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.star), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.unarchive_outlined), findsOneWidget);
+    },
+  );
 }

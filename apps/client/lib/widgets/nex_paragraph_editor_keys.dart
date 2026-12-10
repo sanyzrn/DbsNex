@@ -222,7 +222,7 @@ extension _NexParagraphKeys on NexParagraphEditorState {
       return pass;
     }
     final selection = _composer.selection;
-    if (selection == null || _composer.composingRegion.value != null) {
+    if (selection == null) {
       return pass;
     }
     final extent = selection.extent;
@@ -309,6 +309,9 @@ extension _NexParagraphKeys on NexParagraphEditorState {
         editContext.commonOps.moveCaretDownstream(expand: expand);
       } else {
         editContext.commonOps.moveCaretUpstream(expand: expand);
+      }
+      if (_composer.composingRegion.value != null) {
+        _editor.execute([const ClearComposingRegionRequest()]);
       }
       return ExecutionInstruction.haltExecution;
     }
@@ -432,6 +435,9 @@ extension _NexParagraphKeys on NexParagraphEditorState {
         expand: expand,
         movementModifier: MovementModifier.word,
       );
+    }
+    if (_composer.composingRegion.value != null) {
+      _editor.execute([const ClearComposingRegionRequest()]);
     }
     return ExecutionInstruction.haltExecution;
   }

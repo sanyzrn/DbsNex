@@ -66,7 +66,7 @@ extension _WarrantyDetailBody on _WarrantyDetailPageState {
 
   Widget _menu(BuildContext context) => NexPopupMenuButton<String>(
     key: const ValueKey('warranty-detail-menu'),
-    tooltip: warrantyStrings(context, 'detailsTitle'),
+    tooltip: AppLocalizations.of(context).moreActions,
     onSelected: (value) => unawaited(_runAction(value)),
     itemBuilder: (menuContext) => [
       if (WarrantyModels.readArchived(_body!))

@@ -68,9 +68,14 @@ class InstallmentPrivateInput extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => hidden
-      ? const SizedBox(
+      ? SizedBox(
           height: kMinInteractiveDimension,
-          child: Center(child: Text('••••')),
+          child: Center(
+            child: Text(
+              '••••',
+              semanticsLabel: installmentsStrings(context, 'amountHidden'),
+            ),
+          ),
         )
       : child;
 }

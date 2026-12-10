@@ -180,7 +180,7 @@ class _HistoryRow extends StatelessWidget {
                 if (entry.starred)
                   nexMenuItem(
                     value: _HistoryAction.unstar,
-                    icon: Icons.star_outline_rounded,
+                    icon: Icons.star_rounded,
                     label: strings(context, 'unfavorite'),
                   )
                 else

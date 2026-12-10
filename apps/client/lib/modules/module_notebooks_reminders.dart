@@ -128,16 +128,23 @@ List<({NotebookReminderLead lead, DateTime at})> notebookReminderPlan(
   return [(lead: lead, at: at)];
 }
 
-/// The key a notebook reminder is kept under: `page:{record}:{lead}` — the
+/// The key a notebook reminder is kept under: `{kind}:{record}:{lead}` — the
 /// kind the platform's own reconciliation already knows how to follow, so
 /// an archived page's reminders fall away with it even when the notebook
 /// never speaks again.
-String notebookReminderKey(String recordId, NotebookReminderLead lead) =>
-    'page:$recordId:${lead.key}';
+String notebookReminderKey(
+  String recordId,
+  NotebookReminderLead lead, {
+  String kind = 'page',
+}) => '$kind:$recordId:${lead.key}';
 
-bool _isNotebookReminderKey(String id, String recordId) =>
-    id.startsWith('page:$recordId:') &&
-    NotebookReminderLead.byKey(id.substring('page:$recordId:'.length)) != null;
+bool _isNotebookReminderKey(
+  String id,
+  String recordId, {
+  String kind = 'page',
+}) =>
+    id.startsWith('$kind:$recordId:') &&
+    NotebookReminderLead.byKey(id.substring('$kind:$recordId:'.length)) != null;
 
 /// What the notification says — the notebook's own name, the record's own
 /// title, the day on the wall, and the clock only if the person wrote one.
@@ -187,52 +194,78 @@ Future<bool> armNotebookReminders(
 }) async {
   final plan = notebookReminderPlan(template, record.body, now: now);
   final alarms = existing ?? await store.list('__reminder');
-  final manualKey = 'page:${record.id}';
+  final kind = record.kind.isEmpty ? 'page' : record.kind;
+  final manualKey = '$kind:${record.id}';
   final hasManual = alarms.any((alarm) => alarm.id == manualKey);
-  final keys = {
-    for (final alarm in plan) notebookReminderKey(record.id, alarm.lead),
+  final existingAutoKeys = {
     for (final alarm in alarms)
-      if (_isNotebookReminderKey(alarm.id, record.id)) alarm.id,
+      if (_isNotebookReminderKey(alarm.id, record.id, kind: kind)) alarm.id,
+  };
+  final plannedByKey = {
+    for (final alarm in plan)
+      notebookReminderKey(record.id, alarm.lead, kind: kind): alarm,
   };
   var ok = true;
+  final failedNewKeys = <String>[];
+  // Phase 1: schedule replacement automatic alarms BEFORE clearing any existing
+  // manual or automatic alarm so a scheduling failure (e.g. denied permission
+  // or OS rejection) preserves what the person already had armed.
+  for (final entry in plannedByKey.entries) {
+    final key = entry.key;
+    final planned = entry.value;
+    bool scheduled;
+    try {
+      scheduled = await store.setReminder(
+        key,
+        sourceKind: kind,
+        sourceId: record.id,
+        at: planned.at,
+        // The notebook's own name is the title — the notification shade
+        // says which planner is calling, and the module's name would say
+        // the app instead.
+        title: l10n.localeName.startsWith('fa') ? template.fa : template.en,
+        body: notebookReminderText(
+          template,
+          record.body,
+          persian: l10n.localeName.startsWith('fa'),
+          solar: store.solarCalendar,
+        ),
+      );
+    } catch (_) {
+      scheduled = false;
+    }
+    if (!scheduled) {
+      ok = false;
+      if (!existingAutoKeys.contains(key)) {
+        failedNewKeys.add(key);
+      }
+    }
+  }
+  // Phase 2: if scheduling failed, keep the existing manual and prior
+  // automatic alarms intact and clean up any orphaned failed intents.
+  if (!ok) {
+    for (final key in failedNewKeys) {
+      try {
+        await store.withdrawReminder(key);
+      } catch (_) {}
+    }
+    return false;
+  }
   // When an explicit save arms an automatic lead reminder, clear any manual
   // custom reminder on the same page so the person does not receive duplicate
   // notifications for one record.
   if (!upkeep && plan.isNotEmpty && hasManual) {
     await store.clearReminder(manualKey);
   }
-  for (final key in keys) {
-    final planned = plan
-        .where((alarm) => notebookReminderKey(record.id, alarm.lead) == key)
-        .firstOrNull;
-    if (planned == null) {
-      if (upkeep) {
-        await store.withdrawReminder(key);
-      } else {
-        await store.clearReminder(key);
-      }
+  for (final key in existingAutoKeys) {
+    if (plannedByKey.containsKey(key)) continue;
+    if (upkeep) {
+      await store.withdrawReminder(key);
     } else {
-      ok =
-          await store.setReminder(
-            key,
-            sourceKind: 'page',
-            sourceId: record.id,
-            at: planned.at,
-            // The notebook's own name is the title — the notification shade
-            // says which planner is calling, and the module's name would say
-            // the app instead.
-            title: l10n.localeName.startsWith('fa') ? template.fa : template.en,
-            body: notebookReminderText(
-              template,
-              record.body,
-              persian: l10n.localeName.startsWith('fa'),
-              solar: store.solarCalendar,
-            ),
-          ) &&
-          ok;
+      await store.clearReminder(key);
     }
   }
-  return ok;
+  return true;
 }
 
 /// Keeps every page of every notebook of this module in step with its own

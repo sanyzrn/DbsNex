@@ -580,6 +580,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
               NexSearchField(
                 controller: _search,
                 private: true,
+                enableSuggestions: true,
                 hintText: words(context, 'clientSearch'),
                 onChanged: (_) => setState(() {}),
               ),

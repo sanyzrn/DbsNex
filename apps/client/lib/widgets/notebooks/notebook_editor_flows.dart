@@ -202,6 +202,7 @@ extension _NotebookEditorFlows on _NotebookEditorState {
         sharedClients: widget.sharedClients,
         copy: copy,
         copyFrom: _id,
+        continueLegacyCourse: courseId.isEmpty,
       ),
     );
   }
@@ -250,9 +251,13 @@ extension _NotebookEditorFlows on _NotebookEditorState {
     }
     if (!hadAuto) return;
     for (final lead in NotebookReminderLead.values) {
-      await widget.store.clearReminder(notebookReminderKey(_id, lead));
+      await widget.store.clearReminder(
+        notebookReminderKey(_id, lead, kind: widget.kind),
+      );
     }
+    if (!mounted || _busy) return;
     final latest = await widget.store.get(widget.kind, _id);
+    if (!mounted || _busy) return;
     if (latest != null && latest['remind'] == true) {
       final updated = {...latest}
         ..['remind'] = false

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
-import 'nex_caret_movement.dart';
 import 'nex_paragraph_editor.dart';
 import 'text_format_menu.dart';
 

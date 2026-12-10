@@ -608,6 +608,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
           controller: _search,
           hintText: words(context, 'search'),
           private: true,
+          enableSuggestions: true,
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: NexSpacing.xs),
