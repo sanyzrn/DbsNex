@@ -209,10 +209,7 @@ class _NotebookViewBand extends StatelessWidget {
           ),
           const SizedBox(width: NexSpacing.sm),
           Expanded(
-            child: Divider(
-              color: theme.colorScheme.outlineVariant,
-              height: 1,
-            ),
+            child: Divider(color: theme.colorScheme.outlineVariant, height: 1),
           ),
         ],
       ),

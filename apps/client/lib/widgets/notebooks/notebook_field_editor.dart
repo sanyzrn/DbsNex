@@ -147,7 +147,10 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              words(context, widget.existing == null ? 'addField' : 'editField'),
+              words(
+                context,
+                widget.existing == null ? 'addField' : 'editField',
+              ),
               style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: NexSpacing.md),
@@ -248,9 +251,8 @@ class _NotebookFieldEditorSheetState extends State<_NotebookFieldEditorSheet> {
                           index: index,
                           initial: option,
                           onChange: (value) => _options[index] = value,
-                          onRemove: () => setState(
-                            () => _options.removeAt(index),
-                          ),
+                          onRemove: () =>
+                              setState(() => _options.removeAt(index)),
                         ),
                       Align(
                         alignment: AlignmentDirectional.centerStart,

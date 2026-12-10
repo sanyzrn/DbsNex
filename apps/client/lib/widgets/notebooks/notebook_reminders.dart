@@ -41,10 +41,11 @@ class _NotebookReminderSection extends StatelessWidget {
       for (final lead in NotebookReminderLead.values)
         (key: lead.key, label: lead.label.inContext(context)),
     ];
-    final plan = notebookReminderPlan(
-      template,
-      {...raw, 'remind': true, 'reminderLead': choice == 'off' ? 'at' : choice},
-    );
+    final plan = notebookReminderPlan(template, {
+      ...raw,
+      'remind': true,
+      'reminderLead': choice == 'off' ? 'at' : choice,
+    });
     final when = plan.isEmpty ? null : plan.single.at;
     return Padding(
       key: const ValueKey('notebook-reminder'),
@@ -75,10 +76,7 @@ class _NotebookReminderSection extends StatelessWidget {
                 label: Text(words(context, 'reminderOff')),
               ),
               for (final lead in leads)
-                ButtonSegment(
-                  value: lead.key,
-                  label: Text(lead.label),
-                ),
+                ButtonSegment(value: lead.key, label: Text(lead.label)),
             ],
             selected: {choice},
             onSelectionChanged: (selection) => onChoice(selection.first),

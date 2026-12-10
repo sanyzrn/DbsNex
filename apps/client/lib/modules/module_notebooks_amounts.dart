@@ -184,30 +184,40 @@ String notebookSummaryText(
       NotebookInput.date =>
         notebookDay(value) == null
             ? ''
-            : nexReadableDate(notebookDay(value)!, persian: persian, solar: solar),
-      NotebookInput.time =>
-        nexDigits(notebookAscii(notebookText(value)), persian: persian),
-      NotebookInput.count =>
-        nexDigits(notebookText(value), persian: persian),
+            : nexReadableDate(
+                notebookDay(value)!,
+                persian: persian,
+                solar: solar,
+              ),
+      NotebookInput.time => nexDigits(
+        notebookAscii(notebookText(value)),
+        persian: persian,
+      ),
+      NotebookInput.count => nexDigits(notebookText(value), persian: persian),
       NotebookInput.money =>
         notebookMoneyAmount(value) == null
             ? ''
             : (maskAmounts
                   ? '••••'
-                  : _notebookSummaryMoney(notebookMoneyAmount(value)!, persian)),
+                  : _notebookSummaryMoney(
+                      notebookMoneyAmount(value)!,
+                      persian,
+                    )),
       NotebookInput.person => notebookText(value),
       NotebookInput.choice =>
-          optionWords(notebookText(value)) ?? notebookText(value),
-      NotebookInput.checks => value is List
-          ? [
-              for (final entry in value)
-                optionWords(entry) ?? notebookText(entry),
-            ].join(' · ')
-          : '',
+        optionWords(notebookText(value)) ?? notebookText(value),
+      NotebookInput.checks =>
+        value is List
+            ? [
+                for (final entry in value)
+                  optionWords(entry) ?? notebookText(entry),
+              ].join(' · ')
+            : '',
       NotebookInput.reference || NotebookInput.photo => notebookText(value),
       _ => _summaryExcerpt(value),
     };
   }
+
   for (final field in template.fields) {
     if (field.hidden) continue;
     final value = valueOf(field, body[field.key]);
@@ -217,17 +227,25 @@ String notebookSummaryText(
   return lines.join('\n');
 }
 
-String _notebookSummaryMoney(BigInt rial, bool persian) {
+/// A money figure as the words a person hands over: whole tomans, grouped
+/// in thousands, the same in a summary, an invoice and the strip — so no
+/// two readings of one amount can spell it two ways. Persian reads the
+/// same digits in its own.
+String notebookMoneyText(BigInt rial, {required bool persian}) {
   final negative = rial.isNegative;
   final abs = rial.abs();
-  final whole = (abs ~/ BigInt.from(10))
-      .toString()
-      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  final whole = (abs ~/ BigInt.from(10)).toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ',',
+  );
   final tenth = abs % BigInt.from(10);
   final figure =
       '${negative ? '−' : ''}$whole${tenth == BigInt.zero ? '' : '.${tenth.toString()}'}';
   return '${nexDigits(figure, persian: persian)} ${persian ? 'تومان' : 'toman'}';
 }
+
+String _notebookSummaryMoney(BigInt rial, bool persian) =>
+    notebookMoneyText(rial, persian: persian);
 
 /// Total, paid and balance, together with the facts behind them — the
 /// deposit, the payment rows and where the total came from — through the

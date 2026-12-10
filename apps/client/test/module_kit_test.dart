@@ -130,6 +130,9 @@ part of '../../platform/nex_services.dart';
           'module_notebooks_custom.dart',
           'module_notebooks_amounts.dart',
           'module_notebooks_shelf.dart',
+          // 2.9.18: the invoice of an order, the shared formatter that
+          // hands a customer a copy of the record.
+          'module_notebooks_invoice.dart',
           'money_entry.dart',
           'module_hero.dart',
           'module_plans.dart',
@@ -182,6 +185,7 @@ part of '../../platform/nex_services.dart';
           'module_notebooks_custom.dart',
           'module_notebooks_amounts.dart',
           'module_notebooks_shelf.dart',
+          'module_notebooks_invoice.dart',
           'money_entry.dart',
           'module_hero.dart',
           'module_reminder_control.dart',

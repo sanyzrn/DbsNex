@@ -64,7 +64,6 @@ notebookGroupedRows(
   return [
     for (final band in sorted)
       (group: band.group, count: band.rows.length, rows: band.rows),
-    if (undated.isNotEmpty)
-      (group: null, count: undated.length, rows: undated),
+    if (undated.isNotEmpty) (group: null, count: undated.length, rows: undated),
   ];
 }

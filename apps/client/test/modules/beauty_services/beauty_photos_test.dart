@@ -211,7 +211,7 @@ void main() {
     );
     // The photo lives with the optional details.
     await openDetails(tester);
-    final gallery = find.byKey(const ValueKey('notebook-photo-gallery'));
+    final gallery = find.byKey(const ValueKey('notebook-photo-gallery-photo'));
     await reveal(tester, gallery);
     // The pick and the copy run on the platform's own loop, so the tap
     // itself is given to it, the way the kit's own end-to-end test taps.
@@ -250,10 +250,13 @@ void main() {
     tester,
   ) async {
     final reference = await pickPhotoIntoEditor(tester);
-    expect(find.byKey(const ValueKey('notebook-photo-thumb')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+      findsOneWidget,
+    );
 
     // Open: the photo itself, full screen.
-    await tester.tap(find.byKey(const ValueKey('notebook-photo-open')));
+    await tester.tap(find.byKey(const ValueKey('notebook-photo-open-photo')));
     await realTime(tester, rounds: 10);
     expect(find.byType(NexPhotoViewer), findsOneWidget);
     Navigator.of(tester.element(find.byType(NexPhotoViewer))).pop();
@@ -286,10 +289,18 @@ void main() {
       final id = records!.single.id;
       await openNailsEditor(tester, id);
       await openDetails(tester);
-      await reveal(tester, find.byKey(const ValueKey('notebook-photo-thumb')));
-      await tester.tap(find.byKey(const ValueKey('notebook-photo-remove')));
+      await reveal(
+        tester,
+        find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-photo-remove-photo')),
+      );
       await settleNotebook(tester);
-      expect(find.byKey(const ValueKey('notebook-photo-thumb')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+        findsNothing,
+      );
       await tester.ensureVisible(
         find.byKey(const ValueKey('notebook-save')).hitTestable(),
       );
@@ -332,8 +343,11 @@ void main() {
     final withPhoto = records!.singleWhere((r) => r.id != 'sharer');
     await openNailsEditor(tester, withPhoto.id);
     await openDetails(tester);
-    await reveal(tester, find.byKey(const ValueKey('notebook-photo-thumb')));
-    await tester.tap(find.byKey(const ValueKey('notebook-photo-remove')));
+    await reveal(
+      tester,
+      find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+    );
+    await tester.tap(find.byKey(const ValueKey('notebook-photo-remove-photo')));
     await settleNotebook(tester);
     await tester.ensureVisible(
       find.byKey(const ValueKey('notebook-save')).hitTestable(),
@@ -360,7 +374,10 @@ void main() {
     });
     await openNailsEditor(tester, 'legacy');
     await openDetails(tester);
-    expect(find.byKey(const ValueKey('notebook-photo-thumb')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('notebook-photo-thumb-photo')),
+      findsNothing,
+    );
     expect(find.text('old photo.jpg'), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('notebook-save')).hitTestable(),

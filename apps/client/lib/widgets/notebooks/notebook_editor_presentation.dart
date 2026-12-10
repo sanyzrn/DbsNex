@@ -109,6 +109,11 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
               builder: (context, _) => _NotebookOrderSettlement(
                 body: _raw,
                 onEditPayments: _moneyField == null ? null : _revealPayments,
+                // The quick logs (2.9.18): a payment or a cost written
+                // through the form's own rows, from the card that states
+                // the numbers it changes.
+                onLogPayment: _paymentField == null ? null : _logPayment,
+                onLogCost: _costField == null ? null : _logCost,
               ),
             )
           else

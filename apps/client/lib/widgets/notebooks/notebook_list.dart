@@ -113,12 +113,17 @@ extension _NotebookPagesList on _NotebookPagesState {
     // the exception: its stage says how far the work is, not when it is
     // owed, so its due date stays beside it. Home care says neither,
     // because its note is the day's own distance from today.
-    final due =
-        note == null &&
-            family != NotebookFamily.homeCare &&
+    final computed =
+        family != NotebookFamily.homeCare &&
             (status == null || family == NotebookFamily.orders)
         ? notebookRowDue(context, template, body, DateTime.now())
         : null;
+    // A salon row keeps its client note even when a follow-up is past —
+    // the two say different things — but the day that has gone by is the
+    // thing that wants acting on, so it rides in red beside the note
+    // (2.9.18) instead of being dropped for it. Everything else keeps the
+    // note alone.
+    final due = note == null || computed?.alert == true ? computed : null;
     final alert = note?.alert ?? due?.alert ?? false;
     // The date is the record's own time; the state is a tag on its name.
     // Putting both on one grey line left three facts competing at the same

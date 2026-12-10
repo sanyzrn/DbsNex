@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Salon notebooks read like an appointment book.** A new Appointments view gathers each notebook's pages by the day they are waiting for — today, the days ahead, overdue follow-ups first — and a finished visit stands for the follow-up its record still names, while cancelled visits keep their own corner.
+- **A finished visit books its own follow-up.** Keratin runs on a monthly rhythm and lashes on a three-week fill: saving a visit that has already happened books the next date itself when the record does not hold one, and once the visit has passed its reminder follows the follow-up instead of a day that is gone.
+- **The last service, in one tap.** Client history says each visit's craft under it — the formula, the colour code, the materials — and one button starts the next visit with the customer already chosen and that craft already in the form. A before-and-after gallery keeps the photos of every visit as the pairs a comparison reads.
+- **Orders read by stage and share as an invoice.** Staged order notebooks can be read as a board — received, in progress, ready, delivered — and an order with amounts shares as a receipt text, in Persian or English, with the amounts covered exactly when the screen covers them. New quick buttons log a payment or a project cost through the form's own tables, and photography, design & printing and repairs keep amounts, deposits and payments like the other order notebooks.
+
 ## v2.9.17
 
 - **Six notebooks, easier to browse.** Each notebook highlights what matters: the next appointment, orders with a balance, upcoming sessions, overdue pages, or the book you’re reading. Drag to rearrange notebooks, use clearer status filters, and open Archive from a labeled button.

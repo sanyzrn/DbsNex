@@ -39,9 +39,9 @@ class NotebookVisibility extends InheritedNotifier<ValueNotifier<bool>> {
     required super.child,
   });
 
-  static ValueNotifier<bool>? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<NotebookVisibility>()
-          ?.notifier;
+  static ValueNotifier<bool>? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<NotebookVisibility>()
+      ?.notifier;
 }
 
 bool notebookAmountsHidden(BuildContext context) =>
@@ -63,8 +63,7 @@ class _NotebookPrivacyButton extends StatelessWidget {
       icon: Icon(
         hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
       ),
-      onPressed:
-          notifier == null
+      onPressed: notifier == null
           ? null
           : () => notifier.value = !notifier.value,
     );

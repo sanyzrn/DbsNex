@@ -43,5 +43,4 @@ extension _NotebookEditorSummary on _NotebookEditorState {
       }
     }
   }
-
 }

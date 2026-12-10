@@ -1097,15 +1097,14 @@ void main() {
         await settleNotebook(tester);
 
         // Back in the history: the appointment is upcoming, and it opens for
-        // what it is — an edit of its own record.
-        await tester.tap(
-          find.byKey(
-            ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
-          ),
-        );
-        await settleNotebook(tester);
+        // what it is — an edit of its own record. The client's card is
+        // still open from the booking, the way the person left it, so the
+        // appointment's row is already there.
         final pages = await tester.runAsync(() => store.list('page'));
         final bookingId = pages!.singleWhere((page) => page.id != 'first').id;
+        await tester.ensureVisible(
+          find.byKey(ValueKey('notebook-client-visit-$bookingId')),
+        );
         await tester.tap(
           find.byKey(ValueKey('notebook-client-visit-$bookingId')),
         );

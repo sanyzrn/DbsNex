@@ -1,8 +1,7 @@
 import 'package:nex_data/nex_data.dart' show ModuleRecord;
 
 import '../l10n/app_localizations.dart';
-import '../platform/display_date.dart'
-    show nexDigits, nexPad2, nexReadableDate;
+import '../platform/display_date.dart' show nexDigits, nexPad2, nexReadableDate;
 import 'module_notebooks.dart';
 import 'module_notebooks_custom.dart';
 import 'nex_module_store.dart';
@@ -54,10 +53,18 @@ const notebookReminderDefaultHour = 9;
 /// first time field — or the default hour where there is no clock to read.
 /// `timed` is false for that default, so a notification never claims a time
 /// the person never wrote. Null when the record keeps no day at all.
+///
+/// A day the record was dated by that has already passed does not ring for
+/// itself (2.9.18): the moment moves to the first due day still ahead — the
+/// follow-up a completed visit stands for — so a reminder follows the
+/// record's next moment, never a day that is gone.
 ({DateTime at, bool timed})? notebookReminderMoment(
   NotebookTemplate template,
-  Map<String, Object?> body,
-) {
+  Map<String, Object?> body, {
+  DateTime? now,
+}) {
+  final clock = now ?? DateTime.now();
+  final today = DateTime(clock.year, clock.month, clock.day);
   final dated = template.dateKey;
   DateTime? day = dated == null ? null : notebookDay(body[dated]);
   day ??= notebookDay(body[notebookTitleDateKey(template) ?? '']);
@@ -67,6 +74,16 @@ const notebookReminderDefaultHour = 9;
       day = notebookDay(body[field.key]);
       if (day != null) break;
     }
+  }
+  if (day != null && day.isBefore(today)) {
+    DateTime? ahead;
+    for (final field in template.fields) {
+      if (!field.due) continue;
+      final candidate = notebookDay(body[field.key]);
+      if (candidate == null || candidate.isBefore(today)) continue;
+      if (ahead == null || candidate.isBefore(ahead)) ahead = candidate;
+    }
+    day = ahead ?? day;
   }
   if (day == null) return null;
   var hour = notebookReminderDefaultHour;
@@ -101,10 +118,10 @@ List<({NotebookReminderLead lead, DateTime at})> notebookReminderPlan(
   final clock = now ?? DateTime.now();
   if (body['remind'] != true || body['archived'] == true) return const [];
   if (template.complete(body)) return const [];
-  final lead = NotebookReminderLead.byKey(
-    notebookText(body['reminderLead']),
-  ) ?? NotebookReminderLead.at;
-  final moment = notebookReminderMoment(template, body);
+  final lead =
+      NotebookReminderLead.byKey(notebookText(body['reminderLead'])) ??
+      NotebookReminderLead.at;
+  final moment = notebookReminderMoment(template, body, now: clock);
   if (moment == null) return const [];
   final at = moment.at.subtract(lead.before);
   if (!at.isAfter(clock)) return const [];
@@ -178,9 +195,7 @@ Future<bool> armNotebookReminders(
   var ok = true;
   for (final key in keys) {
     final planned = plan
-        .where(
-          (alarm) => notebookReminderKey(record.id, alarm.lead) == key,
-        )
+        .where((alarm) => notebookReminderKey(record.id, alarm.lead) == key)
         .firstOrNull;
     if (planned == null) {
       if (upkeep) {

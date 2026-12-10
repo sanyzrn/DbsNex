@@ -1,6 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'pipeline.dart';
+
+/// A payment written against an order (2.9.18): the day it was made, the
+/// amount that changed hands and what it was for — the same shape in every
+/// orders notebook that keeps payments, because a payment is a payment
+/// wherever it lands, and every copy of a shape is a place it can drift.
+const _orderPayments = NotebookField(
+  'payments',
+  'Payments',
+  'پرداخت‌ها',
+  input: NotebookInput.rows,
+  columns: [
+    NotebookField(
+      'date',
+      'Payment date',
+      'تاریخ پرداخت',
+      input: NotebookInput.date,
+      required: true,
+    ),
+    NotebookField(
+      'amountRial',
+      'Payment',
+      'مبلغ پرداخت',
+      input: NotebookInput.money,
+      required: true,
+    ),
+    NotebookField('note', 'Description', 'شرح'),
+  ],
+);
+
+/// A cost the work itself took (2.9.18): the parts of a repair, the
+/// expenses of a project — one shape, wherever the money went.
+const _orderCosts = NotebookField(
+  'costs',
+  'Project expenses',
+  'هزینه‌های پروژه',
+  input: NotebookInput.rows,
+  columns: [
+    NotebookField(
+      'description',
+      'Item or expense',
+      'شرح هزینه',
+      required: true,
+    ),
+    NotebookField('amountRial', 'Cost', 'مبلغ', input: NotebookInput.money),
+  ],
+);
+
 const _noun = NotebookNoun(
   one: (en: 'order', fa: 'سفارش'),
   fresh: (en: 'New order', fa: 'سفارش تازه'),
@@ -41,6 +89,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     titleKey: 'project',
     dateKey: 'shootDate',
     ordered: [('shootDate', 'deadline')],
+    orderAmounts: true,
     noun: _nounProject,
     fields: [
       NotebookField(
@@ -90,6 +139,15 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         input: NotebookInput.date,
         due: true,
       ),
+      NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
+      NotebookField(
+        'depositRial',
+        'Deposit',
+        'بیعانه',
+        input: NotebookInput.money,
+      ),
+      _orderPayments,
+      _orderCosts,
       NotebookField(
         'delivered',
         'Delivered files and notes',
@@ -179,6 +237,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         input: NotebookInput.money,
         featured: true,
       ),
+      _orderPayments,
       NotebookField(
         'stages',
         'Steps',
@@ -260,6 +319,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         input: NotebookInput.money,
         featured: true,
       ),
+      _orderPayments,
       NotebookField(
         'steps',
         'Checklist',
@@ -288,6 +348,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     dateKey: 'planned',
     statusKey: 'stage',
     finished: ['published'],
+    views: [ordersPipelineView],
     noun: _nounPost,
     fields: [
       NotebookField('idea', 'Idea', 'ایده', required: true),
@@ -368,6 +429,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     finished: ['delivered'],
     ordered: [('date', 'delivery')],
     orderAmounts: true,
+    views: [ordersPipelineView],
     noun: _noun,
     fields: [
       NotebookField('number', 'Order number', 'شمارهٔ سفارش', required: true),
@@ -469,6 +531,8 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     dateKey: 'deadline',
     statusKey: 'status',
     finished: ['delivered'],
+    orderAmounts: true,
+    views: [ordersPipelineView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -525,6 +589,15 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         'نام فایل ارسالی',
         input: NotebookInput.reference,
       ),
+      NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
+      NotebookField(
+        'depositRial',
+        'Deposit',
+        'بیعانه',
+        input: NotebookInput.money,
+      ),
+      _orderPayments,
+      _orderCosts,
       NotebookField(
         'status',
         'Stage',
@@ -548,6 +621,8 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     dateKey: 'date',
     statusKey: 'status',
     finished: ['delivered'],
+    orderAmounts: true,
+    views: [ordersPipelineView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -609,6 +684,14 @@ const ordersProjectsTemplates = <NotebookTemplate>[
           ),
         ],
       ),
+      NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
+      NotebookField(
+        'depositRial',
+        'Deposit',
+        'بیعانه',
+        input: NotebookInput.money,
+      ),
+      _orderPayments,
       NotebookField(
         'warrantyTerms',
         'Service warranty terms',
@@ -625,13 +708,13 @@ const ordersProjectsTemplates = <NotebookTemplate>[
         'before',
         'Before photo reference',
         'مرجع عکس قبل',
-        input: NotebookInput.reference,
+        input: NotebookInput.photo,
       ),
       NotebookField(
         'after',
         'After photo reference',
         'مرجع عکس بعد',
-        input: NotebookInput.reference,
+        input: NotebookInput.photo,
       ),
       NotebookField(
         'status',

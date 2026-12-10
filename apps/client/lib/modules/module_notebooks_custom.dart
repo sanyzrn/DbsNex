@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nex_data/nex_data.dart' show ModuleRecord;
+
 import 'module_notebooks.dart';
 import 'nex_module_store.dart';
 
@@ -26,7 +27,8 @@ Map<String, Object?> notebookFieldToMap(NotebookField field) => {
   if (field.featured) 'featured': true,
   if (field.due) 'due': true,
   if (field.hidden) 'hidden': true,
-  if (field.visibleForStatus != null) 'visibleForStatus': field.visibleForStatus,
+  if (field.visibleForStatus != null)
+    'visibleForStatus': field.visibleForStatus,
   if (field.requiredForStatus != null)
     'requiredForStatus': field.requiredForStatus,
   if (field.options.isNotEmpty)
@@ -112,9 +114,9 @@ NotebookField? notebookFieldFromMap(Object? raw) {
 
 List<NotebookField>? notebookFieldsFromMaps(Object? raw) {
   if (raw is! List) return null;
-  final fields = [
-    for (final entry in raw) ?notebookFieldFromMap(entry),
-  ].nonNulls.toList();
+  final fields = [for (final entry in raw) ?notebookFieldFromMap(entry)]
+      .nonNulls
+      .toList();
   // One key twice is one field remembered twice — a record could not say
   // which — so the whole customization is refused, not the loser kept.
   if (fields.length != raw.length) return null;
@@ -136,8 +138,10 @@ Future<void> putNotebookOverride(
   'fields': [for (final field in fields) notebookFieldToMap(field)],
 });
 
-Future<void> clearNotebookOverride(NexModuleStore store, NotebookTemplate base) =>
-    store.delete(notebookTemplateKind, 'custom:${base.key}');
+Future<void> clearNotebookOverride(
+  NexModuleStore store,
+  NotebookTemplate base,
+) => store.delete(notebookTemplateKind, 'custom:${base.key}');
 
 /// A personal notebook of the person's own: born from [base] when there is
 /// one to be born from (its shell — icon, noun, dates, finished states —
@@ -174,13 +178,18 @@ NotebookTemplate _notebookPersonalTemplate(
   Map<String, Object?> body,
   NotebookTemplate? base,
 ) {
-  final fields = notebookFieldsFromMaps(body['fields']) ?? const <NotebookField>[];
+  final fields =
+      notebookFieldsFromMaps(body['fields']) ?? const <NotebookField>[];
   final titleKey = notebookText(body['titleKey']);
   return NotebookTemplate(
     0,
     key,
-    notebookText(body['name']).isEmpty ? (base?.en ?? 'My notebook') : notebookText(body['name']),
-    notebookText(body['nameFa']).isEmpty ? (base?.fa ?? 'دفتر من') : notebookText(body['nameFa']),
+    notebookText(body['name']).isEmpty
+        ? (base?.en ?? 'My notebook')
+        : notebookText(body['name']),
+    notebookText(body['nameFa']).isEmpty
+        ? (base?.fa ?? 'دفتر من')
+        : notebookText(body['nameFa']),
     titleKey: fields.any((field) => field.key == titleKey) || titleKey.isEmpty
         ? (titleKey.isEmpty ? fields.firstOrNull?.key ?? '' : titleKey)
         : fields.firstOrNull?.key ?? '',
@@ -198,8 +207,10 @@ NotebookTemplate _notebookPersonalTemplate(
     repeatVisitFields: base?.repeatVisitFields,
     retainHiddenInput: base?.retainHiddenInput ?? false,
     views: base?.views ?? const [],
+    cycle: base?.cycle,
     icon: base?.icon ?? Icons.menu_book_outlined,
-    noun: base?.noun ??
+    noun:
+        base?.noun ??
         const NotebookNoun(
           one: (en: 'page', fa: 'برگه'),
           fresh: (en: 'New page', fa: 'برگهٔ تازه'),
@@ -220,7 +231,8 @@ NotebookTemplate _notebookPersonalTemplate(
 Future<List<NotebookTemplate>> notebookEffectiveTemplates(
   List<NotebookTemplate> builtIn,
   NexModuleStore store,
-) async => notebookMergeTemplates(builtIn, await store.list(notebookTemplateKind));
+) async =>
+    notebookMergeTemplates(builtIn, await store.list(notebookTemplateKind));
 
 List<NotebookTemplate> notebookMergeTemplates(
   List<NotebookTemplate> builtIn,
@@ -256,10 +268,7 @@ List<NotebookTemplate> notebookMergeTemplates(
   return [
     for (final template in builtIn)
       overridden[template.key] != null
-          ? NotebookTemplate.rewrite(
-              template,
-              fields: overridden[template.key],
-            )
+          ? NotebookTemplate.rewrite(template, fields: overridden[template.key])
           : template,
     ...personal,
   ];

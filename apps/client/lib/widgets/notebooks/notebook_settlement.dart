@@ -16,6 +16,8 @@ class _NotebookOrderSettlement extends StatelessWidget {
   const _NotebookOrderSettlement({
     required this.body,
     required this.onEditPayments,
+    this.onLogPayment,
+    this.onLogCost,
   });
 
   /// The form's own values — the card is never shown the stored record
@@ -28,6 +30,14 @@ class _NotebookOrderSettlement extends StatelessWidget {
   /// the number they are about to change. Null when there is nothing to
   /// reveal and the card is only telling.
   final VoidCallback? onEditPayments;
+
+  /// Writes a payment through the form's own payments rows, in one tap —
+  /// the quick log (2.9.18). Null when the form keeps no payments table.
+  final VoidCallback? onLogPayment;
+
+  /// Writes a cost through the form's own cost rows — a repair's parts, a
+  /// project's expenses. Null when the form keeps no such table.
+  final VoidCallback? onLogCost;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +84,32 @@ class _NotebookOrderSettlement extends StatelessWidget {
                   ),
                   const SizedBox(height: NexSpacing.sm),
                   ..._ledger(context, settlement),
+                  if (onLogPayment != null || onLogCost != null) ...[
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        top: NexSpacing.xs,
+                      ),
+                      child: Wrap(
+                        spacing: NexSpacing.sm,
+                        children: [
+                          if (onLogPayment != null)
+                            TextButton.icon(
+                              key: const ValueKey('notebook-log-payment'),
+                              onPressed: onLogPayment,
+                              icon: const Icon(Icons.south_west),
+                              label: Text(words(context, 'logPayment')),
+                            ),
+                          if (onLogCost != null)
+                            TextButton.icon(
+                              key: const ValueKey('notebook-log-cost'),
+                              onPressed: onLogCost,
+                              icon: const Icon(Icons.shopping_cart_outlined),
+                              label: Text(words(context, 'logCost')),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (onEditPayments != null) ...[
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
@@ -233,7 +269,8 @@ class _NotebookOrderSettlement extends StatelessWidget {
     // The amounts hide together or show together — a hidden total beside
     // a visible balance would say less than either alone.
     final masked = notebookAmountsHidden(context);
-    String shown(BigInt value) => masked ? notebookMaskedAmount : amountText(value);
+    String shown(BigInt value) =>
+        masked ? notebookMaskedAmount : amountText(value);
     // The count words carry their own singular: «۱ payment» against
     // «2 payments», and Persian needs neither.
     final paymentRows = settlement.paymentRows;
@@ -271,11 +308,7 @@ class _NotebookOrderSettlement extends StatelessWidget {
             settlement.itemRows,
           );
     return [
-      _amountRow(
-        context,
-        words(context, 'settlementTotalLabel'),
-        shown(total),
-      ),
+      _amountRow(context, words(context, 'settlementTotalLabel'), shown(total)),
       Padding(
         padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
         // The count is already Persian digits, through the string table.
@@ -285,11 +318,7 @@ class _NotebookOrderSettlement extends StatelessWidget {
         ),
       ),
       if (paid != null)
-        _amountRow(
-          context,
-          words(context, 'settlementPaidLabel'),
-          shown(paid),
-        ),
+        _amountRow(context, words(context, 'settlementPaidLabel'), shown(paid)),
       // The fill: how much of the total the paid pieces already cover,
       // pictured under the Paid line. An unpaid order shows the empty
       // track rather than nothing — «nothing paid yet» is a position on

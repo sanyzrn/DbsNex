@@ -186,6 +186,7 @@ class NotebookTemplate {
     this.repeatVisitFields,
     this.retainHiddenInput = false,
     this.views = const [],
+    this.cycle,
     this.icon = Icons.menu_book_outlined,
     this.noun = const NotebookNoun(
       one: (en: 'page', fa: 'برگه'),
@@ -219,6 +220,12 @@ class NotebookTemplate {
   /// Allows a multi-phase form to save text entered before a phase switch.
   /// Other templates continue to keep the stored value for hidden fields.
   final bool retainHiddenInput;
+
+  /// The touch-up rhythm a completed visit of this notebook runs on
+  /// (2.9.18): the field the next visit is booked into — the lash fill
+  /// three weeks later, the keratin session a month later — and the days
+  /// that pass before it. Null for a notebook whose records do not recur.
+  final ({String field, int days})? cycle;
 
   /// What the entry on the module's landing page carries, so each notebook
   /// reads as itself at a glance rather than one line among many.
@@ -257,6 +264,7 @@ class NotebookTemplate {
     repeatVisitFields: base.repeatVisitFields,
     retainHiddenInput: base.retainHiddenInput,
     views: base.views,
+    cycle: base.cycle,
     icon: base.icon,
     noun: base.noun,
     fields: fields ?? base.fields,
@@ -432,7 +440,11 @@ NotebookWords? validateNotebookField(NotebookField field, Object? value) {
         'ساعت را به شکل ساعت:دقیقه بنویسید.',
       ),
     NotebookInput.count || NotebookInput.money
-        when notebookWholeRial(text, money: field.input == NotebookInput.money) == null =>
+        when notebookWholeRial(
+              text,
+              money: field.input == NotebookInput.money,
+            ) ==
+            null =>
       notebookWords(
         'Enter a whole number of zero or more.',
         'صفر یا عدد صحیح مثبت بنویسید.',
@@ -498,6 +510,52 @@ Map<String, Object?> encodeNotebookFields(
 
 String notebookClientId(String name) =>
     nexSearchFold(name.trim()).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// The repeatable craft of one visit, as the copy of a new one (2.9.18):
+/// the fields the notebook itself marks as repeating — the formula, the
+/// colour code, the materials — carried over exactly as they were, and
+/// nothing else. A field the person has hidden stays out, the same as it
+/// stays out of the form; rows keep their own columns. The dates, the
+/// amounts and the photos of the old visit are never among them: a new
+/// appointment starts on its own day.
+Map<String, Object?> notebookRepeatVisitCopy(
+  NotebookTemplate template,
+  Map<String, Object?> source,
+) => {
+  for (final field in template.fields)
+    if (!field.hidden &&
+        (template.repeatVisitFields ?? const <String>[]).contains(field.key) &&
+        source[field.key] != null)
+      field.key: field.input == NotebookInput.rows
+          ? [
+              for (final row in notebookRows(source[field.key])) {...row},
+            ]
+          : source[field.key],
+};
+
+/// The day a completed visit's follow-up is auto-calculated for (2.9.18):
+/// the visit day moved on by the rhythm the notebook names — the lash
+/// fill three weeks later, the keratin session a month later. Null when
+/// the notebook keeps no rhythm, when the visit has not happened yet, or
+/// when the record already holds a follow-up of its own — including one
+/// the person deliberately cleared, which is a choice, not an omission.
+DateTime? notebookCycleDay(
+  NotebookTemplate template,
+  Map<String, Object?> saved,
+  Map<String, Object?> seed,
+  DateTime now,
+) {
+  final cycle = template.cycle;
+  if (cycle == null || template.dateKey == null) return null;
+  if (saved.containsKey(cycle.field) || seed.containsKey(cycle.field)) {
+    return null;
+  }
+  final day = notebookDay(saved[template.dateKey]);
+  if (day == null || day.isAfter(DateTime(now.year, now.month, now.day))) {
+    return null;
+  }
+  return DateTime(day.year, day.month, day.day + cycle.days);
+}
 
 /// The state of an order's money in the words a person reads first: a
 /// balance of zero is «settled», a payment with no amount yet is not a

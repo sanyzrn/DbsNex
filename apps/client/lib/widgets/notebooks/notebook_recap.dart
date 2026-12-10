@@ -170,18 +170,14 @@ class _NotebookRecap extends StatelessWidget {
         _line(
           context,
           Icons.receipt_long_outlined,
-          words(context, 'orderTotalLine', {
-            'amount': amount(reading.total!),
-          }),
+          words(context, 'orderTotalLine', {'amount': amount(reading.total!)}),
           strong: true,
         ),
         if (reading.paid != null)
           _line(
             context,
             Icons.south_west,
-            words(context, 'orderPaidLine', {
-              'amount': amount(reading.paid!),
-            }),
+            words(context, 'orderPaidLine', {'amount': amount(reading.paid!)}),
           ),
         if (reading.balance != null)
           _line(

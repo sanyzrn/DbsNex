@@ -79,10 +79,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
     try {
       if (_personal) {
         final stored =
-            await widget.store.get(
-              notebookTemplateKind,
-              widget.template.key,
-            ) ??
+            await widget.store.get(notebookTemplateKind, widget.template.key) ??
             const <String, Object?>{};
         await widget.store.put(notebookTemplateKind, widget.template.key, {
           ...stored,
@@ -165,8 +162,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
     if (edited == null || !mounted) return;
     setState(() {
       _fields = [
-        for (final entry in _fields)
-          entry.key == field.key ? edited : entry,
+        for (final entry in _fields) entry.key == field.key ? edited : entry,
       ];
     });
     unawaited(_persist());
@@ -396,7 +392,9 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
                                   : () => unawaited(_editField(field)),
                             ),
                             IconButton(
-                              key: ValueKey('notebook-field-remove-${field.key}'),
+                              key: ValueKey(
+                                'notebook-field-remove-${field.key}',
+                              ),
                               tooltip: words(context, 'removeField'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: _locked(field)

@@ -131,7 +131,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
       // the previous session belongs to this family, not to a new query.
       final siblings = await widget.store.list(widget.kind);
       if (!mounted) return;
-      final outcome = await _notebookPush<_NotebookOutcome>(
+      final outcome = await _notebookPush<_NotebookSaveResult>(
         context,
         _NotebookEditor(
           store: widget.store,
@@ -160,9 +160,8 @@ class _NotebookPagesState extends State<_NotebookPages> {
 
   /// Whether this notebook's form carries money — the privacy toggle is
   /// offered only where there is something to hide.
-  bool get _hasMoney => _template.fields.any(
-    (field) => field.input == NotebookInput.money,
-  );
+  bool get _hasMoney =>
+      _template.fields.any((field) => field.input == NotebookInput.money);
 
   /// The views this notebook can be read in: the list, the timeline wherever
   /// the notebook keeps a day, and the module's own (2.9.18) — a grouper per
@@ -174,9 +173,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
       icon: Icons.view_agenda_outlined,
       grouper: null,
     ),
-    if (_template.fields.any(
-          (field) => field.input == NotebookInput.date,
-        ))
+    if (_template.fields.any((field) => field.input == NotebookInput.date))
       (
         key: notebookTimelineView.key,
         label: notebookTimelineView.label,
@@ -193,8 +190,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
   ];
 
   Future<void> _openCustomizer() async {
-    final base = widget
-        .builtIn
+    final base = widget.builtIn
         .where((template) => template.key == _template.key)
         .firstOrNull;
     await nexShowSheet<void>(
@@ -377,9 +373,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
           // grouping corners. Other families keep the single continuous list.
           final items = <Object>[];
           final positions = <String, (int, int)>{};
-          final view = _views
-              .where((view) => view.key == _view)
-              .firstOrNull;
+          final view = _views.where((view) => view.key == _view).firstOrNull;
           final grouper = view?.grouper;
           final grouped = grouper == null
               ? null
@@ -410,8 +404,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
             Object? band;
             for (final row in rows) {
               final day =
-                  notebookDay(row.body[_template.dateKey]) ??
-                  row.updatedAt;
+                  notebookDay(row.body[_template.dateKey]) ?? row.updatedAt;
               final place = family == NotebookFamily.homeCare
                   ? notebookWeekStart(day, solar: solar)
                   : NexModuleMonth.of(day, solar: solar);
@@ -458,11 +451,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
                 );
               }
               if (item
-                  is ({NotebookGroup? group, int count, List<ModuleRecord> rows})) {
+                  is ({
+                    NotebookGroup? group,
+                    int count,
+                    List<ModuleRecord> rows,
+                  })) {
                 return _NotebookViewBand(
                   label:
-                      item.group?.label(context) ??
-                      words(context, 'undated'),
+                      item.group?.label(context) ?? words(context, 'undated'),
                   count: item.count,
                 );
               }
@@ -529,11 +525,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
         // them, and out of the archive, which is a different list.
         if (!_archive && inView > 0)
           _NotebookSummaryStrip(
-            metrics: notebookSummaryMetrics(
-              _template,
-              loaded,
-              DateTime.now(),
-            ),
+            metrics: notebookSummaryMetrics(_template, loaded, DateTime.now()),
             hue: widget.hue,
           ),
         // The way the records are read: list, timeline, a module's own.
@@ -678,5 +670,4 @@ class _NotebookPagesState extends State<_NotebookPages> {
       ],
     );
   }
-
 }

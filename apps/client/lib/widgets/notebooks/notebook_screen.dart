@@ -29,6 +29,8 @@ part 'notebook_customize.dart';
 part 'notebook_field_editor.dart';
 part 'notebook_list.dart';
 part 'notebook_editor_actions.dart';
+part 'notebook_order_tools.dart';
+part 'notebook_gallery.dart';
 
 const notebookScreenStrings = NexModuleStrings(
   en: {
@@ -208,17 +210,28 @@ const notebookScreenStrings = NexModuleStrings(
     'shareSummary': 'Share summary',
     'summaryCopied': 'Summary copied.',
     'summaryShareFailed': 'Could not share the summary.',
+    // 2.9.18: the invoice of an order, the quick log of a payment or a
+    // cost, the repeat of the last service, and the photo gallery.
+    'shareInvoice': 'Share invoice',
+    'invoiceShareFailed': 'Could not share the invoice.',
+    'logPayment': 'Log payment',
+    'logCost': 'Log cost',
+    'photoGallery': 'Photo gallery',
+    'photoGalleryEmpty': 'No photo is kept in this notebook yet.',
+    'photoBefore': 'Before',
+    'photoAfter': 'After',
+    'repeatLast': 'Repeat last service',
+    'visitPhotos': '{n} photos',
+    'cycleBooked': 'Follow-up booked for {date}.',
     'hideAmounts': 'Hide amounts',
     'showAmounts': 'Show amounts',
     'reminder': 'Reminder',
     'reminderOff': 'Off',
     'reminderRings': 'Rings {when}',
-    'reminderSetFailed':
-        'Reminder was not set. Check the future time and notification permission.',
+    'reminderSetFailed': 'Reminder was not set. Check the future time and notification permission.',
     'customize': 'Customize form',
     'customizeTitle': 'Make this notebook yours',
-    'customizeNote':
-        'Hide a field you never use, move what matters to the top, add one of your own. Records keep everything they already hold.',
+    'customizeNote': 'Hide a field you never use, move what matters to the top, add one of your own. Records keep everything they already hold.',
     'addField': 'Add your own field',
     'editField': 'Edit field',
     'removeField': 'Remove field',
@@ -419,6 +432,17 @@ const notebookScreenStrings = NexModuleStrings(
     'shareSummary': 'هم‌رسانی خلاصه',
     'summaryCopied': 'خلاصه رونوشت شد.',
     'summaryShareFailed': 'هم‌رسانی خلاصه انجام نشد.',
+    'shareInvoice': 'هم‌رسانی فاکتور',
+    'invoiceShareFailed': 'هم‌رسانی فاکتور انجام نشد.',
+    'logPayment': 'ثبت پرداخت',
+    'logCost': 'ثبت هزینه',
+    'photoGallery': 'گالری عکس‌ها',
+    'photoGalleryEmpty': 'هنوز عکسی در این دفتر نگه نشده است.',
+    'photoBefore': 'قبل',
+    'photoAfter': 'بعد',
+    'repeatLast': 'تکرار آخرین خدمت',
+    'visitPhotos': '{n} عکس',
+    'cycleBooked': 'نوبتِ بعدی برای {date} ثبت شد.',
     'hideAmounts': 'پنهان‌کردن مبالغ',
     'showAmounts': 'نمایش مبالغ',
     'reminder': 'یادآوری',
@@ -428,8 +452,7 @@ const notebookScreenStrings = NexModuleStrings(
         'یادآوری تنظیم نشد؛ زمان آینده و مجوز اعلان را بررسی کنید.',
     'customize': 'شخصی‌سازی فرم',
     'customizeTitle': 'این دفتر را خودت کن',
-    'customizeNote':
-        'فیلدی را که استفاده نمی‌کنی پنهان کن، مهم‌ترها را بالا ببر، فیلد خودت را بیفزا. آنچه برگه‌ها دارند می‌ماند.',
+    'customizeNote': 'فیلدی را که استفاده نمی‌کنی پنهان کن، مهم‌ترها را بالا ببر، فیلد خودت را بیفزا. آنچه برگه‌ها دارند می‌ماند.',
     'addField': 'افزودن فیلد دلخواه',
     'editField': 'ویرایش فیلد',
     'removeField': 'برداشتن فیلد',

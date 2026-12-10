@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/modules/module_registry.dart';
 
@@ -26,7 +25,9 @@ void main() {
     });
 
     test('a record with no clock on it is nine in the morning, unclaimed', () {
-      final moment = notebookReminderMoment(_visit, {'visitDate': '2027-03-02'});
+      final moment = notebookReminderMoment(_visit, {
+        'visitDate': '2027-03-02',
+      });
       expect(moment!.at, DateTime(2027, 3, 2, 9));
       expect(moment.timed, isFalse);
     });
@@ -53,28 +54,16 @@ void main() {
         'readyAt': '10:30',
       };
       final now = DateTime(2027, 2, 1);
+      expect(notebookReminderPlan(_visit, body, now: now), [
+        (lead: NotebookReminderLead.at, at: DateTime(2027, 3, 2, 10, 30)),
+      ]);
       expect(
-        notebookReminderPlan(_visit, body, now: now),
-        [(lead: NotebookReminderLead.at, at: DateTime(2027, 3, 2, 10, 30))],
-      );
-      expect(
-        notebookReminderPlan(_visit, {
-          ...body,
-          'reminderLead': '1h',
-        }, now: now),
+        notebookReminderPlan(_visit, {...body, 'reminderLead': '1h'}, now: now),
         [(lead: NotebookReminderLead.hour, at: DateTime(2027, 3, 2, 9, 30))],
       );
       expect(
-        notebookReminderPlan(_visit, {
-          ...body,
-          'reminderLead': '1d',
-        }, now: now),
-        [
-          (
-            lead: NotebookReminderLead.day,
-            at: DateTime(2027, 3, 1, 10, 30),
-          ),
-        ],
+        notebookReminderPlan(_visit, {...body, 'reminderLead': '1d'}, now: now),
+        [(lead: NotebookReminderLead.day, at: DateTime(2027, 3, 1, 10, 30))],
       );
     });
 
@@ -125,11 +114,10 @@ void main() {
       );
       // A record with no clock of its own never claims one.
       expect(
-        notebookReminderText(
-          _visit,
-          {'person': 'Sara', 'visitDate': '2027-03-02'},
-          persian: false,
-        ),
+        notebookReminderText(_visit, {
+          'person': 'Sara',
+          'visitDate': '2027-03-02',
+        }, persian: false),
         'Test planner · Sara · 2 March 2027',
       );
       expect(
@@ -289,7 +277,10 @@ void main() {
     });
 
     test('a field that cannot be trusted is not half-read', () {
-      expect(notebookFieldFromMap({'key': '1bad', 'en': 'A', 'fa': 'ب'}), isNull);
+      expect(
+        notebookFieldFromMap({'key': '1bad', 'en': 'A', 'fa': 'ب'}),
+        isNull,
+      );
       expect(notebookFieldFromMap({'key': 'ok', 'en': '', 'fa': 'ب'}), isNull);
       expect(
         notebookFieldFromMap({
@@ -310,33 +301,36 @@ void main() {
     });
 
     test('an override hides, reorders and adds, in place', () {
-      final effective = notebookMergeTemplates([_visit], [
-        ModuleRecord(
-          module: 't',
-          kind: 'tpl',
-          id: 'custom:test',
-          body: {
-            'base': 'test',
-            'fields': [
-              notebookFieldToMap(_visit.fields.first), // person
-              {
-                'key': 'spice',
-                'en': 'Spice level',
-                'fa': 'میزان ادویه',
-                'input': 'choice',
-                'options': [
-                  {'key': 'mild', 'en': 'Mild', 'fa': 'ملایم'},
-                ],
-              },
-              ..._visit.fields
-                  .skip(1)
-                  .where((field) => field.key != 'amountRial')
-                  .map(notebookFieldToMap),
-            ],
-          },
-          updatedAt: DateTime.now(),
-        ),
-      ]);
+      final effective = notebookMergeTemplates(
+        [_visit],
+        [
+          ModuleRecord(
+            module: 't',
+            kind: 'tpl',
+            id: 'custom:test',
+            body: {
+              'base': 'test',
+              'fields': [
+                notebookFieldToMap(_visit.fields.first), // person
+                {
+                  'key': 'spice',
+                  'en': 'Spice level',
+                  'fa': 'میزان ادویه',
+                  'input': 'choice',
+                  'options': [
+                    {'key': 'mild', 'en': 'Mild', 'fa': 'ملایم'},
+                  ],
+                },
+                ..._visit.fields
+                    .skip(1)
+                    .where((field) => field.key != 'amountRial')
+                    .map(notebookFieldToMap),
+              ],
+            },
+            updatedAt: DateTime.now(),
+          ),
+        ],
+      );
       expect(effective, hasLength(1));
       final fields = effective.single.fields;
       expect(fields.map((field) => field.key), [
@@ -354,34 +348,32 @@ void main() {
       expect(effective.single.titleKey, 'person');
       expect(effective.single.validate({'person': 'Sara'}), isEmpty);
       expect(
-        effective.single.encode({'future': 7}, {
-          'person': 'Sara',
-          'spice': 'mild',
-        }),
+        effective.single.encode(
+          {'future': 7},
+          {'person': 'Sara', 'spice': 'mild'},
+        ),
         containsPair('future', 7),
       );
     });
 
     test('an override that loses the title is refused outright', () {
-      final effective = notebookMergeTemplates([_visit], [
-        ModuleRecord(
-          module: 't',
-          kind: 'tpl',
-          id: 'custom:test',
-          body: {
-            'base': 'test',
-            'fields': [
-              {
-                'key': 'spice',
-                'en': 'Spice',
-                'fa': 'ادویه',
-                'input': 'text',
-              },
-            ],
-          },
-          updatedAt: DateTime.now(),
-        ),
-      ]);
+      final effective = notebookMergeTemplates(
+        [_visit],
+        [
+          ModuleRecord(
+            module: 't',
+            kind: 'tpl',
+            id: 'custom:test',
+            body: {
+              'base': 'test',
+              'fields': [
+                {'key': 'spice', 'en': 'Spice', 'fa': 'ادویه', 'input': 'text'},
+              ],
+            },
+            updatedAt: DateTime.now(),
+          ),
+        ],
+      );
       expect(effective.single.fields, _visit.fields);
     });
 
@@ -398,12 +390,7 @@ void main() {
           'titleKey': 'person',
           'fields': [
             notebookFieldToMap(_visit.fields.first),
-            {
-              'key': 'vip',
-              'en': 'Tier',
-              'fa': 'رده',
-              'input': 'text',
-            },
+            {'key': 'vip', 'en': 'Tier', 'fa': 'رده', 'input': 'text'},
           ],
         },
         updatedAt: DateTime.now(),
@@ -424,15 +411,18 @@ void main() {
     });
 
     test('a personal notebook without fields is not one at all', () {
-      final effective = notebookMergeTemplates([_visit], [
-        ModuleRecord(
-          module: 't',
-          kind: 'tpl',
-          id: 'user:empty',
-          body: {'personal': true, 'titleKey': 'person', 'fields': []},
-          updatedAt: DateTime.now(),
-        ),
-      ]);
+      final effective = notebookMergeTemplates(
+        [_visit],
+        [
+          ModuleRecord(
+            module: 't',
+            kind: 'tpl',
+            id: 'user:empty',
+            body: {'personal': true, 'titleKey': 'person', 'fields': []},
+            updatedAt: DateTime.now(),
+          ),
+        ],
+      );
       expect(effective, hasLength(1));
     });
 
@@ -504,9 +494,7 @@ void main() {
       final metrics = notebookSummaryMetrics(_visit, records, now);
       expect(metrics.first.key, 'active');
       expect(metrics.first.value, 3);
-      final overdue = metrics
-          .where((metric) => metric.key == 'overdue')
-          .single;
+      final overdue = metrics.where((metric) => metric.key == 'overdue').single;
       // Ali's visit is a day past; Sara's is finished, so only hers counts.
       expect(overdue.value, 1);
       expect(overdue.alert, isTrue);
@@ -518,24 +506,20 @@ void main() {
 
     test('an order template states what is still owing', () {
       final now = DateTime(2027, 3, 2);
-      final metrics = notebookSummaryMetrics(
-        _order,
-        [
-          _page('a', {
-            'template': 'order',
-            'person': 'Sara',
-            'amountRial': 200000,
-            'depositRial': 50000,
-          }),
-          _page('b', {
-            'template': 'order',
-            'person': 'Ali',
-            'amountRial': 100000,
-            'depositRial': 100000,
-          }),
-        ],
-        now,
-      );
+      final metrics = notebookSummaryMetrics(_order, [
+        _page('a', {
+          'template': 'order',
+          'person': 'Sara',
+          'amountRial': 200000,
+          'depositRial': 50000,
+        }),
+        _page('b', {
+          'template': 'order',
+          'person': 'Ali',
+          'amountRial': 100000,
+          'depositRial': 100000,
+        }),
+      ], now);
       final open = metrics.where((metric) => metric.key == 'open').single;
       expect(open.value, 1);
       expect(open.amountRial, BigInt.from(150000));
@@ -559,18 +543,14 @@ void main() {
                 : field,
         ],
       );
-      final metrics = notebookSummaryMetrics(
-        arranged,
-        [
-          _page('b', {
-            'template': 'test',
-            'person': 'Ali',
-            'visitDate': '2027-02-20',
-            'nextVisit': '2027-02-01',
-          }),
-        ],
-        now,
-      );
+      final metrics = notebookSummaryMetrics(arranged, [
+        _page('b', {
+          'template': 'test',
+          'person': 'Ali',
+          'visitDate': '2027-02-20',
+          'nextVisit': '2027-02-01',
+        }),
+      ], now);
       expect(metrics.where((metric) => metric.key == 'overdue'), isEmpty);
     });
   });
@@ -738,28 +718,44 @@ void main() {
         ),
       );
       await settleNotebook(tester);
-      await tester.tap(find.byKey(const ValueKey('notebook-template-tailoring')));
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-template-tailoring')),
+      );
       await settleNotebook(tester);
 
       // The strip: one row above the list, stating the same figures the
       // records themselves hold — an open order with a balance, and a
       // delivery gone past.
       expect(find.byKey(const ValueKey('notebook-summary')), findsOneWidget);
-      expect(find.byKey(const ValueKey('notebook-summary-overdue')), findsOneWidget);
-      expect(find.byKey(const ValueKey('notebook-summary-open')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('notebook-summary-overdue')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('notebook-summary-open')),
+        findsOneWidget,
+      );
       expect(find.text('15,000 toman'), findsOneWidget);
 
       // The switcher: list is where it opens, and the timeline keeps every
       // record, banded by its day.
-      expect(find.byKey(const ValueKey('notebook-view-switcher')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('notebook-view-switcher')),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Timeline'));
       await settleNotebook(tester);
       expect(find.byKey(const ValueKey('notebook-page-a')), findsOneWidget);
       expect(find.byKey(const ValueKey('notebook-page-b')), findsOneWidget);
-      expect(find.byKey(const ValueKey('notebook-view-band')), findsNWidgets(2));
+      expect(
+        find.byKey(const ValueKey('notebook-view-band')),
+        findsNWidgets(2),
+      );
     });
 
-    testWidgets('the privacy of an amount is one tap, everywhere', (tester) async {
+    testWidgets('the privacy of an amount is one tap, everywhere', (
+      tester,
+    ) async {
       final orders = nexModulesById['orders_projects']!;
       final store = NexModuleStore(harness.services, orders.id);
       await tester.runAsync(() {
@@ -780,7 +776,9 @@ void main() {
         ),
       );
       await settleNotebook(tester);
-      await tester.tap(find.byKey(const ValueKey('notebook-template-tailoring')));
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-template-tailoring')),
+      );
       await settleNotebook(tester);
       expect(find.text('15,000 toman'), findsOneWidget);
 
@@ -794,20 +792,38 @@ void main() {
       // choice in, and follows it back out.
       await tester.tap(find.byKey(ValueKey('notebook-page-a')));
       await settleNotebook(tester);
-      expect(find.byKey(const ValueKey('notebook-field-amountRial')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('notebook-field-amountRial')),
+        findsOneWidget,
+      );
       expect(find.text('••••'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('notebook-privacy')));
       await settleNotebook(tester);
-      expect(find.byKey(const ValueKey('notebook-field-amountRial')), findsOneWidget);
-      expect(find.byKey(const ValueKey('notebook-photo-thumb')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('notebook-field-amountRial')),
+        findsOneWidget,
+      );
+      // No photo thumbnail of any field hides behind the mask: a form
+      // without a photo field shows none, whatever its key would be.
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget.key is ValueKey<String> &&
+              (widget.key as ValueKey<String>).value.startsWith(
+                'notebook-photo-thumb',
+              ),
+        ),
+        findsNothing,
+      );
       expect(find.text('15,000 toman'), findsOneWidget);
-      Navigator.of(
-        tester.element(find.byKey(const ValueKey('notebook-save'))),
-      ).pop();
+      Navigator.of(tester.element(find.byKey(const ValueKey('notebook-save'))))
+          .pop();
       await settleNotebook(tester);
     });
 
-    testWidgets('a reminder chosen on a page is part of the page', (tester) async {
+    testWidgets('a reminder chosen on a page is part of the page', (
+      tester,
+    ) async {
       final home = nexModulesById['home_care']!;
       final store = NexModuleStore(harness.services, home.id);
       await tester.pumpWidget(
@@ -851,7 +867,9 @@ void main() {
         ),
       );
       await settleNotebook(tester);
-      await tester.tap(find.byKey(const ValueKey('notebook-template-housekeeping')));
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-template-housekeeping')),
+      );
       await settleNotebook(tester);
       // The tasks table is one the records can live without: hiding it is
       // the arrangement, not the loss of it.
@@ -882,14 +900,14 @@ void main() {
 
       // Arrangements live in the module's own records, like every other
       // thing a person set in order.
-      final customs = await tester.runAsync(
-        () => store.list('tpl'),
-      );
+      final customs = await tester.runAsync(() => store.list('tpl'));
       expect(customs, hasLength(1));
       expect(customs!.single.id, 'custom:housekeeping');
     });
 
-    testWidgets('a notebook of the person own, from a duplicate', (tester) async {
+    testWidgets('a notebook of the person own, from a duplicate', (
+      tester,
+    ) async {
       final home = nexModulesById['home_care']!;
       final store = NexModuleStore(harness.services, home.id);
       await tester.pumpWidget(
@@ -901,7 +919,9 @@ void main() {
         ),
       );
       await settleNotebook(tester);
-      await tester.tap(find.byKey(const ValueKey('notebook-template-housekeeping')));
+      await tester.tap(
+        find.byKey(const ValueKey('notebook-template-housekeeping')),
+      );
       await settleNotebook(tester);
       await tester.tap(find.byKey(const ValueKey('notebook-customize')));
       await settleNotebook(tester);
@@ -922,9 +942,8 @@ void main() {
 
       // The landing reads the stored list back: the built-in untouched,
       // and the person's own beside it.
-      Navigator.of(
-        tester.element(find.byKey(const ValueKey('notebook-new'))),
-      ).pop();
+      Navigator.of(tester.element(find.byKey(const ValueKey('notebook-new'))))
+          .pop();
       await settleNotebook(tester);
       expect(find.text('My plan'), findsOneWidget);
       expect(find.text('Housekeeping planner'), findsOneWidget);
@@ -949,14 +968,19 @@ const _visit = NotebookTemplate(
   finished: ['done'],
   fields: [
     NotebookField('person', 'Client', 'مشتری', input: NotebookInput.person),
-    NotebookField('visitDate', 'Visit date', 'تاریخ مراجعه', input: NotebookInput.date),
-    NotebookField('readyAt', 'Ready by', 'ساعت آماده‌بودن', input: NotebookInput.time),
     NotebookField(
-      'amountRial',
-      'Amount',
-      'مبلغ',
-      input: NotebookInput.money,
+      'visitDate',
+      'Visit date',
+      'تاریخ مراجعه',
+      input: NotebookInput.date,
     ),
+    NotebookField(
+      'readyAt',
+      'Ready by',
+      'ساعت آماده‌بودن',
+      input: NotebookInput.time,
+    ),
+    NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
     NotebookField(
       'status',
       'Stage',
@@ -967,7 +991,13 @@ const _visit = NotebookTemplate(
         NotebookOption('done', 'Done', 'انجام شد'),
       ],
     ),
-    NotebookField('nextVisit', 'Next visit', 'مراجعهٔ بعد', input: NotebookInput.date, due: true),
+    NotebookField(
+      'nextVisit',
+      'Next visit',
+      'مراجعهٔ بعد',
+      input: NotebookInput.date,
+      due: true,
+    ),
   ],
 );
 
@@ -994,16 +1024,16 @@ const _order = NotebookTemplate(
       input: NotebookInput.rows,
       columns: [
         NotebookField('item', 'Item', 'قلم', required: true),
-        NotebookField(
-          'priceRial',
-          'Price',
-          'قیمت',
-          input: NotebookInput.money,
-        ),
+        NotebookField('priceRial', 'Price', 'قیمت', input: NotebookInput.money),
       ],
     ),
     NotebookField('amountRial', 'Amount', 'مبلغ', input: NotebookInput.money),
-    NotebookField('depositRial', 'Deposit', 'بیعانه', input: NotebookInput.money),
+    NotebookField(
+      'depositRial',
+      'Deposit',
+      'بیعانه',
+      input: NotebookInput.money,
+    ),
   ],
 );
 

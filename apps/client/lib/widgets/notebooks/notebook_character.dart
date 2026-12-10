@@ -264,7 +264,7 @@ String notebookRecordEcho(
     'quote',
     'brief',
   ]) {
-    final value = notebookExcerpt(body[key]);
+    final value = _notebookEchoValue(template, key, body[key]);
     if (value.isNotEmpty) return value;
   }
   for (final field in template.fields) {
@@ -272,10 +272,70 @@ String notebookRecordEcho(
     // A field the person has hidden is not echoed from: the list reads the
     // form as it was arranged, the same as the editor does.
     if (field.hidden) continue;
-    final value = notebookExcerpt(body[field.key]);
+    final value = _notebookEchoValue(template, field.key, body[field.key]);
     if (value.isNotEmpty) return value;
   }
   return '';
+}
+
+/// What one field's value reads as, as a line of prose: a text as itself,
+/// a table as one line a row — the row's own columns in their own order —
+/// because a formula's story is its rows, and «[object]» is not a story
+/// anybody can hand over.
+String _notebookEchoValue(
+  NotebookTemplate template,
+  String key,
+  Object? value,
+) {
+  final field = template.fields.where((field) => field.key == key).firstOrNull;
+  if (field != null && field.input == NotebookInput.rows) {
+    final lines = [
+      for (final row in notebookRows(value))
+        [
+          for (final column in field.columns)
+            if (notebookText(row[column.key]).isNotEmpty)
+              notebookText(row[column.key]),
+        ].join(' · '),
+    ].where((line) => line.isNotEmpty).join(' · ');
+    return notebookExcerpt(lines);
+  }
+  return notebookExcerpt(value);
+}
+
+/// The craft line of a salon visit (2.9.18): what the person's own hands
+/// did last time — the style, the colour formula, the materials — read
+/// from the fields the notebook itself says repeat. The service's own
+/// name is not repeated (the row already leads with it), the hidden fields
+/// are not echoed from, and rows read as one line a row.
+String notebookVisitCraft(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+) {
+  final parts = <String>[];
+  for (final key in template.repeatVisitFields ?? const <String>[]) {
+    if (key == 'service') continue;
+    final field = template.fields
+        .where((field) => field.key == key)
+        .firstOrNull;
+    if (field == null || field.hidden) continue;
+    final value = _notebookEchoValue(template, key, body[key]);
+    if (value.isNotEmpty) parts.add(value);
+  }
+  return notebookExcerpt(parts.join(' · '));
+}
+
+/// How many picture references a record holds — the before, the after, the
+/// map — for the badge a client's history marks each visit with.
+int notebookPhotoCount(NotebookTemplate template, Map<String, Object?> body) {
+  var count = 0;
+  for (final field in template.fields) {
+    if (field.input != NotebookInput.photo &&
+        field.input != NotebookInput.reference) {
+      continue;
+    }
+    if (notebookText(body[field.key]).isNotEmpty) count++;
+  }
+  return count;
 }
 
 /// The record's own earlier siblings of the same notebook, newest first.
@@ -625,9 +685,8 @@ Widget? notebookRowTrailing(
       padding: const EdgeInsetsDirectional.only(start: NexSpacing.sm),
       child: Text(
         notebookMaskedAmount,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }

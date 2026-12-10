@@ -48,4 +48,5 @@ export 'module_notebooks_reminders.dart';
 export 'module_notebooks_custom.dart';
 export 'module_notebooks_amounts.dart';
 export 'module_notebooks_shelf.dart';
+export 'module_notebooks_invoice.dart';
 export '../widgets/notebooks/notebook_screen.dart' show NotebookScreen;

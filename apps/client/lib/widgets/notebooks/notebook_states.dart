@@ -38,18 +38,31 @@ class _NotebookFailure extends StatelessWidget {
   }
 }
 
-/// What a finished write tells the list it came from, so the list can say so.
-enum _NotebookOutcome { saved, archived, restored }
+/// What a finished write tells the list it came from, so the list can say
+/// so — and, when a touch-up rhythm booked the visit's follow-up itself
+/// (2.9.18), the day it booked: the sentence the banner says is the one
+/// the record now keeps.
+enum _NotebookOutcome { saved, archived, restored, cycle }
 
-void _notebookAnnounce(BuildContext context, _NotebookOutcome outcome) {
+typedef _NotebookSaveResult = ({_NotebookOutcome outcome, DateTime? cycle});
+
+void _notebookAnnounce(BuildContext context, _NotebookSaveResult result) {
   final words = notebookScreenStrings;
   nexShowBanner(
     context,
-    message: words(context, switch (outcome) {
-      _NotebookOutcome.saved => 'saved',
-      _NotebookOutcome.archived => 'archivedDone',
-      _NotebookOutcome.restored => 'restoredDone',
-    }),
+    message: switch (result.outcome) {
+      _NotebookOutcome.saved =>
+        result.cycle == null
+            ? words(context, 'saved')
+            : words(context, 'cycleBooked', {
+                'date': nexModuleDateLabel(context, result.cycle!),
+              }),
+      _NotebookOutcome.archived => words(context, 'archivedDone'),
+      _NotebookOutcome.restored => words(context, 'restoredDone'),
+      _NotebookOutcome.cycle => words(context, 'cycleBooked', {
+        'date': nexModuleDateLabel(context, result.cycle!),
+      }),
+    },
   );
 }
 

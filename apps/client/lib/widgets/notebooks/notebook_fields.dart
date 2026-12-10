@@ -175,6 +175,10 @@ class _NotebookFieldView extends StatelessWidget {
       // two ways of choosing one, the same thumbnail of the picture behind
       // the reference, and the same graceful nothing when the reference is
       // a filename nobody has or a web link — text remains text either way.
+      // The actions carry the field's own name in their keys (2.9.18): a
+      // form now holds more than one photo field — the before and the
+      // after — and a test or a person reading the tree must be able to
+      // tell the two chips apart.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -184,6 +188,7 @@ class _NotebookFieldView extends StatelessWidget {
               store: store,
               controller: text,
               onChanged: onChanged,
+              fieldKey: field.key,
             ),
         ],
       );
@@ -237,11 +242,16 @@ class _NotebookPhotoActions extends StatelessWidget {
     required this.store,
     required this.controller,
     required this.onChanged,
+    required this.fieldKey,
   });
 
   final NexModuleStore? store;
   final TextEditingController controller;
   final ValueChanged<Object?> onChanged;
+
+  /// The field these actions belong to, for the keys below: one form can
+  /// hold several photo fields, and each keeps its own chips.
+  final String fieldKey;
 
   Future<void> pick(BuildContext context, {required bool camera}) async {
     final store = this.store;
@@ -294,14 +304,14 @@ class _PhotoActionsBody extends StatelessWidget {
           children: [
             if (store != null)
               ActionChip(
-                key: const ValueKey('notebook-photo-gallery'),
+                key: ValueKey('notebook-photo-gallery-${actions.fieldKey}'),
                 avatar: const Icon(Icons.photo_library_outlined),
                 label: Text(words(context, 'gallery')),
                 onPressed: () => actions.pick(context, camera: false),
               ),
             if (store?.hasCamera == true)
               ActionChip(
-                key: const ValueKey('notebook-photo-camera'),
+                key: ValueKey('notebook-photo-camera-${actions.fieldKey}'),
                 avatar: const Icon(Icons.photo_camera_outlined),
                 label: Text(words(context, 'camera')),
                 onPressed: () => actions.pick(context, camera: true),
@@ -323,13 +333,13 @@ class _PhotoActionsBody extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
       child: Row(
-        key: const ValueKey('notebook-photo-attached'),
+        key: ValueKey('notebook-photo-attached-${actions.fieldKey}'),
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(NexRadius.sm),
             child: Image.file(
               File(path),
-              key: const ValueKey('notebook-photo-thumb'),
+              key: ValueKey('notebook-photo-thumb-${actions.fieldKey}'),
               width: 44,
               height: 44,
               fit: BoxFit.cover,
@@ -352,20 +362,20 @@ class _PhotoActionsBody extends StatelessWidget {
             ),
           ),
           IconButton(
-            key: const ValueKey('notebook-photo-open'),
+            key: ValueKey('notebook-photo-open-${actions.fieldKey}'),
             tooltip: words(context, 'photoOpen'),
             onPressed: () => actions.open(context, path),
             icon: const Icon(Icons.open_in_new_outlined),
           ),
           if (store != null)
             IconButton(
-              key: const ValueKey('notebook-photo-replace'),
+              key: ValueKey('notebook-photo-replace-${actions.fieldKey}'),
               tooltip: words(context, 'photoReplace'),
               onPressed: () => actions.pick(context, camera: false),
               icon: const Icon(Icons.refresh),
             ),
           IconButton(
-            key: const ValueKey('notebook-photo-remove'),
+            key: ValueKey('notebook-photo-remove-${actions.fieldKey}'),
             tooltip: words(context, 'photoRemove'),
             onPressed: () {
               controller.text = '';

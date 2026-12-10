@@ -150,8 +150,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   /// it — 'off', or one of the lead keys. Part of the record from the save
   /// on: the choice is written with everything else and armed with it, so
   /// the reminder is always what the record now says.
-  late String _reminderChoice =
-      _seed['remind'] == true
+  late String _reminderChoice = _seed['remind'] == true
       ? (notebookText(_seed['reminderLead']) == '1h' ||
                 notebookText(_seed['reminderLead']) == '1d'
             ? notebookText(_seed['reminderLead'])
@@ -168,9 +167,8 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         (field) => field.input == NotebookInput.date || field.due,
       );
 
-  bool get _hasMoney => widget.template.fields.any(
-    (field) => field.input == NotebookInput.money,
-  );
+  bool get _hasMoney =>
+      widget.template.fields.any((field) => field.input == NotebookInput.money);
 
   bool get _visitNotebook => widget.sharedClients;
 
@@ -301,6 +299,30 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         saved['remind'] = true;
         saved['reminderLead'] = _reminderChoice;
       }
+      // The touch-up rhythm (2.9.18): a visit that has already happened
+      // books its own follow-up when the record does not hold one — and
+      // the follow-up is what the record stands for from then on, so the
+      // reminder is armed with it. A person who turned the reminder off on
+      // a record that exists has said so; a fresh record's untouched choice
+      // is a default, not a decision, and the rhythm books.
+      final cycleDay = notebookCycleDay(
+        widget.template,
+        saved,
+        _seed,
+        DateTime.now(),
+      );
+      var outcome = _NotebookOutcome.saved;
+      if (cycleDay != null && saved['archived'] != true) {
+        saved[widget.template.cycle!.field] = notebookDateText(cycleDay);
+        outcome = _NotebookOutcome.cycle;
+        if (_reminderChoice != 'off' || widget.record == null) {
+          saved['remind'] = true;
+          saved['reminderLead'] =
+              _reminderChoice == '1h' || _reminderChoice == '1d'
+              ? _reminderChoice
+              : 'at';
+        }
+      }
       if (widget.bookingClient case final client?) {
         saved['person'] = {
           ...notebookMap(client.body['person']),
@@ -341,17 +363,23 @@ class _NotebookEditorState extends State<_NotebookEditor> {
         ),
         l10n,
       );
-      if (!armed && _reminderChoice != 'off' && mounted) {
+      if (!armed && saved['remind'] == true && mounted) {
         nexShowBanner(
           context,
           message: notebookScreenStrings(context, 'reminderSetFailed'),
           kind: NexBannerKind.failed,
         );
       }
-    }, _NotebookOutcome.saved);
+      return (outcome: outcome, cycle: cycleDay);
+    });
   }
 
   final _anchors = <String, GlobalKey>{};
+
+  /// Runs one change to the form's own values and repaints with it — the
+  /// hook the quick log (2.9.18) writes its row through, kept on the state
+  /// itself because a repaint is the state's own to give.
+  void _applyFormChange(VoidCallback change) => setState(change);
 
   void _revealPayments() {
     if (_busy) return;
@@ -489,34 +517,32 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     );
   }
 
-  Future<void> _archive() => _write(
-    () async {
-      if (!await _draft.flush()) throw StateError('Could not keep the draft');
-      final body = await widget.store.get(widget.kind, _id);
-      if (body == null) throw StateError('Page disappeared');
-      await widget.store.put(widget.kind, _id, {
-        ...body,
-        'archived': body['archived'] != true,
-      });
-    },
-    _seed['archived'] == true
-        ? _NotebookOutcome.restored
-        : _NotebookOutcome.archived,
-  );
+  Future<void> _archive() => _write(() async {
+    if (!await _draft.flush()) throw StateError('Could not keep the draft');
+    final body = await widget.store.get(widget.kind, _id);
+    if (body == null) throw StateError('Page disappeared');
+    await widget.store.put(widget.kind, _id, {
+      ...body,
+      'archived': body['archived'] != true,
+    });
+    return (
+      outcome: _seed['archived'] == true
+          ? _NotebookOutcome.restored
+          : _NotebookOutcome.archived,
+      cycle: null,
+    );
+  });
 
-  Future<void> _write(
-    Future<void> Function() action,
-    _NotebookOutcome outcome,
-  ) async {
+  Future<void> _write(Future<_NotebookSaveResult> Function() action) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await action();
+      final result = await action();
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.of(context).pop(outcome);
+        Navigator.of(context).pop(result);
       }
     } catch (_) {
       if (mounted) {
@@ -565,6 +591,16 @@ class _NotebookEditorState extends State<_NotebookEditor> {
               icon: const Icon(Icons.copy_all_outlined),
               onPressed: _busy || !ready ? null : _copySummary,
             ),
+            // An order with amounts keeps a receipt of its own: the one
+            // text a customer keeps — what it holds, what is paid and what
+            // is still owed — shared exactly as the amounts are shown.
+            if (widget.template.orderAmounts)
+              IconButton(
+                key: const ValueKey('notebook-share-invoice'),
+                tooltip: words(context, 'shareInvoice'),
+                icon: const Icon(Icons.receipt_long_outlined),
+                onPressed: _busy || !ready ? null : _shareInvoice,
+              ),
           ],
           if (_hasMoney) const _NotebookPrivacyButton(),
           if (widget.record != null && widget.template.key == 'housekeeping')
