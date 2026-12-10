@@ -15,6 +15,7 @@ import '../photo_viewer.dart';
 
 part 'notebook_editor.dart';
 part 'notebook_editor_presentation.dart';
+part 'notebook_editor_save.dart';
 part 'notebook_clients.dart';
 part 'notebook_clients_sheets.dart';
 part 'notebook_csv.dart';

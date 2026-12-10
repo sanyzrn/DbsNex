@@ -82,6 +82,20 @@ extension NexModuleServices on NexServices {
         Habit.fromRecord(source).isPausedOn(at.toLocal())) {
       return false;
     }
+    final scheduled = await reminders.scheduleModule(
+      module,
+      key,
+      at: at,
+      title: title,
+      body: body,
+      daily: daily,
+      sourceKind: sourceKind,
+      sourceId: sourceId,
+      habitCounted: module == 'habits' && sourceKind == 'habit'
+          ? source.body['goal'] is num && (source.body['goal'] as num) > 1
+          : null,
+    );
+    if (!scheduled) return false;
     await worker.modulePut(module, '__reminder', key, {
       'sourceKind': sourceKind,
       'sourceId': sourceId,
@@ -97,19 +111,7 @@ extension NexModuleServices on NexServices {
       'body': body,
       if (daily) 'repeat': 'daily',
     });
-    return reminders.scheduleModule(
-      module,
-      key,
-      at: at,
-      title: title,
-      body: body,
-      daily: daily,
-      sourceKind: sourceKind,
-      sourceId: sourceId,
-      habitCounted: module == 'habits' && sourceKind == 'habit'
-          ? source.body['goal'] is num && (source.body['goal'] as num) > 1
-          : null,
-    );
+    return true;
   }
 
   Future<void> clearModuleReminder(String module, String key) async {

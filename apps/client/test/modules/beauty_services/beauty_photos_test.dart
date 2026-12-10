@@ -450,11 +450,10 @@ void main() {
         find.byKey(const ValueKey('notebook-photo-thumb-photo')),
         findsOneWidget,
       );
-      final afterCamera =
-          nexInputController(
-            tester,
-            find.byKey(const ValueKey('notebook-field-photo')),
-          ).text;
+      final afterCamera = nexInputController(
+        tester,
+        find.byKey(const ValueKey('notebook-field-photo')),
+      ).text;
       expect(afterCamera, startsWith('module-beauty_services-'));
       expect(store.modulePhotoPath(afterCamera), isNotNull);
 

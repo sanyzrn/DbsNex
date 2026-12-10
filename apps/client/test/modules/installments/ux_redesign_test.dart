@@ -446,7 +446,9 @@ void main() {
           find.byKey(const ValueKey('installments-editor-menu')),
           findsOneWidget,
         );
-        await tester.tap(find.byKey(const ValueKey('installments-editor-menu')));
+        await tester.tap(
+          find.byKey(const ValueKey('installments-editor-menu')),
+        );
         await settle(tester);
         await tester.tap(find.text('Start fresh'));
         await settle(tester);
@@ -1786,10 +1788,7 @@ void main() {
         // Also verify InstallmentPrivateInput in isolation.
         await tester.pumpWidget(
           app(
-            const InstallmentPrivateInput(
-              hidden: true,
-              child: Text('200000'),
-            ),
+            const InstallmentPrivateInput(hidden: true, child: Text('200000')),
           ),
         );
         await tester.pump();

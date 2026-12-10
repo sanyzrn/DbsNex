@@ -7,6 +7,7 @@ import 'package:nex_client/platform/update_service.dart';
 import 'package:nex_client/platform/backup_policy.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/reminders.dart';
 import 'package:nex_client/widgets/nex_banner.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:path/path.dart' as p;
@@ -51,6 +52,7 @@ class NexTestHarness {
     Duration? captureDelay,
     AIAdapter? adapter,
     MediaPicker? mediaPicker,
+    NexReminders? reminders,
   }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final root = Directory.systemTemp.createTempSync(name);
@@ -71,6 +73,7 @@ class NexTestHarness {
       preferences: prefs,
       backupPolicy: BackupPolicy(await SharedPreferences.getInstance()),
       mediaPicker: mediaPicker,
+      reminders: reminders,
       dbPath: dbPath,
       mediaDir: p.join(root.path, 'media'),
       backupDir: p.join(root.path, 'backups'),

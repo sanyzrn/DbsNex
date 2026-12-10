@@ -1341,104 +1341,99 @@ void main() {
   });
 
   group('Phase 1 review regression checks (Items 1, 2, 3, 8)', () {
-    test(
-      'armNotebookReminders preserves manual and prior automatic alarms when setReminder fails or throws',
-      () async {
-        final harness = await NexTestHarness.create(name: 'p1_rem_preserve_');
-        addTearDown(harness.dispose);
-        final store = _RecordingAlarmStore(harness)..nextResult = false;
-        final en = await AppLocalizations.delegate.load(const Locale('en'));
-        const tpl = NotebookTemplate(
-          1,
-          'test',
-          'Test',
-          'آزمایش',
-          titleKey: 'name',
-          dateKey: 'date',
-          fields: [
-            NotebookField('name', 'Name', 'نام'),
-            NotebookField('date', 'Date', 'تاریخ', input: NotebookInput.date),
-          ],
-        );
-        store.existingAlarms = [
-          ModuleRecord(
-            module: store.module,
-            kind: '__reminder',
-            id: 'page:r1',
-            body: const {'at': '2027-04-01T10:00:00.000'},
-            updatedAt: DateTime.now(),
-          ),
-          ModuleRecord(
-            module: store.module,
-            kind: '__reminder',
-            id: 'page:r1:1h',
-            body: const {'at': '2027-04-01T08:00:00.000'},
-            updatedAt: DateTime.now(),
-          ),
-        ];
+    test('armNotebookReminders preserves manual and prior automatic alarms when setReminder fails or throws', () async {
+      final harness = await NexTestHarness.create(name: 'p1_rem_preserve_');
+      addTearDown(harness.dispose);
+      final store = _RecordingAlarmStore(harness)..nextResult = false;
+      final en = await AppLocalizations.delegate.load(const Locale('en'));
+      const tpl = NotebookTemplate(
+        1,
+        'test',
+        'Test',
+        'آزمایش',
+        titleKey: 'name',
+        dateKey: 'date',
+        fields: [
+          NotebookField('name', 'Name', 'نام'),
+          NotebookField('date', 'Date', 'تاریخ', input: NotebookInput.date),
+        ],
+      );
+      store.existingAlarms = [
+        ModuleRecord(
+          module: store.module,
+          kind: '__reminder',
+          id: 'page:r1',
+          body: const {'at': '2027-04-01T10:00:00.000'},
+          updatedAt: DateTime.now(),
+        ),
+        ModuleRecord(
+          module: store.module,
+          kind: '__reminder',
+          id: 'page:r1:1h',
+          body: const {'at': '2027-04-01T08:00:00.000'},
+          updatedAt: DateTime.now(),
+        ),
+      ];
 
-        final ok = await armNotebookReminders(
-          store,
-          tpl,
-          ModuleRecord(
-            module: store.module,
-            kind: 'page',
-            id: 'r1',
-            body: {
-              'template': 'test',
-              'name': 'Visit',
-              'date': '2027-04-01',
-              'remind': true,
-              'reminderLead': 'at',
-            },
-            updatedAt: DateTime.now(),
-          ),
-          en,
-          now: DateTime(2027, 3, 1),
-        );
-        expect(ok, isFalse);
-        expect(store.cleared, isEmpty);
-        expect(store.withdrawn, ['page:r1:at']);
+      final ok = await armNotebookReminders(
+        store,
+        tpl,
+        ModuleRecord(
+          module: store.module,
+          kind: 'page',
+          id: 'r1',
+          body: {
+            'template': 'test',
+            'name': 'Visit',
+            'date': '2027-04-01',
+            'remind': true,
+            'reminderLead': 'at',
+          },
+          updatedAt: DateTime.now(),
+        ),
+        en,
+        now: DateTime(2027, 3, 1),
+      );
+      expect(ok, isFalse);
+      expect(store.cleared, isEmpty);
+      expect(store.withdrawn, ['page:r1:at']);
 
-        // Also when setReminder throws, existing alarms remain intact.
-        store
-          ..throwOnSet = true
-          ..withdrawn.clear()
-          ..cleared.clear();
-        final okAfterThrow = await armNotebookReminders(
-          store,
-          tpl,
-          ModuleRecord(
-            module: store.module,
-            kind: 'page',
-            id: 'r1',
-            body: {
-              'template': 'test',
-              'name': 'Visit',
-              'date': '2027-04-01',
-              'remind': true,
-              'reminderLead': 'at',
-            },
-            updatedAt: DateTime.now(),
-          ),
-          en,
-          now: DateTime(2027, 3, 1),
-        );
-        expect(okAfterThrow, isFalse);
-        expect(store.cleared, isEmpty);
-        expect(store.withdrawn, ['page:r1:at']);
-      },
-    );
+      // Also when setReminder throws, existing alarms remain intact.
+      store
+        ..throwOnSet = true
+        ..withdrawn.clear()
+        ..cleared.clear();
+      final okAfterThrow = await armNotebookReminders(
+        store,
+        tpl,
+        ModuleRecord(
+          module: store.module,
+          kind: 'page',
+          id: 'r1',
+          body: {
+            'template': 'test',
+            'name': 'Visit',
+            'date': '2027-04-01',
+            'remind': true,
+            'reminderLead': 'at',
+          },
+          updatedAt: DateTime.now(),
+        ),
+        en,
+        now: DateTime(2027, 3, 1),
+      );
+      expect(okAfterThrow, isFalse);
+      expect(store.cleared, isEmpty);
+      expect(store.withdrawn, ['page:r1:at']);
+    });
 
     testWidgets(
       'switching manual to automatic in editor preserves manual alarm and reverts remind when scheduling fails',
       (tester) async {
         final harness = await NexTestHarness.create(name: 'p1_ed_rem_fail_');
         addTearDown(harness.dispose);
-        final store = _RecordingAlarmStore(
-          harness,
-          moduleId: 'beauty_services',
-        )..nextResult = false;
+        final store = _RecordingAlarmStore(harness, moduleId: 'beauty_services')
+          ..nextResult = false;
         final future = DateTime.now().add(const Duration(days: 5));
         final futureDay = notebookDateText(future);
         await tester.runAsync(() async {
@@ -1489,8 +1484,7 @@ void main() {
         expect(
           saved!['remind'],
           isFalse,
-          reason:
-              'Failed automatic switch must revert remind so upkeep does not schedule a duplicate alongside the preserved manual alarm',
+          reason: 'Failed automatic switch must revert remind so upkeep does not schedule a duplicate alongside the preserved manual alarm',
         );
       },
     );
@@ -1549,10 +1543,10 @@ void main() {
         final harness = await NexTestHarness.create(name: 'p1_legacy_course_');
         addTearDown(harness.dispose);
         final store = NexModuleStore(harness.services, 'sessions_learning');
-        final tutoring = (nexModulesById['sessions_learning']!
-                as NotebookShelfModule)
-            .templates
-            .firstWhere((t) => t.key == 'private_tutoring');
+        final tutoring =
+            (nexModulesById['sessions_learning']! as NotebookShelfModule)
+                .templates
+                .firstWhere((t) => t.key == 'private_tutoring');
 
         // Seed two legacy courses with the same name but distinct person.id,
         // plus one modern course with the same name and explicit courseId.
@@ -1618,10 +1612,10 @@ void main() {
         final harness = await NexTestHarness.create(name: 'p1_legacy_edit_');
         addTearDown(harness.dispose);
         final store = NexModuleStore(harness.services, 'sessions_learning');
-        final tutoring = (nexModulesById['sessions_learning']!
-                as NotebookShelfModule)
-            .templates
-            .firstWhere((t) => t.key == 'private_tutoring');
+        final tutoring =
+            (nexModulesById['sessions_learning']! as NotebookShelfModule)
+                .templates
+                .firstWhere((t) => t.key == 'private_tutoring');
 
         await tester.runAsync(() async {
           await store.put('page', 'leg-1', {
@@ -1703,7 +1697,9 @@ void main() {
           await settleNotebook(tester);
 
           await enterNotebook(tester, 'totalRial', '987654');
-          final addPayment = find.byKey(const ValueKey('notebook-add-payments'));
+          final addPayment = find.byKey(
+            const ValueKey('notebook-add-payments'),
+          );
           await scrollNotebook(tester, addPayment);
           await tester.drag(
             find.byKey(const ValueKey('notebook-editor-scroll')),
@@ -1823,9 +1819,7 @@ void main() {
         final store = NexModuleStore(harness.services, 'my_library');
 
         await tester.pumpWidget(
-          host(
-            const MyLibraryModule().pagesScreen(store, template: 'books'),
-          ),
+          host(const MyLibraryModule().pagesScreen(store, template: 'books')),
         );
         await settleNotebook(tester);
 
@@ -1863,15 +1857,14 @@ void main() {
         final pagesFinder = find.byKey(const ValueKey('notebook-field-pages'));
         await scrollNotebook(tester, pagesFinder);
         final pagesEditable = tester.widget<EditableText>(
-          find.descendant(
-            of: pagesFinder,
-            matching: find.byType(EditableText),
-          ),
+          find.descendant(of: pagesFinder, matching: find.byType(EditableText)),
         );
         expect(pagesEditable.enableSuggestions, isFalse);
         expect(pagesEditable.autocorrect, isFalse);
 
-        final opinionFinder = find.byKey(const ValueKey('notebook-field-opinion'));
+        final opinionFinder = find.byKey(
+          const ValueKey('notebook-field-opinion'),
+        );
         await scrollNotebook(tester, opinionFinder);
         final opinion = tester.widget<NexTextField>(opinionFinder);
         expect(opinion.enableSuggestions, isTrue);
