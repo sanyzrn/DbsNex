@@ -158,7 +158,10 @@ extension _NexCameraCapture on _NexCameraSheetState {
         await _NexCameraSheetState._discard(shot);
       }
     } on Object {
-      if (mounted) _set(() => _taking = false);
+      if (mounted && !_closingCamera) {
+        _set(() => _taking = false);
+        if (identical(_controller, controller)) _sayCaptureFailed();
+      }
     }
   }
 
@@ -229,7 +232,7 @@ extension _NexCameraCapture on _NexCameraSheetState {
       await controller.startVideoRecording();
     } on Object {
       _startingVideo = false;
-      if (mounted && !_closingCamera) _sayRecordingFailed();
+      if (mounted && !_closingCamera) _sayCaptureFailed();
       return;
     }
     if (!mounted ||
@@ -311,7 +314,7 @@ extension _NexCameraCapture on _NexCameraSheetState {
     try {
       file = await controller.stopVideoRecording();
     } on Object {
-      if (mounted && !_closingCamera) _sayRecordingFailed();
+      if (mounted && !_closingCamera) _sayCaptureFailed();
       return;
     }
     bool canDeliver() =>
@@ -350,11 +353,8 @@ extension _NexCameraCapture on _NexCameraSheetState {
     });
   }
 
-  void _sayRecordingFailed() {
+  void _sayCaptureFailed() {
     final l10n = AppLocalizations.of(context);
-    // The failure has its own words. It used to borrow the "hold a little
-    // longer" line, which described the wrong thing: the hold was long
-    // enough, the camera refused it.
     _say(_Notice.failed);
     // The panel says it with a line of its own; the screen reader gets the
     // same sentence once, not on a loop — in the direction the interface is
@@ -398,8 +398,9 @@ extension _NexCameraCapture on _NexCameraSheetState {
   }
 
   void _close() {
+    if (_closingCamera || ModalRoute.of(context)?.isCurrent != true) return;
     _closingCamera = true;
     unawaited(_stopVideo(deliver: false));
-    Navigator.of(context).maybePop();
+    Navigator.of(context).pop();
   }
 }

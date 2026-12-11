@@ -75,11 +75,12 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
 
   @override
   void dispose() {
-    for (final handle in _purging.values.toList()) {
+    // Leaving the page takes its Undo with it. Cancel the pending deletes
+    // before hiding their banners, so closing one cannot trigger a purge.
+    final pending = _purging.values.toList();
+    _purging.clear();
+    for (final handle in pending) {
       handle?.hide();
-    }
-    for (final id in _purging.keys.toList()) {
-      unawaited(_finishPurge(id));
     }
     super.dispose();
   }
@@ -157,7 +158,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     final l10n = AppLocalizations.of(context);
     final handle = nexShowBanner(
       context,
-      message: l10n.trashDeletedForever,
+      message: l10n.trashDeletionPending,
       haptics: widget.preferences?.haptics ?? true,
       actionLabel: l10n.undo,
       onAction: () {
@@ -187,17 +188,18 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     final ok = await nexConfirmDestructive(
       context,
       title: l10n.emptyTrash,
-      body: l10n.emptyTrashBody(notes?.length ?? 0),
+      body: l10n.emptyTrashBody((notes?.length ?? 0) + _purging.length),
       confirm: l10n.emptyTrash,
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
     if (widget.preferences?.haptics ?? true) {
       unawaited(HapticFeedback.mediumImpact());
     }
-    for (final handle in _purging.values.toList()) {
+    final pending = _purging.values.toList();
+    _purging.clear();
+    for (final handle in pending) {
       handle?.hide();
     }
-    _purging.clear();
     try {
       await widget.services.purgeAllDeleted();
     } catch (_) {

@@ -118,7 +118,7 @@ void main() {
     // The layout button is the home screen's, not a search's.
     expect(find.byIcon(Icons.dashboard_customize_outlined), findsNothing);
 
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(mark, findsOneWidget);
     expect(tester.getSize(pill).width, closeTo(resting, 0.5));

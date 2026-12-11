@@ -182,10 +182,9 @@ class _Stat extends StatelessWidget {
 
 /// What the paying ones add up to over the next thirty days.
 class _Payments extends StatelessWidget {
-  const _Payments({required this.totals, required this.persian});
+  const _Payments({required this.totals});
 
   final Map<String, int> totals;
-  final bool persian;
 
   @override
   Widget build(BuildContext context) {
@@ -217,10 +216,7 @@ class _Payments extends StatelessWidget {
                 ),
                 for (final e in totals.entries)
                   Text(
-                    nexDigits(
-                      '${(e.value / 100).toStringAsFixed(2)} ${e.key}',
-                      persian: persian,
-                    ),
+                    nexRecurringAmount(context, e.value, e.key),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: scheme.onPrimaryContainer,
                       fontWeight: FontWeight.w700,
@@ -446,10 +442,10 @@ class _CommitmentRow extends StatelessWidget {
                                 if (commitment.amountMinor case final amount?
                                     when amount > 0)
                                   Text(
-                                    nexDigits(
-                                      '${(amount / 100).toStringAsFixed(2)} ${commitment.currency}'
-                                          .trim(),
-                                      persian: l10n.localeName == 'fa',
+                                    nexRecurringAmount(
+                                      context,
+                                      amount,
+                                      commitment.currency,
                                     ),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,

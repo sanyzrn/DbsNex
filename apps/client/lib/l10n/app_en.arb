@@ -746,6 +746,10 @@
   "@noCaption": {
     "description": "Placeholder text where a caption would appear"
   },
+  "captureClipboardUnreadable": "Could not read the clipboard.",
+  "captureClipboardEmpty": "There is no text to paste.",
+  "tagRenameNameRequired": "Enter a tag name.",
+  "tagRenameNameTaken": "A tag with this name already exists.",
   "tagName": "Tag name",
   "@tagName": {
     "description": "Placeholder in the tag-name field"
@@ -3516,7 +3520,7 @@
   "@archiveBackIn": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "trashRestored": "Note restored",
   "trashPurgeWaitingForSync": "Sync pending deletions before deleting them permanently.",
-  "trashDeletedForever": "Deleted permanently",
+  "trashDeletionPending": "Permanent deletion pending",
   "archiveUnarchived": "Back on the home screen",
   "archiveDeleteAll": "Delete all",
   "archiveDeleteAllBody": "{count, plural, =1{1 archived note will move to the trash, where it stays for 30 days.} other{{count} archived notes will move to the trash, where they stay for 30 days.}}",

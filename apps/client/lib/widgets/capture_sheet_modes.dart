@@ -230,12 +230,34 @@ extension _CaptureModes on _CaptureSheetState {
 
   Future<void> _pasteOnce() async {
     if (_closing) return;
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    ClipboardData? data;
+    try {
+      data = await Clipboard.getData(Clipboard.kTextPlain);
+    } catch (error) {
+      if (error is! PlatformException && error is! MissingPluginException) {
+        rethrow;
+      }
+      if (mounted && !_closing && !_voiceOn) {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).captureClipboardUnreadable,
+          kind: NexBannerKind.failed,
+        );
+      }
+      return;
+    }
     if (!mounted || _closing || _voiceOn) return;
     final pasted = _kind == CaptureKind.link
         ? data?.text?.trim() ?? ''
         : data?.text ?? '';
-    if (pasted.isEmpty) return;
+    if (pasted.isEmpty) {
+      nexShowBanner(
+        context,
+        message: AppLocalizations.of(context).captureClipboardEmpty,
+        kind: NexBannerKind.failed,
+      );
+      return;
+    }
     final value = controller.value;
     // An address pasted into an empty note is a link someone is saving: the
     // box becomes a link box, so it is kept as a link note — with the page's

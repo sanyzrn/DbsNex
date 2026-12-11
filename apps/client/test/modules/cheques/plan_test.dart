@@ -38,7 +38,10 @@ void main() {
         [for (var i = 0; i < 4; i++) chequeDayKey(p.date(i))],
         ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30'],
       );
-      expect(p.cheques().every((c) => c.valid), isTrue);
+      final rows = p.cheques();
+      expect(rows.every((c) => c.valid), isTrue);
+      expect(rows.map((c) => c.unit), everyElement('toman'));
+      expect(rows.map((c) => c.face?.toInt()), [250, 250, 250, 251]);
     },
   );
   test('a long title and a tiny total produce valid positive instalments', () {
@@ -146,6 +149,91 @@ void main() {
       );
     },
   );
+  testWidgets('editing a saved plan keeps its non-default reminder time', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create(name: 'edit_plan_reminder_');
+    addTearDown(h.dispose);
+    final store = NexModuleStore(h.services, 'cheques');
+    await tester.runAsync(
+      () => PlanRepository(store).save('p', null, {
+        ...planRaw(),
+        'first': '2020-01-31',
+        'remind': true,
+        'minutes': 1037,
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        ),
+        home: ChequePrivacy(child: PlansPage(store: store)),
+      ),
+    );
+    await settleCheque(tester);
+    await tester.tap(find.text('Edit plan'));
+    await settleCheque(tester);
+
+    expect(find.widgetWithText(AppBar, 'Edit plan'), findsOneWidget);
+    final time = find.text('At 17:17');
+    await reachCheque(tester, time);
+    expect(time, findsOneWidget);
+
+    final save = find.text('Save plan');
+    await reachCheque(tester, save);
+    await tester.tap(save);
+    await settleCheque(tester);
+    final saved = await store.get('plan', 'p');
+    expect(saved?['minutes'], 1037);
+    expect(saved?['remind'], isTrue);
+  });
+
+  testWidgets(
+    'saving a plan warns when no reminder for an open instalment can ring',
+    (tester) async {
+      final h = await NexTestHarness.create(name: 'plan_elapsed_reminder_');
+      addTearDown(h.dispose);
+      final store = NexModuleStore(h.services, 'cheques');
+      await tester.runAsync(
+        () => PlanRepository(store).save('p', null, {
+          ...planRaw(),
+          'count': 1,
+          'first': chequeDayKey(DateTime.now()),
+          'remind': true,
+          'minutes': 0,
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChequePrivacy(child: PlansPage(store: store)),
+        ),
+      );
+      await settleCheque(tester);
+      await tester.tap(find.text('Edit plan'));
+      await settleCheque(tester);
+
+      final save = find.text('Save plan');
+      await reachCheque(tester, save);
+      await tester.tap(save);
+      await settleCheque(tester);
+
+      expect(
+        find.textContaining('All reminder times for this plan have passed'),
+        findsOneWidget,
+      );
+      expect((await store.get('plan', 'p'))?['minutes'], 0);
+      expect(await store.list('__reminder'), isEmpty);
+    },
+  );
+
   testWidgets('tapping a due row opens its exact plan and instalment', (
     t,
   ) async {
@@ -168,6 +256,7 @@ void main() {
     await settleCheque(t);
     final row = find.text('Laptop · 2/4');
     await reachCheque(t, row);
+    expect(find.text('25 Toman'), findsWidgets);
     await t.tap(row);
     await settleCheque(t);
     expect(find.text('Selected instalment'), findsOneWidget);

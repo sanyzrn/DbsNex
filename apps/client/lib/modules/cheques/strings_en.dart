@@ -115,6 +115,8 @@ const chequeEN = <String, String>{
   "remindOnDay": "On the date",
   "remindTime": "At {time}",
   "remindError": "Saved. Some reminders could not be armed; check notification permission and module availability. Reopen and save to retry.",
+  "remindElapsed": "Saved. All selected reminder times have passed. Reopen the cheque to choose a future reminder.",
+  "planRemindElapsed": "Saved. All reminder times for this plan have passed. Reopen the plan to choose a future reminder.",
   "alarmBody": "A cheque needs your attention. Open Nex to review it.",
   "delete": "Delete cheque",
   "deleteAsk":

@@ -69,7 +69,6 @@ class _MemoryScreenState extends State<MemoryScreen> {
   Widget build(BuildContext context) {
     final prefs = widget.preferences;
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.memoryTitle)),
       body: AnimatedBuilder(
@@ -110,12 +109,6 @@ class _MemoryScreenState extends State<MemoryScreen> {
                       textInputAction: TextInputAction.newline,
                       decoration: InputDecoration(
                         hintText: l10n.assistantAboutMeHint,
-                        filled: true,
-                        fillColor: theme.colorScheme.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(NexRadius.md),
-                          borderSide: BorderSide.none,
-                        ),
                       ),
                     ),
                   ),

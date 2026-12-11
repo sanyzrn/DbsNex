@@ -2288,6 +2288,30 @@ abstract class AppLocalizations {
   /// **'No caption'**
   String get noCaption;
 
+  /// No description provided for @captureClipboardUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the clipboard.'**
+  String get captureClipboardUnreadable;
+
+  /// No description provided for @captureClipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no text to paste.'**
+  String get captureClipboardEmpty;
+
+  /// No description provided for @tagRenameNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a tag name.'**
+  String get tagRenameNameRequired;
+
+  /// No description provided for @tagRenameNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A tag with this name already exists.'**
+  String get tagRenameNameTaken;
+
   /// Placeholder in the tag-name field
   ///
   /// In en, this message translates to:
@@ -9824,11 +9848,11 @@ abstract class AppLocalizations {
   /// **'Sync pending deletions before deleting them permanently.'**
   String get trashPurgeWaitingForSync;
 
-  /// No description provided for @trashDeletedForever.
+  /// No description provided for @trashDeletionPending.
   ///
   /// In en, this message translates to:
-  /// **'Deleted permanently'**
-  String get trashDeletedForever;
+  /// **'Permanent deletion pending'**
+  String get trashDeletionPending;
 
   /// No description provided for @archiveUnarchived.
   ///

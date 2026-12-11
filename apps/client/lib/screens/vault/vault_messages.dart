@@ -131,19 +131,11 @@ extension _VaultMessages on _VaultScreenState {
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
             onChanged: (_) => _touch(),
-            decoration: InputDecoration(
+            decoration: nexComposerDecoration(
+              context,
+              hint: l.vaultMessageHint,
+              fill: theme.colorScheme.surfaceContainerHighest,
               counterText: '',
-              hintText: l.vaultMessageHint,
-              filled: true,
-              fillColor: theme.colorScheme.surfaceContainerHighest,
-              border: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(NexRadius.xl)),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: NexSpacing.md,
-                vertical: NexSpacing.sm,
-              ),
             ),
           ),
         ),

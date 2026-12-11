@@ -69,7 +69,10 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('link menu'));
           await tester.pumpAndSettle();
-          final linkStyle = tester.widget<Text>(find.text('Open link')).style!;
+          final label = find.text('Open link');
+          final route = ModalRoute.of(tester.element(label))!;
+          expect(route.transitionDuration, NexMotion.standard);
+          final linkStyle = tester.widget<Text>(label).style!;
           expect(linkStyle.fontSize, cardStyle.fontSize);
           expect(linkStyle.fontWeight, cardStyle.fontWeight);
           expect(
@@ -98,4 +101,54 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'a long Persian menu row grows with text and can open without motion',
+    (tester) async {
+      const label = 'باز کردن پیوند در یک پنجرهٔ دیگر و ادامهٔ مطالعه';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(),
+          locale: const Locale('fa'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => nexShowContextMenu<String>(
+                  context: context,
+                  position: const RelativeRect.fromLTRB(60, 100, 0, 0),
+                  items: [
+                    nexMenuItem(
+                      value: 'open',
+                      icon: Icons.open_in_new,
+                      label: label,
+                    ),
+                  ],
+                ),
+                child: const Text('open menu'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open menu'));
+      await tester.pumpAndSettle();
+      final text = find.text(label);
+      final route = ModalRoute.of(tester.element(text))!;
+      expect(route.transitionDuration, Duration.zero);
+      expect(Directionality.of(tester.element(text)), TextDirection.rtl);
+      final row = find.byType(PopupMenuItem<String>);
+      expect(tester.getSize(row).height, greaterThan(48));
+      expect(tester.getRect(row).contains(tester.getCenter(text)), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

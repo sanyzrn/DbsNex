@@ -33,6 +33,7 @@ extension NexNoteReminders on NexReminders {
         lastError = 'notification permission: $error';
         return false;
       }
+      if (!posting) return false;
       // Asked for, not required. A refusal costs precision, not the feature:
       // [_scheduleMode] falls back and the reminder still arrives, late.
       //
@@ -70,7 +71,12 @@ extension NexNoteReminders on NexReminders {
         .resolvePlatformSpecificImplementation<
           IOSFlutterLocalNotificationsPlugin
         >();
-    return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+    try {
+      return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+    } catch (error) {
+      lastError = 'notification permission: $error';
+      return false;
+    }
   }
 
   /// Schedules (or reschedules) the reminder for one note, and answers

@@ -258,17 +258,26 @@ class _ChequeEditorState extends State<ChequeEditor> {
       }
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      final now = DateTime.now();
+      final saved = _committed!;
+      final day = saved.actionDay;
+      final missed =
+          saved.raw['remind'] == true &&
+          !saved.closed &&
+          day != null &&
+          !day.isBefore(DateUtils.dateOnly(now)) &&
+          chequeAlarmPlan(saved, now).isEmpty;
       var ok = true;
       try {
-        ok = await armCheque(widget.repo.store, _committed!, l10n);
+        ok = await armCheque(widget.repo.store, saved, l10n, now: now);
       } catch (_) {
         ok = false;
       }
       if (!mounted) return;
-      if (!ok) {
+      if (!ok || missed) {
         nexShowBanner(
           context,
-          message: chequeStrings(context, 'remindError'),
+          message: chequeStrings(context, ok ? 'remindElapsed' : 'remindError'),
           kind: NexBannerKind.failed,
         );
       }

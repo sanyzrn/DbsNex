@@ -382,13 +382,7 @@ class _VaultEditorState extends State<VaultEditor> {
           enableIMEPersonalizedLearning: false,
           onCopy: PrivateClipboard.copy,
           onChanged: (_) => _changed(),
-          decoration: InputDecoration(
-            labelText: label,
-            counterText: '',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(NexRadius.md),
-            ),
-          ),
+          decoration: InputDecoration(labelText: label, counterText: ''),
         ),
       );
     }
@@ -434,9 +428,6 @@ class _VaultEditorState extends State<VaultEditor> {
                 ),
               )
             : null,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(NexRadius.md),
-        ),
       ),
     );
     final body = ltr

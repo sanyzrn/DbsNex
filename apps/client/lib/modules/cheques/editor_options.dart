@@ -104,31 +104,9 @@ class ChequeEditorOptions extends StatelessWidget {
                   ),
               ],
             ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                icon: const Icon(Icons.schedule),
-                label: Text(
-                  s(context, 'remindTime', {
-                    'time': TimeOfDay(
-                      hour: minutes ~/ 60,
-                      minute: minutes % 60,
-                    ).format(context),
-                  }),
-                ),
-                onPressed: () async {
-                  final time = await nexPickModuleTime(
-                    context,
-                    initial: TimeOfDay(
-                      hour: minutes ~/ 60,
-                      minute: minutes % 60,
-                    ),
-                  );
-                  if (time != null && context.mounted) {
-                    change('minutes', time.hour * 60 + time.minute);
-                  }
-                },
-              ),
+            ChequeReminderTime(
+              minutes: minutes,
+              onChanged: (value) => change('minutes', value),
             ),
             Text(
               s(context, 'remindHint'),
@@ -136,6 +114,39 @@ class ChequeEditorOptions extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class ChequeReminderTime extends StatelessWidget {
+  const ChequeReminderTime({
+    super.key,
+    required this.minutes,
+    required this.onChanged,
+  });
+
+  final int minutes;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        icon: const Icon(Icons.schedule),
+        label: Text(
+          chequeStrings(context, 'remindTime', {
+            'time': initial.format(context),
+          }),
+        ),
+        onPressed: () async {
+          final time = await nexPickModuleTime(context, initial: initial);
+          if (time != null && context.mounted) {
+            onChanged(time.hour * 60 + time.minute);
+          }
+        },
       ),
     );
   }

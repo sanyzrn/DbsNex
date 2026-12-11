@@ -448,10 +448,6 @@ class _FeedbackSheetState extends State<FeedbackSheet>
                 hintText: l10n.moduleIdeaHint,
                 filled: true,
                 fillColor: scheme.primary.withValues(alpha: 0.06),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(NexRadius.lg),
-                  borderSide: BorderSide.none,
-                ),
               ),
             ),
             const SizedBox(height: NexSpacing.sm),
@@ -468,9 +464,6 @@ class _FeedbackSheetState extends State<FeedbackSheet>
                   context,
                   'How to reach you (optional)',
                   'راه ارتباط با شما (اختیاری)',
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(NexRadius.lg),
                 ),
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/screens/camera_sheet.dart';
@@ -77,6 +78,43 @@ Future<List<Object?>> _open(
 Future<void> _drain(WidgetTester tester) =>
     tester.pump(const Duration(seconds: 9));
 
+void _mockCamera(
+  WidgetTester tester, {
+  required Future<Object?> Function(MethodCall) capture,
+}) {
+  const camera = MethodChannel('plugins.flutter.io/camera');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(camera, (call) async {
+    switch (call.method) {
+      case 'create':
+        return {'cameraId': 1};
+      case 'initialize':
+        await messenger.handlePlatformMessage(
+          'flutter.io/cameraPlugin/camera1',
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('initialized', {
+              'previewWidth': 480.0,
+              'previewHeight': 640.0,
+              'exposureMode': 'auto',
+              'exposurePointSupported': false,
+              'focusMode': 'auto',
+              'focusPointSupported': false,
+            }),
+          ),
+          null,
+        );
+        return <String, Object?>{};
+      default:
+        return capture(call);
+    }
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(camera, null));
+}
+
+Finder get _shutter => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == 'Take photo',
+);
+
 void main() {
   testWidgets('no camera at all falls back to the camera app', (tester) async {
     final outcomes = await _open(tester, () async => []);
@@ -123,6 +161,67 @@ void main() {
     await tester.tap(find.text('Use the camera app'));
     await tester.pumpAndSettle();
     expect(outcomes.single, isA<NexCameraUnavailable>());
+    await _drain(tester);
+  });
+
+  testWidgets('a failed still capture reports the error and enables a retry', (
+    tester,
+  ) async {
+    var attempts = 0;
+    _mockCamera(
+      tester,
+      capture: (call) async {
+        if (call.method == 'takePicture' && ++attempts == 1) {
+          throw PlatformException(code: 'capture_failed');
+        }
+        return call.method == 'takePicture' ? '/tmp/camera-test.jpg' : null;
+      },
+    );
+    final outcomes = await _open(tester, () async => [_back]);
+    expect(find.byType(CameraPreview), findsOneWidget);
+    await tester.tap(_shutter);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Capture could not be stored'), findsOneWidget);
+    expect(outcomes, isEmpty);
+
+    await tester.tap(_shutter);
+    await tester.pumpAndSettle();
+    expect(outcomes.single, isA<NexCameraShot>());
+    expect(attempts, 2);
+    await _drain(tester);
+  });
+
+  testWidgets('Back and the scrim leave a recording open; Discard cancels it', (
+    tester,
+  ) async {
+    var stops = 0;
+    _mockCamera(
+      tester,
+      capture: (call) async {
+        if (call.method != 'stopVideoRecording') return null;
+        stops++;
+        return '/tmp/camera-test.mp4';
+      },
+    );
+    final outcomes = await _open(tester, () async => [_back], video: true);
+    expect(find.byType(CameraPreview), findsOneWidget);
+    final held = await tester.startGesture(tester.getCenter(_shutter));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(find.byTooltip('Discard'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    expect(outcomes, isEmpty);
+    expect(stops, 0);
+
+    await tester.tap(find.byTooltip('Discard'));
+    await held.up();
+    await tester.pumpAndSettle();
+    expect(outcomes, [null]);
+    expect(stops, 1);
     await _drain(tester);
   });
 

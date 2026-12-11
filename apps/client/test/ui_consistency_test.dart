@@ -81,8 +81,11 @@ void main() {
     // grey — was passed in 33 places just to get an outline, and became what
     // every one of those fields drew when disabled (2.6.27).
     ratchet(
-      'a default OutlineInputBorder()',
-      count(RegExp(r'OutlineInputBorder\(\s*\)')),
+      'a hand-made OutlineInputBorder(',
+      count(
+        RegExp(r'OutlineInputBorder\s*\('),
+        except: {'lib/platform/minimal_theme.dart'},
+      ),
       0,
       'Leave border unset: the theme draws resting, focus, error and disabled.',
     );
@@ -138,7 +141,7 @@ void main() {
     ratchet(
       'a Card(',
       count(RegExp(r'\bCard\(')),
-      3,
+      0,
       'Use NexPanel or the shelf widgets (tokens for corners, surface, padding).',
     );
   });

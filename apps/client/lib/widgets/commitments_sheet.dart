@@ -537,7 +537,9 @@ class _RecurringScreenState extends State<RecurringScreen>
   Map<String, int> _paymentsAhead(List<NexCommitment> all, DateTime now) {
     final end = DateTime(now.year, now.month, now.day + 30);
     final totals = <String, int>{};
-    for (final c in all.where((c) => !c.paused && c.amountMinor != null)) {
+    for (final c in all.where(
+      (c) => !c.paused && c.amountMinor != null && c.amountMinor! > 0,
+    )) {
       var due = c.dueAt.isBefore(now)
           ? nexAdvance(c, after: now.subtract(const Duration(microseconds: 1)))
           : c.dueAt;
@@ -630,7 +632,7 @@ class _RecurringScreenState extends State<RecurringScreen>
                   if (_paymentsAhead(source, now) case final totals
                       when totals.isNotEmpty) ...[
                     const SizedBox(height: NexSpacing.sm),
-                    _Payments(totals: totals, persian: persian),
+                    _Payments(totals: totals),
                   ],
                   const SizedBox(height: NexSpacing.md),
                   SegmentedButton<bool>(

@@ -60,9 +60,8 @@ void main() {
                 null,
               ),
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: const TextScaler.linear(1.6)),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.6)),
                 child: child!,
               ),
               home: RecurringScreen(services: harness.services),
@@ -110,10 +109,28 @@ void main() {
             greaterThanOrEqualTo(NexSpacing.md),
           );
           expect(find.byTooltip(l.commitmentMarkOccurrence), findsWidgets);
+          final expectedRowAmount = locale == 'fa'
+              ? '۱۲۳٫۴۵ \u2066USD\u2069'
+              : '123.45 \u2066USD\u2069';
+          final amountFinder = find.text(expectedRowAmount);
+          expect(amountFinder, findsOneWidget);
           expect(
-            find.text(locale == 'fa' ? '۱۲۳.۴۵ USD' : '123.45 USD'),
-            findsOneWidget,
+            Directionality.of(tester.element(amountFinder)),
+            locale == 'fa' ? TextDirection.rtl : TextDirection.ltr,
           );
+          final totalPattern = RegExp(
+            locale == 'fa'
+                ? r'^[۰-۹٬]+٫[۰-۹]{2} \u2066USD\u2069$'
+                : r'^[0-9,]+\.[0-9]{2} \u2066USD\u2069$',
+          );
+          final totalFinder = find.byWidgetPredicate(
+            (widget) =>
+                widget is Text &&
+                widget.data != null &&
+                widget.data != expectedRowAmount &&
+                totalPattern.hasMatch(widget.data!),
+          );
+          expect(totalFinder, findsOneWidget);
           expect(tester.takeException(), isNull);
           // Unmounting must cancel the minute clock rather than leave a timer.
           await tester.pumpWidget(const SizedBox());

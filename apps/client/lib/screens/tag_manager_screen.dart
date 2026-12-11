@@ -224,38 +224,28 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
         );
       }
     } else if (action == 'rename') {
-      final controller = TextEditingController(text: value.tag.name);
       final name = await nexShowDialog<String>(
         context: context,
-        builder: (context) => NexAlertDialog(
-          title: Text(l10n.renameTag),
-          content: NexDialogBody(
-            child: NexAutoDirection(
-              controller: controller,
-              builder: (context, direction) => TextField(
-                controller: controller,
-                selectionWidthStyle: BoxWidthStyle.tight,
-                contextMenuBuilder: nexReadingMenu,
-                autofocus: true,
-                textDirection: direction,
-                textAlign: TextAlign.start,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.cancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text(l10n.rename),
-            ),
-          ],
+        builder: (_) => _RenameTagDialog(
+          current: value.tag.name,
+          otherNames: {
+            for (final item in tags ?? const <TagUsage>[])
+              if (item.tag.id != value.tag.id) item.tag.name,
+          },
         ),
       );
-      controller.dispose();
-      if (name != null) await widget.services.renameTag(value.tag.id, name);
+      if (name != null && mounted) {
+        try {
+          await widget.services.renameTag(value.tag.id, name);
+        } catch (_) {
+          if (!mounted) return;
+          nexShowBanner(
+            context,
+            message: l10n.operationFailed,
+            kind: NexBannerKind.failed,
+          );
+        }
+      }
     } else if (action == 'merge') {
       final target = await nexShowSheet<TagUsage>(
         context: context,
@@ -342,5 +332,71 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
       if (ok == true) await widget.services.deleteTag(value.tag.id);
     }
     await reload();
+  }
+}
+
+class _RenameTagDialog extends StatefulWidget {
+  const _RenameTagDialog({required this.current, required this.otherNames});
+
+  final String current;
+  final Set<String> otherNames;
+
+  @override
+  State<_RenameTagDialog> createState() => _RenameTagDialogState();
+}
+
+class _RenameTagDialogState extends State<_RenameTagDialog> {
+  late final _controller = TextEditingController(text: widget.current);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final name = _controller.text.trim();
+    final problem = name.isEmpty
+        ? l10n.tagRenameNameRequired
+        : widget.otherNames.contains(name)
+        ? l10n.tagRenameNameTaken
+        : null;
+    final canRename = problem == null && name != widget.current;
+    void submit() {
+      if (canRename) Navigator.pop(context, name);
+    }
+
+    return NexAlertDialog(
+      title: Text(l10n.renameTag),
+      content: NexDialogBody(
+        child: NexAutoDirection(
+          controller: _controller,
+          builder: (context, direction) => TextField(
+            controller: _controller,
+            selectionWidthStyle: BoxWidthStyle.tight,
+            contextMenuBuilder: nexReadingMenu,
+            autofocus: true,
+            textDirection: direction,
+            textAlign: TextAlign.start,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(errorText: problem),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => submit(),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: canRename ? submit : null,
+          child: Text(l10n.rename),
+        ),
+      ],
+    );
   }
 }

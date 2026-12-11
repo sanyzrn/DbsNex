@@ -304,6 +304,11 @@ void _closeMenuScrim(Route<void> route) {
   }
 }
 
+AnimationStyle _nexPopupAnimation(BuildContext context) => AnimationStyle(
+  duration: NexMotion.of(context, NexMotion.standard),
+  curve: NexMotion.curve,
+);
+
 /// The same floating material and corners as the card's hold menu, at a
 /// pointer position rather than a button.
 Future<T?> nexShowContextMenu<T>({
@@ -322,6 +327,7 @@ Future<T?> nexShowContextMenu<T>({
     return await showMenu<T>(
       context: context,
       position: position,
+      popUpAnimationStyle: _nexPopupAnimation(context),
       constraints: nexMenuConstraints,
       color: glass ? Colors.transparent : scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
@@ -618,11 +624,7 @@ class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
     return PopupMenuButton<T>(
       constraints: nexMenuConstraints,
       popUpAnimationStyle:
-          widget.popUpAnimationStyle ??
-          AnimationStyle(
-            duration: NexMotion.of(context, NexMotion.standard),
-            curve: NexMotion.curve,
-          ),
+          widget.popUpAnimationStyle ?? _nexPopupAnimation(context),
       initialValue: glass ? null : widget.initialValue,
       onOpened: () {
         _showScrim();

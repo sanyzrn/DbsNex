@@ -63,7 +63,7 @@ extension _TimelineLayout on TimelineScreenState {
                           searching: _searching,
                           controller: _search.query,
                           focusNode: _searchFocus,
-                          onClear: _exitSearch,
+                          onClear: _clearOrExitSearch,
                           child: NexSearchPill(
                             anchor: _searchAnchor,
                             controller: _search.query,
@@ -71,8 +71,8 @@ extension _TimelineLayout on TimelineScreenState {
                             searching: _searching,
                             onTap: () => unawaited(revealSearch()),
                             onChanged: (_) => _search.schedule(),
-                            onSubmitted: (_) => unawaited(_search.run()),
-                            onClear: _exitSearch,
+                            onSubmitted: _submitSearch,
+                            onClear: _clearOrExitSearch,
                             filterCount: _search.activeFilterCount,
                             onShowFilters: () => unawaited(
                               nexShowSearchFilterSheet(
@@ -328,9 +328,8 @@ extension _TimelineLayout on TimelineScreenState {
                                     searching: _searching,
                                     onTap: () => unawaited(revealSearch()),
                                     onChanged: (_) => _search.schedule(),
-                                    onSubmitted: (_) =>
-                                        unawaited(_search.run()),
-                                    onClear: _exitSearch,
+                                    onSubmitted: _submitSearch,
+                                    onClear: _clearOrExitSearch,
                                     filterCount: _search.activeFilterCount,
                                     trailing: NexTapGuarded(
                                       controller: _guard,

@@ -1406,6 +1406,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noCaption => 'No caption';
 
   @override
+  String get captureClipboardUnreadable => 'Could not read the clipboard.';
+
+  @override
+  String get captureClipboardEmpty => 'There is no text to paste.';
+
+  @override
+  String get tagRenameNameRequired => 'Enter a tag name.';
+
+  @override
+  String get tagRenameNameTaken => 'A tag with this name already exists.';
+
+  @override
   String get tagName => 'Tag name';
 
   @override
@@ -6251,7 +6263,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sync pending deletions before deleting them permanently.';
 
   @override
-  String get trashDeletedForever => 'Deleted permanently';
+  String get trashDeletionPending => 'Permanent deletion pending';
 
   @override
   String get archiveUnarchived => 'Back on the home screen';

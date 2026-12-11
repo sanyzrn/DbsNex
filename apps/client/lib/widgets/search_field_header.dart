@@ -425,12 +425,18 @@ class NexSearchPill extends StatelessWidget {
                               ],
                             ),
                           ),
-                          IconButton(
-                            tooltip: l10n.clear,
-                            iconSize: 20,
-                            visualDensity: VisualDensity.compact,
-                            onPressed: onClear,
-                            icon: const Icon(Icons.close),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: controller,
+                            builder: (context, value, icon) => IconButton(
+                              tooltip: value.text.isEmpty
+                                  ? l10n.closeLabel
+                                  : l10n.clear,
+                              iconSize: 20,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: onClear,
+                              icon: icon!,
+                            ),
+                            child: const Icon(Icons.close),
                           ),
                         ],
                       ),
@@ -479,11 +485,9 @@ class NexSearchTapRegion extends StatelessWidget {
       if (!searching) return;
       // Words typed: a touch outside only ever puts the keyboard away —
       // never also leaves, keyboard or no keyboard. A touch on the empty
-      // space under short results is how scrolls begin, and it used to
-      // take the whole query with it; leaving (and clearing) is the ✕'s
-      // and Back's job. With nothing typed there is nothing to keep, and
+      // space under short results is how scrolls begin. With an empty field,
       // a touch outside leaves at once.
-      final typed = controller.text.trim().isNotEmpty;
+      final typed = controller.text.isNotEmpty;
       if (typed) {
         // Put away here rather than left to the app's dismisser: on the
         // timeline the touch can be claimed before it gets there.

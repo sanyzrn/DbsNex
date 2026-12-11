@@ -160,10 +160,6 @@ void main() {
       'lib/widgets/nex_dialog.dart',
       // The assistant: a full-height surface of its own with its own glow.
       'lib/widgets/ai_chat_sheet.dart',
-      'lib/widgets/ai_chat/chat_panels.dart',
-      // Short action lists sized to their rows.
-      'lib/screens/note_detail/detail_frame.dart',
-      'lib/widgets/commitments_sheet.dart',
     };
     final offenders = [
       for (final file in Directory('lib').listSync(recursive: true))

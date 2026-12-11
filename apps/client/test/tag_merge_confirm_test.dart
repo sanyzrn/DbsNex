@@ -58,6 +58,50 @@ void main() {
     expect(find.textContaining('1 note carrying'), findsNothing);
   });
 
+  testWidgets('renaming a tag validates the name before it touches notes', (
+    tester,
+  ) async {
+    final harness = await NexTestHarness.create(name: 'nex_tag_rename_');
+    addTearDown(harness.dispose);
+    final note = await harness.services.captureText('carries the source tag');
+    await harness.services.addTag(noteId: note!.id, name: 'alpha');
+    await harness.services.createTag('beta');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TagManagerScreen(
+          services: harness.services,
+          preferences: harness.preferences,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('alpha'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    final rename = find.widgetWithText(TextButton, 'Rename');
+    await tester.enterText(field, '  ');
+    await tester.pump();
+    expect(find.text('Enter a tag name.'), findsOneWidget);
+    expect(tester.widget<TextButton>(rename).onPressed, isNull);
+
+    await tester.enterText(field, ' beta ');
+    await tester.pump();
+    expect(find.text('A tag with this name already exists.'), findsOneWidget);
+    expect(tester.widget<TextButton>(rename).onPressed, isNull);
+
+    await tester.enterText(field, 'new name');
+    await tester.pump();
+    await tester.tap(rename);
+    await tester.pumpAndSettle();
+    expect(find.text('new name'), findsOneWidget);
+    expect(find.text('beta'), findsOneWidget);
+    final tags = await harness.services.tagUsage();
+    expect(tags.singleWhere((tag) => tag.tag.name == 'new name').count, 1);
+  });
+
   testWidgets('confirmed, the merge happens and says where the notes went', (
     tester,
   ) async {

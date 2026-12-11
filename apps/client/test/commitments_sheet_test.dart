@@ -5,6 +5,7 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/commitments_sheet.dart';
+import 'package:nex_client/widgets/recurring_options.dart';
 
 import 'support/nex_harness.dart';
 
@@ -35,6 +36,7 @@ void main() {
     DateTime due, {
     bool paused = false,
     NexCadence cadence = NexCadence.months,
+    Map<String, Object?> details = const {},
   }) => services.worker.saveCommitment(
     NexCommitment(
       id: 'c-$title',
@@ -43,12 +45,16 @@ void main() {
       every: 1,
       dueAt: due,
       paused: paused,
+      details: details,
       createdAt: DateTime.utc(2026),
       updatedAt: DateTime.utc(2026),
     ),
   );
 
-  Future<AppLocalizations> open(WidgetTester tester) async {
+  Future<AppLocalizations> open(
+    WidgetTester tester, {
+    Locale locale = const Locale('en'),
+  }) async {
     // Tall, so the whole list is laid out. A `SliverList` only lays out what
     // the viewport reaches, and the ordering assertions below need to be
     // able to measure every row rather than the first three.
@@ -57,6 +63,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: RecurringScreen(services: services)),
@@ -65,6 +72,56 @@ void main() {
     await tester.pumpAndSettle();
     return AppLocalizations.of(tester.element(find.byType(RecurringScreen)));
   }
+
+  testWidgets(
+    'Persian amount lists keep the selected currencies and fractions',
+    (tester) async {
+      final due = DateTime.now().add(const Duration(days: 1));
+      for (final currency in ['IRT', 'IRR', 'USD']) {
+        await add(
+          'Item $currency',
+          due,
+          details: {'currency': currency, 'amountMinor': 123450},
+        );
+      }
+      await open(tester, locale: const Locale('fa'));
+      expect(find.text('۱٬۲۳۴٫۵۰ تومان'), findsNWidgets(2));
+      expect(find.text('۱٬۲۳۴٫۵۰ ریال'), findsNWidgets(2));
+      expect(find.text('۱٬۲۳۴٫۵۰ \u2066USD\u2069'), findsNWidgets(2));
+      expect(find.text('IRT'), findsNothing);
+      expect(find.text('IRR'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'recurring amounts format whole local units, English codes, and negatives',
+    (tester) async {
+      final due = DateTime.now().add(const Duration(days: 1));
+      await add(
+        'Whole toman',
+        due,
+        details: {'currency': 'IRT', 'amountMinor': 123400},
+      );
+      await add(
+        'Cents',
+        due,
+        details: {'currency': 'USD', 'amountMinor': 123450},
+      );
+      await add('Zero', due, details: {'currency': 'EUR', 'amountMinor': 0});
+      await open(tester, locale: const Locale('en'));
+      expect(find.text('1,234 Toman'), findsNWidgets(2));
+      expect(find.text('1,234.50 \u2066USD\u2069'), findsNWidgets(2));
+      expect(find.textContaining('EUR'), findsNothing);
+
+      final ctx = tester.element(find.byType(RecurringScreen));
+      expect(
+        nexRecurringAmount(ctx, -123405, 'USD'),
+        '−1,234.05 \u2066USD\u2069',
+      );
+      expect(nexRecurringAmount(ctx, -123400, 'IRT'), '−1,234 Toman');
+      expect(nexRecurringAmount(ctx, 500, ''), '5.00');
+    },
+  );
 
   testWidgets(
     'snoozing preserves the occurrence and undo restores its due date',

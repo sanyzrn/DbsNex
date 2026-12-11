@@ -4,7 +4,7 @@ part of '../vault_screen.dart';
 ///
 /// The list's rebuild triggers are mostly not search: a copy tap (the
 /// copied-field feedback and the timer that clears it), a reveal toggle, a
-/// favorite flip — each re-ran the whole join→toLowerCase→contains→sort
+/// favorite flip — each re-ran the whole join→fold→contains→sort
 /// pass to arrive at the same list. Entries are immutable and every reload
 /// produces a new list instance, so the identity of that instance, with the
 /// query and toggles, is a sound key.
@@ -32,7 +32,7 @@ extension _VaultItems on _VaultScreenState {
   /// The entries the list shows, remembered across the rebuilds that change
   /// nothing about them.
   List<VaultEntry> _visibleEntries() {
-    final query = search.text.trim().toLowerCase();
+    final query = nexSearchFold(search.text.trim()).toLowerCase();
     final cache = _filterCache;
     if (cache != null &&
         identical(cache.source, entries) &&
@@ -51,13 +51,15 @@ extension _VaultItems on _VaultScreenState {
                 // An empty query contains in everything; the haystack is not
                 // even built for it.
                 (query.isEmpty ||
-                    [
-                      e.title,
-                      e.value('login'),
-                      e.value('website'),
-                      e.value('bank'),
-                      e.value('holder'),
-                    ].join(' ').toLowerCase().contains(query)))
+                    nexSearchFold(
+                      [
+                        e.title,
+                        e.value('login'),
+                        e.value('website'),
+                        e.value('bank'),
+                        e.value('holder'),
+                      ].join(' '),
+                    ).toLowerCase().contains(query)))
               e,
         ]..sort((a, b) {
           final favorite = (b.favorite ? 1 : 0).compareTo(a.favorite ? 1 : 0);
@@ -128,8 +130,8 @@ extension _VaultItems on _VaultScreenState {
               if (draft != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Card(
-                    margin: EdgeInsets.zero,
+                  child: NexSurface(
+                    color: theme.colorScheme.surfaceContainerHighest,
                     child: ListTile(
                       leading: const Icon(Icons.edit_note),
                       title: Text(l.vaultResume),
@@ -193,10 +195,9 @@ extension _VaultItems on _VaultScreenState {
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: widget.picking
-              ? Card(
+              ? NexSurface(
                   key: ValueKey('vault-pick-${entry.id}'),
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
+                  color: theme.colorScheme.surfaceContainerHighest,
                   child: InkWell(
                     onTap: () => Navigator.pop(context, entry.id),
                     child: Padding(
@@ -220,10 +221,9 @@ extension _VaultItems on _VaultScreenState {
   /// extra tap and a page transition every time.
   Widget _passwordItem(AppLocalizations l, ThemeData theme, VaultEntry entry) {
     final scheme = theme.colorScheme;
-    return Card(
+    return NexSurface(
       key: ValueKey('vault-item-${entry.id}'),
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+      color: scheme.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(
           NexSpacing.md,
