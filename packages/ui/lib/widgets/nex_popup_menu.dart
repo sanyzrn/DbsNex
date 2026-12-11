@@ -299,7 +299,7 @@ Future<T?> nexShowMenuAbove<T>({
     barrierColor: nexMenuScrim,
     barrierDismissible: true,
     barrierLabel: localizations.modalBarrierDismissLabel,
-    transitionDuration: NexMotion.of(context, NexMotion.fast),
+    transitionDuration: NexMotion.of(context, NexMotion.standard),
     // A short fade and a barely-there rise: the menu arrives instead of
     // appearing, and the scrim fades with it because the route drives both.
     transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -310,12 +310,19 @@ Future<T?> nexShowMenuAbove<T>({
       );
       return FadeTransition(
         opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.98, end: 1).animate(curved),
-          alignment: Directionality.of(context) == TextDirection.rtl
-              ? Alignment.bottomLeft
-              : Alignment.bottomRight,
-          child: child,
+        child: AnimatedBuilder(
+          animation: curved,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, NexSpacing.xs * (1 - curved.value)),
+            child: child,
+          ),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.98, end: 1).animate(curved),
+            alignment: Directionality.of(context) == TextDirection.rtl
+                ? Alignment.bottomLeft
+                : Alignment.bottomRight,
+            child: child,
+          ),
         ),
       );
     },

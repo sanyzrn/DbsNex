@@ -123,7 +123,7 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
     if (mounted && !_isOpen) {
       setState(() {
         _isOpen = true;
-        _ducking = true;
+        _ducking = NexMotion.of(context, NexMotion.fast) != Duration.zero;
       });
     }
     _guard.open(this, close: _controller.close);
@@ -205,6 +205,7 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
     ];
     final menu = MenuAnchor(
       controller: _controller,
+      animated: NexMotion.of(context, NexMotion.fast) != Duration.zero,
       // A tap outside closes the menu and does nothing else, like the date
       // heading's menu (a modal popup). Without this the same tap went on to
       // whatever was under it — opening another note, or pressing a button.
@@ -239,21 +240,21 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
           ),
         ),
       ),
-      menuChildren: glass
-          ? [
-              NexGlassSurface(
-                material: NexGlassMaterial.floating,
-                showShadow: false,
-                fallbackColor: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(NexRadius.lg),
-                padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: entries,
-                ),
-              ),
-            ]
-          : entries,
+      // Treat the rows as one face: a soft menu reveal, not a staggered
+      // entrance for every action in a long list.
+      menuChildren: [
+        if (glass)
+          NexGlassSurface(
+            material: NexGlassMaterial.floating,
+            showShadow: false,
+            fallbackColor: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(NexRadius.lg),
+            padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+            child: Column(mainAxisSize: MainAxisSize.min, children: entries),
+          )
+        else
+          Column(mainAxisSize: MainAxisSize.min, children: entries),
+      ],
       builder: (context, controller, child) => Shortcuts(
         shortcuts: const {
           SingleActivator(LogicalKeyboardKey.contextMenu): _NoteMenuIntent(),
@@ -295,7 +296,7 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
               // for the whole menu session alters its layout and golden UI.
               child: AnimatedScale(
                 scale: _ducking ? 0.98 : 1.0,
-                duration: NexMotion.fast,
+                duration: NexMotion.of(context, NexMotion.fast),
                 onEnd: () {
                   if (mounted && _ducking) {
                     setState(() => _ducking = false);
