@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- Swiping up to go Home from the bottom edge no longer scrolls module pages.
+
 ## v2.10.0
 
 - **Plan salon visits and follow-ups.** See upcoming appointments, overdue follow-ups and cancelled visits. Start the next visit from a client’s history with the previous service details. Keep before-and-after photos together and use Nex’s camera or gallery.

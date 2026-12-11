@@ -11,6 +11,7 @@ void main() {
     WidgetTester tester, {
     TextDirection direction = TextDirection.ltr,
     bool swipeBackEnabled = true,
+    double bottomGestureInset = 0,
     Widget? body,
   }) async {
     await tester.pumpWidget(
@@ -18,8 +19,12 @@ void main() {
         theme: nexLightTheme(),
         // Above the Navigator, so the transition itself sees it — the page
         // slides the way the language runs, and so does the gesture.
-        builder: (context, child) =>
-            Directionality(textDirection: direction, child: child!),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            systemGestureInsets: EdgeInsets.only(bottom: bottomGestureInset),
+          ),
+          child: Directionality(textDirection: direction, child: child!),
+        ),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -46,6 +51,45 @@ void main() {
       find.text('second body'),
       body == null ? findsOneWidget : findsNothing,
     );
+  }
+
+  for (final inset in [0.0, 30.0]) {
+    testWidgets('the system Home strip is not scrollable ($inset)', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pushSecond(
+        tester,
+        direction: TextDirection.rtl,
+        bottomGestureInset: inset,
+        body: ListView(
+          controller: controller,
+          children: const [SizedBox(height: 1800)],
+        ),
+      );
+      final list = find.byType(ListView);
+      final bounds = tester.getRect(list);
+
+      await tester.dragFrom(
+        bounds.bottomCenter - const Offset(0, 10),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      if (inset == 0) {
+        expect(controller.offset, greaterThan(0));
+      } else {
+        expect(controller.offset, 0);
+      }
+
+      final before = controller.offset;
+      await tester.dragFrom(
+        bounds.bottomCenter - const Offset(0, 40),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.offset, greaterThan(before));
+    });
   }
 
   testWidgets('a drag from the middle of the page goes back', (tester) async {
