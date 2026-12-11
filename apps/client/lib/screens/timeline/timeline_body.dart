@@ -219,6 +219,7 @@ extension _TimelineBody on TimelineScreenState {
   /// into a pull.
   void _pinchLift(PointerEvent event) {
     _pinchPointers.remove(event.pointer);
+    _pinchNotePointers.remove(event.pointer);
     // After this event, not during it: the scroll view ends its drag on the
     // same lift, after this listener has seen it, and the fling it starts
     // must still find the list held — see `_PinchHoldPhysics`.
@@ -232,7 +233,13 @@ extension _TimelineBody on TimelineScreenState {
   void _pinchMove(PointerMoveEvent event) {
     if (!_pinchPointers.containsKey(event.pointer)) return;
     _pinchPointers[event.pointer] = event.localPosition;
-    if (_pinchPointers.length != 2 || _pinchApplied || _searching) return;
+    if (_pinchPointers.length != 2 ||
+        _pinchApplied ||
+        _searching ||
+        _model.notes.isEmpty ||
+        !_pinchNotePointers.containsAll(_pinchPointers.keys)) {
+      return;
+    }
     final points = _pinchPointers.values.toList();
     final distance = (points[0] - points[1]).distance;
     final initial = _pinchDistance;
@@ -631,5 +638,43 @@ extension _TimelineBody on TimelineScreenState {
     final folded = {..._model.collapsedGroups};
     if (!folded.remove(key)) folded.add(key);
     return _foldAll(folded);
+  }
+}
+
+// A sliver reports where each finger started, without claiming a gesture
+// from the scroll view or changing the geometry of its group. The outer
+// listener still tracks all fingers to keep two-finger pulls from refreshing.
+class _PinchNoteRegion extends SingleChildRenderObjectWidget {
+  const _PinchNoteRegion({required this.onDown, required super.child});
+
+  final void Function(PointerDownEvent) onDown;
+
+  @override
+  _RenderPinchNoteRegion createRenderObject(BuildContext context) =>
+      _RenderPinchNoteRegion(onDown);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPinchNoteRegion renderObject,
+  ) {
+    renderObject.onDown = onDown;
+  }
+}
+
+class _RenderPinchNoteRegion extends RenderProxySliver {
+  _RenderPinchNoteRegion(this.onDown);
+
+  void Function(PointerDownEvent) onDown;
+
+  @override
+  bool hitTestSelf({
+    required double mainAxisPosition,
+    required double crossAxisPosition,
+  }) => true;
+
+  @override
+  void handleEvent(PointerEvent event, SliverHitTestEntry entry) {
+    if (event is PointerDownEvent) onDown(event);
   }
 }

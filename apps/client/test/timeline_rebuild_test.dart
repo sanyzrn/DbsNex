@@ -110,7 +110,41 @@ void main() {
             .any((t) => greetings.contains(t.data)),
         isTrue,
       );
-      final point = tester.getCenter(find.byType(CustomScrollView).first);
+      final list = tester.getRect(find.byType(CustomScrollView).first);
+      Offset inRow(Finder finder) =>
+          Offset(list.center.dx, tester.getCenter(finder).dy);
+      final header = inRow(
+        find
+            .byWidgetPredicate(
+              (widget) => widget is Text && greetings.contains(widget.data),
+            )
+            .first,
+      );
+      final point = inRow(find.text('Pinch example'));
+      Future<void> pinchFrom(Offset left, Offset right, int pointer) async {
+        final a = await tester.startGesture(left, pointer: pointer);
+        final b = await tester.startGesture(right, pointer: pointer + 1);
+        await a.moveBy((right - left) * .35);
+        await b.moveBy((left - right) * .35);
+        await a.up();
+        await b.up();
+        await tester.pumpAndSettle();
+      }
+
+      // Neither a pinch entirely in the header nor one straddling it and
+      // the first note should fold. The latter still has one valid finger.
+      await pinchFrom(
+        header - const Offset(90, 0),
+        header + const Offset(90, 0),
+        5,
+      );
+      expect(preferences.collapsedTimelineGroups, isEmpty);
+      await pinchFrom(
+        header - const Offset(90, 0),
+        point + const Offset(90, 0),
+        7,
+      );
+      expect(preferences.collapsedTimelineGroups, isEmpty);
       final first = await tester.startGesture(
         point - const Offset(90, 0),
         pointer: 1,
@@ -134,16 +168,17 @@ void main() {
         preferences.collapsedTimelineGroups,
         containsAll(['today', 'older', 'pinned']),
       );
+      final heading = inRow(find.text('Today').first);
       final a = await tester.startGesture(
-        point - const Offset(35, 0),
+        heading - const Offset(35, 0),
         pointer: 3,
       );
       final b = await tester.startGesture(
-        point + const Offset(35, 0),
+        heading + const Offset(35, 0),
         pointer: 4,
       );
-      await a.moveTo(point - const Offset(95, 0));
-      await b.moveTo(point + const Offset(95, 0));
+      await a.moveTo(heading - const Offset(95, 0));
+      await b.moveTo(heading + const Offset(95, 0));
       await a.up();
       await b.up();
       await tester.pumpAndSettle();

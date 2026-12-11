@@ -452,7 +452,11 @@ extension _TimelineLayout on TimelineScreenState {
                               for (final sliver in _bodySlivers(l10n))
                                 SliverFadeTransition(
                                   opacity: _searchFadeIn,
-                                  sliver: sliver,
+                                  sliver: _PinchNoteRegion(
+                                    onDown: (event) =>
+                                        _pinchNotePointers.add(event.pointer),
+                                    child: sliver,
+                                  ),
                                 ),
                               // And the sponsor goes last, under the notes.
                               // Nothing about a card that pays for itself earns

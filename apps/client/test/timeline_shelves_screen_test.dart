@@ -241,7 +241,10 @@ void main() {
 
   group('the details, after the owner tried it on a phone (2.7.1)', () {
     Future<void> pinch(WidgetTester tester, {required bool together}) async {
-      final point = tester.getCenter(find.byType(CustomScrollView).first);
+      final point = Offset(
+        tester.getCenter(find.byType(CustomScrollView).first).dx,
+        tester.getCenter(heading('Writing').first).dy,
+      );
       final near = const Offset(35, 0), far = const Offset(95, 0);
       final a = await tester.startGesture(
         point - (together ? far : near),

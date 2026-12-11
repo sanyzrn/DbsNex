@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Pinch in the notes list.** Pinching the greeting, Recap or tools no longer folds the notes below.
 - **Find audio transcription in Nex AI.** The hint below a recording points to the right action and only appears when transcription is available.
 - Swiping up to go Home from the bottom edge no longer scrolls module pages.
 

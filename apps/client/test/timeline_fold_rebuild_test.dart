@@ -172,7 +172,10 @@ void main() {
     final before = allCards().evaluate().toSet();
     final rebuilds = watchCards(before);
 
-    final point = tester.getCenter(find.byType(CustomScrollView).first);
+    final point = Offset(
+      tester.getCenter(find.byType(CustomScrollView).first).dx,
+      tester.getCenter(find.text('Today').first).dy,
+    );
     final first = await tester.startGesture(
       point - const Offset(90, 0),
       pointer: 1,
