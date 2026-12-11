@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.10.1
+
 - **Keep your reminder choices after a permission denial.** Grant notifications and try again from the same picker.
 - **Review a permanent deletion before it takes effect.** Leaving Trash while Undo is available keeps the note in Trash.
 - **Cheque plans keep their reminder time.** See the same installment amounts in plans and tracking, and get a warning when a cheque or plan has no future reminder.
