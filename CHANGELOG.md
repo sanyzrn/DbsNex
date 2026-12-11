@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep the selected note clear.** Its hold menu gently dims and blurs the rest of the timeline without obscuring the note.
 - **Tap the Nex logo to return to the top.** The usual logo animation still plays while your notes scroll up.
 - **Settings are easier to find.** See your profile and writing portrait at the top, open AI settings directly below, and search from the bottom while you scroll.
 - **Menus open and close smoothly.** The note hold menu and More actions now ease in and out, respecting reduced motion.

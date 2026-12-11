@@ -115,6 +115,7 @@ extension _TimelineGrid on TimelineScreenState {
           controller: _guard,
           child: NoteContextMenu(
             key: ValueKey('grid-menu-${note.id}'),
+            cardRadius: NexRadius.xl,
             entriesBuilder: (menuContext, width) =>
                 _holdEntries(note, menuContext, width),
             onHold: _selecting ? () => _pickNote(note) : null,

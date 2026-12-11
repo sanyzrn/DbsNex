@@ -38,8 +38,12 @@ class NoteContextMenu extends StatefulWidget {
     this.entries = const [],
     this.entriesBuilder,
     this.onHold,
+    this.cardRadius = NexRadius.lg,
+    this.cardInsets = EdgeInsets.zero,
   });
   final Widget child;
+  final double cardRadius;
+  final EdgeInsets cardInsets;
 
   /// What a hold does instead of opening the menu — while notes are being
   /// picked, a hold picks this one too (2.8.6): a menu of one note's
@@ -59,12 +63,6 @@ class _NoteMenuIntent extends Intent {
 class _NoteContextMenuState extends State<NoteContextMenu> {
   final _controller = MenuController();
   List<NoteMenuEntry>? _resolved;
-
-  /// Whether the menu is up. All the card does with that is duck, briefly
-  /// (see the `AnimatedScale` in [build]): the finger that held it sees the
-  /// card itself answer, rather than nothing moving until words appear.
-  bool _isOpen = false;
-  bool _ducking = false;
 
   /// The dimming behind the open menu, and its fade. A paint-only layer: the
   /// [MenuAnchor]'s own outside-tap region still receives taps, and the layer
@@ -116,28 +114,13 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
   }
 
   void _opened() {
-    // The tick the hold itself never gave: this is the moment the press
-    // became a menu, and the card agrees by ducking a hair for
-    // [NexMotion.fast].
     nexTick();
-    if (mounted && !_isOpen) {
-      setState(() {
-        _isOpen = true;
-        _ducking = NexMotion.of(context, NexMotion.fast) != Duration.zero;
-      });
-    }
     _guard.open(this, close: _controller.close);
   }
 
   void _closed() {
     // The menu can close while this element is already being taken down —
     // the same timing didChangeDependencies above guards against.
-    if (mounted && _isOpen) {
-      setState(() {
-        _isOpen = false;
-        _ducking = false;
-      });
-    }
     _hideScrim();
     _guard.closed(this);
   }
@@ -293,26 +276,16 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
             // nothing else, the same as a tap anywhere outside it. The card
             // stays in the tree either way, so an expanded card does not fold
             // when its menu opens.
-            child: NexTapGuarded(
-              controller: _guard,
-              // Brief acknowledgment only; keeping the card at 98%
-              // for the whole menu session alters its layout and golden UI.
-              child: AnimatedScale(
-                scale: _ducking ? 0.98 : 1.0,
-                duration: NexMotion.of(context, NexMotion.fast),
-                onEnd: () {
-                  if (mounted && _ducking) {
-                    setState(() => _ducking = false);
-                  }
-                },
-                child: child!,
-              ),
-            ),
+            child: NexTapGuarded(controller: _guard, child: child!),
           ),
         ),
       ),
       child: widget.child,
     );
-    return _scrim.wrap(menu);
+    return _scrim.wrap(
+      menu,
+      cardRadius: widget.cardRadius,
+      cardInsets: widget.cardInsets,
+    );
   }
 }

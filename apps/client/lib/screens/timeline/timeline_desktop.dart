@@ -48,6 +48,7 @@ extension _TimelineDesktop on TimelineScreenState {
                         controller: _guard,
                         child: NoteContextMenu(
                           key: ValueKey('menu-${note.id}'),
+                          cardRadius: NexRadius.md,
                           entriesBuilder: (menuContext, width) =>
                               _holdEntries(note, menuContext, width),
                           onHold: _selecting ? () => _pickNote(note) : null,

@@ -6,7 +6,7 @@ import 'package:nex_client/widgets/note_context_menu.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 /// Every floating menu wears the same surface, in every visual style:
-/// a 10% scrim behind it, elevation 8 with the soft menu shadow and a
+/// a backdrop behind it, elevation 8 with the soft menu shadow and a
 /// hairline `outlineVariant` edge in light, dark and minimal, and the glass
 /// surface (zero elevation, no extra edge) in the glass style.
 void main() {
@@ -44,13 +44,13 @@ void main() {
 
   /// A route puts its scrim on a [ModalBarrier]; the hold menu paints it in
   /// an overlay instead, so both count.
-  bool hasScrim(WidgetTester tester) =>
+  bool hasScrim(WidgetTester tester, Color color) =>
       tester
           .widgetList<ModalBarrier>(find.byType(ModalBarrier))
-          .any((barrier) => barrier.color == nexMenuScrim) ||
+          .any((barrier) => barrier.color == color) ||
       tester
           .widgetList<ColoredBox>(find.byType(ColoredBox))
-          .any((box) => box.color == nexMenuScrim);
+          .any((box) => box.color == color);
 
   /// The menu's own surface: the only rounded one carrying the menu shadow.
   Material menuSurface(WidgetTester tester) => tester
@@ -61,7 +61,7 @@ void main() {
             material.shape is RoundedRectangleBorder,
       );
 
-  void expectSurface(WidgetTester tester, String mode) {
+  void expectSurface(WidgetTester tester, String mode, {bool hold = false}) {
     final theme = themeFor(mode);
     final scheme = theme.colorScheme;
     final glass = mode == 'glass';
@@ -69,7 +69,11 @@ void main() {
     final surface = menuSurface(tester);
     final shape = surface.shape! as RoundedRectangleBorder;
 
-    expect(hasScrim(tester), isTrue, reason: '$mode has no menu scrim');
+    expect(
+      hasScrim(tester, hold ? nexHoldMenuScrim : nexMenuScrim),
+      isTrue,
+      reason: '$mode has no menu scrim',
+    );
     expect(
       surface.elevation,
       flat ? 0 : nexMenuElevation,
@@ -140,13 +144,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 32));
       expect(find.text('Copy'), reduced ? findsNothing : findsOneWidget);
       if (!reduced) {
-        final scrim = find.ancestor(
-          of: find.byWidgetPredicate(
-            (widget) => widget is ColoredBox && widget.color == nexMenuScrim,
-          ),
-          matching: find.byType(AnimatedOpacity),
-        );
-        expect(tester.widget<AnimatedOpacity>(scrim).opacity, 0);
+        expect(hasScrim(tester, nexHoldMenuScrim), isFalse);
       }
       await tester.pumpAndSettle();
 
@@ -197,7 +195,33 @@ void main() {
       await tester.longPress(find.text('note'));
       await tester.pumpAndSettle();
       expect(find.text('Copy'), findsOneWidget);
-      expectSurface(tester, mode);
+      expectSurface(tester, mode, hold: true);
+      final tint = find.byWidgetPredicate(
+        (widget) => widget is ColoredBox && widget.color == nexHoldMenuScrim,
+      );
+      final backdrop = find.ancestor(
+        of: tint,
+        matching: find.byType(BackdropFilter),
+      );
+      expect(backdrop, findsOneWidget);
+      final mask = find.ancestor(of: backdrop, matching: find.byType(ClipPath));
+      final card = tester.getRect(find.byType(NoteContextMenu));
+      final overlayOrigin = tester.getTopLeft(mask);
+      final path = tester
+          .widget<ClipPath>(mask)
+          .clipper!
+          .getClip(tester.getSize(mask));
+      expect(path.contains(card.center - overlayOrigin), isFalse);
+      // The area right beside the card and outside its rounded corner is
+      // shaded and blurred, not a clear rectangle around the card.
+      expect(
+        path.contains(card.centerLeft - overlayOrigin - const Offset(2, 0)),
+        isTrue,
+      );
+      expect(
+        path.contains(card.topLeft - overlayOrigin + const Offset(1, 1)),
+        isTrue,
+      );
       await dismiss(tester);
       expect(find.text('Copy'), findsNothing);
     });
