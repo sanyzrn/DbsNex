@@ -163,7 +163,9 @@ void main() {
     expect(guard.isOpen, isFalse);
   });
 
-  testWidgets('hold pulse settles with menu still open', (tester) async {
+  testWidgets('opening and closing the menu keeps the card in place', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -180,16 +182,13 @@ void main() {
         ),
       ),
     );
-    double scaleOf() =>
-        tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
-
-    expect(scaleOf(), 1.0);
+    final note = find.byType(NoteContextMenu);
+    final original = tester.getRect(note);
     await tester.longPress(find.text('A note'));
     await tester.pumpAndSettle();
     expect(find.text('Copy'), findsOneWidget);
-    // A transient tap response returns to the original geometry after
-    // the animation settles, while the actual menu stays visible.
-    expect(scaleOf(), 1.0);
+    expect(tester.getRect(note), original);
+    expect(find.byType(AnimatedScale), findsNothing);
 
     expect(tester.widget<MenuAnchor>(find.byType(MenuAnchor)).animated, isTrue);
     await tester.tap(find.text('Copy'));
@@ -198,6 +197,6 @@ void main() {
     expect(find.text('Copy'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Copy'), findsNothing);
-    expect(scaleOf(), 1.0);
+    expect(tester.getRect(note), original);
   });
 }

@@ -18,7 +18,11 @@ extension _TimelineDesktop on TimelineScreenState {
             screen: this,
             group: group,
             folds: _groupFoldPulse,
-            heading: () => _groupHeading(group, groups, l10n, compact: true),
+            heading: () => _GridMotionTile(
+              motion: _gridMotion,
+              identity: (group.key, '#heading'),
+              tile: _groupHeading(group, groups, l10n, compact: true),
+            ),
             body: () => SliverMainAxisGroup(
               slivers: [
                 if (group.notes.isNotEmpty)
@@ -31,6 +35,10 @@ extension _TimelineDesktop on TimelineScreenState {
                           mainAxisSpacing: 14,
                         ),
                     itemCount: group.notes.length,
+                    findChildIndexCallback: (key) => key is ValueKey<String>
+                        ? group.noteIndices[key.value]
+                        : null,
+                    addRepaintBoundaries: false,
                     itemBuilder: (context, i) {
                       final note = group.notes[i];
                       final card = NexDesktopNoteCard(
@@ -44,22 +52,33 @@ extension _TimelineDesktop on TimelineScreenState {
                           note.id,
                         ),
                       );
-                      return NexTapGuarded(
-                        controller: _guard,
-                        child: NoteContextMenu(
-                          key: ValueKey('menu-${note.id}'),
-                          entriesBuilder: (menuContext, width) =>
-                              _holdEntries(note, menuContext, width),
-                          onHold: _selecting ? () => _pickNote(note) : null,
-                          child: group.echoes.contains(note.id)
-                              ? card
-                              : _viewedCard(note, card, radius: NexRadius.md),
+                      return _GridMotionTile(
+                        motion: _gridMotion,
+                        identity: (group.key, note.id),
+                        tile: NexTapGuarded(
+                          controller: _guard,
+                          child: NoteContextMenu(
+                            key: ValueKey('menu-${note.id}'),
+                            cardRadius: NexRadius.md,
+                            entriesBuilder: (menuContext, width) =>
+                                _holdEntries(note, menuContext, width),
+                            onHold: _selecting ? () => _pickNote(note) : null,
+                            child: group.echoes.contains(note.id)
+                                ? card
+                                : _viewedCard(note, card, radius: NexRadius.md),
+                          ),
                         ),
                       );
                     },
                   ),
                 if (!group.complete)
-                  SliverToBoxAdapter(child: _shelfMore(group, l10n)),
+                  SliverToBoxAdapter(
+                    child: _GridMotionTile(
+                      motion: _gridMotion,
+                      identity: (group.key, '#more'),
+                      tile: _shelfMore(group, l10n),
+                    ),
+                  ),
               ],
             ),
             tail: const SliverToBoxAdapter(

@@ -619,6 +619,8 @@ extension _TimelineBody on TimelineScreenState {
                         ),
                   onAction: (action) => unawaited(_runSwipe(action, note)),
                   child: NoteContextMenu(
+                    cardInsets: nexCardInsetsFor(context),
+                    cardRadius: wide ? NexRadius.xl : NexRadius.lg,
                     entriesBuilder: (menuContext, width) =>
                         _holdEntries(note, menuContext, width),
                     onHold: _selecting ? () => _pickNote(note) : null,

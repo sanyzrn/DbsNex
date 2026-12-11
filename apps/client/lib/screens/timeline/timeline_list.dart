@@ -1,5 +1,31 @@
 part of '../timeline_screen.dart';
 
+class _DepartingRow {
+  _DepartingRow({required this.startSize, required this.startOpacity});
+
+  final double startSize;
+  final double startOpacity;
+  Animation<double>? animation;
+  bool listenerAttached = false;
+  final cancelled = ValueNotifier<bool>(false);
+  bool disposed = false;
+
+  void disposeNotifier() {
+    if (disposed) return;
+    disposed = true;
+    cancelled.dispose();
+  }
+}
+
+class _ArrivingRow {
+  _ArrivingRow({required this.startSize, required this.startOpacity});
+
+  final double startSize;
+  final double startOpacity;
+  Animation<double>? animation;
+  bool listenerAttached = false;
+}
+
 /// Keeps the sliver lazy. Only changed rows move; ordinary rebuilds and
 /// scrolling do not restart entrances or create a second copy of the list.
 class _TimelineList extends StatefulWidget {
@@ -18,9 +44,18 @@ class _TimelineList extends StatefulWidget {
 }
 
 class _TimelineListState extends State<_TimelineList> {
+  static const _departFade = Interval(0.50, 1.0, curve: Curves.easeInCubic);
+  static const _departSize = Interval(0.0, 0.90, curve: NexMotion.moveCurve);
+  static const _arriveSize = Interval(0.0, 0.82, curve: NexMotion.moveCurve);
+  static const _arriveFade = Interval(0.18, 1.0, curve: NexMotion.curve);
+  static const _resumedArrive = Interval(0.0, 0.85, curve: NexMotion.curve);
+  static const _tuckScale = 0.97;
+
   final _list = GlobalKey<SliverAnimatedListState>();
   late List<_TimelineRow> _rows = List.of(widget.rows);
   final _mountedRows = <String, int>{};
+  final _departing = <String, _DepartingRow>{};
+  final _arriving = <String, _ArrivingRow>{};
   late Map<String, int> _indices = _indexRows();
   Map<String, int> _indexRows() => {
     for (var i = 0; i < _rows.length; i++) _rows[i].key: i,
@@ -33,6 +68,42 @@ class _TimelineListState extends State<_TimelineList> {
     } else {
       _mountedRows[key] = count;
     }
+  }
+
+  ({double size, double opacity}) _departState(_DepartingRow row) {
+    final t = (row.animation?.value ?? 1.0).clamp(0.0, 1.0);
+    return (
+      size: (row.startSize * _departSize.transform(t)).clamp(0.01, 1.0),
+      opacity: (row.startOpacity * _departFade.transform(t)).clamp(0.0, 1.0),
+    );
+  }
+
+  ({double size, double opacity}) _arriveState(_ArrivingRow row) {
+    final t = (row.animation?.value ?? 1.0).clamp(0.0, 1.0);
+    final resumed = row.startSize > 0.01 || row.startOpacity > 0;
+    if (resumed) {
+      final eased = _resumedArrive.transform(t);
+      return (
+        size: ui.lerpDouble(row.startSize, 1.0, eased)!.clamp(0.01, 1.0),
+        opacity: ui.lerpDouble(row.startOpacity, 1.0, eased)!.clamp(0.0, 1.0),
+      );
+    }
+    final sizeT = _arriveSize.transform(t);
+    final fadeT = _arriveFade.transform(t);
+    return (
+      size: ui.lerpDouble(0.01, 1.0, sizeT)!.clamp(0.01, 1.0),
+      opacity: fadeT.clamp(0.0, 1.0),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final dep in _departing.values) {
+      dep.disposeNotifier();
+    }
+    _departing.clear();
+    _arriving.clear();
+    super.dispose();
   }
 
   @override
@@ -67,20 +138,70 @@ class _TimelineListState extends State<_TimelineList> {
     for (var i = _rows.length - 1; i >= 0; i--) {
       final row = _rows[i];
       if (stable.contains(row.key)) continue;
+      final arriving = _arriving.remove(row.key);
       final visible = animate && _mountedRows.containsKey(row.key);
-      list.removeItem(
-        i,
-        (context, animation) => ExcludeSemantics(
-          child: IgnorePointer(
-            child: _transition(
-              animation,
-              widget.removedBuilder(context, row),
-              leaving: true,
+      _DepartingRow? dep;
+      if (visible) {
+        final initial =
+            arriving != null && (arriving.animation?.value ?? 1.0) < 1.0
+            ? _arriveState(arriving)
+            : (size: 1.0, opacity: 1.0);
+        final previous = _departing.remove(row.key);
+        if (previous != null) {
+          previous.cancelled.value = true;
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => previous.disposeNotifier(),
+          );
+        }
+        dep = _departing[row.key] = _DepartingRow(
+          startSize: initial.size,
+          startOpacity: initial.opacity,
+        );
+      }
+      list.removeItem(i, (context, animation) {
+        if (dep == null) {
+          return ExcludeSemantics(
+            child: IgnorePointer(
+              child: _departTransition(
+                animation,
+                widget.removedBuilder(context, row),
+                startSize: 1.0,
+                startOpacity: 1.0,
+              ),
+            ),
+          );
+        }
+        dep.animation = animation;
+        if (!dep.listenerAttached) {
+          dep.listenerAttached = true;
+          final tracked = dep;
+          animation.addStatusListener((status) {
+            if (status == AnimationStatus.dismissed) {
+              if (identical(_departing[row.key], tracked)) {
+                _departing.remove(row.key);
+              }
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => tracked.disposeNotifier(),
+              );
+            }
+          });
+        }
+        return ValueListenableBuilder<bool>(
+          valueListenable: dep.cancelled,
+          builder: (context, cancelled, child) =>
+              cancelled ? const SizedBox.shrink() : child!,
+          child: ExcludeSemantics(
+            child: IgnorePointer(
+              child: _departTransition(
+                animation,
+                widget.removedBuilder(context, row),
+                startSize: dep.startSize,
+                startOpacity: dep.startOpacity,
+              ),
             ),
           ),
-        ),
-        duration: visible ? NexMotion.exit : Duration.zero,
-      );
+        );
+      }, duration: visible ? NexMotion.slow : Duration.zero);
     }
     // Rows only added after the last one, with every row there before still
     // in place, are the next window arriving under a scroll — older notes,
@@ -95,11 +216,27 @@ class _TimelineListState extends State<_TimelineList> {
     for (var i = 0; i < widget.rows.length; i++) {
       final row = widget.rows[i];
       if (!stable.contains(row.key)) {
+        final dep = _departing.remove(row.key);
+        if (dep != null) {
+          final current = _departState(dep);
+          dep.cancelled.value = true;
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => dep.disposeNotifier(),
+          );
+          _arriving[row.key] = _ArrivingRow(
+            startSize: current.size,
+            startOpacity: current.opacity,
+          );
+        } else if (animate && !paging && i >= first && i < first + 24) {
+          _arriving[row.key] = _ArrivingRow(startSize: 0.01, startOpacity: 0);
+        } else {
+          _arriving.remove(row.key);
+        }
+        final shouldAnimate =
+            dep != null || (animate && !paging && i >= first && i < first + 24);
         list.insertItem(
           i,
-          duration: animate && !paging && i >= first && i < first + 24
-              ? NexMotion.enter
-              : Duration.zero,
+          duration: shouldAnimate && animate ? NexMotion.enter : Duration.zero,
         );
       }
     }
@@ -143,32 +280,95 @@ class _TimelineListState extends State<_TimelineList> {
     return stable;
   }
 
-  Widget _transition(
+  Widget _departTransition(
     Animation<double> animation,
     Widget child, {
-    bool leaving = false,
+    required double startSize,
+    required double startOpacity,
   }) {
     if (MediaQuery.disableAnimationsOf(context)) {
-      return leaving ? const SizedBox.shrink() : child;
+      return const SizedBox.shrink();
     }
-    final eased = animation.drive(
-      CurveTween(curve: leaving ? NexMotion.exitCurve : NexMotion.curve),
+    final fade = animation.drive(CurveTween(curve: _departFade));
+    final size = animation.drive(CurveTween(curve: _departSize));
+    return SizeTransition(
+      sizeFactor: startSize < 1.0
+          ? size.drive(Tween(begin: 0.0, end: startSize))
+          : size,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        opacity: startOpacity < 1.0
+            ? fade.drive(Tween(begin: 0.0, end: startOpacity))
+            : fade,
+        child: ScaleTransition(
+          scale: fade.drive(Tween(begin: _tuckScale, end: 1.0)),
+          child: SlideTransition(
+            textDirection: Directionality.of(context),
+            position: fade.drive(
+              Tween(begin: const Offset(-0.02, 0), end: Offset.zero),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _arriveTransition(
+    String key,
+    Animation<double> animation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    final arriving = _arriving[key];
+    if (arriving != null) {
+      arriving.animation = animation;
+      if (!arriving.listenerAttached) {
+        arriving.listenerAttached = true;
+        animation.addStatusListener((status) {
+          if (status == AnimationStatus.completed) {
+            if (identical(_arriving[key], arriving)) {
+              _arriving.remove(key);
+            }
+          }
+        });
+      }
+    }
+    final startSize = arriving?.startSize ?? 0.01;
+    final startOpacity = arriving?.startOpacity ?? 0.0;
+    final resumed = startSize > 0.01 || startOpacity > 0;
+    final sizeCurve = animation.drive(
+      CurveTween(curve: resumed ? _resumedArrive : _arriveSize),
+    );
+    final fadeCurve = animation.drive(
+      CurveTween(curve: resumed ? _resumedArrive : _arriveFade),
     );
     return SizeTransition(
       // Keep a leading arrival measurable on its first frame, so the
       // group's sliver does not discard a zero-height first row.
-      sizeFactor: leaving ? eased : eased.drive(Tween(begin: .01, end: 1.0)),
+      sizeFactor: sizeCurve.drive(Tween(begin: startSize, end: 1.0)),
       alignment: Alignment.topCenter,
       child: FadeTransition(
-        opacity: eased,
-        child: SlideTransition(
-          position: eased.drive(
+        opacity: fadeCurve.drive(Tween(begin: startOpacity, end: 1.0)),
+        child: ScaleTransition(
+          scale: fadeCurve.drive(
             Tween(
-              begin: Offset(leaving ? -0.025 : 0, leaving ? 0 : 0.035),
-              end: Offset.zero,
+              begin: ui.lerpDouble(_tuckScale, 1.0, startOpacity)!,
+              end: 1.0,
             ),
           ),
-          child: child,
+          child: SlideTransition(
+            textDirection: Directionality.of(context),
+            position: fadeCurve.drive(
+              Tween(
+                begin: Offset(0, 0.025 * (1 - startOpacity)),
+                end: Offset.zero,
+              ),
+            ),
+            child: child,
+          ),
         ),
       ),
     );
@@ -186,7 +386,11 @@ class _TimelineListState extends State<_TimelineList> {
         key: ValueKey(row.key),
         onMount: () => _track(row.key, 1),
         onUnmount: () => _track(row.key, -1),
-        child: _transition(animation, widget.builder(context, row)),
+        child: _arriveTransition(
+          row.key,
+          animation,
+          widget.builder(context, row),
+        ),
       );
     },
   );

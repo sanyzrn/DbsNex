@@ -24,9 +24,12 @@ extension _TimelineGrid on TimelineScreenState {
   }
 
   NexGridRows _adaptiveGridRows(_NoteGroup group, NexGridRowSizing sizing) {
-    final known = _gridRowLayouts[group.notes];
+    final known = _gridMotion.rowLayouts[group.notes];
     if (known != null && known.matches(sizing)) return known;
-    return _gridRowLayouts[group.notes] = NexGridRows(group.notes, sizing);
+    return _gridMotion.rowLayouts[group.notes] = NexGridRows(
+      group.notes,
+      sizing,
+    );
   }
 
   List<Widget> _gridSlivers(List<_NoteGroup> groups, AppLocalizations l10n) {
@@ -34,9 +37,9 @@ extension _TimelineGrid on TimelineScreenState {
     final metrics = NexGridMetrics.of(context);
     final height = metrics.heightFor(context);
     final sizing = metrics.hasAdaptiveRows
-        ? NexGridRowSizing.of(context, strings, previous: _gridRowSizing)
+        ? NexGridRowSizing.of(context, strings, previous: _gridMotion.rowSizing)
         : null;
-    _gridRowSizing = sizing;
+    _gridMotion.rowSizing = sizing;
     NexGridRows? adaptiveRows(_NoteGroup group) =>
         sizing == null ? null : _adaptiveGridRows(group, sizing);
     const padding = EdgeInsets.fromLTRB(
@@ -52,7 +55,11 @@ extension _TimelineGrid on TimelineScreenState {
           screen: this,
           group: group,
           folds: _groupFoldPulse,
-          heading: () => _groupHeading(group, groups, l10n),
+          heading: () => _GridMotionTile(
+            motion: _gridMotion,
+            identity: (group.key, '#heading'),
+            tile: _groupHeading(group, groups, l10n),
+          ),
           body: () => SliverMainAxisGroup(
             slivers: [
               if (group.notes.isNotEmpty)
@@ -68,12 +75,25 @@ extension _TimelineGrid on TimelineScreenState {
                     findChildIndexCallback: (key) => key is ValueKey<String>
                         ? group.noteIndices[key.value]
                         : null,
-                    itemBuilder: (context, i) =>
-                        _gridTile(group.notes[i], strings, l10n, group),
+                    addRepaintBoundaries: false,
+                    itemBuilder: (context, i) {
+                      final note = group.notes[i];
+                      return _GridMotionTile(
+                        motion: _gridMotion,
+                        identity: (group.key, note.id),
+                        tile: _gridTile(note, strings, l10n, group),
+                      );
+                    },
                   ),
                 ),
               if (!group.complete)
-                SliverToBoxAdapter(child: _shelfMore(group, l10n)),
+                SliverToBoxAdapter(
+                  child: _GridMotionTile(
+                    motion: _gridMotion,
+                    identity: (group.key, '#more'),
+                    tile: _shelfMore(group, l10n),
+                  ),
+                ),
             ],
           ),
         ),
@@ -115,6 +135,7 @@ extension _TimelineGrid on TimelineScreenState {
           controller: _guard,
           child: NoteContextMenu(
             key: ValueKey('grid-menu-${note.id}'),
+            cardRadius: NexRadius.xl,
             entriesBuilder: (menuContext, width) =>
                 _holdEntries(note, menuContext, width),
             onHold: _selecting ? () => _pickNote(note) : null,

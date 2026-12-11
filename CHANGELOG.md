@@ -10,6 +10,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Medicine rejects mistyped price separators.** A price like 1,23 asks for a correction before it is saved.
 - **Clear Timeline search without leaving it.** Recent searches come from submitting a search or opening a result.
 - **Find Vault items across Persian and Arabic spelling.** The Vault finds both forms of ی and ک.
+- **Cards move smoothly after a deletion.** In both grid and list views, neighbouring cards settle into place cleanly, and Undo restores them without a jump.
+- **Keep the selected note clear.** Its hold menu gently dims and blurs the rest of the timeline without obscuring the note.
 - **Tap the Nex logo to return to the top.** The usual logo animation still plays while your notes scroll up.
 - **Settings are easier to find.** See your profile and writing portrait at the top, open AI settings directly below, and search from the bottom while you scroll.
 - **Menus open and close smoothly.** The note hold menu and More actions now ease in and out, respecting reduced motion.

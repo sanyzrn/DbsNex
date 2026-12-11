@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsRole;
@@ -78,6 +79,9 @@ const nexMenuConstraints = BoxConstraints(minWidth: 180, maxWidth: 320);
 /// costs one rectangle to paint.
 const nexMenuScrim = Color(0x1A000000);
 
+/// The note's hold menu isolates its source card as well as the menu.
+const nexHoldMenuScrim = Color(0x33000000);
+
 /// The shadow a floating menu casts. Soft and low-opacity, so the edge reads
 /// as lifted rather than outlined.
 const nexMenuShadow = Color(0x38000000);
@@ -94,22 +98,63 @@ class NexMenuScrimController {
   Timer? _removal;
   Duration _duration = NexMotion.fast;
 
-  Widget wrap(Widget child) => OverlayPortal(
+  Widget wrap(
+    Widget child, {
+    double cardRadius = NexRadius.lg,
+    EdgeInsetsGeometry cardInsets = EdgeInsets.zero,
+  }) => OverlayPortal.overlayChildLayoutBuilder(
     controller: _portal,
-    overlayChildBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: _visible,
-      builder: (context, visible, _) => IgnorePointer(
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: _duration,
-          curve: NexMotion.curve,
-          child: const ColoredBox(
-            color: nexMenuScrim,
-            child: SizedBox.expand(),
+    overlayChildBuilder: (context, info) {
+      final resolved = cardInsets.resolve(Directionality.of(context));
+      final deflated = resolved.deflateRect(Offset.zero & info.childSize);
+      final cardRect = Rect.fromLTWH(
+        deflated.left,
+        deflated.top,
+        math.max(0.0, deflated.width),
+        math.max(0.0, deflated.height),
+      );
+      return IgnorePointer(
+        child: ClipPath(
+          clipper: _HoldMenuBackdropClip(
+            card: RRect.fromRectAndRadius(
+              cardRect,
+              Radius.circular(cardRadius),
+            ),
+            transform: info.childPaintTransform,
+          ),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _visible,
+            builder: (context, visible, _) => TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: visible ? 1 : 0),
+              duration: _duration,
+              curve: visible ? NexMotion.curve : NexMotion.exitCurve,
+              builder: (context, strength, _) {
+                final shade = ColoredBox(
+                  color: nexHoldMenuScrim.withValues(
+                    alpha: nexHoldMenuScrim.a * strength,
+                  ),
+                  child: const SizedBox.expand(),
+                );
+                if (strength == 0 || MediaQuery.highContrastOf(context)) {
+                  return shade;
+                }
+                // Animate the blur and tint directly; an opacity save layer
+                // would need another full-screen backdrop pass.
+                final sigma = 2.5 * strength;
+                return BackdropFilter(
+                  filter: ui.ImageFilter.blur(
+                    sigmaX: sigma,
+                    sigmaY: sigma,
+                    tileMode: ui.TileMode.clamp,
+                  ),
+                  child: shade,
+                );
+              },
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
     child: child,
   );
 
@@ -133,6 +178,10 @@ class NexMenuScrimController {
   void hide() {
     if (!_portal.isShowing || _removal != null) return;
     _visible.value = false;
+    if (_duration == Duration.zero) {
+      _portal.hide();
+      return;
+    }
     _removal = Timer(_duration, () {
       _portal.hide();
       _removal = null;
@@ -143,6 +192,26 @@ class NexMenuScrimController {
     _removal?.cancel();
     _visible.dispose();
   }
+}
+
+/// Excludes the actual card paint bounds, in overlay coordinates, without
+/// copying the note, moving its widget, or intercepting any input.
+class _HoldMenuBackdropClip extends CustomClipper<Path> {
+  const _HoldMenuBackdropClip({required this.card, required this.transform});
+
+  final RRect card;
+  final Matrix4 transform;
+
+  @override
+  Path getClip(Size size) => Path.combine(
+    PathOperation.difference,
+    Path()..addRect(Offset.zero & size),
+    (Path()..addRRect(card)).transform(transform.storage),
+  );
+
+  @override
+  bool shouldReclip(_HoldMenuBackdropClip oldClipper) =>
+      card != oldClipper.card || transform != oldClipper.transform;
 }
 
 /// A dropdown field's list is a menu too: the same corners and surface as
