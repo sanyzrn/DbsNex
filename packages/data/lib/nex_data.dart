@@ -51,3 +51,4 @@ export 'schema/write_lock.dart';
 export 'search/vector_index.dart';
 export 'sync_client/sync_client.dart';
 export 'sync_client/sync_wire.dart';
+export 'sync_client/text_sync_pairing.dart';

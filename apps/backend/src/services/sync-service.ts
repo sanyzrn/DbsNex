@@ -302,6 +302,7 @@ async function writeNote(
   userId: string,
   note: NoteRow,
   mergedByServer: boolean,
+  textOnly: boolean,
 ): Promise<{ rev: number; seq: string } | null> {
   const { rows } = await client.query<{ rev: number; seq: string }>(
     `INSERT INTO notes (
@@ -327,6 +328,8 @@ async function writeNote(
             seq               = nextval('sync_seq'),
             merged_by_server  = EXCLUDED.merged_by_server
       WHERE notes.user_id = EXCLUDED.user_id
+        AND (NOT $14::boolean OR (notes.type = 'text' AND notes.media_uri IS NULL
+          AND notes.media_hash IS NULL AND notes.duration_ms IS NULL))
       RETURNING rev, seq`,
     [
       note.id,
@@ -342,11 +345,12 @@ async function writeNote(
       note.device_id,
       note.rev,
       mergedByServer,
+      textOnly,
     ],
   );
 
   const written = rows[0];
-  if (!written) return null; // the id belongs to another tenant
+  if (!written) return null;
 
   await client.query(
     `INSERT INTO note_tags (note_id, tag_id)
@@ -450,6 +454,7 @@ export async function pushChanges(input: {
   device_id: string;
   notes: IncomingNote[];
   tags: IncomingTag[];
+  textOnly?: boolean;
 }): Promise<PushResult> {
   const result = await withTransaction(async (client) => {
     const merged: { id: string; rev: number }[] = [];
@@ -501,7 +506,9 @@ export async function pushChanges(input: {
       // Resolving a note's tags inside its own savepoint: a tag the note
       // carries but the account cannot take fails the note alone. A note
       // with no tags takes no savepoint for them.
-      const embeddedTags = incoming.tags ?? [];
+      const embeddedTags = input.textOnly && incoming.deleted_at
+        ? []
+        : incoming.tags ?? [];
       let tagIds: string[] | null = embeddedTags.length === 0 ? [] : null;
       if (embeddedTags.length > 0) {
         await guard(incoming.id, async () => {
@@ -531,7 +538,9 @@ export async function pushChanges(input: {
       const local: NoteRow = {
         id: incoming.id,
         type: incoming.type,
-        content: incoming.content ?? null,
+        content: input.textOnly && incoming.deleted_at
+          ? null
+          : incoming.content ?? null,
         media_uri: incoming.media_uri ?? null,
         media_hash: incoming.media_hash ?? null,
         duration_ms: incoming.duration_ms ?? null,
@@ -549,6 +558,12 @@ export async function pushChanges(input: {
         // FOR UPDATE inside the transaction serialises concurrent pushes for
         // the same note id.
         const existing = await loadNote(client, input.user_id, incoming.id);
+        if (input.textOnly && existing && (
+          existing.type !== "text" || existing.media_uri !== null ||
+          existing.media_hash !== null || existing.duration_ms !== null
+        )) {
+          throw new BadRequest("note is outside text sync");
+        }
         const resolved = existing ? mergeNotes(existing, local) : local;
 
         if (
@@ -574,6 +589,7 @@ export async function pushChanges(input: {
           input.user_id,
           resolved,
           mergedByServer,
+          input.textOnly ?? false,
         );
         if (!write) throw new ForeignId(incoming.id);
         return { id: incoming.id, rev: write.rev, seq: write.seq };
@@ -635,6 +651,7 @@ export async function pullChanges(input: {
   user_id: string;
   device_id: string;
   since?: string | null;
+  textOnly?: boolean;
 }): Promise<PullResult> {
   const sinceSeq = input.since ?? "0";
   if (!/^\d+$/.test(sinceSeq)) {
@@ -663,10 +680,12 @@ export async function pullChanges(input: {
          LEFT JOIN note_tags nt ON nt.note_id = n.id
         WHERE n.user_id = $1
           AND n.seq > $2
+          AND (NOT $4::boolean OR (n.type = 'text' AND n.media_uri IS NULL
+            AND n.media_hash IS NULL AND n.duration_ms IS NULL))
         GROUP BY n.id
         ORDER BY n.seq ASC
         LIMIT $3`,
-      [input.user_id, sinceSeq, limit],
+      [input.user_id, sinceSeq, limit, input.textOnly ?? false],
     );
 
     // Paged, like the notes query. It used to have no LIMIT at all, which is

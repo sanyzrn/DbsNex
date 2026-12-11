@@ -1173,16 +1173,45 @@ ORDER BY t.name COLLATE NOCASE
   }
 
   /// Outbox: notes still pending sync (including tombstones).
-  List<Note> listPending({bool includeDeleted = false}) {
+  List<Note> listPending({bool includeDeleted = false, bool textOnly = false}) {
     final rows = db.select('''
 SELECT * FROM notes
 WHERE sync_state = 'pending'
+${textOnly ? 'AND $plainSyncPredicate' : ''}
 ORDER BY updated_at ASC
 ''');
     return _withTags(rows)
         .where((n) => includeDeleted || !n.isDeleted)
         .toList();
   }
+
+  // Both directions use the same eligibility. Pending attachment tombstones
+  // also block the parent: the wire cannot represent its attachment history.
+  static const plainSyncPredicate = '''
+type = 'text' AND media_uri IS NULL AND media_hash IS NULL
+AND duration_ms IS NULL AND due_at IS NULL AND scheduled_until IS NULL
+AND NOT EXISTS (SELECT 1 FROM note_attachments WHERE note_id = notes.id)
+AND NOT EXISTS (SELECT 1 FROM nex_meta WHERE key = 'sync_text_deleted/' || notes.id)
+''';
+
+  ({bool eligible, bool pending, bool exists}) plainSyncState(String id) {
+    final rows = db.select(
+      'SELECT ($plainSyncPredicate) AS eligible, sync_state FROM notes WHERE id = ?',
+      [id],
+    );
+    return rows.isEmpty
+        ? (eligible: true, pending: false, exists: false)
+        : (
+            eligible: rows.single['eligible'] == 1,
+            pending: rows.single['sync_state'] == 'pending',
+            exists: true,
+          );
+  }
+
+  void markPlainSyncDeleted(String id) => db.execute(
+    "INSERT OR IGNORE INTO nex_meta (key, value) VALUES (?, '1')",
+    ['sync_text_deleted/$id'],
+  );
 
   /// Clears a note from the outbox, adopting the server's revision.
   ///
@@ -1308,22 +1337,31 @@ VALUES (?, ?, ?, ?, 'synced')
   /// It used to live only in a field on the sync client, so even once the
   /// field name was right every cold launch restarted the pull from sequence
   /// zero and re-downloaded the whole corpus.
-  String? get syncCursor {
-    final rows = db.select(
-      "SELECT value FROM nex_meta WHERE key = 'sync_cursor'",
-    );
+  String? get syncCursor => syncCursorFor();
+
+  String? syncCursorFor([String? pairedDeviceId]) {
+    final rows = db.select('SELECT value FROM nex_meta WHERE key = ?', [
+      pairedDeviceId == null
+          ? 'sync_cursor'
+          : 'sync_text_cursor/$pairedDeviceId',
+    ]);
     return rows.isEmpty ? null : rows.first['value'] as String;
   }
 
-  set syncCursor(String? value) {
+  set syncCursor(String? value) => saveSyncCursor(value);
+
+  void saveSyncCursor(String? value, [String? pairedDeviceId]) {
+    final key = pairedDeviceId == null
+        ? 'sync_cursor'
+        : 'sync_text_cursor/$pairedDeviceId';
     if (value == null) {
-      db.execute("DELETE FROM nex_meta WHERE key = 'sync_cursor'");
+      db.execute('DELETE FROM nex_meta WHERE key = ?', [key]);
       return;
     }
     db.execute(
-      "INSERT INTO nex_meta (key, value) VALUES ('sync_cursor', ?) "
+      'INSERT INTO nex_meta (key, value) VALUES (?, ?) '
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-      [value],
+      [key, value],
     );
   }
 
@@ -1332,11 +1370,12 @@ VALUES (?, ?, ?, ?, 'synced')
   /// Whether the outbox holds anything at all — the auto-sync scheduler's
   /// cheap check, so an idle library costs one EXISTS probe rather than a
   /// read of every pending row on every timeline refresh.
-  bool hasPendingSyncWork() =>
+  bool hasPendingSyncWork({bool textOnly = false}) =>
       db
           .select(
-            'SELECT EXISTS(SELECT 1 FROM notes WHERE sync_state = '
-            "'pending') OR EXISTS(SELECT 1 FROM tags WHERE sync_state = "
+            "SELECT EXISTS(SELECT 1 FROM notes WHERE sync_state = 'pending' "
+            "${textOnly ? 'AND $plainSyncPredicate' : ''}) "
+            'OR EXISTS(SELECT 1 FROM tags WHERE sync_state = '
             "'pending') AS work",
           )
           .first['work'] ==

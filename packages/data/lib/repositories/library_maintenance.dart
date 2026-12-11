@@ -35,7 +35,9 @@ class LibraryMaintenance {
 
   List<Note> deletedNotes({int limit = 200}) {
     final rows = repo.db.select(
-      'SELECT * FROM notes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT ?',
+      'SELECT notes.*, (SELECT COUNT(*) FROM note_attachments '
+      'WHERE note_id = notes.id) AS attachment_count '
+      'FROM notes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT ?',
       [limit],
     );
     final tags = repo.tagsForNotes([
@@ -47,20 +49,37 @@ class LibraryMaintenance {
     ];
   }
 
-  void purgeDeletedBefore(DateTime cutoff, {bool syncConfigured = false}) {
-    _purge('n.deleted_at < ?', [
-      cutoff.toUtc().toIso8601String(),
-    ], syncConfigured: syncConfigured);
+  void purgeDeletedBefore(
+    DateTime cutoff, {
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) {
+    _purge(
+      'n.deleted_at < ?',
+      [cutoff.toUtc().toIso8601String()],
+      syncConfigured: syncConfigured,
+      textOnly: textOnly,
+    );
   }
 
   /// Permanently removes one trashed note. Returns false when the note was
   /// already restored or still has a deletion to sync.
-  bool purgeNote(String id, {bool syncConfigured = false}) =>
-      _purge('n.id = ?', [id], syncConfigured: syncConfigured) != 0;
+  bool purgeNote(
+    String id, {
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) =>
+      _purge(
+        'n.id = ?',
+        [id],
+        syncConfigured: syncConfigured,
+        textOnly: textOnly,
+      ) !=
+      0;
 
   /// Empties the trash of notes eligible for permanent deletion.
-  void purgeAllDeleted({bool syncConfigured = false}) {
-    _purge('1', const [], syncConfigured: syncConfigured);
+  void purgeAllDeleted({bool syncConfigured = false, bool textOnly = false}) {
+    _purge('1', const [], syncConfigured: syncConfigured, textOnly: textOnly);
   }
 
   // Keep unacknowledged deletions while a server is configured. A pull
@@ -69,10 +88,15 @@ class LibraryMaintenance {
     String predicate,
     List<Object?> args, {
     required bool syncConfigured,
+    required bool textOnly,
   }) {
-    final where =
-        'n.deleted_at IS NOT NULL AND ($predicate)'
-        "${syncConfigured ? " AND n.sync_state = 'synced'" : ''}";
+    final retainPending = textOnly
+        ? " AND (n.sync_state = 'synced' OR NOT EXISTS (SELECT 1 FROM notes "
+              'WHERE notes.id = n.id AND ${SqliteNoteRepository.plainSyncPredicate}))'
+        : syncConfigured
+        ? " AND n.sync_state = 'synced'"
+        : '';
+    final where = 'n.deleted_at IS NOT NULL AND ($predicate)$retainPending';
     final (count, uris) = db.together(() {
       final uris = _mediaUris(
         'SELECT n.media_uri FROM notes n WHERE $where '

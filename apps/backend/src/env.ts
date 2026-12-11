@@ -16,6 +16,7 @@ const schema = z.object({
     .default("development"),
   ALLOWED_ORIGINS: z.string().default(""),
   NEX_TEST_MODE: z.enum(["0", "1"]).default("0"),
+  NEX_ENABLE_TEXT_SYNC_BETA: z.enum(["0", "1"]).default("0"),
   NEX_AUTO_MIGRATE: z.enum(["0", "1"]).default("0"),
   SYNC_PAGE_SIZE: z.coerce.number().int().min(50).max(2000).default(500),
   // The three rate limits, tunable rather than baked in. They were literals in
@@ -80,6 +81,13 @@ const schema = z.object({
         "NEX_TEST_MODE=1 exposes POST /sync/test/reset, which permanently " +
         "deletes the caller's entire library. It must never be set in " +
         "production.",
+    },
+  )
+  .refine(
+    (v) => !(v.NODE_ENV === "production" && v.NEX_ENABLE_TEXT_SYNC_BETA === "1"),
+    {
+      path: ["NEX_ENABLE_TEXT_SYNC_BETA"],
+      message: "Text sync beta is only available on test servers.",
     },
   );
 

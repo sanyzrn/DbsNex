@@ -18,6 +18,7 @@ function mintSecret(): string {
 const pairSchema = z.object({
   code: z.string().min(8).max(128),
   label: z.string().max(120).optional(),
+  scope: z.literal("text-v1").optional(),
 });
 
 /**
@@ -53,6 +54,9 @@ authRouter.post("/pair", async (req: Request, res: Response) => {
   const parsed = pairSchema.safeParse(req.body);
   if (!parsed.success) {
     throw new BadRequest("invalid pairing payload", parsed.error.flatten().fieldErrors);
+  }
+  if (parsed.data.scope && env.NEX_ENABLE_TEXT_SYNC_BETA !== "1") {
+    throw new BadRequest("text sync beta is disabled");
   }
 
   const result = await withTransaction(async (client) => {
@@ -94,13 +98,14 @@ authRouter.post("/pair", async (req: Request, res: Response) => {
       [deviceId, row.user_id],
     );
 
-    return { deviceId, token };
+    return { deviceId, token, userId: row.user_id };
   });
 
   res.status(201).json({
     device_id: result.deviceId,
     token: result.token,
     token_type: "Bearer",
+    ...(parsed.data.scope ? { scope: parsed.data.scope, library_id: result.userId } : {}),
   });
 });
 

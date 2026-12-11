@@ -44,6 +44,7 @@ class SyncClient implements SyncPort {
     required this.repo,
     this.bearerToken,
     this.mediaDir,
+    this.textOnly = false,
     this.requestTimeout = _defaultRequestTimeout,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
@@ -65,6 +66,7 @@ class SyncClient implements SyncPort {
   /// tree) notes sync with their hashes and the media is simply never
   /// fetched.
   final String? mediaDir;
+  final bool textOnly;
 
   final http.Client _http;
 
@@ -144,7 +146,10 @@ class SyncClient implements SyncPort {
   /// Flush pending local notes/tags, then pull remote deltas.
   @override
   Future<SyncResult> sync() async {
-    final pendingNotes = repo.listPending(includeDeleted: true);
+    final pendingNotes = repo.listPending(
+      includeDeleted: true,
+      textOnly: textOnly,
+    );
     // The outbox, not the whole table. Pushing every tag on every sync meant
     // one server upsert per tag per sync, each minting a new sequence, which
     // put all of them above every peer's cursor and made each sync broadcast
@@ -155,7 +160,7 @@ class SyncClient implements SyncPort {
     // fetch has a card with nothing in it. A failure here holds nothing back
     // — the note still pushes, and the upload is retried next cycle against
     // the same "hashes the server may not have" query.
-    await _uploadMissingMedia();
+    if (!textOnly) await _uploadMissingMedia();
 
     final merged = <MergedNote>[];
     final tagRemap = <TagRemapEntry>[];
@@ -217,6 +222,7 @@ class SyncClient implements SyncPort {
         // Compare the pushed snapshot in SQL: a newer edit made during the
         // request stays pending, without an extra note/tag read per ack.
         repo.markSynced(note.id, serverRev: rev, expected: note);
+        if (textOnly && note.isDeleted) repo.markPlainSyncDeleted(note.id);
       }
 
       // Fold this device's tag ids into the server's canonical ones before the
@@ -262,7 +268,7 @@ class SyncClient implements SyncPort {
     // it exists for is exactly the one the cache cannot see (the object was
     // lost while the row lived on) — so these are uploaded even when the
     // cache says otherwise.
-    await _uploadWantedMedia(mediaWanted);
+    if (!textOnly) await _uploadWantedMedia(mediaWanted);
 
     var pulled = 0;
     var pages = 0;
@@ -273,12 +279,11 @@ class SyncClient implements SyncPort {
     // restore, a long offline period — left the device with a partial view.
     while (true) {
       final page = await _pull();
-      skippedUnknownTypes += _applyPage(page);
+      final applied = _applyPage(page);
+      skippedUnknownTypes += applied.skipped;
       pulled += page.notes.length;
-      // Persisted, not just held in a field: an in-memory watermark restarts
-      // from zero on every cold launch even when the field name is right.
-      repo.syncCursor = page.cursor;
-      await _fetchMissingMedia(page);
+      if (applied.deferred) break;
+      if (!textOnly) await _fetchMissingMedia(page);
       if (!page.hasMore) break;
       if (++pages > _maxPages) {
         throw StateError(
@@ -310,17 +315,19 @@ class SyncClient implements SyncPort {
   }) async {
     final pushBody = {
       'device_id': deviceId,
+      if (textOnly) 'scope': 'text-v1',
       'tags': tags.map((t) => t.toJson()).toList(),
       'notes': notes.map(_notePayload).toList(),
     };
-    final pushRes = await _http
-        .post(
-          Uri.parse('$baseUrl/sync/push'),
-          headers: _headers,
-          body: jsonEncode(pushBody),
-        )
-        .timeout(requestTimeout);
+    final uri = Uri.parse('$baseUrl/sync/push');
+    final body = jsonEncode(pushBody);
+    final pushRes =
+        await (textOnly
+                ? _sendTextRequest('POST', uri, body: body)
+                : _http.post(uri, headers: _headers, body: body))
+            .timeout(requestTimeout);
     if (pushRes.statusCode >= 300) {
+      if (textOnly) throw TextSyncHttpException(pushRes.statusCode);
       throw StateError(
         'sync push failed: ${pushRes.statusCode} ${pushRes.body}',
       );
@@ -365,25 +372,43 @@ class SyncClient implements SyncPort {
   }
 
   Future<PullPage> _pull() async {
-    final since = repo.syncCursor;
-    final uri = Uri.parse('$baseUrl/sync/pull')
-        .replace(queryParameters: {'device_id': deviceId, 'since': ?since});
-    final res = await _http.get(uri, headers: _headers).timeout(requestTimeout);
+    final since = repo.syncCursorFor(textOnly ? deviceId : null);
+    final uri = Uri.parse('$baseUrl/sync/pull').replace(
+      queryParameters: {
+        'device_id': deviceId,
+        'since': ?since,
+        if (textOnly) 'scope': 'text-v1',
+      },
+    );
+    final res =
+        await (textOnly
+                ? _sendTextRequest('GET', uri)
+                : _http.get(uri, headers: _headers))
+            .timeout(requestTimeout);
     if (res.statusCode >= 300) {
+      if (textOnly) throw TextSyncHttpException(res.statusCode);
       throw StateError('sync pull failed: ${res.statusCode} ${res.body}');
     }
     return PullPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  Future<http.Response> _sendTextRequest(
+    String method,
+    Uri uri, {
+    String? body,
+  }) async {
+    final request = http.Request(method, uri)
+      ..followRedirects = false
+      ..headers.addAll(_headers);
+    if (body != null) request.body = body;
+    return http.Response.fromStream(await _http.send(request));
+  }
+
   /// Applies one page. Returns how many notes were skipped as carrying a
   /// type this build does not know.
-  int _applyPage(PullPage page) {
-    // Atomic: the cursor that records this page is written right after this
-    // returns, so a page that half-applied and then threw used to wedge sync
-    // forever — every retry re-failed on the same page, at the same note,
-    // with the cursor never moving past it. Now the whole page lands or the
-    // error propagates with nothing on disk half-done.
+  ({int skipped, bool deferred}) _applyPage(PullPage page) {
     var skippedUnknownTypes = 0;
+    var deferred = false;
     final db = repo.db;
     db.beginImmediate();
     try {
@@ -410,11 +435,41 @@ class SyncClient implements SyncPort {
           skippedUnknownTypes++;
           continue;
         }
-        final tagIds = (n['tag_ids'] as List?)?.cast<String>() ?? const [];
+        final id = n['id'] as String;
+        Note? localTrash;
+        if (textOnly) {
+          if (type != NoteType.text ||
+              n['media_uri'] != null ||
+              n['media_hash'] != null ||
+              n['duration_ms'] != null) {
+            continue;
+          }
+          final local = repo.plainSyncState(id);
+          if (!local.eligible) continue;
+          // Retry an unsent edit under its original id. Keep this page's
+          // cursor so the authoritative row is replayed after the push ack,
+          // even if that ack does not mint a new server revision.
+          if (local.pending) {
+            deferred = true;
+            continue;
+          }
+          if (n['deleted_at'] != null) {
+            repo.markPlainSyncDeleted(id);
+            if (!local.exists) continue;
+            // The remote tombstone contains no content. Keep the receiving
+            // phone's own Trash copy, including any tags it already had.
+            localTrash = repo.getById(id, includeDeleted: true);
+          }
+        }
+        final tagIds = localTrash == null
+            ? (n['tag_ids'] as List?)?.cast<String>() ?? const []
+            : localTrash.tags.map((tag) => tag.id).toList();
         repo.applyRemoteNote(
-          id: n['id'] as String,
+          id: id,
           type: type,
-          content: n['content'] as String?,
+          content: localTrash == null
+              ? n['content'] as String?
+              : localTrash.content,
           mediaUri: n['media_uri'] as String?,
           mediaHash: n['media_hash'] as String?,
           durationMs: n['duration_ms'] as int?,
@@ -428,12 +483,15 @@ class SyncClient implements SyncPort {
           tagIds: tagIds,
         );
       }
+      if (!deferred) {
+        repo.saveSyncCursor(page.cursor, textOnly ? deviceId : null);
+      }
       db.execute('COMMIT');
     } catch (_) {
       db.rollbackQuietly();
       rethrow;
     }
-    return skippedUnknownTypes;
+    return (skipped: skippedUnknownTypes, deferred: deferred);
   }
 
   /* --------------------------------------------------------------- media */
@@ -552,7 +610,7 @@ class SyncClient implements SyncPort {
   Map<String, Object?> _notePayload(Note note) => {
     'id': note.id,
     'type': note.type.wireName,
-    'content': note.content,
+    'content': textOnly && note.isDeleted ? null : note.content,
     // A portable name, not this device's path: the wire used to carry the
     // author's absolute filesystem layout to the server and every peer —
     // a directory structure is nobody else's business, and a foreign path
@@ -564,11 +622,18 @@ class SyncClient implements SyncPort {
     'created_at': note.createdAt.toUtc().toIso8601String(),
     'updated_at': note.updatedAt.toUtc().toIso8601String(),
     'deleted_at': note.deletedAt?.toUtc().toIso8601String(),
-    'device_id': note.deviceId,
+    'device_id': textOnly ? deviceId : note.deviceId,
     'rev': note.rev,
-    'tags': note.tags.map((t) => t.toJson()).toList(),
+    'tags': textOnly && note.isDeleted
+        ? const []
+        : note.tags.map((t) => t.toJson()).toList(),
   };
 
   @override
   void close() => _http.close();
+}
+
+class TextSyncHttpException implements Exception {
+  const TextSyncHttpException(this.statusCode);
+  final int statusCode;
 }
