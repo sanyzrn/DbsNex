@@ -342,4 +342,125 @@ void main() {
       expect(find.text('Edit'), findsNothing);
     });
   }
+
+  testWidgets('hold menu dims without blur in high contrast', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(highContrast: true),
+          child: child!,
+        ),
+        theme: themeFor('light'),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+              child: const SizedBox(
+                width: 200,
+                height: 120,
+                child: Center(child: Text('note')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.longPress(find.text('note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(hasScrim(tester, nexHoldMenuScrim), isTrue);
+    expect(find.byType(BackdropFilter), findsNothing);
+    await dismiss(tester);
+    expect(find.text('Copy'), findsNothing);
+  });
+
+  testWidgets('hold menu cutout respects directional cardInsets in RTL', (
+    tester,
+  ) async {
+    const insets = EdgeInsetsDirectional.fromSTEB(24, 8, 12, 8);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeFor('light'),
+        locale: const Locale('fa'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              cardInsets: insets,
+              cardRadius: NexRadius.lg,
+              entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+              child: const SizedBox(
+                width: 240,
+                height: 120,
+                child: Center(child: Text('یادداشت')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.longPress(find.text('یادداشت'));
+    await tester.pumpAndSettle();
+    final tint = find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == nexHoldMenuScrim,
+    );
+    final backdrop = find.ancestor(
+      of: tint,
+      matching: find.byType(BackdropFilter),
+    );
+    expect(backdrop, findsOneWidget);
+    final mask = find.ancestor(of: backdrop, matching: find.byType(ClipPath));
+    final box = tester.getRect(find.byType(NoteContextMenu));
+    final overlayOrigin = tester.getTopLeft(mask);
+    final path = tester
+        .widget<ClipPath>(mask)
+        .clipper!
+        .getClip(tester.getSize(mask));
+    // In RTL, start=24 is on the right, end=12 is on the left.
+    expect(path.contains(box.center - overlayOrigin), isFalse);
+    expect(
+      path.contains(box.centerRight - overlayOrigin - const Offset(20, 0)),
+      isTrue,
+    );
+    expect(
+      path.contains(box.centerLeft - overlayOrigin + const Offset(16, 0)),
+      isFalse,
+    );
+    await dismiss(tester);
+  });
+
+  testWidgets('hold menu hides scrim synchronously under reduced motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        'light',
+        Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+              child: const SizedBox(
+                width: 200,
+                height: 120,
+                child: Center(child: Text('note')),
+              ),
+            ),
+          ),
+        ),
+        reduceMotion: true,
+      ),
+    );
+    await tester.longPress(find.text('note'));
+    await tester.pump();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(hasScrim(tester, nexHoldMenuScrim), isTrue);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump();
+    expect(find.text('Copy'), findsNothing);
+    expect(hasScrim(tester, nexHoldMenuScrim), isFalse);
+  });
 }

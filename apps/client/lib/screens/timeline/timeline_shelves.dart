@@ -44,6 +44,7 @@ extension _TimelineShelves on TimelineScreenState {
     final before = _rowsCache.view;
     _rowsCache.view = view;
     if (before != null && before != view && !_searching) {
+      _gridMotion.reset();
       // The old view stays, as a picture, while the new one comes (2.8.2).
       _dissolve.capture(context, _stickyLine);
       _fadeInBody();

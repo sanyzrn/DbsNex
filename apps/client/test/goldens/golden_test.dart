@@ -204,20 +204,23 @@ void main() {
           _app(
             locale: locale,
             dark: dark,
-            child: NoteContextMenu(
-              entries: [
-                for (final action in [
-                  NexHoldAction.pin,
-                  NexHoldAction.copy,
-                  NexHoldAction.edit,
-                  NexHoldAction.remind,
-                  NexHoldAction.delete,
-                ])
-                  NoteMenuEntry(action, () {}),
-              ],
-              child: NoteCard(
-                note: note('a', NoteType.text, rtl ? persian : english),
-                onTap: () {},
+            child: Builder(
+              builder: (context) => NoteContextMenu(
+                cardInsets: nexCardInsetsFor(context),
+                entries: [
+                  for (final action in [
+                    NexHoldAction.pin,
+                    NexHoldAction.copy,
+                    NexHoldAction.edit,
+                    NexHoldAction.remind,
+                    NexHoldAction.delete,
+                  ])
+                    NoteMenuEntry(action, () {}),
+                ],
+                child: NoteCard(
+                  note: note('a', NoteType.text, rtl ? persian : english),
+                  onTap: () {},
+                ),
               ),
             ),
           ),

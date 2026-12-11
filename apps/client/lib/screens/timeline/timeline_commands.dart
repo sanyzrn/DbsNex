@@ -204,6 +204,7 @@ extension TimelineCommands on TimelineScreenState {
       );
     }
     if (!mounted) return;
+    _gridMotion.reset();
     _rebuild(() {
       _searching = true;
       _selected.clear();

@@ -43,7 +43,7 @@ class NoteContextMenu extends StatefulWidget {
   });
   final Widget child;
   final double cardRadius;
-  final EdgeInsets cardInsets;
+  final EdgeInsetsGeometry cardInsets;
 
   /// What a hold does instead of opening the menu — while notes are being
   /// picked, a hold picks this one too (2.8.6): a menu of one note's

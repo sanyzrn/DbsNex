@@ -238,7 +238,9 @@ extension _TimelineLayout on TimelineScreenState {
                       child: _ViewDissolveLayer(
                         dissolve: _dissolve,
                         fade: _searchFade,
-                        gridMotion: widget.preferences.timelineGrid && !desktop
+                        gridMotion:
+                            (widget.preferences.timelineGrid || desktop) &&
+                                !_searching
                             ? _gridMotion
                             : null,
                         child: _wrapInRefresh(

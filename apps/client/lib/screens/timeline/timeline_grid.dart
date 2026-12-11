@@ -55,7 +55,11 @@ extension _TimelineGrid on TimelineScreenState {
           screen: this,
           group: group,
           folds: _groupFoldPulse,
-          heading: () => _groupHeading(group, groups, l10n),
+          heading: () => _GridMotionTile(
+            motion: _gridMotion,
+            identity: (group.key, '#heading'),
+            tile: _groupHeading(group, groups, l10n),
+          ),
           body: () => SliverMainAxisGroup(
             slivers: [
               if (group.notes.isNotEmpty)
@@ -83,7 +87,13 @@ extension _TimelineGrid on TimelineScreenState {
                   ),
                 ),
               if (!group.complete)
-                SliverToBoxAdapter(child: _shelfMore(group, l10n)),
+                SliverToBoxAdapter(
+                  child: _GridMotionTile(
+                    motion: _gridMotion,
+                    identity: (group.key, '#more'),
+                    tile: _shelfMore(group, l10n),
+                  ),
+                ),
             ],
           ),
         ),

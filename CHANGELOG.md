@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Grid cards move smoothly after a deletion.** Neighbouring cards slide into place, and Undo restores the layout without a jump.
+- **Cards move smoothly after a deletion.** In both grid and list views, neighbouring cards settle into place cleanly, and Undo restores them without a jump.
 - **Keep the selected note clear.** Its hold menu gently dims and blurs the rest of the timeline without obscuring the note.
 - **Tap the Nex logo to return to the top.** The usual logo animation still plays while your notes scroll up.
 - **Settings are easier to find.** See your profile and writing portrait at the top, open AI settings directly below, and search from the bottom while you scroll.

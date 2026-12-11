@@ -96,13 +96,13 @@ class _ViewDissolveLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      _LastFrame(key: dissolve.boundary, child: child),
       if (gridMotion case final motion?)
         Positioned.fill(
           child: IgnorePointer(
             child: CustomPaint(painter: _GridDeparturePainter(motion)),
           ),
         ),
+      _LastFrame(key: dissolve.boundary, child: child),
       Positioned.fill(
         child: IgnorePointer(
           child: ListenableBuilder(

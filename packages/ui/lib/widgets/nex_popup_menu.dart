@@ -100,47 +100,61 @@ class NexMenuScrimController {
 
   Widget wrap(
     Widget child, {
-    required double cardRadius,
-    required EdgeInsets cardInsets,
+    double cardRadius = NexRadius.lg,
+    EdgeInsetsGeometry cardInsets = EdgeInsets.zero,
   }) => OverlayPortal.overlayChildLayoutBuilder(
     controller: _portal,
-    overlayChildBuilder: (context, info) => IgnorePointer(
-      child: ClipPath(
-        clipper: _HoldMenuBackdropClip(
-          card: RRect.fromRectAndRadius(
-            cardInsets.deflateRect(Offset.zero & info.childSize),
-            Radius.circular(cardRadius),
+    overlayChildBuilder: (context, info) {
+      final resolved = cardInsets.resolve(Directionality.of(context));
+      final deflated = resolved.deflateRect(Offset.zero & info.childSize);
+      final cardRect = Rect.fromLTWH(
+        deflated.left,
+        deflated.top,
+        math.max(0.0, deflated.width),
+        math.max(0.0, deflated.height),
+      );
+      return IgnorePointer(
+        child: ClipPath(
+          clipper: _HoldMenuBackdropClip(
+            card: RRect.fromRectAndRadius(
+              cardRect,
+              Radius.circular(cardRadius),
+            ),
+            transform: info.childPaintTransform,
           ),
-          transform: info.childPaintTransform,
-        ),
-        child: ValueListenableBuilder<bool>(
-          valueListenable: _visible,
-          builder: (context, visible, _) => TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: visible ? 1 : 0),
-            duration: _duration,
-            curve: NexMotion.curve,
-            builder: (context, strength, _) {
-              final shade = ColoredBox(
-                color: nexHoldMenuScrim.withValues(
-                  alpha: nexHoldMenuScrim.a * strength,
-                ),
-                child: const SizedBox.expand(),
-              );
-              if (strength == 0 || MediaQuery.highContrastOf(context)) {
-                return shade;
-              }
-              // Animate the blur and tint directly; an opacity save layer
-              // would need another full-screen backdrop pass.
-              final sigma = 2.5 * strength;
-              return BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                child: shade,
-              );
-            },
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _visible,
+            builder: (context, visible, _) => TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: visible ? 1 : 0),
+              duration: _duration,
+              curve: visible ? NexMotion.curve : NexMotion.exitCurve,
+              builder: (context, strength, _) {
+                final shade = ColoredBox(
+                  color: nexHoldMenuScrim.withValues(
+                    alpha: nexHoldMenuScrim.a * strength,
+                  ),
+                  child: const SizedBox.expand(),
+                );
+                if (strength == 0 || MediaQuery.highContrastOf(context)) {
+                  return shade;
+                }
+                // Animate the blur and tint directly; an opacity save layer
+                // would need another full-screen backdrop pass.
+                final sigma = 2.5 * strength;
+                return BackdropFilter(
+                  filter: ui.ImageFilter.blur(
+                    sigmaX: sigma,
+                    sigmaY: sigma,
+                    tileMode: ui.TileMode.clamp,
+                  ),
+                  child: shade,
+                );
+              },
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
     child: child,
   );
 
@@ -164,6 +178,10 @@ class NexMenuScrimController {
   void hide() {
     if (!_portal.isShowing || _removal != null) return;
     _visible.value = false;
+    if (_duration == Duration.zero) {
+      _portal.hide();
+      return;
+    }
     _removal = Timer(_duration, () {
       _portal.hide();
       _removal = null;
