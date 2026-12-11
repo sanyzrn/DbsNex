@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' as rendering;
 import 'package:flutter/rendering.dart'
     show
         ClipRectLayer,
@@ -124,6 +125,7 @@ part 'timeline/timeline_brief_widgets.dart';
 part 'timeline/timeline_header_widgets.dart';
 part 'timeline/timeline_desktop.dart';
 part 'timeline/timeline_grid.dart';
+part 'timeline/timeline_grid_motion.dart';
 part 'timeline/timeline_filter_widgets.dart';
 part 'timeline/timeline_groups.dart';
 part 'timeline/timeline_list.dart';
@@ -199,12 +201,9 @@ class TimelineScreenState extends State<TimelineScreen>
   /// Groups and their rows, reused when only a group's fold state changes.
   final _rowsCache = _TimelineRowsCache();
 
-  /// Built rows, reused across timeline deliveries that did not change them
-  /// — see [_RowWidgetCache]. One note's save should not rebuild every card
-  /// on the screen for it.
+  /// Caches unchanged cards across timeline deliveries.
   final _rowWidgets = _RowWidgetCache();
-  final _gridRowLayouts = Expando<NexGridRows>();
-  NexGridRowSizing? _gridRowSizing;
+  late final _gridMotion = _GridMotion(this);
 
   /// How many times the rows have been assembled — a test handle only.
   @visibleForTesting
@@ -765,6 +764,7 @@ class TimelineScreenState extends State<TimelineScreen>
     _search.dispose();
     _searchFade.dispose();
     _dissolve.dispose();
+    _gridMotion.dispose();
     _dockRecede.dispose();
     _dockAway.dispose();
     for (final fold in _groupFolds.values) {

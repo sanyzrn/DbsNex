@@ -6,7 +6,7 @@ import 'package:nex_client/widgets/note_context_menu.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 /// Every floating menu wears the same surface, in every visual style:
-/// a 10% scrim behind it, elevation 8 with the soft menu shadow and a
+/// a backdrop behind it, elevation 8 with the soft menu shadow and a
 /// hairline `outlineVariant` edge in light, dark and minimal, and the glass
 /// surface (zero elevation, no extra edge) in the glass style.
 void main() {
@@ -44,13 +44,13 @@ void main() {
 
   /// A route puts its scrim on a [ModalBarrier]; the hold menu paints it in
   /// an overlay instead, so both count.
-  bool hasScrim(WidgetTester tester) =>
+  bool hasScrim(WidgetTester tester, Color color) =>
       tester
           .widgetList<ModalBarrier>(find.byType(ModalBarrier))
-          .any((barrier) => barrier.color == nexMenuScrim) ||
+          .any((barrier) => barrier.color == color) ||
       tester
           .widgetList<ColoredBox>(find.byType(ColoredBox))
-          .any((box) => box.color == nexMenuScrim);
+          .any((box) => box.color == color);
 
   /// The menu's own surface: the only rounded one carrying the menu shadow.
   Material menuSurface(WidgetTester tester) => tester
@@ -61,7 +61,7 @@ void main() {
             material.shape is RoundedRectangleBorder,
       );
 
-  void expectSurface(WidgetTester tester, String mode) {
+  void expectSurface(WidgetTester tester, String mode, {bool hold = false}) {
     final theme = themeFor(mode);
     final scheme = theme.colorScheme;
     final glass = mode == 'glass';
@@ -69,7 +69,11 @@ void main() {
     final surface = menuSurface(tester);
     final shape = surface.shape! as RoundedRectangleBorder;
 
-    expect(hasScrim(tester), isTrue, reason: '$mode has no menu scrim');
+    expect(
+      hasScrim(tester, hold ? nexHoldMenuScrim : nexMenuScrim),
+      isTrue,
+      reason: '$mode has no menu scrim',
+    );
     expect(
       surface.elevation,
       flat ? 0 : nexMenuElevation,
@@ -140,13 +144,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 32));
       expect(find.text('Copy'), reduced ? findsNothing : findsOneWidget);
       if (!reduced) {
-        final scrim = find.ancestor(
-          of: find.byWidgetPredicate(
-            (widget) => widget is ColoredBox && widget.color == nexMenuScrim,
-          ),
-          matching: find.byType(AnimatedOpacity),
-        );
-        expect(tester.widget<AnimatedOpacity>(scrim).opacity, 0);
+        expect(hasScrim(tester, nexHoldMenuScrim), isFalse);
       }
       await tester.pumpAndSettle();
 
@@ -197,7 +195,33 @@ void main() {
       await tester.longPress(find.text('note'));
       await tester.pumpAndSettle();
       expect(find.text('Copy'), findsOneWidget);
-      expectSurface(tester, mode);
+      expectSurface(tester, mode, hold: true);
+      final tint = find.byWidgetPredicate(
+        (widget) => widget is ColoredBox && widget.color == nexHoldMenuScrim,
+      );
+      final backdrop = find.ancestor(
+        of: tint,
+        matching: find.byType(BackdropFilter),
+      );
+      expect(backdrop, findsOneWidget);
+      final mask = find.ancestor(of: backdrop, matching: find.byType(ClipPath));
+      final card = tester.getRect(find.byType(NoteContextMenu));
+      final overlayOrigin = tester.getTopLeft(mask);
+      final path = tester
+          .widget<ClipPath>(mask)
+          .clipper!
+          .getClip(tester.getSize(mask));
+      expect(path.contains(card.center - overlayOrigin), isFalse);
+      // The area right beside the card and outside its rounded corner is
+      // shaded and blurred, not a clear rectangle around the card.
+      expect(
+        path.contains(card.centerLeft - overlayOrigin - const Offset(2, 0)),
+        isTrue,
+      );
+      expect(
+        path.contains(card.topLeft - overlayOrigin + const Offset(1, 1)),
+        isTrue,
+      );
       await dismiss(tester);
       expect(find.text('Copy'), findsNothing);
     });
@@ -318,4 +342,125 @@ void main() {
       expect(find.text('Edit'), findsNothing);
     });
   }
+
+  testWidgets('hold menu dims without blur in high contrast', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(highContrast: true),
+          child: child!,
+        ),
+        theme: themeFor('light'),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+              child: const SizedBox(
+                width: 200,
+                height: 120,
+                child: Center(child: Text('note')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.longPress(find.text('note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(hasScrim(tester, nexHoldMenuScrim), isTrue);
+    expect(find.byType(BackdropFilter), findsNothing);
+    await dismiss(tester);
+    expect(find.text('Copy'), findsNothing);
+  });
+
+  testWidgets('hold menu cutout respects directional cardInsets in RTL', (
+    tester,
+  ) async {
+    const insets = EdgeInsetsDirectional.fromSTEB(24, 8, 12, 8);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeFor('light'),
+        locale: const Locale('fa'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              cardInsets: insets,
+              cardRadius: NexRadius.lg,
+              entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+              child: const SizedBox(
+                width: 240,
+                height: 120,
+                child: Center(child: Text('یادداشت')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.longPress(find.text('یادداشت'));
+    await tester.pumpAndSettle();
+    final tint = find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == nexHoldMenuScrim,
+    );
+    final backdrop = find.ancestor(
+      of: tint,
+      matching: find.byType(BackdropFilter),
+    );
+    expect(backdrop, findsOneWidget);
+    final mask = find.ancestor(of: backdrop, matching: find.byType(ClipPath));
+    final box = tester.getRect(find.byType(NoteContextMenu));
+    final overlayOrigin = tester.getTopLeft(mask);
+    final path = tester
+        .widget<ClipPath>(mask)
+        .clipper!
+        .getClip(tester.getSize(mask));
+    // In RTL, start=24 is on the right, end=12 is on the left.
+    expect(path.contains(box.center - overlayOrigin), isFalse);
+    expect(
+      path.contains(box.centerRight - overlayOrigin - const Offset(20, 0)),
+      isTrue,
+    );
+    expect(
+      path.contains(box.centerLeft - overlayOrigin + const Offset(16, 0)),
+      isFalse,
+    );
+    await dismiss(tester);
+  });
+
+  testWidgets('hold menu hides scrim synchronously under reduced motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        'light',
+        Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+              child: const SizedBox(
+                width: 200,
+                height: 120,
+                child: Center(child: Text('note')),
+              ),
+            ),
+          ),
+        ),
+        reduceMotion: true,
+      ),
+    );
+    await tester.longPress(find.text('note'));
+    await tester.pump();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(hasScrim(tester, nexHoldMenuScrim), isTrue);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump();
+    expect(find.text('Copy'), findsNothing);
+    expect(hasScrim(tester, nexHoldMenuScrim), isFalse);
+  });
 }

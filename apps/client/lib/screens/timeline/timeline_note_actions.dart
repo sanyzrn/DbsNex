@@ -150,6 +150,7 @@ extension _TimelineNoteActions on TimelineScreenState {
       await widget.services.deleteNote(note.id, refresh: false);
     }
     if (!mounted) return;
+    _gridMotion.arm(notes.map((note) => note.id), restoring: false);
     _model.removeNotes([for (final note in notes) note.id]);
     unawaited(_model.loadFilterTags());
     nexShowBanner(

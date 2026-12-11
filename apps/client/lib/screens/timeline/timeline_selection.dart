@@ -220,6 +220,9 @@ extension _TimelineSelection on TimelineScreenState {
       for (final note in notes) {
         await widget.services.deleteNote(note.id, refresh: false);
       }
+      if (mounted) {
+        _gridMotion.arm(notes.map((note) => note.id), restoring: false);
+      }
     } finally {
       await widget.services.refreshTimeline();
     }

@@ -266,4 +266,125 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('list deletion and Undo work in RTL and wide viewports', (
+    tester,
+  ) async {
+    for (final (rtl, width) in [(true, 400.0), (false, 740.0)]) {
+      final h = await open(tester);
+      final first = (await h.services.captureText('Note A'))!;
+      final second = (await h.services.captureText('Note B'))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(rtl ? 'fa' : 'en'),
+          theme: nexLightTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: TimelineScreen(
+            services: h.services,
+            preferences: h.preferences,
+          ),
+        ),
+      );
+      tester.view.physicalSize = Size(width, 1000);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+
+      final below = card(first.id);
+      final belowStart = tester.getTopLeft(below);
+      await timeline(tester).deleteWithUndo(second);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      final slide = tester.widget<SlideTransition>(
+        find
+            .ancestor(
+              of: card(second.id),
+              matching: find.byType(SlideTransition),
+            )
+            .first,
+      );
+      expect(slide.textDirection, rtl ? TextDirection.rtl : TextDirection.ltr);
+      await tester.pumpAndSettle();
+      expect(card(second.id), findsNothing);
+      expect(tester.getTopLeft(below).dy, lessThan(belowStart.dy));
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(TimelineScreen)),
+      );
+      await tester.tap(find.text(l10n.undo));
+      await tester.pumpAndSettle();
+      expect(card(second.id), findsOneWidget);
+      expect(tester.getTopLeft(below), belowStart);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('list Undo mid-animation continues without duplicates or jumps', (
+    tester,
+  ) async {
+    final h = await open(tester);
+    final bottom = (await h.services.captureText('Bottom note'))!;
+    final middle = (await h.services.captureText('Middle note'))!;
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+
+    final startY = tester.getTopLeft(card(bottom.id)).dy;
+    await timeline(tester).deleteWithUndo(middle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    final midY = tester.getTopLeft(card(bottom.id)).dy;
+    expect(midY, lessThan(startY));
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(TimelineScreen)),
+    );
+    await tester.tap(find.text(l10n.undo));
+    for (var i = 0; i < 40 && card(middle.id).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    // Exactly one restored card — never both departing and arriving previews.
+    expect(card(middle.id), findsOneWidget);
+    // Neighboring card continues smoothly from its current position.
+    expect((tester.getTopLeft(card(bottom.id)).dy - midY).abs(), lessThan(6.0));
+    await tester.pumpAndSettle();
+    expect(card(middle.id), findsOneWidget);
+    expect(tester.getTopLeft(card(bottom.id)).dy, closeTo(startY, 0.5));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('list rapid consecutive deletions and Undo settle cleanly', (
+    tester,
+  ) async {
+    final h = await open(tester);
+    final third = (await h.services.captureText('Third'))!;
+    final second = (await h.services.captureText('Second'))!;
+    final first = (await h.services.captureText('First'))!;
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+
+    final startY = tester.getTopLeft(card(third.id)).dy;
+    await timeline(tester).deleteWithUndo(first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await timeline(tester).deleteWithUndo(second);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.pumpAndSettle();
+    expect(card(first.id), findsNothing);
+    expect(card(second.id), findsNothing);
+    expect(tester.getTopLeft(card(third.id)).dy, lessThan(startY));
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(TimelineScreen)),
+    );
+    await tester.tap(find.text(l10n.undo));
+    await tester.pumpAndSettle();
+    expect(card(first.id), findsOneWidget);
+    expect(card(second.id), findsOneWidget);
+    expect(tester.getTopLeft(card(third.id)).dy, closeTo(startY, 0.5));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
