@@ -84,17 +84,25 @@ class _ViewDissolveLayer extends StatelessWidget {
   const _ViewDissolveLayer({
     required this.dissolve,
     required this.fade,
+    this.gridMotion,
     required this.child,
   });
 
   final _ViewDissolve dissolve;
   final Animation<double> fade;
+  final _GridMotion? gridMotion;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Stack(
     children: [
       _LastFrame(key: dissolve.boundary, child: child),
+      if (gridMotion case final motion?)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _GridDeparturePainter(motion)),
+          ),
+        ),
       Positioned.fill(
         child: IgnorePointer(
           child: ListenableBuilder(

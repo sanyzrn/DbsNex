@@ -31,5 +31,8 @@ extension _TimelineScreenTies on TimelineScreenState {
     );
   }
 
-  void _onModelChanged() => _onModelChange();
+  void _onModelChanged() {
+    _gridMotion.notesChanged();
+    _onModelChange();
+  }
 }
