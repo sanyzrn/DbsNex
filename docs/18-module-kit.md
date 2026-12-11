@@ -147,6 +147,13 @@ Some pieces are not in the kit yet. Until they are, a module copies the
 calls, so that the kit can later replace every copy in one move. It never
 writes its own variant.
 
+### Full-screen navigation
+
+Use `NexPageRoute` for existing and new module pages and subpages. It keeps a
+swipe that starts in Android's bottom gesture strip from scrolling the page.
+Follow [Pages in the design language](./16-design-language.md#2-pages); the
+module-kit test rejects stock routes that bypass this protection.
+
 ### 1. Dates that fall due: one shape, one calendar
 
 Nex gathers every module's due dates into one shared calendar (the "life

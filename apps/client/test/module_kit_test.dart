@@ -19,6 +19,29 @@ import 'support/nex_harness.dart';
 /// the platform does for it, its words are complete in both languages, it
 /// has its own tests and a README, and it is registered.
 void main() {
+  test('module pages keep Android Home gestures in the shared route', () {
+    final rawRoute = RegExp(
+      r'\b(?:MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder)\b'
+      r'\s*(?:<[^;()]*>)?\s*\(',
+    );
+    final paths = ['lib/modules', 'lib/widgets/notebooks', 'lib/screens/tools'];
+    final bypasses = [
+      for (final path in paths)
+        for (final file in Directory(path).listSync(recursive: true))
+          if (file is File &&
+              file.path.endsWith('.dart') &&
+              rawRoute.hasMatch(file.readAsStringSync()))
+            file.path,
+    ];
+    expect(
+      bypasses,
+      isEmpty,
+      reason:
+          'Open full-screen module pages through NexPageRoute. '
+          'It protects the bottom system-gesture strip.',
+    );
+  });
+
   group('the gate', () {
     final modulesDir = Directory(p.join('lib', 'modules'));
     final folders = modulesDir.listSync().whereType<Directory>().toList();
