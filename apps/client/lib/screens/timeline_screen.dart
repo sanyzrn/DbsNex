@@ -18,7 +18,8 @@ import 'package:flutter/rendering.dart'
         RenderRepaintBoundary,
         ScrollCacheExtent,
         ScrollDirection,
-        SliverGeometry;
+        SliverGeometry,
+        SliverHitTestEntry;
 import 'package:flutter/foundation.dart'
     show ValueListenable, compute, listEquals, setEquals;
 
@@ -787,6 +788,7 @@ class TimelineScreenState extends State<TimelineScreen>
 
   /// The pinch's fingers, while they are down. See `_pinchMove`.
   final _pinchPointers = <int, Offset>{};
+  final _pinchNotePointers = <int>{};
 
   /// More than one finger has touched the list since it was last empty of
   /// fingers. Pull-to-refresh ignores the list while this holds.

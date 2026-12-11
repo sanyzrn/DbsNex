@@ -28,13 +28,19 @@ void main() {
 
   const modes = ['light', 'dark', 'minimal', 'glass'];
 
-  Widget app(String mode, Widget home) => MaterialApp(
-    theme: themeFor(mode),
-    locale: const Locale('en'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: home,
-  );
+  Widget app(String mode, Widget home, {bool reduceMotion = false}) =>
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
+        theme: themeFor(mode),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      );
 
   /// A route puts its scrim on a [ModalBarrier]; the hold menu paints it in
   /// an overlay instead, so both count.
@@ -86,6 +92,87 @@ void main() {
   Future<void> dismiss(WidgetTester tester) async {
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
+  }
+
+  for (final reduced in [false, true]) {
+    testWidgets('both note menus respect reduced motion ($reduced)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          'light',
+          Scaffold(
+            body: Column(
+              children: [
+                NoteContextMenu(
+                  entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+                  child: const Center(child: Text('Hold this')),
+                ),
+                Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => nexShowMenuAbove<String>(
+                      context: context,
+                      items: [
+                        nexMenuItem(
+                          value: 'share',
+                          icon: Icons.share,
+                          label: 'Share',
+                        ),
+                      ],
+                    ),
+                    child: const Text('More'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          reduceMotion: reduced,
+        ),
+      );
+      await tester.longPress(find.text('Hold this'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<MenuAnchor>(find.byType(MenuAnchor)).animated,
+        !reduced,
+      );
+      await tester.tapAt(const Offset(750, 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.text('Copy'), reduced ? findsNothing : findsOneWidget);
+      if (!reduced) {
+        final scrim = find.ancestor(
+          of: find.byWidgetPredicate(
+            (widget) => widget is ColoredBox && widget.color == nexMenuScrim,
+          ),
+          matching: find.byType(AnimatedOpacity),
+        );
+        expect(tester.widget<AnimatedOpacity>(scrim).opacity, 0);
+      }
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      final fade = find
+          .ancestor(
+            of: find.text('Share'),
+            matching: find.byType(FadeTransition),
+          )
+          .first;
+      final opacity = tester.widget<FadeTransition>(fade).opacity.value;
+      if (reduced) {
+        expect(opacity, 1);
+      } else {
+        expect(opacity, inExclusiveRange(0, 1));
+      }
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(750, 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.text('Share'), reduced ? findsNothing : findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Share'), findsNothing);
+    });
   }
 
   for (final mode in modes) {

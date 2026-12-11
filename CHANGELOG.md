@@ -4,6 +4,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Menus open and close smoothly.** The note hold menu and More actions now ease in and out, respecting reduced motion.
+- **See badges clearly on large media cards.** Attachment, urgent and reminder icons now stay readable over photos and videos.
+- **Add attachments to voice notes.** Keep photos, files or extra clips alongside the original recording.
+- **Pinch in the notes list.** Pinching the greeting, Recap or tools no longer folds the notes below.
+- **Find audio transcription in Nex AI.** The hint below a recording points to the right action and only appears when transcription is available.
+- Swiping up to go Home from the bottom edge no longer scrolls module pages.
+
 ## v2.10.0
 
 - **Plan salon visits and follow-ups.** See upcoming appointments, overdue follow-ups and cancelled visits. Start the next visit from a client’s history with the previous service details. Keep before-and-after photos together and use Nex’s camera or gallery.

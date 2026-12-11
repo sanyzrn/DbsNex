@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 
 import '../tokens/nex_tokens.dart';
+import 'nex_bottom_gesture_shield.dart';
 import 'nex_desktop_scope.dart';
 
 /// A page route that keeps the route below paintable during a full-width
@@ -100,28 +101,37 @@ class NexPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final desktop = NexDesktopScope.isDesktop(context);
     // Appears in place (F-02): no slide, no fade — but the full-width
     // back-swipe recogniser stays on the page, for the same reason the
     // swipeable card's gesture survives reduce-motion.
     if (_still) {
-      return NexDesktopScope.isDesktop(context) || !swipeBackEnabled
-          ? child
-          : _NexSwipeBack(child: child);
+      if (desktop) return child;
+      return _protectBottom(
+        swipeBackEnabled ? _NexSwipeBack(child: child) : child,
+      );
     }
     // A desktop page fades in; the slide and the edge swipe are a thumb's.
-    if (NexDesktopScope.isDesktop(context)) {
+    if (desktop) {
       return FadeTransition(
         opacity: CurvedAnimation(parent: animation, curve: NexMotion.curve),
         child: child,
       );
     }
-    return CupertinoPageTransition(
-      primaryRouteAnimation: animation,
-      secondaryRouteAnimation: secondaryAnimation,
-      linearTransition: false,
-      child: swipeBackEnabled ? _NexSwipeBack(child: child) : child,
+    return _protectBottom(
+      CupertinoPageTransition(
+        primaryRouteAnimation: animation,
+        secondaryRouteAnimation: secondaryAnimation,
+        linearTransition: false,
+        child: swipeBackEnabled ? _NexSwipeBack(child: child) : child,
+      ),
     );
   }
+
+  Widget _protectBottom(Widget page) => Stack(
+    fit: StackFit.expand,
+    children: [page, const NexBottomGestureShield()],
+  );
 
   @override
   void dispose() {

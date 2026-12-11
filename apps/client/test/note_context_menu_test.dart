@@ -191,7 +191,11 @@ void main() {
     // the animation settles, while the actual menu stays visible.
     expect(scaleOf(), 1.0);
 
+    expect(tester.widget<MenuAnchor>(find.byType(MenuAnchor)).animated, isTrue);
     await tester.tap(find.text('Copy'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(find.text('Copy'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Copy'), findsNothing);
     expect(scaleOf(), 1.0);

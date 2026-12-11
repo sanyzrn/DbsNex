@@ -7,9 +7,8 @@ part of '../note_detail_sheet.dart';
 /// a photo full screen, a file in whatever opens it — and a hold offers its
 /// caption and removing it, with an Undo.
 extension _DetailAttachments on _NoteDetailSheetState {
-  /// Notes that can carry files: text and links gain them, photo and file
-  /// notes gain more. A checklist and a voice note do not,
-  /// yet (docs/14-attachments.md, "Later").
+  /// Every regular note type except a checklist can carry extra files.
+  /// A voice note's own recording is still its primary media.
   bool _canAttach(Note note) =>
       !note.isSetAside() &&
       switch (note.type) {
@@ -17,7 +16,8 @@ extension _DetailAttachments on _NoteDetailSheetState {
         NoteType.link ||
         NoteType.photo ||
         NoteType.file ||
-        NoteType.video => true,
+        NoteType.video ||
+        NoteType.voice => true,
         _ => false,
       };
 

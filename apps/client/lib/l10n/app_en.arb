@@ -774,9 +774,9 @@
   "@transcript": {
     "description": "Heading above a voice note's transcript"
   },
-  "voiceSearchHint": "Use Transcribe audio in More to make this recording searchable.",
+  "voiceSearchHint": "To make this recording searchable, choose Transcribe audio in Nex AI.",
   "@voiceSearchHint": {
-    "description": "FR-4.6 — voice notes are not keyword-searchable in v1"
+    "description": "Hint under an untranscribed voice note when transcription is available"
   },
   "tapToExpand": "Tap the image to view it full screen",
   "@tapToExpand": {

@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:nex_client/widgets/pdf_reader.dart';
 import 'package:nex_client/widgets/video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
@@ -17,7 +19,21 @@ import 'package:image/image.dart' as img;
 import 'package:nex_client/screens/photo_crop_screen.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/fake_audio_platform.dart';
 import 'support/nex_harness.dart';
+
+class _AttachmentFileSelector extends FileSelectorPlatform {
+  _AttachmentFileSelector(this.path);
+
+  final String path;
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => XFile(path);
+}
 
 /// Several files on one note — `docs/14-attachments.md`, as seen in the app.
 /// A hold let go where it was: the tile flies home, then its menu opens.
@@ -112,9 +128,8 @@ void main() {
         expect(find.byType(PhotoCropScreen), findsOneWidget);
         // PhotoCropScreen's crop/annotation processing has its own pixel tests;
         // here exercise its real returned bytes through the attachment save path.
-        Navigator.of(
-          tester.element(find.byType(PhotoCropScreen)),
-        ).pop<Uint8List>(save ? edited : null);
+        Navigator.of(tester.element(find.byType(PhotoCropScreen)))
+            .pop<Uint8List>(save ? edited : null);
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
           await Future<void>.delayed(const Duration(milliseconds: 150));
@@ -393,9 +408,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('attachment-add')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('attach-file')), findsOneWidget);
-      Navigator.of(
-        tester.element(find.byKey(const ValueKey('attach-file'))),
-      ).pop();
+      Navigator.of(tester.element(find.byKey(const ValueKey('attach-file'))))
+          .pop();
       await tester.pumpAndSettle();
       late NoteAttachment file;
       await tester.runAsync(() async {
@@ -465,6 +479,61 @@ void main() {
       },
     );
   }
+
+  testWidgets('a voice note uses the shared attachment tools', (tester) async {
+    final previousAudio = JustAudioPlatform.instance;
+    JustAudioPlatform.instance = FakeAudioPlatform();
+    addTearDown(() => JustAudioPlatform.instance = previousAudio);
+    final source = File(p.join(harness.root.path, 'agenda.txt'))
+      ..writeAsStringSync('Meeting agenda');
+    final previousPicker = FileSelectorPlatform.instance;
+    FileSelectorPlatform.instance = _AttachmentFileSelector(source.path);
+    addTearDown(() => FileSelectorPlatform.instance = previousPicker);
+    final services = harness.services;
+    late Note note;
+    late File recording;
+    await tester.runAsync(() async {
+      recording = File(p.join(harness.mediaDir, 'memo.m4a'))
+        ..writeAsBytesSync(bytes);
+      note = await services.captureVoice(
+        mediaUri: recording.path,
+        mediaHash: sha256OfBytes(bytes),
+        durationMs: 8000,
+      );
+    });
+    await openNote(tester, note.id);
+    late NoteAttachment attachment;
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('attachment-add')));
+      await tester.pumpAndSettle();
+      for (final key in [
+        'attach-camera',
+        'attach-media',
+        'attach-voice',
+        'attach-file',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget);
+      }
+      final refreshed = services.timelineStream.first.timeout(
+        const Duration(seconds: 5),
+      );
+      await tester.tap(find.byKey(const ValueKey('attach-file')));
+      await tester.pumpAndSettle();
+      await refreshed;
+      attachment = (await services.attachmentsFor(note.id)).single;
+      expect(attachment.kind, AttachmentKind.file);
+      expect(attachment.name, 'agenda.txt');
+      final saved = (await services.getById(note.id))!;
+      expect(saved.type, NoteType.voice);
+      expect(saved.mediaUri, recording.path);
+      expect(saved.durationMs, 8000);
+      expect(recording.readAsBytesSync(), bytes);
+    });
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('attachment-${attachment.id}')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('a checklist offers no attachments', (tester) async {
     late Note note;

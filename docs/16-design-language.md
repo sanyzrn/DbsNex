@@ -38,7 +38,16 @@ form that is not a whole page.
 ## 2. Pages
 
 - Pushed with **`NexPageRoute`** (`packages/ui`), which carries the swipe-back
-  gesture. Not `MaterialPageRoute`.
+  gesture and the bottom system-gesture shield. Not `MaterialPageRoute`.
+- **Let Android own the bottom-edge Home swipe.** Every new page, including
+  module screens and nested pages, must keep the system gesture strip out
+  of the page's hit tests without changing what it paints. `NexPageRoute`
+  does this automatically. A root screen that cannot use the route should
+  follow the timeline: place `NexBottomGestureShield` last over its body stack,
+  with controls laid out above the system area as usual. Do not use a fixed
+  height or replace the shield with layout padding. Verify a swipe starting in
+  the strip does not scroll the page, a swipe starting just above does, and
+  ordinary scrolling still works with the three-button navigation setting.
 - A plain `AppBar` with the page's name as its title and its actions as icon
   buttons with a tooltip. A page has **one primary action**; everything else is
   secondary (an icon, a text button, a menu).

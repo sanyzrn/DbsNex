@@ -514,9 +514,9 @@
   "@transcript": {
     "description": "Heading above a voice note's transcript"
   },
-  "voiceSearchHint": "از «بیشتر ← تبدیل صدا به متن» این ضبط را قابل جست‌وجو کنید.",
+  "voiceSearchHint": "برای قابل جست‌وجو شدن این ضبط، در «هوش مصنوعی Nex» گزینهٔ «تبدیل صدا به متن» را بزنید.",
   "@voiceSearchHint": {
-    "description": "FR-4.6 — voice notes are not keyword-searchable in v1"
+    "description": "Hint under an untranscribed voice note when transcription is available"
   },
   "tapToExpand": "برای نمایش تمام‌صفحه روی تصویر بزنید",
   "@tapToExpand": {

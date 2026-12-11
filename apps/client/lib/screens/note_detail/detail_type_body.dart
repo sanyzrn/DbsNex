@@ -58,7 +58,9 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Theme.of(context).colorScheme.error),
         )
-      else if (note.transcriptText == null)
+      else if (note.transcriptText == null &&
+          !note.isSetAside() &&
+          widget.services.audioTranscriptionAvailable)
         Text(
           l10n.voiceSearchHint,
           style: Theme.of(context).textTheme.bodySmall,

@@ -60,6 +60,11 @@ What 1.99.70 has:
   words).
 - **The card.** The reminder and the paperclip sit together at the end of the note's last line, the way a message's time sits at the end of its last line in a chat: a short note carries them on its one line, and a note that fills its lines fades out just before them (`_Tucked` in `packages/ui/lib/widgets/note_card_footnote.dart`). So they cost the card no line and no column. A checklist carries them at the end of its first row, since its last row ends in "+3"; a voice note's length joins them; an expanded card, which grows, keeps them on a line of their own under the note. Before: a column beside the words (too wide), a line under the words (cut off on a compact card, 1.99.93), and that line taking the words' last line (a line of the note lost, 1.99.94).
 
+## Voice notes
+
+Voice notes use the same attachment picker and strip as other notes. The
+original recording is still the primary media. Checklists do not offer Attach.
+
 ## Inline readers and link notes (2.1.4)
 
 Link notes now support the same Attach action as text/photo/file notes; the

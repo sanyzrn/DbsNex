@@ -151,6 +151,85 @@ void main() {
   }
 
   testWidgets(
+    'media list badges match the theme and keep all three icons legible',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('nex_badge_contrast_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final photo = note(
+        'badged-photo',
+        NoteType.photo,
+        uri: picture(dir, 'photo.png').path,
+        attachments: 1,
+      ).copyWith(isUrgent: true);
+      const icons = {
+        'attachment': Icons.attach_file,
+        'urgent': Icons.local_fire_department_outlined,
+        'reminder': Icons.notifications_active_outlined,
+      };
+      for (final theme in [
+        nexLightTheme(),
+        nexSoftLightTheme(),
+        nexDarkTheme(),
+        nexSoftDarkTheme(),
+        nexNightTheme(),
+      ]) {
+        for (final upcoming in [true, false]) {
+          final due = DateTime.now().toUtc().add(
+            Duration(hours: upcoming ? 2 : -2),
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 340,
+                    child: NexNoteGridCard(
+                      note: photo.copyWith(dueAt: due),
+                      strings: NexCardStrings.fallback,
+                      onTap: null,
+                      listMarkers: true,
+                      previewWidth: 340,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('grid-media-badged-photo')),
+            findsOneWidget,
+          );
+          for (final entry in icons.entries) {
+            final badge = find.byKey(
+              ValueKey('note-status-orbit-${entry.key}'),
+            );
+            final container = tester.widget<Container>(badge);
+            final ground = (container.decoration! as BoxDecoration).color!;
+            final ink = tester
+                .widget<Icon>(
+                  find.descendant(
+                    of: badge,
+                    matching: find.byIcon(entry.value),
+                  ),
+                )
+                .color!;
+            expect(ground, theme.colorScheme.surfaceContainerLowest);
+            expect(
+              nexContrastRatio(ink, ground),
+              greaterThanOrEqualTo(3),
+              reason: '${entry.key}, ${theme.brightness}, upcoming=$upcoming',
+            );
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets(
     'adaptive rows fit captions, recordings and media in their original order',
     (tester) async {
       final dir = Directory.systemTemp.createTempSync('nex_grid_rows_');

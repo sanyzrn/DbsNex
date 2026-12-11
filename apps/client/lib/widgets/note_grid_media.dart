@@ -254,6 +254,9 @@ class _MediaTileState extends State<_MediaTile> {
     const ink = Colors.white;
     final muted = Colors.white.withValues(alpha: 0.82);
     const ground = Color(0xFF2A2A2A);
+    // The orbit reads its icon colors from the theme, unlike the white text
+    // over the media scrim. Match the leading disc's surface, not the footer.
+    final markerGround = theme.colorScheme.surfaceContainerLowest;
     final caption =
         text ??
         [
@@ -316,7 +319,7 @@ class _MediaTileState extends State<_MediaTile> {
                       selected: widget.selected,
                       ringing: widget.ringing,
                       strings: widget.strings,
-                      orbitGround: widget.listMarkers ? ground : null,
+                      orbitGround: widget.listMarkers ? markerGround : null,
                       onPick: widget.onLeadingTap,
                     ),
                     const Spacer(),
