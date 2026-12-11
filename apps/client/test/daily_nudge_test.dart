@@ -45,7 +45,10 @@ void main() {
     await tester.scrollUntilVisible(
       target,
       200,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -126,6 +129,7 @@ void main() {
       await scrollTo(tester, category);
       await tester.tap(category);
       await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('Daily nudge'));
       // A switch for a notification that is not being sent has nothing
       // behind it.
       expect(find.text('On this day'), findsNothing);

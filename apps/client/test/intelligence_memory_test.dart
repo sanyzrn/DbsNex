@@ -205,12 +205,26 @@ void main() {
         final security = find.byKey(
           const ValueKey('settings-category-security'),
         );
-        await tester.ensureVisible(security);
+        await tester.scrollUntilVisible(
+          security,
+          200,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(security);
         await tester.pumpAndSettle();
         final log = find.text(l10n.disclosuresTitle);
-        await tester.ensureVisible(log);
+        await tester.scrollUntilVisible(
+          log,
+          200,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(log);
         await tester.pumpAndSettle();

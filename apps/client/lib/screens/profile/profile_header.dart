@@ -106,6 +106,20 @@ class ProfileHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final ink = scheme.onPrimaryContainer;
     final trimmed = name.trim();
+    final nameLabel = Text(
+      trimmed.isEmpty ? l10n.yourName : trimmed,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.headlineSmall?.copyWith(
+        color: editProfile
+            ? scheme.onSurface
+            : trimmed.isEmpty
+            ? ink.withValues(alpha: 0.6)
+            : ink,
+        fontWeight: FontWeight.w600,
+      ),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(NexRadius.xl),
       child: DecoratedBox(
@@ -144,16 +158,24 @@ class ProfileHeader extends StatelessWidget {
                     onTap: onPhoto,
                   ),
                   const SizedBox(height: NexSpacing.md),
-                  Text(
-                    trimmed.isEmpty ? l10n.yourName : trimmed,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: trimmed.isEmpty ? ink.withValues(alpha: 0.6) : ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  if (editProfile)
+                    DecoratedBox(
+                      // The moving constellation stays behind the card, not
+                      // behind the name, where it can lower text contrast.
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(NexRadius.xl),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NexSpacing.md,
+                          vertical: NexSpacing.sm,
+                        ),
+                        child: nameLabel,
+                      ),
+                    )
+                  else
+                    nameLabel,
                   if (bio.trim().isNotEmpty) ...[
                     const SizedBox(height: NexSpacing.xs),
                     Text(

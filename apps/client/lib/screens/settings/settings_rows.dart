@@ -46,16 +46,13 @@ extension _SettingsHome on SettingsSheet {
         'appearance',
         'language',
         'widgets',
-      ], heading: nexLabel(context, 'Personalization', 'شخصی‌سازی')),
+      ], heading: l10n.settingsPersonalization),
       card([
         'capture',
         'gestures',
         'notifications',
-      ], heading: nexLabel(context, 'Using Nex', 'کار با نکس')),
-      card(
-        ['security', 'data'],
-        heading: nexLabel(context, 'Privacy and data', 'حریم خصوصی و داده‌ها'),
-      ),
+      ], heading: l10n.settingsUsingNex),
+      card(['security', 'data'], heading: l10n.settingsPrivacyAndData),
       card(['about']),
     ];
   }
