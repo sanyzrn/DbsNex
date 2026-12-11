@@ -19,7 +19,10 @@ extension _TimelineBody on TimelineScreenState {
       widget.services.refreshTimeline(),
       _model.loadFilterTags(),
     ]);
-    await widget.services.syncTextNow();
+    if (widget.services.textSyncConnected) {
+      await widget.services.syncTextNow();
+      if (mounted) await _model.loadFilterTags();
+    }
   }
 
   /// The content filter, behind the mockup's icon button.

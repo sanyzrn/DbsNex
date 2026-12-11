@@ -3077,7 +3077,7 @@ abstract class AppLocalizations {
   /// No description provided for @fullBackupSub.
   ///
   /// In en, this message translates to:
-  /// **'One file for a new phone: your notes, with settings and keys encrypted'**
+  /// **'One file for a new phone: everything encrypted with a recovery code'**
   String get fullBackupSub;
 
   /// No description provided for @exportNotes.
@@ -3121,6 +3121,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose where to save'**
   String get backupChooseLocation;
+
+  /// No description provided for @backupSavedEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backup saved. Keep your recovery code somewhere safe.'**
+  String get backupSavedEncrypted;
+
+  /// No description provided for @backupWrongRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong recovery code, or this backup file is damaged. Check the code and try again.'**
+  String get backupWrongRecoveryCode;
+
+  /// No description provided for @backupRecoveryKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the recovery code saved when this backup was created.'**
+  String get backupRecoveryKeyHint;
+
+  /// No description provided for @backupShowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show code'**
+  String get backupShowCode;
+
+  /// No description provided for @backupHideCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide code'**
+  String get backupHideCode;
+
+  /// No description provided for @backupDisconnectSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect device sync first'**
+  String get backupDisconnectSyncTitle;
+
+  /// No description provided for @backupDisconnectSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring replaces the library on this phone. Disconnect device sync first so libraries don’t mix.'**
+  String get backupDisconnectSyncBody;
+
+  /// No description provided for @backupOpenDeviceSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Open device sync'**
+  String get backupOpenDeviceSync;
 
   /// No description provided for @restoreAndroidSub.
   ///
@@ -7583,7 +7631,7 @@ abstract class AppLocalizations {
   /// No description provided for @fullBackupPrivateHint.
   ///
   /// In en, this message translates to:
-  /// **'Includes the library, settings and API keys. Settings and keys are encrypted; library files and the optional model are not. Save this recovery code separately: without it the settings and keys cannot be restored. This backup can replace your current library.'**
+  /// **'Encrypts your library, settings and API keys with this recovery code. Save the code separately: without it this backup cannot be restored. This backup can replace your current library.'**
   String get fullBackupPrivateHint;
 
   /// No description provided for @backupKeySaved.
@@ -8339,7 +8387,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupFolderExplained.
   ///
   /// In en, this message translates to:
-  /// **'Once a day while Nex is open, a complete backup — notes, media, settings and service keys, never the private vault — goes into a folder you choose: on this phone, or one that Google Drive, Nextcloud or Syncthing offers in the picker. The newest three are kept. Settings and keys in it are encrypted with a recovery code; the notes are not, so choose a folder you trust.'**
+  /// **'Once a day while Nex is open, an encrypted complete backup — notes, media, settings and service keys, never the private vault — goes into a folder you choose: on this phone, or one that Google Drive, Nextcloud or Syncthing offers in the picker. The newest three are kept. Everything in it is locked with your recovery code.'**
   String get backupFolderExplained;
 
   /// No description provided for @backupFolderChoose.
@@ -8351,7 +8399,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupFolderKeyHint.
   ///
   /// In en, this message translates to:
-  /// **'Every automatic copy is locked with this recovery code. Keep it somewhere other than this phone: without it the settings and keys in a copy cannot be restored.'**
+  /// **'Every automatic copy is encrypted with this recovery code. Keep it somewhere other than this phone: without it a copy cannot be restored.'**
   String get backupFolderKeyHint;
 
   /// No description provided for @backupFolderStatus.

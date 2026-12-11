@@ -155,11 +155,13 @@ class NexServices {
   DateTime _autoSyncQuietUntil = DateTime.fromMillisecondsSinceEpoch(0);
   Future<void>? _textSyncFlight;
   bool _textSyncForeground = false;
+  bool _manualTextSyncQueued = false;
   bool _disconnectingTextSync = false;
   bool _pairingTextSync = false;
   final textSyncStatus = ValueNotifier((
     phase: TextSyncPhase.idle,
     pending: false,
+    conflictCopies: 0,
   ));
 
   /// The reminder plane's one lane — see `NexIntegrityServices`' extension

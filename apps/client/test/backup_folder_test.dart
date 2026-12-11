@@ -1,11 +1,14 @@
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/backup_folder.dart';
+import 'package:nex_client/platform/full_backup.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/backup_screen.dart';
+import 'package:nex_data/nex_data.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'support/nex_harness.dart';
@@ -24,7 +27,9 @@ class _FakeFolder implements NexBackupFolderChannel {
   bool reachableNow = true;
   bool copyWorks = true;
   final copies = <String>[];
+  final copiedFiles = <File>[];
   final released = <String>[];
+  Directory? copyDestination;
   ({String uri, String name})? toPick = (
     uri: 'content://tree/drive',
     name: 'Drive',
@@ -49,6 +54,10 @@ class _FakeFolder implements NexBackupFolderChannel {
     expect(File(path).lengthSync(), greaterThan(0));
     if (!copyWorks) return 'write: IOException';
     copies.add(name);
+    if (copyDestination != null) {
+      copyDestination!.createSync(recursive: true);
+      copiedFiles.add(File(path).copySync('${copyDestination!.path}/$name'));
+    }
     return null;
   }
 }
@@ -210,5 +219,48 @@ void main() {
     final b = nexAutoBackupName(DateTime.utc(2026, 10, 1, 0, 0, 0));
     expect(a, 'Nex-auto-2026-09-30-090501.nexfull');
     expect(a.compareTo(b), lessThan(0));
+  });
+
+  test('automatic folder copies seal and encrypt the whole library', () async {
+    folder.copyDestination = Directory('${harness.root.path}/folder-copies');
+    await chooseFolder();
+    final note = (await harness.services.captureText('Secret folder note'))!;
+    expect(await harness.services.backupToFolderIfDue(), isTrue);
+    final saved = folder.copiedFiles.single;
+
+    expect(FullBackup.isFullBackup(saved.path), isTrue);
+    final input = InputFileStream(saved.path);
+    try {
+      final zip = ZipDecoder().decodeStream(input, verify: true);
+      expect(zip.files.map((entry) => entry.name), ['sealed.nexfull']);
+    } finally {
+      input.closeSync();
+    }
+
+    expect(
+      () => FullBackup.openContainer(
+        saved.path,
+        harness.root.path,
+        FullBackup.newKey(),
+      ),
+      throwsFormatException,
+    );
+
+    final receiver = await NexTestHarness.create(name: 'nex_folder_restore_');
+    addTearDown(receiver.dispose);
+    final result = await receiver.services.restoreFullBackup(
+      saved,
+      'A' * 43 + '=',
+    );
+    expect(result.error, isNull);
+    final db = NexDatabase.open(receiver.dbPath);
+    try {
+      expect(
+        SqliteNoteRepository(db).getById(note.id)?.content,
+        'Secret folder note',
+      );
+    } finally {
+      db.close();
+    }
   });
 }

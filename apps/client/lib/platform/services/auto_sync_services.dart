@@ -23,12 +23,15 @@ extension NexAutoSyncServices on NexServices {
       nexTextSyncBetaAvailable &&
       (_preferences.textSyncPairing?.connected ?? false);
 
-  bool get _canSync =>
+  bool get _canBackgroundSync =>
       !_closed &&
       !_restoring &&
       _textSyncForeground &&
       !_disconnectingTextSync &&
       textSyncConnected;
+
+  bool get _canManualSync =>
+      !_closed && !_restoring && !_disconnectingTextSync && textSyncConnected;
 
   void setTextSyncForeground(bool foreground) {
     if (_textSyncForeground == foreground) return;
@@ -38,11 +41,13 @@ extension NexAutoSyncServices on NexServices {
       return;
     }
     _armAutoSyncRhythm();
-    if (_canSync) {
+    if (_canBackgroundSync) {
+      final phase = textSyncStatus.value.phase;
       unawaited(
         _autoSync(
           pullToo: true,
-          manual: textSyncStatus.value.phase == TextSyncPhase.offline,
+          manual:
+              phase == TextSyncPhase.offline || phase == TextSyncPhase.failed,
         ),
       );
     }
@@ -56,7 +61,7 @@ extension NexAutoSyncServices on NexServices {
   }
 
   void _scheduleAutoSync() {
-    if (!_canSync) return;
+    if (!_canBackgroundSync) return;
     _armAutoSyncRhythm();
     // Start the timer on the first refresh in a burst so continuous writes
     // cannot postpone delivery until the periodic pull.
@@ -67,17 +72,68 @@ extension NexAutoSyncServices on NexServices {
   }
 
   void _armAutoSyncRhythm() {
-    if (!_canSync) return;
+    if (!_canBackgroundSync) return;
     _autoSyncPeriodicTimer ??= Timer.periodic(
       autoSyncInterval,
       (_) => unawaited(_autoSync(pullToo: true)),
     );
   }
 
-  Future<void> syncTextNow() => _autoSync(pullToo: true, manual: true);
+  Future<void> syncTextNow() async {
+    if (!_canManualSync) return;
+    if (_textSyncFlight != null) {
+      _manualTextSyncQueued = true;
+      await _textSyncFlight;
+      if (!_canManualSync) return;
+      if (!_manualTextSyncQueued) {
+        await _textSyncFlight;
+        return;
+      }
+    }
+    _manualTextSyncQueued = false;
+    await (_textSyncFlight ??= _runTextSync(
+      pullToo: true,
+      manual: true,
+    ).whenComplete(() => _textSyncFlight = null));
+  }
+
+  Future<void> refreshTextSyncStatus() async {
+    if (_closed) return;
+    if (!textSyncConnected) {
+      textSyncStatus.value = (
+        phase: TextSyncPhase.idle,
+        pending: false,
+        conflictCopies: 0,
+      );
+      return;
+    }
+    try {
+      final pending = await worker.pendingSyncWork(textOnly: true);
+      if (_closed) return;
+      final current = textSyncStatus.value;
+      textSyncStatus.value = (
+        phase: current.phase,
+        pending: pending,
+        conflictCopies: current.conflictCopies,
+      );
+    } catch (_) {
+      // Best-effort UI refresh.
+    }
+  }
+
+  void dismissTextSyncConflicts() {
+    final current = textSyncStatus.value;
+    if (current.conflictCopies == 0) return;
+    textSyncStatus.value = (
+      phase: current.phase,
+      pending: current.pending,
+      conflictCopies: 0,
+    );
+  }
 
   Future<void> _autoSync({required bool pullToo, bool manual = false}) {
-    if (!_canSync) return Future<void>.value();
+    final allowed = manual ? _canManualSync : _canBackgroundSync;
+    if (!allowed) return Future<void>.value();
     return _textSyncFlight ??= _runTextSync(
       pullToo: pullToo,
       manual: manual,
@@ -88,18 +144,29 @@ extension NexAutoSyncServices on NexServices {
     required bool pullToo,
     required bool manual,
   }) async {
+    if (manual) _manualTextSyncQueued = false;
     var pending = textSyncStatus.value.pending;
+    var conflicts = textSyncStatus.value.conflictCopies;
     try {
       pending = await worker.pendingSyncWork(textOnly: true);
-      if (!_canSync) return;
+      if (!(manual ? _canManualSync : _canBackgroundSync)) return;
       final phase = textSyncStatus.value.phase;
-      textSyncStatus.value = (phase: phase, pending: pending);
+      textSyncStatus.value = (
+        phase: phase,
+        pending: pending,
+        conflictCopies: conflicts,
+      );
       if (!manual &&
           (phase == TextSyncPhase.pairingRequired ||
-              DateTime.now().isBefore(_autoSyncQuietUntil)))
+              DateTime.now().isBefore(_autoSyncQuietUntil))) {
         return;
+      }
       if (!pullToo && !pending) return;
-      textSyncStatus.value = (phase: TextSyncPhase.syncing, pending: pending);
+      textSyncStatus.value = (
+        phase: TextSyncPhase.syncing,
+        pending: pending,
+        conflictCopies: conflicts,
+      );
       final pairing = _preferences.textSyncPairing!;
       final result = await worker.sync(
         baseUrl: pairing.server.toString(),
@@ -111,6 +178,7 @@ extension NexAutoSyncServices on NexServices {
       if (_closed || _disconnectingTextSync) return;
       _autoSyncQuietUntil = DateTime.fromMillisecondsSinceEpoch(0);
       _autoSyncFailures[this] = 0;
+      conflicts += result.conflictCopies;
       // Save this before publishing the phase so a rebuilt screen sees both.
       if (result.rejected.isEmpty) await _preferences.markTextSyncSuccess();
       if (_closed || _disconnectingTextSync) return;
@@ -119,6 +187,7 @@ extension NexAutoSyncServices on NexServices {
             ? TextSyncPhase.idle
             : TextSyncPhase.failed,
         pending: pending,
+        conflictCopies: conflicts,
       );
       await refreshTimeline();
     } catch (error) {
@@ -143,6 +212,7 @@ extension NexAutoSyncServices on NexServices {
             ? TextSyncPhase.offline
             : TextSyncPhase.failed,
         pending: pending,
+        conflictCopies: conflicts,
       );
     }
   }
@@ -181,27 +251,55 @@ extension NexAutoSyncServices on NexServices {
     if (_closed) return;
     _autoSyncQuietUntil = DateTime.fromMillisecondsSinceEpoch(0);
     _autoSyncFailures[this] = 0;
-    textSyncStatus.value = (phase: TextSyncPhase.idle, pending: false);
+    textSyncStatus.value = (
+      phase: TextSyncPhase.idle,
+      pending: false,
+      conflictCopies: 0,
+    );
     _armAutoSyncRhythm();
     unawaited(syncTextNow());
   }
 
   Future<({String code, DateTime expiresAt})> inviteTextSyncDevice() {
-    if (!textSyncConnected || _disconnectingTextSync)
+    if (!textSyncConnected || _disconnectingTextSync) {
       throw StateError('Pairing required');
+    }
     return _preferences.textSyncPairing!.invite();
+  }
+
+  Future<void> unlinkTextSyncServer() async {
+    if (_closed ||
+        textSyncConnected ||
+        _pairingTextSync ||
+        _disconnectingTextSync) {
+      throw StateError('Disconnect active sync before changing servers');
+    }
+    await _preferences.clearTextSyncPairing();
+    textSyncStatus.value = (
+      phase: TextSyncPhase.idle,
+      pending: false,
+      conflictCopies: 0,
+    );
   }
 
   Future<bool> disconnectTextSync() async {
     if (!textSyncConnected || _disconnectingTextSync) return false;
     _disconnectingTextSync = true;
+    _manualTextSyncQueued = false;
     _stopTextSyncTimers();
     final pairing = _preferences.textSyncPairing!;
+    final revokeTimeout = textSyncStatus.value.phase == TextSyncPhase.offline
+        ? const Duration(seconds: 2)
+        : const Duration(seconds: 4);
     try {
       await _textSyncFlight;
-      final revoked = await pairing.revoke();
+      final revoked = await pairing.revoke(timeout: revokeTimeout);
       await _preferences.saveTextSyncPairing(pairing.disconnect());
-      textSyncStatus.value = (phase: TextSyncPhase.idle, pending: false);
+      textSyncStatus.value = (
+        phase: TextSyncPhase.idle,
+        pending: false,
+        conflictCopies: 0,
+      );
       return revoked;
     } finally {
       _disconnectingTextSync = false;

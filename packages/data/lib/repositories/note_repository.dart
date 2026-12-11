@@ -1208,10 +1208,35 @@ AND NOT EXISTS (SELECT 1 FROM nex_meta WHERE key = 'sync_text_deleted/' || notes
           );
   }
 
-  void markPlainSyncDeleted(String id) => db.execute(
-    "INSERT OR IGNORE INTO nex_meta (key, value) VALUES (?, '1')",
-    ['sync_text_deleted/$id'],
-  );
+  void markPlainSyncDeleted(String id) {
+    db.execute("INSERT OR IGNORE INTO nex_meta (key, value) VALUES (?, '1')", [
+      'sync_text_deleted/$id',
+    ]);
+    savePlainSyncBaseHash(id, null);
+  }
+
+  /// Last-synced plain text SHA-256 for [noteId], used by scoped text sync to
+  /// detect concurrent offline edits against the same base version.
+  String? plainSyncBaseHash(String noteId) {
+    final rows = db.select('SELECT value FROM nex_meta WHERE key = ?', [
+      'sync_text_base_hash/$noteId',
+    ]);
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  void savePlainSyncBaseHash(String noteId, String? content) {
+    final key = 'sync_text_base_hash/$noteId';
+    if (content == null) {
+      db.execute('DELETE FROM nex_meta WHERE key = ?', [key]);
+      return;
+    }
+    final hash = sha256OfBytes(Uint8List.fromList(utf8.encode(content)));
+    db.execute(
+      'INSERT INTO nex_meta (key, value) VALUES (?, ?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      [key, hash],
+    );
+  }
 
   /// Clears a note from the outbox, adopting the server's revision.
   ///

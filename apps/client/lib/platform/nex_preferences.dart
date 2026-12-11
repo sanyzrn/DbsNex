@@ -726,6 +726,14 @@ class NexPreferences extends _PreferencesStore
     _notifyNow();
   }
 
+  Future<void> clearTextSyncPairing() async {
+    await _secureStorage.delete(key: _textSyncKey);
+    await _prefs.remove(_textSyncSuccessKey);
+    _textSyncPairing = null;
+    _textSyncPairingUnavailable = false;
+    _notifyNow();
+  }
+
   /// Feedback text that failed to send, held so it can be retried without the
   /// user re-typing it — see `FeedbackService.flushPending`.
   String? get pendingFeedback {

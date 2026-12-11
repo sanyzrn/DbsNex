@@ -167,6 +167,7 @@ class SyncClient implements SyncPort {
     final mediaDeduped = <String>[];
     final rejected = <String>[];
     final mediaWanted = <String>{};
+    var conflictCopiesCount = 0;
 
     // A server refusal is reported after receiving remote changes. A broken
     // connection stops the cycle after accounting for earlier acknowledgements.
@@ -204,6 +205,7 @@ class SyncClient implements SyncPort {
           mediaDeduped.addAll(push.mediaDeduped);
           rejected.addAll(push.rejected);
           mediaWanted.addAll(push.mediaWanted);
+          conflictCopiesCount += push.conflictCopies.length;
         }
       } catch (error, stack) {
         pushFailure = (error, stack);
@@ -222,7 +224,13 @@ class SyncClient implements SyncPort {
         // Compare the pushed snapshot in SQL: a newer edit made during the
         // request stays pending, without an extra note/tag read per ack.
         repo.markSynced(note.id, serverRev: rev, expected: note);
-        if (textOnly && note.isDeleted) repo.markPlainSyncDeleted(note.id);
+        if (textOnly) {
+          if (note.isDeleted) {
+            repo.markPlainSyncDeleted(note.id);
+          } else if (!repo.plainSyncState(note.id).pending) {
+            repo.savePlainSyncBaseHash(note.id, note.content);
+          }
+        }
       }
 
       // Fold this device's tag ids into the server's canonical ones before the
@@ -273,13 +281,14 @@ class SyncClient implements SyncPort {
     var pulled = 0;
     var pages = 0;
     var skippedUnknownTypes = 0;
+    final rejectedIds = rejected.toSet();
     // Drain, rather than fetch one page and stop. The server paginates at
     // SYNC_PAGE_SIZE and says so in `has_more`; the client used to issue
     // exactly one GET, so any change set above a page — a first sync, a
     // restore, a long offline period — left the device with a partial view.
     while (true) {
       final page = await _pull();
-      final applied = _applyPage(page);
+      final applied = _applyPage(page, rejectedIds: rejectedIds);
       skippedUnknownTypes += applied.skipped;
       pulled += page.notes.length;
       if (applied.deferred) break;
@@ -306,6 +315,7 @@ class SyncClient implements SyncPort {
       mediaDeduped: mediaDeduped,
       rejected: rejected,
       skippedUnknownTypes: skippedUnknownTypes,
+      conflictCopies: conflictCopiesCount,
     );
   }
 
@@ -406,7 +416,10 @@ class SyncClient implements SyncPort {
 
   /// Applies one page. Returns how many notes were skipped as carrying a
   /// type this build does not know.
-  ({int skipped, bool deferred}) _applyPage(PullPage page) {
+  ({int skipped, bool deferred}) _applyPage(
+    PullPage page, {
+    Set<String> rejectedIds = const {},
+  }) {
     var skippedUnknownTypes = 0;
     var deferred = false;
     final db = repo.db;
@@ -448,9 +461,10 @@ class SyncClient implements SyncPort {
           if (!local.eligible) continue;
           // Retry an unsent edit under its original id. Keep this page's
           // cursor so the authoritative row is replayed after the push ack,
-          // even if that ack does not mint a new server revision.
+          // even if that ack does not mint a new server revision. Permanently
+          // rejected items skip deferral so they cannot wedge future pulls.
           if (local.pending) {
-            deferred = true;
+            if (!rejectedIds.contains(id)) deferred = true;
             continue;
           }
           if (n['deleted_at'] != null) {
@@ -482,6 +496,12 @@ class SyncClient implements SyncPort {
           rev: n['rev'] as int,
           tagIds: tagIds,
         );
+        if (textOnly) {
+          repo.savePlainSyncBaseHash(
+            id,
+            n['deleted_at'] != null ? null : n['content'] as String?,
+          );
+        }
       }
       if (!deferred) {
         repo.saveSyncCursor(page.cursor, textOnly ? deviceId : null);
@@ -624,6 +644,8 @@ class SyncClient implements SyncPort {
     'deleted_at': note.deletedAt?.toUtc().toIso8601String(),
     'device_id': textOnly ? deviceId : note.deviceId,
     'rev': note.rev,
+    if (textOnly && !note.isDeleted)
+      'base_content_hash': ?repo.plainSyncBaseHash(note.id),
     'tags': textOnly && note.isDeleted
         ? const []
         : note.tags.map((t) => t.toJson()).toList(),

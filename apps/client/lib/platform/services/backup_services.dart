@@ -306,6 +306,7 @@ extension NexBackupServices on NexServices {
       } catch (error) {
         return RestartRequired(error: NexServices.describeFailure(error));
       }
+      await _clearStaleTextSyncPairing();
       try {
         if (p.isWithin(backupDir, safety.path)) {
           await safety.delete(recursive: true);
@@ -437,9 +438,25 @@ extension NexBackupServices on NexServices {
   /// needs no live handle and must not race one — so a failure past this
   /// point is a dead session regardless; the error still propagates so the
   /// caller can say what happened instead of bricking silently.
+  Future<void> _clearStaleTextSyncPairing() async {
+    try {
+      if (_preferences.textSyncPairing != null ||
+          _preferences.textSyncLastSuccess != null ||
+          _preferences.textSyncPairingUnavailable) {
+        await _preferences.clearTextSyncPairing();
+      }
+    } catch (_) {
+      // A stale disconnected sync marker must never fail a committed restore.
+    }
+  }
+
   @useResult
   Future<RestartRequired> restoreBackup(File backup) async {
-    return _restoreExclusively(() => _restoreBackup(backup));
+    return _restoreExclusively(() async {
+      final result = await _restoreBackup(backup);
+      if (result.error == null) await _clearStaleTextSyncPairing();
+      return result;
+    });
   }
 
   Future<RestartRequired> _restoreBackup(File backup) async {

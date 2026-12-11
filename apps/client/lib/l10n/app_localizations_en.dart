@@ -1901,7 +1901,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fullBackupSub =>
-      'One file for a new phone: your notes, with settings and keys encrypted';
+      'One file for a new phone: everything encrypted with a recovery code';
 
   @override
   String get exportNotes => 'Export notes';
@@ -1927,6 +1927,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupChooseLocation => 'Choose where to save';
+
+  @override
+  String get backupSavedEncrypted =>
+      'Encrypted backup saved. Keep your recovery code somewhere safe.';
+
+  @override
+  String get backupWrongRecoveryCode =>
+      'Wrong recovery code, or this backup file is damaged. Check the code and try again.';
+
+  @override
+  String get backupRecoveryKeyHint =>
+      'Enter the recovery code saved when this backup was created.';
+
+  @override
+  String get backupShowCode => 'Show code';
+
+  @override
+  String get backupHideCode => 'Hide code';
+
+  @override
+  String get backupDisconnectSyncTitle => 'Disconnect device sync first';
+
+  @override
+  String get backupDisconnectSyncBody =>
+      'Restoring replaces the library on this phone. Disconnect device sync first so libraries don’t mix.';
+
+  @override
+  String get backupOpenDeviceSync => 'Open device sync';
 
   @override
   String get restoreAndroidSub =>
@@ -4851,7 +4879,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fullBackupPrivateHint =>
-      'Includes the library, settings and API keys. Settings and keys are encrypted; library files and the optional model are not. Save this recovery code separately: without it the settings and keys cannot be restored. This backup can replace your current library.';
+      'Encrypts your library, settings and API keys with this recovery code. Save the code separately: without it this backup cannot be restored. This backup can replace your current library.';
 
   @override
   String get backupKeySaved => 'I saved the recovery code somewhere safe';
@@ -5294,14 +5322,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupFolderExplained =>
-      'Once a day while Nex is open, a complete backup — notes, media, settings and service keys, never the private vault — goes into a folder you choose: on this phone, or one that Google Drive, Nextcloud or Syncthing offers in the picker. The newest three are kept. Settings and keys in it are encrypted with a recovery code; the notes are not, so choose a folder you trust.';
+      'Once a day while Nex is open, an encrypted complete backup — notes, media, settings and service keys, never the private vault — goes into a folder you choose: on this phone, or one that Google Drive, Nextcloud or Syncthing offers in the picker. The newest three are kept. Everything in it is locked with your recovery code.';
 
   @override
   String get backupFolderChoose => 'Choose folder';
 
   @override
   String get backupFolderKeyHint =>
-      'Every automatic copy is locked with this recovery code. Keep it somewhere other than this phone: without it the settings and keys in a copy cannot be restored.';
+      'Every automatic copy is encrypted with this recovery code. Keep it somewhere other than this phone: without it a copy cannot be restored.';
 
   @override
   String backupFolderStatus(String folder, String when) {

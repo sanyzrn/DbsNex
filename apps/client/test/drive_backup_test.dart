@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/full_backup.dart';
+import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/restart_scope.dart';
 import 'package:nex_client/screens/backup_screen.dart';
 import 'package:nex_client/widgets/recovery_code.dart';
@@ -225,6 +225,133 @@ void main() {
     }
     final safety = Directory(p.join(receiver.backupDir, 'before-restore'));
     expect(safety.listSync().whereType<File>(), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Wrong recovery code retries without re-picking the Drive file', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final sender = await NexTestHarness.create(name: 'nex_drive_retry_s_');
+    addTearDown(sender.dispose);
+    final cache = _Paths(sender.root.path);
+    final oldPaths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = cache;
+    addTearDown(() => PathProviderPlatform.instance = oldPaths);
+
+    final sourceNote = (await sender.services.captureText(
+      'Encrypted Drive note',
+    ))!;
+    final code = FullBackup.newKey();
+    final exported = (await tester.runAsync(
+      () => sender.services.exportFullBackup(
+        code,
+        includeModel: false,
+        encryptLibrary: true,
+      ),
+    ))!;
+    final driveFile = File(p.join(sender.root.path, 'drive-backup.bin'));
+    File(exported).copySync(driveFile.path);
+    File(exported).deleteSync();
+
+    FlutterSecureStorage.setMockInitialValues({});
+    final receiver = await NexTestHarness.create(name: 'nex_drive_retry_r_');
+    addTearDown(receiver.dispose);
+    cache.path = receiver.root.path;
+    final existingNote = (await receiver.services.captureText(
+      'Existing phone note',
+    ))!;
+
+    const channel = MethodChannel('nex/os_capture');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    var pickCalls = 0;
+    String? pickedCopy;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'pickFile') throw MissingPluginException(call.method);
+      pickCalls++;
+      final staging = Directory(
+        p.join(cache.path, '00000000-0000-4000-8000-000000000001'),
+      )..createSync();
+      pickedCopy = driveFile.copySync(p.join(staging.path, 'file.bin')).path;
+      return {'path': pickedCopy, 'filename': 'drive-backup.bin'};
+    });
+
+    var restarted = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NexRestartScope(
+          restart: () => restarted = true,
+          child: BackupScreen(
+            services: receiver.services,
+            preferences: receiver.preferences,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> waitUntil(bool Function() done) async {
+      for (var i = 0; !done() && i < 150; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(done(), isTrue);
+    }
+
+    await tester.tap(find.text('Restore or import from a file'));
+    await tester.pump();
+    await waitUntil(
+      () => find
+          .textContaining('Replace the current library and settings')
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Enter the wrong recovery code first.
+    await tester.enterText(find.byType(TextField), FullBackup.newKey());
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    await waitUntil(
+      () => find.textContaining('Wrong recovery code').evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(pickCalls, 1);
+    expect(restarted, isFalse);
+    expect(File(pickedCopy!).existsSync(), isTrue);
+    expect(
+      (await receiver.services.getById(existingNote.id))?.content,
+      'Existing phone note',
+    );
+
+    // Now fix the code in place without re-picking from Drive.
+    await tester.enterText(find.byType(TextField), code);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    await waitUntil(() => restarted && !File(pickedCopy!).existsSync());
+    expect(pickCalls, 1);
+
+    final restored = NexDatabase.open(receiver.dbPath);
+    try {
+      final notes = SqliteNoteRepository(restored);
+      expect(notes.getById(existingNote.id), isNull);
+      expect(notes.getById(sourceNote.id)?.content, 'Encrypted Drive note');
+    } finally {
+      restored.close();
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -1881,7 +1881,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get fullBackupSub =>
-      'یک فایل برای گوشی جدید: یادداشت‌ها، همراه تنظیمات و کلیدهای رمزگذاری‌شده';
+      'یک فایل برای گوشی جدید: همه‌چیز با کد بازیابی رمزگذاری می‌شود';
 
   @override
   String get exportNotes => 'خروجی گرفتن از یادداشت‌ها';
@@ -1906,6 +1906,34 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get backupChooseLocation => 'انتخاب محل ذخیره';
+
+  @override
+  String get backupSavedEncrypted =>
+      'پشتیبان رمزگذاری‌شده ذخیره شد. کد بازیابی را در جای امن نگه دارید.';
+
+  @override
+  String get backupWrongRecoveryCode =>
+      'کد بازیابی اشتباه است یا فایل پشتیبان آسیب دیده است. کد را بررسی کنید و دوباره تلاش کنید.';
+
+  @override
+  String get backupRecoveryKeyHint =>
+      'کد بازیابی‌ای را که هنگام ساختن این پشتیبان نگه داشتید وارد کنید.';
+
+  @override
+  String get backupShowCode => 'نمایش کد';
+
+  @override
+  String get backupHideCode => 'پنهان کردن کد';
+
+  @override
+  String get backupDisconnectSyncTitle => 'ابتدا همگام‌سازی دستگاه را قطع کنید';
+
+  @override
+  String get backupDisconnectSyncBody =>
+      'بازیابی، کتابخانهٔ روی این گوشی را جایگزین می‌کند. برای جلوگیری از تداخل کتابخانه‌ها، ابتدا همگام‌سازی دستگاه را قطع کنید.';
+
+  @override
+  String get backupOpenDeviceSync => 'باز کردن همگام‌سازی دستگاه‌ها';
 
   @override
   String get restoreAndroidSub =>
@@ -4790,7 +4818,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get fullBackupPrivateHint =>
-      'شامل کتابخانه، تنظیمات و کلیدهای سرویس‌هاست. تنظیمات و کلیدها رمزگذاری می‌شوند؛ فایل‌های کتابخانه و مدل اختیاری رمزگذاری نمی‌شوند. کد بازیابی را جدا نگه دارید؛ بدون آن بازیابی تنظیمات و کلیدها ممکن نیست. این بکاپ می‌تواند جایگزین کتابخانه فعلی شود.';
+      'کتابخانه، تنظیمات و کلیدهای سرویس‌ها با این کد بازیابی رمزگذاری می‌شوند. کد را جدا نگه دارید؛ بدون آن این پشتیبان قابل بازیابی نیست. این بکاپ می‌تواند جایگزین کتابخانه فعلی شود.';
 
   @override
   String get backupKeySaved => 'کد بازیابی را در جای امن ذخیره کردم';
@@ -5227,14 +5255,14 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get backupFolderExplained =>
-      'روزی یک بار، وقتی نکس باز است، یک پشتیبان کامل — یادداشت‌ها، رسانه‌ها، تنظیمات و کلیدهای سرویس، ولی هرگز خزانهٔ خصوصی — در پوشه‌ای که انتخاب می‌کنید قرار می‌گیرد: روی همین گوشی، یا پوشه‌ای که Google Drive، Nextcloud یا Syncthing در انتخابگر نشان می‌دهد. سه نسخهٔ آخر نگه داشته می‌شود. تنظیمات و کلیدها با یک کد بازیابی رمزگذاری می‌شوند؛ یادداشت‌ها نه، پس پوشه‌ای را انتخاب کنید که به آن اعتماد دارید.';
+      'روزی یک بار، وقتی نکس باز است، یک پشتیبان کامل و رمزگذاری‌شده — یادداشت‌ها، رسانه‌ها، تنظیمات و کلیدهای سرویس، ولی هرگز خزانهٔ خصوصی — در پوشه‌ای که انتخاب می‌کنید قرار می‌گیرد: روی همین گوشی، یا پوشه‌ای که Google Drive، Nextcloud یا Syncthing در انتخابگر نشان می‌دهد. سه نسخهٔ آخر نگه داشته می‌شود. همه‌چیز در آن با کد بازیابی شما قفل می‌شود.';
 
   @override
   String get backupFolderChoose => 'انتخاب پوشه';
 
   @override
   String get backupFolderKeyHint =>
-      'همهٔ کپی‌های خودکار با این کد بازیابی قفل می‌شوند. آن را جایی غیر از همین گوشی نگه دارید: بدون آن، تنظیمات و کلیدهای داخل کپی قابل بازیابی نیستند.';
+      'همهٔ کپی‌های خودکار با این کد بازیابی رمزگذاری می‌شوند. آن را جایی غیر از همین گوشی نگه دارید: بدون آن، کپی قابل بازیابی نیست.';
 
   @override
   String backupFolderStatus(String folder, String when) {

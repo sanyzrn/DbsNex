@@ -141,7 +141,9 @@ extension NexLibraryServices on NexServices {
               note.type == NoteType.text &&
               note.attachmentCount == 0 &&
               note.dueAt == null &&
-              note.mediaUri == null)) &&
+              note.mediaUri == null &&
+              note.mediaHash == null &&
+              note.durationMs == null)) &&
       note.syncState != SyncState.synced;
 
   /// Clears attachment files no note points at any more, at most once a day.

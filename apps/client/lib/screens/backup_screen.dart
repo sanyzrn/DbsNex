@@ -25,9 +25,9 @@ import '../platform/os_capture_bridge.dart';
 import '../restart_scope.dart';
 import '../widgets/nex_dialog.dart';
 import '../widgets/nex_banner.dart';
-import '../widgets/feature_label.dart';
 import '../widgets/recovery_code.dart';
 import '../widgets/settings_group.dart';
+import 'text_sync_screen.dart';
 
 part 'backup/backup_sections.dart';
 part 'backup/backup_rescue.dart';
@@ -170,7 +170,7 @@ class _BackupScreenState extends State<BackupScreen> {
         key,
         includeModel: includeModel,
         includeVault: includeVault,
-        encryptLibrary: _android,
+        encryptLibrary: true,
       );
       if (_android) {
         try {
@@ -180,7 +180,7 @@ class _BackupScreenState extends State<BackupScreen> {
             name: p.basename(path),
             mimeType: 'application/octet-stream',
           );
-          if (outcome == SaveOutcome.saved) _say(l10n.savedToDevice);
+          if (outcome == SaveOutcome.saved) _say(l10n.backupSavedEncrypted);
           if (outcome == SaveOutcome.failed) _say(l10n.saveToDeviceFailed);
         } finally {
           await _discardFileCopy(path);
@@ -333,35 +333,14 @@ class _BackupScreenState extends State<BackupScreen> {
     };
   }
 
-  Future<String?> _askRecoveryKey() async {
-    final l10n = AppLocalizations.of(context);
-    var code = '';
-    return nexShowDialog<String>(
-      context: context,
-      builder: (ctx) => NexAlertDialog(
-        title: Text(l10n.backupRecoveryKey),
-        content: TextField(
-          onChanged: (value) => code = value.trim(),
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          enableIMEPersonalizedLearning: false,
-          obscureText: true,
-          textDirection: TextDirection.ltr,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, code),
-            child: Text(l10n.restore),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<String?> _askRecoveryKey({
+    String? errorText,
+    String initialValue = '',
+  }) => nexShowDialog<String>(
+    context: context,
+    builder: (ctx) =>
+        _RecoveryKeyDialog(errorText: errorText, initialValue: initialValue),
+  );
 
   Future<void> _export() => _guard(() async {
     final l10n = AppLocalizations.of(context);
@@ -401,7 +380,9 @@ class _BackupScreenState extends State<BackupScreen> {
       // least stops the app from implying a backup it does not have. Shown
       // only when a server is configured — with no sync set up there is
       // nothing to be wrong about.
-      final syncing = widget.preferences.syncBaseUrl != null;
+      final syncing =
+          widget.services.textSyncConnected ||
+          widget.preferences.syncBaseUrl != null;
       _say(
         syncing
             ? '${l10n.importDone(result.imported, result.skipped)} · '
@@ -463,17 +444,38 @@ class _BackupScreenState extends State<BackupScreen> {
     String? name,
     bool full = false,
   }) async {
+    final l10n = AppLocalizations.of(context);
     if (widget.services.textSyncConnected) {
-      _say(
-        nexLabel(
-          context,
-          'Disconnect device sync before restoring a backup.',
-          'پیش از بازیابی پشتیبان، اتصال همگام‌سازی دستگاه را قطع کنید.',
+      final openSync = await nexShowDialog<bool>(
+        context: context,
+        builder: (ctx) => NexAlertDialog(
+          title: Text(l10n.backupDisconnectSyncTitle),
+          content: NexDialogBody(child: Text(l10n.backupDisconnectSyncBody)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.backupOpenDeviceSync),
+            ),
+          ],
         ),
       );
+      if (openSync == true && mounted) {
+        await Navigator.push(
+          context,
+          NexPageRoute<void>(
+            builder: (_) => TextSyncScreen(
+              services: widget.services,
+              preferences: widget.preferences,
+            ),
+          ),
+        );
+      }
       return;
     }
-    final l10n = AppLocalizations.of(context);
     final missing = full
         ? const <String>[]
         : await _rescueInventory(backup.path);
@@ -504,18 +506,38 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       // The restore invalidates the whole service graph; the returned token
       // is the contract that the caller must rebuild it.
-      final key = full ? await _askRecoveryKey() : null;
-      if (!mounted || (full && (key == null || key.isEmpty))) return;
-      final result = full
-          ? await widget.services.restoreFullBackup(
+      late final RestartRequired result;
+      if (!full) {
+        result = await widget.services.restoreBackup(backup);
+      } else {
+        String? keyError;
+        var lastKey = '';
+        while (true) {
+          final key = await _askRecoveryKey(
+            errorText: keyError,
+            initialValue: lastKey,
+          );
+          if (!mounted || key == null || key.isEmpty) return;
+          lastKey = key;
+          try {
+            result = await widget.services.restoreFullBackup(
               backup,
-              key!,
+              key,
               authorizeVaultRestore: () => AppLockService().authenticate(
                 reason: l10n.vaultRestoreAuth,
                 biometricOnly: false,
               ),
-            )
-          : await widget.services.restoreBackup(backup);
+            );
+            break;
+          } on FormatException {
+            // Wrong recovery code or damaged container before touching live
+            // storage: keep the picked Drive copy in cache so the user can
+            // fix a typo without re-picking the file.
+            if (!mounted) return;
+            keyError = l10n.backupWrongRecoveryCode;
+          }
+        }
+      }
       if (!mounted) return;
       final restart = NexRestartScope.of(context).restart;
       if (result.error != null) {
@@ -768,6 +790,83 @@ class _BackupScreenState extends State<BackupScreen> {
       solar: widget.preferences.solarCalendar,
       persian: Localizations.localeOf(context).languageCode == 'fa',
       time: true,
+    );
+  }
+}
+
+class _RecoveryKeyDialog extends StatefulWidget {
+  const _RecoveryKeyDialog({this.errorText, this.initialValue = ''});
+
+  final String? errorText;
+  final String initialValue;
+
+  @override
+  State<_RecoveryKeyDialog> createState() => _RecoveryKeyDialogState();
+}
+
+class _RecoveryKeyDialogState extends State<_RecoveryKeyDialog> {
+  late final _controller = TextEditingController(text: widget.initialValue);
+  late String? _error = widget.errorText;
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final l10n = AppLocalizations.of(context);
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _error = l10n.backupRecoveryKeyHint);
+      return;
+    }
+    Navigator.pop(context, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return NexAlertDialog(
+      title: Text(l10n.backupRecoveryKey),
+      content: NexDialogBody(
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          obscureText: _obscure,
+          textDirection: TextDirection.ltr,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            helperText: l10n.backupRecoveryKeyHint,
+            helperMaxLines: 3,
+            errorText: _error,
+            errorMaxLines: 3,
+            suffixIcon: IconButton(
+              tooltip: _obscure ? l10n.backupShowCode : l10n.backupHideCode,
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
+              onPressed: () => setState(() => _obscure = !_obscure),
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _submit, child: Text(l10n.restore)),
+      ],
     );
   }
 }

@@ -76,6 +76,7 @@ const incomingNote = z.object({
   deleted_at: isoString.nullish(),
   device_id: z.string().min(1).max(256),
   rev: z.number().int().nonnegative(),
+  base_content_hash: z.string().regex(/^[0-9a-f]{64}$/i).nullish(),
   tags: z.array(incomingTag).max(200).optional(),
 });
 

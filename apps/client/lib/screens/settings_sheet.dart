@@ -667,19 +667,11 @@ class SettingsSheet extends StatelessWidget {
           child: _ImportRow(services: services, preferences: preferences),
         ),
         if (nexTextSyncBetaAvailable)
-          _Row(
-            icon: Icons.sync,
-            title: textSyncTitle(context),
-            keywords: 'pair text sync همگام‌سازی جفت‌سازی',
-            onTap: () => Navigator.push(
-              context,
-              NexPageRoute<void>(
-                builder: (_) => TextSyncScreen(
-                  services: services,
-                  preferences: preferences,
-                ),
-              ),
-            ),
+          _Searchable(
+            text:
+                '${textSyncTitle(context)} pair text sync offline '
+                'همگام‌سازی جفت‌سازی',
+            child: _TextSyncRow(services: services, preferences: preferences),
           ),
       ],
     ),
@@ -767,6 +759,63 @@ class _BackupCountRowState extends State<_BackupCountRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TextSyncRow extends StatelessWidget {
+  const _TextSyncRow({required this.services, required this.preferences});
+
+  final NexServices services;
+  final NexPreferences preferences;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([preferences, services.textSyncStatus]),
+      builder: (context, _) {
+        final status = services.textSyncStatus.value;
+        final label = !services.textSyncConnected
+            ? nexLabel(context, 'Off', 'خاموش')
+            : switch (status.phase) {
+                TextSyncPhase.syncing => nexLabel(
+                  context,
+                  'Syncing',
+                  'در حال همگام‌سازی',
+                ),
+                TextSyncPhase.offline => nexLabel(context, 'Offline', 'آفلاین'),
+                TextSyncPhase.pairingRequired => nexLabel(
+                  context,
+                  'Reconnect needed',
+                  'نیازمند اتصال دوباره',
+                ),
+                TextSyncPhase.failed => nexLabel(
+                  context,
+                  'Needs attention',
+                  'نیازمند بررسی',
+                ),
+                TextSyncPhase.idle =>
+                  status.pending
+                      ? nexLabel(
+                          context,
+                          'Changes waiting',
+                          'تغییرات در انتظار',
+                        )
+                      : nexLabel(context, 'Connected', 'متصل'),
+              };
+        return _Row(
+          icon: Icons.sync,
+          title: textSyncTitle(context),
+          value: label,
+          onTap: () => Navigator.push(
+            context,
+            NexPageRoute<void>(
+              builder: (_) =>
+                  TextSyncScreen(services: services, preferences: preferences),
+            ),
+          ),
+        );
+      },
     );
   }
 }
