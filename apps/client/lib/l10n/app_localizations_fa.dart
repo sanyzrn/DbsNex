@@ -1398,7 +1398,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get voiceSearchHint =>
-      'از «بیشتر ← تبدیل صدا به متن» این ضبط را قابل جست‌وجو کنید.';
+      'برای قابل جست‌وجو شدن این ضبط، در «هوش مصنوعی Nex» گزینهٔ «تبدیل صدا به متن» را بزنید.';
 
   @override
   String get tapToExpand => 'برای نمایش تمام‌صفحه روی تصویر بزنید';

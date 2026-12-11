@@ -1419,7 +1419,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceSearchHint =>
-      'Use Transcribe audio in More to make this recording searchable.';
+      'To make this recording searchable, choose Transcribe audio in Nex AI.';
 
   @override
   String get tapToExpand => 'Tap the image to view it full screen';

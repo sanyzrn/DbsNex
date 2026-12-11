@@ -2312,10 +2312,10 @@ abstract class AppLocalizations {
   /// **'Transcript'**
   String get transcript;
 
-  /// FR-4.6 — voice notes are not keyword-searchable in v1
+  /// Hint under an untranscribed voice note when transcription is available
   ///
   /// In en, this message translates to:
-  /// **'Use Transcribe audio in More to make this recording searchable.'**
+  /// **'To make this recording searchable, choose Transcribe audio in Nex AI.'**
   String get voiceSearchHint;
 
   /// Hint under a photo in the detail sheet
