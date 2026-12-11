@@ -212,6 +212,9 @@ class _NoteContextMenuState extends State<NoteContextMenu> {
       consumeOutsideTap: true,
       onOpen: _opened,
       onClose: _closed,
+      onAnimationStatusChanged: (status) {
+        if (status == AnimationStatus.reverse) _hideScrim();
+      },
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(
           glass ? Colors.transparent : scheme.surfaceContainerHigh,

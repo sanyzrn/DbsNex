@@ -21,13 +21,28 @@ import 'support/nex_harness.dart';
 void main() {
   test('module pages keep Android Home gestures in the shared route', () {
     final rawRoute = RegExp(
-      r'\b(?:MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder)\b'
-      r'\s*(?:<[^;()]*>)?\s*\(',
+      r'\b(?:MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder|'
+      r'MaterialPage|CupertinoPage)\b\s*(?:<[^;()]*>)?\s*(?:\(|\.new\b)',
     );
-    final paths = ['lib/modules', 'lib/widgets/notebooks', 'lib/screens/tools'];
+    final sources = [
+      Directory('lib/modules'),
+      Directory('lib/screens/cycle'),
+      Directory('lib/screens/tools'),
+      Directory('lib/widgets/notebooks'),
+      File('lib/platform/module_notification_route.dart'),
+      File('lib/screens/cycle_screen.dart'),
+      File('lib/screens/module_settings_screen.dart'),
+      File('lib/screens/modules_screen.dart'),
+      File('lib/screens/tools_screen.dart'),
+      File('lib/widgets/module_peek.dart'),
+      File('lib/widgets/tool_dates.dart'),
+    ];
     final bypasses = [
-      for (final path in paths)
-        for (final file in Directory(path).listSync(recursive: true))
+      for (final source in sources)
+        for (final file
+            in source is Directory
+                ? source.listSync(recursive: true)
+                : [source])
           if (file is File &&
               file.path.endsWith('.dart') &&
               rawRoute.hasMatch(file.readAsStringSync()))

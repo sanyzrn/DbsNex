@@ -131,9 +131,8 @@ class NexMenuScrimController {
   }
 
   void hide() {
-    if (!_portal.isShowing) return;
+    if (!_portal.isShowing || _removal != null) return;
     _visible.value = false;
-    _removal?.cancel();
     _removal = Timer(_duration, () {
       _portal.hide();
       _removal = null;

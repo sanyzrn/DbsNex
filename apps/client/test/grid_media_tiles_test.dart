@@ -170,6 +170,7 @@ void main() {
         nexLightTheme(),
         nexSoftLightTheme(),
         nexDarkTheme(),
+        nexSoftDarkTheme(),
         nexNightTheme(),
       ]) {
         for (final upcoming in [true, false]) {

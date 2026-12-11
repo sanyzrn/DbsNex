@@ -139,6 +139,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 32));
       expect(find.text('Copy'), reduced ? findsNothing : findsOneWidget);
+      if (!reduced) {
+        final scrim = find.ancestor(
+          of: find.byWidgetPredicate(
+            (widget) => widget is ColoredBox && widget.color == nexMenuScrim,
+          ),
+          matching: find.byType(AnimatedOpacity),
+        );
+        expect(tester.widget<AnimatedOpacity>(scrim).opacity, 0);
+      }
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('More'));

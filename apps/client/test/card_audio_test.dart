@@ -12,141 +12,18 @@ import 'package:nex_client/widgets/card_audio.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/fake_audio_platform.dart';
 import 'support/nex_harness.dart';
-
-/// A player that opens slowly, so a second tap can arrive while the first
-/// one is still on its way — the race the request token exists for.
-class _FakePlayer implements AudioPlayerPlatform {
-  _FakePlayer(this.id, this.platform);
-
-  @override
-  final String id;
-  final _FakeAudioPlatform platform;
-  final _events = StreamController<PlaybackEventMessage>.broadcast();
-
-  @override
-  Stream<PlaybackEventMessage> get playbackEventMessageStream => _events.stream;
-
-  @override
-  Stream<PlayerDataMessage> get playerDataMessageStream =>
-      const Stream<PlayerDataMessage>.empty();
-
-  // Activated before a source is loaded, each with its own response type:
-  // a bare Future fails the forwarder's cast and aborts the load.
-  @override
-  Future<SetVolumeResponse> setVolume(SetVolumeRequest request) async =>
-      SetVolumeResponse();
-
-  @override
-  Future<SetSpeedResponse> setSpeed(SetSpeedRequest request) async =>
-      SetSpeedResponse();
-
-  @override
-  Future<SetPitchResponse> setPitch(SetPitchRequest request) async =>
-      SetPitchResponse();
-
-  @override
-  Future<SetSkipSilenceResponse> setSkipSilence(
-    SetSkipSilenceRequest request,
-  ) async => SetSkipSilenceResponse();
-
-  @override
-  Future<SetLoopModeResponse> setLoopMode(SetLoopModeRequest request) async =>
-      SetLoopModeResponse();
-
-  @override
-  Future<SetShuffleModeResponse> setShuffleMode(
-    SetShuffleModeRequest request,
-  ) async => SetShuffleModeResponse();
-
-  @override
-  Future<SetShuffleOrderResponse> setShuffleOrder(
-    SetShuffleOrderRequest request,
-  ) async => SetShuffleOrderResponse();
-
-  @override
-  Future<SetAutomaticallyWaitsToMinimizeStallingResponse>
-  setAutomaticallyWaitsToMinimizeStalling(
-    SetAutomaticallyWaitsToMinimizeStallingRequest request,
-  ) async => SetAutomaticallyWaitsToMinimizeStallingResponse();
-
-  @override
-  Future<PlayResponse> play(PlayRequest request) async {
-    if (platform.failPlay) throw StateError('Playback refused');
-    return PlayResponse();
-  }
-
-  @override
-  Future<PauseResponse> pause(PauseRequest request) async => PauseResponse();
-
-  @override
-  Future<SeekResponse> seek(SeekRequest request) async => SeekResponse();
-
-  @override
-  Future<DisposeResponse> dispose(DisposeRequest request) async =>
-      DisposeResponse();
-
-  @override
-  Future<LoadResponse> load(LoadRequest request) async {
-    await platform.holdLoads?.future;
-    _events.add(
-      PlaybackEventMessage(
-        processingState: ProcessingStateMessage.ready,
-        updateTime: DateTime.now(),
-        updatePosition: Duration.zero,
-        bufferedPosition: Duration.zero,
-        duration: const Duration(seconds: 30),
-        icyMetadata: null,
-        currentIndex: 0,
-        androidAudioSessionId: null,
-      ),
-    );
-    return LoadResponse(duration: const Duration(seconds: 30));
-  }
-
-  /// Everything this test never reaches — playlists, effects, web sinks.
-  @override
-  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
-
-  void close() => unawaited(_events.close());
-}
-
-class _FakeAudioPlatform extends JustAudioPlatform {
-  final players = <_FakePlayer>[];
-  final disposed = <String>[];
-  bool failPlay = false;
-
-  /// Holds every load open until the test says otherwise.
-  Completer<void>? holdLoads;
-
-  @override
-  Future<AudioPlayerPlatform> init(InitRequest request) async {
-    final player = _FakePlayer(request.id, this);
-    players.add(player);
-    return player;
-  }
-
-  @override
-  Future<DisposePlayerResponse> disposePlayer(
-    DisposePlayerRequest request,
-  ) async {
-    disposed.add(request.id);
-    for (final player in players) {
-      if (player.id == request.id) player.close();
-    }
-    return DisposePlayerResponse();
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tmp;
-  late _FakeAudioPlatform platform;
+  late FakeAudioPlatform platform;
   late JustAudioPlatform original;
 
   setUp(() {
     original = JustAudioPlatform.instance;
-    platform = _FakeAudioPlatform();
+    platform = FakeAudioPlatform();
     JustAudioPlatform.instance = platform;
     tmp = Directory.systemTemp.createTempSync('nex_card_audio_');
   });
@@ -157,14 +34,15 @@ void main() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
-  for (final (locale, available) in [
-    ('en', false),
-    ('en', true),
-    ('fa', true),
+  for (final (locale, available, archived) in [
+    ('en', false, false),
+    ('en', true, false),
+    ('fa', true, false),
+    ('en', true, true),
   ]) {
-    testWidgets('recording hint follows Nex AI ($locale, $available)', (
-      tester,
-    ) async {
+    final description =
+        'recording hint follows Nex AI ($locale, $available, $archived)';
+    testWidgets(description, (tester) async {
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
       if (available) {
@@ -181,6 +59,8 @@ void main() {
         mediaHash: 'voice-hint',
         durationMs: 4000,
       );
+      if (archived) expect(await h.services.setAside(note.id), isTrue);
+      final offersTranscription = available && !archived;
       final l10n = lookupAppLocalizations(Locale(locale));
       expect(l10n.voiceSearchHint, contains(l10n.aiSection));
       expect(l10n.voiceSearchHint, contains(l10n.aiTranscribeAudio));
@@ -202,13 +82,13 @@ void main() {
       expect(find.text(l10n.mediaUnavailable), findsNothing);
       expect(
         find.text(l10n.voiceSearchHint),
-        available ? findsOneWidget : findsNothing,
+        offersTranscription ? findsOneWidget : findsNothing,
       );
       final tool = find.descendant(
         of: find.byKey(const ValueKey('note-ai-workspace')),
         matching: find.byTooltip(l10n.aiTranscribeAudio),
       );
-      expect(tool, available ? findsOneWidget : findsNothing);
+      expect(tool, offersTranscription ? findsOneWidget : findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
