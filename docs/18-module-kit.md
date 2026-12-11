@@ -126,6 +126,12 @@ Records are:
 - `nexShowSheet`, `nexShowDialog` and `NexDialogBody`;
 - `NexTextField`, the shared multiline editor (native on Android);
 - `nexPickModuleDate`, `NexModuleDateEntry` and `nexModuleDateLabel`, using the saved calendar while retaining civil dates at the storage boundary;
+- For module photos, reuse [the notebook photo field](../apps/client/lib/widgets/notebooks/notebook_fields.dart).
+  The client uses Nex's existing `nexTakePhoto` and saves the result through
+  `saveModulePhoto`; gallery goes through `pickModulePhoto(camera: false)`.
+  Keep only the returned media reference. Reuse the shared field or request
+  a platform hook through the module kit instead of importing the camera
+  directly or building another picker.
 - `NexModuleReminderControl` and store reminder methods for explicit one-time OS alerts. Only available, installed modules may schedule them; removing a source record, archiving it or removing the module cancels its alarms. Requests are restored at launch. All stored modules remain Soon and silent in 2.1.3;
 - `AppLocalizations`, for the shared words such as `cancel`;
 - the module classes above.
@@ -353,7 +359,6 @@ it. Copying that is the fastest way to start.
 The following are deliberately outside the API until a module needs them:
 
 - location;
-- the camera and photos;
 - network access;
 - home-screen widgets;
 - assistant tools;
