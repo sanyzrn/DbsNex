@@ -6,7 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Keep your reminder choices after a permission denial.** Grant notifications and try again from the same picker.
 - **Review a permanent deletion before it takes effect.** Leaving Trash while Undo is available keeps the note in Trash.
-- **Cheque plans keep their reminder time.** See the same installment amounts in plans and tracking, and get a warning when a cheque has no future reminder.
+- **Cheque plans keep their reminder time.** See the same installment amounts in plans and tracking, and get a warning when a cheque or plan has no future reminder.
 - **Medicine rejects mistyped price separators.** A price like 1,23 asks for a correction before it is saved.
 - **Clear Timeline search without leaving it.** Recent searches come from submitting a search or opening a result.
 - **Find Vault items across Persian and Arabic spelling.** The Vault finds both forms of ی and ک.

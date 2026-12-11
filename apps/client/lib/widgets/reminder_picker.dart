@@ -37,7 +37,7 @@ Future<bool> nexPickReminder({
   var repeat = note.dueRepeat;
   var clears = note.dueClears;
   var submitting = false;
-  NexBannerHandle? permissionNotice;
+  NexBannerHandle? activeNotice;
 
   // The standard sheet chrome (glass surface, drag handle, keyboard inset),
   // not a raw showModalBottomSheet: the last four raw call sites were fixed
@@ -53,17 +53,22 @@ Future<bool> nexPickReminder({
         onSubmit: (when, chosenRepeat) async {
           if (submitting) return;
           submitting = true;
-          permissionNotice?.hide();
+          activeNotice?.hide();
+          activeNotice = null;
           final chosenClears = clears;
-          final allowed = await services.reminders.requestPermission();
-          submitting = false;
+          final bool allowed;
+          try {
+            allowed = await services.reminders.requestPermission();
+          } finally {
+            submitting = false;
+          }
           if (!sheetContext.mounted ||
               ModalRoute.of(sheetContext)?.isCurrent != true) {
             return;
           }
           if (!allowed) {
             final failure = services.reminders.lastError;
-            permissionNotice = nexShowBanner(
+            activeNotice = nexShowBanner(
               sheetContext,
               message: failure == null
                   ? l10n.remindDenied
@@ -79,7 +84,7 @@ Future<bool> nexPickReminder({
             return;
           }
           if (!when.isAfter(DateTime.now())) {
-            nexShowBanner(
+            activeNotice = nexShowBanner(
               sheetContext,
               message: l10n.remindPast,
               kind: NexBannerKind.failed,
@@ -98,7 +103,7 @@ Future<bool> nexPickReminder({
       ),
     ),
   );
-  permissionNotice?.hide();
+  activeNotice?.hide();
   if (picked == null || !context.mounted) return false;
 
   if (identical(picked, _clearReminder)) {

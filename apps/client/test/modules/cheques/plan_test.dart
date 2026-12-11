@@ -193,6 +193,47 @@ void main() {
     expect(saved?['remind'], isTrue);
   });
 
+  testWidgets(
+    'saving a plan warns when no reminder for an open instalment can ring',
+    (tester) async {
+      final h = await NexTestHarness.create(name: 'plan_elapsed_reminder_');
+      addTearDown(h.dispose);
+      final store = NexModuleStore(h.services, 'cheques');
+      await tester.runAsync(
+        () => PlanRepository(store).save('p', null, {
+          ...planRaw(),
+          'count': 1,
+          'first': chequeDayKey(DateTime.now()),
+          'remind': true,
+          'minutes': 0,
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChequePrivacy(child: PlansPage(store: store)),
+        ),
+      );
+      await settleCheque(tester);
+      await tester.tap(find.text('Edit plan'));
+      await settleCheque(tester);
+
+      final save = find.text('Save plan');
+      await reachCheque(tester, save);
+      await tester.tap(save);
+      await settleCheque(tester);
+
+      expect(
+        find.textContaining('All reminder times for this plan have passed'),
+        findsOneWidget,
+      );
+      expect((await store.get('plan', 'p'))?['minutes'], 0);
+      expect(await store.list('__reminder'), isEmpty);
+    },
+  );
+
   testWidgets('tapping a due row opens its exact plan and instalment', (
     t,
   ) async {

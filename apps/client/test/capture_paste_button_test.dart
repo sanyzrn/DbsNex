@@ -167,6 +167,29 @@ void main() {
     },
   );
 
+  testWidgets('an unreadable clipboard explains the failure without saving', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(pasteIcon, findsOneWidget);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.hasStrings') return {'value': true};
+        if (call.method == 'Clipboard.getData') {
+          reads++;
+          throw PlatformException(code: 'denied');
+        }
+        return null;
+      },
+    );
+    await tester.tap(sendButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not read the clipboard.'), findsOneWidget);
+    expect(field(tester).text, isEmpty);
+    expect(reads, 1);
+  });
+
   testWidgets('an empty clipboard leaves Send in place', (tester) async {
     hasStrings = false;
     await open(tester);

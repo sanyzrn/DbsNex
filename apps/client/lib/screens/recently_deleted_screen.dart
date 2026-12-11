@@ -188,17 +188,18 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     final ok = await nexConfirmDestructive(
       context,
       title: l10n.emptyTrash,
-      body: l10n.emptyTrashBody(notes?.length ?? 0),
+      body: l10n.emptyTrashBody((notes?.length ?? 0) + _purging.length),
       confirm: l10n.emptyTrash,
     );
     if (!ok || !mounted) return;
     if (widget.preferences?.haptics ?? true) {
       unawaited(HapticFeedback.mediumImpact());
     }
-    for (final handle in _purging.values.toList()) {
+    final pending = _purging.values.toList();
+    _purging.clear();
+    for (final handle in pending) {
       handle?.hide();
     }
-    _purging.clear();
     try {
       await widget.services.purgeAllDeleted();
     } catch (_) {

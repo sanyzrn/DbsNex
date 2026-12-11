@@ -144,21 +144,37 @@ class _PlanEditorState extends State<PlanEditor> {
         return;
       }
       if (mounted) {
+        final now = DateTime.now();
+        final today = DateUtils.dateOnly(now);
+        final saved = committed!;
+        final cheques = saved.cheques();
+        final hasOpenCurrent = cheques.any(
+          (c) =>
+              !c.closed && c.actionDay != null && !c.actionDay!.isBefore(today),
+        );
+        final missed =
+            saved.raw['remind'] == true &&
+            hasOpenCurrent &&
+            cheques.every((c) => chequeAlarmPlan(c, now).isEmpty);
         var ok = false;
         try {
           ok = await renewPlans(
             widget.repo.store,
             AppLocalizations.of(context),
             planId: id,
+            now: now,
           );
         } catch (_) {
           ok = false;
         }
         if (mounted) {
-          if (!ok) {
+          if (!ok || missed) {
             nexShowBanner(
               context,
-              message: chequeStrings(context, 'remindError'),
+              message: chequeStrings(
+                context,
+                ok ? 'planRemindElapsed' : 'remindError',
+              ),
               kind: NexBannerKind.failed,
             );
           }

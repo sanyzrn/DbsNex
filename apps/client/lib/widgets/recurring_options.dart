@@ -135,7 +135,7 @@ class RecurringOptions extends StatelessWidget {
         TextFormField(
           initialValue: value['amountMinor'] == null
               ? ''
-              : ((value['amountMinor'] as int) / 100).toStringAsFixed(2),
+              : _formatMinorInput(value['amountMinor'] as int),
           decoration: InputDecoration(
             labelText: nexLabel(
               context,
@@ -154,7 +154,7 @@ class RecurringOptions extends StatelessWidget {
               ...value,
               'invalidAmount': !valid,
               'amountMinor': valid && normalized.isNotEmpty
-                  ? (double.parse(normalized) * 100).round()
+                  ? _parseMinorInput(normalized)
                   : null,
             });
           },
@@ -187,6 +187,23 @@ class RecurringOptions extends StatelessWidget {
   }
 }
 
+String _formatMinorInput(int minor) {
+  final sign = minor < 0 ? '-' : '';
+  final abs = minor.abs();
+  final whole = abs ~/ 100;
+  final remainder = (abs % 100).toString().padLeft(2, '0');
+  return '$sign$whole.$remainder';
+}
+
+int _parseMinorInput(String normalized) {
+  final dot = normalized.indexOf('.');
+  final whole = int.parse(dot < 0 ? normalized : normalized.substring(0, dot));
+  final frac = dot < 0
+      ? 0
+      : int.parse(normalized.substring(dot + 1).padRight(2, '0'));
+  return whole * 100 + frac;
+}
+
 String _recurringCurrencyLabel(BuildContext context, String currency) =>
     switch (currency) {
       'IRT' => nexLabel(context, 'Toman', 'تومان'),
@@ -196,17 +213,21 @@ String _recurringCurrencyLabel(BuildContext context, String currency) =>
 
 String nexRecurringAmount(BuildContext context, int amount, String currency) {
   final persian = Localizations.localeOf(context).languageCode == 'fa';
+  final code = currency.trim();
   // Recurring stores hundredths of the selected currency, including IRR
   // and IRT. The local unit names are labels for that same amount.
-  final localCurrency = currency == 'IRR' || currency == 'IRT';
+  final localCurrency = code == 'IRR' || code == 'IRT';
+  final negative = amount < 0;
+  final abs = amount.abs();
   final whole = NumberFormat.decimalPattern(persian ? 'fa' : 'en')
-      .format(amount ~/ 100);
-  final remainder = amount % 100;
+      .format(abs ~/ 100);
+  final remainder = abs % 100;
   final fraction = (localCurrency && remainder == 0)
       ? ''
       : '${persian ? '٫' : '.'}${nexDigits(remainder.toString().padLeft(2, '0'), persian: persian)}';
+  final number = '${negative ? '−' : ''}$whole$fraction';
   final label = localCurrency
-      ? _recurringCurrencyLabel(context, currency)
-      : '\u2066$currency\u2069';
-  return currency.isEmpty ? '$whole$fraction' : '$whole$fraction $label';
+      ? _recurringCurrencyLabel(context, code)
+      : '\u2066$code\u2069';
+  return code.isEmpty ? number : '$number $label';
 }
