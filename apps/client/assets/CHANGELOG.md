@@ -21,7 +21,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Add attachments to voice notes.** Keep photos, files or extra clips alongside the original recording.
 - **Pinch in the notes list.** Pinching the greeting, Recap or tools no longer folds the notes below.
 - **Find audio transcription in Nex AI.** The hint below a recording points to the right action and only appears when transcription is available.
-- Swiping up to go Home from the bottom edge no longer scrolls module pages.
+- **Go Home without scrolling modules.** Swiping up from the Android gesture area leaves the module at the same scroll position.
 
 ## v2.10.0
 
