@@ -74,6 +74,15 @@ void main() {
   testWidgets('Settings opens as a page, and back returns to the timeline', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 16);
+    tester.view.padding = const FakeViewPadding(bottom: 16);
+    const gestureInset = 44.0;
+    tester.view.systemGestureInsets = const FakeViewPadding(
+      bottom: gestureInset,
+    );
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
@@ -85,6 +94,11 @@ void main() {
     // A page has a way back, where the sheet had a close button.
     expect(find.byType(BackButton), findsOneWidget);
     expect(find.byIcon(Icons.close), findsNothing);
+    final search = find.byKey(const ValueKey('settings-search-surface'));
+    expect(
+      tester.getBottomLeft(search).dy,
+      lessThanOrEqualTo(844 - gestureInset),
+    );
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -184,12 +198,10 @@ void main() {
         ),
       );
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsSheet(services: services, preferences: preferences),
-        ),
+        NexApp(services: services, preferences: preferences),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.settings_outlined));
       await tester.pumpAndSettle();
       final preview = find.byKey(const ValueKey('settings-portrait-preview'));
       expect(

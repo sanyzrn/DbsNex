@@ -396,6 +396,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get settingsPrivacyAndData => 'حریم خصوصی و داده‌ها';
 
   @override
+  String get timelineScrollToTop => 'رفتن به بالای صفحه';
+
+  @override
   String get profileTitle => 'پروفایل';
 
   @override

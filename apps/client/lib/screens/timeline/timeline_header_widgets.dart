@@ -11,9 +11,7 @@ class _WordmarkTile extends StatelessWidget {
   Widget build(BuildContext context) => NexLivingLogotype(
     height: 16,
     onTap: onTap,
-    tapHint: AppLocalizations.of(context).localeName == 'fa'
-        ? 'رفتن به بالای صفحه'
-        : 'Scroll to top',
+    tapHint: AppLocalizations.of(context).timelineScrollToTop,
   );
 }
 

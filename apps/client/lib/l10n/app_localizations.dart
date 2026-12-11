@@ -650,6 +650,12 @@ abstract class AppLocalizations {
   /// **'Privacy and data'**
   String get settingsPrivacyAndData;
 
+  /// No description provided for @timelineScrollToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll to top'**
+  String get timelineScrollToTop;
+
   /// No description provided for @profileTitle.
   ///
   /// In en, this message translates to:

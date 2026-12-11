@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/widgets/nex_brand.dart';
@@ -137,6 +138,23 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(position.pixels, position.minScrollExtent);
+
+      if (reduced) {
+        await tester.drag(list, const Offset(0, -1100));
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(position.minScrollExtent));
+        expect(find.byTooltip('Scroll to top'), findsOneWidget);
+        final logoArt = find.descendant(
+          of: logo,
+          matching: find.byType(AnimatedBuilder),
+        );
+        final focus = Focus.of(tester.element(logoArt))..requestFocus();
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(position.pixels, position.minScrollExtent);
+      }
       expect(tester.takeException(), isNull);
     });
   }

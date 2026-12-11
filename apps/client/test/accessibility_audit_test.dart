@@ -24,6 +24,7 @@ void main() {
     double textScale = 1,
     bool dark = false,
     bool seed = true,
+    bool savedProfile = false,
   }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
@@ -36,6 +37,16 @@ void main() {
         locale == 'fa' ? 'یادداشتی برای آزمون' : 'A note to test with',
       );
     }
+    if (savedProfile) {
+      final now = DateTime.now();
+      await harness.preferences.setDisplayName(locale == 'fa' ? 'سعید' : 'Sam');
+      await harness.preferences.setProfileBio(
+        locale == 'fa' ? 'طراح گرافیک' : 'A graphic designer',
+      );
+      await harness.preferences.setProfileBirthday(
+        DateTime(now.year - 30, now.month, now.day - 30),
+      );
+    }
     await tester.pumpWidget(
       MaterialApp(
         locale: Locale(locale),
@@ -45,9 +56,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: screen(harness),
@@ -98,10 +108,17 @@ void main() {
 
   for (final entry in screens.entries) {
     testWidgets('${entry.key}: English, light', (tester) async {
-      await audit(tester, entry.value);
+      await audit(tester, entry.value, savedProfile: entry.key == 'settings');
     });
     testWidgets('${entry.key}: Persian, dark, largest text', (tester) async {
-      await audit(tester, entry.value, locale: 'fa', dark: true, textScale: 2);
+      await audit(
+        tester,
+        entry.value,
+        locale: 'fa',
+        dark: true,
+        textScale: 2,
+        savedProfile: entry.key == 'settings',
+      );
     });
     for (final (locale, dark) in [('en', false), ('fa', true)]) {
       testWidgets('${entry.key}: $locale, accessibility text at 3.2', (
@@ -113,6 +130,7 @@ void main() {
           locale: locale,
           dark: dark,
           textScale: 3.2,
+          savedProfile: entry.key == 'settings',
         );
       });
     }

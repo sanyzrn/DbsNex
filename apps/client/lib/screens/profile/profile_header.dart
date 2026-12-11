@@ -109,6 +109,7 @@ class ProfileHeader extends StatelessWidget {
     final nameLabel = Text(
       trimmed.isEmpty ? l10n.yourName : trimmed,
       textAlign: TextAlign.center,
+      textDirection: nexDirectionOf(trimmed),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.headlineSmall?.copyWith(
@@ -181,6 +182,7 @@ class ProfileHeader extends StatelessWidget {
                     Text(
                       bio.trim(),
                       textAlign: TextAlign.center,
+                      textDirection: nexDominantDirectionOf(bio),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -210,10 +212,13 @@ class ProfileHeader extends StatelessWidget {
                               color: birthdayColor ?? ink,
                             ),
                             const SizedBox(width: NexSpacing.xs),
-                            Text(
-                              line,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: birthdayColor ?? ink,
+                            Flexible(
+                              child: Text(
+                                line,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: birthdayColor ?? ink,
+                                ),
                               ),
                             ),
                           ],

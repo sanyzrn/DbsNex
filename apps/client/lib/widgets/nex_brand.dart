@@ -347,40 +347,53 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bounds = NexBrand.wordBounds;
+    // Give the animation its own layer so it repaints independently.
+    final wordmark = RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _motion,
+        builder: (context, _) => CustomPaint(
+          size: Size(
+            widget.height * bounds.width / bounds.height,
+            widget.height,
+          ),
+          painter: _LivingLogotypePainter(
+            ink: NexBrand.ink(theme.brightness),
+            accent: theme.colorScheme.primary,
+            t: _motion.value,
+          ),
+        ),
+      ),
+    );
+    if (widget.onTap == null) {
+      return Semantics(
+        label: 'Nex',
+        image: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: _touched,
+          child: wordmark,
+        ),
+      );
+    }
     return Semantics(
       label: 'Nex',
-      image: widget.onTap == null,
-      button: widget.onTap != null,
+      button: true,
       hint: widget.tapHint,
-      onTap: widget.onTap == null ? null : _touched,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: Tooltip(
+        message: widget.tapHint ?? 'Nex',
         excludeFromSemantics: true,
-        onTap: _touched,
-        // Its own layer. Without it each of the movement's sixty-odd frames
-        // repainted the whole page it sits in — the app bar, the buttons,
-        // everything under the same boundary — every seven seconds.
-        child: SizedBox(
-          height: widget.onTap == null
-              ? widget.height
-              : kMinInteractiveDimension,
-          child: Center(
-            widthFactor: 1,
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _motion,
-                builder: (context, _) => CustomPaint(
-                  size: Size(
-                    widget.height * bounds.width / bounds.height,
-                    widget.height,
-                  ),
-                  painter: _LivingLogotypePainter(
-                    ink: NexBrand.ink(theme.brightness),
-                    accent: theme.colorScheme.primary,
-                    t: _motion.value,
-                  ),
-                ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(NexRadius.md),
+            onTap: _touched,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: kMinInteractiveDimension,
+                minHeight: kMinInteractiveDimension,
               ),
+              child: Center(widthFactor: 1, heightFactor: 1, child: wordmark),
             ),
           ),
         ),

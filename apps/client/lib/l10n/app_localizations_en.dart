@@ -404,6 +404,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacyAndData => 'Privacy and data';
 
   @override
+  String get timelineScrollToTop => 'Scroll to top';
+
+  @override
   String get profileTitle => 'Profile';
 
   @override

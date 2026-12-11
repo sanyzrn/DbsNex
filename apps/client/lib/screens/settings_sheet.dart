@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -123,7 +124,18 @@ class SettingsSheet extends StatelessWidget {
                 ),
               ),
             ),
-            SafeArea(top: false, child: field),
+            SafeArea(
+              top: false,
+              minimum: EdgeInsets.only(
+                // A pinned control must also clear the route's gesture shield.
+                bottom: math.max(
+                  0.0,
+                  nexBottomGestureStrip(context) -
+                      MediaQuery.viewInsetsOf(context).bottom,
+                ),
+              ),
+              child: field,
+            ),
           ],
         ),
       ),
