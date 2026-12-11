@@ -152,6 +152,21 @@ void main() {
     );
   });
 
+  testWidgets(
+    'a clipboard emptied after the Paste offer explains what happened',
+    (tester) async {
+      await open(tester);
+      expect(pasteIcon, findsOneWidget);
+      expect(reads, 0);
+      clipboard = '';
+      await tester.tap(find.byKey(const ValueKey('capture-send')));
+      await tester.pumpAndSettle();
+      expect(find.text('There is no text to paste.'), findsOneWidget);
+      expect(field(tester).text, isEmpty);
+      expect(reads, 1);
+    },
+  );
+
   testWidgets('an empty clipboard leaves Send in place', (tester) async {
     hasStrings = false;
     await open(tester);

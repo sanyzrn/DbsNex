@@ -12,6 +12,7 @@ import 'strings.dart';
 import 'values.dart';
 import 'widgets.dart';
 import 'draft_guard.dart';
+import 'editor_options.dart';
 import 'amount_field.dart';
 import 'irr_unit.dart';
 
@@ -37,6 +38,7 @@ class _PlanEditorState extends State<PlanEditor> {
   late String calendar = widget.plan?.raw['calendar'] as String? ?? 'jalali',
       id = widget.plan?.id ?? widget.repo.store.newId();
   late bool remind = widget.plan?.raw['remind'] == true;
+  late int minutes = widget.plan?.raw['minutes'] as int? ?? 540;
   late final draft = NexModuleFormDraft(
     widget.repo.store,
     'plan:${widget.plan?.id ?? 'new'}',
@@ -47,6 +49,7 @@ class _PlanEditorState extends State<PlanEditor> {
       'day': chequeDayKey(day),
       'calendar': calendar,
       'remind': remind,
+      'minutes': minutes,
     },
   );
   bool loading = true, failed = false, busy = false;
@@ -78,6 +81,10 @@ class _PlanEditorState extends State<PlanEditor> {
         id = data['recordId'] as String;
       }
       remind = data['remind'] == true;
+      if (data['minutes'] case final int value
+          when value >= 0 && value < 1440) {
+        minutes = value;
+      }
     }
     final before = int.tryParse(chequeDigits(fields['before']!.text));
     if (!{
@@ -125,7 +132,7 @@ class _PlanEditorState extends State<PlanEditor> {
         'calendar': calendar,
         'remind': remind,
         'beforeDays': int.tryParse(chequeDigits(fields['before']!.text)) ?? -1,
-        'minutes': 540,
+        'minutes': minutes,
       });
       if (!await draft.clear()) {
         if (mounted) {
@@ -179,7 +186,7 @@ class _PlanEditorState extends State<PlanEditor> {
       busy: () => busy || loading,
       child: Scaffold(
         appBar: NexAppBar(
-          title: Text(s(context, 'addPlan')),
+          title: Text(s(context, widget.plan == null ? 'addPlan' : 'editPlan')),
           actions: const [ChequePrivacyButton()],
         ),
         body: failed
@@ -308,6 +315,14 @@ class _PlanEditorState extends State<PlanEditor> {
                           },
                           title: Text(s(context, 'remind')),
                         ),
+                        if (remind)
+                          ChequeReminderTime(
+                            minutes: minutes,
+                            onChanged: (value) {
+                              setState(() => minutes = value);
+                              draft.changed();
+                            },
+                          ),
                       ],
                     ),
                   ),

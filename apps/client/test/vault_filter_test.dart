@@ -113,6 +113,31 @@ void main() {
     expect(b, lessThan(g));
   });
 
+  testWidgets('Arabic and Persian spelling match without searching secrets', (
+    tester,
+  ) async {
+    await VaultStore().save(
+      entry(
+        'fa',
+        fields: {
+          'title': 'بانك ملي',
+          'login': 'کاربر',
+          'password': 'hiddenphrase',
+        },
+      ),
+    );
+    await unlocked(tester);
+    final search = find.byType(TextField);
+    for (final query in ['بانک ملی', 'كاربر']) {
+      await tester.enterText(search, query);
+      await tester.pumpAndSettle();
+      expect(find.text('بانك ملي'), findsOneWidget);
+    }
+    await tester.enterText(search, 'hiddenphrase');
+    await tester.pumpAndSettle();
+    expect(find.text('بانك ملي'), findsNothing);
+  });
+
   testWidgets('a query matches the title, the login and the website', (
     tester,
   ) async {

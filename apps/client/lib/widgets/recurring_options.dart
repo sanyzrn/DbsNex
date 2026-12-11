@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:nex_ui/nex_ui.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_ui/nex_ui.dart';
+
 import '../platform/vault_store.dart' show vaultLatinDigits;
 import 'feature_label.dart';
 
@@ -174,13 +176,7 @@ class RecurringOptions extends StatelessWidget {
             for (final c in ['IRT', 'IRR', 'USD', 'EUR', 'GBP', 'CAD', 'AED'])
               DropdownMenuItem(
                 value: c,
-                child: Text(
-                  c == 'IRT'
-                      ? nexLabel(context, 'Toman', 'تومان')
-                      : c == 'IRR'
-                      ? nexLabel(context, 'Rial', 'ریال')
-                      : c,
-                ),
+                child: Text(_recurringCurrencyLabel(context, c)),
               ),
           ],
           onChanged: (v) => set('currency', v),
@@ -189,4 +185,28 @@ class RecurringOptions extends StatelessWidget {
       ],
     );
   }
+}
+
+String _recurringCurrencyLabel(BuildContext context, String currency) =>
+    switch (currency) {
+      'IRT' => nexLabel(context, 'Toman', 'تومان'),
+      'IRR' => nexLabel(context, 'Rial', 'ریال'),
+      _ => currency,
+    };
+
+String nexRecurringAmount(BuildContext context, int amount, String currency) {
+  final persian = Localizations.localeOf(context).languageCode == 'fa';
+  // Recurring stores hundredths of the selected currency, including IRR
+  // and IRT. The local unit names are labels for that same amount.
+  final localCurrency = currency == 'IRR' || currency == 'IRT';
+  final whole = NumberFormat.decimalPattern(persian ? 'fa' : 'en')
+      .format(amount ~/ 100);
+  final remainder = amount % 100;
+  final fraction = (localCurrency && remainder == 0)
+      ? ''
+      : '${persian ? '٫' : '.'}${nexDigits(remainder.toString().padLeft(2, '0'), persian: persian)}';
+  final label = localCurrency
+      ? _recurringCurrencyLabel(context, currency)
+      : '\u2066$currency\u2069';
+  return currency.isEmpty ? '$whole$fraction' : '$whole$fraction $label';
 }

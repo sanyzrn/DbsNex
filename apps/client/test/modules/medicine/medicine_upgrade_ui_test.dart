@@ -58,9 +58,16 @@ void main() {
         'Corner pharmacy',
       );
       final price = find.byKey(const ValueKey('medicine-place-price'));
+      final save = find.byKey(const ValueKey('medicine-place-save'));
+      await tester.enterText(price, '1,23');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(price, findsOneWidget);
+      expect(await store.list('source'), isEmpty);
+
       await tester.enterText(price, '12500.5');
       expect(tester.widget<TextField>(price).controller!.text, '12,500.5');
-      await tester.tap(find.byKey(const ValueKey('medicine-place-save')));
+      await tester.tap(save);
       await tester.pumpAndSettle();
 
       final saved = (await store.list('source')).single;

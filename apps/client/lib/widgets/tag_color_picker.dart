@@ -358,10 +358,6 @@ class _HexRow extends StatelessWidget {
               isDense: true,
               filled: true,
               fillColor: theme.colorScheme.surfaceContainerHighest,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(NexRadius.md),
-                borderSide: BorderSide.none,
-              ),
             ),
             onChanged: onChanged,
             onSubmitted: onSubmitted,

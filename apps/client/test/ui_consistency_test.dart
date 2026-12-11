@@ -138,7 +138,7 @@ void main() {
     ratchet(
       'a Card(',
       count(RegExp(r'\bCard\(')),
-      3,
+      0,
       'Use NexPanel or the shelf widgets (tokens for corners, surface, padding).',
     );
   });

@@ -4,6 +4,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep your reminder choices after a permission denial.** Grant notifications and try again from the same picker.
+- **Review a permanent deletion before it takes effect.** Leaving Trash while Undo is available keeps the note in Trash.
+- **Cheque plans keep their reminder time.** See the same installment amounts in plans and tracking, and get a warning when a cheque has no future reminder.
+- **Medicine rejects mistyped price separators.** A price like 1,23 asks for a correction before it is saved.
+- **Clear Timeline search without leaving it.** Recent searches come from submitting a search or opening a result.
+- **Find Vault items across Persian and Arabic spelling.** The Vault finds both forms of ی and ک.
 - **Tap the Nex logo to return to the top.** The usual logo animation still plays while your notes scroll up.
 - **Settings are easier to find.** See your profile and writing portrait at the top, open AI settings directly below, and search from the bottom while you scroll.
 - **Menus open and close smoothly.** The note hold menu and More actions now ease in and out, respecting reduced motion.

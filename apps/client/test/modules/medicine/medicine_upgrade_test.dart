@@ -234,6 +234,9 @@ void main() {
     test('typed tomans are stored as whole rials', () {
       expect(MedicineMoney.parse('12,500'), 125000);
       expect(MedicineMoney.parse('۱۲٬۵۰۰'), 125000);
+      expect(MedicineMoney.parse('١٢ ٥٠٠٫٥'), 125005);
+      expect(MedicineMoney.parse('۱٬۲۳'), isNull);
+      expect(MedicineMoney.parse('1,23'), isNull);
       expect(MedicineMoney.parse('12.5'), 125);
     });
 

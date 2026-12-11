@@ -178,6 +178,34 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets('saving a cheque warns when no selected reminder can ring', (
+    tester,
+  ) async {
+    final day = DateTime.now();
+    final due =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}'
+        '-${day.day.toString().padLeft(2, '0')}';
+    await store.put('cheque', 'same-day', {
+      ...chequeRaw(date: due),
+      'remind': true,
+      'reminderDays': [0],
+      'minutes': 0,
+    });
+    await home(tester);
+    await tester.tap(find.text('Sample party').first);
+    await settleCheque(tester);
+    await tester.tap(find.byTooltip('Edit cheque'));
+    await settleCheque(tester);
+    await save(tester);
+
+    expect(
+      find.textContaining('All selected reminder times have passed'),
+      findsOneWidget,
+    );
+    expect((await store.get('cheque', 'same-day'))?['minutes'], 0);
+    expect(await store.list('__reminder'), isEmpty);
+  });
+
   testWidgets(
     'Back checkpoints unfinished registration; failed draft read blocks editing and Retry restores it',
     (t) async {

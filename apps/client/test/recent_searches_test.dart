@@ -74,6 +74,32 @@ void main() {
     expect(preferences.recentSearches, isEmpty);
   });
 
+  testWidgets(
+    'Clear keeps Timeline search open and only submissions are saved',
+    (tester) async {
+      await harness.services.captureText('boiler service on Friday');
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField).first;
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'unfinished words');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Clear'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(find.byTooltip('Close'), findsOneWidget);
+      expect(harness.preferences.recentSearches, isEmpty);
+
+      await tester.enterText(field, 'boiler');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(harness.preferences.recentSearches, ['boiler']);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('on the search screen, a chip runs its search and stays', (
     tester,
   ) async {

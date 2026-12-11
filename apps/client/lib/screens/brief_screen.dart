@@ -5,7 +5,9 @@ import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../widgets/feature_label.dart';
+
 import 'package:nex_ai/cloud.dart';
+
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
 import '../widgets/settings_group.dart';
@@ -171,11 +173,6 @@ class _BriefScreenState extends State<BriefScreen> {
                     textInputAction: TextInputAction.newline,
                     decoration: InputDecoration(
                       hintText: l10n.briefInstructionHint,
-                      filled: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(NexRadius.md),
-                        borderSide: BorderSide.none,
-                      ),
                     ),
                   ),
                 ),

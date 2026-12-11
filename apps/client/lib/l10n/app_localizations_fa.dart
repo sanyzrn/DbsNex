@@ -1385,6 +1385,18 @@ class AppLocalizationsFa extends AppLocalizations {
   String get noCaption => 'بدون توضیح';
 
   @override
+  String get captureClipboardUnreadable => 'خواندن کلیپ‌بورد ممکن نبود.';
+
+  @override
+  String get captureClipboardEmpty => 'متنی برای چسباندن نیست.';
+
+  @override
+  String get tagRenameNameRequired => 'نام برچسب را وارد کن.';
+
+  @override
+  String get tagRenameNameTaken => 'برچسبی با این نام وجود دارد.';
+
+  @override
   String get tagName => 'نام برچسب';
 
   @override
@@ -6155,7 +6167,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'برای حذف دائمی، اول یادداشت‌های حذف‌شده را همگام کنید.';
 
   @override
-  String get trashDeletedForever => 'برای همیشه حذف شد';
+  String get trashDeletionPending => 'در انتظار حذف دائمی';
 
   @override
   String get archiveUnarchived => 'به صفحهٔ اصلی برگشت';

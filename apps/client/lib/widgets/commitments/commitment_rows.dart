@@ -446,10 +446,10 @@ class _CommitmentRow extends StatelessWidget {
                                 if (commitment.amountMinor case final amount?
                                     when amount > 0)
                                   Text(
-                                    nexDigits(
-                                      '${(amount / 100).toStringAsFixed(2)} ${commitment.currency}'
-                                          .trim(),
-                                      persian: l10n.localeName == 'fa',
+                                    nexRecurringAmount(
+                                      context,
+                                      amount,
+                                      commitment.currency,
                                     ),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,

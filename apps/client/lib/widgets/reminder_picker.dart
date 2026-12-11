@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart';
 
 import '../l10n/app_localizations.dart';
-import 'due_label.dart';
-import 'nex_dialog.dart';
+import '../platform/capture_failure.dart' show openCaptureSettings;
 import '../platform/nex_services.dart';
-import 'nex_banner.dart';
-import 'reminder_wheel.dart';
+import '../platform/notification_settings.dart';
 import '../platform/reminders.dart';
+import 'due_label.dart';
+import 'nex_banner.dart';
+import 'nex_dialog.dart';
+import 'reminder_wheel.dart';
 
 /// Asks when a note should come back, and sets or clears the alarm.
 ///
@@ -32,6 +36,8 @@ Future<bool> nexPickReminder({
   // same answer, chosen before it.
   var repeat = note.dueRepeat;
   var clears = note.dueClears;
+  var submitting = false;
+  NexBannerHandle? permissionNotice;
 
   // The standard sheet chrome (glass surface, drag handle, keyboard inset),
   // not a raw showModalBottomSheet: the last four raw call sites were fixed
@@ -44,8 +50,44 @@ Future<bool> nexPickReminder({
         note: note,
         now: now,
         solarCalendar: services.solarCalendar,
-        onSubmit: (when, chosenRepeat) {
+        onSubmit: (when, chosenRepeat) async {
+          if (submitting) return;
+          submitting = true;
+          permissionNotice?.hide();
+          final chosenClears = clears;
+          final allowed = await services.reminders.requestPermission();
+          submitting = false;
+          if (!sheetContext.mounted ||
+              ModalRoute.of(sheetContext)?.isCurrent != true) {
+            return;
+          }
+          if (!allowed) {
+            final failure = services.reminders.lastError;
+            permissionNotice = nexShowBanner(
+              sheetContext,
+              message: failure == null
+                  ? l10n.remindDenied
+                  : '${l10n.remindNotScheduled} ($failure)',
+              kind: NexBannerKind.failed,
+              actionLabel: NexNotificationSettings.supported
+                  ? l10n.openSettings
+                  : null,
+              onAction: NexNotificationSettings.supported
+                  ? () => unawaited(openCaptureSettings())
+                  : null,
+            );
+            return;
+          }
+          if (!when.isAfter(DateTime.now())) {
+            nexShowBanner(
+              sheetContext,
+              message: l10n.remindPast,
+              kind: NexBannerKind.failed,
+            );
+            return;
+          }
           repeat = chosenRepeat;
+          clears = chosenClears;
           Navigator.pop(sheetContext, when);
         },
         // Null is a real answer here, so the sheet has to be able to tell
@@ -56,6 +98,7 @@ Future<bool> nexPickReminder({
       ),
     ),
   );
+  permissionNotice?.hide();
   if (picked == null || !context.mounted) return false;
 
   if (identical(picked, _clearReminder)) {
@@ -63,22 +106,6 @@ Future<bool> nexPickReminder({
     return true;
   }
 
-  // Asked for at the moment it is needed, not on first launch: a permission
-  // prompt before anyone has seen what the app does is the reliable way to be
-  // refused.
-  final allowed = await services.reminders.requestPermission();
-  if (!context.mounted) return false;
-  if (!allowed) {
-    final failure = services.reminders.lastError;
-    nexShowBanner(
-      context,
-      message: failure == null
-          ? l10n.remindDenied
-          : '${l10n.remindNotScheduled} ($failure)',
-      kind: NexBannerKind.failed,
-    );
-    return false;
-  }
   await services.setDueAt(
     note.id,
     picked.toUtc(),

@@ -113,9 +113,8 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                     maxLength: NexPreferences.aiUserNameMaxLength,
                     textDirection: direction,
                     textCapitalization: TextCapitalization.words,
-                    decoration: _inputDecoration(
-                      theme,
-                      l10n.assistantCallMeHint,
+                    decoration: InputDecoration(
+                      hintText: l10n.assistantCallMeHint,
                     ),
                   ),
                 ),
@@ -205,9 +204,8 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                     maxLines: 3,
                     minLines: 1,
                     textInputAction: TextInputAction.newline,
-                    decoration: _inputDecoration(
-                      theme,
-                      l10n.assistantInstructionHint,
+                    decoration: InputDecoration(
+                      hintText: l10n.assistantInstructionHint,
                     ),
                   ),
                 ),
@@ -336,15 +334,4 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
       ),
     );
   }
-
-  InputDecoration _inputDecoration(ThemeData theme, String hint) =>
-      InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: theme.colorScheme.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(NexRadius.md),
-          borderSide: BorderSide.none,
-        ),
-      );
 }

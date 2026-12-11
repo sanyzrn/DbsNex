@@ -1,7 +1,7 @@
 part of '../camera_sheet.dart';
 
 extension _NexCameraViews on _NexCameraSheetState {
-  Widget _videoStatus(BuildContext context, MediaQueryData media) {
+  Widget _captureStatus(BuildContext context, MediaQueryData media) {
     final l10n = AppLocalizations.of(context);
     final recording = _recording || _startingVideo;
     final clock = nexDigits(
@@ -212,11 +212,12 @@ extension _NexCameraViews on _NexCameraSheetState {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _RoundButton(
-                tooltip: l10n.cameraClose,
+                tooltip: _videoInFlight ? l10n.discard : l10n.cameraClose,
                 onPressed: _close,
-                // chevron_left mirrors itself under RTL; swapping it here
-                // as well flipped it twice (LOC-10).
-                child: const Icon(Icons.chevron_left, size: 28),
+                child: Icon(
+                  _videoInFlight ? Icons.close : Icons.chevron_left,
+                  size: 28,
+                ),
               ),
               _Shutter(
                 label: _recording

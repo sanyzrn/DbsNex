@@ -38,6 +38,7 @@ import '../platform/secure_window.dart';
 import '../platform/vault_session.dart';
 import '../platform/vault_store.dart';
 
+import 'package:nex_core/nex_core.dart' show nexSearchFold;
 import 'package:nex_ui/nex_ui.dart';
 
 import 'vault_editor.dart';

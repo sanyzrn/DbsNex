@@ -24,6 +24,7 @@ import 'package:nex_client/widgets/ai_chat_sheet.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 import 'package:nex_client/widgets/choice_cards.dart';
 import 'package:nex_client/widgets/nex_brand.dart';
+import 'package:nex_client/widgets/reminder_wheel.dart';
 import 'package:nex_client/widgets/tag_color_picker.dart';
 
 import 'support/in_process_db.dart';
@@ -295,6 +296,56 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     },
   );
+
+  testWidgets('denied notification permission keeps the reminder selection', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      NexApp(services: services, preferences: preferences),
+    );
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    await enterNexText(
+      tester,
+      find.descendant(of: find.byType(CaptureSheet), matching: nexInputs()),
+      'A reminder for next week',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remind'));
+    await tester.pumpAndSettle();
+
+    final wheel = find.byType(ReminderWheel);
+    expect(wheel, findsOneWidget);
+    final shortcuts = find.descendant(
+      of: wheel,
+      matching: find.byType(ActionChip),
+    );
+    await tester.tap(shortcuts.first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: wheel, matching: find.byIcon(Icons.repeat)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Every week'));
+    await tester.pumpAndSettle();
+
+    final button = find.descendant(
+      of: wheel,
+      matching: find.byType(FilledButton),
+    );
+    final selection = tester.widget<FilledButton>(button).child! as Text;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(wheel, findsOneWidget);
+    expect(find.text('Repeat: Every week'), findsOneWidget);
+    expect(find.text(selection.data!), findsOneWidget);
+    expect(
+      find.text('Nex needs permission to send notifications.'),
+      findsOneWidget,
+    );
+    expect((await services.worker.timeline(limit: 5)).single.dueAt, isNull);
+  });
 
   testWidgets(
     'Enter submits the first capture by default; Shift+Enter still breaks a line',

@@ -348,3 +348,35 @@ Future<void> nexPrivateCopy(
   );
   onChanged?.call(text);
 }
+
+/// Gives a message composer the same corner in every themed field state.
+InputDecoration nexComposerDecoration(
+  BuildContext context, {
+  required String hint,
+  Color? fill,
+  String? counterText,
+}) {
+  final decoration = Theme.of(context).inputDecorationTheme;
+  InputBorder? rounded(InputBorder? border) => border is OutlineInputBorder
+      ? border.copyWith(
+          borderRadius: const BorderRadius.all(Radius.circular(NexRadius.xl)),
+        )
+      : border;
+
+  return InputDecoration(
+    hintText: hint,
+    counterText: counterText,
+    filled: fill != null,
+    fillColor: fill,
+    border: rounded(decoration.border),
+    enabledBorder: rounded(decoration.enabledBorder),
+    focusedBorder: rounded(decoration.focusedBorder),
+    disabledBorder: rounded(decoration.disabledBorder),
+    errorBorder: rounded(decoration.errorBorder),
+    focusedErrorBorder: rounded(decoration.focusedErrorBorder),
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: NexSpacing.md,
+      vertical: NexSpacing.sm,
+    ),
+  );
+}

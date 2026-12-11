@@ -352,27 +352,31 @@ class _NexCameraSheetState extends State<NexCameraSheet>
     ].any(path.endsWith);
   }
 
-  /// Closes the panel. A recording in flight is stopped and thrown away: the
-  /// person closed the camera, not a video they wanted to keep.
+  bool get _videoInFlight => _recording || _startingVideo || _videoStop != null;
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final height = media.size.height * NexCameraSheet.heightFactor;
-    return Align(
+    final panel = Align(
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
         // Pulled down far or fast enough, it goes; otherwise it springs back.
-        onVerticalDragUpdate: (details) =>
-            setState(() => _drag = (_drag + details.delta.dy).clamp(0, height)),
-        onVerticalDragEnd: (details) {
-          if (_drag > height * .25 ||
-              details.velocity.pixelsPerSecond.dy > 700) {
-            _close();
-          } else {
-            setState(() => _drag = 0);
-          }
-        },
+        onVerticalDragUpdate: _videoInFlight
+            ? null
+            : (details) => setState(
+                () => _drag = (_drag + details.delta.dy).clamp(0, height),
+              ),
+        onVerticalDragEnd: _videoInFlight
+            ? null
+            : (details) {
+                if (_drag > height * .25 ||
+                    details.velocity.pixelsPerSecond.dy > 700) {
+                  _close();
+                } else {
+                  setState(() => _drag = 0);
+                }
+              },
         child: AnimatedContainer(
           duration: _drag == 0
               ? NexMotion.of(context, NexMotion.standard)
@@ -398,7 +402,8 @@ class _NexCameraSheetState extends State<NexCameraSheet>
                       child: ColoredBox(color: Colors.white),
                     ),
                   ),
-                  if (widget.video) _videoStatus(context, media),
+                  if (widget.video || _noticeKind != null)
+                    _captureStatus(context, media),
                   if (_failed) _unavailable(context),
                   if (_menuOpen)
                     Positioned.fill(
@@ -414,6 +419,12 @@ class _NexCameraSheetState extends State<NexCameraSheet>
           ),
         ),
       ),
+    );
+    return PopScope(
+      // Back and the scrim should never silently discard the clip. The
+      // camera's own Discard button still does so explicitly.
+      canPop: !_videoInFlight,
+      child: panel,
     );
   }
 

@@ -35,12 +35,13 @@ void main() {
     );
   });
 
-  test('every module dropdown uses nexDropdownRadius and nexDropdownColor', () {
+  test('every dropdown uses nexDropdownRadius and nexDropdownColor', () {
     final dropdownCall = RegExp(r'\bDropdownButton(?:FormField)?\s*<');
     final offenders = <String>[];
     for (final root in [
       Directory('lib/modules'),
-      Directory('lib/widgets/notebooks'),
+      Directory('lib/widgets'),
+      Directory('lib/screens'),
     ]) {
       for (final file in root.listSync(recursive: true).whereType<File>()) {
         if (!file.path.endsWith('.dart')) continue;

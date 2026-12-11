@@ -93,7 +93,7 @@ class InstalmentPlan {
                 'direction': 'outgoing',
                 'purpose': 'payment',
                 'amountRial': amount(i).toString(),
-                'unit': 'rial',
+                'unit': 'toman',
                 'party': '$title · ${i + 1}/$count',
                 'bank': '',
                 'account': '',

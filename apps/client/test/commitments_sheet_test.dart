@@ -35,6 +35,7 @@ void main() {
     DateTime due, {
     bool paused = false,
     NexCadence cadence = NexCadence.months,
+    Map<String, Object?> details = const {},
   }) => services.worker.saveCommitment(
     NexCommitment(
       id: 'c-$title',
@@ -43,12 +44,16 @@ void main() {
       every: 1,
       dueAt: due,
       paused: paused,
+      details: details,
       createdAt: DateTime.utc(2026),
       updatedAt: DateTime.utc(2026),
     ),
   );
 
-  Future<AppLocalizations> open(WidgetTester tester) async {
+  Future<AppLocalizations> open(
+    WidgetTester tester, {
+    Locale locale = const Locale('en'),
+  }) async {
     // Tall, so the whole list is laid out. A `SliverList` only lays out what
     // the viewport reaches, and the ordering assertions below need to be
     // able to measure every row rather than the first three.
@@ -57,6 +62,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: RecurringScreen(services: services)),
@@ -65,6 +71,24 @@ void main() {
     await tester.pumpAndSettle();
     return AppLocalizations.of(tester.element(find.byType(RecurringScreen)));
   }
+
+  testWidgets(
+    'Persian amount lists keep the selected currencies and fractions',
+    (tester) async {
+      final due = DateTime.now().add(const Duration(days: 1));
+      for (final currency in ['IRT', 'IRR', 'USD']) {
+        await add(
+          currency,
+          due,
+          details: {'currency': currency, 'amountMinor': 123450},
+        );
+      }
+      await open(tester, locale: const Locale('fa'));
+      expect(find.text('۱٬۲۳۴٫۵۰ تومان'), findsOneWidget);
+      expect(find.text('۱٬۲۳۴٫۵۰ ریال'), findsOneWidget);
+      expect(find.text('۱٬۲۳۴٫۵۰ \u2066USD\u2069'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'snoozing preserves the occurrence and undo restores its due date',

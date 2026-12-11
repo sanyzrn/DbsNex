@@ -74,10 +74,6 @@ class _SetupPage extends StatelessWidget {
                     hintText: l10n.yourNamePlaceholder,
                     filled: true,
                     fillColor: theme.colorScheme.surfaceContainerLowest,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(NexRadius.md),
-                      borderSide: BorderSide.none,
-                    ),
                   ),
                 ),
               ),

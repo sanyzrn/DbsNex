@@ -19,11 +19,9 @@ class MedicineMoney {
   /// is not a price: empty, negative, more than one decimal, or too large
   /// to hold exactly.
   static int? parse(String written) {
-    final text = LocalValues.ascii(written.trim())
-        .replaceAll('٬', '')
-        .replaceAll(',', '')
-        .replaceAll(' ', '')
-        .replaceAll('٫', '.');
+    final text = LocalValues.ascii(
+      nexUngroupMoney(written.trim().replaceAll(' ', ',')),
+    );
     if (text.isEmpty) {
       return null;
     }

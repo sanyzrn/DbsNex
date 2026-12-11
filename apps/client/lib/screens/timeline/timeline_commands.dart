@@ -215,9 +215,21 @@ extension TimelineCommands on TimelineScreenState {
     unawaited(_search.run());
   }
 
+  void _submitSearch(String query) {
+    unawaited(widget.preferences.rememberSearch(query));
+    unawaited(_search.run());
+  }
+
+  void _clearOrExitSearch() {
+    if (_search.query.text.isEmpty) {
+      _exitSearch();
+    } else {
+      _search.query.clear();
+      unawaited(_search.run());
+    }
+  }
+
   void _exitSearch() {
-    // Left with words in the field: a search worth offering again.
-    unawaited(widget.preferences.rememberSearch(_search.query.text));
     _searchStarted = null;
     _searchFocus.unfocus();
     _search.clear();
