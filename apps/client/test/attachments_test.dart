@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:nex_client/widgets/pdf_reader.dart';
 import 'package:nex_client/widgets/video_player.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
@@ -112,9 +113,8 @@ void main() {
         expect(find.byType(PhotoCropScreen), findsOneWidget);
         // PhotoCropScreen's crop/annotation processing has its own pixel tests;
         // here exercise its real returned bytes through the attachment save path.
-        Navigator.of(
-          tester.element(find.byType(PhotoCropScreen)),
-        ).pop<Uint8List>(save ? edited : null);
+        Navigator.of(tester.element(find.byType(PhotoCropScreen)))
+            .pop<Uint8List>(save ? edited : null);
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
           await Future<void>.delayed(const Duration(milliseconds: 150));
@@ -393,9 +393,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('attachment-add')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('attach-file')), findsOneWidget);
-      Navigator.of(
-        tester.element(find.byKey(const ValueKey('attach-file'))),
-      ).pop();
+      Navigator.of(tester.element(find.byKey(const ValueKey('attach-file'))))
+          .pop();
       await tester.pumpAndSettle();
       late NoteAttachment file;
       await tester.runAsync(() async {
@@ -465,6 +464,65 @@ void main() {
       },
     );
   }
+
+  testWidgets('a voice note uses the shared attachment tools', (tester) async {
+    // The test exercises the attachment tools, not the platform decoder.
+    const audio = MethodChannel('com.ryanheise.just_audio.methods');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(audio, (call) async {
+      if (call.method.startsWith('dispose')) return <String, Object?>{};
+      throw PlatformException(code: 'no_decoder_in_test');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
+    final services = harness.services;
+    late Note note;
+    late File recording;
+    await tester.runAsync(() async {
+      recording = File(p.join(harness.mediaDir, 'memo.m4a'))
+        ..writeAsBytesSync(bytes);
+      note = await services.captureVoice(
+        mediaUri: recording.path,
+        mediaHash: sha256OfBytes(bytes),
+        durationMs: 8000,
+      );
+    });
+    await openNote(tester, note.id);
+    await tester.tap(find.byKey(const ValueKey('attachment-add')));
+    await tester.pumpAndSettle();
+    for (final key in [
+      'attach-camera',
+      'attach-media',
+      'attach-voice',
+      'attach-file',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget);
+    }
+    Navigator.of(tester.element(find.byKey(const ValueKey('attach-file'))))
+        .pop();
+    await tester.pumpAndSettle();
+
+    late NoteAttachment attachment;
+    await tester.runAsync(() async {
+      final source = File(p.join(harness.root.path, 'agenda.txt'))
+        ..writeAsStringSync('Meeting agenda');
+      attachment = (await services.attachFile(
+        note.id,
+        source.path,
+        kind: AttachmentKind.file,
+        name: 'agenda.txt',
+      ))!;
+      final saved = (await services.getById(note.id))!;
+      expect(saved.type, NoteType.voice);
+      expect(saved.mediaUri, recording.path);
+      expect(saved.durationMs, 8000);
+      expect(recording.readAsBytesSync(), bytes);
+      expect((await services.attachmentsFor(note.id)).single.id, attachment.id);
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await openNote(tester, note.id);
+    expect(find.byKey(ValueKey('attachment-${attachment.id}')), findsOneWidget);
+  });
 
   testWidgets('a checklist offers no attachments', (tester) async {
     late Note note;
