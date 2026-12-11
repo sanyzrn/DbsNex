@@ -4,6 +4,23 @@ part of '../timeline_screen.dart';
 /// tick, the window of notes, the day chip, and the dock stepping back.
 /// Split out of timeline_screen.dart, which was at the size limit.
 extension _TimelineScroll on TimelineScreenState {
+  void _scrollToTop() {
+    if (widget.locked || _searching || _claimedByOverlay()) return;
+    if (_scroll.positions.length != 1) return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions) return;
+    final top = position.minScrollExtent;
+    if (position.pixels <= top) return;
+    final duration = NexMotion.of(context, NexMotion.enter);
+    if (duration == Duration.zero) {
+      position.jumpTo(top);
+      return;
+    }
+    unawaited(
+      position.animateTo(top, duration: duration, curve: NexMotion.curve),
+    );
+  }
+
   bool _onScroll(ScrollNotification notification) {
     // The timeline's own scroll only: the tag row's horizontal scroll bubbles
     // through the viewport with a depth above zero, and its metrics are not

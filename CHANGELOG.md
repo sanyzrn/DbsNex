@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Tap the Nex logo to return to the top.** The usual logo animation still plays while your notes scroll up.
 - **Settings are easier to find.** See your profile and writing portrait at the top, open AI settings directly below, and search from the bottom while you scroll.
 - **Menus open and close smoothly.** The note hold menu and More actions now ease in and out, respecting reduced motion.
 - **See badges clearly on large media cards.** Attachment, urgent and reminder icons now stay readable over photos and videos.

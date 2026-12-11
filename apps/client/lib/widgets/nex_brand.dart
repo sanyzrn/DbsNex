@@ -304,9 +304,16 @@ class _LogotypePainter extends CustomPainter {
 /// own every seven seconds; that is gone, because each movement was a second
 /// of full-rate frames on an otherwise still screen.
 class NexLivingLogotype extends StatefulWidget {
-  const NexLivingLogotype({super.key, required this.height});
+  const NexLivingLogotype({
+    super.key,
+    required this.height,
+    this.onTap,
+    this.tapHint,
+  });
 
   final double height;
+  final VoidCallback? onTap;
+  final String? tapHint;
 
   @override
   State<NexLivingLogotype> createState() => _NexLivingLogotypeState();
@@ -323,11 +330,11 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
   /// own every seven seconds, and each of those movements was a second of
   /// full-rate frames on a screen that was otherwise still.
   void _touched() {
-    if (MediaQuery.disableAnimationsOf(context)) return;
-    // Through the global gate every other haptic answers (F-09): this was
-    // the one raw selectionClick that bypassed the preference.
-    nexTick();
-    unawaited(_motion.forward(from: 0));
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      nexTick();
+      unawaited(_motion.forward(from: 0));
+    }
+    widget.onTap?.call();
   }
 
   @override
@@ -342,27 +349,37 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
     final bounds = NexBrand.wordBounds;
     return Semantics(
       label: 'Nex',
-      image: true,
+      image: widget.onTap == null,
+      button: widget.onTap != null,
+      hint: widget.tapHint,
+      onTap: widget.onTap == null ? null : _touched,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        // Not a control, so not announced as one: a small thing to find.
         excludeFromSemantics: true,
         onTap: _touched,
         // Its own layer. Without it each of the movement's sixty-odd frames
         // repainted the whole page it sits in — the app bar, the buttons,
         // everything under the same boundary — every seven seconds.
-        child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: _motion,
-            builder: (context, _) => CustomPaint(
-              size: Size(
-                widget.height * bounds.width / bounds.height,
-                widget.height,
-              ),
-              painter: _LivingLogotypePainter(
-                ink: NexBrand.ink(theme.brightness),
-                accent: theme.colorScheme.primary,
-                t: _motion.value,
+        child: SizedBox(
+          height: widget.onTap == null
+              ? widget.height
+              : kMinInteractiveDimension,
+          child: Center(
+            widthFactor: 1,
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _motion,
+                builder: (context, _) => CustomPaint(
+                  size: Size(
+                    widget.height * bounds.width / bounds.height,
+                    widget.height,
+                  ),
+                  painter: _LivingLogotypePainter(
+                    ink: NexBrand.ink(theme.brightness),
+                    accent: theme.colorScheme.primary,
+                    t: _motion.value,
+                  ),
+                ),
               ),
             ),
           ),
