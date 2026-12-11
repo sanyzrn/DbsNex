@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_core/nex_core.dart';
+import 'package:nex_ui/nex_ui.dart';
 
 import 'package:nex_client/app.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
+import 'package:nex_client/screens/profile/profile_constellation.dart';
+import 'package:nex_client/screens/profile_screen.dart';
 
 import 'support/nex_harness.dart';
 
@@ -47,7 +52,14 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     final about = find.byKey(const ValueKey('settings-category-about'));
-    await tester.ensureVisible(about);
+    await tester.scrollUntilVisible(
+      about,
+      240,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('settings-home')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Check for updates automatically'), findsNothing);
     await tester.tap(about);
@@ -79,4 +91,138 @@ void main() {
     expect(find.byType(SettingsSheet), findsNothing);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
   });
+
+  testWidgets(
+    'Persian Settings puts AI first and keeps search above system UI',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      addTearDown(tester.view.reset);
+      await preferences.setDisplayName('سعید');
+      await preferences.setProfileBio('طراح گرافیک');
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fa'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.35),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: SettingsSheet(services: services, preferences: preferences),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const ValueKey('settings-profile-surface'));
+      final ai = find.byKey(const ValueKey('settings-category-intelligence'));
+      final search = find.byKey(const ValueKey('settings-search-surface'));
+      expect(
+        find.descendant(of: card, matching: find.byType(ProfileConstellation)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('طراح گرافیک')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('settings-portrait-preview')),
+        findsNothing,
+      );
+      expect(
+        tester.getTopLeft(ai).dy,
+        greaterThan(tester.getBottomLeft(card).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('شخصی‌سازی')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(ai).dy),
+      );
+      final rect = tester.getRect(search);
+      expect(rect.bottom, lessThanOrEqualTo(640 - 24));
+      await tester.drag(
+        find.byKey(const ValueKey('settings-home')),
+        const Offset(0, -460),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(search), rect);
+
+      tester.view.padding = const FakeViewPadding();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      final input = find.descendant(
+        of: search,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(input, 'پشتیبان');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(search).bottom, lessThanOrEqualTo(640 - 260));
+      expect(find.byKey(const ValueKey('settings-results')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'saved portrait preview opens the portrait in the existing profile',
+    (tester) async {
+      await preferences.setProfilePortrait(
+        NexPortrait(
+          headline: 'A curious designer',
+          portrait: 'You make things simpler.',
+          traits: const [
+            NexPortraitTrait(name: 'Curiosity', score: 80, line: 'Explores.'),
+            NexPortraitTrait(name: 'Clarity', score: 75, line: 'Simplifies.'),
+            NexPortraitTrait(name: 'Rhythm', score: 65, line: 'Keeps at it.'),
+          ],
+          strengths: const [],
+          invitation: '',
+          writtenAt: DateTime(2026, 12, 1),
+          basedOn: 12,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSheet(services: services, preferences: preferences),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const ValueKey('settings-portrait-preview'));
+      expect(
+        find.descendant(
+          of: preview,
+          matching: find.byWidgetPredicate(
+            (w) => w is NexTextSurface && w.text == 'A curious designer',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(preview);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      final portrait = find.byKey(const ValueKey('profile-portrait'));
+      expect(portrait, findsOneWidget);
+      final title = find.descendant(
+        of: portrait,
+        matching: find.text(
+          lookupAppLocalizations(const Locale('en')).portraitTitle,
+        ),
+      );
+      expect(title.hitTestable(), findsOneWidget);
+      final scroll = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(ProfileScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(scroll.position.pixels, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

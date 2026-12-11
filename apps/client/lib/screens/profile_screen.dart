@@ -28,10 +28,12 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     required this.services,
     required this.preferences,
+    this.openPortrait = false,
   });
 
   final NexServices services;
   final NexPreferences preferences;
+  final bool openPortrait;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -66,6 +68,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
     _name.addListener(_snapshot);
     _bio.addListener(_snapshot);
+    if (widget.openPortrait) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_portraitAnchor.currentContext case final target?) {
+          unawaited(Scrollable.ensureVisible(target));
+        }
+      });
+    }
   }
 
   late final TextEditingController _name = TextEditingController(
@@ -76,6 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   );
   late DateTime? _birthday = widget.preferences.profileBirthday;
   bool _saving = false;
+  final _portraitAnchor = GlobalKey();
 
   @override
   void dispose() {
@@ -264,90 +274,94 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ],
         ),
-        body: ListView(
+        body: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             NexSpacing.md,
             NexSpacing.sm,
             NexSpacing.md,
             NexSpacing.lg + nexBottomInset(context),
           ),
-          children: [
-            ProfileHeader(
-              photo: photoFile,
-              name: _name.text,
-              bio: _bio.text,
-              birthdayColor:
-                  const {
-                    'classic',
-                    'graphite',
-                  }.contains(widget.preferences.effectiveThemePreset)
-                  ? Theme.of(context).colorScheme.onSurface
-                  : null,
-              birthdayLine: birthday == null
-                  ? null
-                  : profileBirthdayCountdown(l10n, birthday.daysUntil),
-              onPhoto: () => unawaited(_choosePhoto(hasPhoto)),
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            NexAutoDirection(
-              controller: _name,
-              builder: (context, direction) => TextField(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ProfileHeader(
+                photo: photoFile,
+                name: _name.text,
+                bio: _bio.text,
+                birthdayColor:
+                    const {
+                      'classic',
+                      'graphite',
+                    }.contains(widget.preferences.effectiveThemePreset)
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+                birthdayLine: birthday == null
+                    ? null
+                    : profileBirthdayCountdown(l10n, birthday.daysUntil),
+                onPhoto: () => unawaited(_choosePhoto(hasPhoto)),
+              ),
+              const SizedBox(height: NexSpacing.lg),
+              NexAutoDirection(
                 controller: _name,
-                selectionWidthStyle: BoxWidthStyle.tight,
-                contextMenuBuilder: nexReadingMenu,
-                maxLength: 40,
-                textDirection: direction,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: l10n.yourName,
-                  prefixIcon: const Icon(Icons.badge_outlined),
+                builder: (context, direction) => TextField(
+                  controller: _name,
+                  selectionWidthStyle: BoxWidthStyle.tight,
+                  contextMenuBuilder: nexReadingMenu,
+                  maxLength: 40,
+                  textDirection: direction,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    labelText: l10n.yourName,
+                    prefixIcon: const Icon(Icons.badge_outlined),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            _BirthdayRow(
-              text: _birthday == null
-                  ? l10n.profileBirthdayEmpty
-                  : [
-                      nexDisplayDate(
-                        _birthday!,
-                        solar: widget.preferences.solarCalendar,
-                        persian: persian,
-                      ),
-                      l10n.profileAge(
-                        nexDigits('${birthday!.age}', persian: persian),
-                      ),
-                    ].join(' · '),
-              onTap: _pickBirthday,
-              onClear: _birthday == null
-                  ? null
-                  : () {
-                      setState(() => _birthday = null);
-                      _snapshot();
-                    },
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            // No icon in front: beside a box several lines tall it either
-            // floats in the middle or has to be pushed up by hand, and the
-            // label was never where the icon ended up.
-            NexTextField(
-              controller: _bio,
-              maxLength: 300,
-              minLines: 3,
-              maxLines: 6,
-              textInputAction: TextInputAction.newline,
-              decoration: InputDecoration(
-                labelText: l10n.profileBio,
-                hintText: l10n.profileBioHint,
-                alignLabelWithHint: true,
+              const SizedBox(height: NexSpacing.sm),
+              _BirthdayRow(
+                text: _birthday == null
+                    ? l10n.profileBirthdayEmpty
+                    : [
+                        nexDisplayDate(
+                          _birthday!,
+                          solar: widget.preferences.solarCalendar,
+                          persian: persian,
+                        ),
+                        l10n.profileAge(
+                          nexDigits('${birthday!.age}', persian: persian),
+                        ),
+                      ].join(' · '),
+                onTap: _pickBirthday,
+                onClear: _birthday == null
+                    ? null
+                    : () {
+                        setState(() => _birthday = null);
+                        _snapshot();
+                      },
               ),
-            ),
-            const SizedBox(height: NexSpacing.xl),
-            ProfilePortrait(
-              services: widget.services,
-              preferences: widget.preferences,
-            ),
-          ],
+              const SizedBox(height: NexSpacing.lg),
+              // No icon in front: beside a box several lines tall it either
+              // floats in the middle or has to be pushed up by hand, and the
+              // label was never where the icon ended up.
+              NexTextField(
+                controller: _bio,
+                maxLength: 300,
+                minLines: 3,
+                maxLines: 6,
+                textInputAction: TextInputAction.newline,
+                decoration: InputDecoration(
+                  labelText: l10n.profileBio,
+                  hintText: l10n.profileBioHint,
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: NexSpacing.xl),
+              ProfilePortrait(
+                key: _portraitAnchor,
+                services: widget.services,
+                preferences: widget.preferences,
+              ),
+            ],
+          ),
         ),
       ),
     );

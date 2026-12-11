@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Settings are easier to find.** See your profile and writing portrait at the top, open AI settings directly below, and search from the bottom while you scroll.
 - **Menus open and close smoothly.** The note hold menu and More actions now ease in and out, respecting reduced motion.
 - **See badges clearly on large media cards.** Attachment, urgent and reminder icons now stay readable over photos and videos.
 - **Add attachments to voice notes.** Keep photos, files or extra clips alongside the original recording.

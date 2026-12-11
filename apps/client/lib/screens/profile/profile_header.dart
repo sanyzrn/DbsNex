@@ -78,6 +78,8 @@ class ProfileHeader extends StatelessWidget {
     required this.birthdayLine,
     required this.onPhoto,
     this.birthdayColor,
+    this.editProfile = false,
+    this.footer,
   });
 
   final File? photo;
@@ -91,6 +93,11 @@ class ProfileHeader extends StatelessWidget {
 
   /// Opens the photo choices.
   final VoidCallback onPhoto;
+
+  /// In Settings, the avatar opens the existing profile rather than
+  /// opening the photo chooser on the wrong screen.
+  final bool editProfile;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +135,12 @@ class ProfileHeader extends StatelessWidget {
                   _ProfileAvatar(
                     photo: photo,
                     name: trimmed,
-                    tooltip: l10n.profileChangePhoto,
+                    tooltip: editProfile
+                        ? l10n.profileOpenHint
+                        : l10n.profileChangePhoto,
+                    badge: editProfile
+                        ? Icons.edit_outlined
+                        : Icons.photo_camera_outlined,
                     onTap: onPhoto,
                   ),
                   const SizedBox(height: NexSpacing.md),
@@ -187,6 +199,10 @@ class ProfileHeader extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (footer case final content?) ...[
+                    const SizedBox(height: NexSpacing.md),
+                    content,
+                  ],
                 ],
               ),
             ),
@@ -205,12 +221,14 @@ class _ProfileAvatar extends StatelessWidget {
     required this.photo,
     required this.name,
     required this.tooltip,
+    required this.badge,
     required this.onTap,
   });
 
   final File? photo;
   final String name;
   final String tooltip;
+  final IconData badge;
   final VoidCallback onTap;
 
   static const _size = 112.0;
@@ -295,11 +313,7 @@ class _ProfileAvatar extends StatelessWidget {
                       color: scheme.primary,
                       border: Border.all(color: scheme.surface, width: 3),
                     ),
-                    child: Icon(
-                      Icons.photo_camera_outlined,
-                      size: 16,
-                      color: scheme.onPrimary,
-                    ),
+                    child: Icon(badge, size: 16, color: scheme.onPrimary),
                   ),
                 ),
               ),

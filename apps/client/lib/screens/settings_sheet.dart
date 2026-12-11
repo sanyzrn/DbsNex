@@ -54,6 +54,7 @@ import 'metrics_screen.dart';
 import 'modules_screen.dart';
 import 'intelligence_screen.dart';
 import 'profile_screen.dart';
+import 'profile/profile_header.dart';
 import 'security_screen.dart';
 import 'widget_settings_screen.dart';
 import 'update_sheet.dart';
@@ -69,22 +70,7 @@ part 'settings/settings_language.dart';
 part 'settings/settings_intelligence.dart';
 part 'settings/settings_matching.dart';
 
-/// The v1 preference surface.
-///
-/// One page, grouped into labelled cards. What changed, and why:
-///
-/// Every choice used to be spelled out inline — three theme cards, four text
-/// sizes, three languages, two swipe mappings, all expanded, all at once. It
-/// was legible in isolation and unusable in aggregate: roughly two and a half
-/// screens of picker before the first ordinary switch, and no way to see the
-/// shape of Settings at all. The pickers themselves were not the problem, so
-/// they are not gone — each one now sits behind the row that names it, and
-/// opens as its own small sheet, previews and all. The list you scroll is one
-/// line per setting with its current value beside it.
-///
-/// The profile card at the top is the one addition rather than a move. The
-/// name had a section to itself, which is a lot of furniture for one field,
-/// and being a section put it in the middle of the run rather than above it.
+/// Settings: profile and AI first, then grouped links to existing settings.
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({
     super.key,
@@ -112,7 +98,6 @@ class SettingsSheet extends StatelessWidget {
         builder: (context, query, field) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            field,
             Expanded(
               // Every picker writes through `preferences`, which notifies —
               // without this the row that opened one would still show the old
@@ -121,13 +106,16 @@ class SettingsSheet extends StatelessWidget {
               child: ListenableBuilder(
                 listenable: Listenable.merge([preferences, ?updates]),
                 builder: (context, _) => ListView(
+                  key: ValueKey(
+                    query.isEmpty ? 'settings-home' : 'settings-results',
+                  ),
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.fromLTRB(
                     NexSpacing.md,
-                    0,
+                    NexSpacing.sm,
                     NexSpacing.md,
-                    NexSpacing.lg + nexBottomInset(context),
+                    NexSpacing.sm,
                   ),
                   children: query.isEmpty
                       ? _home(context, l10n)
@@ -135,28 +123,11 @@ class SettingsSheet extends StatelessWidget {
                 ),
               ),
             ),
+            SafeArea(top: false, child: field),
           ],
         ),
       ),
     );
-  }
-
-  /// The front page: the profile card, then one line per category.
-  List<Widget> _home(BuildContext context, AppLocalizations l10n) {
-    final groups = _groups(context, l10n);
-    return [
-      for (final group in groups)
-        if (group is! _Section) group,
-      _SettingsCard(
-        children: [
-          for (final section in groups.whereType<_Section>())
-            _CategoryRow(
-              section: section,
-              onTap: () => _open(context, section),
-            ),
-        ],
-      ),
-    ];
   }
 
   /// Opens a category. One that holds a single screen opens that screen
@@ -232,8 +203,7 @@ class SettingsSheet extends StatelessWidget {
     await DailyNudge.apply(services: services);
   }
 
-  List<Widget> _groups(BuildContext context, AppLocalizations l10n) => [
-    _ProfileCard(services: services, preferences: preferences),
+  List<_Section> _groups(BuildContext context, AppLocalizations l10n) => [
     // Recurring items used to have a section here, because Settings was the
     // only place they could be reached from. They have a button in the bar
     // along the bottom of the timeline now, which is where they belong: a

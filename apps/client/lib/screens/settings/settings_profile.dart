@@ -1,131 +1,87 @@
 part of '../settings_sheet.dart';
 
-/// The name, above the settings rather than among them.
-///
-/// It had a section of its own — a labelled card holding one field — which is
-/// both more furniture than one text input needs and, being a section, put it
-/// somewhere in the middle of the run. As a header it reads as whose settings
-/// these are, which is what a name at the top of a settings screen means
-/// everywhere else.
-///
-/// Stateful for the same reason the row it replaces was: the sheet does not
-/// rebuild itself on a name change from the dialog it opens.
-class _ProfileCard extends StatefulWidget {
+/// Reuses the profile's own header and opens the same profile page.
+class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.services, required this.preferences});
 
   final NexServices services;
   final NexPreferences preferences;
 
-  @override
-  State<_ProfileCard> createState() => _ProfileCardState();
-}
-
-class _ProfileCardState extends State<_ProfileCard> {
-  Future<void> _edit() async {
-    await Navigator.push(
-      context,
-      NexPageRoute<void>(
-        builder: (_) => ProfileScreen(
-          services: widget.services,
-          preferences: widget.preferences,
+  void _open(BuildContext context, {bool portrait = false}) {
+    unawaited(
+      Navigator.push(
+        context,
+        NexPageRoute<void>(
+          builder: (_) => ProfileScreen(
+            services: services,
+            preferences: preferences,
+            openPortrait: portrait,
+          ),
         ),
       ),
     );
-    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final name = widget.preferences.displayName;
-    final photo = resolveProfilePhoto(
-      widget.services.mediaDir,
-      widget.preferences.profilePhotoPath,
-    );
-    final hasPhoto = photo != null;
+    final birthday = preferences.profileBirthday;
+    final portrait = preferences.profilePortrait;
+    final headline = portrait?.headline.trim() ?? '';
+    final summary = headline.isNotEmpty
+        ? headline
+        : portrait?.portrait.trim() ?? '';
     return Padding(
-      padding: const EdgeInsets.only(bottom: NexSpacing.lg),
+      padding: const EdgeInsets.only(bottom: NexSpacing.md),
       child: NexSurface(
         key: const ValueKey('settings-profile-surface'),
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(NexRadius.xl),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => unawaited(_edit()),
-          child: Padding(
-            padding: const EdgeInsets.all(NexSpacing.md),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: theme.colorScheme.surfaceContainerHigh,
-                  ),
-                  foregroundDecoration: hasPhoto
-                      ? BoxDecoration(
-                          shape: BoxShape.circle,
-                          image: DecorationImage(
-                            // The 48px circle does not need the photo's
-                            // full resolution as a texture.
-                            image: ResizeImage(FileImage(photo), width: 144),
-                            fit: BoxFit.cover,
-                            // A picture just replaced: the old file is gone
-                            // a frame before this card learns the new one.
-                            onError: (_, _) {},
-                          ),
-                        )
-                      : null,
-                  child: name == null && !hasPhoto
-                      // No name is not a blank circle: the placeholder says
-                      // what tapping would do.
-                      ? Icon(
-                          Icons.person_outline,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        )
-                      : hasPhoto
-                      ? null
-                      : Text(
-                          // `characters` rather than `[0]`: a Persian name's
-                          // first letter, and any emoji, is more than one code
-                          // unit, and slicing one in half renders as a box.
-                          name!.characters.first.toUpperCase(),
-                          style: theme.textTheme.titleLarge,
-                        ),
-                ),
-                const SizedBox(width: NexSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name ?? l10n.yourName,
-                        style: theme.textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.preferences.profileBio.trim().isEmpty
-                            ? l10n.profileOpenHint
-                            : widget.preferences.profileBio,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
+          onTap: () => _open(context),
+          child: ProfileHeader(
+            name: preferences.displayName ?? '',
+            bio: preferences.profileBio,
+            photo: resolveProfilePhoto(
+              services.mediaDir,
+              preferences.profilePhotoPath,
             ),
+            birthdayLine: birthday == null
+                ? null
+                : profileBirthdayCountdown(
+                    l10n,
+                    profileBirthdayInfo(
+                      birthday,
+                      DateTime.now(),
+                      solar: preferences.solarCalendar,
+                    ).daysUntil,
+                  ),
+            birthdayColor:
+                const {
+                  'classic',
+                  'graphite',
+                }.contains(preferences.effectiveThemePreset)
+                ? theme.colorScheme.onSurface
+                : null,
+            editProfile: true,
+            onPhoto: () => _open(context),
+            footer: summary.isEmpty
+                ? null
+                : NexSurface(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(NexRadius.lg),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      key: const ValueKey('settings-portrait-preview'),
+                      leading: const Icon(Icons.auto_awesome_outlined),
+                      title: Text(l10n.portraitTitle),
+                      subtitle: NexTextSurface(summary, maxLines: 2),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _open(context, portrait: true),
+                    ),
+                  ),
           ),
         ),
       ),
