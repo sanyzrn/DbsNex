@@ -50,7 +50,6 @@ extension _SettingsMatching on SettingsSheet {
       );
     }
     for (final group in _groups(context, l10n)) {
-      if (group is! _Section) continue;
       final rows = finds(group.title)
           ? group.children
           : [
