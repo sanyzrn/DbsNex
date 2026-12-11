@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.10.1
+
 - **Keep your reminder choices after a permission denial.** Grant notifications and try again from the same picker.
 - **Review a permanent deletion before it takes effect.** Leaving Trash while Undo is available keeps the note in Trash.
 - **Cheque plans keep their reminder time.** See the same installment amounts in plans and tracking, and get a warning when a cheque or plan has no future reminder.
@@ -19,7 +21,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Add attachments to voice notes.** Keep photos, files or extra clips alongside the original recording.
 - **Pinch in the notes list.** Pinching the greeting, Recap or tools no longer folds the notes below.
 - **Find audio transcription in Nex AI.** The hint below a recording points to the right action and only appears when transcription is available.
-- Swiping up to go Home from the bottom edge no longer scrolls module pages.
+- **Go Home without scrolling modules.** Swiping up from the Android gesture area leaves the module at the same scroll position.
 
 ## v2.10.0
 
