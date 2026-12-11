@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **See badges clearly on large media cards.** Attachment, urgent and reminder icons now stay readable over photos and videos.
 - **Add attachments to voice notes.** Keep photos, files or extra clips alongside the original recording.
 - **Pinch in the notes list.** Pinching the greeting, Recap or tools no longer folds the notes below.
 - **Find audio transcription in Nex AI.** The hint below a recording points to the right action and only appears when transcription is available.
