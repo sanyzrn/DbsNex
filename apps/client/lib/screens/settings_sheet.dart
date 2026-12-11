@@ -33,6 +33,7 @@ import '../platform/install_source.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/notification_settings.dart';
 import '../platform/nex_services.dart';
+import '../platform/text_sync_pairing.dart';
 import '../platform/profile_photo.dart';
 import '../platform/reminders.dart';
 import '../platform/timeline_shelves.dart';
@@ -46,6 +47,7 @@ import '../platform/app_icon.dart';
 import '../platform/hold_menu.dart';
 import '../platform/theme_presets.dart';
 import 'backup_screen.dart';
+import 'text_sync_screen.dart';
 import 'guide_screen.dart';
 import 'assistant_screen.dart';
 import 'brief_screen.dart';
@@ -664,11 +666,21 @@ class SettingsSheet extends StatelessWidget {
           text: 'import Google Keep Takeout archive درون‌ریزی',
           child: _ImportRow(services: services, preferences: preferences),
         ),
-        // Sync is not offered here. The server exists and the client talks
-        // to it, but there is no pairing flow in the app — the row asked
-        // people to paste a base URL and a bearer token they have no way to
-        // obtain, which is a setting that can only be got wrong. The code
-        // stays; the row comes back when there is a way to pair.
+        if (nexTextSyncBetaAvailable)
+          _Row(
+            icon: Icons.sync,
+            title: textSyncTitle(context),
+            keywords: 'pair text sync همگام‌سازی جفت‌سازی',
+            onTap: () => Navigator.push(
+              context,
+              NexPageRoute<void>(
+                builder: (_) => TextSyncScreen(
+                  services: services,
+                  preferences: preferences,
+                ),
+              ),
+            ),
+          ),
       ],
     ),
     _Section(

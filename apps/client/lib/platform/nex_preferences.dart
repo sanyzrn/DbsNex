@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart' show TextSyncPairing;
 import 'package:nex_ui/nex_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +20,7 @@ import 'chat_history.dart';
 import 'editor_drafts.dart';
 import 'hold_menu.dart';
 import 'theme_presets.dart';
+import 'text_sync_pairing.dart';
 import 'timeline_shelves.dart';
 import 'vault_store.dart';
 
@@ -194,6 +196,7 @@ class NexPreferences extends _PreferencesStore
       key != _kSyncBaseUrl &&
       !key.startsWith('ai.key.') &&
       !key.startsWith('restore.') &&
+      !key.startsWith('sync.beta.') &&
       // A folder grant belongs to the phone that was given it.
       !key.startsWith('backup_folder.');
 
@@ -414,6 +417,7 @@ class NexPreferences extends _PreferencesStore
       const FlutterSecureStorage(aOptions: AndroidOptions(resetOnError: false)),
     );
     await preferences._migrateAndHydrateApiKeys();
+    if (nexTextSyncBetaAvailable) await preferences._loadTextSyncPairing();
     return preferences;
   }
 
@@ -677,6 +681,48 @@ class NexPreferences extends _PreferencesStore
       _secureApiKeys[_kSecureSyncToken] = value;
       await _prefs.remove(_kSyncBearerToken);
     }
+    _notifyNow();
+  }
+
+  static const _textSyncKey = 'nex.text_sync_pairing';
+  static const _textSyncSuccessKey = 'sync.beta.last_success';
+  TextSyncPairing? _textSyncPairing;
+  bool _textSyncPairingUnavailable = false;
+  bool get textSyncPairingUnavailable => _textSyncPairingUnavailable;
+  TextSyncPairing? get textSyncPairing => _textSyncPairing;
+  DateTime? get textSyncLastSuccess =>
+      DateTime.tryParse(_prefs.getString(_textSyncSuccessKey) ?? '');
+
+  Future<void> _loadTextSyncPairing() async {
+    try {
+      final value = await _secureStorage.read(key: _textSyncKey);
+      if (value != null) {
+        _textSyncPairing = TextSyncPairing.fromJson(
+          jsonDecode(value) as Map<String, dynamic>,
+        );
+      }
+    } catch (_) {
+      _textSyncPairing = null;
+      _textSyncPairingUnavailable = true;
+    }
+  }
+
+  Future<void> saveTextSyncPairing(TextSyncPairing pairing) async {
+    final value = jsonEncode(pairing.toJson());
+    await _secureStorage.write(key: _textSyncKey, value: value);
+    if (await _secureStorage.read(key: _textSyncKey) != value) {
+      throw StateError('Could not save pairing');
+    }
+    _textSyncPairing = pairing;
+    await _prefs.remove(_textSyncSuccessKey);
+    _notifyNow();
+  }
+
+  Future<void> markTextSyncSuccess() async {
+    await _prefs.setString(
+      _textSyncSuccessKey,
+      DateTime.now().toUtc().toIso8601String(),
+    );
     _notifyNow();
   }
 

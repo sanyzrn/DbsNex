@@ -322,7 +322,8 @@ class InProcessDb implements NexDb {
       _repo.hasUntaggedTimelineNotes();
 
   @override
-  Future<bool> pendingSyncWork() async => _repo.hasPendingSyncWork();
+  Future<bool> pendingSyncWork({bool textOnly = false}) async =>
+      _repo.hasPendingSyncWork(textOnly: textOnly);
 
   @override
   Future<Map<String, int>> timelineShelfCounts() async =>
@@ -677,19 +678,35 @@ class InProcessDb implements NexDb {
   Future<void> purgeDeletedBefore(
     DateTime cutoff, {
     bool syncConfigured = false,
-  }) async =>
-      _maintenance.purgeDeletedBefore(cutoff, syncConfigured: syncConfigured);
+    bool textOnly = false,
+  }) async => _maintenance.purgeDeletedBefore(
+    cutoff,
+    syncConfigured: syncConfigured,
+    textOnly: textOnly,
+  );
 
   @override
   Future<int> sweepOrphanMedia() async => _maintenance.sweepOrphanMedia();
 
   @override
-  Future<bool> purgeNote(String id, {bool syncConfigured = false}) async =>
-      _maintenance.purgeNote(id, syncConfigured: syncConfigured);
+  Future<bool> purgeNote(
+    String id, {
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) async => _maintenance.purgeNote(
+    id,
+    syncConfigured: syncConfigured,
+    textOnly: textOnly,
+  );
 
   @override
-  Future<void> purgeAllDeleted({bool syncConfigured = false}) async =>
-      _maintenance.purgeAllDeleted(syncConfigured: syncConfigured);
+  Future<void> purgeAllDeleted({
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) async => _maintenance.purgeAllDeleted(
+    syncConfigured: syncConfigured,
+    textOnly: textOnly,
+  );
 
   @override
   Future<List<TagUsage>> tagUsage({bool timelineOnly = false}) async =>
@@ -828,12 +845,14 @@ class InProcessDb implements NexDb {
   Future<SyncResult> sync({
     required String baseUrl,
     String? bearerToken,
+    String? pairedDeviceId,
   }) async {
     final client = SyncClient(
       baseUrl: baseUrl,
-      deviceId: deviceId,
+      deviceId: pairedDeviceId ?? deviceId,
       repo: _repo,
       bearerToken: bearerToken,
+      textOnly: pairedDeviceId != null,
     );
     try {
       return await client.sync();

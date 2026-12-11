@@ -43,6 +43,9 @@ extension NexBackupServices on NexServices {
   Future<RestartRequired> _restoreExclusively(
     Future<RestartRequired> Function() restore,
   ) async {
+    if (textSyncConnected || _pairingTextSync) {
+      throw const DisconnectTextSyncBeforeRestore();
+    }
     if (_closed || _restoring) {
       throw StateError('Restore already in progress or session closed');
     }
@@ -384,74 +387,6 @@ extension NexBackupServices on NexServices {
   Future<void> backupNow() async {
     await worker.backup(backupDir, mediaDir: mediaDir);
     await _backupPolicy.markDone();
-  }
-
-  /// Runs a sync cycle against the user-configured endpoint.
-  ///
-  /// There is no default endpoint: http://127.0.0.1:4000 resolved to the device
-  /// itself and is blocked as cleartext on Android 9+. Release builds refuse a
-  /// non-HTTPS endpoint outright.
-  Future<SyncResult> syncNow({String? baseUrl, String? bearerToken}) async {
-    final url = baseUrl ?? _preferences.syncBaseUrl;
-    if (url == null || url.isEmpty) throw const SyncNotConfigured();
-
-    final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasAuthority) throw const SyncNotConfigured();
-
-    if (uri.scheme != 'https' && kReleaseMode) {
-      throw StateError('Refusing to sync over cleartext in a release build.');
-    }
-
-    final SyncResult result;
-    try {
-      result = await worker.sync(
-        baseUrl: url,
-        bearerToken: bearerToken ?? _preferences.syncBearerToken,
-      );
-    } catch (error) {
-      // Recorded before it is rethrown, because every caller catches this
-      // with `catch (_)` and shows one sentence that names neither the
-      // operation nor the reason. The banner is also transient: it appears
-      // at the top of whatever screen you are on and is gone before you have
-      // worked out what it was about. The server's own words — a status code,
-      // a constraint name — survive here, in the file "Share diagnostics"
-      // sends, so a failure can still be read after the banner has gone.
-      unawaited(
-        NexServices.noteDiagnostic('sync failed: ${error.runtimeType}'),
-      );
-      // The pull half of the cycle already applied the server's rows before
-      // the push failed — the client banks the pull on purpose. Those rows
-      // must reach the screen even though this cycle reports failure, or
-      // peers' notes wait for the next resume to appear.
-      try {
-        await refreshTimeline();
-      } catch (_) {
-        // Preserve the sync failure if the refresh itself cannot read.
-      }
-      rethrow;
-    }
-    // A cycle can succeed and still have things to say. Per-item rejections
-    // stay in the outbox and are retried, but a note id the server says
-    // belongs to another account never converges — and without a line here,
-    // a permanently stuck item is indistinguishable from a quiet life.
-    if (result.rejected.isNotEmpty) {
-      unawaited(
-        NexServices.noteDiagnostic(
-          'sync rejected ${result.rejected.length} item(s): '
-          '${result.rejected.take(5).join(', ')}',
-        ),
-      );
-    }
-    if (result.skippedUnknownTypes > 0) {
-      unawaited(
-        NexServices.noteDiagnostic(
-          'sync skipped ${result.skippedUnknownTypes} note(s) with types '
-          'this build does not know',
-        ),
-      );
-    }
-    await refreshTimeline();
-    return result;
   }
 
   /// Newest-first list of local SQLite backup files (FR-7.2).

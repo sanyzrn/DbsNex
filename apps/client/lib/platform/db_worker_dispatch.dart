@@ -210,7 +210,9 @@ class _Worker {
       _DbCommand.pinnedNoteCount => repo.pinnedNoteCount(),
       _DbCommand.libraryNoteCounts => repo.libraryNoteCounts(),
       _DbCommand.hasUntaggedTimelineNotes => repo.hasUntaggedTimelineNotes(),
-      _DbCommand.pendingSyncWork => repo.hasPendingSyncWork(),
+      _DbCommand.pendingSyncWork => repo.hasPendingSyncWork(
+        textOnly: arg('textOnly') == true,
+      ),
       _DbCommand.timelineShelfCounts => repo.timelineShelfCounts(),
       _DbCommand.setAside => repo.setAside(
         arg('id')! as String,
@@ -415,16 +417,19 @@ class _Worker {
         () => maintenance.purgeDeletedBefore(
           arg('cutoff')! as DateTime,
           syncConfigured: arg('syncConfigured') == true,
+          textOnly: arg('textOnly') == true,
         ),
       ),
       _DbCommand.sweepOrphanMedia => maintenance.sweepOrphanMedia(),
       _DbCommand.purgeNote => maintenance.purgeNote(
         arg('id')! as String,
         syncConfigured: arg('syncConfigured') == true,
+        textOnly: arg('textOnly') == true,
       ),
       _DbCommand.purgeAllDeleted => NexDbWorker._voided(
         () => maintenance.purgeAllDeleted(
           syncConfigured: arg('syncConfigured') == true,
+          textOnly: arg('textOnly') == true,
         ),
       ),
       _DbCommand.tagUsage => maintenance.tagUsage(
@@ -537,6 +542,7 @@ class _Worker {
       _DbCommand.sync => _sync(
         arg('baseUrl')! as String,
         arg('bearerToken') as String?,
+        arg('pairedDeviceId') as String?,
       ),
       _DbCommand.close => NexDbWorker._voided(() {
         _cloudAdapter?.close();
@@ -548,21 +554,22 @@ class _Worker {
     };
   }
 
-  Future<SyncResult> _sync(String url, String? token) {
+  Future<SyncResult> _sync(String url, String? token, String? pairedDeviceId) {
     final result = _syncTail.then((_) async {
       // The same endpoint and token reuse the same client — see
       // [_syncClient]. A change in either is the one rebuild trigger.
-      final key = '$url|${token ?? ''}';
+      final key = '$url|${token ?? ''}|${pairedDeviceId ?? ''}';
       if (_syncClient == null || key != _syncClientKey) {
         _syncClient?.close();
         _syncClient = SyncClient(
           baseUrl: url,
-          deviceId: boot.deviceId,
+          deviceId: pairedDeviceId ?? boot.deviceId,
           repo: repo,
           bearerToken: token,
           // The isolate's media tree, so the cycle can move the bytes behind
           // the hashes the notes reference (see SyncClient.mediaDir).
-          mediaDir: boot.mediaDir,
+          mediaDir: pairedDeviceId == null ? boot.mediaDir : null,
+          textOnly: pairedDeviceId != null,
         );
         _syncClientKey = key;
       }

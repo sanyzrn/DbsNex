@@ -25,6 +25,7 @@ import '../platform/os_capture_bridge.dart';
 import '../restart_scope.dart';
 import '../widgets/nex_dialog.dart';
 import '../widgets/nex_banner.dart';
+import '../widgets/feature_label.dart';
 import '../widgets/recovery_code.dart';
 import '../widgets/settings_group.dart';
 
@@ -462,6 +463,16 @@ class _BackupScreenState extends State<BackupScreen> {
     String? name,
     bool full = false,
   }) async {
+    if (widget.services.textSyncConnected) {
+      _say(
+        nexLabel(
+          context,
+          'Disconnect device sync before restoring a backup.',
+          'پیش از بازیابی پشتیبان، اتصال همگام‌سازی دستگاه را قطع کنید.',
+        ),
+      );
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     final missing = full
         ? const <String>[]
