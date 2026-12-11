@@ -944,26 +944,32 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
 
-    // The front page is one line per category, each with what it is set to;
-    // no setting's own controls are on it.
+    // The groups are built lazily, so visit each category in visual order
+    // rather than expecting offscreen groups to already be mounted.
+    final settingsScroll = find.descendant(
+      of: find.byKey(const ValueKey('settings-home')),
+      matching: find.byType(Scrollable),
+    );
     for (final id in [
+      'intelligence',
       'appearance',
       'language',
+      'widgets',
       'capture',
       'gestures',
       'notifications',
-      'widgets',
-      'intelligence',
       'security',
       'data',
       'about',
     ]) {
-      expect(
-        find.byKey(ValueKey('settings-category-$id'), skipOffstage: false),
-        findsOneWidget,
-        reason: id,
-      );
+      final row = find.byKey(ValueKey('settings-category-$id'));
+      await tester.scrollUntilVisible(row, 200, scrollable: settingsScroll);
+      await tester.pumpAndSettle();
+      expect(row.hitTestable(), findsOneWidget, reason: id);
     }
+    final position = tester.state<ScrollableState>(settingsScroll).position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pumpAndSettle();
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Swipe actions'), findsNothing);
     expect(find.text('Comfort Mode'), findsNothing);
@@ -1926,7 +1932,18 @@ bool _isEmoji(int rune) =>
 /// category has its own page instead of folding open in place.
 Future<void> openSettingsCategory(WidgetTester tester, String id) async {
   final row = find.byKey(ValueKey('settings-category-$id'));
-  await tester.ensureVisible(row);
+  if (row.evaluate().isEmpty) {
+    final scrollable = find.descendant(
+      of: find.byKey(const ValueKey('settings-home')),
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(row, 200, scrollable: scrollable);
+  } else {
+    await tester.ensureVisible(row);
+  }
   await tester.pumpAndSettle();
   await tester.tap(row);
   await tester.pumpAndSettle();

@@ -1,5 +1,63 @@
 part of '../settings_sheet.dart';
 
+extension _SettingsHome on SettingsSheet {
+  /// Groups only the links, not the settings inside them. Search and
+  /// category navigation still use the same section definitions.
+  List<Widget> _home(BuildContext context, AppLocalizations l10n) {
+    final sections = {
+      for (final section in _groups(context, l10n)) section.id: section,
+    };
+
+    Widget card(List<String> ids, {String? heading}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (heading != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: NexSpacing.md,
+              end: NexSpacing.md,
+              top: NexSpacing.sm,
+              bottom: NexSpacing.xs,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                heading,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+          ),
+        _SettingsCard(
+          children: [
+            for (final id in ids)
+              _CategoryRow(
+                section: sections[id]!,
+                onTap: () => _open(context, sections[id]!),
+              ),
+          ],
+        ),
+      ],
+    );
+
+    return [
+      _ProfileCard(services: services, preferences: preferences),
+      card(['intelligence']),
+      card([
+        'appearance',
+        'language',
+        'widgets',
+      ], heading: l10n.settingsPersonalization),
+      card([
+        'capture',
+        'gestures',
+        'notifications',
+      ], heading: l10n.settingsUsingNex),
+      card(['security', 'data'], heading: l10n.settingsPrivacyAndData),
+      card(['about']),
+    ];
+  }
+}
+
 /// Sends the user to the OS screen, and says so when there isn't one.
 ///
 /// A row that silently does nothing is worse than a row that is not there;
@@ -205,7 +263,6 @@ class _SettingsCategoryScreen extends StatelessWidget {
 
   _Section _section(BuildContext context) => sheet
       ._groups(context, AppLocalizations.of(context))
-      .whereType<_Section>()
       .firstWhere((section) => section.id == id);
 
   @override

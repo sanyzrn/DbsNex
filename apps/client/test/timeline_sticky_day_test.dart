@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
+import 'package:nex_client/widgets/nex_brand.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_data/nex_data.dart';
 
@@ -85,4 +87,75 @@ void main() {
       matches(RegExp(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{4}/')),
     );
   });
+
+  for (final reduced in [false, true]) {
+    testWidgets('one logo tap returns to the top, reduced motion=$reduced', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduced);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      final list = find.byType(CustomScrollView);
+      final position = tester
+          .widget<CustomScrollView>(list)
+          .controller!
+          .position;
+      await tester.drag(list, const Offset(0, -1100));
+      await tester.pumpAndSettle();
+      final oldOffset = position.pixels;
+      expect(oldOffset, greaterThan(700));
+
+      final logo = find.byType(NexLivingLogotype);
+      final animation =
+          tester
+                  .widget<AnimatedBuilder>(
+                    find.descendant(
+                      of: logo,
+                      matching: find.byType(AnimatedBuilder),
+                    ),
+                  )
+                  .animation
+              as Animation<double>;
+      await tester.tap(logo);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 70));
+      if (reduced) {
+        expect(animation.value, 0);
+        expect(position.pixels, position.minScrollExtent);
+      } else {
+        expect(animation.value, inExclusiveRange(0.0, 1.0));
+        expect(
+          position.pixels,
+          inExclusiveRange(position.minScrollExtent, oldOffset),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(position.pixels, position.minScrollExtent);
+
+      if (reduced) {
+        await tester.drag(list, const Offset(0, -1100));
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(position.minScrollExtent));
+        expect(find.byTooltip('Scroll to top'), findsOneWidget);
+        final logoArt = find.descendant(
+          of: logo,
+          matching: find.byType(AnimatedBuilder),
+        );
+        final focus = Focus.of(tester.element(logoArt))..requestFocus();
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(position.pixels, position.minScrollExtent);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

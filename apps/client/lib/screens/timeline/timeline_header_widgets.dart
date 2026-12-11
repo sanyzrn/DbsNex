@@ -1,25 +1,18 @@
 part of '../timeline_screen.dart';
 
-/// The app's own mark, in the corner the app bar used to spend on a title.
-///
-/// Bare, on no ground of its own. It had a rounded tile behind it to match the
-/// footprint of the two icon buttons opposite — but those are buttons and
-/// this is not, so the tile was claiming an affordance the mark does not have,
-/// and it read as a fourth button that does nothing. A touch on it plays its
-/// movement, a small thing to find rather than a control.
-///
-/// The "nex" wordmark, drawn from the brand's own vectors ([NexLogotype])
-/// rather than a picture, so it stays crisp and follows light and dark.
-/// [_height] puts its letters on the same optical line as the icons across
-/// from it.
+/// The app's wordmark. Its existing motion plays on the same tap that
+/// takes the reader back to the top of the timeline.
 class _WordmarkTile extends StatelessWidget {
-  const _WordmarkTile();
+  const _WordmarkTile({required this.onTap});
 
-  static const _height = 16.0;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) =>
-      const NexLivingLogotype(height: _height);
+  Widget build(BuildContext context) => NexLivingLogotype(
+    height: 16,
+    onTap: onTap,
+    tapHint: AppLocalizations.of(context).timelineScrollToTop,
+  );
 }
 
 /// The day's header settling back as the notes come up over it.

@@ -49,9 +49,11 @@ extension _TimelineLayout on TimelineScreenState {
                   // still Nex.
                   NexInlineReveal(
                     shown: !_searching,
-                    child: const Padding(
-                      padding: EdgeInsetsDirectional.only(end: NexSpacing.md),
-                      child: _WordmarkTile(),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: NexSpacing.md,
+                      ),
+                      child: _WordmarkTile(onTap: _scrollToTop),
                     ),
                   ),
                   if (searchInBar)

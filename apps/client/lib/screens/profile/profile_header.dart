@@ -78,6 +78,8 @@ class ProfileHeader extends StatelessWidget {
     required this.birthdayLine,
     required this.onPhoto,
     this.birthdayColor,
+    this.editProfile = false,
+    this.footer,
   });
 
   final File? photo;
@@ -92,6 +94,11 @@ class ProfileHeader extends StatelessWidget {
   /// Opens the photo choices.
   final VoidCallback onPhoto;
 
+  /// In Settings, the avatar opens the existing profile rather than
+  /// opening the photo chooser on the wrong screen.
+  final bool editProfile;
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -99,6 +106,21 @@ class ProfileHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final ink = scheme.onPrimaryContainer;
     final trimmed = name.trim();
+    final nameLabel = Text(
+      trimmed.isEmpty ? l10n.yourName : trimmed,
+      textAlign: TextAlign.center,
+      textDirection: nexDirectionOf(trimmed),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.headlineSmall?.copyWith(
+        color: editProfile
+            ? scheme.onSurface
+            : trimmed.isEmpty
+            ? ink.withValues(alpha: 0.6)
+            : ink,
+        fontWeight: FontWeight.w600,
+      ),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(NexRadius.xl),
       child: DecoratedBox(
@@ -128,25 +150,39 @@ class ProfileHeader extends StatelessWidget {
                   _ProfileAvatar(
                     photo: photo,
                     name: trimmed,
-                    tooltip: l10n.profileChangePhoto,
+                    tooltip: editProfile
+                        ? l10n.profileOpenHint
+                        : l10n.profileChangePhoto,
+                    badge: editProfile
+                        ? Icons.edit_outlined
+                        : Icons.photo_camera_outlined,
                     onTap: onPhoto,
                   ),
                   const SizedBox(height: NexSpacing.md),
-                  Text(
-                    trimmed.isEmpty ? l10n.yourName : trimmed,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: trimmed.isEmpty ? ink.withValues(alpha: 0.6) : ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  if (editProfile)
+                    DecoratedBox(
+                      // The moving constellation stays behind the card, not
+                      // behind the name, where it can lower text contrast.
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(NexRadius.xl),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NexSpacing.md,
+                          vertical: NexSpacing.sm,
+                        ),
+                        child: nameLabel,
+                      ),
+                    )
+                  else
+                    nameLabel,
                   if (bio.trim().isNotEmpty) ...[
                     const SizedBox(height: NexSpacing.xs),
                     Text(
                       bio.trim(),
                       textAlign: TextAlign.center,
+                      textDirection: nexDominantDirectionOf(bio),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -176,16 +212,23 @@ class ProfileHeader extends StatelessWidget {
                               color: birthdayColor ?? ink,
                             ),
                             const SizedBox(width: NexSpacing.xs),
-                            Text(
-                              line,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: birthdayColor ?? ink,
+                            Flexible(
+                              child: Text(
+                                line,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: birthdayColor ?? ink,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
+                  ],
+                  if (footer case final content?) ...[
+                    const SizedBox(height: NexSpacing.md),
+                    content,
                   ],
                 ],
               ),
@@ -205,12 +248,14 @@ class _ProfileAvatar extends StatelessWidget {
     required this.photo,
     required this.name,
     required this.tooltip,
+    required this.badge,
     required this.onTap,
   });
 
   final File? photo;
   final String name;
   final String tooltip;
+  final IconData badge;
   final VoidCallback onTap;
 
   static const _size = 112.0;
@@ -295,11 +340,7 @@ class _ProfileAvatar extends StatelessWidget {
                       color: scheme.primary,
                       border: Border.all(color: scheme.surface, width: 3),
                     ),
-                    child: Icon(
-                      Icons.photo_camera_outlined,
-                      size: 16,
-                      color: scheme.onPrimary,
-                    ),
+                    child: Icon(badge, size: 16, color: scheme.onPrimary),
                   ),
                 ),
               ),

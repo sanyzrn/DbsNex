@@ -1,7 +1,6 @@
 part of '../settings_sheet.dart';
 
-/// What the search field at the top of Settings finds. Split out of
-/// settings_sheet.dart (REL-10).
+/// What the pinned Settings search field finds.
 extension _SettingsMatching on SettingsSheet {
   /// Every row, from every section, that the query finds — each still the
   /// real row, so a switch found here is switched here (W6.6). A section
@@ -50,7 +49,6 @@ extension _SettingsMatching on SettingsSheet {
       );
     }
     for (final group in _groups(context, l10n)) {
-      if (group is! _Section) continue;
       final rows = finds(group.title)
           ? group.children
           : [

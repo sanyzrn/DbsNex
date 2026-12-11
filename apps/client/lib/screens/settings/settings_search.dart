@@ -70,7 +70,7 @@ class _SettingsSearchState extends State<_SettingsSearch> {
     final field = Padding(
       padding: const EdgeInsets.fromLTRB(
         NexSpacing.md,
-        0,
+        NexSpacing.xs,
         NexSpacing.md,
         NexSpacing.sm,
       ),

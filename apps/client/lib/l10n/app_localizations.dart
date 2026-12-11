@@ -632,6 +632,30 @@ abstract class AppLocalizations {
   /// **'Writing portrait'**
   String get disclosurePortrait;
 
+  /// No description provided for @settingsPersonalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalization'**
+  String get settingsPersonalization;
+
+  /// No description provided for @settingsUsingNex.
+  ///
+  /// In en, this message translates to:
+  /// **'Using Nex'**
+  String get settingsUsingNex;
+
+  /// No description provided for @settingsPrivacyAndData.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy and data'**
+  String get settingsPrivacyAndData;
+
+  /// No description provided for @timelineScrollToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll to top'**
+  String get timelineScrollToTop;
+
   /// No description provided for @profileTitle.
   ///
   /// In en, this message translates to:

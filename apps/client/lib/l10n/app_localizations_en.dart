@@ -395,6 +395,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disclosurePortrait => 'Writing portrait';
 
   @override
+  String get settingsPersonalization => 'Personalization';
+
+  @override
+  String get settingsUsingNex => 'Using Nex';
+
+  @override
+  String get settingsPrivacyAndData => 'Privacy and data';
+
+  @override
+  String get timelineScrollToTop => 'Scroll to top';
+
+  @override
   String get profileTitle => 'Profile';
 
   @override

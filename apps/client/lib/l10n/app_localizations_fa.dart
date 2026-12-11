@@ -387,6 +387,18 @@ class AppLocalizationsFa extends AppLocalizations {
   String get disclosurePortrait => 'پرترهٔ نوشتن';
 
   @override
+  String get settingsPersonalization => 'شخصی‌سازی';
+
+  @override
+  String get settingsUsingNex => 'کار با نکس';
+
+  @override
+  String get settingsPrivacyAndData => 'حریم خصوصی و داده‌ها';
+
+  @override
+  String get timelineScrollToTop => 'رفتن به بالای صفحه';
+
+  @override
   String get profileTitle => 'پروفایل';
 
   @override
