@@ -3104,6 +3104,48 @@ abstract class AppLocalizations {
   /// **'A complete backup, a backup, or a Nex export (.zip)'**
   String get restoreFromFileSub;
 
+  /// No description provided for @fullBackupAndroidSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Save an encrypted copy on this phone or in Google Drive'**
+  String get fullBackupAndroidSub;
+
+  /// No description provided for @fullBackupAndroidHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This encrypts your library, app settings, assistant history and service keys. Keep the recovery code separately to restore this file. In Android’s file picker, choose a folder on your phone or select Drive if it appears there.'**
+  String get fullBackupAndroidHint;
+
+  /// No description provided for @backupChooseLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where to save'**
+  String get backupChooseLocation;
+
+  /// No description provided for @restoreAndroidSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Nex backup or export from this phone or Google Drive'**
+  String get restoreAndroidSub;
+
+  /// No description provided for @restoreFullBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current library and settings with this backup? Nex keeps a safety copy of the current library on this device. If the file includes a private vault, Nex asks you to unlock the vault before replacing it.'**
+  String get restoreFullBody;
+
+  /// No description provided for @backupReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the selected file. Check your connection if the file is in Google Drive and try again.'**
+  String get backupReadFailed;
+
+  /// No description provided for @backupReadStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space on this phone to open the backup, then try again.'**
+  String get backupReadStorage;
+
   /// Heading above export and import
   ///
   /// In en, this message translates to:

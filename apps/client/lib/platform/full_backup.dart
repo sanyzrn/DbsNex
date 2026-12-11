@@ -11,10 +11,12 @@ import 'package:path/path.dart' as p;
 
 import 'authenticated_zip.dart';
 
-/// Library/model entries are portable files. The private preferences entry uses
-/// authenticated WinZip AES-256 with a generated 256-bit recovery key (not a
-/// human password, for which ZIP's inexpensive KDF would be insufficient).
+/// Complete backups use authenticated WinZip AES-256 with a generated 256-bit
+/// recovery key. Manual Android backups seal the entire legacy container as
+/// one entry, so the library, settings and optional files are bound together.
 abstract final class FullBackup {
+  static const _sealedEntry = 'sealed.nexfull';
+
   /// Android document providers may rename a .nexfull copy to .zip or .bin.
   /// Recognize the container by entries, without decrypting or trusting it.
   /// The actual restore still performs all authentication and validation.
@@ -30,11 +32,12 @@ abstract final class FullBackup {
         verify: true,
         throwOnError: true,
       );
-      return archive.length >= 3 &&
-          archive.length <= 5 &&
-          archive.findFile('format.json') != null &&
-          archive.findFile('settings.aes.zip') != null &&
-          archive.findFile('library.nexbak') != null;
+      return archive.findFile(_sealedEntry) != null ||
+          archive.length >= 3 &&
+              archive.length <= 5 &&
+              archive.findFile('format.json') != null &&
+              archive.findFile('settings.aes.zip') != null &&
+              archive.findFile('library.nexbak') != null;
     } catch (_) {
       return false;
     } finally {
@@ -50,6 +53,15 @@ abstract final class FullBackup {
     return base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
   }
 
+  static void _validateKey(String key) {
+    try {
+      if (base64Url.decode(key).length == 32) return;
+    } on FormatException {
+      // A decoder error can include the text the user tried as a key.
+    }
+    throw const FormatException('Invalid recovery code');
+  }
+
   static void create({
     required String library,
     required String output,
@@ -58,10 +70,9 @@ abstract final class FullBackup {
     String? model,
     String? modelHash,
     String? vaultFiles,
+    bool encryptLibrary = false,
   }) {
-    if (base64Url.decode(key).length != 32) {
-      throw const FormatException('Recovery key');
-    }
+    _validateKey(key);
     // The settings and the private attachment archive have to describe the
     // same backup. Writing a file whose encrypted settings say "vault" but
     // whose entries carry no vault-files.zip (or the reverse) produced a
@@ -87,6 +98,7 @@ abstract final class FullBackup {
     final encrypted = ZipEncoder(password: key).encode(privateZip);
     final encoder = ZipFileEncoder();
     final staging = File('$output.partial');
+    final sealed = File('${p.withoutExtension(output)}-sealed.nexfull.partial');
     try {
       encoder.create(staging.path);
       encoder.addArchiveFile(
@@ -109,13 +121,76 @@ abstract final class FullBackup {
         addBoundedZipFile(encoder, File(model), 'model.litertlm');
       }
       encoder.closeSync();
-      staging.renameSync(output);
+      if (encryptLibrary) {
+        final wrapper = ZipFileEncoder(password: key);
+        final input = InputFileStream(staging.path);
+        try {
+          wrapper.create(sealed.path);
+          // The inner archive is already compressed. With a password, the
+          // file-backed stored entry streams both on encode and on decode.
+          wrapper.addArchiveFile(
+            ArchiveFile.stream(_sealedEntry, input)
+              ..compression = CompressionType.none,
+          );
+        } finally {
+          try {
+            wrapper.closeSync();
+          } finally {
+            input.closeSync();
+          }
+        }
+        staging.deleteSync();
+        sealed.renameSync(output);
+      } else {
+        staging.renameSync(output);
+      }
     } catch (_) {
       try {
         encoder.closeSync();
       } catch (_) {}
       if (staging.existsSync()) staging.deleteSync();
+      if (sealed.existsSync()) sealed.deleteSync();
       rethrow;
+    }
+  }
+
+  /// Opens an encrypted complete backup inside caller-owned staging. Older
+  /// complete backups already expose the inner container and use the same
+  /// validation and settings-recovery path.
+  static String openContainer(String source, String directory, String key) {
+    final password = key.trim();
+    _validateKey(password);
+    final input = InputFileStream(source);
+    try {
+      final decoder = ZipDecoder();
+      final archive = decoder.decodeStream(
+        input,
+        verify: true,
+        throwOnError: true,
+        password: password,
+      );
+      final sealed = archive.findFile(_sealedEntry);
+      if (sealed == null) return source;
+      if (decoder.directory.fileHeaders.length != 1 ||
+          !sealed.isFile ||
+          sealed.isSymbolicLink ||
+          sealed.compression != CompressionType.none ||
+          sealed.size <= 0 ||
+          sealed.size >= File(source).lengthSync()) {
+        throw const FormatException('Invalid encrypted backup');
+      }
+      assertAuthenticatedZip(decoder);
+      final path = p.join(directory, 'container.nexfull');
+      try {
+        extractCheckedZipFile(sealed, path);
+      } catch (_) {
+        final partial = File(path);
+        if (partial.existsSync()) partial.deleteSync();
+        rethrow;
+      }
+      return path;
+    } finally {
+      input.closeSync();
     }
   }
 
@@ -147,9 +222,7 @@ abstract final class FullBackup {
     required String modelHash,
     required int modelBytes,
   }) {
-    if (base64Url.decode(key.trim()).length != 32) {
-      throw const FormatException('Recovery key');
-    }
+    _validateKey(key.trim());
     final input = InputFileStream(source);
     try {
       final archive = ZipDecoder().decodeStream(

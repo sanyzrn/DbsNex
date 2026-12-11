@@ -1228,6 +1228,13 @@
   "exportSub": "Notes as Markdown and JSON in a ZIP, readable without Nex. Cycle and module data are only in backups.",
   "restoreFromFile": "Restore or import from a file",
   "restoreFromFileSub": "A complete backup, a backup, or a Nex export (.zip)",
+  "fullBackupAndroidSub": "Save an encrypted copy on this phone or in Google Drive",
+  "fullBackupAndroidHint": "This encrypts your library, app settings, assistant history and service keys. Keep the recovery code separately to restore this file. In Android’s file picker, choose a folder on your phone or select Drive if it appears there.",
+  "backupChooseLocation": "Choose where to save",
+  "restoreAndroidSub": "Choose a Nex backup or export from this phone or Google Drive",
+  "restoreFullBody": "Replace the current library and settings with this backup? Nex keeps a safety copy of the current library on this device. If the file includes a private vault, Nex asks you to unlock the vault before replacing it.",
+  "backupReadFailed": "Couldn’t read the selected file. Check your connection if the file is in Google Drive and try again.",
+  "backupReadStorage": "Free up space on this phone to open the backup, then try again.",
   "exportTitle": "Backup & restore",
   "@exportTitle": {
     "description": "Heading above export and import"

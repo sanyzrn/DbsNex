@@ -1918,6 +1918,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'A complete backup, a backup, or a Nex export (.zip)';
 
   @override
+  String get fullBackupAndroidSub =>
+      'Save an encrypted copy on this phone or in Google Drive';
+
+  @override
+  String get fullBackupAndroidHint =>
+      'This encrypts your library, app settings, assistant history and service keys. Keep the recovery code separately to restore this file. In Android’s file picker, choose a folder on your phone or select Drive if it appears there.';
+
+  @override
+  String get backupChooseLocation => 'Choose where to save';
+
+  @override
+  String get restoreAndroidSub =>
+      'Choose a Nex backup or export from this phone or Google Drive';
+
+  @override
+  String get restoreFullBody =>
+      'Replace the current library and settings with this backup? Nex keeps a safety copy of the current library on this device. If the file includes a private vault, Nex asks you to unlock the vault before replacing it.';
+
+  @override
+  String get backupReadFailed =>
+      'Couldn’t read the selected file. Check your connection if the file is in Google Drive and try again.';
+
+  @override
+  String get backupReadStorage =>
+      'Free up space on this phone to open the backup, then try again.';
+
+  @override
   String get exportTitle => 'Backup & restore';
 
   @override

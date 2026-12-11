@@ -9,6 +9,44 @@ import 'package:path/path.dart' as p;
 /// bound, so a hostile `.nexfull` whose library entry claimed gigabytes was
 /// written to disk before any of the inner archive's own checks ran.
 void main() {
+  test('an encrypted container needs its recovery code and intact bytes', () {
+    final root = Directory.systemTemp.createTempSync('nex_full_auth_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final library = File(p.join(root.path, 'library.nexbak'))
+      ..writeAsStringSync('library content');
+    final output = p.join(root.path, 'provider-name.bin');
+    final key = FullBackup.newKey();
+    FullBackup.create(
+      library: library.path,
+      output: output,
+      settings: const {'version': 1},
+      key: key,
+      encryptLibrary: true,
+    );
+    expect(FullBackup.isFullBackup(output), isTrue);
+    final bytes = File(output).readAsBytesSync();
+    final truncated = File(p.join(root.path, 'truncated.nexfull'))
+      ..writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 2));
+    bytes[bytes.length ~/ 2] ^= 1;
+    final tampered = File(p.join(root.path, 'tampered.nexfull'))
+      ..writeAsBytesSync(bytes);
+
+    for (final (path, code) in [
+      (output, FullBackup.newKey()),
+      (tampered.path, key),
+      (truncated.path, key),
+    ]) {
+      expect(
+        () => FullBackup.openContainer(path, root.path, code),
+        throwsFormatException,
+      );
+      expect(
+        File(p.join(root.path, 'container.nexfull')).existsSync(),
+        isFalse,
+      );
+    }
+  });
+
   test(
     'a library entry far larger than its file is refused before unpacking',
     () {

@@ -92,10 +92,11 @@ void main() {
       ..writeAsBytesSync(ZipEncoder().encode(zip));
   }
 
-  for (final full in [false, true]) {
+  for (final format in ['library', 'legacy complete', 'encrypted complete']) {
     test(
-      'a newer library, full=$full, is refused with the session still usable',
+      'a newer $format backup is refused with the session still usable',
       () async {
+        final full = format != 'library';
         final original = (await h.services.captureText('Current note'))!;
         var selected = futureBackup();
         final key = FullBackup.newKey();
@@ -106,6 +107,7 @@ void main() {
             output: output,
             settings: h.preferences.backupSettings(),
             key: key,
+            encryptLibrary: format == 'encrypted complete',
           );
           selected = File(output);
         }

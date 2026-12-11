@@ -4,7 +4,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_data/nex_data.dart'
     show NexBackupArchive, NewerLibraryException;
@@ -19,6 +21,7 @@ import '../platform/app_lock.dart';
 import '../platform/sharing.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
+import '../platform/os_capture_bridge.dart';
 import '../restart_scope.dart';
 import '../widgets/nex_dialog.dart';
 import '../widgets/nex_banner.dart';
@@ -57,6 +60,7 @@ class _BackupScreenState extends State<BackupScreen> {
   /// one screen that exists to reassure them their data is recoverable.
   List<File>? _backups;
   bool _busy = false;
+  bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void initState() {
@@ -114,8 +118,12 @@ class _BackupScreenState extends State<BackupScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(l10n.fullBackupPrivateHint),
-                const SizedBox(height: 12),
+                Text(
+                  _android
+                      ? l10n.fullBackupAndroidHint
+                      : l10n.fullBackupPrivateHint,
+                ),
+                const SizedBox(height: NexSpacing.md),
                 NexRecoveryCode(key),
                 CheckboxListTile(
                   value: retainedKey,
@@ -142,13 +150,13 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
             FilledButton(
               onPressed: retainedKey ? () => Navigator.pop(ctx, true) : null,
-              child: Text(l10n.export),
+              child: Text(_android ? l10n.backupChooseLocation : l10n.export),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
     try {
       if (includeVault &&
           !await AppLockService().authenticate(
@@ -161,9 +169,24 @@ class _BackupScreenState extends State<BackupScreen> {
         key,
         includeModel: includeModel,
         includeVault: includeVault,
+        encryptLibrary: _android,
       );
-      if (!mounted) return;
-      await nexSendFileOut(path, mimeType: 'application/octet-stream');
+      if (_android) {
+        try {
+          if (!mounted) return;
+          final outcome = await nexSaveFileToDevice(
+            path,
+            name: p.basename(path),
+            mimeType: 'application/octet-stream',
+          );
+          if (outcome == SaveOutcome.saved) _say(l10n.savedToDevice);
+          if (outcome == SaveOutcome.failed) _say(l10n.saveToDeviceFailed);
+        } finally {
+          await _discardFileCopy(path);
+        }
+      } else if (mounted) {
+        await nexSendFileOut(path, mimeType: 'application/octet-stream');
+      }
     } catch (error) {
       unawaited(NexCrashLog.handled('backup.share', error));
       _say(l10n.backupFailed);
@@ -310,36 +333,33 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<String?> _askRecoveryKey() async {
-    final controller = TextEditingController();
     final l10n = AppLocalizations.of(context);
-    try {
-      return await nexShowDialog<String>(
-        context: context,
-        builder: (ctx) => NexAlertDialog(
-          title: Text(l10n.backupRecoveryKey),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            obscureText: true,
-            textDirection: TextDirection.ltr,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: Text(l10n.restore),
-            ),
-          ],
+    var code = '';
+    return nexShowDialog<String>(
+      context: context,
+      builder: (ctx) => NexAlertDialog(
+        title: Text(l10n.backupRecoveryKey),
+        content: TextField(
+          onChanged: (value) => code = value.trim(),
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          obscureText: true,
+          textDirection: TextDirection.ltr,
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, code),
+            child: Text(l10n.restore),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _export() => _guard(() async {
@@ -360,7 +380,7 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   });
 
-  Future<void> _import(String path) => _guard(() async {
+  Future<void> _import(String path) async {
     final l10n = AppLocalizations.of(context);
     try {
       final result = await widget.services.importArchive(path);
@@ -390,16 +410,8 @@ class _BackupScreenState extends State<BackupScreen> {
     } catch (error) {
       unawaited(NexCrashLog.handled('import.data', error));
       _say('${l10n.importFailed} (${NexServices.describeFailure(error)})');
-    } finally {
-      // On failure too (SEC-01): a plaintext export must never stay parked
-      // in the picker's cache copy because the import itself went wrong.
-      try {
-        await discardPickedCopy(path, await getTemporaryDirectory());
-      } catch (_) {
-        // Cleanup must not change the import result.
-      }
     }
-  });
+  }
 
   Future<void> _shareBackup(File backup) => _guard(() async {
     try {
@@ -445,9 +457,15 @@ class _BackupScreenState extends State<BackupScreen> {
 
   Future<void> _restore(File backup) => _guard(() => _confirmRestore(backup));
 
-  Future<void> _confirmRestore(File backup) async {
+  Future<void> _confirmRestore(
+    File backup, {
+    String? name,
+    bool full = false,
+  }) async {
     final l10n = AppLocalizations.of(context);
-    final missing = await _rescueInventory(backup.path);
+    final missing = full
+        ? const <String>[]
+        : await _rescueInventory(backup.path);
     if (!mounted) return;
     final ok = await nexShowDialog<bool>(
       context: context,
@@ -455,7 +473,7 @@ class _BackupScreenState extends State<BackupScreen> {
         title: Text(l10n.restoreBackup),
         content: NexDialogBody(
           child: Text(
-            '${l10n.restoreBody}\n\n${p.basename(backup.path)}'
+            '${full ? l10n.restoreFullBody : l10n.restoreBody}\n\n${name ?? p.basename(backup.path)}'
             '${missing.isEmpty ? '' : '\n\n${l10n.rescueBackupWarning}\n${l10n.rescueBackupMissing(missing.length)}\n${missing.take(10).join('\n')}'}',
           ),
         ),
@@ -475,12 +493,8 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       // The restore invalidates the whole service graph; the returned token
       // is the contract that the caller must rebuild it.
-      final path = backup.path;
-      final full =
-          path.toLowerCase().endsWith('.nexfull') ||
-          await FullBackup.detect(path);
       final key = full ? await _askRecoveryKey() : null;
-      if (full && (key == null || key.isEmpty)) return;
+      if (!mounted || (full && (key == null || key.isEmpty))) return;
       final result = full
           ? await widget.services.restoreFullBackup(
               backup,
@@ -509,7 +523,7 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
         );
       }
-      restart();
+      if (mounted) restart();
     } on NewerLibraryException {
       if (!mounted) return;
       nexShowBanner(
@@ -556,32 +570,59 @@ class _BackupScreenState extends State<BackupScreen> {
 
   /// One picker for every file Nex reads back: a complete backup, a library
   /// backup, or an export. Which one it is decides what happens to it.
-  Future<void> _restoreFromFile() async {
-    final file = await openFile(
-      // Android document providers cannot consistently map Nex's private
-      // extensions to MIME types. Let the file format validator decide.
-      acceptedTypeGroups: Platform.isAndroid
-          ? const []
-          : const [
-              XTypeGroup(
-                label: 'Nex',
-                extensions: ['nexfull', 'nexbak', 'sqlite', 'zip'],
-              ),
-            ],
-    );
-    if (file == null) return;
-    final path = file.path;
-    if (path.toLowerCase().endsWith('.zip') &&
-        !await FullBackup.detect(path) &&
-        !await NexBackupArchive.detect(path)) {
-      await _import(file.path);
-      return;
-    }
+  Future<void> _restoreFromFile() => _guard(() async {
+    final l10n = AppLocalizations.of(context);
+    String? path;
     try {
-      if (mounted) await _restore(File(file.path));
+      final String name;
+      if (_android) {
+        final file = await OsCaptureBridge.pickFile(backup: true);
+        if (file == null) return;
+        path = file.path;
+        name = file.filename;
+      } else {
+        final file = await openFile(
+          acceptedTypeGroups: const [
+            XTypeGroup(
+              label: 'Nex',
+              extensions: ['nexfull', 'nexbak', 'sqlite', 'zip'],
+            ),
+          ],
+        );
+        if (file == null) return;
+        path = file.path;
+        name = file.name;
+      }
+      if (!mounted) return;
+      final extension = p.extension(name).toLowerCase();
+      final full = extension == '.nexfull' || await FullBackup.detect(path);
+      final readableExport =
+          !full && extension == '.zip' && !await NexBackupArchive.detect(path);
+      if (!mounted) return;
+      if (readableExport) {
+        await _import(path);
+      } else {
+        await _confirmRestore(File(path), name: name, full: full);
+      }
+    } on PlatformException catch (error) {
+      _say(
+        error.code == 'backup_storage'
+            ? l10n.backupReadStorage
+            : l10n.backupReadFailed,
+      );
+    } catch (error) {
+      unawaited(NexCrashLog.handled('restore.pick', error));
+      _say(l10n.backupReadFailed);
     } finally {
-      // A whole library, unencrypted, in the picker's copy (SEC-01).
-      await discardPickedCopy(file.path, await getTemporaryDirectory());
+      if (path != null && _android) await _discardFileCopy(path);
+    }
+  });
+
+  Future<void> _discardFileCopy(String path) async {
+    try {
+      await discardPickedCopy(path, await getTemporaryDirectory());
+    } catch (_) {
+      // Cache cleanup also runs later if this copy could not be removed.
     }
   }
 
@@ -676,7 +717,9 @@ class _BackupScreenState extends State<BackupScreen> {
                   ListTile(
                     leading: const Icon(Icons.enhanced_encryption_outlined),
                     title: Text(l10n.fullBackupTitle),
-                    subtitle: Text(l10n.fullBackupSub),
+                    subtitle: Text(
+                      _android ? l10n.fullBackupAndroidSub : l10n.fullBackupSub,
+                    ),
                     onTap: _busy ? null : () => unawaited(_exportFull()),
                   ),
                   _rescueRow(l10n),
@@ -689,7 +732,11 @@ class _BackupScreenState extends State<BackupScreen> {
                   ListTile(
                     leading: const Icon(Icons.file_open_outlined),
                     title: Text(l10n.restoreFromFile),
-                    subtitle: Text(l10n.restoreFromFileSub),
+                    subtitle: Text(
+                      _android
+                          ? l10n.restoreAndroidSub
+                          : l10n.restoreFromFileSub,
+                    ),
                     onTap: _busy ? null : () => unawaited(_restoreFromFile()),
                   ),
                 ],

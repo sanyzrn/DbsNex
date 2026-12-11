@@ -1897,6 +1897,33 @@ class AppLocalizationsFa extends AppLocalizations {
   String get restoreFromFileSub => 'پشتیبان کامل، پشتیبان، یا خروجی ZIP نکس';
 
   @override
+  String get fullBackupAndroidSub =>
+      'ذخیرهٔ نسخهٔ رمزگذاری‌شده روی گوشی یا در گوگل درایو';
+
+  @override
+  String get fullBackupAndroidHint =>
+      'کتابخانه، تنظیمات، تاریخچهٔ گفتگو با دستیار و کلیدهای سرویس‌ها رمزگذاری می‌شوند. برای بازیابی این فایل، کد بازیابی را جدا نگه دارید. در انتخابگر فایل اندروید پوشه‌ای روی گوشی را انتخاب کنید یا، اگر گوگل درایو در فهرست هست، آن را بزنید.';
+
+  @override
+  String get backupChooseLocation => 'انتخاب محل ذخیره';
+
+  @override
+  String get restoreAndroidSub =>
+      'انتخاب پشتیبان یا خروجی نکس از گوشی یا گوگل درایو';
+
+  @override
+  String get restoreFullBody =>
+      'کتابخانه و تنظیمات فعلی با این پشتیبان جایگزین شوند؟ نکس یک نسخهٔ ایمنی از کتابخانهٔ فعلی روی همین دستگاه نگه می‌دارد. اگر فایل شامل خزانهٔ خصوصی باشد، نکس پیش از جایگزینی از شما می‌خواهد قفل خزانه را باز کنید.';
+
+  @override
+  String get backupReadFailed =>
+      'فایل انتخاب‌شده خوانده نشد. اگر فایل در گوگل درایو است، اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
+
+  @override
+  String get backupReadStorage =>
+      'برای باز کردن پشتیبان، کمی فضا روی گوشی آزاد کنید و دوباره تلاش کنید.';
+
+  @override
   String get exportTitle => 'پشتیبان‌گیری و بازیابی';
 
   @override

@@ -117,6 +117,7 @@ extension NexBackupServices on NexServices {
     required bool includeModel,
     bool includeVault = false,
     bool reuseFresh = false,
+    bool encryptLibrary = false,
   }) async {
     final settings = _preferences.backupSettings();
     final vault = includeVault ? await VaultStore().backup() : null;
@@ -167,10 +168,14 @@ extension NexBackupServices on NexServices {
           model: model,
           modelHash: model == null ? null : chosen.sha256,
           vaultFiles: vaultPath,
+          encryptLibrary: encryptLibrary,
         ),
       );
     } finally {
       await vaultStaging.delete(recursive: true);
+      if (encryptLibrary && library != backups.first.path) {
+        await discardPickedCopy(library, cache);
+      }
     }
     return output;
   }
@@ -201,21 +206,24 @@ extension NexBackupServices on NexServices {
     var recoveryStarted = false;
     try {
       final path = staging.path;
-      // Which model the backup carries, from its unencrypted header; unpack
-      // then verifies the file against that model's own digest and size, so
-      // a header that lies only fails the restore.
-      final backedUp =
-          NexModels.bySha256(FullBackup.modelHashOf(source.path)) ??
-          NexModels.standard;
-      final settings = await Isolate.run(
-        () => FullBackup.unpack(
-          source.path,
+      final sourcePath = source.path;
+      final (settings, backedUp) = await Isolate.run(() {
+        final container = FullBackup.openContainer(sourcePath, path, key);
+        // The header selects the model whose known digest and size unpack
+        // then verifies, including for older backups with a public header.
+        final model =
+            NexModels.bySha256(FullBackup.modelHashOf(container)) ??
+            NexModels.standard;
+        final settings = FullBackup.unpack(
+          container,
           path,
           key,
-          modelHash: backedUp.sha256,
-          modelBytes: backedUp.sizeBytes,
-        ),
-      );
+          modelHash: model.sha256,
+          modelBytes: model.sizeBytes,
+        );
+        if (container != sourcePath) File(container).deleteSync();
+        return (settings, model);
+      });
       NexPreferences.validateBackupSettings(settings);
       await Isolate.run(
         () => NexBackupArchive.validate(p.join(path, 'library.nexbak')),
