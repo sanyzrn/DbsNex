@@ -61,6 +61,7 @@ const installmentsEN = <String, String>{
 
   // Drafts
   'draftFound': 'You started a credit purchase',
+  'statementDraftFound': 'You started a statement',
   'draftFoundHint': 'It was not saved yet. Continue where you left off, or start with an empty form.',
   'draftReadError': 'Could not read the draft. Retry to open the form.',
   'draftContinue': 'Continue draft',
@@ -71,7 +72,7 @@ const installmentsEN = <String, String>{
       'Your unfinished purchase is still here. Keep editing or start fresh.',
   'draftCleared': 'Started with an empty form',
   'draftDiscardTitle': 'Discard the draft?',
-  'draftDiscardBody': 'The unsaved purchase form will be cleared. Saved purchases, payments and reminders are not touched.',
+  'draftDiscardBody': 'This will clear the unfinished form. Your saved records, payments and reminders are kept.',
   'draftDiscardConfirm': 'Discard',
   'amountHidden': 'Amount hidden',
 

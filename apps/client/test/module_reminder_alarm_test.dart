@@ -1,7 +1,17 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/modules/installments/model.dart';
+import 'package:nex_client/modules/installments/repository.dart';
+import 'package:nex_client/modules/nex_module_store.dart';
+import 'package:nex_client/platform/module_keep_up.dart';
 import 'package:nex_client/platform/reminders.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'modules/installments/fixtures.dart';
+import 'support/nex_harness.dart';
 
 /// Stands in for the notification plugin, and remembers exactly what it was
 /// told — which is the only way to see the payload and the notification
@@ -43,12 +53,26 @@ class _FakePlugin implements FlutterLocalNotificationsPlugin {
       case #getNotificationAppLaunchDetails:
         return Future<NotificationAppLaunchDetails?>.value();
       case #resolvePlatformSpecificImplementation:
-        return null;
+        return invocation.typeArguments.single ==
+                IOSFlutterLocalNotificationsPlugin
+            ? _GrantedNotificationPermissions()
+            : null;
     }
     return super.noSuchMethod(invocation);
   }
 
   Map<Symbol, dynamic> get last => scheduled.last;
+}
+
+class _GrantedNotificationPermissions
+    implements IOSFlutterLocalNotificationsPlugin {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #requestPermissions) {
+      return Future<bool?>.value(true);
+    }
+    return super.noSuchMethod(invocation);
+  }
 }
 
 String _dayKey(DateTime at) {
@@ -114,6 +138,38 @@ void main() {
 
     expect(await visibilityFor(true), NotificationVisibility.secret);
     expect(await visibilityFor(false), NotificationVisibility.private);
+  });
+
+  test('resume re-arms existing installment alarms once', () async {
+    final h = await NexTestHarness.create(reminders: reminders);
+    addTearDown(h.dispose);
+    await h.preferences.setModuleOn('installments', true);
+    final store = NexModuleStore(h.services, 'installments');
+    final repo = InstallmentRepository(store);
+    final due = instalmentDayKey(DateTime.now().add(const Duration(days: 14)));
+    await repo.save(
+      purchase(remind: true, rows: [rowBody('row', 100000, due: due)]),
+      l10n: lookupAppLocalizations(const Locale('en')),
+    );
+    expect(repo.lastReminderOk, isTrue);
+    final saved = await store.list('__reminder');
+    final alarmIds = plugin.pending.toSet();
+    expect(alarmIds, hasLength(2));
+
+    // The OS lost the alarms while away, but their library records remain.
+    plugin.pending.clear();
+    plugin.scheduled.clear();
+    await nexRefreshReminders(h.services, h.preferences);
+
+    expect(plugin.pending, alarmIds);
+    expect(plugin.scheduled, hasLength(alarmIds.length));
+    expect(
+      [
+        for (final alarm in await store.list('__reminder'))
+          (alarm.id, alarm.updatedAt),
+      ],
+      unorderedEquals([for (final alarm in saved) (alarm.id, alarm.updatedAt)]),
+    );
   });
 
   test('a module alarm the system did not keep is reported', () async {

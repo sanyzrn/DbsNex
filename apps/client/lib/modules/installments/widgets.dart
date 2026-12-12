@@ -58,12 +58,7 @@ String instalmentStatusName(BuildContext context, RowStanding standing) {
 String instalmentMoney(BuildContext context, BigInt rial, String unit) {
   if (instalmentHidden(context)) return '••••';
   final persian = NexModuleStrings.persian(context);
-  final value = int.tryParse(rial.toString());
-  if (value == null) return nexTomanText(rial, AppLocalizations.of(context));
-  // The reference formatter already says the unit in words («تومان»,
-  // "tomans"), so a list of records said in different units never shows a
-  // bare number that could be read in the wrong one.
-  return formatAmount(value, 'IRR', 0, persian, IrrUnit.fromKey(unit));
+  return formatIrrAmount(rial, persian, IrrUnit.fromKey(unit));
 }
 
 /// Replaces masked bullet placeholders with a spoken "Amount hidden" label so

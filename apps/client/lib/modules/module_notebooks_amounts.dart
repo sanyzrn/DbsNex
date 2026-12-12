@@ -77,6 +77,24 @@ class NotebookMetric {
   final bool alert;
 }
 
+/// The earliest visible due date on an unfinished page. Count the page
+/// once in summaries even if it has several dates on the calendar.
+DateTime? notebookFirstDueDay(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+) {
+  if (template.complete(body)) return null;
+  DateTime? earliest;
+  for (final field in template.fields) {
+    if (!field.due || field.hidden) continue;
+    final day = notebookDay(body[field.key]);
+    if (day != null && (earliest == null || day.isBefore(earliest))) {
+      earliest = day;
+    }
+  }
+  return earliest;
+}
+
 /// The figures a notebook's strip says, read from the records it holds:
 /// the active count, the pages past a due day, the progress a finished
 /// state counts, and the orders still owing. Nothing here invents a rule —
@@ -97,13 +115,8 @@ List<NotebookMetric> notebookSummaryMetrics(
   ];
   final today = DateTime(now.year, now.month, now.day);
   final overdue = active.where((record) {
-    if (template.complete(record.body)) return false;
-    for (final field in template.fields) {
-      if (!field.due || field.hidden) continue;
-      final day = notebookDay(record.body[field.key]);
-      if (day != null && day.isBefore(today)) return true;
-    }
-    return false;
+    final due = notebookFirstDueDay(template, record.body);
+    return due != null && due.isBefore(today);
   }).length;
   if (overdue > 0) {
     metrics.add(

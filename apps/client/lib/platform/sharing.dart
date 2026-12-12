@@ -501,6 +501,7 @@ String _mimeFor(String ext) => switch (ext.toLowerCase()) {
 };
 
 const _osChannel = MethodChannel('nex/os_capture');
+bool _androidSavePending = false;
 
 /// Saves a copy of [note] where the person chooses: the system's own save
 /// dialog on Android, Save As on the desktop. Null when the note has nothing
@@ -549,6 +550,10 @@ Future<SaveOutcome> nexSaveFileToDevice(
   @visibleForTesting bool? android,
 }) async {
   if (android ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) {
+    // There is one Android picker. A second tap while it is open has no
+    // save result of its own and should not report a failure.
+    if (_androidSavePending) return SaveOutcome.cancelled;
+    _androidSavePending = true;
     try {
       final answer = await _osChannel.invokeMethod<String>('saveToDevice', {
         'path': path,
@@ -564,6 +569,8 @@ Future<SaveOutcome> nexSaveFileToDevice(
       return SaveOutcome.failed;
     } on MissingPluginException {
       return SaveOutcome.failed;
+    } finally {
+      _androidSavePending = false;
     }
   }
   if (!kIsWeb && Platform.isIOS) {

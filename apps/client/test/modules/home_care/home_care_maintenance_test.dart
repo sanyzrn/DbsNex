@@ -17,6 +17,86 @@ void main() {
       .first;
   final now = DateTime(2026, 12, 10, 15);
 
+  testWidgets('shelf and module glance count each overdue page once', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final store = NexModuleStore(h.services, 'home_care');
+    const module = HomeCareModule();
+    final today = DateTime.now();
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+    final due = notebookDateText(yesterday);
+    await store.put('page', 'both', {
+      'template': appliance.key,
+      'appliance': 'Washer',
+      'nextDue': due,
+      'warrantyUntil': due,
+    });
+    await store.put('page', 'only-warranty', {
+      'template': appliance.key,
+      'appliance': 'Fan',
+      'warrantyUntil': due,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: module.screen(store),
+      ),
+    );
+    await settleNotebook(tester);
+    final tile = find.byKey(const ValueKey('notebook-template-appliance_care'));
+    final l10n = AppLocalizations.of(tester.element(tile));
+    expect(tester.widget<NexShelfTile>(tile).subtitle, endsWith('2 overdue'));
+    expect((await module.glance(store, l10n, today)).headline, '2 past due');
+    // The calendar still has one item for each named due date.
+    expect(await module.dues(store, yesterday, yesterday), hasLength(3));
+    await tester.tap(tile);
+    await settleNotebook(tester);
+    final summary = find.byKey(const ValueKey('notebook-summary'));
+    void expectOverdue(int count) {
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label == 'Overdue $count',
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    expectOverdue(2);
+    await tester.pageBack();
+    await settleNotebook(tester);
+
+    await putNotebookOverride(store, appliance, [
+      for (final field in appliance.fields)
+        if (field.key == 'warrantyUntil')
+          NotebookField(
+            field.key,
+            field.en,
+            field.fa,
+            input: field.input,
+            due: field.due,
+            hidden: true,
+          )
+        else
+          field,
+    ]);
+    await settleNotebook(tester);
+    expect(tester.widget<NexShelfTile>(tile).subtitle, endsWith('1 overdue'));
+    expect((await module.glance(store, l10n, today)).headline, '1 past due');
+    expect(await module.dues(store, yesterday, yesterday), hasLength(1));
+    expect((await store.get('page', 'only-warranty'))?['warrantyUntil'], due);
+    await tester.tap(tile);
+    await settleNotebook(tester);
+    expectOverdue(1);
+  });
+
   group('a day moved on by a rhythm', () {
     test('days and weeks count the days between', () {
       expect(

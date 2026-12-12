@@ -62,6 +62,7 @@ const installmentsFA = <String, String>{
 
   // Drafts
   'draftFound': 'یک خرید اعتباری شروع کرده‌ای',
+  'statementDraftFound': 'یک صورتحساب نیمه‌کاره داری',
   'draftFoundHint':
       'هنوز ذخیره نشده است. از همان‌جا ادامه بده یا با فرم خالی شروع کن.',
   'draftReadError':
@@ -74,7 +75,7 @@ const installmentsFA = <String, String>{
       'خرید نیمه‌تمامت اینجاست. می‌توانی ادامه دهی یا از نو شروع کنی.',
   'draftCleared': 'فرم خالی آماده شد',
   'draftDiscardTitle': 'پیش‌نویس دور ریخته شود؟',
-  'draftDiscardBody': 'فرم ذخیره‌نشده پاک می‌شود. خریدها، پرداخت‌ها و یادآورهای ذخیره‌شده دست نمی‌خورند.',
+  'draftDiscardBody': 'فرم نیمه‌کاره پاک می‌شود. موارد ثبت‌شده، پرداخت‌ها و یادآورها باقی می‌مانند.',
   'draftDiscardConfirm': 'دور بریز',
   'amountHidden': 'مبلغ پنهان است',
 

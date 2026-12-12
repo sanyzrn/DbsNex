@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -167,6 +169,34 @@ void main() {
     expect(await save(), SaveOutcome.cancelled);
     answer = 'failed';
     expect(await save(), SaveOutcome.failed);
+  });
+
+  test('a second Android save leaves the open picker in charge', () async {
+    const channel = MethodChannel('nex/os_capture');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final picking = Completer<String>();
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (_) {
+      calls++;
+      if (calls == 1) return picking.future;
+      return Future.value(
+        calls == 2 && !picking.isCompleted ? 'failed' : 'saved',
+      );
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    Future<SaveOutcome> save() =>
+        nexSaveFileToDevice('/tmp/x.md', name: 'x.md', android: true);
+    final first = save();
+    final duplicate = await save();
+    picking.complete('saved');
+
+    expect(await first, SaveOutcome.saved);
+    expect(duplicate, SaveOutcome.cancelled);
+    expect(calls, 1);
+    expect(await save(), SaveOutcome.saved);
+    expect(calls, 2);
   });
 
   testWidgets('rename keeps the extension and refuses forbidden names', (

@@ -369,7 +369,8 @@ extension _DetailActions on _NoteDetailSheetState {
     );
     final trimmed = value?.trim();
     if (trimmed == null || trimmed.isEmpty) return;
-    if (trimmed == note.content) {
+    if (trimmed == note.content ||
+        value == nexNormalizedEditorText(note.content ?? '')) {
       preferences.editorDrafts?.clear('note-${note.id}');
       return;
     }

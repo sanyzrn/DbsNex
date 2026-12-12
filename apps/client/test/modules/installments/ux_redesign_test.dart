@@ -256,6 +256,51 @@ void main() {
       );
     });
 
+    testWidgets('an unfinished statement offers continue or a fresh form', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+      );
+      await settle(tester);
+      Future<void> addStatement() async {
+        await tester.tap(find.byKey(const ValueKey('installments-add')));
+        await settle(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('installments-add-statement')),
+        );
+        await settle(tester);
+      }
+
+      final title = find.byKey(const ValueKey('statement-title'));
+      await addStatement();
+      await enterNexText(tester, title, 'December bill');
+      await tester.pageBack();
+      await settle(tester);
+      expect(await store.get('draft', 'statement:new'), isNotNull);
+
+      await addStatement();
+      expect(title, findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('installments-draft-continue')),
+      );
+      await settle(tester);
+      expect(nexInputController(tester, title).text, 'December bill');
+      await tester.pageBack();
+      await settle(tester);
+
+      await addStatement();
+      await tester.tap(find.byKey(const ValueKey('installments-draft-fresh')));
+      await settle(tester);
+      expect(find.text('Discard the draft?'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('installments-draft-discard')),
+      );
+      await settle(tester);
+      expect(nexInputController(tester, title).text, isEmpty);
+      expect(await store.get('draft', 'statement:new'), isNull);
+    });
+
     testWidgets('discarding confirms, clears, and never comes back', (
       tester,
     ) async {
@@ -845,6 +890,65 @@ void main() {
         find.byKey(const ValueKey('installments-filters')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('aggregate amounts follow the dashboard currency setting', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1400);
+      addTearDown(tester.view.reset);
+      for (final (id, unit, amount) in [
+        ('a', 'toman', 100000),
+        ('b', 'rial', 200000),
+      ]) {
+        await store.put('purchase', id, {
+          ...purchaseBody(
+            title: id,
+            rows: [rowBody(id, amount, due: '2026-01-10')],
+          ),
+          'unit': unit,
+        });
+      }
+      await tester.pumpWidget(
+        app(InstallmentsHome(store: store, now: DateTime(2026, 1, 15))),
+      );
+      await settle(tester);
+      for (final (unit, expected) in [
+        (IrrUnit.toman, '30,000 tomans'),
+        (IrrUnit.rial, '300,000 rials'),
+      ]) {
+        await saveInstalmentSettings(store, InstalmentSettings(irrUnit: unit));
+        await settle(tester);
+        final hero = tester.widget<NexModuleHero>(find.byType(NexModuleHero));
+        expect(hero.chips, contains('Overdue: $expected'));
+        expect(
+          tester
+              .widget<InstalmentDayHeading>(find.byType(InstalmentDayHeading))
+              .amount,
+          expected,
+        );
+      }
+    });
+
+    testWidgets('large totals keep their exact value in the selected unit', (
+      tester,
+    ) async {
+      final total = BigInt.parse('10000000000000000001');
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => Column(
+              children: [
+                Text(instalmentMoney(context, total, 'rial')),
+                Text(instalmentMoney(context, total, 'toman')),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('10,000,000,000,000,000,001 rials'), findsOneWidget);
+      expect(find.text('1,000,000,000,000,000,000.1 tomans'), findsOneWidget);
     });
 
     testWidgets('filters live in one sheet, as removable chips', (

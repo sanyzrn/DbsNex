@@ -22,8 +22,8 @@ String? notebookShelfNote(
   if (mine.isEmpty) return null;
   DateTime? dayOf(ModuleRecord page) =>
       notebookDay(page.body[template.dateKey]);
-  final days = [for (final page in mine) ?dayOf(page)];
-  String? latest() {
+  String? latest(Iterable<ModuleRecord> records) {
+    final days = [for (final page in records) ?dayOf(page)];
     if (days.isEmpty) return null;
     return words(context, 'tileLatest', {
       'date': nexModuleDateLabel(
@@ -35,16 +35,15 @@ String? notebookShelfNote(
 
   switch (family) {
     case NotebookFamily.beauty:
-      // A cancelled visit or a no-show is not the next appointment: the
-      // client history already leaves it out of Upcoming, and the tile
-      // must say the same thing.
+      final appointments = mine.where(
+        (page) => notebookVisitNoService(page.body) == null,
+      );
       final next = [
-        for (final page in mine)
-          if (notebookVisitNoService(page.body) == null)
-            if (dayOf(page) case final day? when !day.isBefore(today)) day,
+        for (final page in appointments)
+          if (dayOf(page) case final day? when !day.isBefore(today)) day,
       ];
       return next.isEmpty
-          ? latest()
+          ? latest(appointments)
           : words(context, 'tileNext', {
               'date': nexModuleDateLabel(
                 context,
@@ -61,20 +60,15 @@ String? notebookShelfNote(
             : settlement.balance;
         return outstanding != null && outstanding > BigInt.zero;
       }).length;
-      return open > 0 ? words(context, 'tileOpen', {'n': open}) : latest();
+      return open > 0 ? words(context, 'tileOpen', {'n': open}) : latest(mine);
     case NotebookFamily.homeCare:
-      final overdue = [
-        for (final page in mine)
-          if (!template.complete(page.body))
-            for (final field in template.fields)
-              if (field.due)
-                if (notebookDay(page.body[field.key]) case final day?
-                    when day.isBefore(today))
-                  page,
-      ].length;
+      final overdue = mine.where((page) {
+        final due = notebookFirstDueDay(template, page.body);
+        return due != null && due.isBefore(today);
+      }).length;
       return overdue > 0
           ? words(context, 'tileOverdue', {'n': overdue})
-          : latest();
+          : latest(mine);
     case NotebookFamily.library:
       // A book marked read is not still being read, even when its finish
       // date was never filled in. Older records without a state keep the
@@ -89,11 +83,11 @@ String? notebookShelfNote(
       ].length;
       return reading > 0
           ? words(context, 'tileReading', {'n': reading})
-          : latest();
+          : latest(mine);
     case NotebookFamily.sessions:
     case NotebookFamily.journals:
     case NotebookFamily.plain:
-      return latest();
+      return latest(mine);
   }
 }
 

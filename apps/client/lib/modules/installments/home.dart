@@ -209,28 +209,18 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       },
     );
     if (!mounted || choice == null) return;
-    if (choice == 'purchase') {
-      if (!await _openPurchaseEditor()) return;
-    } else {
-      await Navigator.of(context).push<void>(
-        NexPageRoute(
-          builder: (_) => instalmentPrivateRoute(
-            context,
-            StatementEditor(store: widget.store),
-          ),
-        ),
-      );
-    }
-    unawaited(_load());
+    await _openNewEditor(choice);
   }
 
-  Future<bool> _openPurchaseEditor() async {
+  Future<void> _openNewEditor(String kind) async {
+    final purchase = kind == 'purchase';
+    final draftId = '$kind:new';
     final Map<String, Object?>? draft;
     try {
       draft = await NexModuleFormDraft.read(
         widget.store,
-        'purchase:new',
-        instalmentNewPurchaseBase,
+        draftId,
+        purchase ? instalmentNewPurchaseBase : instalmentNewStatementBase,
       );
     } catch (_) {
       if (mounted) {
@@ -240,12 +230,12 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
           message: s(context, 'draftReadError'),
           kind: NexBannerKind.failed,
           actionLabel: s(context, 'retry'),
-          onAction: () => unawaited(_openPurchaseEditor()),
+          onAction: () => unawaited(_openNewEditor(kind)),
         );
       }
-      return false;
+      return;
     }
-    if (!mounted) return false;
+    if (!mounted) return;
     if (draft != null) {
       final answer = await nexShowSheet<String>(
         context: context,
@@ -257,7 +247,10 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
               padding: const EdgeInsets.all(NexSpacing.md),
               children: [
                 Text(
-                  s(sheetContext, 'draftFound'),
+                  s(
+                    sheetContext,
+                    purchase ? 'draftFound' : 'statementDraftFound',
+                  ),
                   style: Theme.of(sheetContext).textTheme.titleLarge,
                 ),
                 const SizedBox(height: NexSpacing.xs),
@@ -285,10 +278,8 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
           );
         },
       );
-      if (!mounted || answer == null) return false;
+      if (!mounted || answer == null) return;
       if (answer == 'fresh') {
-        // Discarding a draft touches only the draft — never a purchase, a
-        // payment or a reminder — and is confirmed before it happens.
         final s = installmentsStrings;
         final discard = await nexShowDialog<bool>(
           context: context,
@@ -313,40 +304,31 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
             ],
           ),
         );
-        if (discard != true || !mounted) return false;
-        try {
-          await widget.store.delete('draft', 'purchase:new');
-        } catch (_) {
-          // Even when the draft cannot be deleted, the marker that
-          // supersedes it keeps a fresh form from restoring it.
-          try {
-            await widget.store.put('draft', 'purchase:new', {
-              'v': 1,
-              'discarded': true,
-            });
-          } catch (_) {
-            if (mounted) {
-              nexShowBanner(
-                context,
-                message: s(context, 'saveFailed'),
-                kind: NexBannerKind.failed,
-              );
-            }
-            return false;
+        if (discard != true || !mounted) return;
+        if (!await NexModuleFormDraft.discard(widget.store, draftId)) {
+          if (mounted) {
+            nexShowBanner(
+              context,
+              message: s(context, 'saveFailed'),
+              kind: NexBannerKind.failed,
+            );
           }
+          return;
         }
       }
     }
-    if (!mounted) return false;
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       NexPageRoute(
         builder: (_) => instalmentPrivateRoute(
           context,
-          InstallmentEditor(store: widget.store, now: _today),
+          purchase
+              ? InstallmentEditor(store: widget.store, now: _today)
+              : StatementEditor(store: widget.store, now: _today),
         ),
       ),
     );
-    return true;
+    if (mounted) unawaited(_load());
   }
 
   Future<void> _open(InstallmentLine line) => _openRecord(line.record);
@@ -431,7 +413,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
           'date': nexModuleDateLabel(context, next.standing.deadline!),
         }),
       if (overdue > BigInt.zero)
-        '${s(context, 'overdue')}: ${instalmentMoney(context, overdue, next.record.unit)}',
+        '${s(context, 'overdue')}: ${instalmentMoney(context, overdue, _settings.irrUnit.key)}',
     ];
     return NexModuleHero(
       moduleId: 'installments',
@@ -604,7 +586,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
                       ? sum + standing.remaining
                       : sum + standing.paid + standing.adjusted;
                 }),
-                dayItems.first.record.unit,
+                _settings.irrUnit.key,
               ),
             ),
           );
