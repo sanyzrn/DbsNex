@@ -157,6 +157,8 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   TextDirection? _baselineDirection;
   double? _baselineValue;
 
+  final _fieldRevision = ValueNotifier(0);
+
   bool get _isField =>
       widget.asField || widget.minLines != null || widget.maxLines != null;
 
@@ -382,6 +384,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
       _androidControls.dispose();
       _iosControls.dispose();
     }
+    _fieldRevision.dispose();
     _clipboardHasText.dispose();
     _history.dispose();
     _tearDown();
@@ -645,7 +648,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     _writeController(text);
     _queueCaretReveal();
     widget.onChanged?.call(widget.controller.text);
-    if (_isField) setState(() {});
+    if (_isField) _fieldRevision.value++;
   }
 
   /// One pass over the paragraphs: each direction is its own, else the nearest

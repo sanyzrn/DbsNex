@@ -21,8 +21,8 @@ import 'support/in_process_db.dart';
 ///
 /// The cause is a race nothing on screen made visible. `timelineStream` is a
 /// broadcast controller, so an event fired with nobody listening is gone
-/// rather than queued, and `NexServices.bootstrap` fires one before this
-/// screen is built. The notes were never at risk — `_loadTimeline` fetches
+/// rather than queued. The old bootstrap could fire one before this
+/// screen was built. The notes were never at risk — `_loadTimeline` fetches
 /// them itself — but the recap's trigger hung off the stream alone, so it
 /// waited for the *next* event: a capture, or leaving the app and coming
 /// back. Whatever happened first, minutes later.

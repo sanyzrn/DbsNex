@@ -194,8 +194,17 @@ class NexServices {
       _preferences.aiProvider.isUsable &&
       _preferences.aiProvider.supportsTranscription;
 
-  final _timelineController = StreamController<List<Note>>.broadcast();
-  Stream<List<Note>> get timelineStream => _timelineController.stream;
+  final _timelineController =
+      StreamController<({List<Note> notes, bool windowOnly})>.broadcast();
+  late final Stream<List<Note>> timelineStream = _timelineController.stream.map(
+    (event) => event.notes,
+  );
+
+  /// Snapshots for readers of the library itself. Paging and trimming
+  /// change only the depth the timeline is showing.
+  late final Stream<List<Note>> libraryRefreshes = _timelineController.stream
+      .where((event) => !event.windowOnly)
+      .map((event) => event.notes);
 
   /// Fires after anything in «Cycle» is written — what the Cycle widgets
   /// redraw on. Its own stream: a period is not a note, and the timeline's
@@ -433,7 +442,10 @@ class NexServices {
       // Wired here because this is the one place every app start passes
       // through, and it is a no-op the second time (SEC-02).
       VaultFiles.followSession(VaultSession.instance);
-      unawaited(services.refreshTimeline());
+      // Home reads the first window when it mounts. Broadcasting it here
+      // as well queued a second 200-note decode and another widget write.
+      services._scheduleAutoSync();
+      services._queueDailyNudge();
       unawaited(services._maybeBackupInBackground());
       return services;
     } on Object {

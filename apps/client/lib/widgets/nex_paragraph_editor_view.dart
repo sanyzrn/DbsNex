@@ -285,6 +285,16 @@ extension _NexParagraphEditorView on NexParagraphEditorState {
     );
     if (!_isField) return TextFieldTapRegion(child: editorBody);
 
+    // The editor already listens to document edits. Only the surrounding
+    // field needs the new height, counter, hint and accessibility value.
+    return ListenableBuilder(
+      listenable: _fieldRevision,
+      child: editorBody,
+      builder: (context, child) => _buildField(context, style, child!),
+    );
+  }
+
+  Widget _buildField(BuildContext context, TextStyle style, Widget editorBody) {
     final decorated = ListenableBuilder(
       listenable: _focus,
       builder: (context, child) {

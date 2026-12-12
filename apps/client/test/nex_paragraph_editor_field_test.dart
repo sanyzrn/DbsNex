@@ -154,8 +154,17 @@ void main() {
       imeText += text;
     }
 
+    final editor = tester.widget<SuperEditor>(find.byType(SuperEditor));
     insert('x');
     await tester.pumpAndSettle();
+    expect(tester.widget<SuperEditor>(find.byType(SuperEditor)), same(editor));
+    final field = find.byWidgetPredicate(
+      (w) =>
+          w is Semantics &&
+          w.properties.textField == true &&
+          w.properties.value == controller.text,
+    );
+    expect(field, findsWidgets);
     expect(controller.text, endsWith('واژهx'));
     expect(height(), ten);
 

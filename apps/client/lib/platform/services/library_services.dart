@@ -496,6 +496,20 @@ extension NexLibraryServices on NexServices {
     if (!_closed) await worker.cancelSemanticSearch();
   }
 
+  /// Read Home from storage, including on retry. Seed the first page for
+  /// loadMore only on a fresh graph. A write or refresh racing this read
+  /// owns the canonical window and must never be replaced by this result.
+  Future<List<Note>> openTimeline() async {
+    final notes = await worker.timeline(limit: NexServices.timelineBaseWindow);
+    if (!_closed &&
+        _timelineReads == 0 &&
+        _lastTimeline == null &&
+        _timelineWindow == NexServices.timelineBaseWindow) {
+      _lastTimeline = notes;
+    }
+    return notes;
+  }
+
   Future<void> refreshTimeline() async {
     if (_closed || _timelineController.isClosed) return;
     _timelineReads++;
@@ -510,7 +524,7 @@ extension NexLibraryServices on NexServices {
     // response was in flight. Its old snapshot has no listeners to update.
     if (_closed || _timelineController.isClosed) return;
     _lastTimeline = notes;
-    _timelineController.add(notes);
+    _timelineController.add((notes: notes, windowOnly: false));
     _queueDailyNudge();
   }
 
@@ -533,7 +547,7 @@ extension NexLibraryServices on NexServices {
     _timelineReads++;
     final head = List<Note>.unmodifiable(last.take(_timelineWindow));
     _lastTimeline = head;
-    _timelineController.add(head);
+    _timelineController.add((notes: head, windowOnly: true));
   }
 
   Future<List<Note>> loadMore({required int offset, int limit = 50}) =>
@@ -583,7 +597,7 @@ extension NexLibraryServices on NexServices {
           if (seen.add(note.id)) note,
       ]);
       _lastTimeline = next;
-      if (!_closed) _timelineController.add(next);
+      if (!_closed) _timelineController.add((notes: next, windowOnly: true));
       return true;
     }
     await refreshTimeline();

@@ -503,6 +503,13 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     );
   }
 
+  // Keep the same themes across changes to layout, scale and lock state.
+  // Recreating their extensions can start a theme tween and invalidate
+  // every Theme.of consumer on every frame of an unrelated transition.
+  Object? _themeInputs;
+  late ThemeData _light;
+  late ThemeData _dark;
+
   @override
   Widget build(BuildContext context) {
     // Also refreshed directly when haptics changes, without rebuilding themes.
@@ -522,6 +529,30 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
         prefs.effectiveLiquidGlass ||
         prefs.backgroundPattern != NexBackgroundPattern.plain ||
         texture != NexThemeTexture.none;
+    final night = prefs.appearanceMode == NexAppearanceMode.night;
+    final inputs = (
+      preset,
+      accentSeed,
+      prefs.comfortMode,
+      prefs.effectiveLiquidGlass,
+      transparentScaffold,
+      font,
+      night,
+    );
+    if (inputs != _themeInputs) {
+      ThemeData make(NexAppearanceMode mode) => nexThemeForAppearance(
+        mode,
+        preset: preset,
+        accent: accentSeed,
+        comfortMode: prefs.comfortMode,
+        liquidGlass: prefs.effectiveLiquidGlass,
+        transparentScaffold: transparentScaffold,
+        fontFamily: font,
+      );
+      _light = make(NexAppearanceMode.light);
+      _dark = make(night ? NexAppearanceMode.night : NexAppearanceMode.dark);
+      _themeInputs = inputs;
+    }
     _applyOverlayStyle(context, prefs.themeMode);
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
@@ -535,26 +566,8 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       themeMode: prefs.themeMode,
       themeAnimationDuration: NexMotion.slow,
       themeAnimationCurve: NexMotion.curve,
-      theme: nexThemeForAppearance(
-        NexAppearanceMode.light,
-        preset: preset,
-        accent: accentSeed,
-        comfortMode: prefs.comfortMode,
-        liquidGlass: prefs.effectiveLiquidGlass,
-        transparentScaffold: transparentScaffold,
-        fontFamily: font,
-      ),
-      darkTheme: nexThemeForAppearance(
-        prefs.appearanceMode == NexAppearanceMode.night
-            ? NexAppearanceMode.night
-            : NexAppearanceMode.dark,
-        preset: preset,
-        accent: accentSeed,
-        comfortMode: prefs.comfortMode,
-        liquidGlass: prefs.effectiveLiquidGlass,
-        transparentScaffold: transparentScaffold,
-        fontFamily: font,
-      ),
+      theme: _light,
+      darkTheme: _dark,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
