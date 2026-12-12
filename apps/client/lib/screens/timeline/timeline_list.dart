@@ -319,7 +319,10 @@ class _TimelineListState extends State<_TimelineList> {
     Animation<double> animation,
     Widget child,
   ) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    // A steady row needs no entrance clip. Leaving it there would crop a
+    // card travelling here from a different row or column.
+    if (identical(animation, kAlwaysCompleteAnimation) ||
+        MediaQuery.disableAnimationsOf(context)) {
       return child;
     }
     final arriving = _arriving[key];
@@ -375,7 +378,7 @@ class _TimelineListState extends State<_TimelineList> {
   }
 
   @override
-  Widget build(BuildContext context) => SliverAnimatedList(
+  Widget build(BuildContext context) => _ReadingList(
     key: _list,
     initialItemCount: _rows.length,
     findChildIndexCallback: (key) =>

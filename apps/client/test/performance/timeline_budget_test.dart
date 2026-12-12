@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/screens/timeline/timeline_model.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -209,6 +210,59 @@ void main() {
     expect(p90, lessThan(50));
     expect(p99, lessThan(120));
     expect(load, lessThan(500), reason: 'a frame that loads the next window');
+  });
+
+  testWidgets('a mid-window layout change paints without rebuilding cards', (
+    tester,
+  ) async {
+    phone(tester);
+    await open(tester);
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('home-view-toggle'));
+    final position = tester
+        .state<ScrollableState>(
+          find.ancestor(of: toggle, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    position.jumpTo(6200);
+    await tester.pumpAndSettle();
+    final initial = position.pixels;
+    final window = model(tester).notes.length;
+    var builds = 0;
+    var peak = 0;
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    var initialBuilds = 0;
+    for (var pass = 0; pass < 2; pass++) {
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is NoteCard || element.widget is NexNoteGridCard) {
+          builds++;
+        }
+      };
+      await tester.tap(toggle);
+      await tester.pump();
+      initialBuilds = max(initialBuilds, builds);
+      debugPrint('Layout pass $pass: $builds builds');
+      builds = 0;
+      // The new layout is in place. No frame of the motion should
+      // rebuild a note or ask the repository to widen the window.
+      for (var frame = 0; frame < 21; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final count =
+            find.byType(NoteCard).evaluate().length +
+            find.byType(NexNoteGridCard).evaluate().length;
+        peak = max(peak, count);
+      }
+      debugOnRebuildDirtyWidget = null;
+      await tester.pumpAndSettle();
+      expect(model(tester).notes.length, window);
+      expect(builds, 0);
+    }
+    debugPrint(
+      'Timeline layout: peak $peak mounted cards, $builds rebuilds during travel',
+    );
+    expect(position.pixels, closeTo(initial, 1));
+    expect(peak, inInclusiveRange(1, 40));
+    expect(initialBuilds, inInclusiveRange(1, 40));
   });
 
   testWidgets('filtering a window keeps animation work bounded', (

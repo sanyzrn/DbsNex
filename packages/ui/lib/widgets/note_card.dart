@@ -11,6 +11,7 @@ import '../tokens/nex_text_direction.dart';
 import '../tokens/nex_tokens.dart';
 import '../tokens/nex_note_wash.dart';
 import 'nex_code_text.dart';
+import 'nex_card_parts.dart';
 
 part 'note_card_bell.dart';
 part 'note_card_footnote.dart';
@@ -479,9 +480,11 @@ class _CardBody extends StatelessWidget {
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.center,
       children: [
-        _leading(context, surfaceColor),
+        NexCardPart.mark.wrap(context, _leading(context, surfaceColor)),
         const SizedBox(width: NexSpacing.contentGap),
-        Expanded(child: _withFootnote(context)),
+        Expanded(
+          child: NexCardPart.preview.wrap(context, _withFootnote(context)),
+        ),
       ],
     );
     final card = Material(

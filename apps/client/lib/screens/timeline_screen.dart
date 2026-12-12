@@ -125,6 +125,7 @@ part 'timeline/timeline_brief_widgets.dart';
 part 'timeline/timeline_header_widgets.dart';
 part 'timeline/timeline_desktop.dart';
 part 'timeline/timeline_grid.dart';
+part 'timeline/timeline_card_morph.dart';
 part 'timeline/timeline_grid_motion.dart';
 part 'timeline/timeline_filter_widgets.dart';
 part 'timeline/timeline_groups.dart';
@@ -188,8 +189,6 @@ class TimelineScreen extends StatefulWidget {
 
 class TimelineScreenState extends State<TimelineScreen>
     with RouteAware, WidgetsBindingObserver, TickerProviderStateMixin {
-  /// What the timeline shows: the notes, the filters, paging and the folded
-  /// groups (W4.2). This State keeps only what is about showing it.
   late final TimelineModel _model = TimelineModel(
     services: widget.services,
     preferences: widget.preferences,
@@ -198,11 +197,11 @@ class TimelineScreenState extends State<TimelineScreen>
   @visibleForTesting
   TimelineModel get model => _model;
 
-  /// Groups and their rows, reused when only a group's fold state changes.
   final _rowsCache = _TimelineRowsCache();
 
   /// Caches unchanged cards across timeline deliveries.
   final _rowWidgets = _RowWidgetCache();
+  late final _cardMorph = _CardMorph(this);
   late final _gridMotion = _GridMotion(this);
 
   /// How many times the rows have been assembled — a test handle only.
@@ -764,6 +763,7 @@ class TimelineScreenState extends State<TimelineScreen>
     _search.dispose();
     _searchFade.dispose();
     _dissolve.dispose();
+    _cardMorph.dispose();
     _gridMotion.dispose();
     _dockRecede.dispose();
     _dockAway.dispose();

@@ -2,7 +2,7 @@ part of '../timeline_screen.dart';
 
 /// The notes as they were, laid over the new view while it fades in (2.8.2).
 ///
-/// A filter chip, list or grid, "See all": the list becomes a view of
+/// A filter chip, "See all": the list becomes a view of
 /// something else. The new one already faded in (2.7.1), but the old one
 /// went on the frame of the tap, so what the eye met was a blink — the notes
 /// gone, then coming back. Now the last frame of the old view is held as a

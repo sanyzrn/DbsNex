@@ -165,11 +165,16 @@ extension _TimelineGrid on TimelineScreenState {
                     _rebuild(() => landedId = null);
                   }
                 },
-                child: _pickShield(
+                child: _morphCard(
+                  group,
                   note,
-                  group.echoes.contains(note.id)
-                      ? card
-                      : _viewedCard(note, card, radius: NexRadius.xl),
+                  _pickShield(
+                    note,
+                    group.echoes.contains(note.id)
+                        ? card
+                        : _viewedCard(note, card, radius: NexRadius.xl),
+                  ),
+                  grid: true,
                 ),
               ),
             ),

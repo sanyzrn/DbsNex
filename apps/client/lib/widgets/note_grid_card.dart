@@ -231,7 +231,7 @@ class NexNoteGridCard extends StatelessWidget {
         (note.type == NoteType.text ||
             note.type == NoteType.link ||
             note.hasNamedFile && !note.isAudioMedia);
-    final body = _Body(
+    final contentBody = _Body(
       note: note,
       title: content.title,
       body: content.body,
@@ -240,6 +240,10 @@ class NexNoteGridCard extends StatelessWidget {
       muted: muted,
       outline: outline,
       onToggleItem: onToggleItem,
+    );
+    final body = NexCardPart.preview.wrap(
+      context,
+      flowing ? contentBody : ClipRect(child: contentBody),
     );
     // The tile as words: every kind but a picture, and a file whose picture
     // could not be read.
@@ -302,16 +306,19 @@ class NexNoteGridCard extends StatelessWidget {
                 ),
                 if (!inline) ...[
                   SizedBox(height: metrics.padding * 0.8),
-                  if (flowing) body else Expanded(child: ClipRect(child: body)),
+                  if (flowing) body else Expanded(child: body),
                 ],
                 const SizedBox(height: NexSpacing.xs),
-                _Foot(
-                  note: note,
-                  strings: strings,
-                  roomForBoth: metrics.showKind,
-                  ground: from,
-                  muted: muted,
-                  listMarkers: listMarkers,
+                NexCardPart.foot.wrap(
+                  context,
+                  _Foot(
+                    note: note,
+                    strings: strings,
+                    roomForBoth: metrics.showKind,
+                    ground: from,
+                    muted: muted,
+                    listMarkers: listMarkers,
+                  ),
                 ),
               ],
             ),
@@ -401,16 +408,19 @@ class _Top extends StatelessWidget {
           ];
     return Row(
       children: [
-        _Mark(
-          note: note,
-          tint: tint,
-          size: disc,
-          selected: selected,
-          ringing: ringing,
-          label: strings.selectLabel,
-          onTap: onPick,
-          orbitStrings: strings,
-          orbitGround: orbitGround,
+        NexCardPart.mark.wrap(
+          context,
+          _Mark(
+            note: note,
+            tint: tint,
+            size: disc,
+            selected: selected,
+            ringing: ringing,
+            label: strings.selectLabel,
+            onTap: onPick,
+            orbitStrings: strings,
+            orbitGround: orbitGround,
+          ),
         ),
         if (preview case final content?) ...[
           const SizedBox(width: NexSpacing.contentGap),

@@ -44,6 +44,19 @@ extension _TimelineListCards on TimelineScreenState {
     return _rowWidgets.row((grid, group.key, note.id), inputs, build);
   }
 
+  Widget _morphCard(
+    _NoteGroup group,
+    Note note,
+    Widget child, {
+    bool grid = false,
+  }) => _MorphCard(
+    motion: _cardMorph,
+    identity: (group.key, note.id),
+    primary: !group.echoes.contains(note.id),
+    insets: grid ? EdgeInsets.zero : nexCardInsetsFor(context),
+    child: NexCardParts(wrap: _MorphPart.new, child: child),
+  );
+
   bool _wideTileOnly(Note note) =>
       note.type == NoteType.link ||
       nexTileBackdropOf(note) != NexTileBackdrop.none;
