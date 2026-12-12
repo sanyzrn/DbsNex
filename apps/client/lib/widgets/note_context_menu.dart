@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../platform/hold_menu.dart';
+
+part 'note_menu_layout.dart';
 
 /// One line of a note's hold menu: what it is, and what pressing it does.
 class NoteMenuEntry {
@@ -56,236 +61,217 @@ class NoteContextMenu extends StatefulWidget {
   State<NoteContextMenu> createState() => _NoteContextMenuState();
 }
 
-class _NoteMenuIntent extends Intent {
-  const _NoteMenuIntent();
-}
-
-class _NoteContextMenuState extends State<NoteContextMenu> {
-  final _controller = MenuController();
-  List<NoteMenuEntry>? _resolved;
-
-  /// The dimming behind the open menu, and its fade. A paint-only layer: the
-  /// [MenuAnchor]'s own outside-tap region still receives taps, and the layer
-  /// is removed after the fade-out so closing is not a cut.
-  final _scrim = NexMenuScrimController();
-
-  void _open([Offset? position]) {
-    if (widget.onHold case final hold?) {
-      hold();
-      return;
-    }
-    final builder = widget.entriesBuilder;
-    if (builder == null) {
-      if (widget.entries.isNotEmpty) {
-        _showScrim();
-        _controller.open(position: position);
-      }
-      return;
-    }
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final entries = builder(context, box.size.width);
-    setState(() => _resolved = entries);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || entries.isEmpty) return;
-      _showScrim();
-      _controller.open(position: position);
-    });
-  }
-
-  void _showScrim() => _scrim.show(context);
-
-  void _hideScrim() => _scrim.hide();
-
-  /// The screen's tap rule (W4.5), or one of this menu's own where the screen
-  /// has none. The card the menu was opened from sits inside the menu's own
-  /// tap region, so `consumeOutsideTap` never sees a tap on it; the guard is
-  /// what makes that tap close the menu and do nothing else.
-  final _ownGuard = NexTapGuardController();
-  NexTapGuardController? _screenGuard;
-  NexTapGuardController get _guard => _screenGuard ?? _ownGuard;
+class _NoteContextMenuState extends State<NoteContextMenu>
+    with SingleTickerProviderStateMixin {
+  final _portal = OverlayPortalController();
+  final _card = GlobalKey();
+  AnimationController? _motion;
+  NexTapGuardController? _guard;
+  late Rect _source;
+  late List<NoteMenuEntry> _entries;
+  double? _pointerX;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Looked up here, not when the menu closes: it can close while this
-    // element is being taken down, when looking up an ancestor is an error.
-    _screenGuard = NexTapGuard.maybeOf(context);
+    _guard = NexTapGuard.maybeOf(context);
   }
 
-  void _opened() {
+  void _open([Offset? pointer]) {
+    if (_portal.isShowing) return;
+    if (widget.onHold case final hold?) {
+      hold();
+      return;
+    }
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
+    _entries =
+        widget.entriesBuilder?.call(context, box.size.width) ?? widget.entries;
+    if (_entries.isEmpty) return;
+
+    final overlay = Overlay.of(context).context.findRenderObject();
+    _source = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
+    _pointerX = pointer?.dx;
     nexTick();
-    _guard.open(this, close: _controller.close);
+    _guard?.open(this, close: _close);
+    final motion = _motion ??= AnimationController(vsync: this);
+    motion.duration = NexMotion.of(context, NexMotion.enter);
+    motion.reverseDuration = NexMotion.of(context, NexMotion.standard);
+    setState(_portal.show);
+    motion.forward(from: 0);
   }
 
-  void _closed() {
-    // The menu can close while this element is already being taken down —
-    // the same timing didChangeDependencies above guards against.
-    _hideScrim();
-    _guard.closed(this);
+  void _close([VoidCallback? action]) {
+    final motion = _motion;
+    if (!_portal.isShowing ||
+        motion == null ||
+        motion.status == AnimationStatus.reverse) {
+      return;
+    }
+    void finish() {
+      if (!mounted) return;
+      _guard?.closed(this);
+      setState(_portal.hide);
+      action?.call();
+    }
+
+    if (motion.reverseDuration == Duration.zero || motion.isDismissed) {
+      finish();
+    } else {
+      motion.reverse().then((_) => finish());
+    }
   }
 
   @override
   void dispose() {
-    _scrim.dispose();
-    _ownGuard.dispose();
+    _motion?.dispose();
+    if (_guard?.owner == this) {
+      final guard = _guard;
+      WidgetsBinding.instance.addPostFrameCallback((_) => guard?.closed(this));
+    }
     super.dispose();
+  }
+
+  Widget _item(BuildContext context, NoteMenuEntry entry) {
+    final theme = Theme.of(context);
+    final tint = entry.action == NexHoldAction.delete
+        ? nexMenuErrorColor(context)
+        : theme.colorScheme.onSurface;
+    return MenuItemButton(
+      overflowAxis: Axis.vertical,
+      onPressed: () => _close(entry.onPressed),
+      style: MenuItemButton.styleFrom(
+        foregroundColor: tint,
+        iconColor: tint,
+        minimumSize: const Size(180, nexMinTapTarget),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: NexSpacing.md,
+        ),
+        textStyle: theme.textTheme.bodyMedium,
+      ),
+      child: NexMenuEntryContent(
+        icon: entry.icon ?? entry.action.icon,
+        label: entry.label ?? entry.action.label(context),
+        subtitle: entry.subtitle,
+        color: tint,
+      ),
+    );
+  }
+
+  Widget _overlay(BuildContext context) {
+    final media = MediaQuery.of(Overlay.of(context).context);
+    final direction = Directionality.of(context);
+    final insets = widget.cardInsets.resolve(direction);
+    final card = insets.deflateRect(_source);
+    final safe = _menuBounds(media, card.center);
+    final above = card.center.dy > safe.center.dy;
+    final motion = _motion!;
+    final preview = IgnorePointer(
+      child: ExcludeFocus(
+        child: FittedBox(
+          child: SizedBox.fromSize(
+            size: _source.size,
+            child: ClipRRect(
+              clipper: _CardClip(insets, widget.cardRadius),
+              child: KeyedSubtree(key: _card, child: widget.child),
+            ),
+          ),
+        ),
+      ),
+    );
+    final panel = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.menu,
+      label: MaterialLocalizations.of(context).popupMenuLabel,
+      child: NexMenuPanel(
+        children: [for (final entry in _entries) _item(context, entry)],
+      ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _close();
+      },
+      child: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+        child: FocusScope(
+          autofocus: true,
+          child: AnimatedBuilder(
+            animation: motion,
+            builder: (context, _) {
+              final progress = NexMotion.curve.transform(motion.value);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  NexHoldMenuBackdrop(strength: progress),
+                  ModalBarrier(
+                    onDismiss: _close,
+                    semanticsLabel: MaterialLocalizations.of(context)
+                        .modalBarrierDismissLabel,
+                  ),
+                  CustomMultiChildLayout(
+                    delegate: _NoteMenuLayout(
+                      card: card,
+                      insets: insets,
+                      safe: safe,
+                      above: above,
+                      direction: direction,
+                      pointerX: _pointerX,
+                      progress: progress,
+                    ),
+                    children: [
+                      LayoutId(id: _Part.card, child: preview),
+                      LayoutId(
+                        id: _Part.menu,
+                        child: Opacity(
+                          opacity: progress,
+                          child: ClipRect(
+                            clipBehavior: motion.isCompleted
+                                ? Clip.none
+                                : Clip.hardEdge,
+                            clipper: _MenuReveal(above, progress),
+                            child: panel,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    // The same menu as a date heading's: rounded, on a raised surface, and
-    // an icon on every line. It was the stock square menu, with icons on
-    // four of its seven items and Delete in the same ink as Copy.
-    Widget item(
-      IconData icon,
-      String label,
-      VoidCallback? onPressed, {
-      bool destructive = false,
-      String? subtitle,
-    }) {
-      final error =
-          context.nexVisualStyle.liquidGlass &&
-              !MediaQuery.highContrastOf(context)
-          ? nexReadableOn(
-              scheme.error,
-              context.nexVisualStyle.floatingContrastGround(theme.brightness),
-            )
-          : scheme.error;
-      final tint = destructive ? error : scheme.onSurface;
-      return MenuItemButton(
-        onPressed: onPressed,
-        style: MenuItemButton.styleFrom(
-          foregroundColor: tint,
-          iconColor: tint,
-          minimumSize: const Size(180, 48),
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: NexSpacing.md,
-          ),
-          textStyle: theme.textTheme.bodyMedium,
-        ),
-        child: NexMenuEntryContent(
-          icon: icon,
-          label: label,
-          subtitle: subtitle,
-          color: tint,
-        ),
-      );
-    }
-
-    final glass = context.nexVisualStyle.liquidGlass;
-    final entries = [
-      for (final entry in _resolved ?? widget.entries)
-        item(
-          entry.icon ?? entry.action.icon,
-          entry.label ?? entry.action.label(context),
-          entry.onPressed,
-          destructive: entry.action == NexHoldAction.delete,
-          subtitle: entry.subtitle,
-        ),
-    ];
-    final menu = MenuAnchor(
-      controller: _controller,
-      animated: NexMotion.of(context, NexMotion.fast) != Duration.zero,
-      // A tap outside closes the menu and does nothing else, like the date
-      // heading's menu (a modal popup). Without this the same tap went on to
-      // whatever was under it — opening another note, or pressing a button.
-      consumeOutsideTap: true,
-      onOpen: _opened,
-      onClose: _closed,
-      onAnimationStatusChanged: (status) {
-        if (status == AnimationStatus.reverse) _hideScrim();
-      },
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          glass ? Colors.transparent : scheme.surfaceContainerHigh,
-        ),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: WidgetStatePropertyAll(
-          glass || context.nexVisualStyle.minimal ? 0 : nexMenuElevation,
-        ),
-        shadowColor: const WidgetStatePropertyAll(nexMenuShadow),
-        side: WidgetStatePropertyAll(
-          glass
-              ? BorderSide.none
-              : BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                  width: 0.5,
+    final enabled = widget.entries.isNotEmpty || widget.entriesBuilder != null;
+    // Move the same subtree above the timeline chrome. Its placeholder keeps
+    // the sliver extent and scroll offset unchanged throughout both motions.
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: _overlay,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.contextMenu): _open,
+          const SingleActivator(LogicalKeyboardKey.f10, shift: true): _open,
+        },
+        child: GestureDetector(
+          onLongPress: enabled ? _open : null,
+          onSecondaryTapDown: enabled
+              ? (details) => _open(details.localPosition)
+              : null,
+          child: _portal.isShowing
+              ? SizedBox.fromSize(size: _source.size)
+              : NexTapGuarded(
+                  controller: _guard,
+                  child: KeyedSubtree(key: _card, child: widget.child),
                 ),
         ),
-        padding: WidgetStatePropertyAll(
-          glass
-              ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.lg),
-          ),
-        ),
       ),
-      // Treat the rows as one face: a soft menu reveal, not a staggered
-      // entrance for every action in a long list.
-      menuChildren: [
-        if (glass)
-          NexGlassSurface(
-            material: NexGlassMaterial.floating,
-            showShadow: false,
-            fallbackColor: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(NexRadius.lg),
-            padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-            child: Column(mainAxisSize: MainAxisSize.min, children: entries),
-          )
-        else
-          Column(mainAxisSize: MainAxisSize.min, children: entries),
-      ],
-      builder: (context, controller, child) => Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.contextMenu): _NoteMenuIntent(),
-          SingleActivator(LogicalKeyboardKey.f10, shift: true):
-              _NoteMenuIntent(),
-        },
-        child: Actions(
-          actions: {
-            _NoteMenuIntent: CallbackAction<_NoteMenuIntent>(
-              onInvoke: (_) {
-                _open();
-                return null;
-              },
-            ),
-          },
-          // With every action turned off in Settings there is no menu, and
-          // a hold does nothing rather than opening an empty box.
-          child: GestureDetector(
-            onLongPressStart:
-                widget.entries.isEmpty && widget.entriesBuilder == null
-                ? null
-                // The touch location is the platform's established,
-                // screen-aware anchor. Forcing y=0 or the full card height
-                // moves the menu off screen for cards near either edge.
-                : (details) => _open(details.localPosition),
-            onSecondaryTapDown:
-                widget.entries.isEmpty && widget.entriesBuilder == null
-                ? null
-                // A mouse expects the menu at its cursor, wherever on the
-                // card that lands — the touch rules are not its rules.
-                : (details) => _open(details.localPosition),
-            // A tap on the card that owns the open menu closes the menu and
-            // nothing else, the same as a tap anywhere outside it. The card
-            // stays in the tree either way, so an expanded card does not fold
-            // when its menu opens.
-            child: NexTapGuarded(controller: _guard, child: child!),
-          ),
-        ),
-      ),
-      child: widget.child,
-    );
-    return _scrim.wrap(
-      menu,
-      cardRadius: widget.cardRadius,
-      cardInsets: widget.cardInsets,
     );
   }
 }

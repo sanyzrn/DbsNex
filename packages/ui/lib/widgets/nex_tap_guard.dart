@@ -45,6 +45,14 @@ class NexTapGuardController extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
+  void dispose() {
+    // An overlay may report its dismissal just after its screen went away.
+    _owner = null;
+    _close = null;
+    super.dispose();
+  }
+
   /// Hands a tap to the rule: if something is open, closes it and returns
   /// true — the caller then does nothing else with the tap. False when
   /// nothing was open and the tap is the caller's to use.

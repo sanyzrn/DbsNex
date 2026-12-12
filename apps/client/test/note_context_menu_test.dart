@@ -163,7 +163,7 @@ void main() {
     expect(guard.isOpen, isFalse);
   });
 
-  testWidgets('opening and closing the menu keeps the card in place', (
+  testWidgets('opening and closing keeps the layout slot in place', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -190,7 +190,7 @@ void main() {
     expect(tester.getRect(note), original);
     expect(find.byType(AnimatedScale), findsNothing);
 
-    expect(tester.widget<MenuAnchor>(find.byType(MenuAnchor)).animated, isTrue);
+    expect(find.byType(NexHoldMenuBackdrop), findsOneWidget);
     await tester.tap(find.text('Copy'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 32));
