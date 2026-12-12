@@ -57,6 +57,7 @@ import 'metrics_screen.dart';
 import 'modules_screen.dart';
 import 'intelligence_screen.dart';
 import 'profile_screen.dart';
+import 'profile/profile_constellation.dart';
 import 'profile/profile_header.dart';
 import 'security_screen.dart';
 import 'widget_settings_screen.dart';
@@ -91,57 +92,13 @@ class SettingsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     // A page, like Tools, Recurring and the library: Settings is somewhere
     // a person goes and stays a while — into a category and back out of it —
     // and a sheet that a stray pull at its top could close was the wrong
     // container for that.
-    return Scaffold(
-      appBar: NexAppBar(title: Text(l10n.settings)),
-      body: _SettingsSearch(
-        builder: (context, query, field) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              // Every picker writes through `preferences`, which notifies —
-              // without this the row that opened one would still show the old
-              // value when the picker closed, since this page is stateless
-              // and nothing else rebuilds it.
-              child: ListenableBuilder(
-                listenable: Listenable.merge([preferences, ?updates]),
-                builder: (context, _) => ListView(
-                  key: ValueKey(
-                    query.isEmpty ? 'settings-home' : 'settings-results',
-                  ),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    NexSpacing.md,
-                    NexSpacing.sm,
-                    NexSpacing.md,
-                    NexSpacing.sm,
-                  ),
-                  children: query.isEmpty
-                      ? _home(context, l10n)
-                      : _matching(context, l10n, query),
-                ),
-              ),
-            ),
-            SafeArea(
-              top: false,
-              minimum: EdgeInsets.only(
-                // A pinned control must also clear the route's gesture shield.
-                bottom: math.max(
-                  0.0,
-                  nexBottomGestureStrip(context) -
-                      MediaQuery.viewInsetsOf(context).bottom,
-                ),
-              ),
-              child: field,
-            ),
-          ],
-        ),
-      ),
+    return _SettingsSearch(
+      builder: (context, query, field) =>
+          _SettingsLanding(sheet: this, query: query, field: field),
     );
   }
 

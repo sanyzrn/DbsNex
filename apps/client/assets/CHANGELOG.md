@@ -4,6 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.11.1
+
+- **Keep your profile photo in reach.** The smaller card in Settings shows your profile at a glance. Scroll down and your photo stays in the top bar.
 - **Read saved articles in Nex and keep offline copies.** Open any saved link in a clean, distraction-free reading view with clear headings and comfortable typography for Persian and English. Save text-only copies to read offline anytime, adjust text size, typeface or line spacing, and remove an offline copy without touching the note or link.
 - **Save search and filter combinations as named views.** Save any query with tag, type or date filters (such as Work Links), restore it in one tap against your current library, and rename or delete views anytime without touching your notes.
 - **Open a link you already saved.** When capturing or sharing the same link into Nex, you can open the existing note or save another copy.

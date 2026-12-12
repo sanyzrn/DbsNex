@@ -179,6 +179,82 @@ void main() {
     },
   );
 
+  for (final language in ['fa', 'en']) {
+    testWidgets('one Settings avatar follows the scroll in $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 520);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.reset);
+      await preferences.setDisplayName('سعید · A long profile name');
+      await preferences.setProfileBio('طراح گرافیک · Graphic designer');
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSheet(services: services, preferences: preferences),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final avatar = find.byKey(const ValueKey('settings-profile-avatar'));
+      final card = find.byKey(const ValueKey('settings-profile-surface'));
+      final search = find.byKey(const ValueKey('settings-search-surface'));
+      final scroll = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('settings-home')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      final original = tester.getRect(avatar);
+      final element = tester.element(avatar);
+      final searchRect = tester.getRect(search);
+      expect(original.top, greaterThan(tester.getTopLeft(card).dy));
+      expect(
+        original.center.dx,
+        language == 'fa' ? lessThan(160) : greaterThan(160),
+      );
+
+      scroll.jumpTo(40);
+      await tester.pump();
+      final midway = tester.getRect(avatar);
+      expect(midway.top, lessThan(original.top));
+      expect(midway.width, lessThan(original.width));
+      expect(midway.width, greaterThan(48));
+
+      expect(scroll.maxScrollExtent, greaterThan(90));
+      scroll.jumpTo(90);
+      await tester.pump();
+      final pinned = tester.getRect(avatar);
+      expect(pinned.top, greaterThanOrEqualTo(24));
+      expect(pinned.bottom, lessThanOrEqualTo(24 + kToolbarHeight));
+      expect(pinned.width, closeTo(48, 0.001));
+      expect(
+        pinned.center.dx,
+        language == 'fa'
+            ? lessThan(original.center.dx)
+            : greaterThan(original.center.dx),
+      );
+      expect(identical(tester.element(avatar), element), isTrue);
+      expect(tester.getRect(search), searchRect);
+
+      scroll.jumpTo(0);
+      await tester.pump();
+      expect(tester.getRect(avatar), original);
+      expect(identical(tester.element(avatar), element), isTrue);
+      scroll.jumpTo(90);
+      await tester.pump();
+      await tester.tap(avatar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'saved portrait preview opens the portrait in the existing profile',
     (tester) async {

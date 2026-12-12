@@ -274,7 +274,7 @@ Appearance offers **Light**, **Dark**, **Night** and **System**. Light has a whi
 
 In **Appearance → App icon**, the picker changes the icon on your home screen to one of six — on dark, the Nex logotype (the default), the octopus and the swirl, and below them the same three on light; a home-screen shortcut may need adding again afterwards.
 
-Open your profile from the card at the top of Settings. If you have a saved writing portrait, tap its preview to go straight to it. Intelligence sits directly below the profile, followed by the other settings categories. The search field stays at the bottom while you scroll. Search by a setting name or by something on the page it opens. For example, “accent” finds Theme. The Persian calendar changes how dates are shown and picked, independently of the interface language; what is stored never changes. **Language and calendar** shows today's date in each calendar, previews how a day heading and a note will look, and also sets the language AI answers in.
+Open your profile from the card at the top of Settings. As you scroll, the photo stays in the top bar and still opens your profile. If you have a saved writing portrait, tap its preview to go straight to it. Intelligence sits directly below the profile, followed by the other settings categories. The search field stays at the bottom while you scroll. Search by a setting name or by something on the page it opens. For example, “accent” finds Theme. The Persian calendar changes how dates are shown and picked, independently of the interface language; what is stored never changes. **Language and calendar** shows today's date in each calendar, previews how a day heading and a note will look, and also sets the language AI answers in.
 
 ![The Theme page](theme.webp)
 
