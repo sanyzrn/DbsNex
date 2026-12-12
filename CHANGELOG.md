@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Save search and filter combinations as named views.** Save any query with tag, type or date filters (such as Work Links), restore it in one tap against your current library, and rename or delete views anytime without touching your notes.
 - **Open a link you already saved.** When capturing or sharing the same link into Nex, you can open the existing note or save another copy.
 - **Choose whether to load link previews.** Turn on Online link previews in Security and privacy to fetch titles and pictures after saving.
 - **Smoother card resizing and typing.** Changing card size takes less work, and long text fields respond more quickly as you type.

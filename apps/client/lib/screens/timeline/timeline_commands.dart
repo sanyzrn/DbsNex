@@ -233,6 +233,36 @@ extension TimelineCommands on TimelineScreenState {
     unawaited(_search.run());
   }
 
+  /// Enters search mode and restores [view]'s saved query and filters in one
+  /// step against the current library (K08).
+  Future<void> openSavedView(SavedFilterView view) async {
+    if (widget.locked) return;
+    if (!_searching) {
+      if (_scroll.hasClients && _scroll.offset > 0) {
+        await _scroll.animateTo(
+          0,
+          duration: NexMotion.standard,
+          curve: NexMotion.curve,
+        );
+      }
+      if (!mounted) return;
+      _cardMorph.reset();
+      _gridMotion.reset();
+      _rebuild(() {
+        _searching = true;
+        _selected.clear();
+      });
+      _fadeInBody();
+      _searchStarted = Stopwatch()..start();
+    }
+    await _applySavedView(view);
+  }
+
+  Future<void> _applySavedView(SavedFilterView view) async {
+    _searchFocus.unfocus();
+    await _search.applySavedView(view);
+  }
+
   void _clearOrExitSearch() {
     if (_search.query.text.isEmpty) {
       _exitSearch();

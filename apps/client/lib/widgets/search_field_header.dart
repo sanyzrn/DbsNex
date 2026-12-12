@@ -100,6 +100,7 @@ class SearchFieldHeader extends SliverPersistentHeaderDelegate {
         searching: searching,
         controller: controller,
         focusNode: focusNode,
+        filterCount: filterCount,
         onClear: onClear,
         // No backing behind the row. The tag row below this one needs one,
         // because it is pinned and the list genuinely runs beneath it; this
@@ -469,6 +470,7 @@ class NexSearchTapRegion extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.onClear,
+    this.filterCount = 0,
     required this.child,
   });
 
@@ -476,6 +478,7 @@ class NexSearchTapRegion extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onClear;
+  final int filterCount;
   final Widget child;
 
   @override
@@ -483,12 +486,12 @@ class NexSearchTapRegion extends StatelessWidget {
     groupId: nexSearchTapGroup,
     onTapOutside: (_) {
       if (!searching) return;
-      // Words typed: a touch outside only ever puts the keyboard away —
-      // never also leaves, keyboard or no keyboard. A touch on the empty
-      // space under short results is how scrolls begin. With an empty field,
-      // a touch outside leaves at once.
-      final typed = controller.text.isNotEmpty;
-      if (typed) {
+      // Words typed or filters active: a touch outside only ever puts the
+      // keyboard away — never also leaves. A touch on the empty space under
+      // short results is how scrolls begin. With a blank search, a touch
+      // outside leaves at once.
+      final active = controller.text.isNotEmpty || filterCount > 0;
+      if (active) {
         // Put away here rather than left to the app's dismisser: on the
         // timeline the touch can be claimed before it gets there.
         focusNode.unfocus();

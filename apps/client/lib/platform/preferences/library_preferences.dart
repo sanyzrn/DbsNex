@@ -105,22 +105,143 @@ mixin _LibraryPreferences on _PreferencesStore {
     DateTime.now().millisecondsSinceEpoch,
   );
 
-  List<String> get savedSearches =>
-      _prefs.getStringList('search.saved') ?? const [];
+  static const _savedViewsKey = 'search.saved_views';
+  static const _maxSavedViews = 50;
+
+  /// Named search + filter views persisted offline in preferences (K08).
+  ///
+  /// Falls back to legacy query-only `search.saved` entries until the first
+  /// write so upgrades keep every previously saved search intact.
+  List<SavedFilterView> get savedFilterViews {
+    final encoded = _prefs.getString(_savedViewsKey);
+    if (encoded == null) {
+      final legacy = _prefs.getStringList('search.saved') ?? const [];
+      return [
+        for (final query in legacy)
+          if (query.trim().isNotEmpty)
+            SavedFilterView(
+              id: 'legacy-${query.trim()}',
+              name: query.trim(),
+              query: query.trim(),
+            ),
+      ];
+    }
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! List) return const [];
+      return [
+        for (final entry in decoded) ?SavedFilterView.tryFromJson(entry),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _writeSavedFilterViews(List<SavedFilterView> views) async {
+    final bounded = views.take(_maxSavedViews).toList();
+    await _prefs.setString(
+      _savedViewsKey,
+      jsonEncode([for (final view in bounded) view.toJson()]),
+    );
+    await _prefs.setStringList('search.saved', [
+      for (final view in bounded)
+        if (view.isQueryOnly) view.query,
+    ]);
+    _notifyNow();
+  }
+
+  Future<SavedFilterView?> saveFilterView({
+    required String name,
+    String query = '',
+    Iterable<String> tagIds = const [],
+    Iterable<NoteType> types = const [],
+    NoteDatePreset datePreset = NoteDatePreset.any,
+    String? id,
+  }) async {
+    final candidate = SavedFilterView(
+      id: (id != null && id.trim().isNotEmpty) ? id.trim() : newUuidV7(),
+      name: name,
+      query: query,
+      tagIds: tagIds,
+      types: types,
+      datePreset: datePreset,
+    );
+    if (candidate.name.isEmpty || candidate.isEmpty) return null;
+    final current = savedFilterViews;
+    final updated = <SavedFilterView>[
+      candidate,
+      for (final view in current)
+        if (view.id != candidate.id) view,
+    ];
+    await _writeSavedFilterViews(updated);
+    return candidate;
+  }
+
+  Future<bool> renameFilterView(String id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return false;
+    final current = savedFilterViews;
+    var changed = false;
+    final updated = [
+      for (final view in current)
+        if (view.id == id) ...[
+          if (view.name != trimmed)
+            (() {
+              changed = true;
+              return view.copyWith(name: trimmed);
+            })()
+          else
+            view,
+        ] else
+          view,
+    ];
+    if (!changed) return false;
+    await _writeSavedFilterViews(updated);
+    return true;
+  }
+
+  Future<bool> deleteFilterView(String id) async {
+    final current = savedFilterViews;
+    final remaining = [
+      for (final view in current)
+        if (view.id != id) view,
+    ];
+    if (remaining.length == current.length) return false;
+    await _writeSavedFilterViews(remaining);
+    return true;
+  }
+
+  Future<void> restoreFilterView(SavedFilterView view, {int? index}) async {
+    if (view.name.isEmpty || view.isEmpty) return;
+    final current = [
+      for (final existing in savedFilterViews)
+        if (existing.id != view.id) existing,
+    ];
+    final at = (index ?? 0).clamp(0, current.length);
+    current.insert(at, view);
+    await _writeSavedFilterViews(current);
+  }
+
+  List<String> get savedSearches => [
+    for (final view in savedFilterViews)
+      if (view.isQueryOnly) view.query,
+  ];
 
   Future<void> saveSearch(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
-    final updated = <String>[
-      trimmed,
-      for (final saved in savedSearches)
-        if (saved != trimmed) saved,
+    final current = savedFilterViews;
+    final existing = current
+        .where((v) => v.isQueryOnly && v.query == trimmed)
+        .firstOrNull;
+    final entry =
+        existing ?? SavedFilterView(id: newUuidV7(), name: trimmed, query: trimmed);
+    final updated = <SavedFilterView>[
+      entry,
+      for (final view in current)
+        if (view.id != entry.id) view,
     ];
-    await _prefs.setStringList(
-      'search.saved',
-      updated.take(NexPreferences.maxSavedSearches).toList(),
-    );
-    _notifyNow();
+    await _writeSavedFilterViews(updated);
   }
 
   /// The last few searches that were used — a result opened from them, or
@@ -151,11 +272,12 @@ mixin _LibraryPreferences on _PreferencesStore {
   }
 
   Future<void> removeSavedSearch(String query) async {
+    final current = savedFilterViews;
     final remaining = [
-      for (final saved in savedSearches)
-        if (saved != query) saved,
+      for (final view in current)
+        if (!(view.isQueryOnly && view.query == query)) view,
     ];
-    await _prefs.setStringList('search.saved', remaining);
-    _notifyNow();
+    if (remaining.length == current.length) return;
+    await _writeSavedFilterViews(remaining);
   }
 }

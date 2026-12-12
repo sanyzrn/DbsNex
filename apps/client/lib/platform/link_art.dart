@@ -219,6 +219,7 @@ class NexLinkArt extends ChangeNotifier {
     } catch (_) {
       // A link card without a picture is still a link card.
     } finally {
+      if (!allowed()) _asked.remove(noteId);
       if (reader == null) client.close();
     }
   }

@@ -352,6 +352,9 @@ class _CaptureSheetState extends State<CaptureSheet>
     if (value.trim().isEmpty && beforeTyped) unawaited(_checkClipboard());
     if (_kind == CaptureKind.link) {
       debounce?.cancel();
+      if (value.trim().isEmpty && noteId != null) {
+        unawaited(_flushCurrent());
+      }
       return;
     }
     if (noteId == null && value.isNotEmpty) {

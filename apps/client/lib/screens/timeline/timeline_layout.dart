@@ -63,6 +63,7 @@ extension _TimelineLayout on TimelineScreenState {
                           searching: _searching,
                           controller: _search.query,
                           focusNode: _searchFocus,
+                          filterCount: _search.activeFilterCount,
                           onClear: _clearOrExitSearch,
                           child: NexSearchPill(
                             anchor: _searchAnchor,
@@ -78,6 +79,7 @@ extension _TimelineLayout on TimelineScreenState {
                               nexShowSearchFilterSheet(
                                 context,
                                 search: _search,
+                                preferences: widget.preferences,
                               ),
                             ),
                             // With no tag row to head, the timeline's own
@@ -344,6 +346,7 @@ extension _TimelineLayout on TimelineScreenState {
                                       nexShowSearchFilterSheet(
                                         context,
                                         search: _search,
+                                        preferences: widget.preferences,
                                       ),
                                     ),
                                   ),

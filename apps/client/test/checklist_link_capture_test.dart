@@ -384,6 +384,25 @@ void main() {
     expect((await services.getById(original.id))?.caption, isNull);
   });
 
+  testWidgets('clearing Link mode removes a provisional draft from Note mode', (
+    tester,
+  ) async {
+    await openComposer(tester);
+    await enterNexText(tester, _field, 'https://example.com/draft');
+    await tester.pumpAndSettle();
+    expect(await services.timeline(limit: 5), hasLength(1));
+
+    await tester.tap(find.byTooltip('Link'));
+    await tester.pumpAndSettle();
+    await enterNexText(tester, _field, '');
+    await tester.pumpAndSettle();
+    expect(await services.timeline(limit: 5), isEmpty);
+
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(await services.timeline(limit: 5), isEmpty);
+  });
+
   testWidgets('a line written around a link becomes its caption', (
     tester,
   ) async {

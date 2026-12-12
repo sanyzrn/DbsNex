@@ -117,6 +117,11 @@ class _ReminderChoice extends _FilterChoice {
   final bool only;
 }
 
+class _SavedViewChoice extends _FilterChoice {
+  const _SavedViewChoice(this.view);
+  final SavedFilterView view;
+}
+
 /// The mockup's leading icon button on the filter row.
 ///
 /// Carries its selected state whenever anything in the sheet behind it is

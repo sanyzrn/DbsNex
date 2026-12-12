@@ -28,6 +28,7 @@ extension _TimelineBody on TimelineScreenState {
   /// The content filter, behind the mockup's icon button.
   Future<void> _pickFilters() async {
     final l10n = AppLocalizations.of(context);
+    final savedViews = widget.preferences.savedFilterViews;
     final chosen = await nexShowSheet<_FilterChoice>(
       context: context,
       // Scrollable, because the sheet's own body is `Flexible`: eight rows
@@ -37,6 +38,7 @@ extension _TimelineBody on TimelineScreenState {
       builder: (ctx) => SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ListTile(
               title: Text(
@@ -92,6 +94,59 @@ extension _TimelineBody on TimelineScreenState {
                 _ReminderChoice(only: !_model.onlyReminders),
               ),
             ),
+            if (savedViews.isNotEmpty) ...[
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  NexSpacing.md,
+                  NexSpacing.sm,
+                  NexSpacing.md,
+                  NexSpacing.xs,
+                ),
+                child: Text(
+                  l10n.savedViews,
+                  style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              for (final view in savedViews)
+                Builder(
+                  builder: (tileCtx) {
+                    final summary = nexSavedViewSummary(
+                      tileCtx,
+                      view,
+                      _search.allTags,
+                    );
+                    final showSub =
+                        summary.isNotEmpty &&
+                        summary != view.name &&
+                        summary != '“${view.name}”';
+                    return ListTile(
+                      key: ValueKey('home-filter-saved-view-${view.id}'),
+                      leading: Icon(
+                        view.filterCount > 0
+                            ? Icons.bookmarks_outlined
+                            : Icons.bookmark_outline,
+                      ),
+                      title: Text(
+                        view.name,
+                        textDirection: nexDirectionOf(view.name),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: showSub
+                          ? Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : null,
+                      onTap: () => Navigator.pop(ctx, _SavedViewChoice(view)),
+                    );
+                  },
+                ),
+            ],
           ],
         ),
       ),
@@ -103,6 +158,8 @@ extension _TimelineBody on TimelineScreenState {
         await _selectType(type, code: code);
       case _ReminderChoice(:final only):
         await _selectOnlyReminders(only);
+      case _SavedViewChoice(:final view):
+        await openSavedView(view);
     }
   }
 
@@ -445,6 +502,7 @@ extension _TimelineBody on TimelineScreenState {
             _search.query.text = query;
             _search.run();
           },
+          onSelectView: (view) => unawaited(_applySavedView(view)),
           onOpen: (note) {
             unawaited(widget.preferences.rememberSearch(_search.query.text));
             if (_searchStarted case final started?) {

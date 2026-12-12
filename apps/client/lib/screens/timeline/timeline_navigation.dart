@@ -374,7 +374,10 @@ extension _TimelineNavigation on TimelineScreenState {
           saveCopy: choice == DuplicateLinkChoice.copy,
           openExisting: choice == DuplicateLinkChoice.open,
         );
-        if (choice == DuplicateLinkChoice.open) await _openDuplicateLink(id);
+        if (choice == DuplicateLinkChoice.open) {
+          _surfaceTimeline();
+          await _openDuplicateLink(id);
+        }
       } catch (_) {
         if (mounted) {
           final l10n = AppLocalizations.of(context);

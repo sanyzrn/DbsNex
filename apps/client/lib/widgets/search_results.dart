@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/note_search.dart';
 import 'card_strings.dart';
+import 'saved_filter_views.dart';
 import 'search_field_header.dart' show nexSearchTapGroup;
 
 /// Search results as slivers, so they can replace the timeline's cards inside
@@ -22,17 +23,33 @@ List<Widget> searchResultSlivers({
   required ValueChanged<Note> onOpen,
   NexPreferences? preferences,
   ValueChanged<String>? onUseSaved,
+  ValueChanged<SavedFilterView>? onSelectView,
 }) {
   final l10n = AppLocalizations.of(context);
   final theme = Theme.of(context);
+  void selectView(SavedFilterView view) {
+    if (onSelectView case final handler?) {
+      handler(view);
+      return;
+    }
+    if (view.isQueryOnly && onUseSaved != null) {
+      onUseSaved(view.query);
+      return;
+    }
+    unawaited(search.applySavedView(view));
+  }
 
   if (search.query.text.trim().isEmpty && search.activeFilterCount == 0) {
-    final saved = preferences?.savedSearches ?? const <String>[];
+    final views = preferences?.savedFilterViews ?? const <SavedFilterView>[];
+    final savedQueries = {
+      for (final view in views)
+        if (view.isQueryOnly) view.query,
+    };
     // What was searched lately, but not what is kept already: one chip for
     // one search, under the heading where it is easiest to find again.
     final recent = [
       for (final query in preferences?.recentSearches ?? const <String>[])
-        if (!saved.contains(query)) query,
+        if (!savedQueries.contains(query)) query,
     ];
     return [
       SliverToBoxAdapter(
@@ -48,6 +65,15 @@ List<Widget> searchResultSlivers({
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l10n.searchStart, style: theme.textTheme.bodyMedium),
+                if (views.isNotEmpty && preferences != null) ...[
+                  const SizedBox(height: NexSpacing.lg),
+                  SavedViewsEmptySection(
+                    views: views,
+                    allTags: search.allTags,
+                    preferences: preferences,
+                    onSelect: selectView,
+                  ),
+                ],
                 if (recent.isNotEmpty) ...[
                   const SizedBox(height: NexSpacing.lg),
                   Row(
@@ -87,27 +113,6 @@ List<Widget> searchResultSlivers({
                     ],
                   ),
                 ],
-                // Kept searches live here rather than behind a menu: the empty
-                // search screen is the one moment they are useful, and it is
-                // otherwise a screen with a sentence on it.
-                if (saved.isNotEmpty) ...[
-                  const SizedBox(height: NexSpacing.lg),
-                  Text(l10n.savedSearches, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: NexSpacing.sm),
-                  Wrap(
-                    spacing: NexSpacing.sm,
-                    runSpacing: NexSpacing.sm,
-                    children: [
-                      for (final query in saved)
-                        InputChip(
-                          label: Text(query),
-                          onPressed: () => onUseSaved?.call(query),
-                          onDeleted: () =>
-                              unawaited(preferences!.removeSavedSearch(query)),
-                        ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -116,23 +121,20 @@ List<Widget> searchResultSlivers({
     ];
   }
 
-  /// Offered above the results, and only when there is something to keep that
-  /// is not kept already — a button that saves what is already saved is a
-  /// button that teaches people it does nothing.
-  Widget? saveAction() {
-    final query = search.query.text.trim();
-    if (preferences == null || query.isEmpty) return null;
-    if (preferences.savedSearches.contains(query)) return null;
+  /// Offered above the results for saving the active criteria or switching to
+  /// another saved view in one tap.
+  Widget? viewsBar() {
+    if (preferences == null) return null;
+    final hasAny =
+        preferences.savedFilterViews.isNotEmpty || search.narrowed;
+    if (!hasAny) return null;
     return SliverToBoxAdapter(
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-          child: TextButton.icon(
-            onPressed: () => unawaited(preferences.saveSearch(query)),
-            icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-            label: Text(l10n.saveSearch),
-          ),
+      child: TapRegion(
+        groupId: nexSearchTapGroup,
+        child: SavedViewsStrip(
+          search: search,
+          preferences: preferences,
+          onSelect: selectView,
         ),
       ),
     );
@@ -180,7 +182,9 @@ List<Widget> searchResultSlivers({
   }
 
   if (search.results.isEmpty) {
+    final trimmed = search.query.text.trim();
     return [
+      ?viewsBar(),
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.all(NexSpacing.lg),
@@ -188,18 +192,22 @@ List<Widget> searchResultSlivers({
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                l10n.nothingMatches(search.query.text),
+                trimmed.isEmpty
+                    ? l10n.filteredEmpty
+                    : l10n.nothingMatches(search.query.text),
                 style: theme.textTheme.titleSmall,
               ),
-              const SizedBox(height: NexSpacing.lg),
-              // The nearest miss is the point of this state: an empty result
-              // that shows the closest thing you actually wrote is a different
-              // experience from one that says "no results".
-              if (search.nearest != null) ...[
-                Text(l10n.closestThing, style: theme.textTheme.bodySmall),
-                const SizedBox(height: NexSpacing.sm),
-              ] else
-                Text(l10n.nothingClose, style: theme.textTheme.bodyMedium),
+              if (trimmed.isNotEmpty) ...[
+                const SizedBox(height: NexSpacing.lg),
+                // The nearest miss is the point of this state: an empty result
+                // that shows the closest thing you actually wrote is a different
+                // experience from one that says "no results".
+                if (search.nearest != null) ...[
+                  Text(l10n.closestThing, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: NexSpacing.sm),
+                ] else
+                  Text(l10n.nothingClose, style: theme.textTheme.bodyMedium),
+              ],
             ],
           ),
         ),
@@ -229,7 +237,7 @@ List<Widget> searchResultSlivers({
   };
 
   return [
-    ?saveAction(),
+    ?viewsBar(),
     if (search.narrowed)
       SliverToBoxAdapter(
         child: Padding(

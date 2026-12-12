@@ -5,40 +5,9 @@ import 'package:nex_core/nex_core.dart';
 
 import 'nex_services.dart';
 import 'crash_reporter.dart';
+import 'saved_filter_view.dart';
 
-/// The date windows the filter sheet offers. Presets rather than a calendar:
-/// every fielded request for "find that thing" is about recency, and a
-/// two-handle date picker is a form for a query that used to be one tap.
-enum NoteDatePreset {
-  any,
-  today,
-  last7Days,
-  last30Days;
-
-  DateTimeRange? resolve(DateTime now) => switch (this) {
-    any => null,
-    today => DateTimeRange(
-      start: DateTime(now.year, now.month, now.day),
-      end: now,
-    ),
-    last7Days => DateTimeRange(
-      start: DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).subtract(const Duration(days: 6)),
-      end: now,
-    ),
-    last30Days => DateTimeRange(
-      start: DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).subtract(const Duration(days: 29)),
-      end: now,
-    ),
-  };
-}
+export 'saved_filter_view.dart';
 
 /// Everything a search needs to run, independent of where it is shown.
 ///
@@ -168,6 +137,47 @@ class NoteSearchController extends ChangeNotifier {
     types.clear();
     range = null;
     schedule();
+  }
+
+  /// The saved view whose criteria match the current query and active filters.
+  SavedFilterView? matchingSavedView(Iterable<SavedFilterView> views) {
+    final preset = datePreset;
+    for (final view in views) {
+      if (view.matchesCriteria(
+        query: query.text,
+        tagIds: tags,
+        types: types,
+        datePreset: preset,
+      )) {
+        return view;
+      }
+    }
+    return null;
+  }
+
+  /// Replaces the current query and filters with [view]'s saved criteria and
+  /// runs them immediately against the current library (K08).
+  Future<void> applySavedView(SavedFilterView view) async {
+    _debounce?.cancel();
+    _cancelSemantic();
+    query.value = TextEditingValue(
+      text: view.query,
+      selection: TextSelection.collapsed(offset: view.query.length),
+    );
+    tags
+      ..clear()
+      ..addAll(view.tagIds);
+    types
+      ..clear()
+      ..addAll(view.types);
+    range = view.datePreset.resolve(DateTime.now());
+    notifyListeners();
+    if (allTags.isEmpty &&
+        (view.tagIds.isNotEmpty ||
+            parseSearchQuery(view.query).tagNames.isNotEmpty)) {
+      await loadTags();
+    }
+    await run();
   }
 
   /// Stands in for a `tag:` nobody has ever used.

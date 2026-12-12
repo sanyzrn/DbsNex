@@ -19,6 +19,7 @@ import 'appearance_mode.dart';
 import 'chat_history.dart';
 import 'editor_drafts.dart';
 import 'hold_menu.dart';
+import 'saved_filter_view.dart';
 import 'theme_presets.dart';
 import 'text_sync_pairing.dart';
 import 'timeline_shelves.dart';
@@ -27,6 +28,7 @@ import 'vault_store.dart';
 import 'package:uuid/uuid.dart';
 
 export 'appearance_mode.dart';
+export 'saved_filter_view.dart';
 
 part 'preferences/ai_preferences.dart';
 part 'preferences/appearance_preferences.dart';

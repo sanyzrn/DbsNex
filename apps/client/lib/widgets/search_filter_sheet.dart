@@ -5,9 +5,11 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/nex_preferences.dart';
 import '../platform/note_search.dart';
 import '../platform/timeline_shelves.dart';
 import 'nex_dialog.dart';
+import 'saved_filter_views.dart';
 
 /// The search filter sheet: tags, note types and a date window.
 ///
@@ -29,18 +31,21 @@ import 'nex_dialog.dart';
 Future<void> nexShowSearchFilterSheet(
   BuildContext context, {
   required NoteSearchController search,
+  NexPreferences? preferences,
 }) {
   unawaited(search.loadTags());
   return nexShowSheet(
     context: context,
-    builder: (context) => _SearchFilterSheet(search: search),
+    builder: (context) =>
+        _SearchFilterSheet(search: search, preferences: preferences),
   );
 }
 
 class _SearchFilterSheet extends StatelessWidget {
-  const _SearchFilterSheet({required this.search});
+  const _SearchFilterSheet({required this.search, this.preferences});
 
   final NoteSearchController search;
+  final NexPreferences? preferences;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +169,22 @@ class _SearchFilterSheet extends StatelessWidget {
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ),
+                    if (preferences != null && search.narrowed)
+                      TextButton.icon(
+                        key: const ValueKey('filter-sheet-save-view'),
+                        onPressed: () => unawaited(
+                          nexShowSaveFilterViewDialog(
+                            context,
+                            search: search,
+                            preferences: preferences!,
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.bookmark_add_outlined,
+                          size: 18,
+                        ),
+                        label: Text(l10n.saveView),
+                      ),
                   ],
                 ),
               ],
