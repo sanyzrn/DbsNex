@@ -192,11 +192,16 @@ class NexModuleFormDraft {
     await _tail;
     // A write that was already in flight may have requeued itself on failure.
     _pending = null;
+    return discard(store, id);
+  }
+
+  /// Discards a checkpoint whose editor is closed. A marker supersedes
+  /// the draft when the storage provider cannot delete it.
+  static Future<bool> discard(NexModuleStore store, String id) async {
     try {
       await store.delete('draft', id);
       return true;
     } catch (_) {
-      // A successful final record remains authoritative if cleanup fails.
       try {
         await store.put('draft', id, {'v': 1, 'discarded': true});
         return true;

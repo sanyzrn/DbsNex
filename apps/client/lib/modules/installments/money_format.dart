@@ -60,16 +60,15 @@ String moneyInput(int minor, int digits) {
 String localDigits(String value, bool persian) =>
     !persian ? value : nexDigits(value, persian: true);
 
-String formatNumber(int value, bool persian) {
-  final digits = value.abs().toString();
+String formatNumber(int value, bool persian) =>
+    '${value < 0 ? '−' : ''}${_groupDigits(value.abs().toString(), persian)}';
+
+String _groupDigits(String digits, bool persian) {
   final groups = <String>[];
   for (var end = digits.length; end > 0; end -= 3) {
     groups.insert(0, digits.substring((end - 3).clamp(0, end), end));
   }
-  return localDigits(
-    '${value < 0 ? '−' : ''}${groups.join(persian ? '٬' : ',')}',
-    persian,
-  );
+  return localDigits(groups.join(persian ? '٬' : ','), persian);
 }
 
 String formatMoney(int minor, String currency, int digits, bool persian) {
@@ -102,23 +101,26 @@ String formatAmount(
     // A foreign code stays isolated from an RTL sentence.
     return formatMoney(minor, currency, digits, persian);
   }
-  final displayDigits = amountDisplayDigits(currency, digits, unit);
-  final factor = moneyFactor(displayDigits);
-  final negative = minor < 0;
-  final value = minor.abs();
-  // A whole toman is «۵۰٬۰۰۰ تومان», not «۵۰٬۰۰۰٫۰ تومان»: the decimal
-  // exists only when the stored rials leave a remainder.
-  final rest = displayDigits == 0 ? 0 : value % factor;
-  final fraction = rest == 0
+  return formatIrrAmount(BigInt.from(minor), persian, unit);
+}
+
+/// Keeps the chosen unit and every rial even when an aggregate exceeds int.
+String formatIrrAmount(BigInt rial, bool persian, IrrUnit unit) {
+  final factor = BigInt.from(unit.factor);
+  final value = rial.abs();
+  final whole = value ~/ factor;
+  final rest = value % factor;
+  // A whole toman needs no decimal. A remaining rial is one decimal place.
+  final fraction = rest == BigInt.zero
       ? ''
-      : '${persian ? '٫' : '.'}${localDigits(rest.toString().padLeft(displayDigits, '0'), persian)}';
+      : '${persian ? '٫' : '.'}${localDigits(rest.toString(), persian)}';
   final label = currencyUnitWord(
-    currency,
+    'IRR',
     unit,
     persian: persian,
-    plural: value ~/ factor != 1,
+    plural: whole != BigInt.one,
   );
-  return '${negative ? '−' : ''}${formatNumber(value ~/ factor, persian)}$fraction $label';
+  return '${rial.isNegative ? '−' : ''}${_groupDigits(whole.toString(), persian)}$fraction $label';
 }
 
 /// The same amount in words, under the digits.

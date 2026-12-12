@@ -192,7 +192,9 @@ Future<bool> reconcileInstallmentAlarms(
     }
   }
   for (final entry in wanted.entries) {
-    if (!upkeep && current.contains(entry.key)) continue;
+    // The alarm sweep that follows upkeep re-arms already-current records.
+    // Putting them again here also rewrites their timestamps on every resume.
+    if (current.contains(entry.key)) continue;
     final alarm = entry.value;
     final armed = await store.setReminder(
       entry.key,

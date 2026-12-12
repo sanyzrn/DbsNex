@@ -385,9 +385,12 @@ class _NotebookClientsState extends State<_NotebookClients> {
           var shownVisits = 0;
           for (final client in sorted) {
             final visits = groups['id:${client.id}'] ?? const <ModuleRecord>[];
+            final numbered = visits
+                .where((visit) => notebookVisitNoService(visit.body) == null)
+                .toList();
             final numberById = {
-              for (final (index, visit) in visits.indexed)
-                visit.id: visits.length - index,
+              for (final (index, visit) in numbered.indexed)
+                visit.id: numbered.length - index,
             };
             final matching = filtering
                 ? visits.where(_pageMatchesFilters).toList()
@@ -541,7 +544,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
                         visit,
                         clients,
                         lookup,
-                        number: numberById[visit.id] ?? 1,
+                        number: numberById[visit.id],
                         last: visit.id == latestSource?.id,
                       ),
                     if (upcoming.isNotEmpty) ...[
@@ -564,7 +567,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
                           visit,
                           clients,
                           lookup,
-                          number: numberById[visit.id] ?? 1,
+                          number: numberById[visit.id],
                           last: false,
                         ),
                     ],
@@ -732,7 +735,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
     ModuleRecord visit,
     List<ModuleRecord> clients,
     Map<String, NotebookTemplate> lookup, {
-    required int number,
+    required int? number,
     required bool last,
   }) {
     final template = lookup[visit.body['template']]!;
@@ -765,24 +768,29 @@ class _NotebookClientsState extends State<_NotebookClients> {
           );
     return ListTile(
       key: ValueKey('notebook-client-visit-${visit.id}'),
-      leading: Semantics(
-        label: notebookScreenStrings(context, 'visitNumber', {'n': number}),
-        child: CircleAvatar(
-          radius: 14,
-          backgroundColor: last
-              ? theme.colorScheme.primaryContainer
-              : theme.colorScheme.surfaceContainerHighest,
-          foregroundColor: last ? theme.colorScheme.onPrimaryContainer : muted,
-          child: Text(
-            nexDigits('$number', persian: NexModuleStrings.persian(context)),
-            style: theme.textTheme.labelSmall,
-          ),
-        ),
+      leading: CircleAvatar(
+        radius: 14,
+        backgroundColor: last
+            ? theme.colorScheme.primaryContainer
+            : theme.colorScheme.surfaceContainerHighest,
+        foregroundColor: last ? theme.colorScheme.onPrimaryContainer : muted,
+        child: number == null
+            ? const Icon(Icons.event_busy_outlined, size: 16)
+            : Semantics(
+                label: notebookScreenStrings(context, 'visitNumber', {
+                  'n': number,
+                }),
+                child: Text(
+                  nexDigits(
+                    '$number',
+                    persian: NexModuleStrings.persian(context),
+                  ),
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
       ),
       dense: true,
-      title: service == null
-          ? Text(template.label.inContext(context))
-          : Text(service),
+      title: Text(service ?? template.label.inContext(context)),
       subtitle: subtitle,
       trailing: Icon(Icons.edit_outlined, size: 18, color: muted),
       onTap: () => _open(template, visit, clients),

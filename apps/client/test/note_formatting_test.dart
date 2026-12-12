@@ -55,6 +55,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('saving an untouched CRLF note preserves its revision and date', (
+    tester,
+  ) async {
+    const body = 'سلام\r\nHello';
+    await openText(tester, body);
+    final detail = tester.widget<NoteDetailSheet>(find.byType(NoteDetailSheet));
+    final before = (await services.getById(detail.noteId))!;
+    expect(before.content, body);
+
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save'));
+    await tester.pumpAndSettle();
+
+    final after = (await services.getById(before.id))!;
+    expect(after.content, body);
+    expect(after.rev, before.rev);
+    expect(after.updatedAt, before.updatedAt);
+  });
+
   testWidgets('a formatted note is rendered, markers and all gone', (
     tester,
   ) async {

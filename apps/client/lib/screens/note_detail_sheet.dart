@@ -54,6 +54,7 @@ import '../widgets/youtube_player.dart';
 import '../platform/youtube_playback.dart';
 import '../widgets/checklist_capture_sheet.dart';
 import '../widgets/note_editor_sheet.dart';
+import '../widgets/nex_paragraph_editor.dart' show nexNormalizedEditorText;
 import '../widgets/snippet_editor_sheet.dart';
 import '../widgets/code_language_button.dart';
 import '../widgets/photo_viewer.dart';

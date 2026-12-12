@@ -14,6 +14,8 @@ import 'settings.dart';
 import 'strings.dart';
 import 'widgets.dart';
 
+const instalmentNewStatementBase = {'v': 1, 'kind': 'statement'};
+
 /// The statement-only path: only the open rows or the monthly statement,
 /// without guessing the original price or the earlier instalments. A
 /// statement can be the debt itself, with purchases as its details, or it can
@@ -92,7 +94,7 @@ class _StatementEditorState extends State<StatementEditor> {
     _draft = NexModuleFormDraft(
       widget.store,
       'statement:${existing?.id ?? 'new'}',
-      existing?.raw ?? const {'v': 1, 'kind': 'statement'},
+      existing?.raw ?? instalmentNewStatementBase,
       {
         'title': _title,
         'date': _date,

@@ -50,6 +50,13 @@ void main() {
     });
   }
 
+  Finder key(String value) => find.byKey(ValueKey(value));
+
+  Future<void> tap(WidgetTester tester, String value) async {
+    await tester.tap(key(value).hitTestable());
+    await settleNotebook(tester);
+  }
+
   testWidgets('the row keeps completed visits and shows the earliest booking', (
     tester,
   ) async {
@@ -82,6 +89,65 @@ void main() {
     );
   });
 
+  testWidgets(
+    'cancelled and missed visits stay visible without visit numbers',
+    (tester) async {
+      final today = DateTime.now();
+      final latest = DateTime(today.year, today.month, today.day - 2);
+      final cancelled = DateTime(today.year, today.month, today.day - 1);
+      for (final (id, daysAgo) in [
+        ('first', 7),
+        ('missed', 5),
+        ('latest', 2),
+        ('cancelled', 1),
+      ]) {
+        final day = DateTime(today.year, today.month, today.day - daysAgo);
+        await putVisit(id, 'keratin', 'Sara', notebookDateText(day));
+      }
+      for (final (id, status) in [
+        ('cancelled', 'cancelled'),
+        ('missed', 'no_show'),
+      ]) {
+        await store.put('page', id, {
+          ...(await store.get('page', id))!,
+          'status': status,
+        });
+      }
+      await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
+      await settleNotebook(tester);
+      final tile = find.byKey(const ValueKey('notebook-template-keratin'));
+      final context = tester.element(tile);
+      final subtitle = tester.widget<NexShelfTile>(tile).subtitle;
+      expect(
+        subtitle,
+        endsWith('latest ${nexModuleDateLabel(context, latest)}'),
+      );
+      expect(subtitle, isNot(contains(nexModuleDateLabel(context, cancelled))));
+
+      await tap(tester, 'notebook-client-history');
+      expect(find.textContaining('2 records · latest'), findsOneWidget);
+      await tap(tester, 'notebook-client-tile-sara');
+      for (final (id, number) in [('first', '1'), ('latest', '2')]) {
+        expect(
+          find.descendant(
+            of: key('notebook-client-visit-$id'),
+            matching: find.text(number),
+          ),
+          findsOneWidget,
+        );
+      }
+      for (final id in ['cancelled', 'missed']) {
+        expect(
+          find.descendant(
+            of: key('notebook-client-visit-$id'),
+            matching: find.byIcon(Icons.event_busy_outlined),
+          ),
+          findsOneWidget,
+        );
+      }
+    },
+  );
+
   testWidgets('the client picker searches and picks a name', (tester) async {
     await putVisit('v1', 'keratin', 'Sara', '2026-11-01');
     await putVisit('v2', 'facial', 'Maryam', '2026-11-20');
@@ -111,13 +177,6 @@ void main() {
     ) as TextField).controller!;
     expect(controller.text, 'Maryam');
   });
-
-  Finder key(String value) => find.byKey(ValueKey(value));
-
-  Future<void> tap(WidgetTester tester, String value) async {
-    await tester.tap(key(value).hitTestable());
-    await settleNotebook(tester);
-  }
 
   Future<void> openKeratin(WidgetTester tester) async {
     await tester.pumpWidget(host(const BeautyServicesModule().screen(store)));
