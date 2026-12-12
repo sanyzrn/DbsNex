@@ -68,6 +68,8 @@ import '../widgets/set_aside_flow.dart';
 import '../widgets/tag_picker.dart';
 import '../widgets/translate_sheet.dart';
 import '../widgets/ai_failure_message.dart';
+import '../platform/article_store.dart';
+import 'article_reader_screen.dart';
 import 'camera_sheet.dart';
 import 'photo_crop_screen.dart';
 import 'threads_screen.dart';
@@ -108,10 +110,14 @@ class NoteDetailSheet extends StatefulWidget {
     this.editOnOpen = false,
     this.runOnOpen,
     this.initialNote,
+    this.articleFetcher,
+    this.articleBrowserOpener,
   });
 
   final NexServices services;
   final String noteId;
+  final NexArticleFetcher? articleFetcher;
+  final NexBrowserOpener? articleBrowserOpener;
 
   /// The note as the card that opened this already had it, drawn on the
   /// first frame while the fresh read happens underneath.

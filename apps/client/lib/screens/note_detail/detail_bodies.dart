@@ -157,23 +157,29 @@ class _ChecklistBodyState extends State<_ChecklistBody>
   }
 }
 
-/// A link note: the page's description if one was read, then the address
-/// itself as the row that opens it.
+/// A link note: the page's description if one was read, the address card that
+/// opens it in the browser, and the on-demand in-app Read action.
 class _LinkBody extends StatelessWidget {
-  const _LinkBody({required this.note, required this.onOpen});
+  const _LinkBody({
+    required this.note,
+    required this.onOpen,
+    required this.onRead,
+  });
 
   final Note note;
   final VoidCallback onOpen;
+  final VoidCallback onRead;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final url = note.linkUrl ?? '';
     final host = urlHost(url);
     final video = NexYouTubePlayer.supported ? nexYouTubeVideo(url) : null;
     final l10n = AppLocalizations.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (note.linkExcerpt != null) ...[
@@ -198,12 +204,12 @@ class _LinkBody extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(NexSpacing.md),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
+              color: scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(NexRadius.md),
             ),
             child: Row(
               children: [
-                Icon(Icons.public, size: 18, color: theme.colorScheme.primary),
+                Icon(Icons.public, size: 18, color: scheme.primary),
                 const SizedBox(width: NexSpacing.sm),
                 Expanded(
                   child: Column(
@@ -222,7 +228,7 @@ class _LinkBody extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -231,12 +237,80 @@ class _LinkBody extends StatelessWidget {
                 Icon(
                   Icons.open_in_new,
                   size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: scheme.onSurfaceVariant,
                 ),
               ],
             ),
           ),
         ),
+        if (url.trim().isNotEmpty) ...[
+          const SizedBox(height: NexSpacing.sm),
+          ListenableBuilder(
+            listenable: NexArticleStore.instance,
+            builder: (context, _) {
+              final hasOffline = NexArticleStore.instance.has(note.id);
+              return FilledButton.tonal(
+                key: const ValueKey('link-detail-read'),
+                onPressed: onRead,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: NexSpacing.md,
+                    vertical: NexSpacing.sm + 4,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(NexRadius.md),
+                  ),
+                ),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.center,
+                  spacing: NexSpacing.sm,
+                  runSpacing: NexSpacing.xs,
+                  children: [
+                    Icon(
+                      hasOffline ? Icons.menu_book : Icons.menu_book_outlined,
+                      size: 19,
+                    ),
+                    Text(l10n.readArticle),
+                    if (hasOffline)
+                      DecoratedBox(
+                        key: const ValueKey('link-detail-offline-badge'),
+                        decoration: BoxDecoration(
+                          color: scheme.surface.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(NexRadius.pill),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: NexSpacing.sm,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.offline_pin,
+                                size: 13,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: NexSpacing.xs),
+                              Text(
+                                l10n.readArticleOfflineBadge,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ],
     );
   }

@@ -184,6 +184,31 @@ mixin _AppearancePreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  /// Reader-specific typography scale multiplier on top of system/app scale.
+  double get readerTextScale =>
+      (_prefs.getDouble('reader.text_scale') ?? 1.0).clamp(0.85, 1.45);
+
+  Future<void> setReaderTextScale(double value) async {
+    await _prefs.setDouble('reader.text_scale', value.clamp(0.85, 1.45));
+    _notifyNow();
+  }
+
+  /// Whether the article reader uses Nex's book/editorial serif face for body
+  /// prose (`MarkaziText` in Persian, `Fraunces` in English).
+  bool get readerSerif => _prefs.getBool('reader.serif') ?? false;
+
+  Future<void> setReaderSerif(bool value) => _setBool('reader.serif', value);
+
+  /// Line spacing comfort preset for the article reader: 0 = compact,
+  /// 1 = balanced (default), 2 = airy.
+  int get readerLineSpacing =>
+      (_prefs.getInt('reader.line_spacing') ?? 1).clamp(0, 2);
+
+  Future<void> setReaderLineSpacing(int value) async {
+    await _prefs.setInt('reader.line_spacing', value.clamp(0, 2));
+    _notifyNow();
+  }
+
   Future<void> setEnterSubmitsCapture(bool value) =>
       _setBool('capture.enter_submits', value);
 
