@@ -68,6 +68,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   AnimationController? _motion;
   NexTapGuardController? _guard;
   late Rect _source;
+  Widget? _previewCard;
   late List<NoteMenuEntry> _entries;
   double? _pointerX;
 
@@ -91,6 +92,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
 
     final overlay = Overlay.of(context).context.findRenderObject();
     _source = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
+    // Keep the widget that fits the measured slot. Actions such as Expand
+    // can replace widget.child with a taller card during the return.
+    _previewCard = widget.child;
     _pointerX = pointer?.dx;
     nexTick();
     _guard?.open(this, close: _close);
@@ -111,8 +115,10 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     void finish() {
       if (!mounted) return;
       _guard?.closed(this);
-      setState(_portal.hide);
-      action?.call();
+      setState(() {
+        _portal.hide();
+        _previewCard = null;
+      });
     }
 
     if (motion.reverseDuration == Duration.zero || motion.isDismissed) {
@@ -120,6 +126,10 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     } else {
       motion.reverse().then((_) => finish());
     }
+    // Hide or start reversing first so another tap cannot dispatch twice.
+    // Only cleanup waits for the animation. A timeline update can remove
+    // this card and cancel its ticker before the return completes.
+    action?.call();
   }
 
   @override
@@ -173,7 +183,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
             size: _source.size,
             child: ClipRRect(
               clipper: _CardClip(insets, widget.cardRadius),
-              child: KeyedSubtree(key: _card, child: widget.child),
+              child: KeyedSubtree(key: _card, child: _previewCard!),
             ),
           ),
         ),
