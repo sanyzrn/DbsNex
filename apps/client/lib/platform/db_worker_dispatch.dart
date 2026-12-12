@@ -98,6 +98,12 @@ class _Worker {
       _DbCommand.captureShared => repo.captureShared(
         Map<String, String>.from(arg('payload')! as Map),
       ),
+      _DbCommand.captureLinkRequest => repo.captureLinkRequest(
+        arg('requestId')! as String,
+        arg('url')! as String,
+        caption: arg('caption') as String?,
+        allowDuplicate: arg('allowDuplicate') == true,
+      ),
       _DbCommand.capturedFor => repo.capturedFor(arg('requestId')! as String),
       _DbCommand.captureText => capture.submitTextCapture(
         arg('content')! as String,
@@ -192,6 +198,7 @@ class _Worker {
           title: arg('title') as String?,
           excerpt: arg('excerpt') as String?,
           keepTime: arg('keepTime') == true,
+          expectedRev: arg('expectedRev') as int?,
         ),
       ),
       _DbCommand.toggleChecklistItem => NexDbWorker._voided(

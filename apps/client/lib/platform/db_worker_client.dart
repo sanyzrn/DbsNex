@@ -50,6 +50,19 @@ mixin _DbClient implements NexDb {
       _send<Note?>(_DbCommand.captureShared, {'payload': payload});
 
   @override
+  Future<LinkCaptureResult> captureLinkRequest(
+    String requestId,
+    String url, {
+    String? caption,
+    bool allowDuplicate = false,
+  }) => _send<LinkCaptureResult>(_DbCommand.captureLinkRequest, {
+    'requestId': requestId,
+    'url': url,
+    'caption': caption,
+    'allowDuplicate': allowDuplicate,
+  });
+
+  @override
   Future<Note?> capturedFor(String requestId) =>
       _send<Note?>(_DbCommand.capturedFor, {'requestId': requestId});
 
@@ -179,11 +192,13 @@ mixin _DbClient implements NexDb {
     String? title,
     String? excerpt,
     bool keepTime = false,
+    int? expectedRev,
   }) => _send<void>(_DbCommand.setLinkMetadata, {
     'id': id,
     'title': title,
     'excerpt': excerpt,
     'keepTime': keepTime,
+    'expectedRev': expectedRev,
   });
 
   @override

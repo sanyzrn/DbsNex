@@ -145,6 +145,27 @@ class InProcessDb implements NexDb {
   }
 
   @override
+  Future<LinkCaptureResult> captureLinkRequest(
+    String requestId,
+    String url, {
+    String? caption,
+    bool allowDuplicate = false,
+  }) async {
+    if (captureDelay != null) await Future<void>.delayed(captureDelay!);
+    final result = _repo.captureLinkRequest(
+      requestId,
+      url,
+      caption: caption,
+      allowDuplicate: allowDuplicate,
+    );
+    if (failSharedReplies > 0 && result.created) {
+      failSharedReplies--;
+      throw StateError('reply lost by the test');
+    }
+    return result;
+  }
+
+  @override
   Future<Note?> capturedFor(String requestId) async =>
       _repo.capturedFor(requestId);
 
@@ -285,11 +306,13 @@ class InProcessDb implements NexDb {
     String? title,
     String? excerpt,
     bool keepTime = false,
+    int? expectedRev,
   }) async => _repo.setLinkMetadata(
     id,
     title: title,
     excerpt: excerpt,
     keepTime: keepTime,
+    expectedRev: expectedRev,
   );
 
   @override

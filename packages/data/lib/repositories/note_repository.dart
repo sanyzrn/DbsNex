@@ -99,6 +99,8 @@ class ImportResult {
 // they depend only on uuid and crypto, and keeping them here forced core's
 // capture service to import the storage layer just to mint an id.
 
+typedef LinkCaptureResult = ({Note? note, String? duplicateId, bool created});
+
 /// SQLite-backed implementation of the [NoteRepository] port.
 ///
 /// Named for its storage engine because the port it implements owns the plain
@@ -272,7 +274,27 @@ class SqliteNoteRepository implements NoteRepository {
 
   /// Commits the note and its delivery receipt together. Re-delivery after an
   /// engine restart or a lost platform acknowledgement cannot create a copy.
-  Note? captureShared(Map<String, String> payload) {
+  Note? captureShared(Map<String, String> payload) =>
+      _captureShared(payload).note;
+
+  /// Checks the exact address and writes the note and receipt in one worker
+  /// transaction. Separate Android activities can share the same library.
+  LinkCaptureResult captureLinkRequest(
+    String requestId,
+    String url, {
+    String? caption,
+    bool allowDuplicate = false,
+  }) => _captureShared({
+    'requestId': requestId,
+    'type': 'link',
+    'url': url,
+    'caption': ?caption,
+  }, checkDuplicate: !allowDuplicate);
+
+  LinkCaptureResult _captureShared(
+    Map<String, String> payload, {
+    bool checkDuplicate = false,
+  }) {
     final requestId = payload['requestId'];
     if (requestId == null || requestId.isEmpty) {
       throw ArgumentError('A shared capture requires a request id');
@@ -286,7 +308,24 @@ class SqliteNoteRepository implements NoteRepository {
       if (receipt.isNotEmpty) {
         final note = getById(receipt.first['note_id'] as String);
         db.execute('COMMIT');
-        return note;
+        return (note: note, duplicateId: null, created: false);
+      }
+      if (checkDuplicate) {
+        final now = DateTime.now().toUtc().toIso8601String();
+        final matches = db.select(
+          "SELECT id FROM notes WHERE type = 'link' AND content = ? COLLATE BINARY "
+          "AND deleted_at IS NULL AND $_notSetAside AND $_notWaiting "
+          "ORDER BY created_at DESC, id DESC LIMIT 1",
+          [capturableLinkUrl(payload['url']!), now, now],
+        );
+        if (matches.isNotEmpty) {
+          db.execute('COMMIT');
+          return (
+            note: null,
+            duplicateId: matches.first['id'] as String,
+            created: false,
+          );
+        }
       }
       final capture = CaptureService(this, deviceId: localDeviceId!);
       var note = switch (payload['type']) {
@@ -309,6 +348,7 @@ class SqliteNoteRepository implements NoteRepository {
         'checklist' => capture.submitChecklistCapture(
           parseChecklist(payload['body'] ?? ''),
         ),
+        'link' => capture.submitLinkCapture(payload['url']!),
         'shared_photo' => capture.submitPhotoCapture(
           mediaUri: payload['mediaUri']!,
           mediaHash: payload['mediaHash']!,
@@ -335,7 +375,7 @@ class SqliteNoteRepository implements NoteRepository {
       if (note == null) {
         if (requestId.startsWith('draft-')) {
           db.execute('COMMIT');
-          return null;
+          return (note: null, duplicateId: null, created: false);
         }
         throw ArgumentError('Empty shared capture');
       }
@@ -344,7 +384,7 @@ class SqliteNoteRepository implements NoteRepository {
         note.id,
       ]);
       db.execute('COMMIT');
-      return note;
+      return (note: note, duplicateId: null, created: true);
     } catch (_) {
       db.rollbackQuietly();
       rethrow;
@@ -2045,6 +2085,7 @@ WHERE id = ? AND deleted_at IS NULL
     String? title,
     String? excerpt,
     bool keepTime = false,
+    int? expectedRev,
   }) {
     db.together(() {
       if (title == null && excerpt == null) return;
@@ -2057,10 +2098,18 @@ SET title = COALESCE(?1, title),
     updated_at = CASE WHEN ?3 THEN updated_at ELSE ?4 END,
     rev = rev + 1, sync_state = 'pending'
 WHERE id = ?5 AND deleted_at IS NULL
+  AND (?6 IS NULL OR (type = 'link' AND rev = ?6 AND title IS NULL))
   AND (title IS NOT COALESCE(?1, title)
        OR link_excerpt IS NOT COALESCE(?2, link_excerpt))
 ''',
-        [title?.trim(), excerpt?.trim(), keepTime ? 1 : 0, now, noteId],
+        [
+          title?.trim(),
+          excerpt?.trim(),
+          keepTime ? 1 : 0,
+          now,
+          noteId,
+          expectedRev,
+        ],
       );
       if (db.updatedRows > 0) _reindex(noteId);
     });

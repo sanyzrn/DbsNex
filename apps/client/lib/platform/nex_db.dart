@@ -28,6 +28,12 @@ abstract interface class NexDb {
 
   Future<Note?> captureText(String content);
   Future<Note?> captureShared(Map<String, String> payload);
+  Future<LinkCaptureResult> captureLinkRequest(
+    String requestId,
+    String url, {
+    String? caption,
+    bool allowDuplicate = false,
+  });
 
   /// The note share [requestId] already became, or null if it never
   /// committed.
@@ -112,6 +118,7 @@ abstract interface class NexDb {
     String? title,
     String? excerpt,
     bool keepTime = false,
+    int? expectedRev,
   });
 
   Future<void> toggleChecklistItem(String id, int index);

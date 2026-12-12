@@ -14,10 +14,9 @@ import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
  *
  * So the share has its own Activity with a translucent theme and no starting
  * window. The Flutter engine still boots — it is what owns the library and
- * writes the note — but it never paints: `NexBootstrapHost` draws nothing at
- * all once the platform tells it this is the silent window, and the Dart side
- * closes this Activity as soon as the capture is done, with a toast saying
- * what happened.
+ * writes the note. For ordinary shares, `NexBootstrapHost` stays transparent
+ * until the capture finishes and a toast reports the result. A duplicate
+ * link can show the library's confirmation in this same window.
  *
  * Everything else is [MainActivity]'s, inherited whole: the same channel, the
  * same intent handling, the same copy-on-demand. The only differences are

@@ -32,6 +32,7 @@ import 'reminder_picker.dart';
 import 'schedule_picker.dart';
 import 'nex_text_field.dart';
 import 'keyboard_dismisser.dart';
+import 'duplicate_link_dialog.dart';
 
 part 'capture_sheet_writes.dart';
 
@@ -60,6 +61,7 @@ class CaptureSheet extends StatefulWidget {
     this.onRetracted,
     this.onKeepVoice,
     this.onLinkCaptured,
+    this.onOpenExistingLink,
   });
   final NexServices services;
   final NexPreferences preferences;
@@ -83,7 +85,10 @@ class CaptureSheet extends StatefulWidget {
   final void Function(String path, int durationMs)? onKeepVoice;
 
   /// A link note was made from the words; its page is read afterwards.
-  final void Function(String noteId, String url)? onLinkCaptured;
+  final ValueChanged<Note>? onLinkCaptured;
+
+  /// Open this library note once the capture sheet has closed.
+  final ValueChanged<String>? onOpenExistingLink;
 
   @override
   State<CaptureSheet> createState() => _CaptureSheetState();
@@ -107,6 +112,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   String persisted = '';
   String _latestText = '';
   String _draftId = newUuidV7();
+  static const _linkDraftKey = 'link-new';
   Future<void> _writes = Future.value();
 
   /// The language detected for this code draft.
@@ -269,14 +275,23 @@ class _CaptureSheetState extends State<CaptureSheet>
     if (drafts == null) return;
     for (final (key, kind) in [
       ('checklist-new', CaptureKind.checklist),
-      ('link-new', CaptureKind.link),
+      (_linkDraftKey, CaptureKind.link),
     ]) {
-      final text = drafts.read(key)?['text'];
+      final checkpoint = drafts.read(key);
+      final text = checkpoint?['text'];
       if (text is! String || text.trim().isEmpty) continue;
       _kind = kind;
       controller.text = text;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (kind == CaptureKind.link) {
+          if (checkpoint?['request'] case final String request) {
+            _linkRequestText = text;
+            _conversionKey = request;
+          }
+          changed(text);
+          return;
+        }
         try {
           // The journal write is serialized inside the journal; a failure
           // is the backstop's to swallow, not this sheet's.
@@ -304,14 +319,25 @@ class _CaptureSheetState extends State<CaptureSheet>
     final resizeInput = _inputHeightOnSwitch != null && value != _latestText;
     if (resizeInput) _inputHeightOnSwitch = null;
     _latestText = value;
-    try {
-      widget.services.captureJournal.writeSoon(_draftId, _wireContent(value));
-    } catch (_) {
-      // The journal being down is a persistent condition and this fires
-      // per keystroke: said once per sheet, not once per letter.
-      if (!_journalFailureTold) {
-        _journalFailureTold = true;
-        _fail();
+    if (_kind == CaptureKind.link) {
+      if (value.trim().isEmpty) {
+        widget.preferences.editorDrafts?.clear(_linkDraftKey);
+      } else {
+        widget.preferences.editorDrafts?.writeSoon(_linkDraftKey, {
+          'text': value,
+          if (_linkRequestText == value) 'request': _conversionKey,
+        });
+      }
+    } else {
+      try {
+        widget.services.captureJournal.writeSoon(_draftId, _wireContent(value));
+      } catch (_) {
+        // The journal being down is a persistent condition and this fires
+        // per keystroke: said once per sheet, not once per letter.
+        if (!_journalFailureTold) {
+          _journalFailureTold = true;
+          _fail();
+        }
       }
     }
     if (resizeInput ||
@@ -324,6 +350,10 @@ class _CaptureSheetState extends State<CaptureSheet>
     // holds something. Asked here rather than on every keystroke, and only on
     // the flip — the one moment the primary button can change its mind.
     if (value.trim().isEmpty && beforeTyped) unawaited(_checkClipboard());
+    if (_kind == CaptureKind.link) {
+      debounce?.cancel();
+      return;
+    }
     if (noteId == null && value.isNotEmpty) {
       // While the first isolate write is pending, do not start another note:
       // the callback takes the latest text after the first id arrives.
@@ -357,7 +387,8 @@ class _CaptureSheetState extends State<CaptureSheet>
       // was no id to flush to — so without this the note would keep whatever
       // the first keystroke said and the rest of the word would be lost the
       // moment the user stopped typing.
-      if (_latestText != persisted || _wireContent(_latestText) != wire) {
+      if (_kind != CaptureKind.link &&
+          (_latestText != persisted || _wireContent(_latestText) != wire)) {
         await _flushCurrent();
       }
     } catch (error) {
@@ -481,6 +512,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   Future<bool>? _settling;
   ({Note note, String text, CaptureKind kind})? _conversion;
   String _conversionKey = newUuidV7();
+  String? _linkRequestText;
 
   Future<bool> _settle() => _settling ??= _settleOnce();
 
@@ -545,6 +577,9 @@ class _CaptureSheetState extends State<CaptureSheet>
     // The journal first: the database write below may still fail, and the
     // snapshot is what a relaunch recovers from.
     widget.services.captureJournal.flushPending();
+    if (_kind == CaptureKind.link) {
+      widget.preferences.editorDrafts?.flushPending();
+    }
     // A sheet taken away mid-recording keeps the recording, as closing it
     // any other way does.
     if (_voiceOn) unawaited(_stopVoice(keep: true));

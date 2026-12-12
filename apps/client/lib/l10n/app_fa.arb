@@ -1019,6 +1019,13 @@
   "@linkHint": {
       "description": "Placeholder in the link capture field"
   },
+  "duplicateLinkTitle": "این پیوند قبلاً ذخیره شده",
+  "duplicateLinkBody": "همین پیوند در کتابخانه‌ات هست.",
+  "duplicateLinkLater": "بعداً",
+  "duplicateLinkOpen": "باز کردن پیوند قبلی",
+  "duplicateLinkCopy": "ذخیرهٔ یک نسخهٔ دیگر",
+  "onlineLinkPreviews": "پیش‌نمایش آنلاین پیوندها",
+  "onlineLinkPreviewsHint": "عنوان و تصویر پیوندهای ذخیره‌شده از سایت‌هایشان دریافت می‌شود.",
   "linkNotValid": "این شبیه لینک نیست.",
   "@linkNotValid": {
       "description": "Shown when pasted text cannot be read as a URL"

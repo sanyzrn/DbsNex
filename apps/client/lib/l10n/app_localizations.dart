@@ -3878,6 +3878,48 @@ abstract class AppLocalizations {
   /// **'Paste a link — a line about it is welcome'**
   String get linkHint;
 
+  /// No description provided for @duplicateLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Link already saved'**
+  String get duplicateLinkTitle;
+
+  /// No description provided for @duplicateLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This exact link is already in your library.'**
+  String get duplicateLinkBody;
+
+  /// No description provided for @duplicateLinkLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get duplicateLinkLater;
+
+  /// No description provided for @duplicateLinkOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open existing'**
+  String get duplicateLinkOpen;
+
+  /// No description provided for @duplicateLinkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save another copy'**
+  String get duplicateLinkCopy;
+
+  /// No description provided for @onlineLinkPreviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Online link previews'**
+  String get onlineLinkPreviews;
+
+  /// No description provided for @onlineLinkPreviewsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact saved links’ websites for titles and pictures.'**
+  String get onlineLinkPreviewsHint;
+
   /// Shown when pasted text cannot be read as a URL
   ///
   /// In en, this message translates to:

@@ -14,6 +14,7 @@ extension _CaptureModes on _CaptureSheetState {
     // to it — a tap on another kind is not a decision to keep or to lose it.
     if (_voiceOn || kind == _kind) return;
     final wasCode = _kind == CaptureKind.code;
+    final wasLink = _kind == CaptureKind.link;
     final row = _inputRowKey.currentContext?.findRenderObject();
     if (widget.preferences.haptics) unawaited(HapticFeedback.selectionClick());
     _set(() {
@@ -31,8 +32,17 @@ extension _CaptureModes on _CaptureSheetState {
     // the box calls itself: the same words are now wrapped in a fence, or no
     // longer are. Walk the ordinary write path so the timeline shows the kind
     // the box shows before the sheet closes.
-    if ((wasCode || kind == CaptureKind.code) && controller.text.isNotEmpty) {
+    if ((wasCode ||
+            wasLink ||
+            kind == CaptureKind.code ||
+            kind == CaptureKind.link) &&
+        controller.text.isNotEmpty) {
       changed(controller.text);
+      if (wasLink) {
+        widget.preferences.editorDrafts?.clear(
+          _CaptureSheetState._linkDraftKey,
+        );
+      }
     }
     // A link box takes only an address, so entering it asks what the
     // clipboard holds — once, not on every frame. Leaving it needs no ask:

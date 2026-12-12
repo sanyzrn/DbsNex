@@ -2398,6 +2398,28 @@ class AppLocalizationsFa extends AppLocalizations {
   String get linkHint => 'لینک را بچسبانید؛ یک خط توضیح هم می‌شود';
 
   @override
+  String get duplicateLinkTitle => 'این پیوند قبلاً ذخیره شده';
+
+  @override
+  String get duplicateLinkBody => 'همین پیوند در کتابخانه‌ات هست.';
+
+  @override
+  String get duplicateLinkLater => 'بعداً';
+
+  @override
+  String get duplicateLinkOpen => 'باز کردن پیوند قبلی';
+
+  @override
+  String get duplicateLinkCopy => 'ذخیرهٔ یک نسخهٔ دیگر';
+
+  @override
+  String get onlineLinkPreviews => 'پیش‌نمایش آنلاین پیوندها';
+
+  @override
+  String get onlineLinkPreviewsHint =>
+      'عنوان و تصویر پیوندهای ذخیره‌شده از سایت‌هایشان دریافت می‌شود.';
+
+  @override
   String get linkNotValid => 'این شبیه لینک نیست.';
 
   @override

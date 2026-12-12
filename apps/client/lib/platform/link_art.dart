@@ -39,7 +39,7 @@ class NexLinkArt extends ChangeNotifier {
   /// Asked this run already: a site out of reach is not asked again until
   /// the next one.
   final _asked = <String>{};
-  final _queue = <(String, String, bool)>[];
+  final _queue = <(String, String, int?)>[];
   bool _running = false;
 
   static const _coverWidth = 720;
@@ -126,26 +126,21 @@ class NexLinkArt extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
-  /// Called with a page's title and description when a later fetch finds
-  /// words a note saved without them is missing (2.8.3). The app saves them
-  /// on the note, as reading the page at capture would have.
-  Future<void> Function(String noteId, String? title, String? excerpt)?
-  onPageWords;
-
-  /// Fetches [noteId]'s pictures for [url], using what reading the page
-  /// already found in [page]. [wantWords] asks for the page's title too, for
-  /// a note that was saved without one.
+  /// Fetches pictures using the same page metadata as the title.
   Future<void> fetch(
     String noteId,
     String url, {
+    required bool Function() allowed,
     LinkPreview? page,
-    bool wantWords = false,
+    LinkReader? reader,
+    Future<void> Function(String?, String?)? onWords,
   }) async {
+    if (!allowed()) return;
     final dir = await _folder();
-    if (dir == null) return;
+    if (dir == null || !allowed()) return;
     _asked.add(noteId);
     final face = NexLinkFace.of(url);
-    final reader = LinkReader();
+    final client = reader ?? LinkReader();
     try {
       Uri? cover;
       Uri? icon;
@@ -155,8 +150,8 @@ class NexLinkArt extends ChangeNotifier {
       var reached = false;
       if (face.youTubeId case final id?) {
         cover = Uri.parse('https://i.ytimg.com/vi/$id/hqdefault.jpg');
-        if (wantWords) {
-          final about = await reader.readJson(
+        if (onWords != null) {
+          final about = await client.readJson(
             Uri.https('www.youtube.com', '/oembed', {
               'url': 'https://www.youtube.com/watch?v=$id',
               'format': 'json',
@@ -164,21 +159,20 @@ class NexLinkArt extends ChangeNotifier {
           );
           final title = about?['title'];
           final channel = about?['author_name'];
-          if (title is String && title.trim().isNotEmpty) {
-            await onPageWords?.call(
-              noteId,
+          if (allowed() && title is String && title.trim().isNotEmpty) {
+            await onWords(
               title.trim(),
               channel is String ? channel.trim() : null,
             );
           }
         }
       } else {
-        final found = page ?? await reader.read(url);
+        final found = page ?? await client.read(url);
         // A page that was read has an icon address at least (its
         // /favicon.ico); one that was not has nothing at all.
         reached = found.iconUrl != null || !found.isEmpty;
-        if (page == null && wantWords && !found.isEmpty) {
-          await onPageWords?.call(noteId, found.title, found.excerpt);
+        if (allowed() && page == null && !found.isEmpty) {
+          await onWords?.call(found.title, found.excerpt);
         }
         final pageUri = Uri.tryParse(url);
         if (found.imageUrl case final image?
@@ -190,16 +184,20 @@ class NexLinkArt extends ChangeNotifier {
           icon = i;
         }
       }
-      final coverBytes = cover == null ? null : await reader.readImage(cover);
+      if (!allowed()) return;
+      final coverBytes = cover == null ? null : await client.readImage(cover);
+      if (!allowed()) return;
       final iconBytes = icon == null
           ? null
-          : await reader.readImage(icon, maxBytes: 256 << 10);
+          : await client.readImage(icon, maxBytes: 256 << 10);
+      if (!allowed()) return;
       if (face.youTubeId != null) reached = coverBytes != null;
       final shrunk = await compute(_shrink, (
         cover: coverBytes,
         icon: iconBytes,
         youTube: face.youTubeId != null,
       ));
+      if (!allowed()) return;
       File? coverFile;
       File? iconFile;
       if (shrunk.cover case final bytes?) {
@@ -221,7 +219,7 @@ class NexLinkArt extends ChangeNotifier {
     } catch (_) {
       // A link card without a picture is still a link card.
     } finally {
-      reader.close();
+      if (reader == null) client.close();
     }
   }
 
@@ -238,9 +236,14 @@ class NexLinkArt extends ChangeNotifier {
 
   /// Asks once, in the background and one at a time, for the pictures of
   /// the links among [notes] that have none yet.
-  void fillIn(Iterable<Note> notes, {int most = 24}) {
+  void fillIn(
+    Iterable<Note> notes, {
+    required bool Function() allowed,
+    required Future<void> Function(String, int, String?, String?) onWords,
+    int most = 24,
+  }) {
     // Nowhere to keep them yet (or ever, in a test): nothing is asked.
-    if (_dir == null) return;
+    if (_dir == null || !allowed()) return;
     for (final note in notes) {
       if (_queue.length >= most) break;
       final url = note.linkUrl;
@@ -251,10 +254,12 @@ class NexLinkArt extends ChangeNotifier {
         continue;
       }
       if (_queue.any((q) => q.$1 == note.id)) continue;
-      final titled =
-          (note.title ?? '').trim().isNotEmpty &&
-          note.title!.trim() != url.trim();
-      _queue.add((note.id, url, !titled));
+      // A new link has one revision, plus one if a caption was captured
+      // with it. Older edited links can still get pictures, but their title
+      // (including a title cleared by hand) belongs to the writer.
+      final fresh =
+          note.title == null && note.rev == (note.caption == null ? 1 : 2);
+      _queue.add((note.id, url, fresh ? note.rev : null));
     }
     if (_running || _queue.isEmpty) return;
     _running = true;
@@ -262,11 +267,20 @@ class NexLinkArt extends ChangeNotifier {
       try {
         // After the screen has settled, never in the way of opening it.
         await Future<void>.delayed(const Duration(seconds: 3));
-        while (_queue.isNotEmpty) {
-          final (id, url, words) = _queue.removeAt(0);
-          await fetch(id, url, wantWords: words);
+        while (_queue.isNotEmpty && allowed()) {
+          final (id, url, rev) = _queue.removeAt(0);
+          if (_asked.contains(id)) continue;
+          await fetch(
+            id,
+            url,
+            allowed: allowed,
+            onWords: rev == null
+                ? null
+                : (title, excerpt) => onWords(id, rev, title, excerpt),
+          );
         }
       } finally {
+        _queue.clear();
         _running = false;
       }
     }());

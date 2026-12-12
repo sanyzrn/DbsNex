@@ -3,6 +3,12 @@ part of '../nex_preferences.dart';
 /// How the library is browsed: collapsed groups, expanded cards, saved
 /// searches, media sweeps.
 mixin _LibraryPreferences on _PreferencesStore {
+  bool get onlineLinkPreviews =>
+      _prefs.getBool('links.online_previews') ?? false;
+
+  Future<void> setOnlineLinkPreviews(bool value) =>
+      _setBool('links.online_previews', value);
+
   /* ------------------------------------------------- Timeline date groups */
 
   /// Date groups the timeline is showing folded away.

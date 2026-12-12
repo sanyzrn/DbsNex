@@ -301,6 +301,17 @@ open class MainActivity : FlutterFragmentActivity() {
                 }
                 result.success(null)
             }
+            "holdPending" -> {
+                // "Later" leaves the exact share in the durable inbox without
+                // charging an attempt or offering it again in this window.
+                call.argument<String>("requestId")?.let {
+                    synchronized(inboxClaimLock) {
+                        deferred.add(it)
+                        claimed.remove(it)
+                    }
+                }
+                result.success(null)
+            }
             "deferPending" -> {
                 call.argument<String>("requestId")?.let {
                     deferred.add(it)
