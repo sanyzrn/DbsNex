@@ -160,10 +160,10 @@ void main() {
           InstallmentsHome(store: store, now: DateTime(2026, 1, 15)),
         );
         await addRecord(tester, kind);
-        if (purchase) {
-          await tester.tap(key('installments-draft-continue').hitTestable());
-          await settle(tester);
-        }
+        final resume = key('installments-draft-continue').hitTestable();
+        expect(resume, findsOneWidget);
+        await tester.tap(resume);
+        await settle(tester);
         expect(
           nexInputController(tester, key('$prefix-title')).text,
           'Already committed',

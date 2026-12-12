@@ -790,9 +790,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
               ),
       ),
       dense: true,
-      title: service == null
-          ? Text(template.label.inContext(context))
-          : Text(service),
+      title: Text(service ?? template.label.inContext(context)),
       subtitle: subtitle,
       trailing: Icon(Icons.edit_outlined, size: 18, color: muted),
       onTap: () => _open(template, visit, clients),
