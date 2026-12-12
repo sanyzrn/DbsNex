@@ -2419,6 +2419,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkHint => 'Paste a link — a line about it is welcome';
 
   @override
+  String get duplicateLinkTitle => 'Link already saved';
+
+  @override
+  String get duplicateLinkBody => 'This exact link is already in your library.';
+
+  @override
+  String get duplicateLinkLater => 'Later';
+
+  @override
+  String get duplicateLinkOpen => 'Open existing';
+
+  @override
+  String get duplicateLinkCopy => 'Save another copy';
+
+  @override
+  String get onlineLinkPreviews => 'Online link previews';
+
+  @override
+  String get onlineLinkPreviewsHint =>
+      'Contact saved links’ websites for titles and pictures.';
+
+  @override
   String get linkNotValid => 'That does not look like a link.';
 
   @override

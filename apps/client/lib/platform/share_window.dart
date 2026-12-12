@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 /// A share now lands on `ShareActivity` instead: translucent, with no starting
 /// window, closed as soon as the note is written.
 ///
+/// A duplicate can make the Flutter window visible to ask what to keep.
+///
 /// Two calls, because the flow has two moments. [isSilent] is asked before a
 /// single frame is drawn, so the app knows to draw nothing at all. [done] is
 /// the end of it: what to say, and permission to close.

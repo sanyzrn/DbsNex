@@ -29,6 +29,17 @@ String? normaliseUrl(String raw) {
   return uri.toString();
 }
 
+/// Validates a captured URL while keeping the address as written. A bare
+/// host still gets the default scheme that makes it an openable link.
+String? capturableLinkUrl(String raw) {
+  if (normaliseUrl(raw) == null) return null;
+  var text = raw.trim();
+  if (text.startsWith('<') && text.endsWith('>')) {
+    text = text.substring(1, text.length - 1).trim();
+  }
+  return text.contains('://') ? text : 'https://$text';
+}
+
 /// A web address inside ordinary writing. Offsets refer to the original
 /// text: recognising a link never rewrites the note or consumes punctuation.
 typedef NexTextLink = ({int start, int end, String url});
@@ -112,7 +123,7 @@ String? urlHost(String? url) {
   ).allMatches(trimmed).toList();
   if (matches.length != 1) return null;
   final match = matches.single;
-  final url = normaliseUrl(match.group(0)!);
+  final url = capturableLinkUrl(match.group(0)!);
   if (url == null) return null;
   final words = trimmed.replaceRange(match.start, match.end, '').trim();
   if (words.length > 280 || '\n'.allMatches(words).length > 1) return null;
@@ -124,7 +135,7 @@ String? urlHost(String? url) {
 /// with a short line around it, which becomes the link's caption (see
 /// [sharedLink]). Null when it is neither.
 ({String url, String? words})? writtenLink(String text) {
-  final bare = normaliseUrl(text);
+  final bare = capturableLinkUrl(text);
   if (bare != null) return (url: bare, words: null);
   return sharedLink(text);
 }

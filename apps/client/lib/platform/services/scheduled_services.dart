@@ -153,11 +153,13 @@ extension NexScheduledServices on NexServices {
     String? title,
     String? excerpt,
     bool keepTime = false,
+    int? expectedRev,
   }) => worker.setLinkMetadata(
     id,
     title: title,
     excerpt: excerpt,
     keepTime: keepTime,
+    expectedRev: expectedRev,
   );
 
   /// Ticks a checklist line, and tells the timeline: the card renders the

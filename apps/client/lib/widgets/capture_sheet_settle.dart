@@ -5,11 +5,10 @@ part of 'capture_sheet.dart';
 /// words were on their way from removed.
 extension _CaptureSettle on _CaptureSheetState {
   Future<bool> _settleOnce() async {
-    await flush();
-    final id = noteId;
+    final link = _kind == CaptureKind.link ? writtenLink(_latestText) : null;
+    if (link == null) await flush();
     final text = _latestText;
     final kind = _kind;
-    if (id == null || persisted != text) return true;
     try {
       final pending = _conversion;
       if (pending != null && (pending.text != text || pending.kind != kind)) {
@@ -23,6 +22,16 @@ extension _CaptureSettle on _CaptureSheetState {
       _fail();
       return false;
     }
+    if (link != null) {
+      // A forced route teardown has no screen on which to ask.
+      if (_disposed) return false;
+      return _settleLink(link, text);
+    }
+    if (_kind == CaptureKind.link && _matchesStored) {
+      widget.preferences.editorDrafts?.clear(_CaptureSheetState._linkDraftKey);
+    }
+    final id = noteId;
+    if (id == null || persisted != text) return true;
     if (text.trim().isEmpty || kind == CaptureKind.note) return true;
     Note? made;
     try {
@@ -40,22 +49,15 @@ extension _CaptureSettle on _CaptureSheetState {
               items,
             );
           case CaptureKind.link:
-            if (writtenLink(text) == null) {
-              // Not an address: the note it already is keeps it, and the
-              // person is told why it is not a link.
-              if (mounted) {
-                nexShowBanner(
-                  context,
-                  message: AppLocalizations.of(context).linkKeptAsNote,
-                  haptics: false,
-                );
-              }
-              return true;
+            // A malformed address keeps the words as a regular note.
+            if (mounted) {
+              nexShowBanner(
+                context,
+                message: AppLocalizations.of(context).linkKeptAsNote,
+                haptics: false,
+              );
             }
-            made = await widget.services.captureWrittenLink(
-              _conversionKey,
-              text,
-            );
+            return true;
           case CaptureKind.note:
           case CaptureKind.code:
           case CaptureKind.voice:
@@ -90,40 +92,108 @@ extension _CaptureSettle on _CaptureSheetState {
       _fail();
       return false;
     }
+    await _retireDraft(id);
+    widget.onCommitted?.call(made.id);
+    return true;
+  }
+
+  Future<bool> _settleLink(
+    ({String url, String? words}) link,
+    String text,
+  ) async {
+    try {
+      if (_linkRequestText != text) {
+        _linkRequestText = text;
+        _conversionKey = newUuidV7();
+        final drafts = widget.preferences.editorDrafts;
+        drafts?.writeSoon(_CaptureSheetState._linkDraftKey, {
+          'text': text,
+          'request': _conversionKey,
+        });
+        drafts?.flushPending();
+      }
+      var result = await widget.services.captureLinkRequest(
+        'link-$_conversionKey',
+        link.url,
+        caption: link.words,
+      );
+      if (result.duplicateId case final existing?) {
+        if (!mounted) return false;
+        final choice = await nexAskDuplicateLink(context);
+        if (!mounted || choice == null) return false;
+        if (choice == DuplicateLinkChoice.open) {
+          await draft;
+          await _writes;
+          await _retireDraft(noteId);
+          widget.onOpenExistingLink?.call(existing);
+          return true;
+        }
+        result = await widget.services.captureLinkRequest(
+          'link-$_conversionKey',
+          link.url,
+          caption: link.words,
+          allowDuplicate: true,
+        );
+      }
+      final made = result.note;
+      if (made == null) {
+        _fail();
+        return false;
+      }
+      _conversion = (note: made, text: text, kind: CaptureKind.link);
+      await draft;
+      await _writes;
+      final sourceId = noteId;
+      var previewSource = made;
+      if (sourceId != null) {
+        final source = await widget.services.getById(sourceId);
+        if (source?.dueAt != null) {
+          await widget.services.setDueAt(
+            made.id,
+            source!.dueAt,
+            repeat: source.dueRepeat,
+            refresh: false,
+          );
+          previewSource = await widget.services.getById(made.id) ?? made;
+        }
+      }
+      await _retireDraft(sourceId);
+      widget.onCommitted?.call(made.id);
+      widget.onLinkCaptured?.call(previewSource);
+      return true;
+    } catch (error) {
+      unawaited(NexCrashLog.handled('capture.link', error));
+      _fail();
+      return false;
+    }
+  }
+
+  Future<void> _retireDraft(String? id) async {
     _conversion = null;
-    // From here the sheet holds nothing: a flush that comes later — the
-    // pop, `dispose` — must not write the note it is about to remove.
     debounce?.cancel();
     noteId = null;
     draft = null;
     persisted = '';
     _persistedWire = '';
     _latestText = '';
+    if (_kind == CaptureKind.link) {
+      widget.preferences.editorDrafts?.clear(_CaptureSheetState._linkDraftKey);
+    }
     try {
       widget.services.captureJournal.complete(_draftId);
     } catch (_) {}
-    // Removed outright, not sent to the trash: it was never a note of its
-    // own, only these words on their way to being a list or a link. One
-    // retry when the first delete is refused — the converted note is
-    // already saved, and a draft left behind would put the same words on
-    // the timeline twice.
-    try {
-      await widget.services.deleteNote(id, refresh: false);
-      await widget.services.purgeNote(id);
-    } catch (error) {
-      unawaited(NexCrashLog.handled('capture.conversionDelete', error));
+    if (id == null) return;
+    // This was the provisional text for a converted capture, not part of the
+    // library the person asked to keep.
+    for (var attempt = 0; attempt < 2; attempt++) {
       try {
         await widget.services.deleteNote(id, refresh: false);
         await widget.services.purgeNote(id);
-      } catch (_) {
-        unawaited(NexServices.noteDiagnostic('conversion draft kept'));
+        break;
+      } catch (error) {
+        unawaited(NexCrashLog.handled('capture.conversionDelete', error));
       }
     }
     widget.onRetracted?.call(id);
-    widget.onCommitted?.call(made.id);
-    if (kind == CaptureKind.link && made.linkUrl != null) {
-      widget.onLinkCaptured?.call(made.id, made.linkUrl!);
-    }
-    return true;
   }
 }

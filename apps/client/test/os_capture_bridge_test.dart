@@ -1,15 +1,19 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:nex_client/app.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/backup_policy.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/os_capture_bridge.dart';
+import 'package:nex_client/screens/note_detail_sheet.dart';
 
 import 'support/in_process_db.dart';
 
@@ -27,6 +31,7 @@ class _FakeNativeSide {
             case 'ackPending':
               queue.remove((call.arguments as Map)['requestId']);
               return null;
+            case 'holdPending':
             case 'deferPending':
               deferred.add((call.arguments as Map)['requestId'] as String);
               return null;
@@ -151,6 +156,88 @@ void main() {
     native.dispose();
     await services.dispose();
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+  });
+
+  const sharedUrl = 'https://example.com:443/A?b=2&a=1#section';
+  const sharedLink = {
+    'type': 'shared_text',
+    'text': 'پیوند خواندنی\n$sharedUrl',
+    'requestId': 'pending-link',
+  };
+
+  testWidgets(
+    'a cold Android Share opens a matching note from a Persian prompt',
+    (tester) async {
+      native.pending = sharedLink;
+      final preferences = await NexPreferences.load();
+      await preferences.setLocale('fa');
+      await preferences.completeOnboarding();
+      await preferences.completeTour();
+      final original = (await services.captureLink(sharedUrl))!;
+      final bridge = OsCaptureBridge(services);
+      addTearDown(bridge.dispose);
+      // Android can deliver the share while the app is still bootstrapping.
+      await bridge.start();
+      expect(bridge.duplicateLinkNoteId, original.id);
+      await tester.pumpWidget(
+        NexApp(services: services, preferences: preferences, osCapture: bridge),
+      );
+      await tester.pumpAndSettle();
+      final title = find.text('این پیوند قبلاً ذخیره شده');
+      expect(title, findsOneWidget);
+      expect(Directionality.of(tester.element(title)), TextDirection.rtl);
+      expect(native.calls, isNot(contains('ackPending')));
+      expect((await db.timeline(limit: 5)).single.id, original.id);
+      final l10n = AppLocalizations.of(tester.element(title));
+      await tester.tap(find.text(l10n.duplicateLinkOpen));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NoteDetailSheet>(find.byType(NoteDetailSheet)).noteId,
+        original.id,
+      );
+      expect(native.queue, isEmpty);
+      expect((await db.timeline(limit: 5)).single.rev, original.rev);
+    },
+  );
+
+  testWidgets('a warm Share can save a copy with the original payload', (
+    tester,
+  ) async {
+    final preferences = await NexPreferences.load();
+    await preferences.setLocale('en');
+    await preferences.completeOnboarding();
+    await preferences.completeTour();
+    final original = (await services.captureLink(sharedUrl))!;
+    final bridge = OsCaptureBridge(services);
+    addTearDown(bridge.dispose);
+    await bridge.start();
+    await tester.pumpWidget(
+      NexApp(services: services, preferences: preferences, osCapture: bridge),
+    );
+    await tester.pumpAndSettle();
+    await native.shareLive(sharedLink);
+    await tester.pumpAndSettle();
+    expect(find.text('Link already saved'), findsOneWidget);
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(native.calls, contains('holdPending'));
+    expect(native.calls, isNot(contains('ackPending')));
+    expect(native.queue.values.single, sharedLink);
+    expect((await db.timeline(limit: 5)).single.id, original.id);
+
+    // A new activity can read the held request from the same durable inbox.
+    native.deferred.clear();
+    await bridge.drain();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save another copy'));
+    await tester.pumpAndSettle();
+    expect(native.queue, isEmpty);
+    final notes = await db.timeline(limit: 5);
+    expect(notes, hasLength(2));
+    final copy = notes.singleWhere((note) => note.id != original.id);
+    expect(copy.linkUrl, sharedUrl);
+    expect(copy.caption, 'پیوند خواندنی');
+    expect((await db.getById(original.id))?.caption, isNull);
   });
 
   test('150 simultaneous shares are all committed exactly once', () async {

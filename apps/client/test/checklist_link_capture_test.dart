@@ -5,9 +5,11 @@ import 'package:nex_core/nex_core.dart';
 
 import 'package:nex_client/app.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/editor_drafts.dart';
 import 'package:nex_client/platform/link_reader.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 
 import 'support/nex_harness.dart';
@@ -318,6 +320,68 @@ void main() {
     // The `www.` is dropped for display but kept in the stored URL — the
     // first is noise to a reader, the second has to still resolve.
     expect(find.text('example.com'), findsOneWidget);
+  });
+
+  testWidgets(
+    'duplicate link dismissal keeps the composer and opens the original',
+    (tester) async {
+      const url = 'https://Example.com/A%2fb?x=1&y=2#part';
+      const text = 'Caption for the pending link $url';
+      final original = (await services.captureLink(url))!;
+      preferences.editorDrafts = EditorDrafts(harness.root.path);
+      await openComposer(tester);
+      await tester.tap(find.byTooltip('Link'));
+      await tester.pumpAndSettle();
+      await enterNexText(tester, _field, text);
+      await tester.pumpAndSettle();
+      expect((await services.timeline(limit: 5)).single.id, original.id);
+
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      expect(find.text('Link already saved'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(nexInputController(tester, _field).text, text);
+      expect(preferences.editorDrafts!.read('link-new')?['text'], text);
+      expect((await services.timeline(limit: 5)).single.id, original.id);
+
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open existing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NoteDetailSheet>(find.byType(NoteDetailSheet)).noteId,
+        original.id,
+      );
+      final after = (await services.timeline(limit: 5)).single;
+      expect(after.caption, original.caption);
+      expect(after.rev, original.rev);
+      expect(after.linkUrl, url);
+      expect(preferences.editorDrafts!.read('link-new'), isNull);
+    },
+  );
+
+  testWidgets('a deliberate link copy keeps its complete address and caption', (
+    tester,
+  ) async {
+    const url = 'https://example.com/A?b=2&a=1#part';
+    final original = (await services.captureLink(url))!;
+    await openComposer(tester);
+    await tester.tap(find.byTooltip('Link'));
+    await tester.pumpAndSettle();
+    await enterNexText(tester, _field, 'My own caption $url');
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save another copy'));
+    await tester.pumpAndSettle();
+    final notes = await services.timeline(limit: 5);
+    expect(notes, hasLength(2));
+    expect(notes.map((note) => note.linkUrl), everyElement(url));
+    expect(
+      notes.singleWhere((note) => note.id != original.id).caption,
+      'My own caption',
+    );
+    expect((await services.getById(original.id))?.caption, isNull);
   });
 
   testWidgets('a line written around a link becomes its caption', (

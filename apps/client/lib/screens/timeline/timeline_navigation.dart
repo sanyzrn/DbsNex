@@ -304,6 +304,12 @@ extension _TimelineNavigation on TimelineScreenState {
     // that launched it — in which case the refusal already happened, during
     // bootstrap, with nothing on screen to say so.
     widget.osCapture?.onRejected = _sayTooLarge;
+    widget.osCapture?.onDuplicateLink = _offerSharedDuplicate;
+    if (widget.osCapture?.duplicateLinkNoteId != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _offerSharedDuplicate(),
+      );
+    }
     final refused = widget.osCapture?.takeRejection();
     if (refused != null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -349,6 +355,61 @@ extension _TimelineNavigation on TimelineScreenState {
             _openNoteFromOs(requested.noteId!);
         }
       });
+    }
+  }
+
+  void _offerSharedDuplicate() {
+    if (!mounted) return;
+    final bridge = widget.osCapture;
+    final id = bridge?.duplicateLinkNoteId;
+    if (widget.locked || _duplicateShareShowing || id == null) return;
+    _duplicateShareShowing = true;
+    unawaited(() async {
+      try {
+        final choice = await nexAskDuplicateLink(context);
+        if (!mounted) return;
+        // The app may have locked while Android was in the background.
+        if (widget.locked && choice != null) return;
+        await bridge!.resolveDuplicateLink(
+          saveCopy: choice == DuplicateLinkChoice.copy,
+          openExisting: choice == DuplicateLinkChoice.open,
+        );
+        if (choice == DuplicateLinkChoice.open) await _openDuplicateLink(id);
+      } catch (_) {
+        if (mounted) {
+          final l10n = AppLocalizations.of(context);
+          nexShowBanner(
+            context,
+            message: l10n.captureFailed,
+            kind: NexBannerKind.failed,
+            actionLabel: l10n.retry,
+            onAction: _offerSharedDuplicate,
+          );
+        }
+        return;
+      } finally {
+        _duplicateShareShowing = false;
+      }
+      // Resolving one may have uncovered another inbox item.
+      if (mounted) _offerSharedDuplicate();
+    }());
+  }
+
+  Future<void> _openDuplicateLink(String id) async {
+    final note = await widget.services.getById(id);
+    if (!mounted || widget.locked) return;
+    if (note?.type != NoteType.link) {
+      nexShowBanner(
+        context,
+        message: AppLocalizations.of(context).noteNotFound,
+      );
+      return;
+    }
+    // Opening from a duplicate prompt does not answer a ringing reminder or
+    // clear a note whose reminder was marked "remove when done".
+    final result = await _showTimelineNote(id, note: note);
+    if (mounted && result == DetailResult.deleted && note != null) {
+      await deleteWithUndo(note);
     }
   }
 

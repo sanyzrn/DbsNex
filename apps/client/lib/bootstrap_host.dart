@@ -66,6 +66,7 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
   /// lock, which asked it before `runApp`: one launch, one round trip.
   late final Future<bool> _silentFuture = NexShareWindow.rememberSilent();
   bool? _silent;
+  bool _showShareUi = false;
 
   /// Whether the splash plays its sequence at once, only if opening is slow,
   /// or has not been told yet. The test seam has no bootstrap to decide it.
@@ -165,6 +166,11 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
     }
 
     final bridge = OsCaptureBridge(services);
+    if (silent) {
+      bridge.onDuplicateLink = () {
+        if (mounted && !_showShareUi) setState(() => _showShareUi = true);
+      };
+    }
     NexWidgetBridge? widgets;
     // A share that fails must not look like a library that will not open.
     //
@@ -262,6 +268,7 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
     OsCaptureBridge bridge,
     NexPreferences preferences,
   ) async {
+    if (bridge.duplicateLinkNoteId != null || bridge.openedExistingLink) return;
     final refused = bridge.pendingRejection;
     if (refused == null && !bridge.handledLaunchShare && !bridge.shareFailed) {
       // Nothing arrived. Nothing to say, and nothing to keep the window open
@@ -358,12 +365,14 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
   @override
   Widget build(BuildContext context) {
     // Nothing, until the platform has said which kind of window this is — and
-    // nothing ever, if it is the silent one. A share is received behind
+    // nothing for an ordinary Share. A duplicate needs a choice. A share is received behind
     // whatever app the person was using, and a single frame of Nex painted
     // over it is the whole of what this avoids. The unresolved case is the
     // same answer: two frames of nothing on an ordinary launch sit under
     // Android's own starting window and are never seen.
-    if (_silent != false) return const SizedBox.shrink();
+    if (_silent == null || (_silent == true && !_showShareUi)) {
+      return const SizedBox.shrink();
+    }
     return _app();
   }
 

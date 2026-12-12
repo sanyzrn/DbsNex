@@ -305,7 +305,7 @@ extension _TimelineRows on TimelineScreenState {
     }
     // Links saved without their picture ask for it once (2.8.3).
     if (kind == TimelineChange.notes) {
-      NexLinkArt.instance.fillIn(_model.all ?? const []);
+      _fillLinkArt();
     }
     // By tag, the tags are the headings: a renamed or new tag is a change to
     // the rows, not just to the filter row.
@@ -348,22 +348,21 @@ extension _TimelineRows on TimelineScreenState {
   /// are gone let go of (2.8.3).
   void _startLinkArt() {
     final art = NexLinkArt.instance;
-    art.onPageWords = (id, title, excerpt) async {
-      // Found later, in the background: not an edit, so the link keeps its
-      // place in the timeline (2.8.4).
-      await widget.services.setLinkMetadata(
-        id,
-        title: title,
-        excerpt: excerpt,
-        keepTime: true,
-      );
-      if (mounted) await widget.services.refreshTimeline();
-    };
     unawaited(() async {
       await art.open();
       if (!mounted) return;
-      art.fillIn(_model.all ?? const []);
+      _fillLinkArt();
       await art.sweep(widget.services.existingNoteIds);
     }());
+  }
+
+  void _fillLinkArt() {
+    final services = widget.services;
+    NexLinkArt.instance.fillIn(
+      _model.all ?? const [],
+      allowed: () => mounted && services.onlineLinkPreviews,
+      onWords: (id, rev, title, excerpt) =>
+          nexSavePreviewWords(services, id, rev, title, excerpt),
+    );
   }
 }

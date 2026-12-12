@@ -99,6 +99,42 @@ void main() {
     expect(repo.getById(note.id)!.displayText, contains('landlord'));
   });
 
+  test('the link decision is exact, active and covered by the receipt', () {
+    repo = SqliteNoteRepository(db, localDeviceId: 'test');
+    const url = 'https://Example.com/A%2fb?x=1&y=2#part';
+    final first = repo.captureLinkRequest('first', url).note!;
+    expect(first.linkUrl, url);
+    expect(repo.captureLinkRequest('pending', url).duplicateId, first.id);
+    expect(repo.capturedFor('pending'), isNull);
+
+    for (final variant in [
+      url.replaceFirst('Example', 'example'),
+      url.replaceFirst('%2f', '%2F'),
+      url.replaceFirst('x=1&y=2', 'y=2&x=1'),
+      url.replaceFirst('#part', ''),
+      url.replaceFirst('https', 'http'),
+    ]) {
+      expect(repo.captureLinkRequest(variant, variant).note?.linkUrl, variant);
+    }
+
+    final copy = repo
+        .captureLinkRequest(
+          'pending',
+          url,
+          caption: 'My caption',
+          allowDuplicate: true,
+        )
+        .note!;
+    expect(copy.id, isNot(first.id));
+    expect(copy.caption, 'My caption');
+    expect(repo.captureLinkRequest('pending', url).note?.id, copy.id);
+    repo.softDelete(first.id);
+    expect(repo.setAside(copy.id), isTrue);
+    final active = repo.captureLinkRequest('new', url, caption: 'Active again');
+    expect(active.note?.caption, 'Active again');
+    expect(active.duplicateId, isNull);
+  });
+
   test('link metadata is written once and never erased by a later failure', () {
     final note = capture(NoteType.link, 'https://example.com/article');
 

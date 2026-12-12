@@ -624,6 +624,13 @@ class SettingsSheet extends StatelessWidget {
             ),
           ),
         ),
+        _SwitchRow(
+          icon: Icons.link_outlined,
+          title: l10n.onlineLinkPreviews,
+          subtitle: l10n.onlineLinkPreviewsHint,
+          value: preferences.onlineLinkPreviews,
+          onChanged: preferences.setOnlineLinkPreviews,
+        ),
         _Row(
           icon: Icons.cloud_upload_outlined,
           title: l10n.disclosuresTitle,

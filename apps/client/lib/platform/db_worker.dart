@@ -39,6 +39,7 @@ enum _DbCommand {
   getById,
   captureText,
   captureShared,
+  captureLinkRequest,
   capturedFor,
   captureChecklist,
   importNotes,

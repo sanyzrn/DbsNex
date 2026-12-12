@@ -11,11 +11,11 @@ import 'package:flutter/services.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:path/path.dart' as p;
 
-import 'link_reader.dart';
+import 'link_capture_preview.dart';
 import 'nex_services.dart';
-import 'link_art.dart';
 
 part 'os_capture/os_capture_requests.dart';
+part 'os_capture/os_capture_types.dart';
 
 /// Bridges Android widget + share-intent into the same capture path as in-app
 /// Quick Capture (FR-8 / ADR-027) — zero mandatory fields, auto-save.
@@ -164,6 +164,39 @@ class OsCaptureBridge {
   /// trade [NexVideoPreview.poster] states in its own doc comment, and the
   /// reason the reminder scheduling path had to be pulled apart before it
   /// could be covered at all.
+  String? get duplicateLinkNoteId => _duplicateLink?.noteId;
+  ({String requestId, String noteId, String url, String? caption})?
+  _duplicateLink;
+  void Function()? onDuplicateLink;
+  bool openedExistingLink = false;
+
+  /// A duplicate pauses the durable inbox at its current request. Only a
+  /// choice to save a copy or open the match acknowledges that request.
+  /// Later leaves it in the inbox for a later visit.
+  Future<void> resolveDuplicateLink({
+    required bool saveCopy,
+    required bool openExisting,
+  }) async {
+    final pending = _duplicateLink;
+    if (pending == null) return;
+    if (saveCopy) {
+      await _captureSharedLink(
+        pending.requestId,
+        pending.url,
+        pending.caption,
+        allowDuplicate: true,
+      );
+      _handledLaunchShare = true;
+    }
+    await _channel.invokeMethod<void>(
+      saveCopy || openExisting ? 'ackPending' : 'holdPending',
+      {'requestId': pending.requestId},
+    );
+    openedExistingLink |= openExisting;
+    _duplicateLink = null;
+    await _notifySettled();
+  }
+
   bool shareFailed = false;
   Future<void> Function()? onSettled;
   Future<void>? _draining;
@@ -182,7 +215,7 @@ class OsCaptureBridge {
 
   Future<void> _pump() async {
     try {
-      while (!_disposed) {
+      while (!_disposed && _duplicateLink == null) {
         final pending = await _channel.invokeMethod<dynamic>('peekPending');
         if (pending is! Map) break;
         final payload = Map<Object?, Object?>.from(pending);
@@ -220,6 +253,7 @@ class OsCaptureBridge {
             continue;
           }
         }
+        if (_duplicateLink != null) break;
         if (share) {
           _handledLaunchShare |= saved;
           if (!saved && _rejection == null && !retry) shareFailed = true;
@@ -330,17 +364,15 @@ class OsCaptureBridge {
       case 'shared_text':
         final text = (payload['text'] as String?)?.trim() ?? '';
         if (text.isEmpty) throw StateError('The shared text is empty');
+        final requestId = payload['requestId'] as String? ?? newUuidV7();
+        if (sharedLink(text) case final link?) {
+          return _captureSharedLink(requestId, link.url, link.words);
+        }
         final note = await services.worker.captureShared({
           'requestId': payload['requestId'] as String? ?? newUuidV7(),
           'type': type!,
           'text': text,
         });
-        // A shared link became a link note: its title and description are
-        // read after it exists, as for one typed in, and never hold up the
-        // share.
-        if (note?.type == NoteType.link && note?.linkUrl != null) {
-          unawaited(_readSharedLink(note!.id, note.linkUrl!));
-        }
         // Read like a note typed in (AI-11): a shared note was found by
         // meaning only after the next launch's backfill. Never a reason for
         // a committed share to report failure.
@@ -451,24 +483,40 @@ class OsCaptureBridge {
     return attached != null;
   }
 
-  Future<void> _readSharedLink(String noteId, String url) async {
-    final reader = LinkReader();
-    try {
-      final preview = await reader.read(url);
-      // Its picture and its site's icon, from the same page (2.8.3).
-      unawaited(NexLinkArt.instance.fetch(noteId, url, page: preview));
-      if (preview.isEmpty) return;
-      await services.setLinkMetadata(
-        noteId,
-        title: preview.title,
-        excerpt: preview.excerpt,
+  Future<bool> _captureSharedLink(
+    String requestId,
+    String url,
+    String? caption, {
+    bool allowDuplicate = false,
+  }) async {
+    final result = await services.captureLinkRequest(
+      requestId,
+      url,
+      caption: caption,
+      allowDuplicate: allowDuplicate,
+    );
+    if (result.duplicateId case final noteId?) {
+      _duplicateLink = (
+        requestId: requestId,
+        noteId: noteId,
+        url: url,
+        caption: caption,
       );
+      onDuplicateLink?.call();
+      return false;
+    }
+    if (result.note case final Note note when result.created) {
+      unawaited(nexReadCapturedLink(services, note));
+      try {
+        services.scheduleEnrichment(note.id);
+      } catch (_) {}
+    }
+    try {
       await services.refreshTimeline();
     } catch (_) {
-      // The link note is saved; its preview was the optional part.
-    } finally {
-      reader.close();
+      // The share has already committed.
     }
+    return true;
   }
 
   /// The file a share refers to, in hand and inside the limit — or null,
@@ -745,43 +793,4 @@ class OsCaptureBridge {
     _channel.setMethodCallHandler(null);
     _events.close();
   }
-}
-
-class PickedOsFile {
-  const PickedOsFile({
-    required this.path,
-    required this.filename,
-    this.mimeType,
-  });
-
-  final String path;
-  final String filename;
-  final String? mimeType;
-}
-
-/// The optional quick-capture notification, on or off (W5.2).
-///
-/// Kept natively too, so it survives a reboot with no engine running; this
-/// only tells the platform what the setting now is.
-class QuickCaptureNotification {
-  static const _channel = MethodChannel('nex/os_capture');
-
-  static Future<void> setEnabled(bool enabled) async {
-    if (!Platform.isAndroid) return;
-    try {
-      await _channel.invokeMethod<void>('setQuickCaptureNotification', {
-        'enabled': enabled,
-      });
-    } on MissingPluginException {
-      // Tests, and any host without the Android side.
-    } on PlatformException {
-      // A notification that could not be posted is not worth a crash.
-    }
-  }
-}
-
-/// A refused file, distinct from cancelling the system picker.
-class AttachmentSizeException implements Exception {
-  const AttachmentSizeException(this.rejection);
-  final RejectedShare rejection;
 }

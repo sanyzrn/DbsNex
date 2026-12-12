@@ -59,26 +59,9 @@ extension _TimelineCapture on TimelineScreenState {
   /// 404, a page with no title, no AI provider — leaves a link note that still
   /// opens. The two halves are independent, so a page that reads fine but
   /// cannot be summarised still gets its title.
-  Future<void> _readLink(String noteId, String url) async {
-    final reader = LinkReader();
-    LinkPreview preview;
-    try {
-      preview = await reader.read(url);
-    } finally {
-      reader.close();
-    }
-    // Its picture and its site's icon, from the same page (2.8.3).
-    unawaited(NexLinkArt.instance.fetch(noteId, url, page: preview));
-    if (!preview.isEmpty) {
-      await widget.services.setLinkMetadata(
-        noteId,
-        title: preview.title,
-        excerpt: preview.excerpt,
-      );
-      if (mounted) await widget.services.refreshTimeline();
-    }
-
-    if (!_aiHeaderAvailable) return;
+  Future<void> _readLink(Note note) async {
+    final preview = await nexReadCapturedLink(widget.services, note);
+    if (preview == null || !mounted || !_aiHeaderAvailable) return;
     // The page's own words are what gets summarised, never the URL — a bare
     // address tells a model nothing, and sending one would spend a request to
     // be told so.
@@ -91,7 +74,7 @@ extension _TimelineCapture on TimelineScreenState {
     try {
       final summary = await adapter.summarizeText(source);
       if (summary != null && summary.isNotEmpty) {
-        await widget.services.summarizeInto(noteId, summary);
+        await widget.services.summarizeInto(note.id, summary);
         if (mounted) await widget.services.refreshTimeline();
       }
     } catch (_) {

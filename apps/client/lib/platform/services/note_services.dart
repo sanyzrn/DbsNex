@@ -3,6 +3,8 @@ part of '../nex_services.dart';
 /// Writing notes: capture, edits, deletion, reminders on notes. Split out of
 /// NexServices (REL-10).
 extension NexNoteServices on NexServices {
+  bool get onlineLinkPreviews => _preferences.onlineLinkPreviews;
+
   Future<Note?> captureText(String content) =>
       _afterNudgeWrite(worker.captureText(content));
 
@@ -71,23 +73,21 @@ extension NexNoteServices on NexServices {
   Future<Note?> captureLink(String url) =>
       _afterNudgeWrite(worker.captureLink(url));
 
-  /// What was written in the capture sheet's link box, as a link note: the
-  /// address, with a line around it as its caption — read by `writtenLink`. Null when [text] is not one link.
-  ///
-  /// Keyed by [draftId], so a sheet that is closed two ways at once still
-  /// makes one note.
-  Future<Note?> captureWrittenLink(String draftId, String text) async {
-    final link = writtenLink(text);
-    if (link == null) return null;
-    return _afterNudgeWrite(
-      worker.captureShared({
-        'requestId': 'link-$draftId',
-        'type': 'shared_text',
-        // A bare address goes as the address it was read as, scheme and all,
-        // so the share's own reading finds it.
-        'text': link.words == null ? link.url : text,
-      }),
+  /// Saves a link in the same receipted transaction for capture and Share.
+  Future<LinkCaptureResult> captureLinkRequest(
+    String requestId,
+    String url, {
+    String? caption,
+    bool allowDuplicate = false,
+  }) async {
+    final result = await worker.captureLinkRequest(
+      requestId,
+      url,
+      caption: caption,
+      allowDuplicate: allowDuplicate,
     );
+    if (result.created) _queueDailyNudge();
+    return result;
   }
 
   /// Imports another app's export, and answers how many notes landed.

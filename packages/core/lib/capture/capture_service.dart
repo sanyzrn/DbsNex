@@ -61,7 +61,7 @@ class CaptureService {
   /// `https://example.com/x` — because that is what people paste and what a
   /// share sheet hands over, and a note that cannot be opened is not a link.
   Note? submitLinkCapture(String url) {
-    final normalised = normaliseUrl(url);
+    final normalised = capturableLinkUrl(url);
     if (normalised == null) return null;
     final now = DateTime.now().toUtc();
     return _repo.insert(

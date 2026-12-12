@@ -1694,6 +1694,13 @@
   "@linkHint": {
       "description": "Placeholder in the link capture field"
   },
+  "duplicateLinkTitle": "Link already saved",
+  "duplicateLinkBody": "This exact link is already in your library.",
+  "duplicateLinkLater": "Later",
+  "duplicateLinkOpen": "Open existing",
+  "duplicateLinkCopy": "Save another copy",
+  "onlineLinkPreviews": "Online link previews",
+  "onlineLinkPreviewsHint": "Contact saved links’ websites for titles and pictures.",
   "linkNotValid": "That does not look like a link.",
   "@linkNotValid": {
       "description": "Shown when pasted text cannot be read as a URL"

@@ -19,12 +19,15 @@ extension TimelineCommands on TimelineScreenState {
     // app.dart). The gate is down: nothing opens.
     if (widget.locked) return;
     String? committed;
+    String? existingLink;
     var counted = false;
     // The three-second promise, timed the way a person lives it: from the
     // sheet opening to the note existing (W3.4).
     final opened = Stopwatch()..start();
     await nexShowSheet<void>(
       context: context,
+      dismissible: false,
+      swipeToClose: true,
       builder: (sheetContext) => CaptureSheet(
         services: widget.services,
         preferences: widget.preferences,
@@ -57,7 +60,8 @@ extension TimelineCommands on TimelineScreenState {
         // The page is read after the note exists, never before: a bookmark
         // is saved the moment you ask for it, and the title and description
         // are an improvement that arrives late or not at all.
-        onLinkCaptured: (id, url) => unawaited(_readLink(id, url)),
+        onLinkCaptured: (note) => unawaited(_readLink(note)),
+        onOpenExistingLink: (id) => existingLink = id,
         onCamera: () {
           Navigator.pop(sheetContext);
           unawaited(capturePhoto(ImageSource.camera));
@@ -76,6 +80,9 @@ extension TimelineCommands on TimelineScreenState {
     // Once the sheet is closed, not at the first keystroke that created the
     // note: only then is there a whole note to compare.
     if (committed case final id?) unawaited(_offerThread(id));
+    if (existingLink case final id? when mounted) {
+      await _openDuplicateLink(id);
+    }
   }
 
   /// What a flick of the + button starts: the capture sheet already on the

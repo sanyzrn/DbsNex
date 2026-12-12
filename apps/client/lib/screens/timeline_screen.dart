@@ -57,7 +57,7 @@ import '../platform/daily_nudge.dart';
 import '../platform/download_notice.dart';
 import '../platform/model_install_controller.dart';
 import '../platform/link_art.dart';
-import '../platform/link_reader.dart';
+import '../platform/link_capture_preview.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/metrics.dart';
 import 'timeline/timeline_model.dart';
@@ -90,6 +90,7 @@ import '../widgets/note_spotlight.dart';
 import '../widgets/empty_timeline.dart';
 import '../widgets/first_run_tour.dart';
 import '../widgets/nex_dialog.dart';
+import '../widgets/duplicate_link_dialog.dart';
 import '../widgets/nex_banner.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/nex_brand.dart';
@@ -452,6 +453,7 @@ class TimelineScreenState extends State<TimelineScreen>
   /// [recapInterval]), and being asked on every delivery is how it notices
   /// that the day has moved on.
   bool _aiSummaryRequested = false;
+  bool _duplicateShareShowing = false;
 
   /// The card that is not a note. Read from cache on the first frame so it
   /// never pops in under a thumb, then refreshed at most hourly — see
@@ -463,7 +465,12 @@ class TimelineScreenState extends State<TimelineScreen>
   @override
   void didUpdateWidget(TimelineScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.locked && !widget.locked) _resumeHeldArrival();
+    if (oldWidget.locked && !widget.locked) {
+      _resumeHeldArrival();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _offerSharedDuplicate(),
+      );
+    }
   }
 
   @override
@@ -479,25 +486,7 @@ class TimelineScreenState extends State<TimelineScreen>
     _model.addListener(_onModelChanged);
     _wireRinging();
     _listenForBriefChanges();
-    // Fire and forget, and deliberately not awaited anywhere: the card that
-    // is already cached draws on this frame, and a fetch that never comes
-    // back changes nothing on screen.
-    // The picture from last time first, so a card fetched yesterday draws on
-    // this frame instead of a second later; then the network, at most hourly.
-    unawaited(
-      _sponsor
-          .restoreCachedImage()
-          .then((_) {
-            if (mounted) setState(() {});
-            return _sponsor.refresh();
-          })
-          .then((_) {
-            if (mounted) {
-              _armSponsorReturn();
-              setState(() {});
-            }
-          }),
-    );
+    _restoreSponsorOnLaunch();
     _model.listen((delivered) {
       if (!mounted) return;
       _tourWhenReady();

@@ -80,6 +80,28 @@ extension _TimelineNoteActions on TimelineScreenState {
     }
   }
 
+  void _restoreSponsorOnLaunch() {
+    // Fire and forget, and deliberately not awaited anywhere: the card that
+    // is already cached draws on this frame, and a fetch that never comes
+    // back changes nothing on screen.
+    // The picture from last time first, so a card fetched yesterday draws on
+    // this frame instead of a second later; then the network, at most hourly.
+    unawaited(
+      _sponsor
+          .restoreCachedImage()
+          .then((_) {
+            if (mounted) _rebuild(() {});
+            return _sponsor.refresh();
+          })
+          .then((_) {
+            if (mounted) {
+              _armSponsorReturn();
+              _rebuild(() {});
+            }
+          }),
+    );
+  }
+
   void _armSponsorReturn() {
     _sponsorReturn?.cancel();
     final until = _sponsor.dismissedUntil;

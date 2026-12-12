@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Open a link you already saved.** When capturing or sharing the same link into Nex, you can open the existing note or save another copy.
+- **Choose whether to load link previews.** Turn on Online link previews in Security and privacy to fetch titles and pictures after saving.
 - **Smoother card resizing and typing.** Changing card size takes less work, and long text fields respond more quickly as you type.
 - **Keep your place in the timeline.** Notes move into place as you switch between list and grid, resize cards or group by time, kind or tag.
 - **Pick up a monthly statement where you left off.** My Installments lets you continue the draft or start with an empty form.
