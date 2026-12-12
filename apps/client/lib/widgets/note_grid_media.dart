@@ -283,7 +283,7 @@ class _MediaTileState extends State<_MediaTile> {
             fit: StackFit.expand,
             children: [
               ColoredBox(color: widget.tint.withValues(alpha: 0.18)),
-              picture,
+              NexCardPart.media.wrap(context, picture),
               // A fall-off at the top for the mark and a deeper one at the
               // foot for the words: legible on a white page or a bright sky.
               DecoratedBox(
@@ -363,13 +363,16 @@ class _MediaTileState extends State<_MediaTile> {
                         ),
                       ),
                     const SizedBox(height: NexSpacing.xs),
-                    _Foot(
-                      note: note,
-                      strings: widget.strings,
-                      roomForBoth: metrics.showKind,
-                      ground: ground,
-                      muted: muted,
-                      listMarkers: widget.listMarkers,
+                    NexCardPart.foot.wrap(
+                      context,
+                      _Foot(
+                        note: note,
+                        strings: widget.strings,
+                        roomForBoth: metrics.showKind,
+                        ground: ground,
+                        muted: muted,
+                        listMarkers: widget.listMarkers,
+                      ),
                     ),
                   ],
                 ),

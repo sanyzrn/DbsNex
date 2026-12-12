@@ -47,7 +47,7 @@ class _TimelineRowsCache {
   List<_NoteGroup>? _groups;
   _Arrange? _arrange;
 
-  /// What the list is a view of — arrangement and filters — when it was last
+  /// Which filters were applied when the list was last
   /// asked; see `_fadeOnViewChange`.
   String? view;
 

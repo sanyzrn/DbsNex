@@ -24,18 +24,10 @@ extension _TimelineShelves on TimelineScreenState {
     );
   }
 
-  /// Fades the notes in when the list becomes a view of something else — a
-  /// filter chip, "See all", the way back from it, another arrangement —
-  /// as search fades its results in (2.7.1). It used to be a cut: one frame
-  /// the shelves, the next a different list.
-  ///
-  /// Called before the rebuild that shows the new list, so the first frame
-  /// of it is already the start of the fade. A note arriving, going or
-  /// changing is not a new view and does not fade.
+  /// Only filtering replaces the collection. Layout changes take the live
+  /// cards with them and are handled once per build by [_CardMorph].
   void _fadeOnViewChange() {
     final view = [
-      widget.preferences.timelineArrangement.name,
-      widget.preferences.timelineGrid,
       _model.onlyCode ? 'code' : _model.selectedType?.name,
       (_model.selectedTagIds.toList()..sort()).join(','),
       _model.onlyUntagged,
@@ -44,6 +36,7 @@ extension _TimelineShelves on TimelineScreenState {
     final before = _rowsCache.view;
     _rowsCache.view = view;
     if (before != null && before != view && !_searching) {
+      _cardMorph.reset();
       _gridMotion.reset();
       // The old view stays, as a picture, while the new one comes (2.8.2).
       _dissolve.capture(context, _stickyLine);

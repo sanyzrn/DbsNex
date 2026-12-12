@@ -11,16 +11,19 @@ import 'support/nex_harness.dart';
 /// or grid, a tag, and the brief folding.
 void main() {
   late NexTestHarness harness;
+  final ids = <String>[];
 
   setUp(() async {
+    ids.clear();
     harness = await NexTestHarness.create(
       name: 'nex_view_fade_',
       onboarded: true,
     );
     for (var i = 0; i < 6; i++) {
       final note = await harness.services.captureText('written $i');
+      ids.add(note!.id);
       await harness.services.addTag(
-        noteId: note!.id,
+        noteId: note.id,
         name: i.isEven ? 'work' : 'home',
       );
     }
@@ -45,26 +48,243 @@ void main() {
       .opacity
       .value;
 
-  testWidgets('list to grid and back: the old view fades out over the new '
-      'one, and lets go of its picture after', (tester) async {
-    await open(tester);
+  Finder face(String id) => find
+      .descendant(
+        of: find.byWidgetPredicate(
+          (w) =>
+              w is NoteCard && w.note.id == id ||
+              w is NexNoteGridCard && w.note.id == id,
+        ),
+        matching: find.byType(Material),
+      )
+      .first;
+
+  final toggle = find.byKey(const ValueKey('home-view-toggle'));
+
+  for (final density in NexCardDensity.values) {
+    testWidgets(
+      'toolbar moves the second card into its column and back at $density',
+      (tester) async {
+        await harness.preferences.setCardDensity(density);
+        await open(tester);
+        final id = ids[4];
+        for (final grid in [true, false]) {
+          final before = tester.getRect(face(id));
+          await tester.tap(toggle);
+          await tester.pump();
+          expect(tester.getRect(face(id)), rectMoreOrLessEquals(before));
+          await tester.pump(const Duration(milliseconds: 145));
+          final during = tester.getRect(face(id));
+          expect(dissolve, findsNothing);
+          expect(bodyOpacity(tester), 1);
+          expect(harness.preferences.timelineGrid, grid);
+          await tester.pumpAndSettle();
+          final after = tester.getRect(face(id));
+          bool between(double x, double a, double b) =>
+              a < b ? x > a && x < b : x < a && x > b;
+          expect(between(during.width, before.width, after.width), isTrue);
+          expect(between(during.top, before.top, after.top), isTrue);
+          expect(between(during.left, before.left, after.left), isTrue);
+        }
+      },
+    );
+  }
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.dashboard_customize_outlined));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('nex-sheet-handle'))).dy,
+      greaterThan(350),
+    );
+  }
+
+  Future<void> choose(WidgetTester tester, String key) async {
+    final choice = find.byKey(ValueKey('layout-$key'));
+    await tester.ensureVisible(choice);
+    await tester.pumpAndSettle();
+    await tester.tap(choice);
+    await tester.pump();
+  }
+
+  Future<void> checkMotion(WidgetTester tester, String key, Finder card) async {
+    final before = tester.getRect(card);
+    await choose(tester, key);
+    expect(tester.getRect(card), rectMoreOrLessEquals(before), reason: key);
+    await tester.pump(const Duration(milliseconds: 140));
+    final during = tester.getRect(card);
     expect(dissolve, findsNothing);
-    for (final grid in [true, false]) {
-      await tester.tap(find.byKey(const ValueKey('home-view-toggle')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      // Both at once: the new view arriving under the old one leaving.
-      expect(dissolve, findsOneWidget);
-      expect(bodyOpacity(tester), inExclusiveRange(0, 1));
-      expect(find.byType(NexNoteGridCard).evaluate().isNotEmpty, grid);
-      await tester.pumpAndSettle();
+    expect(bodyOpacity(tester), 1);
+    await tester.pumpAndSettle();
+    final after = tester.getRect(card);
+    expect(before, isNot(after), reason: key);
+    expect(during, isNot(before), reason: key);
+    expect(during, isNot(after), reason: key);
+  }
+
+  for (final grid in [false, true]) {
+    testWidgets(
+      'Home Layout resizes live cards in both directions, grid=$grid',
+      (tester) async {
+        await harness.preferences.setTimelineGrid(grid);
+        await open(tester);
+        await openSheet(tester);
+        for (final size in ['compact', 'standard', 'readable', 'compact']) {
+          await checkMotion(tester, 'density-$size', face(ids.last));
+        }
+      },
+    );
+
+    testWidgets('Home Layout regroups the visible note only once, grid=$grid', (
+      tester,
+    ) async {
+      await harness.preferences.setTimelineGrid(grid);
+      // Links lead by time, follow the writing by kind and appear on two
+      // shelves by tag. The first appearance should fly, the echo must not.
+      final link = (await harness.services.captureLink(
+        'https://example.org/hello',
+      ))!;
+      await harness.services.addTag(noteId: link.id, name: 'home');
+      await harness.services.addTag(noteId: link.id, name: 'work');
+      await harness.services.refreshTimeline();
+      await harness.preferences.setCardDensity(NexCardDensity.compact);
+      await harness.preferences.setShowGreeting(false);
+      await harness.preferences.setShowDaySummary(false);
+      await harness.preferences.setShowTips(false);
+      await open(tester);
+      await openSheet(tester);
+      final card = face(link.id);
+      await checkMotion(tester, 'arrange-type', card);
+      final start = tester.getRect(card);
+      await choose(tester, 'arrange-tag');
+      final copies = find.byKey(ValueKey('note-pick-${link.id}'));
+      expect(copies, findsNWidgets(2));
+      expect(tester.getRect(card), rectMoreOrLessEquals(start));
+      final echo = tester.getRect(copies.last);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.getRect(copies.last), echo);
+      expect(tester.getRect(card), isNot(start));
       expect(dissolve, findsNothing);
-      expect(bodyOpacity(tester), 1);
+      await tester.pumpAndSettle();
+      await choose(tester, 'arrange-time');
+      await tester.pumpAndSettle();
+      expect(copies, findsOneWidget);
+    });
+  }
+
+  testWidgets('a quick reversal starts at the painted face and round mark', (
+    tester,
+  ) async {
+    await open(tester);
+    final id = ids[4];
+    final mark = find.byKey(ValueKey('note-pick-$id'));
+    final card = face(id);
+    final initial = tester.getRect(card);
+    for (var i = 0; i < 4; i++) {
+      final current = tester.getRect(card);
+      final point = tester.getCenter(mark);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(mark, findsOneWidget);
+      expect(tester.getRect(card), rectMoreOrLessEquals(current));
+      expect(tester.getCenter(mark), offsetMoreOrLessEquals(point));
+      await tester.pump(const Duration(milliseconds: 125));
+      expect(tester.getRect(card), isNot(current));
     }
-    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(card), initial);
+    expect(mark, findsOneWidget);
+    expect(dissolve, findsNothing);
   });
 
-  testWidgets('a tag: the same crossfade, onto the notes it narrows to', (
+  testWidgets('rapid mixed Home Layout changes keep one live card in RTL', (
+    tester,
+  ) async {
+    await harness.preferences.setLocale('fa');
+    await harness.preferences.setShowGreeting(false);
+    await harness.preferences.setShowDaySummary(false);
+    await harness.preferences.setShowTips(false);
+    await open(tester);
+    await openSheet(tester);
+    final id = ids[4];
+    final card = face(id);
+    final initial = tester.getRect(card);
+    for (final key in [
+      'view-grid',
+      'density-compact',
+      'arrange-tag',
+      'density-standard',
+      'arrange-time',
+      'view-list',
+    ]) {
+      final choice = find.byKey(ValueKey('layout-$key'));
+      await tester.ensureVisible(choice);
+      await tester.pump();
+      final last = tester.getRect(card);
+      await tester.tap(choice);
+      await tester.pump();
+      expect(tester.getRect(card), rectMoreOrLessEquals(last), reason: key);
+      expect(find.byKey(ValueKey('note-pick-$id')), findsOneWidget);
+      expect(dissolve, findsNothing);
+      await tester.pump(const Duration(milliseconds: 110));
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getRect(card), initial);
+  });
+
+  for (final reduce in [false, true]) {
+    testWidgets('reading anchor follows a scrolled layout, reduced=$reduce', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduce);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      for (var i = 0; i < 54; i++) {
+        await harness.services.captureText('Reading $i');
+      }
+      await harness.services.refreshTimeline();
+      await open(tester);
+      final scroll = tester
+          .state<ScrollableState>(
+            find.ancestor(of: toggle, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      scroll.jumpTo(2180);
+      await tester.pumpAndSettle();
+      final line = tester.getBottomLeft(toggle).dy;
+      final row = tester
+          .widgetList<NoteCard>(find.byType(NoteCard))
+          .firstWhere((w) => tester.getTopLeft(face(w.note.id)).dy > line + 8);
+      final card = face(row.note.id);
+      final top = tester.getTopLeft(card).dy;
+      await tester.tap(toggle);
+      await tester.pump();
+      final first = tester.getRect(card);
+      await tester.pumpAndSettle();
+      expect(scroll.pixels, greaterThan(1000));
+      expect(tester.getTopLeft(card).dy, closeTo(top, 1));
+      if (reduce) expect(first, tester.getRect(card));
+      await openSheet(tester);
+      for (final change in [
+        'density-compact',
+        'view-list',
+        'density-readable',
+        'arrange-type',
+      ]) {
+        await choose(tester, change);
+        final frame = tester.getRect(card);
+        await tester.pumpAndSettle();
+        final end = tester.getRect(card);
+        if (reduce) expect(frame, end, reason: change);
+        expect(end.top, inInclusiveRange(line - 5, 350), reason: change);
+        expect(scroll.pixels, greaterThan(500));
+      }
+    });
+  }
+
+  testWidgets('a tag: a crossfade, onto the notes it narrows to', (
     tester,
   ) async {
     await open(tester);

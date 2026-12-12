@@ -335,6 +335,8 @@ extension _TimelineBody on TimelineScreenState {
   Widget _groupBody(_NoteGroup group, Widget sliver) => _GroupReveal(
     key: ValueKey('group-body-${group.key}'),
     progress: _groupFolds[group.key] ?? kAlwaysCompleteAnimation,
+    morph: _cardMorph,
+    group: group.key,
     sliver: sliver,
   );
 
@@ -512,6 +514,7 @@ extension _TimelineBody on TimelineScreenState {
     );
 
     final desktop = NexDesktopScope.isDesktop(context);
+    _cardMorph.prepare(groups, desktop: desktop);
     final cardStrings = nexCardStrings(context);
     return [
       if (desktop)
@@ -616,7 +619,7 @@ extension _TimelineBody on TimelineScreenState {
                     entriesBuilder: (menuContext, width) =>
                         _holdEntries(note, menuContext, width),
                     onHold: _selecting ? () => _pickNote(note) : null,
-                    child: _pickShield(note, viewed),
+                    child: _morphCard(group, note, _pickShield(note, viewed)),
                   ),
                 ),
               ),

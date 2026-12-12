@@ -66,14 +66,18 @@ class _GroupReveal extends SingleChildRenderObjectWidget {
   const _GroupReveal({
     super.key,
     required this.progress,
+    required this.morph,
+    required this.group,
     required Widget sliver,
   }) : super(child: sliver);
 
+  final _CardMorph morph;
+  final String group;
   final Animation<double> progress;
 
   @override
   _RenderGroupReveal createRenderObject(BuildContext context) =>
-      _RenderGroupReveal(progress);
+      _RenderGroupReveal(progress, morph, group);
 
   @override
   void updateRenderObject(
@@ -85,7 +89,10 @@ class _GroupReveal extends SingleChildRenderObjectWidget {
 }
 
 class _RenderGroupReveal extends RenderProxySliver {
-  _RenderGroupReveal(this._progress);
+  _RenderGroupReveal(this._progress, this.morph, this.group);
+
+  final _CardMorph morph;
+  final String group;
 
   Animation<double> _progress;
 
@@ -114,6 +121,12 @@ class _RenderGroupReveal extends RenderProxySliver {
     final progress = _progress.value;
     if (progress == 1) {
       super.performLayout();
+      if (geometry!.scrollOffsetCorrection == null &&
+          morph.anchor?.group == group) {
+        if (morph.alignAnchor(this) case final correction?) {
+          geometry = SliverGeometry(scrollOffsetCorrection: correction);
+        }
+      }
       return;
     }
     // Limit the reveal to the viewport so it stays lazy for long groups.

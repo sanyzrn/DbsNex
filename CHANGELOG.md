@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep your place in the timeline.** Notes move into place as you switch between list and grid, resize cards or group by time, kind or tag.
+
 ## v2.11.0
 
 - **Back up to Google Drive on Android.** Save an encrypted copy through the Android file picker. Keep your recovery code safe so you can restore the backup on another phone.

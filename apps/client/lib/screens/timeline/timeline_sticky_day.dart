@@ -99,6 +99,14 @@ class _TimelineStickyDayState extends State<TimelineStickyDay>
       ..duration = NexMotion.of(context, NexMotion.enter)
       ..reverseDuration = NexMotion.of(context, NexMotion.exit);
     final roll = NexMotion.of(context, NexMotion.standard);
+    final label = Text(
+      _label ?? '',
+      key: ValueKey(_label),
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: scheme.onSurface,
+        fontWeight: FontWeight.w600,
+      ),
+    );
     final from = _older ? 1.0 : -1.0;
     return IgnorePointer(
       child: AnimatedBuilder(
@@ -132,41 +140,41 @@ class _TimelineStickyDayState extends State<TimelineStickyDay>
                 ),
               ),
             ),
-            child: AnimatedSize(
-              duration: roll,
-              curve: NexMotion.moveCurve,
-              alignment: Alignment.center,
-              child: ClipRect(
-                child: AnimatedSwitcher(
-                  duration: roll,
-                  switchInCurve: NexMotion.curve,
-                  switchOutCurve: NexMotion.exitCurve,
-                  layoutBuilder: (current, previous) => Stack(
+            // At zero duration AnimatedSize can invalidate its own layout
+            // as the sticky day becomes a shelf name.
+            child: roll == Duration.zero
+                ? label
+                : AnimatedSize(
+                    duration: roll,
+                    curve: NexMotion.moveCurve,
                     alignment: Alignment.center,
-                    children: [...previous, ?current],
-                  ),
-                  transitionBuilder: (child, animation) {
-                    final entering = child.key == ValueKey(_label);
-                    final slide = Tween<Offset>(
-                      begin: Offset(0, entering ? from : -from),
-                      end: Offset.zero,
-                    ).animate(animation);
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(position: slide, child: child),
-                    );
-                  },
-                  child: Text(
-                    _label ?? '',
-                    key: ValueKey(_label),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w600,
+                    child: ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: roll,
+                        switchInCurve: NexMotion.curve,
+                        switchOutCurve: NexMotion.exitCurve,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.center,
+                          children: [...previous, ?current],
+                        ),
+                        transitionBuilder: (child, animation) {
+                          final entering = child.key == ValueKey(_label);
+                          final slide = Tween<Offset>(
+                            begin: Offset(0, entering ? from : -from),
+                            end: Offset.zero,
+                          ).animate(animation);
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: slide,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: label,
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

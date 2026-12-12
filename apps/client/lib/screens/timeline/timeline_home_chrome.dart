@@ -40,7 +40,18 @@ extension _TimelineHomeChrome on TimelineScreenState {
     final before = layout();
     await nexShowSheet<void>(
       context: context,
-      builder: (_) => HomeLayoutSheet(preferences: widget.preferences),
+      // Leave the live notes visible while trying the controls. The sheet
+      // already scrolls, and a desktop opens a separate panel.
+      builder: (context) {
+        final sheet = HomeLayoutSheet(preferences: widget.preferences);
+        if (NexDesktopScope.isDesktop(context)) return sheet;
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: math.max(280, MediaQuery.sizeOf(context).height * 0.46),
+          ),
+          child: sheet,
+        );
+      },
     );
     if (mounted && layout() != before) _rebuild(() {});
   }
