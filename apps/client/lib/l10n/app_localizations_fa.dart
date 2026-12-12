@@ -7170,4 +7170,261 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get formatMenu => 'قالب‌بندی';
+
+  @override
+  String get textSyncTitle => 'همگام‌سازی آزمایشی دستگاه‌ها';
+
+  @override
+  String get textSyncInvalidServer =>
+      'یک نشانی معتبر HTTPS برای سرور وارد کنید (مثلاً https://sync.example.com).';
+
+  @override
+  String get textSyncInvalidCode =>
+      'کد جفت‌سازی نامعتبر، مصرف‌شده یا منقضی است. کد تازه‌ای بسازید و دوباره تلاش کنید.';
+
+  @override
+  String get textSyncDisabled =>
+      'همگام‌سازی آزمایشی دستگاه‌ها روی این سرور خاموش است.';
+
+  @override
+  String textSyncServerError(String code) {
+    return 'سرور با خطا پاسخ داد ($code). کمی بعد دوباره تلاش کنید.';
+  }
+
+  @override
+  String get textSyncInvalidResponse =>
+      'پاسخ سرور برای جفت‌سازی معتبر نبود. نشانی سرور را بررسی کنید.';
+
+  @override
+  String get textSyncUnreachable =>
+      'اتصال به سرور برقرار نشد. اینترنت و نشانی سرور را بررسی کنید.';
+
+  @override
+  String get textSyncDifferentServer =>
+      'این کتابخانه به سرور دیگری متصل بوده است. برای تغییر، «استفاده از سرور دیگر» را بزنید.';
+
+  @override
+  String get textSyncDifferentLibrary =>
+      'این کد جفت‌سازی متعلق به کتابخانهٔ دیگری است، نه کتابخانه‌ای که به این گوشی وصل بوده.';
+
+  @override
+  String get textSyncRequestFailed =>
+      'درخواست انجام نشد. سرور و کد جفت‌سازی را بررسی کنید.';
+
+  @override
+  String get textSyncInvite => 'جفت‌سازی گوشی دیگر';
+
+  @override
+  String textSyncInviteInstructions(String expiry) {
+    return 'نشانی سرور و این کد یک‌بارمصرف را در گوشی دیگر وارد کنید. اعتبار تا $expiry.';
+  }
+
+  @override
+  String get textSyncServer => 'سرور HTTPS';
+
+  @override
+  String get textSyncCopyServer => 'کپی نشانی سرور';
+
+  @override
+  String get textSyncOneUseCode => 'کد جفت‌سازی یک‌بارمصرف';
+
+  @override
+  String get textSyncCopyCode => 'کپی کد جفت‌سازی';
+
+  @override
+  String get textSyncDisconnectTitle => 'اتصال این گوشی قطع شود؟';
+
+  @override
+  String get textSyncDisconnectBody =>
+      'همگام‌سازی این گوشی متوقف می‌شود و یادداشت‌هایش همین‌جا می‌مانند.';
+
+  @override
+  String get textSyncDisconnect => 'قطع اتصال';
+
+  @override
+  String get textSyncFreshCode =>
+      'یک کد جفت‌سازی تازه از گوشی جفت‌شدهٔ دیگر یا مدیر سرور وارد کنید.';
+
+  @override
+  String get textSyncDisconnected => 'اتصال گوشی قطع شد';
+
+  @override
+  String get textSyncRevocationUnconfirmed =>
+      'اتصال در گوشی قطع شد. لغو دسترسی در سرور تأیید نشد.';
+
+  @override
+  String get textSyncSwitchTitle => 'استفاده از سرور همگام‌سازی دیگر؟';
+
+  @override
+  String get textSyncSwitchBody =>
+      'یادداشت‌های روی این گوشی می‌مانند. جفت‌سازی با یک کتابخانهٔ دیگر ممکن است یادداشت‌های متنی آن را با این گوشی ترکیب کند.';
+
+  @override
+  String get textSyncSwitch => 'تغییر سرور';
+
+  @override
+  String get textSyncOfflineOnly => 'فقط آفلاین · بدون همگام‌سازی';
+
+  @override
+  String get textSyncOfflineOnlyDetail =>
+      'نکس کاملاً آفلاین کار می‌کند. تا وقتی این گوشی را جفت نکنید، هیچ داده‌ای آپلود نمی‌شود.';
+
+  @override
+  String get textSyncConnected => 'متصل';
+
+  @override
+  String get textSyncPending => 'تغییرات در انتظار همگام‌سازی';
+
+  @override
+  String get textSyncSynced => 'همهٔ یادداشت‌های متنیِ واجد شرایط همگام هستند';
+
+  @override
+  String get textSyncSyncing => 'در حال همگام‌سازی…';
+
+  @override
+  String get textSyncSyncingDetail =>
+      'در حال تبادل یادداشت‌های متنی و برچسب‌ها';
+
+  @override
+  String get textSyncOffline => 'آفلاین · تغییرات روی همین گوشی می‌مانند';
+
+  @override
+  String get textSyncOfflineDetail =>
+      'ویرایش‌های در انتظار پس از اتصال دوباره به‌صورت خودکار همگام می‌شوند.';
+
+  @override
+  String get textSyncExpired => 'دسترسی منقضی یا لغو شده است';
+
+  @override
+  String get textSyncExpiredDetail =>
+      'برای ادامهٔ همگام‌سازی، اتصال را قطع و با یک کد تازه دوباره جفت کنید.';
+
+  @override
+  String get textSyncFailed => 'همگام‌سازی نیازمند توجه است';
+
+  @override
+  String get textSyncFailedDetail =>
+      'یادداشت‌های شما روی همین گوشی امن هستند. برای تلاش دوباره «همگام‌سازی اکنون» را بزنید.';
+
+  @override
+  String textSyncLastSuccess(String date) {
+    return 'آخرین همگام‌سازی موفق $date';
+  }
+
+  @override
+  String get textSyncConflict =>
+      'برای ویرایش هم‌زمانِ آفلاین یک کپی ذخیره شد تا هیچ متنی بی‌صدا جایگزین نشود.';
+
+  @override
+  String get textSyncOk => 'باشه';
+
+  @override
+  String get textSyncReconnect => 'اتصال دوباره';
+
+  @override
+  String get textSyncNow => 'همگام‌سازی اکنون';
+
+  @override
+  String get textSyncDevices => 'دستگاه‌ها و دسترسی';
+
+  @override
+  String get textSyncInviteHint => 'ساخت کد یک‌بارمصرف برای گوشی دوم';
+
+  @override
+  String get textSyncDisconnectHint =>
+      'توقف همگام‌سازی و نگه داشتن همهٔ یادداشت‌ها روی گوشی';
+
+  @override
+  String get textSyncPair => 'جفت‌سازی این گوشی';
+
+  @override
+  String get textSyncPairHint =>
+      'کد یک‌بارمصرف را از مدیر سرور آزمایشی یا گوشی جفت‌شده با آن بگیرید.';
+
+  @override
+  String get textSyncPreviousServer =>
+      'این کتابخانه پیش‌تر به این سرور وصل بوده تا یادداشت‌های کتابخانه‌های متفاوت با هم مخلوط نشوند.';
+
+  @override
+  String get textSyncChangeServer => 'استفاده از سرور دیگر';
+
+  @override
+  String get textSyncCode => 'کد جفت‌سازی';
+
+  @override
+  String get textSyncEnable => 'جفت‌سازی و فعال کردن همگام‌سازی';
+
+  @override
+  String get textSyncIncluded =>
+      'چه چیزهایی بین گوشی‌های جفت‌شده همگام می‌شوند';
+
+  @override
+  String get textSyncText => 'یادداشت‌های متنی و ویرایش‌ها';
+
+  @override
+  String get textSyncTextDetail =>
+      'هنگام باز بودن نکس همگام می‌شوند. در ویرایش هم‌زمانِ آفلاین یک کپی ذخیره می‌شود تا متنی پاک نشود.';
+
+  @override
+  String get textSyncTags => 'برچسب‌های اضافه‌شده به یادداشت‌ها';
+
+  @override
+  String get textSyncDeletions => 'حذف یادداشت‌ها';
+
+  @override
+  String get textSyncDeletionsDetail =>
+      'یادداشت‌های حذف‌شده در گوشی دیگر به سطل زباله می‌روند.';
+
+  @override
+  String get textSyncExcluded => 'چه چیزهایی فقط روی همین گوشی می‌مانند';
+
+  @override
+  String get textSyncMedia =>
+      'عکس‌ها، یادداشت‌های صوتی، فایل‌ها و یادداشت‌های دارای پیوست';
+
+  @override
+  String get textSyncReminders => 'یادداشت‌های دارای یادآور یا زمان‌بندی';
+
+  @override
+  String get textSyncModules => 'دفترچه‌ها و ماژول‌ها';
+
+  @override
+  String get textSyncModulesDetail =>
+      'چرخه، عادت‌ها، اقساط، گارانتی‌ها و سایر داده‌های ماژول‌ها.';
+
+  @override
+  String get textSyncPrivate =>
+      'خزانهٔ خصوصی، تنظیمات، کلیدهای هوش مصنوعی و مدل آفلاین';
+
+  @override
+  String get textSyncLocalChanges =>
+      'حذف برچسب‌ها و یادداشت‌های برگردانده‌شده از سطل زباله پس از همگام‌سازی';
+
+  @override
+  String get textSyncTransfer => 'پشتیبان رمزگذاری‌شده و انتقال به گوشی جدید';
+
+  @override
+  String get textSyncTransferDetail =>
+      'همگام‌سازی آزمایشی متن ساده را از طریق HTTPS به سروری که انتخاب می‌کنید می‌فرستد (سرور می‌تواند آن را بخواند). برای نسخهٔ رمزگذاری‌شده از همه‌چیز، از جمله در گوگل درایو، به بخش «پشتیبان‌گیری و بازیابی» بروید.';
+
+  @override
+  String get textSyncOff => 'خاموش';
+
+  @override
+  String get textSyncSyncingShort => 'در حال همگام‌سازی';
+
+  @override
+  String get textSyncOfflineShort => 'آفلاین';
+
+  @override
+  String get textSyncExpiredShort => 'نیازمند اتصال دوباره';
+
+  @override
+  String get textSyncFailedShort => 'نیازمند بررسی';
+
+  @override
+  String get textSyncPendingShort => 'تغییرات در انتظار';
+
+  @override
+  String get syncServerHint => 'https://sync.example.com';
 }

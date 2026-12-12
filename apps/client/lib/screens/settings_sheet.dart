@@ -66,6 +66,7 @@ import '../widgets/timeline_view_choice.dart';
 part 'settings/settings_search.dart';
 part 'settings/settings_rows.dart';
 part 'settings/settings_profile.dart';
+part 'settings/settings_data.dart';
 part 'settings/settings_gestures.dart';
 part 'settings/settings_appearance.dart';
 part 'settings/settings_palettes.dart';
@@ -669,7 +670,7 @@ class SettingsSheet extends StatelessWidget {
         if (nexTextSyncBetaAvailable)
           _Searchable(
             text:
-                '${textSyncTitle(context)} pair text sync offline '
+                '${l10n.textSyncTitle} pair text sync offline '
                 'همگام‌سازی جفت‌سازی',
             child: _TextSyncRow(services: services, preferences: preferences),
           ),
@@ -718,104 +719,4 @@ class SettingsSheet extends StatelessWidget {
       ],
     ),
   ];
-}
-
-/// The backup row's count, asked for once per visit.
-///
-/// The sheet rebuilds on every preference write — the whole `_groups` tree
-/// is built again — and a `FutureBuilder` inline in that build started a
-/// fresh `listBackups()` directory read each time. The future lives in the
-/// state here, so the count is read when the sheet opens and survives every
-/// rebuild under it.
-class _BackupCountRow extends StatefulWidget {
-  const _BackupCountRow({required this.services, required this.preferences});
-
-  final NexServices services;
-  final NexPreferences preferences;
-
-  @override
-  State<_BackupCountRow> createState() => _BackupCountRowState();
-}
-
-class _BackupCountRowState extends State<_BackupCountRow> {
-  late final Future<List<File>> _backups = widget.services.listBackups();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return FutureBuilder<List<File>>(
-      future: _backups,
-      builder: (context, snapshot) => _Row(
-        icon: Icons.import_export,
-        title: l10n.exportTitle,
-        value: l10n.backupCount(snapshot.data?.length ?? 0),
-        onTap: () => Navigator.push(
-          context,
-          NexPageRoute<void>(
-            builder: (_) => BackupScreen(
-              services: widget.services,
-              preferences: widget.preferences,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TextSyncRow extends StatelessWidget {
-  const _TextSyncRow({required this.services, required this.preferences});
-
-  final NexServices services;
-  final NexPreferences preferences;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([preferences, services.textSyncStatus]),
-      builder: (context, _) {
-        final status = services.textSyncStatus.value;
-        final label = !services.textSyncConnected
-            ? nexLabel(context, 'Off', 'خاموش')
-            : switch (status.phase) {
-                TextSyncPhase.syncing => nexLabel(
-                  context,
-                  'Syncing',
-                  'در حال همگام‌سازی',
-                ),
-                TextSyncPhase.offline => nexLabel(context, 'Offline', 'آفلاین'),
-                TextSyncPhase.pairingRequired => nexLabel(
-                  context,
-                  'Reconnect needed',
-                  'نیازمند اتصال دوباره',
-                ),
-                TextSyncPhase.failed => nexLabel(
-                  context,
-                  'Needs attention',
-                  'نیازمند بررسی',
-                ),
-                TextSyncPhase.idle =>
-                  status.pending
-                      ? nexLabel(
-                          context,
-                          'Changes waiting',
-                          'تغییرات در انتظار',
-                        )
-                      : nexLabel(context, 'Connected', 'متصل'),
-              };
-        return _Row(
-          icon: Icons.sync,
-          title: textSyncTitle(context),
-          value: label,
-          onTap: () => Navigator.push(
-            context,
-            NexPageRoute<void>(
-              builder: (_) =>
-                  TextSyncScreen(services: services, preferences: preferences),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }

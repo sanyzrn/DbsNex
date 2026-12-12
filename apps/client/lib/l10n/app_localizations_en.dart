@@ -7273,4 +7273,260 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get formatMenu => 'Formatting';
+
+  @override
+  String get textSyncTitle => 'Device sync beta';
+
+  @override
+  String get textSyncInvalidServer =>
+      'Enter a valid HTTPS server address (for example, https://sync.example.com).';
+
+  @override
+  String get textSyncInvalidCode =>
+      'Pairing code is invalid, already used, or expired. Generate a fresh code and try again.';
+
+  @override
+  String get textSyncDisabled =>
+      'Device sync beta is turned off on this server.';
+
+  @override
+  String textSyncServerError(String code) {
+    return 'The server returned an error ($code). Try again shortly.';
+  }
+
+  @override
+  String get textSyncInvalidResponse =>
+      'This server did not return a valid pairing response. Check the server address.';
+
+  @override
+  String get textSyncUnreachable =>
+      'Couldn’t reach the server. Check your internet connection and server address.';
+
+  @override
+  String get textSyncDifferentServer =>
+      'This library is linked to a different sync server. Use “Use a different server” to switch.';
+
+  @override
+  String get textSyncDifferentLibrary =>
+      'That pairing code belongs to a different library than the one linked to this phone.';
+
+  @override
+  String get textSyncRequestFailed =>
+      'Could not complete the request. Check the server and pairing code.';
+
+  @override
+  String get textSyncInvite => 'Pair another phone';
+
+  @override
+  String textSyncInviteInstructions(String expiry) {
+    return 'Enter both this server address and one-use code on the other phone. Expires $expiry.';
+  }
+
+  @override
+  String get textSyncServer => 'HTTPS server';
+
+  @override
+  String get textSyncCopyServer => 'Copy server address';
+
+  @override
+  String get textSyncOneUseCode => 'One-use pairing code';
+
+  @override
+  String get textSyncCopyCode => 'Copy pairing code';
+
+  @override
+  String get textSyncDisconnectTitle => 'Disconnect this phone?';
+
+  @override
+  String get textSyncDisconnectBody =>
+      'Sync stops on this phone and its local notes stay here.';
+
+  @override
+  String get textSyncDisconnect => 'Disconnect';
+
+  @override
+  String get textSyncFreshCode =>
+      'Enter a fresh pairing code from another paired phone or server operator.';
+
+  @override
+  String get textSyncDisconnected => 'Phone disconnected';
+
+  @override
+  String get textSyncRevocationUnconfirmed =>
+      'Phone disconnected locally. The server could not confirm revocation.';
+
+  @override
+  String get textSyncSwitchTitle => 'Use a different sync server?';
+
+  @override
+  String get textSyncSwitchBody =>
+      'Your local notes stay on this phone. Pairing with a different library can combine its plain text notes with this phone.';
+
+  @override
+  String get textSyncSwitch => 'Switch server';
+
+  @override
+  String get textSyncOfflineOnly => 'Offline only · not syncing';
+
+  @override
+  String get textSyncOfflineOnlyDetail =>
+      'Nex works fully offline. Nothing is uploaded unless you pair this phone.';
+
+  @override
+  String get textSyncConnected => 'Connected';
+
+  @override
+  String get textSyncPending => 'Changes waiting to sync';
+
+  @override
+  String get textSyncSynced => 'All eligible text notes synced';
+
+  @override
+  String get textSyncSyncing => 'Syncing…';
+
+  @override
+  String get textSyncSyncingDetail =>
+      'Exchanging eligible plain text notes and tags';
+
+  @override
+  String get textSyncOffline => 'Offline · changes kept on this phone';
+
+  @override
+  String get textSyncOfflineDetail =>
+      'Pending edits will sync automatically when you reconnect.';
+
+  @override
+  String get textSyncExpired => 'Access expired or revoked';
+
+  @override
+  String get textSyncExpiredDetail =>
+      'Disconnect and pair again with a fresh code to resume syncing.';
+
+  @override
+  String get textSyncFailed => 'Sync needs attention';
+
+  @override
+  String get textSyncFailedDetail =>
+      'Your notes are safe on this phone. Tap Sync now to retry.';
+
+  @override
+  String textSyncLastSuccess(String date) {
+    return 'Last successful sync $date';
+  }
+
+  @override
+  String get textSyncConflict =>
+      'Saved a copy for a conflicting offline edit so nothing was overwritten.';
+
+  @override
+  String get textSyncOk => 'OK';
+
+  @override
+  String get textSyncReconnect => 'Reconnect';
+
+  @override
+  String get textSyncNow => 'Sync now';
+
+  @override
+  String get textSyncDevices => 'Devices & access';
+
+  @override
+  String get textSyncInviteHint => 'Create a one-use code for a second phone';
+
+  @override
+  String get textSyncDisconnectHint =>
+      'Stop syncing and keep all notes on this phone';
+
+  @override
+  String get textSyncPair => 'Pair this phone';
+
+  @override
+  String get textSyncPairHint =>
+      'Use a one-time code from the test server operator or a phone already paired to it.';
+
+  @override
+  String get textSyncPreviousServer =>
+      'This library was previously linked to this server so notes from different libraries stay separate.';
+
+  @override
+  String get textSyncChangeServer => 'Use a different server';
+
+  @override
+  String get textSyncCode => 'Pairing code';
+
+  @override
+  String get textSyncEnable => 'Pair and enable sync';
+
+  @override
+  String get textSyncIncluded => 'What syncs between paired phones';
+
+  @override
+  String get textSyncText => 'Plain text notes & edits';
+
+  @override
+  String get textSyncTextDetail =>
+      'Synced while Nex is open. Conflicting offline edits save a copy so nothing is overwritten.';
+
+  @override
+  String get textSyncTags => 'Tags added to notes';
+
+  @override
+  String get textSyncDeletions => 'Note deletions';
+
+  @override
+  String get textSyncDeletionsDetail =>
+      'Deleted notes move to Trash on the other phone.';
+
+  @override
+  String get textSyncExcluded => 'What stays on this phone only';
+
+  @override
+  String get textSyncMedia =>
+      'Photos, voice notes, files & notes with attachments';
+
+  @override
+  String get textSyncReminders => 'Notes with reminders or schedules';
+
+  @override
+  String get textSyncModules => 'Notebooks & modules';
+
+  @override
+  String get textSyncModulesDetail =>
+      'Cycle, habits, installments, warranties, and other module records.';
+
+  @override
+  String get textSyncPrivate =>
+      'Private vault, settings, AI keys & offline model';
+
+  @override
+  String get textSyncLocalChanges =>
+      'Tag deletions & notes restored from Trash after sync';
+
+  @override
+  String get textSyncTransfer => 'Encrypted backup & phone transfer';
+
+  @override
+  String get textSyncTransferDetail =>
+      'Live sync sends plain text over HTTPS to the server you choose (which can read it). Use Backup & restore for an encrypted copy of everything, including Google Drive.';
+
+  @override
+  String get textSyncOff => 'Off';
+
+  @override
+  String get textSyncSyncingShort => 'Syncing';
+
+  @override
+  String get textSyncOfflineShort => 'Offline';
+
+  @override
+  String get textSyncExpiredShort => 'Reconnect needed';
+
+  @override
+  String get textSyncFailedShort => 'Needs attention';
+
+  @override
+  String get textSyncPendingShort => 'Changes waiting';
+
+  @override
+  String get syncServerHint => 'https://sync.example.com';
 }

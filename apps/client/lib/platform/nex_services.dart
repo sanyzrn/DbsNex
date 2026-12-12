@@ -747,7 +747,13 @@ class NexServices {
     await worker.close();
   }
 
-  Future<void> dispose() async {
+  Future<void>? _disposal;
+
+  // A restart and the owner of the old graph can both request teardown.
+  // They must wait for the same cleanup, including notifier disposal.
+  Future<void> dispose() => _disposal ??= _dispose();
+
+  Future<void> _dispose() async {
     _nudgeEpoch++;
     _nudgeTimer?.cancel();
     _autoSyncTimer?.cancel();

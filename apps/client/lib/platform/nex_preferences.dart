@@ -41,6 +41,7 @@ part 'preferences/profile_preferences.dart';
 part 'preferences/restore_recovery_preferences.dart';
 part 'preferences/security_preferences.dart';
 part 'preferences/service_preferences.dart';
+part 'preferences/text_sync_preferences.dart';
 part 'preferences/typing_notify_preferences.dart';
 
 /// Temporarily paused by the owner in 2.0.6. Stored preferences are retained
@@ -174,6 +175,7 @@ class NexPreferences extends _PreferencesStore
         _ProfilePreferences,
         _LibraryPreferences,
         _ServicePreferences,
+        _TextSyncPreferences,
         _RestoreRecoveryPreferences,
         _BackupFolderPreferences,
         _CyclePreferences,
@@ -681,56 +683,6 @@ class NexPreferences extends _PreferencesStore
       _secureApiKeys[_kSecureSyncToken] = value;
       await _prefs.remove(_kSyncBearerToken);
     }
-    _notifyNow();
-  }
-
-  static const _textSyncKey = 'nex.text_sync_pairing';
-  static const _textSyncSuccessKey = 'sync.beta.last_success';
-  TextSyncPairing? _textSyncPairing;
-  bool _textSyncPairingUnavailable = false;
-  bool get textSyncPairingUnavailable => _textSyncPairingUnavailable;
-  TextSyncPairing? get textSyncPairing => _textSyncPairing;
-  DateTime? get textSyncLastSuccess =>
-      DateTime.tryParse(_prefs.getString(_textSyncSuccessKey) ?? '');
-
-  Future<void> _loadTextSyncPairing() async {
-    try {
-      final value = await _secureStorage.read(key: _textSyncKey);
-      if (value != null) {
-        _textSyncPairing = TextSyncPairing.fromJson(
-          jsonDecode(value) as Map<String, dynamic>,
-        );
-      }
-    } catch (_) {
-      _textSyncPairing = null;
-      _textSyncPairingUnavailable = true;
-    }
-  }
-
-  Future<void> saveTextSyncPairing(TextSyncPairing pairing) async {
-    final value = jsonEncode(pairing.toJson());
-    await _secureStorage.write(key: _textSyncKey, value: value);
-    if (await _secureStorage.read(key: _textSyncKey) != value) {
-      throw StateError('Could not save pairing');
-    }
-    _textSyncPairing = pairing;
-    await _prefs.remove(_textSyncSuccessKey);
-    _notifyNow();
-  }
-
-  Future<void> markTextSyncSuccess() async {
-    await _prefs.setString(
-      _textSyncSuccessKey,
-      DateTime.now().toUtc().toIso8601String(),
-    );
-    _notifyNow();
-  }
-
-  Future<void> clearTextSyncPairing() async {
-    await _secureStorage.delete(key: _textSyncKey);
-    await _prefs.remove(_textSyncSuccessKey);
-    _textSyncPairing = null;
-    _textSyncPairingUnavailable = false;
     _notifyNow();
   }
 
