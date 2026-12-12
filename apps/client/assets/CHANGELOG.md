@@ -4,8 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Save an encrypted backup to Google Drive on Android.** Choose Drive in the file picker, then use the saved recovery code to restore on another phone. Automatic folder copies also encrypt your whole library with your recovery code.
-- **Keep the note in view when you hold it.** In the list and grid, the menu opens above or below the card and the card slides back into place when you close it.
+## v2.11.0
+
+- **Back up to Google Drive on Android.** Save an encrypted copy through the Android file picker. Keep your recovery code safe so you can restore the backup on another phone.
+- **Encrypt automatic backup copies.** Nex encrypts the entire automatic backup copy, not just its settings and keys.
+- **Keep the selected note in view.** The hold menu makes room above or below the note. When you close it, the note slides back into place.
 
 ## v2.10.1
 
