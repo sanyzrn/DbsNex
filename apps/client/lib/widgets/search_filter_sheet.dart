@@ -179,10 +179,7 @@ class _SearchFilterSheet extends StatelessWidget {
                             preferences: preferences!,
                           ),
                         ),
-                        icon: const Icon(
-                          Icons.bookmark_add_outlined,
-                          size: 18,
-                        ),
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                         label: Text(l10n.saveView),
                       ),
                   ],

@@ -2113,6 +2113,15 @@
   "@viewOptions": {
     "description": "Tooltip for the menu button on a saved filter view"
   },
+  "savedViewsLimitReached": "You already have {limit} saved views. Delete one to save another.",
+  "@savedViewsLimitReached": {
+    "description": "Banner shown when trying to save a new view at the saved-views limit",
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
   "recentSearches": "Recent",
   "@recentSearches": {
     "description": "Heading above the last few searches used"

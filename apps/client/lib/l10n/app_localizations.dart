@@ -4676,6 +4676,12 @@ abstract class AppLocalizations {
   /// **'View options'**
   String get viewOptions;
 
+  /// Banner shown when trying to save a new view at the saved-views limit
+  ///
+  /// In en, this message translates to:
+  /// **'You already have {limit} saved views. Delete one to save another.'**
+  String savedViewsLimitReached(String limit);
+
   /// Heading above the last few searches used
   ///
   /// In en, this message translates to:

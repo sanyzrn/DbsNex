@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2909,6 +2910,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewOptions => 'View options';
+
+  @override
+  String savedViewsLimitReached(String limit) {
+    return 'You already have $limit saved views. Delete one to save another.';
+  }
 
   @override
   String get recentSearches => 'Recent';
@@ -6735,8 +6741,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(by, {
       'type':
           'Notes on shelves by kind, the newest few of each. Pins stay on top.',
-      'tag':
-          'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
+      'tag': 'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
       'other': 'Notes under days, newest first.',
     });
     return '$_temp0';

@@ -58,8 +58,11 @@ class SavedFilterView {
   }) : name = name.trim(),
        query = query.trim(),
        tagIds = List.unmodifiable(
-         (tagIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet()
-               .toList()
+         (tagIds
+             .map((id) => id.trim())
+             .where((id) => id.isNotEmpty)
+             .toSet()
+             .toList()
            ..sort()),
        ),
        types = List.unmodifiable(

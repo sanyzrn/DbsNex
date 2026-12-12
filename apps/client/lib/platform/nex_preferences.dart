@@ -749,6 +749,9 @@ class NexPreferences extends _PreferencesStore
 
   static const maxSavedSearches = 12;
 
+  /// How many named filter views can be kept locally.
+  static const maxSavedViews = 50;
+
   /// How many recent searches the search screen offers.
   static const maxRecentSearches = 5;
 

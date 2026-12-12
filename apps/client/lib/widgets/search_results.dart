@@ -125,8 +125,7 @@ List<Widget> searchResultSlivers({
   /// another saved view in one tap.
   Widget? viewsBar() {
     if (preferences == null) return null;
-    final hasAny =
-        preferences.savedFilterViews.isNotEmpty || search.narrowed;
+    final hasAny = preferences.savedFilterViews.isNotEmpty || search.narrowed;
     if (!hasAny) return null;
     return SliverToBoxAdapter(
       child: TapRegion(

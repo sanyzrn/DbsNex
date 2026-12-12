@@ -25,8 +25,7 @@ String nexSavedViewSummary(
   final byId = {for (final tag in allTags) tag.id: tag};
   final parts = <String>[
     if (view.query.isNotEmpty) '“${view.query}”',
-    for (final type in view.types)
-      nexNoteTypeFilterLabel(l10n, type.wireName),
+    for (final type in view.types) nexNoteTypeFilterLabel(l10n, type.wireName),
     for (final id in view.tagIds)
       if (byId[id] case final tag?) nexTagLabel(tag, l10n),
     if (view.datePreset != NoteDatePreset.any)
@@ -43,10 +42,7 @@ String _datePresetLabel(AppLocalizations l10n, NoteDatePreset preset) =>
       NoteDatePreset.last30Days => l10n.searchFilterLast30Days,
     };
 
-String _suggestedViewName(
-  BuildContext context,
-  NoteSearchController search,
-) {
+String _suggestedViewName(BuildContext context, NoteSearchController search) {
   final l10n = AppLocalizations.of(context);
   final byId = {for (final tag in search.allTags) tag.id: tag};
   final parts = <String>[
@@ -69,6 +65,23 @@ Future<SavedFilterView?> nexShowSaveFilterViewDialog(
 }) async {
   if (!search.narrowed) return null;
   final l10n = AppLocalizations.of(context);
+  void showLimitReached() {
+    final limit = nexDigits(
+      '${NexPreferences.maxSavedViews}',
+      persian: l10n.localeName.startsWith('fa'),
+    );
+    nexShowBanner(
+      context,
+      message: l10n.savedViewsLimitReached(limit),
+      kind: NexBannerKind.failed,
+      haptics: preferences.haptics,
+    );
+  }
+
+  if (preferences.savedFilterViewsAtLimit) {
+    showLimitReached();
+    return null;
+  }
   final initial = _suggestedViewName(context, search);
   final preview = SavedFilterView(
     id: 'preview',
@@ -94,7 +107,13 @@ Future<SavedFilterView?> nexShowSaveFilterViewDialog(
     types: search.types,
     datePreset: search.datePreset,
   );
-  if (saved != null && context.mounted) {
+  if (saved == null) {
+    if (context.mounted && preferences.savedFilterViewsAtLimit) {
+      showLimitReached();
+    }
+    return null;
+  }
+  if (context.mounted) {
     nexShowBanner(
       context,
       message: l10n.viewSaved(saved.name),
@@ -177,12 +196,12 @@ class _ViewNameDialog extends StatefulWidget {
 }
 
 class _ViewNameDialogState extends State<_ViewNameDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initial,
-  )..selection = TextSelection(
-    baseOffset: 0,
-    extentOffset: widget.initial.length,
-  );
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial)
+        ..selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: widget.initial.length,
+        );
 
   @override
   void dispose() {
@@ -351,9 +370,8 @@ class _SavedViewTile extends StatelessWidget {
               summary,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             )
           : null,
       trailing: _SavedViewMenu(view: view, preferences: preferences),
@@ -384,11 +402,7 @@ class _SavedViewMenu extends StatelessWidget {
           ),
         ),
         _SavedViewAction.delete => unawaited(
-          nexDeleteFilterView(
-            context,
-            view: view,
-            preferences: preferences,
-          ),
+          nexDeleteFilterView(context, view: view, preferences: preferences),
         ),
       },
       itemBuilder: (context) => [

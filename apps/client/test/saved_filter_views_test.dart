@@ -247,24 +247,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect(
-        preferences.savedFilterViews.any((v) => v.id == view.id),
-        isFalse,
-      );
+      expect(preferences.savedFilterViews.any((v) => v.id == view.id), isFalse);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(
-        preferences.savedFilterViews.any((v) => v.id == view.id),
-        isTrue,
-      );
+      expect(preferences.savedFilterViews.any((v) => v.id == view.id), isTrue);
       await tester.tap(find.byKey(ValueKey('saved-view-menu-${view.id}')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect(
-        preferences.savedFilterViews.any((v) => v.id == view.id),
-        isFalse,
-      );
+      expect(preferences.savedFilterViews.any((v) => v.id == view.id), isFalse);
       expect(await services.timeline(limit: 10), hasLength(4));
 
       await tester.pumpWidget(const SizedBox());
@@ -304,4 +295,83 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'saving a new view at the limit refuses without dropping existing views',
+    (tester) async {
+      await services.captureText('alpha note');
+      final savedIds = <String>[];
+      for (var i = 0; i < NexPreferences.maxSavedViews; i++) {
+        final view = await preferences.saveFilterView(
+          name: 'View $i',
+          query: 'query-$i',
+        );
+        expect(view, isNotNull);
+        savedIds.add(view!.id);
+      }
+      expect(preferences.savedFilterViewsAtLimit, isTrue);
+
+      // Direct storage call at limit refuses and preserves all existing views.
+      final rejected = await preferences.saveFilterView(
+        name: 'Overflow',
+        query: 'overflow',
+      );
+      expect(rejected, isNull);
+      expect(
+        preferences.savedFilterViews.map((v) => v.id),
+        unorderedEquals(savedIds),
+      );
+
+      // Renaming an existing view at limit still works without dropping any.
+      expect(
+        await preferences.renameFilterView(savedIds.first, 'Renamed 0'),
+        isTrue,
+      );
+      expect(
+        preferences.savedFilterViews,
+        hasLength(NexPreferences.maxSavedViews),
+      );
+
+      // In the UI, tapping Save view at the limit explains the limit and keeps
+      // every existing saved view untouched.
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'alpha');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 220)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('save-filter-view-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('saved-view-name-field')), findsNothing);
+      expect(
+        find.text(
+          'You already have 50 saved views. Delete one to save another.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        preferences.savedFilterViews.map((v) => v.id),
+        unorderedEquals(savedIds),
+      );
+
+      // Deleting one view frees a slot so a new view can be saved cleanly.
+      expect(await preferences.deleteFilterView(savedIds.first), isTrue);
+      expect(preferences.savedFilterViewsAtLimit, isFalse);
+      final replacement = await preferences.saveFilterView(
+        name: 'Fresh View',
+        query: 'alpha',
+      );
+      expect(replacement, isNotNull);
+      expect(
+        preferences.savedFilterViews,
+        hasLength(NexPreferences.maxSavedViews),
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

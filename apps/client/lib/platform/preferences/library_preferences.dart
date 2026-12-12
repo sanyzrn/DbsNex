@@ -106,7 +106,10 @@ mixin _LibraryPreferences on _PreferencesStore {
   );
 
   static const _savedViewsKey = 'search.saved_views';
-  static const _maxSavedViews = 50;
+
+  /// Whether saving another new view would exceed [NexPreferences.maxSavedViews].
+  bool get savedFilterViewsAtLimit =>
+      savedFilterViews.length >= NexPreferences.maxSavedViews;
 
   /// Named search + filter views persisted offline in preferences (K08).
   ///
@@ -129,22 +132,19 @@ mixin _LibraryPreferences on _PreferencesStore {
     try {
       final decoded = jsonDecode(encoded);
       if (decoded is! List) return const [];
-      return [
-        for (final entry in decoded) ?SavedFilterView.tryFromJson(entry),
-      ];
+      return [for (final entry in decoded) ?SavedFilterView.tryFromJson(entry)];
     } catch (_) {
       return const [];
     }
   }
 
   Future<void> _writeSavedFilterViews(List<SavedFilterView> views) async {
-    final bounded = views.take(_maxSavedViews).toList();
     await _prefs.setString(
       _savedViewsKey,
-      jsonEncode([for (final view in bounded) view.toJson()]),
+      jsonEncode([for (final view in views) view.toJson()]),
     );
     await _prefs.setStringList('search.saved', [
-      for (final view in bounded)
+      for (final view in views)
         if (view.isQueryOnly) view.query,
     ]);
     _notifyNow();
@@ -168,6 +168,10 @@ mixin _LibraryPreferences on _PreferencesStore {
     );
     if (candidate.name.isEmpty || candidate.isEmpty) return null;
     final current = savedFilterViews;
+    final updating = current.any((view) => view.id == candidate.id);
+    if (!updating && current.length >= NexPreferences.maxSavedViews) {
+      return null;
+    }
     final updated = <SavedFilterView>[
       candidate,
       for (final view in current)
@@ -211,15 +215,21 @@ mixin _LibraryPreferences on _PreferencesStore {
     return true;
   }
 
-  Future<void> restoreFilterView(SavedFilterView view, {int? index}) async {
-    if (view.name.isEmpty || view.isEmpty) return;
-    final current = [
-      for (final existing in savedFilterViews)
+  Future<bool> restoreFilterView(SavedFilterView view, {int? index}) async {
+    if (view.name.isEmpty || view.isEmpty) return false;
+    final current = savedFilterViews;
+    final updating = current.any((existing) => existing.id == view.id);
+    if (!updating && current.length >= NexPreferences.maxSavedViews) {
+      return false;
+    }
+    final next = [
+      for (final existing in current)
         if (existing.id != view.id) existing,
     ];
-    final at = (index ?? 0).clamp(0, current.length);
-    current.insert(at, view);
-    await _writeSavedFilterViews(current);
+    final at = (index ?? 0).clamp(0, next.length);
+    next.insert(at, view);
+    await _writeSavedFilterViews(next);
+    return true;
   }
 
   List<String> get savedSearches => [
@@ -234,8 +244,12 @@ mixin _LibraryPreferences on _PreferencesStore {
     final existing = current
         .where((v) => v.isQueryOnly && v.query == trimmed)
         .firstOrNull;
+    if (existing == null && current.length >= NexPreferences.maxSavedViews) {
+      return;
+    }
     final entry =
-        existing ?? SavedFilterView(id: newUuidV7(), name: trimmed, query: trimmed);
+        existing ??
+        SavedFilterView(id: newUuidV7(), name: trimmed, query: trimmed);
     final updated = <SavedFilterView>[
       entry,
       for (final view in current)

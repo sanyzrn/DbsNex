@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2887,6 +2888,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get viewOptions => 'گزینه‌های نما';
+
+  @override
+  String savedViewsLimitReached(String limit) {
+    return 'تا $limit نمای ذخیره‌شده می‌توانید داشته باشید. برای ذخیرهٔ نمای جدید، یکی را حذف کنید.';
+  }
 
   @override
   String get recentSearches => 'اخیر';
@@ -6635,10 +6641,8 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String timelineArrangeHint(String by) {
     String _temp0 = intl.Intl.selectLogic(by, {
-      'type':
-          'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
-      'tag':
-          'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
+      'type': 'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
+      'tag': 'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
       'other': 'یادداشت‌ها زیر روزها، تازه‌ترین بالا.',
     });
     return '$_temp0';

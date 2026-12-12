@@ -1212,6 +1212,7 @@
   "viewSaved": "«{name}» ذخیره شد",
   "viewDeleted": "«{name}» حذف شد",
   "viewOptions": "گزینه‌های نما",
+  "savedViewsLimitReached": "تا {limit} نمای ذخیره‌شده می‌توانید داشته باشید. برای ذخیرهٔ نمای جدید، یکی را حذف کنید.",
   "recentSearches": "اخیر",
   "clearRecentSearches": "پاک کردن جست‌وجوهای اخیر",
   "pinToHome": "سنجاق به صفحهٔ اصلی",
