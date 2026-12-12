@@ -486,25 +486,7 @@ class TimelineScreenState extends State<TimelineScreen>
     _model.addListener(_onModelChanged);
     _wireRinging();
     _listenForBriefChanges();
-    // Fire and forget, and deliberately not awaited anywhere: the card that
-    // is already cached draws on this frame, and a fetch that never comes
-    // back changes nothing on screen.
-    // The picture from last time first, so a card fetched yesterday draws on
-    // this frame instead of a second later; then the network, at most hourly.
-    unawaited(
-      _sponsor
-          .restoreCachedImage()
-          .then((_) {
-            if (mounted) setState(() {});
-            return _sponsor.refresh();
-          })
-          .then((_) {
-            if (mounted) {
-              _armSponsorReturn();
-              setState(() {});
-            }
-          }),
-    );
+    _restoreSponsorOnLaunch();
     _model.listen((delivered) {
       if (!mounted) return;
       _tourWhenReady();

@@ -15,6 +15,7 @@ import 'link_capture_preview.dart';
 import 'nex_services.dart';
 
 part 'os_capture/os_capture_requests.dart';
+part 'os_capture/os_capture_types.dart';
 
 /// Bridges Android widget + share-intent into the same capture path as in-app
 /// Quick Capture (FR-8 / ADR-027) — zero mandatory fields, auto-save.
@@ -792,43 +793,4 @@ class OsCaptureBridge {
     _channel.setMethodCallHandler(null);
     _events.close();
   }
-}
-
-class PickedOsFile {
-  const PickedOsFile({
-    required this.path,
-    required this.filename,
-    this.mimeType,
-  });
-
-  final String path;
-  final String filename;
-  final String? mimeType;
-}
-
-/// The optional quick-capture notification, on or off (W5.2).
-///
-/// Kept natively too, so it survives a reboot with no engine running; this
-/// only tells the platform what the setting now is.
-class QuickCaptureNotification {
-  static const _channel = MethodChannel('nex/os_capture');
-
-  static Future<void> setEnabled(bool enabled) async {
-    if (!Platform.isAndroid) return;
-    try {
-      await _channel.invokeMethod<void>('setQuickCaptureNotification', {
-        'enabled': enabled,
-      });
-    } on MissingPluginException {
-      // Tests, and any host without the Android side.
-    } on PlatformException {
-      // A notification that could not be posted is not worth a crash.
-    }
-  }
-}
-
-/// A refused file, distinct from cancelling the system picker.
-class AttachmentSizeException implements Exception {
-  const AttachmentSizeException(this.rejection);
-  final RejectedShare rejection;
 }
