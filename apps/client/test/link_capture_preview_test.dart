@@ -106,4 +106,63 @@ void main() {
     expect(after.title, isNull);
     expect(after.rev, note.rev);
   });
+
+  test(
+    'turning previews off mid-fetch lets a later opt-in fetch the picture',
+    () async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      final cache = Directory('${h.root.path}/link_art_abort')..createSync();
+      final art = NexLinkArt.instance..debugUse(cache);
+      await h.preferences.setOnlineLinkPreviews(true);
+      final note = (await h.services.captureLink(url))!;
+
+      final firstReply = Completer<http.Response>();
+      var htmlCalls = 0;
+      final reader = LinkReader(
+        client: MockClient((request) async {
+          if (request.url.path == '/article') {
+            htmlCalls++;
+            if (htmlCalls == 1) return firstReply.future;
+            return http.Response(
+              html,
+              200,
+              headers: {'content-type': 'text/html; charset=utf-8'},
+            );
+          }
+          return http.Response.bytes(
+            img.encodePng(img.Image(width: 240, height: 140)),
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+
+      final aborted = art.fetch(
+        note.id,
+        url,
+        allowed: () => h.services.onlineLinkPreviews,
+        reader: reader,
+      );
+      await h.preferences.setOnlineLinkPreviews(false);
+      firstReply.complete(
+        http.Response(
+          html,
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        ),
+      );
+      await aborted;
+      expect(art.of(note.id), isNull);
+
+      await h.preferences.setOnlineLinkPreviews(true);
+      await art.fetch(
+        note.id,
+        url,
+        allowed: () => h.services.onlineLinkPreviews,
+        reader: reader,
+      );
+      expect(art.of(note.id)?.cover?.existsSync(), isTrue);
+    },
+  );
 }

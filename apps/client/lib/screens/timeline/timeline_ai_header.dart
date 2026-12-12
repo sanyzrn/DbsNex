@@ -8,6 +8,7 @@ extension _TimelineAiHeader on TimelineScreenState {
   void _listenForBriefChanges() {
     // A first return from a read-only sheet is not a settings change.
     _briefSettingsKey = _briefSettingsSignature();
+    _onlineLinkPreviews = widget.preferences.onlineLinkPreviews;
     widget.preferences.addListener(_onBriefPreferencesChanged);
     _habitBriefChanges = widget.services.moduleChanges.listen((module) {
       if (module == 'habits' &&
@@ -38,6 +39,11 @@ extension _TimelineAiHeader on TimelineScreenState {
   void _onBriefPreferencesChanged() {
     if (!mounted || _briefPreferencesQueued) return;
     _briefPreferencesQueued = true;
+    final previews = widget.preferences.onlineLinkPreviews;
+    if (previews != _onlineLinkPreviews) {
+      _onlineLinkPreviews = previews;
+      if (previews) _fillLinkArt();
+    }
     _fadeOnViewChange();
     // The timeline owns its preference-driven content (including the local
     // greeting and home layout); it no longer relies on rebuilding MaterialApp.

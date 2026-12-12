@@ -2887,6 +2887,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedSearches => 'Saved';
 
   @override
+  String get savedViews => 'Saved views';
+
+  @override
+  String get saveView => 'Save view';
+
+  @override
+  String get saveViewNameHint => 'View name';
+
+  @override
+  String get renameViewTitle => 'Rename view';
+
+  @override
+  String viewSaved(String name) {
+    return 'Saved “$name”';
+  }
+
+  @override
+  String viewDeleted(String name) {
+    return 'Removed “$name”';
+  }
+
+  @override
+  String get viewOptions => 'View options';
+
+  @override
+  String savedViewsLimitReached(String limit) {
+    return 'You already have $limit saved views. Delete one to save another.';
+  }
+
+  @override
   String get recentSearches => 'Recent';
 
   @override

@@ -19,6 +19,7 @@ import 'appearance_mode.dart';
 import 'chat_history.dart';
 import 'editor_drafts.dart';
 import 'hold_menu.dart';
+import 'saved_filter_view.dart';
 import 'theme_presets.dart';
 import 'text_sync_pairing.dart';
 import 'timeline_shelves.dart';
@@ -27,6 +28,7 @@ import 'vault_store.dart';
 import 'package:uuid/uuid.dart';
 
 export 'appearance_mode.dart';
+export 'saved_filter_view.dart';
 
 part 'preferences/ai_preferences.dart';
 part 'preferences/appearance_preferences.dart';
@@ -746,6 +748,9 @@ class NexPreferences extends _PreferencesStore
   static bool aiNotesContextIsSlow(int count) => count >= 100;
 
   static const maxSavedSearches = 12;
+
+  /// How many named filter views can be kept locally.
+  static const maxSavedViews = 50;
 
   /// How many recent searches the search screen offers.
   static const maxRecentSearches = 5;

@@ -2865,6 +2865,36 @@ class AppLocalizationsFa extends AppLocalizations {
   String get savedSearches => 'ذخیره‌شده';
 
   @override
+  String get savedViews => 'نماهای ذخیره‌شده';
+
+  @override
+  String get saveView => 'ذخیرهٔ نما';
+
+  @override
+  String get saveViewNameHint => 'نام نما';
+
+  @override
+  String get renameViewTitle => 'تغییر نام نما';
+
+  @override
+  String viewSaved(String name) {
+    return '«$name» ذخیره شد';
+  }
+
+  @override
+  String viewDeleted(String name) {
+    return '«$name» حذف شد';
+  }
+
+  @override
+  String get viewOptions => 'گزینه‌های نما';
+
+  @override
+  String savedViewsLimitReached(String limit) {
+    return 'تا $limit نمای ذخیره‌شده می‌توانید داشته باشید. برای ذخیرهٔ نمای جدید، یکی را حذف کنید.';
+  }
+
+  @override
   String get recentSearches => 'اخیر';
 
   @override

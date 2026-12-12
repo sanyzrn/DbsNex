@@ -4634,6 +4634,54 @@ abstract class AppLocalizations {
   /// **'Saved'**
   String get savedSearches;
 
+  /// Heading above saved search and filter views
+  ///
+  /// In en, this message translates to:
+  /// **'Saved views'**
+  String get savedViews;
+
+  /// Button to save the current search and active filters as a named view
+  ///
+  /// In en, this message translates to:
+  /// **'Save view'**
+  String get saveView;
+
+  /// Placeholder for naming a saved filter view
+  ///
+  /// In en, this message translates to:
+  /// **'View name'**
+  String get saveViewNameHint;
+
+  /// Dialog title for renaming a saved filter view
+  ///
+  /// In en, this message translates to:
+  /// **'Rename view'**
+  String get renameViewTitle;
+
+  /// Banner shown after saving a filter view
+  ///
+  /// In en, this message translates to:
+  /// **'Saved “{name}”'**
+  String viewSaved(String name);
+
+  /// Banner shown after deleting a saved filter view
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{name}”'**
+  String viewDeleted(String name);
+
+  /// Tooltip for the menu button on a saved filter view
+  ///
+  /// In en, this message translates to:
+  /// **'View options'**
+  String get viewOptions;
+
+  /// Banner shown when trying to save a new view at the saved-views limit
+  ///
+  /// In en, this message translates to:
+  /// **'You already have {limit} saved views. Delete one to save another.'**
+  String savedViewsLimitReached(String limit);
+
   /// Heading above the last few searches used
   ///
   /// In en, this message translates to:

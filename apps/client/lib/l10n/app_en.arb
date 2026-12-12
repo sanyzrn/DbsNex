@@ -2075,6 +2075,53 @@
   "@savedSearches": {
     "description": "Heading above the list of kept searches"
   },
+  "savedViews": "Saved views",
+  "@savedViews": {
+    "description": "Heading above saved search and filter views"
+  },
+  "saveView": "Save view",
+  "@saveView": {
+    "description": "Button to save the current search and active filters as a named view"
+  },
+  "saveViewNameHint": "View name",
+  "@saveViewNameHint": {
+    "description": "Placeholder for naming a saved filter view"
+  },
+  "renameViewTitle": "Rename view",
+  "@renameViewTitle": {
+    "description": "Dialog title for renaming a saved filter view"
+  },
+  "viewSaved": "Saved “{name}”",
+  "@viewSaved": {
+    "description": "Banner shown after saving a filter view",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewDeleted": "Removed “{name}”",
+  "@viewDeleted": {
+    "description": "Banner shown after deleting a saved filter view",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOptions": "View options",
+  "@viewOptions": {
+    "description": "Tooltip for the menu button on a saved filter view"
+  },
+  "savedViewsLimitReached": "You already have {limit} saved views. Delete one to save another.",
+  "@savedViewsLimitReached": {
+    "description": "Banner shown when trying to save a new view at the saved-views limit",
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
   "recentSearches": "Recent",
   "@recentSearches": {
     "description": "Heading above the last few searches used"

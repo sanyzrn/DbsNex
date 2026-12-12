@@ -98,6 +98,7 @@ import '../widgets/search_field_header.dart';
 import '../widgets/set_aside_flow.dart';
 import '../widgets/sponsor_card.dart';
 import '../widgets/search_filter_sheet.dart';
+import '../widgets/saved_filter_views.dart';
 import '../widgets/search_results.dart';
 import '../widgets/reminder_picker.dart';
 import '../widgets/due_label.dart';
@@ -454,6 +455,7 @@ class TimelineScreenState extends State<TimelineScreen>
   /// that the day has moved on.
   bool _aiSummaryRequested = false;
   bool _duplicateShareShowing = false;
+  bool _onlineLinkPreviews = false;
 
   /// The card that is not a note. Read from cache on the first frame so it
   /// never pops in under a thumb, then refreshed at most hourly — see
