@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:path/path.dart' as p;
 
 /// The folder Android's file picker copies a chosen file into: the cache,
@@ -13,13 +14,15 @@ final _pickedCopyFolder = RegExp(
 /// own file: nothing outside [cache] is touched.
 Future<void> discardPickedCopy(String pickedPath, Directory cache) async {
   try {
-    final folder = Directory(p.dirname(pickedPath));
+    final file = File(pickedPath);
     final root = cache.absolute.path;
-    if (!p.isWithin(root, folder.absolute.path)) return;
-    if (_pickedCopyFolder.hasMatch(p.basename(folder.path))) {
+    if (!p.isWithin(root, file.absolute.path)) return;
+    final folder = Directory(p.dirname(pickedPath));
+    if (p.isWithin(root, folder.absolute.path) &&
+        _pickedCopyFolder.hasMatch(p.basename(folder.path))) {
       await folder.delete(recursive: true);
     } else {
-      await File(pickedPath).delete();
+      await file.delete();
     }
   } on FileSystemException {
     // Gone already, or busy: the next cleanup takes it.
@@ -59,9 +62,8 @@ Future<void> cleanExportCache(Directory directory, {DateTime? now}) async {
     }
     if (entity is! File) continue;
     final name = p.basename(entity.path);
-    if (!RegExp(
-      r'^Nex-[0-9a-zA-Z-]+\.(zip|nexbak|nexfull)(\.partial)?$',
-    ).hasMatch(name)) {
+    if (!RegExp(r'^Nex-[0-9a-zA-Z-]+\.(zip|nexbak|nexfull)(\.partial)?$')
+        .hasMatch(name)) {
       continue;
     }
     try {

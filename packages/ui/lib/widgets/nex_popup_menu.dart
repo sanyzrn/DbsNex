@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -90,128 +89,80 @@ const nexMenuShadow = Color(0x38000000);
 /// flat against a busy page, and still light enough to stay a menu.
 const nexMenuElevation = 8.0;
 
-/// Paints the hold menu scrim through a portal attached to the same route
-/// as its MenuAnchor. Opening this portal first puts the menu above the dim.
-class NexMenuScrimController {
-  final _portal = OverlayPortalController();
-  final _visible = ValueNotifier(false);
-  Timer? _removal;
-  Duration _duration = NexMotion.fast;
+/// The note is lifted into the overlay with its menu. Dimming the whole
+/// timeline keeps the dock and sticky headings behind both, even mid-flight.
+class NexHoldMenuBackdrop extends StatelessWidget {
+  const NexHoldMenuBackdrop({super.key, required this.strength});
 
-  Widget wrap(
-    Widget child, {
-    double cardRadius = NexRadius.lg,
-    EdgeInsetsGeometry cardInsets = EdgeInsets.zero,
-  }) => OverlayPortal.overlayChildLayoutBuilder(
-    controller: _portal,
-    overlayChildBuilder: (context, info) {
-      final resolved = cardInsets.resolve(Directionality.of(context));
-      final deflated = resolved.deflateRect(Offset.zero & info.childSize);
-      final cardRect = Rect.fromLTWH(
-        deflated.left,
-        deflated.top,
-        math.max(0.0, deflated.width),
-        math.max(0.0, deflated.height),
-      );
-      return IgnorePointer(
-        child: ClipPath(
-          clipper: _HoldMenuBackdropClip(
-            card: RRect.fromRectAndRadius(
-              cardRect,
-              Radius.circular(cardRadius),
-            ),
-            transform: info.childPaintTransform,
-          ),
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _visible,
-            builder: (context, visible, _) => TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: visible ? 1 : 0),
-              duration: _duration,
-              curve: visible ? NexMotion.curve : NexMotion.exitCurve,
-              builder: (context, strength, _) {
-                final shade = ColoredBox(
-                  color: nexHoldMenuScrim.withValues(
-                    alpha: nexHoldMenuScrim.a * strength,
-                  ),
-                  child: const SizedBox.expand(),
-                );
-                if (strength == 0 || MediaQuery.highContrastOf(context)) {
-                  return shade;
-                }
-                // Animate the blur and tint directly; an opacity save layer
-                // would need another full-screen backdrop pass.
-                final sigma = 2.5 * strength;
-                return BackdropFilter(
-                  filter: ui.ImageFilter.blur(
-                    sigmaX: sigma,
-                    sigmaY: sigma,
-                    tileMode: ui.TileMode.clamp,
-                  ),
-                  child: shade,
-                );
-              },
-            ),
-          ),
-        ),
-      );
-    },
-    child: child,
-  );
+  final double strength;
 
-  void show(BuildContext context) {
-    _removal?.cancel();
-    _removal = null;
-    _duration = NexMotion.of(context, NexMotion.fast);
-    final alreadyShowing = _portal.isShowing;
-    _portal.show();
-    if (alreadyShowing || _duration == Duration.zero) {
-      _visible.value = true;
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted && _portal.isShowing && _removal == null) {
-          _visible.value = true;
-        }
-      });
-    }
-  }
-
-  void hide() {
-    if (!_portal.isShowing || _removal != null) return;
-    _visible.value = false;
-    if (_duration == Duration.zero) {
-      _portal.hide();
-      return;
-    }
-    _removal = Timer(_duration, () {
-      _portal.hide();
-      _removal = null;
-    });
-  }
-
-  void dispose() {
-    _removal?.cancel();
-    _visible.dispose();
+  @override
+  Widget build(BuildContext context) {
+    final shade = ColoredBox(
+      color: nexHoldMenuScrim.withValues(alpha: nexHoldMenuScrim.a * strength),
+      child: const SizedBox.expand(),
+    );
+    if (strength == 0 || MediaQuery.highContrastOf(context)) return shade;
+    final sigma = 2.5 * strength;
+    return BackdropFilter(
+      filter: ui.ImageFilter.blur(
+        sigmaX: sigma,
+        sigmaY: sigma,
+        tileMode: ui.TileMode.clamp,
+      ),
+      child: shade,
+    );
   }
 }
 
-/// Excludes the actual card paint bounds, in overlay coordinates, without
-/// copying the note, moving its widget, or intercepting any input.
-class _HoldMenuBackdropClip extends CustomClipper<Path> {
-  const _HoldMenuBackdropClip({required this.card, required this.transform});
+/// Shared scrollable surface for the note menu and toolbar menus.
+class NexMenuPanel extends StatelessWidget {
+  const NexMenuPanel({super.key, required this.children});
 
-  final RRect card;
-  final Matrix4 transform;
+  final List<Widget> children;
 
   @override
-  Path getClip(Size size) => Path.combine(
-    PathOperation.difference,
-    Path()..addRect(Offset.zero & size),
-    (Path()..addRRect(card)).transform(transform.storage),
-  );
-
-  @override
-  bool shouldReclip(_HoldMenuBackdropClip oldClipper) =>
-      card != oldClipper.card || transform != oldClipper.transform;
+  Widget build(BuildContext context) {
+    final glass = context.nexVisualStyle.liquidGlass;
+    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
+    final borderRadius = nexDropdownRadius;
+    final list = IntrinsicWidth(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        ),
+      ),
+    );
+    return Material(
+      color: glass ? Colors.transparent : color,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: nexMenuShadow,
+      elevation: glass || context.nexVisualStyle.minimal ? 0 : nexMenuElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: glass
+            ? BorderSide.none
+            : BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant
+                    .withValues(alpha: 0.5),
+                width: 0.5,
+              ),
+      ),
+      clipBehavior: glass ? Clip.none : Clip.antiAlias,
+      child: glass
+          ? NexGlassSurface(
+              material: NexGlassMaterial.floating,
+              fallbackColor: color,
+              borderRadius: borderRadius,
+              child: list,
+            )
+          : list,
+    );
+  }
 }
 
 /// A dropdown field's list is a menu too: the same corners and surface as
@@ -433,52 +384,7 @@ Future<T?> nexShowMenuAbove<T>({
             namesRoute: true,
             label: localizations.popupMenuLabel,
             role: SemanticsRole.menu,
-            child: Builder(
-              builder: (context) {
-                final glass = context.nexVisualStyle.liquidGlass;
-                final borderRadius = nexDropdownRadius;
-                final color = nexDropdownColor(context);
-                final list = IntrinsicWidth(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: NexSpacing.sm,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: items,
-                    ),
-                  ),
-                );
-                return Material(
-                  color: glass ? Colors.transparent : color,
-                  surfaceTintColor: Colors.transparent,
-                  shadowColor: nexMenuShadow,
-                  elevation: glass || context.nexVisualStyle.minimal
-                      ? 0
-                      : nexMenuElevation,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: borderRadius,
-                    side: glass
-                        ? BorderSide.none
-                        : BorderSide(
-                            color: Theme.of(context).colorScheme.outlineVariant
-                                .withValues(alpha: 0.5),
-                            width: 0.5,
-                          ),
-                  ),
-                  clipBehavior: glass ? Clip.none : Clip.antiAlias,
-                  child: glass
-                      ? NexGlassSurface(
-                          material: NexGlassMaterial.floating,
-                          fallbackColor: color,
-                          borderRadius: borderRadius,
-                          child: list,
-                        )
-                      : list,
-                );
-              },
-            ),
+            child: NexMenuPanel(children: items),
           ),
         ),
       );

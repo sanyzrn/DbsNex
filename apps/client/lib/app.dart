@@ -145,6 +145,10 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    widget.services.setTextSyncForeground(
+      lifecycle == null || lifecycle == AppLifecycleState.resumed,
+    );
     _locked = nexLockClosedOnLaunch(widget.preferences);
     // Written down as well as held: the flag is what the widget's snapshot
     // reads to decide whether it may carry notes, and what a process death at
@@ -245,6 +249,7 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     // recents picture is taken once the app is stopped, and the flag that
     // blanks it has to be set before then, not while it is being taken.
     _foreground = state == AppLifecycleState.resumed;
+    widget.services.setTextSyncForeground(_foreground);
     _applyWindowSecrecy();
     // Drafts typed in the last moment are written now, not when their timer
     // would have fired: a backgrounded process can be gone before then.

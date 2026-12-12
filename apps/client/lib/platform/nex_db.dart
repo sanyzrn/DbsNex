@@ -371,6 +371,7 @@ abstract interface class NexDb {
   Future<void> purgeDeletedBefore(
     DateTime cutoff, {
     bool syncConfigured = false,
+    bool textOnly = false,
   });
 
   /// Deletes attachment files no note points at any more, and answers how
@@ -379,11 +380,18 @@ abstract interface class NexDb {
 
   /// Permanently removes one trashed note, under the same
   /// `syncConfigured` rule as [purgeDeletedBefore].
-  Future<bool> purgeNote(String id, {bool syncConfigured = false});
+  Future<bool> purgeNote(
+    String id, {
+    bool syncConfigured = false,
+    bool textOnly = false,
+  });
 
   /// Empties the trash, under the same `syncConfigured` rule as
   /// [purgeDeletedBefore].
-  Future<void> purgeAllDeleted({bool syncConfigured = false});
+  Future<void> purgeAllDeleted({
+    bool syncConfigured = false,
+    bool textOnly = false,
+  });
 
   Future<List<TagUsage>> tagUsage({bool timelineOnly = false});
 
@@ -445,11 +453,15 @@ abstract interface class NexDb {
   /// brings them back.
   Future<void> setLocalEmbedder(String? modelPath);
 
-  Future<SyncResult> sync({required String baseUrl, String? bearerToken});
+  Future<SyncResult> sync({
+    required String baseUrl,
+    String? bearerToken,
+    String? pairedDeviceId,
+  });
 
   /// Whether the sync outbox holds any pending note or tag — the auto-sync
   /// scheduler's cheap check, so an idle library never pays for a cycle.
-  Future<bool> pendingSyncWork();
+  Future<bool> pendingSyncWork({bool textOnly = false});
 
   Future<void> close();
 }

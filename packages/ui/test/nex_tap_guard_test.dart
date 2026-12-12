@@ -26,6 +26,13 @@ void main() {
       expect(closes, 1);
     });
 
+    test('a late overlay dismissal after screen disposal is harmless', () {
+      final guard = NexTapGuardController()..open('menu', close: () {});
+      guard.dispose();
+      guard.closed('menu');
+      expect(guard.isOpen, isFalse);
+    });
+
     test('opening a second thing closes the first', () {
       final guard = NexTapGuardController();
       final closed = <String>[];

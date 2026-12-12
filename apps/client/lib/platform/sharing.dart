@@ -548,7 +548,7 @@ Future<SaveOutcome> nexSaveFileToDevice(
   String mimeType = 'application/octet-stream',
   @visibleForTesting bool? android,
 }) async {
-  if (android ?? (!kIsWeb && Platform.isAndroid)) {
+  if (android ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) {
     try {
       final answer = await _osChannel.invokeMethod<String>('saveToDevice', {
         'path': path,

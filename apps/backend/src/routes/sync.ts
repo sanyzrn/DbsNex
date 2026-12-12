@@ -76,6 +76,7 @@ const incomingNote = z.object({
   deleted_at: isoString.nullish(),
   device_id: z.string().min(1).max(256),
   rev: z.number().int().nonnegative(),
+  base_content_hash: z.string().regex(/^[0-9a-f]{64}$/i).nullish(),
   tags: z.array(incomingTag).max(200).optional(),
 });
 
@@ -83,12 +84,14 @@ const pushSchema = z.object({
   device_id: z.string().min(1).max(256),
   notes: z.array(incomingNote).max(500).default([]),
   tags: z.array(incomingTag).max(500).default([]),
+  scope: z.literal("text-v1").optional(),
 });
 
 /** The largest value a PostgreSQL bigint can hold. */
 const MAX_CURSOR = 9223372036854775807n;
 
 export const pullSchema = z.object({
+  scope: z.literal("text-v1").optional(),
   // Bounded, not just digit-shaped. The regex checked the character class and
   // not the magnitude, so a value above 2^63-1 passed validation, reached
   // PostgreSQL as a bigint comparison and raised `22003 numeric field
@@ -113,12 +116,23 @@ syncRouter.post("/push", async (req: Request, res: Response) => {
 
   const { userId, deviceId } = auth(req);
   assertOwnDevice(req, parsed.data.device_id);
+  const textOnly = parsed.data.scope === "text-v1";
+  if (textOnly && env.NEX_ENABLE_TEXT_SYNC_BETA !== "1") {
+    throw new BadRequest("text sync beta is disabled");
+  }
+  if (textOnly && parsed.data.notes.some((note) =>
+    note.type !== "text" || note.media_uri != null || note.media_hash != null ||
+    note.duration_ms != null || note.device_id !== deviceId
+  )) {
+    throw new BadRequest("text sync accepts only plain text notes");
+  }
 
   const result = await pushChanges({
     user_id: userId,
     device_id: deviceId,
     notes: parsed.data.notes,
     tags: parsed.data.tags,
+    textOnly,
   });
 
   res.json(result);
@@ -137,11 +151,16 @@ syncRouter.get("/pull", async (req: Request, res: Response) => {
   }
 
   const { userId, deviceId } = auth(req);
+  const textOnly = parsed.data.scope === "text-v1";
+  if (textOnly && env.NEX_ENABLE_TEXT_SYNC_BETA !== "1") {
+    throw new BadRequest("text sync beta is disabled");
+  }
 
   const result = await pullChanges({
     user_id: userId,
     device_id: deviceId,
     since: parsed.data.since ?? "0",
+    textOnly,
   });
 
   res.json(result);

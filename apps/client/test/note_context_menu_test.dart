@@ -163,16 +163,17 @@ void main() {
     expect(guard.isOpen, isFalse);
   });
 
-  testWidgets('opening and closing the menu keeps the card in place', (
+  testWidgets('opening and closing keeps the layout slot in place', (
     tester,
   ) async {
+    var copies = 0;
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: NoteContextMenu(
-            entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+            entries: [NoteMenuEntry(NexHoldAction.copy, () => copies++)],
             child: const SizedBox(
               height: 80,
               width: double.infinity,
@@ -190,13 +191,52 @@ void main() {
     expect(tester.getRect(note), original);
     expect(find.byType(AnimatedScale), findsNothing);
 
-    expect(tester.widget<MenuAnchor>(find.byType(MenuAnchor)).animated, isTrue);
+    expect(find.byType(NexHoldMenuBackdrop), findsOneWidget);
     await tester.tap(find.text('Copy'));
     await tester.pump();
+    // The first frame delivers MenuItemButton's callback. A second tap
+    // during the return animation must not repeat it.
+    expect(copies, 1);
+    await tester.tap(find.text('Copy'));
     await tester.pump(const Duration(milliseconds: 32));
     expect(find.text('Copy'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Copy'), findsNothing);
+    expect(copies, 1);
     expect(tester.getRect(note), original);
   });
+
+  for (final reduced in [false, true]) {
+    testWidgets('an action survives removal of its card (reduced=$reduced)', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduced);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      var calls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NoteContextMenu(
+              entries: [NoteMenuEntry(NexHoldAction.pin, () => calls++)],
+              child: const Text('Pin this note'),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.text('Pin this note'));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      await tester.tap(find.text('Pin'));
+      await tester.pump();
+      // A timeline refresh can remove the anchor before reverse completes.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+  }
 }

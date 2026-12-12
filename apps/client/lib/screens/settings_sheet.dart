@@ -33,6 +33,7 @@ import '../platform/install_source.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/notification_settings.dart';
 import '../platform/nex_services.dart';
+import '../platform/text_sync_pairing.dart';
 import '../platform/profile_photo.dart';
 import '../platform/reminders.dart';
 import '../platform/timeline_shelves.dart';
@@ -46,6 +47,7 @@ import '../platform/app_icon.dart';
 import '../platform/hold_menu.dart';
 import '../platform/theme_presets.dart';
 import 'backup_screen.dart';
+import 'text_sync_screen.dart';
 import 'guide_screen.dart';
 import 'assistant_screen.dart';
 import 'brief_screen.dart';
@@ -64,6 +66,7 @@ import '../widgets/timeline_view_choice.dart';
 part 'settings/settings_search.dart';
 part 'settings/settings_rows.dart';
 part 'settings/settings_profile.dart';
+part 'settings/settings_data.dart';
 part 'settings/settings_gestures.dart';
 part 'settings/settings_appearance.dart';
 part 'settings/settings_palettes.dart';
@@ -664,11 +667,13 @@ class SettingsSheet extends StatelessWidget {
           text: 'import Google Keep Takeout archive درون‌ریزی',
           child: _ImportRow(services: services, preferences: preferences),
         ),
-        // Sync is not offered here. The server exists and the client talks
-        // to it, but there is no pairing flow in the app — the row asked
-        // people to paste a base URL and a bearer token they have no way to
-        // obtain, which is a setting that can only be got wrong. The code
-        // stays; the row comes back when there is a way to pair.
+        if (nexTextSyncBetaAvailable)
+          _Searchable(
+            text:
+                '${l10n.textSyncTitle} pair text sync offline '
+                'همگام‌سازی جفت‌سازی',
+            child: _TextSyncRow(services: services, preferences: preferences),
+          ),
       ],
     ),
     _Section(
@@ -714,47 +719,4 @@ class SettingsSheet extends StatelessWidget {
       ],
     ),
   ];
-}
-
-/// The backup row's count, asked for once per visit.
-///
-/// The sheet rebuilds on every preference write — the whole `_groups` tree
-/// is built again — and a `FutureBuilder` inline in that build started a
-/// fresh `listBackups()` directory read each time. The future lives in the
-/// state here, so the count is read when the sheet opens and survives every
-/// rebuild under it.
-class _BackupCountRow extends StatefulWidget {
-  const _BackupCountRow({required this.services, required this.preferences});
-
-  final NexServices services;
-  final NexPreferences preferences;
-
-  @override
-  State<_BackupCountRow> createState() => _BackupCountRowState();
-}
-
-class _BackupCountRowState extends State<_BackupCountRow> {
-  late final Future<List<File>> _backups = widget.services.listBackups();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return FutureBuilder<List<File>>(
-      future: _backups,
-      builder: (context, snapshot) => _Row(
-        icon: Icons.import_export,
-        title: l10n.exportTitle,
-        value: l10n.backupCount(snapshot.data?.length ?? 0),
-        onTap: () => Navigator.push(
-          context,
-          NexPageRoute<void>(
-            builder: (_) => BackupScreen(
-              services: widget.services,
-              preferences: widget.preferences,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

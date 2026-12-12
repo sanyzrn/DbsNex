@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 
 import { getPool, withTransaction } from "../db/index.ts";
@@ -29,6 +29,7 @@ export type IncomingNote = {
   deleted_at?: string | null | undefined;
   device_id: string;
   rev: number;
+  base_content_hash?: string | null | undefined;
   tags?: IncomingTag[] | undefined;
 };
 
@@ -48,11 +49,14 @@ export type RejectionReason = "foreign_id" | "invalid";
 
 export type Rejection = { id: string; reason: RejectionReason };
 
+export type ConflictCopy = { note_id: string; copy_id: string };
+
 export type PushResult = {
   merged: { id: string; rev: number }[];
   media_deduped: string[];
   tag_remap: TagRemap[];
   rejected: Rejection[];
+  conflict_copies: ConflictCopy[];
   /**
    * Media hashes referenced by the pushed notes whose bytes this account does
    * not hold. A device that has the file — any device, not only the pusher —
@@ -302,6 +306,7 @@ async function writeNote(
   userId: string,
   note: NoteRow,
   mergedByServer: boolean,
+  textOnly: boolean,
 ): Promise<{ rev: number; seq: string } | null> {
   const { rows } = await client.query<{ rev: number; seq: string }>(
     `INSERT INTO notes (
@@ -327,6 +332,8 @@ async function writeNote(
             seq               = nextval('sync_seq'),
             merged_by_server  = EXCLUDED.merged_by_server
       WHERE notes.user_id = EXCLUDED.user_id
+        AND (NOT $14::boolean OR (notes.type = 'text' AND notes.media_uri IS NULL
+          AND notes.media_hash IS NULL AND notes.duration_ms IS NULL))
       RETURNING rev, seq`,
     [
       note.id,
@@ -342,11 +349,12 @@ async function writeNote(
       note.device_id,
       note.rev,
       mergedByServer,
+      textOnly,
     ],
   );
 
   const written = rows[0];
-  if (!written) return null; // the id belongs to another tenant
+  if (!written) return null;
 
   await client.query(
     `INSERT INTO note_tags (note_id, tag_id)
@@ -361,6 +369,92 @@ async function writeNote(
   );
 
   return { rev: Number(written.rev), seq: String(written.seq) };
+}
+
+export function sha256Hex(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+export function deterministicConflictId(
+  userId: string,
+  noteId: string,
+  baseHash: string,
+  loserHash: string,
+): string {
+  const bytes = createHash("sha256")
+    .update(
+      `nex-conflict-v1:${userId}:${noteId}:${baseHash.toLowerCase()}:${loserHash.toLowerCase()}`,
+      "utf8",
+    )
+    .digest();
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function detectTextConflict(
+  existing: NoteRow,
+  local: NoteRow,
+  baseContentHash: string | null | undefined,
+  resolved: NoteRow,
+): NoteRow | null {
+  if (!baseContentHash) return null;
+  if (existing.deleted_at !== null || local.deleted_at !== null) return null;
+  if (existing.type !== "text" || local.type !== "text") return null;
+  if (existing.device_id === local.device_id) return null;
+  if (
+    existing.content == null ||
+    existing.content.trim().length === 0 ||
+    local.content == null ||
+    local.content.trim().length === 0
+  ) {
+    return null;
+  }
+  if (existing.content === local.content) return null;
+  const base = baseContentHash.toLowerCase();
+  if (sha256Hex(local.content) === base) return null;
+  if (sha256Hex(existing.content) === base) return null;
+  return resolved.content === existing.content ? local : existing;
+}
+
+async function insertConflictCopy(
+  client: PoolClient,
+  userId: string,
+  conflictId: string,
+  loser: NoteRow,
+  tagIds: string[],
+): Promise<string | null> {
+  const { rows } = await client.query<{ seq: string }>(
+    `INSERT INTO notes (
+       id, user_id, type, content, media_uri, media_hash, duration_ms,
+       created_at, updated_at, deleted_at, device_id, rev,
+       sync_state, server_updated_at, seq, merged_by_server
+     )
+     VALUES ($1,$2,'text',$3,NULL,NULL,NULL,$4,$5,NULL,$6,1,
+             'synced',NOW(),nextval('sync_seq'),TRUE)
+     ON CONFLICT (id) DO NOTHING
+     RETURNING seq`,
+    [
+      conflictId,
+      userId,
+      loser.content,
+      loser.created_at,
+      loser.updated_at,
+      loser.device_id,
+    ],
+  );
+  const inserted = rows[0];
+  if (!inserted) return null;
+  if (tagIds.length > 0) {
+    await client.query(
+      `INSERT INTO note_tags (note_id, tag_id)
+       SELECT $1, unnest($2::text[])
+       ON CONFLICT DO NOTHING`,
+      [conflictId, tagIds],
+    );
+  }
+  return String(inserted.seq);
 }
 
 /* ----------------------------------------------------------------- media */
@@ -450,11 +544,13 @@ export async function pushChanges(input: {
   device_id: string;
   notes: IncomingNote[];
   tags: IncomingTag[];
+  textOnly?: boolean;
 }): Promise<PushResult> {
   const result = await withTransaction(async (client) => {
     const merged: { id: string; rev: number }[] = [];
     const mediaDeduped: string[] = [];
     const rejected: Rejection[] = [];
+    const conflictCopies: ConflictCopy[] = [];
     const remap = new Map<string, string>();
 
     // A savepoint per item, because one poison item must not cost the batch:
@@ -501,7 +597,9 @@ export async function pushChanges(input: {
       // Resolving a note's tags inside its own savepoint: a tag the note
       // carries but the account cannot take fails the note alone. A note
       // with no tags takes no savepoint for them.
-      const embeddedTags = incoming.tags ?? [];
+      const embeddedTags = input.textOnly && incoming.deleted_at
+        ? []
+        : incoming.tags ?? [];
       let tagIds: string[] | null = embeddedTags.length === 0 ? [] : null;
       if (embeddedTags.length > 0) {
         await guard(incoming.id, async () => {
@@ -531,7 +629,9 @@ export async function pushChanges(input: {
       const local: NoteRow = {
         id: incoming.id,
         type: incoming.type,
-        content: incoming.content ?? null,
+        content: input.textOnly && incoming.deleted_at
+          ? null
+          : incoming.content ?? null,
         media_uri: incoming.media_uri ?? null,
         media_hash: incoming.media_hash ?? null,
         duration_ms: incoming.duration_ms ?? null,
@@ -549,6 +649,12 @@ export async function pushChanges(input: {
         // FOR UPDATE inside the transaction serialises concurrent pushes for
         // the same note id.
         const existing = await loadNote(client, input.user_id, incoming.id);
+        if (input.textOnly && existing && (
+          existing.type !== "text" || existing.media_uri !== null ||
+          existing.media_hash !== null || existing.duration_ms !== null
+        )) {
+          throw new BadRequest("note is outside text sync");
+        }
         const resolved = existing ? mergeNotes(existing, local) : local;
 
         if (
@@ -559,13 +665,47 @@ export async function pushChanges(input: {
           resolved.media_uri = existing.media_uri;
         }
 
+        let conflictCopy: ConflictCopy | null = null;
+        let conflictSeq: string | null = null;
+        if (input.textOnly && existing) {
+          const loser = detectTextConflict(
+            existing,
+            local,
+            incoming.base_content_hash,
+            resolved,
+          );
+          if (loser !== null) {
+            const conflictId = deterministicConflictId(
+              input.user_id,
+              incoming.id,
+              incoming.base_content_hash!,
+              sha256Hex(loser.content!),
+            );
+            conflictSeq = await insertConflictCopy(
+              client,
+              input.user_id,
+              conflictId,
+              loser,
+              resolved.tag_ids,
+            );
+            if (conflictSeq !== null) {
+              conflictCopy = { note_id: incoming.id, copy_id: conflictId };
+            }
+          }
+        }
+
         // A re-push of what the server already stores — a lost ack, or a
         // push the merge resolved to no change at all. Writing it anyway
         // would mint a fresh sequence for identical bytes and re-broadcast
         // the note to every peer; acknowledging the stored revision instead
         // lets the client adopt it and drain its outbox.
         if (existing && !differs(resolved, existing)) {
-          return { id: incoming.id, rev: existing.rev, seq: null };
+          return {
+            id: incoming.id,
+            rev: existing.rev,
+            seq: conflictSeq,
+            conflictCopy,
+          };
         }
 
         const mergedByServer = existing !== null && differs(resolved, local);
@@ -574,13 +714,21 @@ export async function pushChanges(input: {
           input.user_id,
           resolved,
           mergedByServer,
+          input.textOnly ?? false,
         );
         if (!write) throw new ForeignId(incoming.id);
-        return { id: incoming.id, rev: write.rev, seq: write.seq };
+        const seq =
+          conflictSeq !== null && BigInt(conflictSeq) > BigInt(write.seq)
+            ? conflictSeq
+            : write.seq;
+        return { id: incoming.id, rev: write.rev, seq, conflictCopy };
       });
 
       if (written === null) continue; // reported by the guard
       merged.push({ id: written.id, rev: written.rev });
+      if (written.conflictCopy !== null) {
+        conflictCopies.push(written.conflictCopy);
+      }
       if (written.seq !== null && BigInt(written.seq) > BigInt(cursor)) {
         cursor = written.seq;
       }
@@ -594,6 +742,7 @@ export async function pushChanges(input: {
         canonical_id,
       })),
       rejected,
+      conflict_copies: conflictCopies,
       cursor,
     };
   });
@@ -635,6 +784,7 @@ export async function pullChanges(input: {
   user_id: string;
   device_id: string;
   since?: string | null;
+  textOnly?: boolean;
 }): Promise<PullResult> {
   const sinceSeq = input.since ?? "0";
   if (!/^\d+$/.test(sinceSeq)) {
@@ -663,10 +813,12 @@ export async function pullChanges(input: {
          LEFT JOIN note_tags nt ON nt.note_id = n.id
         WHERE n.user_id = $1
           AND n.seq > $2
+          AND (NOT $4::boolean OR (n.type = 'text' AND n.media_uri IS NULL
+            AND n.media_hash IS NULL AND n.duration_ms IS NULL))
         GROUP BY n.id
         ORDER BY n.seq ASC
         LIMIT $3`,
-      [input.user_id, sinceSeq, limit],
+      [input.user_id, sinceSeq, limit, input.textOnly ?? false],
     );
 
     // Paged, like the notes query. It used to have no LIMIT at all, which is

@@ -96,13 +96,19 @@ extension NexLibraryServices on NexServices {
 
   Future<List<Note>> search(SearchFilters filters) => worker.search(filters);
 
-  Future<void> purgeDeletedBefore(DateTime cutoff) =>
-      worker.purgeDeletedBefore(cutoff, syncConfigured: _purgeMustRespectSync);
+  Future<void> purgeDeletedBefore(DateTime cutoff) => worker.purgeDeletedBefore(
+    cutoff,
+    syncConfigured: _purgeMustRespectSync,
+    textOnly: _protectTextSyncDeletions,
+  );
 
   /// A link's picture is not let go of here: the sweep at the next launch
   /// does that for every note that is gone (2.8.3).
-  Future<bool> purgeNote(String id) =>
-      worker.purgeNote(id, syncConfigured: _purgeMustRespectSync);
+  Future<bool> purgeNote(String id) => worker.purgeNote(
+    id,
+    syncConfigured: _purgeMustRespectSync,
+    textOnly: _protectTextSyncDeletions,
+  );
 
   /// Whether [id] is a note the library still shows — not deleted.
   Future<bool> noteExists(String id) async => await worker.getById(id) != null;
@@ -114,8 +120,10 @@ extension NexLibraryServices on NexServices {
     ...await worker.existingNoteIds(ids),
   };
 
-  Future<void> purgeAllDeleted() =>
-      worker.purgeAllDeleted(syncConfigured: _purgeMustRespectSync);
+  Future<void> purgeAllDeleted() => worker.purgeAllDeleted(
+    syncConfigured: _purgeMustRespectSync,
+    textOnly: _protectTextSyncDeletions,
+  );
 
   /// Whether a purge has a server it must not strand a deletion on — the
   /// same thing the auto-sync service asks before it runs. The purge
@@ -123,8 +131,20 @@ extension NexLibraryServices on NexServices {
   /// preferences and cannot ask for itself.
   bool get _purgeMustRespectSync => _preferences.syncBaseUrl != null;
 
+  // A disconnected phone may re-pair to the same library. Keep tombstones
+  // until that server has acknowledged them.
+  bool get _protectTextSyncDeletions => _preferences.textSyncPairing != null;
+
   bool purgeWaitsForSync(Note note) =>
-      _purgeMustRespectSync && note.syncState != SyncState.synced;
+      (_purgeMustRespectSync ||
+          (_protectTextSyncDeletions &&
+              note.type == NoteType.text &&
+              note.attachmentCount == 0 &&
+              note.dueAt == null &&
+              note.mediaUri == null &&
+              note.mediaHash == null &&
+              note.durationMs == null)) &&
+      note.syncState != SyncState.synced;
 
   /// Clears attachment files no note points at any more, at most once a day.
   ///

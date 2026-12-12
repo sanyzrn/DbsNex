@@ -14,9 +14,10 @@ import '../platform/private_clipboard.dart';
 /// two handles across 44 characters and finding Copy in a menu — for the
 /// one string that, lost, makes the backup unreadable.
 class NexRecoveryCode extends StatefulWidget {
-  const NexRecoveryCode(this.code, {super.key});
+  const NexRecoveryCode(this.code, {super.key, this.copyLabel});
 
   final String code;
+  final String? copyLabel;
 
   @override
   State<NexRecoveryCode> createState() => _NexRecoveryCodeState();
@@ -52,7 +53,7 @@ class _NexRecoveryCodeState extends State<NexRecoveryCode> {
     // button that neither read the code nor copied it.
     return Semantics(
       button: true,
-      label: '${l10n.recoveryCodeCopy}: ${widget.code}',
+      label: '${widget.copyLabel ?? l10n.recoveryCodeCopy}: ${widget.code}',
       onTap: () => unawaited(_copy()),
       excludeSemantics: true,
       child: Material(

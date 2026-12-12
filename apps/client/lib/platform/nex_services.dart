@@ -46,6 +46,7 @@ import 'voice_spool.dart';
 import 'chat_history.dart';
 import 'export_cache.dart';
 import 'db_worker.dart';
+import 'db_worker_error.dart';
 
 import 'package:nex_ai/cloud.dart';
 
@@ -55,6 +56,7 @@ import 'photo_encoding.dart';
 import 'media_picker_impl.dart';
 import 'crash_reporter.dart';
 import 'nex_preferences.dart';
+import 'text_sync_pairing.dart';
 import 'profile_photo.dart';
 import 'local_ai_support.dart';
 import 'model_store.dart';
@@ -76,13 +78,8 @@ part 'services/ringing_services.dart';
 part 'services/habit_notification_services.dart';
 part 'services/auto_sync_services.dart';
 
-/// Thrown when sync is invoked before the device has been paired with a server.
-class SyncNotConfigured implements Exception {
-  const SyncNotConfigured();
-
-  @override
-  String toString() =>
-      'Sync is not configured. Pair this device with a Nex server first.';
+class DisconnectTextSyncBeforeRestore implements Exception {
+  const DisconnectTextSyncBeforeRestore();
 }
 
 /// No files have been replaced when authorization is declined or unavailable.
@@ -117,7 +114,6 @@ class NexServices {
     NexReminders? reminders,
   }) : reminders = reminders ?? NexReminders() {
     _startDailyNudge();
-    _armAutoSyncRhythm();
   }
 
   final NexDb worker;
@@ -157,7 +153,16 @@ class NexServices {
   Timer? _autoSyncTimer;
   Timer? _autoSyncPeriodicTimer;
   DateTime _autoSyncQuietUntil = DateTime.fromMillisecondsSinceEpoch(0);
-  bool _autoSyncInFlight = false;
+  Future<void>? _textSyncFlight;
+  bool _textSyncForeground = false;
+  bool _manualTextSyncQueued = false;
+  bool _disconnectingTextSync = false;
+  bool _pairingTextSync = false;
+  final textSyncStatus = ValueNotifier((
+    phase: TextSyncPhase.idle,
+    pending: false,
+    conflictCopies: 0,
+  ));
 
   /// The reminder plane's one lane — see `NexIntegrityServices`' extension
   /// comment for why a queue exists at all.
@@ -742,11 +747,18 @@ class NexServices {
     await worker.close();
   }
 
-  Future<void> dispose() async {
+  Future<void>? _disposal;
+
+  // A restart and the owner of the old graph can both request teardown.
+  // They must wait for the same cleanup, including notifier disposal.
+  Future<void> dispose() => _disposal ??= _dispose();
+
+  Future<void> _dispose() async {
     _nudgeEpoch++;
     _nudgeTimer?.cancel();
     _autoSyncTimer?.cancel();
     _autoSyncPeriodicTimer?.cancel();
+    _textSyncForeground = false;
     if (_nudgePreferenceListener case final listener?) {
       _preferences.removeListener(listener);
       _nudgePreferenceListener = null;
@@ -765,6 +777,7 @@ class NexServices {
     await _moduleController.close();
     await _moduleDraftController.close();
     await _closeOnce();
+    textSyncStatus.dispose();
   }
 
   /// How long [dispose] waits for the in-flight daily-nudge plan.

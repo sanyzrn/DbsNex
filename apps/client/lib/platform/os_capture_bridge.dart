@@ -565,8 +565,11 @@ class OsCaptureBridge {
   /// images all along.
   static Future<PickedOsFile?> pickFile({
     Future<XFile?> Function()? selectFile,
+    bool backup = false,
   }) async {
-    if (!isSupported) {
+    // BackupScreen calls this only on Android. A backup uses the same picker
+    // but can be much larger than the attachment limit.
+    if (!backup && !isSupported) {
       final file = await (selectFile ?? openFile)();
       if (file == null) return null;
       final bytes = await file.length();
@@ -585,7 +588,10 @@ class OsCaptureBridge {
         mimeType: file.mimeType,
       );
     }
-    final result = await _channel.invokeMethod<dynamic>('pickFile');
+    final result = await _channel.invokeMethod<dynamic>(
+      'pickFile',
+      backup ? {'backup': true} : null,
+    );
     if (result == null) return null;
     if (result is String) {
       // Legacy string path — basename may be a cache placeholder.
@@ -606,6 +612,9 @@ class OsCaptureBridge {
             limit: defaultMaxAttachmentBytes,
           ),
         );
+      }
+      if (result['error'] == 'storage') {
+        throw PlatformException(code: 'backup_storage');
       }
       if (result['error'] != null) {
         throw PlatformException(code: 'attachment_unreadable');

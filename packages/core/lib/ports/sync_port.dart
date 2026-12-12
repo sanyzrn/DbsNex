@@ -13,6 +13,7 @@ class SyncResult {
     this.mediaDeduped = const [],
     this.rejected = const [],
     this.skippedUnknownTypes = 0,
+    this.conflictCopies = 0,
   });
 
   final int pushed;
@@ -35,6 +36,10 @@ class SyncResult {
   /// representation for them — but the cycle keeps going, so one note from a
   /// newer peer can no longer wedge the cursor behind it forever.
   final int skippedUnknownTypes;
+
+  /// Number of conflict copies created during this sync cycle so neither
+  /// offline edit was silently overwritten.
+  final int conflictCopies;
 }
 
 /// Transport contract for v2 sync. Declared in core; implemented in data.

@@ -173,9 +173,10 @@ heading's, a link's, a picker — is drawn the same way: the same width (at leas
 180, at most 320), rounded `NexRadius.lg` corners on a raised surface, an icon
 on every action line, the words in `bodyMedium`, and red for what destroys.
 
-- The note hold menu leaves its source card sharp. A single light blur and
-  stronger dim sit behind the menu, clipped around the card; high contrast
-  uses dimming alone. Other menu backdrops keep the standard dim.
+- The note hold menu lifts the card above the timeline controls. Leave the
+  original slot in place and reveal the menu away from the card, down below
+  it or up above it. A single light blur and stronger dim sit behind both.
+  High contrast uses dimming alone. Other menus keep the standard dim.
 - Build one with **`NexPopupMenuButton`** and **`nexMenuItem`** (`nexShowContextMenu`
   at a pointer). Never a bare `PopupMenuButton`, `PopupMenuItem` or `showMenu` —
   `test/menu_rule_test.dart` fails on them.

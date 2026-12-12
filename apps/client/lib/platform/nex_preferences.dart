@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart' show TextSyncPairing;
 import 'package:nex_ui/nex_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +20,7 @@ import 'chat_history.dart';
 import 'editor_drafts.dart';
 import 'hold_menu.dart';
 import 'theme_presets.dart';
+import 'text_sync_pairing.dart';
 import 'timeline_shelves.dart';
 import 'vault_store.dart';
 
@@ -39,6 +41,7 @@ part 'preferences/profile_preferences.dart';
 part 'preferences/restore_recovery_preferences.dart';
 part 'preferences/security_preferences.dart';
 part 'preferences/service_preferences.dart';
+part 'preferences/text_sync_preferences.dart';
 part 'preferences/typing_notify_preferences.dart';
 
 /// Temporarily paused by the owner in 2.0.6. Stored preferences are retained
@@ -172,6 +175,7 @@ class NexPreferences extends _PreferencesStore
         _ProfilePreferences,
         _LibraryPreferences,
         _ServicePreferences,
+        _TextSyncPreferences,
         _RestoreRecoveryPreferences,
         _BackupFolderPreferences,
         _CyclePreferences,
@@ -194,6 +198,7 @@ class NexPreferences extends _PreferencesStore
       key != _kSyncBaseUrl &&
       !key.startsWith('ai.key.') &&
       !key.startsWith('restore.') &&
+      !key.startsWith('sync.beta.') &&
       // A folder grant belongs to the phone that was given it.
       !key.startsWith('backup_folder.');
 
@@ -414,6 +419,7 @@ class NexPreferences extends _PreferencesStore
       const FlutterSecureStorage(aOptions: AndroidOptions(resetOnError: false)),
     );
     await preferences._migrateAndHydrateApiKeys();
+    if (nexTextSyncBetaAvailable) await preferences._loadTextSyncPairing();
     return preferences;
   }
 

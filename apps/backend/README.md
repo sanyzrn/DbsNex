@@ -4,9 +4,8 @@ Node.js + PostgreSQL REST/JSON API for cross-device sync. It is built and
 tested — device auth (`/auth`), the sync exchange (`/sync`), read routes
 (`/notes`, `/tags`), feedback (`/feedback`) and health checks
 (`/health`, `/health/live`, `/health/ready`) — and CI runs the live
-SyncClient against it with PostgreSQL. It is **not deployed and has no
-pairing flow in the app yet**; that is release 2.0's work (Phase 2,
-04-architecture.md → Sequencing, and items 9–12 in `docs/11-roadmap-2.0.md`).
+SyncClient against it with PostgreSQL. The Android pairing screen is available
+in an opt-in test build.
 
 ## Run locally
 
@@ -23,6 +22,27 @@ npm run dev        # http://localhost:4000/health
 A local PostgreSQL instance is expected at `DATABASE_URL`. If it is not
 running, the API still starts and `/health` reports `"database": "down"` —
 reads fail open (06-development.md → Error Handling).
+
+## Android text sync beta
+
+- Use a dedicated test database and synthetic data. Start the backend with
+  `NEX_ENABLE_TEXT_SYNC_BETA=1` in a non-production environment. Serve it through
+  HTTPS with a certificate the Android test devices trust.
+- For the first device, provision a test library in `users` and a short-lived
+  one-use code in `pairing_codes` (SHA-256 of a random 32-byte base64url code).
+  An already-paired phone can issue the next code from the app. Devices use
+  separate expiring tokens. Disconnect requests revocation on the server and
+  clears the token locally even when offline.
+- Build Android in debug or profile mode with
+  `--dart-define=NEX_TEXT_SYNC_BETA=true`. Open **Settings → Data and backup →
+  Device sync beta**. The same local library can pair again to the same test
+  library and HTTPS address after disconnect.
+- For the local integration suite, use the synthetic device fixtures from
+  CI's sync matrix. Set `NEX_TEST_MODE=1` only on the disposable matrix server
+  so the suite can reset its fixture library. Run
+  `RUN_SYNC_MATRIX=1 RUN_TEXT_SYNC_MATRIX=1 dart test --concurrency=1 test/sync_matrix_test.dart test/text_sync_matrix_test.dart`
+  in `packages/data` with `SYNC_BASE_URL`, `SYNC_TOKEN_DEVICE_A`,
+  `SYNC_TOKEN_DEVICE_B` and the server's `SYNC_PAGE_SIZE` set.
 
 ## Verify
 

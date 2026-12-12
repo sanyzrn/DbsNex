@@ -15,21 +15,13 @@ extension _TimelineBody on TimelineScreenState {
   /// is reported without taking the local reload down with it: the notes on
   /// this device are the point, and they reloaded either way.
   Future<void> _refresh() async {
-    final banner = NexBannerHost.of(context);
-    final l10n = AppLocalizations.of(context);
     await Future.wait([
       widget.services.refreshTimeline(),
       _model.loadFilterTags(),
     ]);
-    if (widget.preferences.syncBaseUrl == null) return;
-    try {
-      await widget.services.syncNow();
-    } catch (error) {
-      if (!mounted) return;
-      banner?.show(
-        message: '${l10n.syncFailed} (${NexServices.describeFailure(error)})',
-        kind: NexBannerKind.failed,
-      );
+    if (widget.services.textSyncConnected) {
+      await widget.services.syncTextNow();
+      if (mounted) await _model.loadFilterTags();
     }
   }
 

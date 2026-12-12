@@ -42,6 +42,7 @@ extension NexFolderBackup on NexServices {
           key,
           includeModel: false,
           reuseFresh: true,
+          encryptLibrary: true,
         );
       } catch (error) {
         unawaited(

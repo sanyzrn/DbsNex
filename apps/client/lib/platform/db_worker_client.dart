@@ -514,26 +514,35 @@ mixin _DbClient implements NexDb {
   Future<void> purgeDeletedBefore(
     DateTime cutoff, {
     bool syncConfigured = false,
+    bool textOnly = false,
   }) => _send<void>(_DbCommand.purgeDeletedBefore, {
     'cutoff': cutoff,
     'syncConfigured': syncConfigured,
+    'textOnly': textOnly,
   });
 
   @override
   Future<int> sweepOrphanMedia() => _send<int>(_DbCommand.sweepOrphanMedia);
 
   @override
-  Future<bool> purgeNote(String id, {bool syncConfigured = false}) =>
-      _send<bool>(_DbCommand.purgeNote, {
-        'id': id,
-        'syncConfigured': syncConfigured,
-      });
+  Future<bool> purgeNote(
+    String id, {
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) => _send<bool>(_DbCommand.purgeNote, {
+    'id': id,
+    'syncConfigured': syncConfigured,
+    'textOnly': textOnly,
+  });
 
   @override
-  Future<void> purgeAllDeleted({bool syncConfigured = false}) => _send<void>(
-    _DbCommand.purgeAllDeleted,
-    {'syncConfigured': syncConfigured},
-  );
+  Future<void> purgeAllDeleted({
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) => _send<void>(_DbCommand.purgeAllDeleted, {
+    'syncConfigured': syncConfigured,
+    'textOnly': textOnly,
+  });
 
   @override
   Future<List<TagUsage>> tagUsage({bool timelineOnly = false}) =>
@@ -637,12 +646,17 @@ mixin _DbClient implements NexDb {
   /// deliberately withholds — so it is built here, inside the isolate that owns
   /// it, rather than on the UI isolate where it has nothing to talk to.
   @override
-  Future<SyncResult> sync({required String baseUrl, String? bearerToken}) =>
-      _send<SyncResult>(_DbCommand.sync, {
-        'baseUrl': baseUrl,
-        'bearerToken': bearerToken,
-      });
+  Future<SyncResult> sync({
+    required String baseUrl,
+    String? bearerToken,
+    String? pairedDeviceId,
+  }) => _send<SyncResult>(_DbCommand.sync, {
+    'baseUrl': baseUrl,
+    'bearerToken': bearerToken,
+    'pairedDeviceId': pairedDeviceId,
+  });
 
   @override
-  Future<bool> pendingSyncWork() => _send<bool>(_DbCommand.pendingSyncWork);
+  Future<bool> pendingSyncWork({bool textOnly = false}) =>
+      _send<bool>(_DbCommand.pendingSyncWork, {'textOnly': textOnly});
 }

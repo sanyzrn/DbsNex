@@ -3077,7 +3077,7 @@ abstract class AppLocalizations {
   /// No description provided for @fullBackupSub.
   ///
   /// In en, this message translates to:
-  /// **'One file for a new phone: your notes, with settings and keys encrypted'**
+  /// **'One file for a new phone: everything encrypted with a recovery code'**
   String get fullBackupSub;
 
   /// No description provided for @exportNotes.
@@ -3103,6 +3103,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A complete backup, a backup, or a Nex export (.zip)'**
   String get restoreFromFileSub;
+
+  /// No description provided for @fullBackupAndroidSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Save an encrypted copy on this phone or in Google Drive'**
+  String get fullBackupAndroidSub;
+
+  /// No description provided for @fullBackupAndroidHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This encrypts your library, app settings, assistant history and service keys. Keep the recovery code separately to restore this file. In Android’s file picker, choose a folder on your phone or select Drive if it appears there.'**
+  String get fullBackupAndroidHint;
+
+  /// No description provided for @backupChooseLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where to save'**
+  String get backupChooseLocation;
+
+  /// No description provided for @backupSavedEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backup saved. Keep your recovery code somewhere safe.'**
+  String get backupSavedEncrypted;
+
+  /// No description provided for @backupWrongRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong recovery code, or this backup file is damaged. Check the code and try again.'**
+  String get backupWrongRecoveryCode;
+
+  /// No description provided for @backupRecoveryKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the recovery code saved when this backup was created.'**
+  String get backupRecoveryKeyHint;
+
+  /// No description provided for @backupShowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show code'**
+  String get backupShowCode;
+
+  /// No description provided for @backupHideCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide code'**
+  String get backupHideCode;
+
+  /// No description provided for @backupDisconnectSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect device sync first'**
+  String get backupDisconnectSyncTitle;
+
+  /// No description provided for @backupDisconnectSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring replaces the library on this phone. Disconnect device sync first so libraries don’t mix.'**
+  String get backupDisconnectSyncBody;
+
+  /// No description provided for @backupOpenDeviceSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Open device sync'**
+  String get backupOpenDeviceSync;
+
+  /// No description provided for @restoreAndroidSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Nex backup or export from this phone or Google Drive'**
+  String get restoreAndroidSub;
+
+  /// No description provided for @restoreFullBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current library and settings with this backup? Nex keeps a safety copy of the current library on this device. If the file includes a private vault, Nex asks you to unlock the vault before replacing it.'**
+  String get restoreFullBody;
+
+  /// No description provided for @backupReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the selected file. Check your connection if the file is in Google Drive and try again.'**
+  String get backupReadFailed;
+
+  /// No description provided for @backupReadStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space on this phone to open the backup, then try again.'**
+  String get backupReadStorage;
 
   /// Heading above export and import
   ///
@@ -7541,7 +7631,7 @@ abstract class AppLocalizations {
   /// No description provided for @fullBackupPrivateHint.
   ///
   /// In en, this message translates to:
-  /// **'Includes the library, settings and API keys. Settings and keys are encrypted; library files and the optional model are not. Save this recovery code separately: without it the settings and keys cannot be restored. This backup can replace your current library.'**
+  /// **'Encrypts your library, settings and API keys with this recovery code. Save the code separately: without it this backup cannot be restored. This backup can replace your current library.'**
   String get fullBackupPrivateHint;
 
   /// No description provided for @backupKeySaved.
@@ -8297,7 +8387,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupFolderExplained.
   ///
   /// In en, this message translates to:
-  /// **'Once a day while Nex is open, a complete backup — notes, media, settings and service keys, never the private vault — goes into a folder you choose: on this phone, or one that Google Drive, Nextcloud or Syncthing offers in the picker. The newest three are kept. Settings and keys in it are encrypted with a recovery code; the notes are not, so choose a folder you trust.'**
+  /// **'Once a day while Nex is open, an encrypted complete backup — notes, media, settings and service keys, never the private vault — goes into a folder you choose: on this phone, or one that Google Drive, Nextcloud or Syncthing offers in the picker. The newest three are kept. Everything in it is locked with your recovery code.'**
   String get backupFolderExplained;
 
   /// No description provided for @backupFolderChoose.
@@ -8309,7 +8399,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupFolderKeyHint.
   ///
   /// In en, this message translates to:
-  /// **'Every automatic copy is locked with this recovery code. Keep it somewhere other than this phone: without it the settings and keys in a copy cannot be restored.'**
+  /// **'Every automatic copy is encrypted with this recovery code. Keep it somewhere other than this phone: without it a copy cannot be restored.'**
   String get backupFolderKeyHint;
 
   /// No description provided for @backupFolderStatus.
@@ -11059,6 +11149,450 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Formatting'**
   String get formatMenu;
+
+  /// No description provided for @textSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device sync beta'**
+  String get textSyncTitle;
+
+  /// No description provided for @textSyncInvalidServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid HTTPS server address (for example, https://sync.example.com).'**
+  String get textSyncInvalidServer;
+
+  /// No description provided for @textSyncInvalidCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code is invalid, already used, or expired. Generate a fresh code and try again.'**
+  String get textSyncInvalidCode;
+
+  /// No description provided for @textSyncDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Device sync beta is turned off on this server.'**
+  String get textSyncDisabled;
+
+  /// No description provided for @textSyncServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned an error ({code}). Try again shortly.'**
+  String textSyncServerError(String code);
+
+  /// No description provided for @textSyncInvalidResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'This server did not return a valid pairing response. Check the server address.'**
+  String get textSyncInvalidResponse;
+
+  /// No description provided for @textSyncUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach the server. Check your internet connection and server address.'**
+  String get textSyncUnreachable;
+
+  /// No description provided for @textSyncDifferentServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This library is linked to a different sync server. Use “Use a different server” to switch.'**
+  String get textSyncDifferentServer;
+
+  /// No description provided for @textSyncDifferentLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'That pairing code belongs to a different library than the one linked to this phone.'**
+  String get textSyncDifferentLibrary;
+
+  /// No description provided for @textSyncRequestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the request. Check the server and pairing code.'**
+  String get textSyncRequestFailed;
+
+  /// No description provided for @textSyncInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair another phone'**
+  String get textSyncInvite;
+
+  /// No description provided for @textSyncInviteInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both this server address and one-use code on the other phone. Expires {expiry}.'**
+  String textSyncInviteInstructions(String expiry);
+
+  /// No description provided for @textSyncServer.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTPS server'**
+  String get textSyncServer;
+
+  /// No description provided for @textSyncCopyServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy server address'**
+  String get textSyncCopyServer;
+
+  /// No description provided for @textSyncOneUseCode.
+  ///
+  /// In en, this message translates to:
+  /// **'One-use pairing code'**
+  String get textSyncOneUseCode;
+
+  /// No description provided for @textSyncCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy pairing code'**
+  String get textSyncCopyCode;
+
+  /// No description provided for @textSyncDisconnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect this phone?'**
+  String get textSyncDisconnectTitle;
+
+  /// No description provided for @textSyncDisconnectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync stops on this phone and its local notes stay here.'**
+  String get textSyncDisconnectBody;
+
+  /// No description provided for @textSyncDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get textSyncDisconnect;
+
+  /// No description provided for @textSyncFreshCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a fresh pairing code from another paired phone or server operator.'**
+  String get textSyncFreshCode;
+
+  /// No description provided for @textSyncDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone disconnected'**
+  String get textSyncDisconnected;
+
+  /// No description provided for @textSyncRevocationUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone disconnected locally. The server could not confirm revocation.'**
+  String get textSyncRevocationUnconfirmed;
+
+  /// No description provided for @textSyncSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a different sync server?'**
+  String get textSyncSwitchTitle;
+
+  /// No description provided for @textSyncSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your local notes stay on this phone. Pairing with a different library can combine its plain text notes with this phone.'**
+  String get textSyncSwitchBody;
+
+  /// No description provided for @textSyncSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch server'**
+  String get textSyncSwitch;
+
+  /// No description provided for @textSyncOfflineOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline only · not syncing'**
+  String get textSyncOfflineOnly;
+
+  /// No description provided for @textSyncOfflineOnlyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nex works fully offline. Nothing is uploaded unless you pair this phone.'**
+  String get textSyncOfflineOnlyDetail;
+
+  /// No description provided for @textSyncConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get textSyncConnected;
+
+  /// No description provided for @textSyncPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes waiting to sync'**
+  String get textSyncPending;
+
+  /// No description provided for @textSyncSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'All eligible text notes synced'**
+  String get textSyncSynced;
+
+  /// No description provided for @textSyncSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get textSyncSyncing;
+
+  /// No description provided for @textSyncSyncingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchanging eligible plain text notes and tags'**
+  String get textSyncSyncingDetail;
+
+  /// No description provided for @textSyncOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · changes kept on this phone'**
+  String get textSyncOffline;
+
+  /// No description provided for @textSyncOfflineDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending edits will sync automatically when you reconnect.'**
+  String get textSyncOfflineDetail;
+
+  /// No description provided for @textSyncExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Access expired or revoked'**
+  String get textSyncExpired;
+
+  /// No description provided for @textSyncExpiredDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect and pair again with a fresh code to resume syncing.'**
+  String get textSyncExpiredDetail;
+
+  /// No description provided for @textSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync needs attention'**
+  String get textSyncFailed;
+
+  /// No description provided for @textSyncFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your notes are safe on this phone. Tap Sync now to retry.'**
+  String get textSyncFailedDetail;
+
+  /// No description provided for @textSyncLastSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful sync {date}'**
+  String textSyncLastSuccess(String date);
+
+  /// No description provided for @textSyncConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved a copy for a conflicting offline edit so nothing was overwritten.'**
+  String get textSyncConflict;
+
+  /// No description provided for @textSyncOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get textSyncOk;
+
+  /// No description provided for @textSyncReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get textSyncReconnect;
+
+  /// No description provided for @textSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get textSyncNow;
+
+  /// No description provided for @textSyncDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & access'**
+  String get textSyncDevices;
+
+  /// No description provided for @textSyncInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a one-use code for a second phone'**
+  String get textSyncInviteHint;
+
+  /// No description provided for @textSyncDisconnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing and keep all notes on this phone'**
+  String get textSyncDisconnectHint;
+
+  /// No description provided for @textSyncPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair this phone'**
+  String get textSyncPair;
+
+  /// No description provided for @textSyncPairHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a one-time code from the test server operator or a phone already paired to it.'**
+  String get textSyncPairHint;
+
+  /// No description provided for @textSyncPreviousServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This library was previously linked to this server so notes from different libraries stay separate.'**
+  String get textSyncPreviousServer;
+
+  /// No description provided for @textSyncChangeServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a different server'**
+  String get textSyncChangeServer;
+
+  /// No description provided for @textSyncCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code'**
+  String get textSyncCode;
+
+  /// No description provided for @textSyncEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair and enable sync'**
+  String get textSyncEnable;
+
+  /// No description provided for @textSyncIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'What syncs between paired phones'**
+  String get textSyncIncluded;
+
+  /// No description provided for @textSyncText.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text notes & edits'**
+  String get textSyncText;
+
+  /// No description provided for @textSyncTextDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced while Nex is open. Conflicting offline edits save a copy so nothing is overwritten.'**
+  String get textSyncTextDetail;
+
+  /// No description provided for @textSyncTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags added to notes'**
+  String get textSyncTags;
+
+  /// No description provided for @textSyncDeletions.
+  ///
+  /// In en, this message translates to:
+  /// **'Note deletions'**
+  String get textSyncDeletions;
+
+  /// No description provided for @textSyncDeletionsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted notes move to Trash on the other phone.'**
+  String get textSyncDeletionsDetail;
+
+  /// No description provided for @textSyncExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'What stays on this phone only'**
+  String get textSyncExcluded;
+
+  /// No description provided for @textSyncMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos, voice notes, files & notes with attachments'**
+  String get textSyncMedia;
+
+  /// No description provided for @textSyncReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes with reminders or schedules'**
+  String get textSyncReminders;
+
+  /// No description provided for @textSyncModules.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebooks & modules'**
+  String get textSyncModules;
+
+  /// No description provided for @textSyncModulesDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle, habits, installments, warranties, and other module records.'**
+  String get textSyncModulesDetail;
+
+  /// No description provided for @textSyncPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private vault, settings, AI keys & offline model'**
+  String get textSyncPrivate;
+
+  /// No description provided for @textSyncLocalChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag deletions & notes restored from Trash after sync'**
+  String get textSyncLocalChanges;
+
+  /// No description provided for @textSyncTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backup & phone transfer'**
+  String get textSyncTransfer;
+
+  /// No description provided for @textSyncTransferDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Live sync sends plain text over HTTPS to the server you choose (which can read it). Use Backup & restore for an encrypted copy of everything, including Google Drive.'**
+  String get textSyncTransferDetail;
+
+  /// No description provided for @textSyncOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get textSyncOff;
+
+  /// No description provided for @textSyncSyncingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get textSyncSyncingShort;
+
+  /// No description provided for @textSyncOfflineShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get textSyncOfflineShort;
+
+  /// No description provided for @textSyncExpiredShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect needed'**
+  String get textSyncExpiredShort;
+
+  /// No description provided for @textSyncFailedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get textSyncFailedShort;
+
+  /// No description provided for @textSyncPendingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes waiting'**
+  String get textSyncPendingShort;
+
+  /// No description provided for @syncServerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://sync.example.com'**
+  String get syncServerHint;
 }
 
 class _AppLocalizationsDelegate

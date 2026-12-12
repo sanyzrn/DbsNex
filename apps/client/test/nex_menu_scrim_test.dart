@@ -134,11 +134,13 @@ void main() {
         ),
       );
       await tester.longPress(find.text('Hold this'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      final strength = tester
+          .widget<NexHoldMenuBackdrop>(find.byType(NexHoldMenuBackdrop))
+          .strength;
+      expect(strength, reduced ? equals(1.0) : inExclusiveRange(0, 1));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<MenuAnchor>(find.byType(MenuAnchor)).animated,
-        !reduced,
-      );
       await tester.tapAt(const Offset(750, 400));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 32));
@@ -204,23 +206,27 @@ void main() {
         matching: find.byType(BackdropFilter),
       );
       expect(backdrop, findsOneWidget);
-      final mask = find.ancestor(of: backdrop, matching: find.byType(ClipPath));
-      final card = tester.getRect(find.byType(NoteContextMenu));
-      final overlayOrigin = tester.getTopLeft(mask);
-      final path = tester
-          .widget<ClipPath>(mask)
+      // The actual card is painted above the blurred timeline. Its clip
+      // keeps the area outside the rounded corners dim, too.
+      final clip = find
+          .ancestor(of: find.text('note'), matching: find.byType(ClipRRect))
+          .first;
+      final shape = tester
+          .widget<ClipRRect>(clip)
           .clipper!
-          .getClip(tester.getSize(mask));
-      expect(path.contains(card.center - overlayOrigin), isFalse);
-      // The area right beside the card and outside its rounded corner is
-      // shaded and blurred, not a clear rectangle around the card.
+          .getClip(tester.getSize(clip));
+      expect(shape.contains(shape.center), isTrue);
+      expect(shape.contains(const Offset(1, 1)), isFalse);
       expect(
-        path.contains(card.centerLeft - overlayOrigin - const Offset(2, 0)),
-        isTrue,
+        find.ancestor(
+          of: find.text('note'),
+          matching: find.byType(BackdropFilter),
+        ),
+        findsNothing,
       );
       expect(
-        path.contains(card.topLeft - overlayOrigin + const Offset(1, 1)),
-        isTrue,
+        tester.getRect(clip),
+        tester.getRect(find.byType(NoteContextMenu)),
       );
       await dismiss(tester);
       expect(find.text('Copy'), findsNothing);
@@ -377,7 +383,7 @@ void main() {
     expect(find.text('Copy'), findsNothing);
   });
 
-  testWidgets('hold menu cutout respects directional cardInsets in RTL', (
+  testWidgets('hold menu preview respects directional cardInsets in RTL', (
     tester,
   ) async {
     const insets = EdgeInsetsDirectional.fromSTEB(24, 8, 12, 8);
@@ -413,22 +419,18 @@ void main() {
       matching: find.byType(BackdropFilter),
     );
     expect(backdrop, findsOneWidget);
-    final mask = find.ancestor(of: backdrop, matching: find.byType(ClipPath));
-    final box = tester.getRect(find.byType(NoteContextMenu));
-    final overlayOrigin = tester.getTopLeft(mask);
-    final path = tester
-        .widget<ClipPath>(mask)
+    final clip = find
+        .ancestor(of: find.text('یادداشت'), matching: find.byType(ClipRRect))
+        .first;
+    final shape = tester
+        .widget<ClipRRect>(clip)
         .clipper!
-        .getClip(tester.getSize(mask));
+        .getClip(tester.getSize(clip));
     // In RTL, start=24 is on the right, end=12 is on the left.
-    expect(path.contains(box.center - overlayOrigin), isFalse);
+    expect(shape.outerRect, const Rect.fromLTRB(12, 8, 216, 112));
     expect(
-      path.contains(box.centerRight - overlayOrigin - const Offset(20, 0)),
-      isTrue,
-    );
-    expect(
-      path.contains(box.centerLeft - overlayOrigin + const Offset(16, 0)),
-      isFalse,
+      tester.getRect(find.byType(NexMenuPanel)).right,
+      tester.getRect(clip).right - 24,
     );
     await dismiss(tester);
   });

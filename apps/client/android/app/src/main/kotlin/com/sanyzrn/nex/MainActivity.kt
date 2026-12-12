@@ -100,6 +100,7 @@ open class MainActivity : FlutterFragmentActivity() {
         next
     }
     private var picker: MethodChannel.Result? = null
+    private var pickingBackup = false
 
     /** Waiting on the folder picker for automatic backups (W1.6). */
     private var folderPicker: MethodChannel.Result? = null
@@ -547,26 +548,40 @@ open class MainActivity : FlutterFragmentActivity() {
                 // Only the app's own files (SEC-05): this channel takes a path
                 // from Dart, and a path is all it takes to export a file.
                 val source = inAppStorage(path)
-                if (source == null || name == null || !source.isFile) {
+                if (source == null || name == null || !source.isFile || saver != null) {
                     result.success("failed")
                 } else {
-                    // A second request while the dialog is up answers the
-                    // first as cancelled rather than leaving it hanging.
-                    saver?.let { runCatching { it.success("cancelled") } }
                     saver = result
                     pendingSave = source
-                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = mime
-                        putExtra(Intent.EXTRA_TITLE, name)
-                    }, SAVE_REQUEST)
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = mime
+                            putExtra(Intent.EXTRA_TITLE, name)
+                        }, SAVE_REQUEST)
+                    } catch (_: Exception) {
+                        saver = null
+                        pendingSave = null
+                        result.success("failed")
+                    }
                 }
             }
             "pickFile" -> {
-                picker = result
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE)
-                }, 9911)
+                if (picker != null) {
+                    result.success(mapOf("error" to "unreadable"))
+                } else {
+                    picker = result
+                    pickingBackup = call.argument<Boolean>("backup") == true
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE)
+                        }, 9911)
+                    } catch (_: Exception) {
+                        picker = null
+                        pickingBackup = false
+                        result.success(mapOf("error" to "unreadable"))
+                    }
+                }
             }
             "pdfPage" -> {
                 val path = call.argument<String>("path")
@@ -643,6 +658,7 @@ open class MainActivity : FlutterFragmentActivity() {
         }
         if (requestCode != 9911) return
         val result = picker.also { picker = null } ?: return
+        val backup = pickingBackup.also { pickingBackup = false }
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) {
             result.success(null)
@@ -654,7 +670,7 @@ open class MainActivity : FlutterFragmentActivity() {
         // awaiting the result anyway. Picking a large file froze the app until
         // the copy finished, and past five seconds that is the system's
         // "Nex isn't responding" dialog.
-        replyAsync(result, ioExecutor) { copyUri(uri) }
+        replyAsync(result, ioExecutor) { copyUri(uri, backup = backup) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1116,7 +1132,9 @@ open class MainActivity : FlutterFragmentActivity() {
         copyUri(uri, file)?.get("path")
     }
 
-    private fun copyUri(uri: Uri, destination: File? = null): Map<String, String>? {
+    private fun copyUri(
+        uri: Uri, destination: File? = null, backup: Boolean = false,
+    ): Map<String, String>? {
       return try {
         // An exported Activity must not copy its own private files on behalf
         // of another app, including through a symlink or our FileProvider.
@@ -1130,14 +1148,23 @@ open class MainActivity : FlutterFragmentActivity() {
         val own = packageManager.resolveContentProvider(uri.authority ?: "", 0)
             ?.applicationInfo?.uid == applicationInfo.uid
         val sharedOut = if (own) ownSharedFile(uri) ?: return null else null
-        val name = sharedOut?.name ?: displayName(uri) ?: "shared-${System.currentTimeMillis()}"
-        val declaredSize = sharedOut?.length() ?: sizeOf(uri)
-        if (declaredSize > MAX_ATTACHMENT_BYTES) {
-            return mapOf("error" to "too_large", "filename" to name,
+        val name = sharedOut?.name ?: runCatching { displayName(uri) }.getOrNull()
+            ?: "shared-${System.currentTimeMillis()}"
+        val mime = runCatching { contentResolver.getType(uri) }.getOrNull()
+            ?: "application/octet-stream"
+        val declaredSize = sharedOut?.length() ?: sizeOf(uri, useDescriptor = !backup)
+        // A complete backup can contain a multi-gigabyte model. Its limit is
+        // the available cache space, not the limit for a note attachment.
+        val limit = if (backup) cacheDir.usableSpace else MAX_ATTACHMENT_BYTES
+        val sizeError = if (backup) "storage" else "too_large"
+        if (declaredSize > limit) {
+            return mapOf("error" to sizeError, "filename" to name,
                          "size" to declaredSize.toString())
         }
         val extension = name.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }
-        val out = destination ?: File(cacheDir, "shared").apply { mkdirs() }
+        val folder = if (backup) File(cacheDir, UUID.randomUUID().toString())
+            else File(cacheDir, "shared")
+        val out = destination ?: folder
             .resolve(UUID.randomUUID().toString() + (extension?.let { ".$it" } ?: ""))
         out.parentFile?.mkdirs()
         val partial = File(out.path + ".partial")
@@ -1150,19 +1177,25 @@ open class MainActivity : FlutterFragmentActivity() {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > MAX_ATTACHMENT_BYTES) {
-                            return mapOf("error" to "too_large", "filename" to name,
+                        if (total > limit) {
+                            return mapOf("error" to sizeError, "filename" to name,
                                          "size" to total.toString())
                         }
                         output.write(buffer, 0, count)
+                    }
+                    if (backup && declaredSize >= 0 && total != declaredSize) {
+                        return mapOf("error" to "unreadable")
                     }
                     output.fd.sync()
                 }
             } ?: return mapOf("error" to "unreadable")
             if (!partial.renameTo(out)) throw java.io.IOException("Could not retain attachment")
-        } finally { partial.delete() }
+        } finally {
+            partial.delete()
+            if (backup && !out.isFile) folder.delete()
+        }
         mapOf("path" to out.absolutePath, "filename" to name,
-              "mimeType" to (contentResolver.getType(uri) ?: "application/octet-stream"))
+              "mimeType" to mime)
       } catch (_: Exception) { mapOf("error" to "unreadable") }
     }
 
@@ -1235,12 +1268,13 @@ open class MainActivity : FlutterFragmentActivity() {
     )
 
     /** The provider's own byte count, or -1 when it will not give one. */
-    private fun sizeOf(uri: Uri): Long {
+    private fun sizeOf(uri: Uri, useDescriptor: Boolean = true): Long {
         runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
                 if (it.moveToFirst() && !it.isNull(0)) return it.getLong(0)
             }
         }
+        if (!useDescriptor) return -1L
         // Not every provider backs the OpenableColumns cursor. A descriptor
         // does not read the file either, and answers for most of the rest.
         return runCatching {

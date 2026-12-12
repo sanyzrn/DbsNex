@@ -23,6 +23,9 @@ typedef MergedNote = ({String id, int rev});
 /// One local tag id the server folded into a different, canonical one.
 typedef TagRemapEntry = ({String clientId, String canonicalId});
 
+/// One server-created conflict copy preserving a losing concurrent edit.
+typedef ConflictCopyEntry = ({String noteId, String copyId});
+
 class PushResponse {
   const PushResponse({
     required this.merged,
@@ -30,6 +33,7 @@ class PushResponse {
     required this.tagRemap,
     this.rejected = const [],
     this.mediaWanted = const [],
+    this.conflictCopies = const [],
   });
 
   factory PushResponse.fromJson(Map<String, dynamic> json) {
@@ -71,6 +75,14 @@ class PushResponse {
         for (final hash in (json['media_wanted'] as List? ?? const []))
           hash as String,
       ],
+      conflictCopies: [
+        for (final entry in (json['conflict_copies'] as List? ?? const []))
+          if (entry is Map)
+            (
+              noteId: entry['note_id'] as String,
+              copyId: entry['copy_id'] as String,
+            ),
+      ],
     );
   }
 
@@ -89,6 +101,9 @@ class PushResponse {
   /// outranks any local "already sent" cache — the server just looked at its
   /// own disk.
   final List<String> mediaWanted;
+
+  /// Conflict copies created on the server during this push.
+  final List<ConflictCopyEntry> conflictCopies;
 
   Set<String> get acceptedIds => {for (final m in merged) m.id};
 }
