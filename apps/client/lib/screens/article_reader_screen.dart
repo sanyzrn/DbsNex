@@ -156,19 +156,27 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
     final result = await _fetcher(widget.url);
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
-    setState(() => _refreshing = false);
     switch (result) {
       case NexArticleLoaded(:final article):
-        final current = _article;
-        if (current != null && current.isSavedOffline) {
-          final updated = await _store.save(widget.noteId, article);
-          if (!mounted) return;
-          setState(() => _article = updated ?? article);
-        } else {
-          setState(() => _article = article);
+        final updated = _article?.isSavedOffline == true
+            ? await _store.save(widget.noteId, article)
+            : article;
+        if (!mounted) return;
+        setState(() {
+          _refreshing = false;
+          if (updated != null) _article = updated;
+        });
+        if (updated == null) {
+          nexShowBanner(
+            context,
+            message: l10n.readerSaveFailed,
+            kind: NexBannerKind.failed,
+          );
+          return;
         }
         nexShowBanner(context, message: l10n.readerRefreshedBanner);
       case NexArticleFailed():
+        setState(() => _refreshing = false);
         nexShowBanner(
           context,
           message: l10n.readerRefreshFailed,

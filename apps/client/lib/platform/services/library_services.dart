@@ -96,11 +96,14 @@ extension NexLibraryServices on NexServices {
 
   Future<List<Note>> search(SearchFilters filters) => worker.search(filters);
 
-  Future<void> purgeDeletedBefore(DateTime cutoff) => worker.purgeDeletedBefore(
-    cutoff,
-    syncConfigured: _purgeMustRespectSync,
-    textOnly: _protectTextSyncDeletions,
-  );
+  Future<void> purgeDeletedBefore(DateTime cutoff) async {
+    await worker.purgeDeletedBefore(
+      cutoff,
+      syncConfigured: _purgeMustRespectSync,
+      textOnly: _protectTextSyncDeletions,
+    );
+    await sweepOfflineArticles();
+  }
 
   /// A link's picture is not let go of here: the sweep at the next launch
   /// does that for every note that is gone (2.8.3).
@@ -124,10 +127,25 @@ extension NexLibraryServices on NexServices {
     ...await worker.existingNoteIds(ids),
   };
 
-  Future<void> purgeAllDeleted() => worker.purgeAllDeleted(
-    syncConfigured: _purgeMustRespectSync,
-    textOnly: _protectTextSyncDeletions,
-  );
+  Future<void> purgeAllDeleted() async {
+    await worker.purgeAllDeleted(
+      syncConfigured: _purgeMustRespectSync,
+      textOnly: _protectTextSyncDeletions,
+    );
+    await sweepOfflineArticles();
+  }
+
+  /// An offline copy still belongs to its note while it can be restored
+  /// from Trash, including tombstones retained for sync.
+  Future<void> sweepOfflineArticles() async {
+    try {
+      await NexArticleStore.instance.sweep(
+        (ids) => worker.existingNoteIds(ids, includeDeleted: true),
+      );
+    } catch (_) {
+      // A closed or unavailable library cannot establish what is orphaned.
+    }
+  }
 
   /// Whether a purge has a server it must not strand a deletion on — the
   /// same thing the auto-sync service asks before it runs. The purge

@@ -262,6 +262,58 @@ void main() {
     },
   );
 
+  testWidgets('a view exposes an unavailable tag and lets it be removed', (
+    tester,
+  ) async {
+    const url = 'https://work.example/roadmap';
+    final note = (await services.captureLink(url))!;
+    await services.captureText('unrelated');
+    await services.addTag(noteId: note.id, name: 'Work');
+    final tag = (await services.listTags()).singleWhere(
+      (t) => t.name == 'Work',
+    );
+    final view = (await preferences.saveFilterView(
+      name: 'Work links',
+      types: [NoteType.link],
+      tagIds: [tag.id],
+    ))!;
+    await services.deleteTag(tag.id);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+    final row = find.byKey(ValueKey('saved-view-row-${view.id}'));
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.textContaining('Unavailable tag'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text(url), findsNothing);
+
+    await tester.tap(find.byTooltip('Show filters'));
+    await tester.pumpAndSettle();
+    final unavailable = find.widgetWithText(FilterChip, 'Unavailable tag');
+    expect(tester.widget<FilterChip>(unavailable).selected, isTrue);
+    await tester.tap(unavailable);
+    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pumpAndSettle();
+    expect(unavailable, findsNothing);
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Link'))
+          .selected,
+      isTrue,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(url), findsOneWidget);
+    expect(preferences.savedFilterViews.single.tagIds, [tag.id]);
+  });
+
   testWidgets('saved views work in Persian RTL and from Home filters', (
     tester,
   ) async {

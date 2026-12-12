@@ -328,6 +328,69 @@ void main() {
   );
 
   testWidgets(
+    'a failed write during refresh keeps the saved copy and reports failure',
+    (tester) async {
+      const id = 'offline';
+      final store = NexArticleStore.instance;
+      expect(await store.save(id, sampleEnglish), isNotNull);
+      // A directory at the staging path prevents writing the replacement
+      // while leaving the original file readable.
+      Directory('${articlesDir.path}/$id.json.part').createSync();
+      await tester.pumpWidget(
+        wrapApp(
+          home: ArticleReaderScreen(
+            noteId: id,
+            url: sampleEnglish.url,
+            fetchArticle: (_) async => NexArticleLoaded(samplePersian),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(ArticleReaderScreen)),
+      );
+      await tester.tap(find.byKey(const ValueKey('reader-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.readerRefreshFromWeb));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.readerSaveFailed), findsOneWidget);
+      expect(find.text(l10n.readerRefreshedBanner), findsNothing);
+      expect(find.text(sampleEnglish.title), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('reader-offline-badge')),
+        findsOneWidget,
+      );
+      expect((await store.load(id))?.title, sampleEnglish.title);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('article titles and subheadings expose their heading levels', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        wrapApp(
+          locale: const Locale('fa'),
+          home: ArticleReaderScreen(
+            noteId: 'headings',
+            url: samplePersian.url,
+            fetchArticle: (_) async => const NexArticleLoaded(samplePersian),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      int headingLevel(String text) =>
+          tester.getSemantics(find.text(text)).getSemanticsData().headingLevel;
+      expect(headingLevel(samplePersian.title), 1);
+      expect(headingLevel(samplePersian.blocks.first.text), 2);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets(
     'reading style changes persist and failed refresh keeps saved offline copy intact',
     (tester) async {
       final h = await NexTestHarness.create(name: 'reader_prefs_');

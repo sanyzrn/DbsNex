@@ -126,8 +126,10 @@ class InProcessDb implements NexDb {
   }
 
   @override
-  Future<List<String>> existingNoteIds(List<String> ids) async =>
-      _repo.existingNoteIds(ids);
+  Future<List<String>> existingNoteIds(
+    List<String> ids, {
+    bool includeDeleted = false,
+  }) async => _repo.existingNoteIds(ids, includeDeleted: includeDeleted);
 
   @override
   Future<Note?> captureShared(Map<String, String> payload) async {

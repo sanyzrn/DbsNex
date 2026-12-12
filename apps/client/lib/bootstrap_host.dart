@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'app_version.dart';
 import 'l10n/app_localizations.dart';
+import 'platform/article_store.dart';
 import 'platform/export_cache.dart';
 import 'platform/metrics.dart';
 import 'platform/app_lock.dart';
@@ -497,6 +498,7 @@ class _OpenFailed extends StatelessWidget {
           backupFile: file.path,
         ),
       );
+      await NexArticleStore.instance.clear();
       await discardPickedCopy(file.path, await getTemporaryDirectory());
       onRestored();
     } on Object catch (restoreError) {

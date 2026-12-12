@@ -49,7 +49,7 @@ class NexArticleStore extends ChangeNotifier {
   void _index(Directory dir) {
     _savedIds.clear();
     if (!dir.existsSync()) return;
-    for (final entity in dir.listSync().whereType<File>()) {
+    for (final entity in dir.listSync(followLinks: false).whereType<File>()) {
       final name = entity.uri.pathSegments.last;
       if (!name.endsWith('.json')) continue;
       final id = name.substring(0, name.length - '.json'.length);
@@ -130,16 +130,37 @@ class NexArticleStore extends ChangeNotifier {
   /// Removes the offline copy for [noteId] without touching the note itself.
   Future<void> remove(String noteId) async {
     final dir = _dir ?? await _folder();
-    final existed = _savedIds.remove(noteId);
-    if (dir != null) {
-      final target = _fileFor(dir, noteId);
-      if (target != null) {
-        try {
-          if (target.existsSync()) target.deleteSync();
-        } catch (_) {}
-      }
+    if (dir != null && _remove(dir, noteId)) notifyListeners();
+  }
+
+  bool _remove(Directory dir, String noteId) {
+    final target = _fileFor(dir, noteId);
+    if (target == null) return false;
+    try {
+      final part = File('${target.path}.part');
+      if (part.existsSync()) part.deleteSync();
+      if (target.existsSync()) target.deleteSync();
+    } on FileSystemException {
+      // Keep failed removals indexed so the next sweep can retry them.
+      return false;
     }
-    if (existed) notifyListeners();
+    return _savedIds.remove(noteId);
+  }
+
+  /// Removes copies whose notes no longer exist, including leftovers from
+  /// an interrupted purge. The caller includes notes still in Trash.
+  Future<void> sweep(
+    Future<List<String>> Function(List<String>) existingNotes,
+  ) async {
+    final dir = await _folder();
+    if (dir == null || _savedIds.isEmpty) return;
+    final ids = _savedIds.toList();
+    final existing = (await existingNotes(ids)).toSet();
+    var changed = false;
+    for (final id in ids) {
+      if (!existing.contains(id)) changed = _remove(dir, id) || changed;
+    }
+    if (changed) notifyListeners();
   }
 
   /// Clears all saved offline articles (e.g., on full library replacement).

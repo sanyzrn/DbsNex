@@ -348,7 +348,10 @@ extension _TimelineRows on TimelineScreenState {
   /// are gone let go of (2.8.3).
   void _startLinkArt() {
     final art = NexLinkArt.instance;
-    unawaited(NexArticleStore.instance.open());
+    unawaited(() async {
+      await NexArticleStore.instance.open();
+      if (mounted) await widget.services.sweepOfflineArticles();
+    }());
     unawaited(() async {
       await art.open();
       if (!mounted) return;

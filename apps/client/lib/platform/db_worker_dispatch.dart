@@ -321,6 +321,7 @@ class _Worker {
       ),
       _DbCommand.notesExist => repo.existingNoteIds(
         (arg('ids')! as List).cast<String>(),
+        includeDeleted: arg('includeDeleted') == true,
       ),
       _DbCommand.scheduleNote => scheduled.schedule(
         arg('noteId')! as String,

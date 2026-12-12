@@ -56,6 +56,9 @@ class _SearchFilterSheet extends StatelessWidget {
       animation: search,
       builder: (context, _) {
         final active = search.activeFilterCount;
+        final missingTags = search.tags.difference({
+          for (final tag in search.allTags) tag.id,
+        });
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             NexSpacing.lg,
@@ -90,7 +93,7 @@ class _SearchFilterSheet extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: NexSpacing.sm),
-                if (search.allTags.isNotEmpty) ...[
+                if (search.allTags.isNotEmpty || missingTags.isNotEmpty) ...[
                   Text(
                     l10n.searchFilterTags,
                     style: Theme.of(context).textTheme.labelLarge,
@@ -105,6 +108,12 @@ class _SearchFilterSheet extends StatelessWidget {
                           label: Text(tag.name),
                           selected: search.tags.contains(tag.id),
                           onSelected: (_) => search.toggleTag(tag.id),
+                        ),
+                      for (final id in missingTags)
+                        FilterChip(
+                          label: Text(l10n.searchFilterMissingTag),
+                          selected: true,
+                          onSelected: (_) => search.toggleTag(id),
                         ),
                     ],
                   ),

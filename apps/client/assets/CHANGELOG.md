@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep offline reading copies in step with your library.** Permanently deleting a note or replacing your library removes its old offline copies. If a refresh cannot save the new copy, you can keep reading the previous one. Screen readers can navigate article headings.
+- **Discard a duplicate link draft.** Close the capture sheet without saving another copy and keep the original note.
+- **Find unavailable tags in saved views.** Remove the affected filter from your current search while keeping the other criteria.
+- **See what has been overdue longest.** Home & Care labels the oldest overdue item clearly.
+
 ## v2.11.1
 
 - **Keep your profile photo in reach.** The smaller card in Settings shows your profile at a glance. Scroll down and your photo stays in the top bar.

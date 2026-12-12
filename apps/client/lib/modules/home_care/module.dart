@@ -64,7 +64,7 @@ class HomeCareModule extends NotebookShelfModule {
           ? t('glanceNext', {'title': first.title})
           : t('glanceQuiet'),
       detail: overdue > 0
-          ? t('glanceSoonest', {'title': first?.title})
+          ? t('glanceOldestOverdue', {'title': first?.title})
           : first != null
           ? nexDueWhen(l10n, first.day, today)
           : completions > 0
@@ -101,7 +101,7 @@ const _strings = NexModuleStrings(
     'glanceOverdue': '{count} past due',
     'glanceNext': 'Next: {title}',
     'glanceQuiet': 'Nothing past due',
-    'glanceSoonest': 'Soonest: {title}',
+    'glanceOldestOverdue': 'Longest overdue: {title}',
     'glanceRhythm': '{n} completions logged',
     'glanceDue': 'Past due',
     'glanceDone': 'Done',
@@ -119,7 +119,7 @@ const _strings = NexModuleStrings(
     'glanceOverdue': '{count} مورد از موعد گذشته',
     'glanceNext': 'بعدی: {title}',
     'glanceQuiet': 'چیزی از موعد نگذشته',
-    'glanceSoonest': 'نزدیک‌ترین: {title}',
+    'glanceOldestOverdue': 'بیشترین تأخیر: {title}',
     'glanceRhythm': '{n} ثبت در سابقه',
     'glanceDue': 'از موعد گذشته',
     'glanceDone': 'انجام‌شده',

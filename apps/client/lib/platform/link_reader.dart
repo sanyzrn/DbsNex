@@ -1,9 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HttpOverrides, InternetAddress, InternetAddressType;
+import 'dart:io'
+    show
+        ConnectionTask,
+        HttpClient,
+        HttpOverrides,
+        InternetAddress,
+        InternetAddressType,
+        SecureSocket,
+        Socket,
+        SocketException;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+
+typedef _Lookup = Future<List<InternetAddress>> Function(String host);
 
 /// What a page says about itself.
 class LinkPreview {
@@ -54,25 +66,25 @@ class LinkPageResponse {
 /// unusual — a link note with no preview is a working link note, and this is
 /// decoration on top of something already saved.
 class LinkReader {
-  /// [resolve] looks a host's addresses up before anything is fetched from
-  /// it. Left out, it is the system's own lookup — unless a [client] is
-  /// given or HTTP itself is overridden, which is a test talking to no
-  /// network, with no names to look up (and a real lookup there would never
-  /// answer). The app never overrides HTTP.
+  /// Production resolves and checks addresses at socket creation. [client]
+  /// and an HTTP override are test seams, with optional [resolve] for testing
+  /// decisions before sending a request to a fake HTTP client.
   LinkReader({
     http.Client? client,
     Future<List<InternetAddress>> Function(String host)? resolve,
-  }) : _client = client ?? http.Client(),
+  }) : _client =
+           client ??
+           (HttpOverrides.current == null
+               ? _directClient(resolve ?? InternetAddress.lookup)
+               : http.Client()),
        _ownsClient = client == null,
-       _resolve =
-           resolve ??
-           (client == null && HttpOverrides.current == null
-               ? InternetAddress.lookup
-               : null);
+       _testResolve = client != null || HttpOverrides.current != null
+           ? resolve
+           : null;
 
   final http.Client _client;
   final bool _ownsClient;
-  final Future<List<InternetAddress>> Function(String host)? _resolve;
+  final _Lookup? _testResolve;
 
   /// Whether every address [uri]'s host has is a public one.
   ///
@@ -81,16 +93,73 @@ class LinkReader {
   /// and the preview went to a machine inside the phone's own network
   /// (1.99.96 reviews, SEC-06). So the name is looked up first, and every
   /// address it has must pass the same test.
-  Future<bool> _resolvesPublic(Uri uri) async {
-    final resolve = _resolve;
-    final host = uri.host;
-    if (resolve == null || InternetAddress.tryParse(host) != null) return true;
-    final addresses = await resolve(host).timeout(_timeout);
+  static Future<List<InternetAddress>> _publicAddresses(
+    Uri uri,
+    _Lookup resolve,
+  ) async {
+    if (!isPublicWebUrl(uri)) return const [];
+    final literal = InternetAddress.tryParse(uri.host);
+    if (literal != null) return [literal];
+    final addresses = await resolve(uri.host).timeout(_timeout);
     return addresses.isNotEmpty &&
-        addresses.every(
-          (address) => isPublicWebUrl(uri.replace(host: address.address)),
-        );
+            addresses.every(
+              (address) => isPublicWebUrl(uri.replace(host: address.address)),
+            )
+        ? addresses
+        : const [];
   }
+
+  Future<bool> _resolvesPublic(Uri uri) async {
+    final resolve = _testResolve;
+    return resolve == null || (await _publicAddresses(uri, resolve)).isNotEmpty;
+  }
+
+  static http.Client _directClient(_Lookup resolve) => IOClient(
+    HttpClient()
+      ..findProxy = null
+      ..connectionTimeout = _timeout
+      ..connectionFactory = (uri, _, _) async {
+        ConnectionTask<Socket>? attempt;
+        var cancelled = false;
+        Future<Socket> connect() async {
+          final addresses = await _publicAddresses(uri, resolve);
+          if (addresses.isEmpty) {
+            throw const FormatException('Expected a public web address');
+          }
+          for (final (index, address) in addresses.indexed) {
+            if (cancelled) break;
+            try {
+              // The address from lookup retains the original host for TLS
+              // verification, while the socket connects to its checked IP.
+              final task = await (uri.scheme == 'https'
+                  ? SecureSocket.startConnect(address, uri.port)
+                  : Socket.startConnect(address, uri.port));
+              attempt = task;
+              if (cancelled) task.cancel();
+              final socket = await task.socket.timeout(
+                index == addresses.length - 1
+                    ? _timeout
+                    : const Duration(seconds: 2),
+                onTimeout: () {
+                  task.cancel();
+                  throw const SocketException('Connection timed out');
+                },
+              );
+              if (!cancelled) return socket;
+              socket.destroy();
+            } on SocketException {
+              if (index == addresses.length - 1) rethrow;
+            }
+          }
+          throw const SocketException('Connection cancelled');
+        }
+
+        return ConnectionTask.fromSocket(Future<Socket>(connect), () {
+          cancelled = true;
+          attempt?.cancel();
+        });
+      },
+  );
 
   /// How much of the document to read before giving up on finding a title.
   ///

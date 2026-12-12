@@ -306,6 +306,9 @@ extension NexBackupServices on NexServices {
       } catch (error) {
         return RestartRequired(error: NexServices.describeFailure(error));
       }
+      // Article copies are device-local. Keep them until the full restore
+      // commits so a rollback retains the original library's offline copies.
+      await NexArticleStore.instance.clear();
       await _clearStaleTextSyncPairing();
       try {
         if (p.isWithin(backupDir, safety.path)) {
@@ -454,7 +457,10 @@ extension NexBackupServices on NexServices {
   Future<RestartRequired> restoreBackup(File backup) async {
     return _restoreExclusively(() async {
       final result = await _restoreBackup(backup);
-      if (result.error == null) await _clearStaleTextSyncPairing();
+      if (result.error == null) {
+        await NexArticleStore.instance.clear();
+        await _clearStaleTextSyncPairing();
+      }
       return result;
     });
   }

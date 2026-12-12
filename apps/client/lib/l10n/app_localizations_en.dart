@@ -1591,6 +1591,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchFilterTags => 'Tags';
 
   @override
+  String get searchFilterMissingTag => 'Unavailable tag';
+
+  @override
   String get searchFilterTypes => 'Types';
 
   @override
@@ -2428,6 +2431,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicateLinkLater => 'Later';
 
   @override
+  String get duplicateLinkDiscardDraft => 'Discard draft';
+
+  @override
   String get duplicateLinkOpen => 'Open existing';
 
   @override
@@ -2438,7 +2444,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineLinkPreviewsHint =>
-      'Contact saved links’ websites for titles and pictures.';
+      'Fetch titles and pictures from linked sites. Link summaries also use these previews.';
 
   @override
   String get linkNotValid => 'That does not look like a link.';

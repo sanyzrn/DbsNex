@@ -550,9 +550,16 @@ void main() {
         DateTime(2026, 12, 10),
       );
       expect(glance.headline, '1 past due');
-      expect(glance.detail, 'Soonest: Water filter');
+      expect(glance.detail, 'Longest overdue: Water filter');
       expect(glance.facts.first.label, 'Past due');
       expect(glance.facts.first.value, '1');
+      final fa = await AppLocalizations.delegate.load(const Locale('fa'));
+      final persian = await const HomeCareModule().glance(
+        store,
+        fa,
+        DateTime(2026, 12, 10),
+      );
+      expect(persian.detail, 'بیشترین تأخیر: Water filter');
     });
 
     test(
