@@ -11683,6 +11683,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'https://sync.example.com'**
   String get syncServerHint;
+
+  /// Action in link details that opens the in-app article reading view.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get readArticle;
+
+  /// Short badge indicating an offline reading copy is stored on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get readArticleOfflineBadge;
+
+  /// Fallback title for the in-app article reading view.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader'**
+  String get readerTitle;
+
+  /// Status message while an article is being fetched and simplified.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching article…'**
+  String get readerLoading;
+
+  /// Estimated reading time shown in the article reader header.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{1 min read} other{{minutes} min read}}'**
+  String readerReadingTime(int minutes);
+
+  /// Button that saves the simplified article text for offline reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Save offline'**
+  String get readerSaveOffline;
+
+  /// Status label indicating this article is saved for offline reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved offline'**
+  String get readerSavedOffline;
+
+  /// Confirmation banner after saving an article for offline reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved for offline reading'**
+  String get readerSavedOfflineBanner;
+
+  /// Error banner when saving an offline reading copy fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save an offline copy.'**
+  String get readerSaveFailed;
+
+  /// Action that deletes only the offline reading copy, keeping the note and link.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove offline copy'**
+  String get readerRemoveOffline;
+
+  /// Title of the confirmation dialog for removing an offline article copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove offline copy?'**
+  String get readerRemoveOfflineTitle;
+
+  /// Body of the confirmation dialog explaining that the note and link remain untouched.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the saved reading copy is removed. Your note and link stay in Nex.'**
+  String get readerRemoveOfflineBody;
+
+  /// Confirmation banner after removing an offline reading copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline copy removed'**
+  String get readerRemovedOfflineBanner;
+
+  /// Menu action that fetches a fresh copy of the article from the web.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh from web'**
+  String get readerRefreshFromWeb;
+
+  /// Confirmation banner after refreshing an article from the web.
+  ///
+  /// In en, this message translates to:
+  /// **'Article updated'**
+  String get readerRefreshedBanner;
+
+  /// Banner shown when refreshing an offline article fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh right now. Keeping your saved copy.'**
+  String get readerRefreshFailed;
+
+  /// Menu action that copies the cleaned article text to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy article text'**
+  String get readerCopyText;
+
+  /// Action that opens the original article URL in the device browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get readerOpenInBrowser;
+
+  /// Quiet footer note explaining what the offline reading copy stores.
+  ///
+  /// In en, this message translates to:
+  /// **'Text and headings only · saved on this device'**
+  String get readerTextOnlyNote;
+
+  /// Tooltip for the typography settings button in the article reader.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading style'**
+  String get readerStyleTooltip;
+
+  /// Heading of the typography settings sheet in the article reader.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading style'**
+  String get readerStyleTitle;
+
+  /// Label for the text size control in the reading style sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get readerTextSize;
+
+  /// Tooltip for decreasing article text size.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller text'**
+  String get readerDecreaseTextSize;
+
+  /// Tooltip for increasing article text size.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger text'**
+  String get readerIncreaseTextSize;
+
+  /// Label for choosing the reader typeface.
+  ///
+  /// In en, this message translates to:
+  /// **'Typeface'**
+  String get readerTypeface;
+
+  /// Sans-serif reading typeface option.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean'**
+  String get readerTypefaceSans;
+
+  /// Editorial serif reading typeface option.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get readerTypefaceSerif;
+
+  /// Label for choosing line spacing in the reader.
+  ///
+  /// In en, this message translates to:
+  /// **'Line spacing'**
+  String get readerLineSpacing;
+
+  /// Tighter line spacing preset.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get readerSpacingCompact;
+
+  /// Default comfortable line spacing preset.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get readerSpacingBalanced;
+
+  /// Wider line spacing preset.
+  ///
+  /// In en, this message translates to:
+  /// **'Airy'**
+  String get readerSpacingAiry;
+
+  /// Error heading when the article could not be fetched due to network issues.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach this page'**
+  String get readerErrorNetworkTitle;
+
+  /// Error explanation when offline or the site did not respond.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again, or open the original link in your browser. Your note wasn’t changed.'**
+  String get readerErrorNetworkBody;
+
+  /// Error heading when the page is behind a login or paywall.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this page in your browser'**
+  String get readerErrorRestrictedTitle;
+
+  /// Error explanation when a page is gated by login or subscription.
+  ///
+  /// In en, this message translates to:
+  /// **'This page asks you to sign in or requires direct access. Nex does not bypass logins or subscriptions, and your note wasn’t changed.'**
+  String get readerErrorRestrictedBody;
+
+  /// Error heading when the page has no extractable article prose.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t simplify this page'**
+  String get readerErrorUnreadableTitle;
+
+  /// Error explanation when a page cannot be simplified.
+  ///
+  /// In en, this message translates to:
+  /// **'This link doesn’t have a readable article body that Nex can extract cleanly. Your note wasn’t changed—you can open the original in your browser.'**
+  String get readerErrorUnreadableBody;
+
+  /// Button to retry fetching the article.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get readerRetry;
+
+  /// Accessibility label for the reading progress bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading progress'**
+  String get readerProgressLabel;
 }
 
 class _AppLocalizationsDelegate

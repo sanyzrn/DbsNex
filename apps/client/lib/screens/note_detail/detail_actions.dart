@@ -203,6 +203,26 @@ extension _DetailActions on _NoteDetailSheetState {
     if (!opened) _toast(l10n.cannotOpen);
   }
 
+  /// Opens the in-app reading view for a saved link note. Only fetches the
+  /// article on demand (or opens the saved offline copy without internet).
+  Future<void> _readLink() async {
+    final note = _note;
+    final url = note?.linkUrl?.trim();
+    if (note == null || url == null || url.isEmpty) return;
+    await Navigator.of(context).push<void>(
+      NexPageRoute<void>(
+        builder: (_) => ArticleReaderScreen(
+          noteId: note.id,
+          url: url,
+          initialTitle: note.title,
+          preferences: widget.preferences,
+          fetchArticle: widget.articleFetcher,
+          openInBrowser: widget.articleBrowserOpener,
+        ),
+      ),
+    );
+  }
+
   /// Ticks one line of a checklist and re-reads the note.
   ///
   /// Straight through to the repository, which rewrites the note's content —

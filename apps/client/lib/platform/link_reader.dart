@@ -22,6 +22,24 @@ class LinkPreview {
   bool get isEmpty => title == null && excerpt == null;
 }
 
+/// Outcome of fetching a web page for on-demand in-app reading.
+enum LinkPageFetchStatus { ok, network, accessRestricted, unreadable }
+
+/// Raw capped HTML bytes fetched directly from a public web URL.
+class LinkPageResponse {
+  const LinkPageResponse({
+    required this.status,
+    this.finalUri,
+    this.contentType,
+    this.bytes,
+  });
+
+  final LinkPageFetchStatus status;
+  final Uri? finalUri;
+  final String? contentType;
+  final Uint8List? bytes;
+}
+
 /// Reads the title and description off a web page, without a headless browser
 /// and without a third-party unfurling service.
 ///
@@ -166,6 +184,87 @@ class LinkReader {
       return value is Map<String, Object?> ? value : null;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Fetches a public HTML page on demand for in-app article reading.
+  ///
+  /// Uses the same public-address, DNS and per-hop redirect checks as
+  /// [read], never sends credentials or bypasses paywalls/logins, and caps
+  /// the downloaded stream at [maxBytes].
+  Future<LinkPageResponse> readPage(
+    String url, {
+    int maxBytes = 2 * 1024 * 1024,
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
+    final start = Uri.tryParse(url.trim());
+    if (start == null || !isPublicWebUrl(start)) {
+      return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+    }
+    var target = start;
+    try {
+      for (var hop = 0; hop <= _maxRedirects; hop++) {
+        if (!isPublicWebUrl(target)) {
+          return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+        }
+        if (!await _resolvesPublic(target)) {
+          return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+        }
+        final request = http.Request('GET', target)
+          ..followRedirects = false
+          ..headers.addAll({
+            'User-Agent': 'Mozilla/5.0 (compatible; Nex/1.0; +article-reader)',
+            'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+          });
+        final sent = await _client.send(request).timeout(timeout);
+        final location = sent.headers['location'];
+        if (sent.isRedirect ||
+            (sent.statusCode ~/ 100 == 3 && location != null)) {
+          unawaited(sent.stream.listen(null).cancel());
+          if (location == null) {
+            return const LinkPageResponse(
+              status: LinkPageFetchStatus.unreadable,
+            );
+          }
+          target = target.resolve(location);
+          continue;
+        }
+        if (sent.statusCode == 401 ||
+            sent.statusCode == 402 ||
+            sent.statusCode == 403 ||
+            sent.statusCode == 407) {
+          unawaited(sent.stream.listen(null).cancel());
+          return const LinkPageResponse(
+            status: LinkPageFetchStatus.accessRestricted,
+          );
+        }
+        if (sent.statusCode != 200) {
+          unawaited(sent.stream.listen(null).cancel());
+          return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+        }
+        final type = (sent.headers['content-type'] ?? '').toLowerCase();
+        if (type.isNotEmpty &&
+            !type.contains('html') &&
+            !type.contains('xhtml')) {
+          unawaited(sent.stream.listen(null).cancel());
+          return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+        }
+        final body = await readCapped(sent.stream, maxBytes).timeout(timeout);
+        if (body.isEmpty) {
+          return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+        }
+        return LinkPageResponse(
+          status: LinkPageFetchStatus.ok,
+          finalUri: target,
+          contentType: type,
+          bytes: Uint8List.fromList(body),
+        );
+      }
+      return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+    } on FormatException {
+      return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+    } catch (_) {
+      return const LinkPageResponse(status: LinkPageFetchStatus.network);
     }
   }
 

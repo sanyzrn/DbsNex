@@ -104,11 +104,15 @@ extension NexLibraryServices on NexServices {
 
   /// A link's picture is not let go of here: the sweep at the next launch
   /// does that for every note that is gone (2.8.3).
-  Future<bool> purgeNote(String id) => worker.purgeNote(
-    id,
-    syncConfigured: _purgeMustRespectSync,
-    textOnly: _protectTextSyncDeletions,
-  );
+  Future<bool> purgeNote(String id) async {
+    final purged = await worker.purgeNote(
+      id,
+      syncConfigured: _purgeMustRespectSync,
+      textOnly: _protectTextSyncDeletions,
+    );
+    if (purged) unawaited(NexArticleStore.instance.remove(id));
+    return purged;
+  }
 
   /// Whether [id] is a note the library still shows — not deleted.
   Future<bool> noteExists(String id) async => await worker.getById(id) != null;

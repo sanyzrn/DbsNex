@@ -7581,4 +7581,139 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncServerHint => 'https://sync.example.com';
+
+  @override
+  String get readArticle => 'Read';
+
+  @override
+  String get readArticleOfflineBadge => 'Offline';
+
+  @override
+  String get readerTitle => 'Reader';
+
+  @override
+  String get readerLoading => 'Fetching article…';
+
+  @override
+  String readerReadingTime(int minutes) {
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutesString min read',
+      one: '1 min read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get readerSaveOffline => 'Save offline';
+
+  @override
+  String get readerSavedOffline => 'Saved offline';
+
+  @override
+  String get readerSavedOfflineBanner => 'Saved for offline reading';
+
+  @override
+  String get readerSaveFailed => 'Could not save an offline copy.';
+
+  @override
+  String get readerRemoveOffline => 'Remove offline copy';
+
+  @override
+  String get readerRemoveOfflineTitle => 'Remove offline copy?';
+
+  @override
+  String get readerRemoveOfflineBody =>
+      'Only the saved reading copy is removed. Your note and link stay in Nex.';
+
+  @override
+  String get readerRemovedOfflineBanner => 'Offline copy removed';
+
+  @override
+  String get readerRefreshFromWeb => 'Refresh from web';
+
+  @override
+  String get readerRefreshedBanner => 'Article updated';
+
+  @override
+  String get readerRefreshFailed =>
+      'Could not refresh right now. Keeping your saved copy.';
+
+  @override
+  String get readerCopyText => 'Copy article text';
+
+  @override
+  String get readerOpenInBrowser => 'Open in browser';
+
+  @override
+  String get readerTextOnlyNote =>
+      'Text and headings only · saved on this device';
+
+  @override
+  String get readerStyleTooltip => 'Reading style';
+
+  @override
+  String get readerStyleTitle => 'Reading style';
+
+  @override
+  String get readerTextSize => 'Text size';
+
+  @override
+  String get readerDecreaseTextSize => 'Smaller text';
+
+  @override
+  String get readerIncreaseTextSize => 'Larger text';
+
+  @override
+  String get readerTypeface => 'Typeface';
+
+  @override
+  String get readerTypefaceSans => 'Clean';
+
+  @override
+  String get readerTypefaceSerif => 'Book';
+
+  @override
+  String get readerLineSpacing => 'Line spacing';
+
+  @override
+  String get readerSpacingCompact => 'Compact';
+
+  @override
+  String get readerSpacingBalanced => 'Balanced';
+
+  @override
+  String get readerSpacingAiry => 'Airy';
+
+  @override
+  String get readerErrorNetworkTitle => 'Couldn’t reach this page';
+
+  @override
+  String get readerErrorNetworkBody =>
+      'Check your connection and try again, or open the original link in your browser. Your note wasn’t changed.';
+
+  @override
+  String get readerErrorRestrictedTitle => 'Open this page in your browser';
+
+  @override
+  String get readerErrorRestrictedBody =>
+      'This page asks you to sign in or requires direct access. Nex does not bypass logins or subscriptions, and your note wasn’t changed.';
+
+  @override
+  String get readerErrorUnreadableTitle => 'Couldn’t simplify this page';
+
+  @override
+  String get readerErrorUnreadableBody =>
+      'This link doesn’t have a readable article body that Nex can extract cleanly. Your note wasn’t changed—you can open the original in your browser.';
+
+  @override
+  String get readerRetry => 'Try again';
+
+  @override
+  String get readerProgressLabel => 'Reading progress';
 }

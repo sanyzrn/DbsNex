@@ -1,0 +1,304 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:nex_client/platform/article_document.dart';
+import 'package:nex_client/platform/article_extractor.dart';
+import 'package:nex_client/platform/article_html_dom.dart';
+import 'package:nex_client/platform/link_reader.dart';
+
+void main() {
+  group('NexArticleExtractor.extractFromHtml', () {
+    test('extracts Persian RTL article hierarchy and strips clutter & scripts', () {
+      const html = '''
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>آیندهٔ خواندن آرام در موبایل | ویرگول</title>
+  <meta property="og:site_name" content="ویرگول">
+  <meta name="author" content="سارا رضایی">
+  <meta property="article:published_time" content="2026-05-10T09:00:00Z">
+  <style>.hero { color: red; }</style>
+  <script>window.alert("should never appear"); var x = 1 < 2;</script>
+</head>
+<body>
+  <nav class="navbar"><a href="/">خانه</a> <a href="/login">ورود</a></nav>
+  <aside class="sidebar">
+    <p>مطالب پیشنهادی و تبلیغات جانبی که نباید در متن اصلی بیاید.</p>
+  </aside>
+  <main>
+    <article class="post-content">
+      <h1>آیندهٔ خواندن آرام در موبایل</h1>
+      <p>خواندن متن‌های بلند روی صفحه‌نمایش باریک گوشی، زمانی لذت‌بخش است که حواس‌پرتی‌های صفحه کنار بروند و فاصلهٔ خطوط برای چشم فارسی‌خوان تنظیم شده باشد.</p>
+      <img src="https://example.com/banner.jpg" alt="تصویر تزئینی" onerror="alert(1)">
+      <video src="https://example.com/clip.mp4"></video>
+      <h2>چرا تایپوگرافی فارسی متفاوت است؟</h2>
+      <p>حروف فارسی به&zwnj;هم پیوسته‌اند و نقطه‌ها در بالا و پایین خط کرسی قرار می‌گیرند، بنابراین فاصلهٔ سطر بیشتر و حذف کشیدگی غیرضروری خوانایی را چند برابر می‌کند.</p>
+      <blockquote>&laquo;طراحی خوب زمانی موفق است که خواننده فقط متن را ببیند و نه حاشیه‌ها را.&raquo;</blockquote>
+      <h3>سه اصل کلیدی</h3>
+      <ol>
+        <li>حذف منوها، نوارهای اشتراک‌گذاری و کادرهای تبلیغاتی از بدنهٔ متن.</li>
+        <li>حفظ سلسله‌مراتب واضح تیترها، بندها و نقل‌قول‌ها برای مرور سریع.</li>
+        <li>امکان ذخیرهٔ نسخهٔ متنی برای مطالعهٔ بدون اینترنت در سفر.</li>
+      </ol>
+      <div class="related-posts">
+        <a href="/other">مطلب مرتبط یک</a>
+        <a href="/other2">مطلب مرتبط دو</a>
+      </div>
+    </article>
+  </main>
+  <footer>تمامی حقوق محفوظ است</footer>
+</body>
+</html>
+''';
+
+      final result = NexArticleExtractor.extractFromHtml(
+        html,
+        url: 'https://virgool.io/post/calm-reading',
+      );
+      expect(result, isA<NexArticleLoaded>());
+      final article = (result as NexArticleLoaded).article;
+
+      expect(article.title, 'آیندهٔ خواندن آرام در موبایل');
+      expect(article.siteName, 'ویرگول');
+      expect(article.byline, 'سارا رضایی');
+      expect(article.declaredRtl, isTrue);
+      expect(article.language, 'fa');
+
+      // Duplicate h1 equal to masthead title is omitted; h2, h3, p, quote, ol kept.
+      expect(
+        article.blocks.map((b) => b.kind).toList(),
+        equals([
+          NexArticleBlockKind.paragraph,
+          NexArticleBlockKind.heading2,
+          NexArticleBlockKind.paragraph,
+          NexArticleBlockKind.blockquote,
+          NexArticleBlockKind.heading3,
+          NexArticleBlockKind.listItem,
+          NexArticleBlockKind.listItem,
+          NexArticleBlockKind.listItem,
+        ]),
+      );
+
+      // ZWNJ and guillemets decoded cleanly.
+      expect(article.blocks[2].text, contains('به‌هم'));
+      expect(article.blocks[3].text, contains('«طراحی خوب'));
+      expect(article.blocks[5].ordered, isTrue);
+      expect(article.blocks[5].index, 1);
+
+      // No scripts, styles, nav, sidebar, footer, or image/video markup leaked.
+      final plain = article.plainText;
+      expect(plain, isNot(contains('window.alert')));
+      expect(plain, isNot(contains('color: red')));
+      expect(plain, isNot(contains('تبلیغات جانبی')));
+      expect(plain, isNot(contains('مطلب مرتبط')));
+      expect(plain, isNot(contains('تمامی حقوق')));
+      expect(plain, isNot(contains('banner.jpg')));
+    });
+
+    test('extracts English article with JSON-LD metadata and code blocks', () {
+      const html = '''
+<html lang="en">
+<head>
+  <title>Writing Fast Parsers — Dev Journal</title>
+  <meta property="og:site_name" content="Dev Journal">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": "Writing Fast Parsers",
+    "author": {"@type": "Person", "name": "Ada Lovelace"},
+    "datePublished": "2026-04-01T12:00:00Z"
+  }
+  </script>
+</head>
+<body>
+  <article>
+    <h1>Writing Fast Parsers</h1>
+    <p>Parsers work best when they do one clean pass over the input stream and avoid unnecessary backtracking on untrusted documents.</p>
+    <h2>Example loop</h2>
+    <pre><code>for (var i = 0; i &lt; input.length; i++) {
+  scan(input[i]);
+}</code></pre>
+    <ul>
+      <li>Keep memory bounded with hard caps on stream size.</li>
+      <li>Decode entities once during tokenization.</li>
+    </ul>
+  </article>
+</body>
+</html>
+''';
+      final result = NexArticleExtractor.extractFromHtml(
+        html,
+        url: 'https://example.org/parsers',
+      );
+      expect(result, isA<NexArticleLoaded>());
+      final article = (result as NexArticleLoaded).article;
+      expect(article.title, 'Writing Fast Parsers');
+      expect(article.byline, 'Ada Lovelace');
+      expect(article.siteName, 'Dev Journal');
+      expect(
+        article.blocks.any((b) => b.kind == NexArticleBlockKind.codeBlock),
+        isTrue,
+      );
+      final code = article.blocks.firstWhere(
+        (b) => b.kind == NexArticleBlockKind.codeBlock,
+      );
+      expect(code.text, contains('i < input.length'));
+    });
+
+    test(
+      'classifies paywall / login stub as accessRestricted without bypass',
+      () {
+        const html = '''
+<html><head><title>Subscribers Only</title></head>
+<body>
+  <main>
+    <h1>Sign in to continue reading</h1>
+    <p>This article is for subscribers only. Please sign in to continue or subscribe to continue reading the full story.</p>
+  </main>
+</body></html>
+''';
+        final result = NexArticleExtractor.extractFromHtml(
+          html,
+          url: 'https://news.example.com/locked',
+        );
+        expect(result, isA<NexArticleFailed>());
+        expect(
+          (result as NexArticleFailed).reason,
+          NexArticleFailure.accessRestricted,
+        );
+      },
+    );
+
+    test('classifies empty or JS-shell page as unreadable', () {
+      const html = '''
+<html><head><title>App</title></head>
+<body><div id="root"></div><script>bootApp();</script></body></html>
+''';
+      final result = NexArticleExtractor.extractFromHtml(
+        html,
+        url: 'https://app.example.com/dashboard',
+      );
+      expect(result, isA<NexArticleFailed>());
+      expect((result as NexArticleFailed).reason, NexArticleFailure.unreadable);
+    });
+
+    test('decodes legacy Windows-1256 Persian HTML bytes', () {
+      // "سلام دنيا" in Windows-1256 bytes (0xED is Arabic yeh U+064A in CP1256).
+      final cp1256Bytes = Uint8List.fromList([
+        ...ascii.encode(
+          '<html><head><meta charset="windows-1256"></head><body><p>',
+        ),
+        0xD3,
+        0xE1,
+        0xC7,
+        0xE3,
+        0x20,
+        0xCF,
+        0xE4,
+        0xED,
+        0xC7,
+        ...ascii.encode('</p></body></html>'),
+      ]);
+      final decoded = decodeArticleHtmlBytes(cp1256Bytes);
+      expect(decoded, contains('سلام دنيا'));
+    });
+  });
+
+  group('NexArticleExtractor.fetch network & security guards', () {
+    test('refuses private/local URLs and redirects to loopback', () async {
+      final client = _FakeHttpClient((request) async {
+        return http.StreamedResponse(
+          const Stream.empty(),
+          302,
+          headers: {'location': 'http://127.0.0.1:8080/internal'},
+        );
+      });
+      final reader = LinkReader(client: client);
+      final local = await NexArticleExtractor.fetch(
+        'http://192.168.1.1/admin',
+        reader: reader,
+      );
+      expect(local, isA<NexArticleFailed>());
+      expect((local as NexArticleFailed).reason, NexArticleFailure.unreadable);
+      expect(client.requests, isEmpty);
+
+      final redirected = await NexArticleExtractor.fetch(
+        'https://public.example.com/start',
+        reader: reader,
+      );
+      expect(redirected, isA<NexArticleFailed>());
+      expect(
+        (redirected as NexArticleFailed).reason,
+        NexArticleFailure.unreadable,
+      );
+      expect(client.requests, ['https://public.example.com/start']);
+    });
+
+    test('reports HTTP 401/403 as accessRestricted', () async {
+      final client = _FakeHttpClient((request) async {
+        return http.StreamedResponse(
+          const Stream.empty(),
+          403,
+          headers: {'content-type': 'text/html'},
+        );
+      });
+      final result = await NexArticleExtractor.fetch(
+        'https://members.example.com/post',
+        reader: LinkReader(client: client),
+      );
+      expect(result, isA<NexArticleFailed>());
+      expect(
+        (result as NexArticleFailed).reason,
+        NexArticleFailure.accessRestricted,
+      );
+    });
+
+    test('reports non-HTML responses as unreadable', () async {
+      final client = _FakeHttpClient((request) async {
+        return http.StreamedResponse(
+          Stream.value([1, 2, 3, 4]),
+          200,
+          headers: {'content-type': 'application/pdf'},
+        );
+      });
+      final result = await NexArticleExtractor.fetch(
+        'https://docs.example.com/guide.pdf',
+        reader: LinkReader(client: client),
+      );
+      expect(result, isA<NexArticleFailed>());
+      expect((result as NexArticleFailed).reason, NexArticleFailure.unreadable);
+    });
+
+    test('reports network/socket failures as network', () async {
+      final client = _FakeHttpClient((request) async {
+        throw const SocketException('No internet');
+      });
+      final result = await NexArticleExtractor.fetch(
+        'https://example.com/offline-post',
+        reader: LinkReader(client: client),
+      );
+      expect(result, isA<NexArticleFailed>());
+      expect((result as NexArticleFailed).reason, NexArticleFailure.network);
+    });
+  });
+}
+
+class _FakeHttpClient extends http.BaseClient {
+  _FakeHttpClient(this._handler);
+
+  final Future<http.StreamedResponse> Function(http.BaseRequest request)
+  _handler;
+  final List<String> requests = [];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    requests.add(request.url.toString());
+    return _handler(request);
+  }
+}

@@ -34,7 +34,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
         onToggle: (index) => unawaited(_toggleItem(index)),
       )
     else if (note.type == NoteType.link)
-      _LinkBody(note: note, onOpen: _openLink)
+      _LinkBody(note: note, onOpen: _openLink, onRead: _readLink)
     else if (note.type == NoteType.text)
       FoldedNote(
         text: note.content ?? '',

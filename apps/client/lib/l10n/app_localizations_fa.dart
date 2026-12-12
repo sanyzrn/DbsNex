@@ -7479,4 +7479,132 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get syncServerHint => 'https://sync.example.com';
+
+  @override
+  String get readArticle => 'خواندن';
+
+  @override
+  String get readArticleOfflineBadge => 'آفلاین';
+
+  @override
+  String get readerTitle => 'خواندن مطلب';
+
+  @override
+  String get readerLoading => 'در حال دریافت مطلب…';
+
+  @override
+  String readerReadingTime(int minutes) {
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '$minutesString دقیقه خواندن';
+  }
+
+  @override
+  String get readerSaveOffline => 'ذخیرهٔ آفلاین';
+
+  @override
+  String get readerSavedOffline => 'ذخیره‌شده آفلاین';
+
+  @override
+  String get readerSavedOfflineBanner => 'برای خواندن آفلاین ذخیره شد';
+
+  @override
+  String get readerSaveFailed => 'ذخیرهٔ نسخهٔ آفلاین انجام نشد.';
+
+  @override
+  String get readerRemoveOffline => 'حذف نسخهٔ آفلاین';
+
+  @override
+  String get readerRemoveOfflineTitle => 'حذف نسخهٔ آفلاین؟';
+
+  @override
+  String get readerRemoveOfflineBody =>
+      'فقط متن ذخیره‌شده برای خواندن آفلاین پاک می‌شود. یادداشت و پیوند شما دست‌نخورده در نکس می‌مانند.';
+
+  @override
+  String get readerRemovedOfflineBanner => 'نسخهٔ آفلاین حذف شد';
+
+  @override
+  String get readerRefreshFromWeb => 'به‌روزرسانی از وب';
+
+  @override
+  String get readerRefreshedBanner => 'مطلب به‌روزرسانی شد';
+
+  @override
+  String get readerRefreshFailed =>
+      'به‌روزرسانی الان ممکن نشد. نسخهٔ ذخیره‌شدهٔ شما حفظ شد.';
+
+  @override
+  String get readerCopyText => 'کپی متن مطلب';
+
+  @override
+  String get readerOpenInBrowser => 'باز کردن در مرورگر';
+
+  @override
+  String get readerTextOnlyNote => 'فقط متن و تیترها · ذخیره‌شده روی همین گوشی';
+
+  @override
+  String get readerStyleTooltip => 'تنظیمات خواندن';
+
+  @override
+  String get readerStyleTitle => 'تنظیمات خواندن';
+
+  @override
+  String get readerTextSize => 'اندازهٔ متن';
+
+  @override
+  String get readerDecreaseTextSize => 'کوچک‌تر کردن متن';
+
+  @override
+  String get readerIncreaseTextSize => 'بزرگ‌تر کردن متن';
+
+  @override
+  String get readerTypeface => 'قلم';
+
+  @override
+  String get readerTypefaceSans => 'ساده';
+
+  @override
+  String get readerTypefaceSerif => 'کتابی';
+
+  @override
+  String get readerLineSpacing => 'فاصلهٔ خطوط';
+
+  @override
+  String get readerSpacingCompact => 'فشرده';
+
+  @override
+  String get readerSpacingBalanced => 'متعادل';
+
+  @override
+  String get readerSpacingAiry => 'باز';
+
+  @override
+  String get readerErrorNetworkTitle => 'دسترسی به این صفحه ممکن نشد';
+
+  @override
+  String get readerErrorNetworkBody =>
+      'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید، یا پیوند اصلی را در مرورگر باز کنید. یادداشت شما تغییری نکرده است.';
+
+  @override
+  String get readerErrorRestrictedTitle => 'این صفحه را در مرورگر باز کنید';
+
+  @override
+  String get readerErrorRestrictedBody =>
+      'این صفحه نیاز به ورود به حساب یا دسترسی مستقیم دارد. نکس صفحات ورود یا اشتراک را دور نمی‌زند و یادداشت شما تغییری نکرده است.';
+
+  @override
+  String get readerErrorUnreadableTitle => 'نمایش متنی این صفحه ممکن نشد';
+
+  @override
+  String get readerErrorUnreadableBody =>
+      'این صفحه متن مقالهٔ مشخصی برای نمایش ساده ندارد. یادداشت شما تغییری نکرده است و می‌توانید صفحهٔ اصلی را در مرورگر باز کنید.';
+
+  @override
+  String get readerRetry => 'تلاش دوباره';
+
+  @override
+  String get readerProgressLabel => 'پیشرفت مطالعه';
 }
