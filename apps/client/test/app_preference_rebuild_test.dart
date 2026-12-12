@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ui/nex_ui.dart';
+
 import 'support/nex_harness.dart';
 
 void main() {
@@ -22,6 +23,12 @@ void main() {
       expect(nexHapticsEnabled, isFalse);
       await tester.pumpAndSettle();
       expect(find.textContaining('Saeed'), findsOneWidget);
+      await h.preferences.setCardDensity(NexCardDensity.compact);
+      await tester.pump();
+      final resized = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(resized.theme, same(app.theme));
+      expect(resized.darkTheme, same(app.darkTheme));
+      await tester.pumpAndSettle();
       await h.preferences.setThemePreset('still');
       await tester.pumpAndSettle();
       final themed = tester.widget<MaterialApp>(find.byType(MaterialApp));

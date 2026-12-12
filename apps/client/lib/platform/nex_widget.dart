@@ -325,7 +325,9 @@ class NexWidgetBridge {
     _file = File(p.join(support.path, NexWidgetSnapshotCache.fileName));
     _cycleFile = File(p.join(support.path, NexCycleWidgetSnapshot.fileName));
     preferences.addListener(_onPreferencesChanged);
-    _subscription = services.timelineStream.listen((_) => _schedule());
+    // A longer or shorter scroll window cannot change a widget snapshot.
+    // Real refreshes still count even when the visible notes look identical.
+    _subscription = services.libraryRefreshes.listen((_) => _schedule());
     _cycleSubscription = services.cycleChanges.listen((_) => _schedule());
     await _write();
   }

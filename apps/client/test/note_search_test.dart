@@ -86,6 +86,22 @@ void main() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
+  test('an unchanged final ranking leaves the visible hits in place', () async {
+    await services.worker.setAiCapabilities(
+      const AiCapabilities(semanticSearch: false),
+    );
+    final note = (await services.captureText('evening walk'))!;
+    final search = NoteSearchController(services: services);
+    addTearDown(search.dispose);
+    var notifications = 0;
+    search.addListener(() => notifications++);
+    search.query.text = 'evening';
+    await search.run();
+    expect(search.results.single.id, note.id);
+    expect(search.hasRun, isTrue);
+    expect(notifications, 1);
+  });
+
   test(
     'Media includes photos and videos in filtered and ranked search',
     () async {

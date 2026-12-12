@@ -257,7 +257,7 @@ class TimelineModel extends ChangeNotifier {
   /// screen it failed on.
   Future<List<Note>?> load() async {
     try {
-      final loaded = await services.timeline(limit: 200);
+      final loaded = await services.openTimeline();
       if (_disposed) return null;
       _loadFailed = false;
       _take(loaded);

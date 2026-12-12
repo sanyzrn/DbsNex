@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/screens/timeline/timeline_model.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart';
 
 import 'support/nex_harness.dart';
 
@@ -22,6 +23,48 @@ void main() {
     model.dispose();
     await harness.dispose();
   });
+
+  test(
+    'Home seeds paging without broadcasting scrolls as library changes',
+    () async {
+      final seed = NexDatabase.open(harness.dbPath);
+      try {
+        seed.db.execute('''
+        WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 350)
+        INSERT INTO notes (id,type,content,created_at,updated_at,device_id,rev,sync_state)
+        SELECT 'id-'||i, 'text', 'entry '||i, '2025-01-01T00:00:00Z',
+          '2025-01-01T00:00:00Z', 'test', 1, 'synced' FROM ids
+      ''');
+      } finally {
+        seed.close();
+      }
+      final services = harness.services;
+      final refreshed = <int>[];
+      final sub = services.libraryRefreshes.listen(
+        (items) => refreshed.add(items.length),
+      );
+      addTearDown(sub.cancel);
+      model.listen((_) {});
+      await model.load();
+      expect(model.notes, hasLength(200));
+      for (final count in [250, 300, 350]) {
+        expect(await services.loadMoreTimeline(), isTrue);
+        await Future<void>.delayed(Duration.zero);
+        expect(model.notes, hasLength(count));
+      }
+      expect(model.notes.map((note) => note.id).toSet(), hasLength(350));
+      model.trimWindow();
+      await Future<void>.delayed(Duration.zero);
+      expect(model.notes, hasLength(200));
+      expect(harness.db.timelineReads, 1);
+      expect(refreshed, isEmpty);
+
+      // A real refresh must still reach the widget, even for identical rows.
+      await services.refreshTimeline();
+      await Future<void>.delayed(Duration.zero);
+      expect(refreshed, [200]);
+    },
+  );
 
   test(
     'tagging the last bare note hides and clears the untagged filter',

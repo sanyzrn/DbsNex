@@ -339,6 +339,14 @@ class NoteSearchController extends ChangeNotifier {
         }
       }
       if (current != _request) return;
+      // Keyword hits are already visible. A second, identical ranking
+      // must not rebuild the result cards while the reader is scrolling.
+      // Keep the fresh objects, and still finish empty queries below so
+      // nearest misses and the end of loading reach the view.
+      if (found.isNotEmpty && nexSameNotes(found, fused)) {
+        results = fused;
+        return;
+      }
       final byWord = {for (final note in found) note.id};
       _failure = null;
       nearest = null;
