@@ -1,20 +1,40 @@
 part of '../settings_sheet.dart';
 
-/// Reuses the profile's own header and opens the same profile page.
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.services, required this.preferences});
+const _settingsAvatarSize = 72.0;
+const _settingsPinnedAvatarSize = 48.0;
 
-  final NexServices services;
-  final NexPreferences preferences;
+class _SettingsLanding extends StatefulWidget {
+  const _SettingsLanding({
+    required this.sheet,
+    required this.query,
+    required this.field,
+  });
 
-  void _open(BuildContext context, {bool portrait = false}) {
+  final SettingsSheet sheet;
+  final String query;
+  final Widget field;
+
+  @override
+  State<_SettingsLanding> createState() => _SettingsLandingState();
+}
+
+class _SettingsLandingState extends State<_SettingsLanding> {
+  final _homeScroll = ScrollController(keepScrollOffset: false);
+
+  @override
+  void dispose() {
+    _homeScroll.dispose();
+    super.dispose();
+  }
+
+  void _openProfile({bool portrait = false}) {
     unawaited(
       Navigator.push(
         context,
         NexPageRoute<void>(
           builder: (_) => ProfileScreen(
-            services: services,
-            preferences: preferences,
+            services: widget.sheet.services,
+            preferences: widget.sheet.preferences,
             openPortrait: portrait,
           ),
         ),
@@ -25,7 +45,144 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final sheet = widget.sheet;
+    final preferences = sheet.preferences;
+    final home = widget.query.isEmpty;
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: NexAppBar(title: Text(l10n.settings)),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([preferences, ?sheet.updates]),
+                  builder: (context, _) => ListView(
+                    key: ValueKey(home ? 'settings-home' : 'settings-results'),
+                    controller: home ? _homeScroll : null,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(
+                      NexSpacing.md,
+                      NexSpacing.sm,
+                      NexSpacing.md,
+                      NexSpacing.sm,
+                    ),
+                    children: home
+                        ? [
+                            _ProfileCard(
+                              preferences: preferences,
+                              onOpen: _openProfile,
+                              onPortrait: () => _openProfile(portrait: true),
+                            ),
+                            ...sheet._home(context, l10n),
+                          ]
+                        : sheet._matching(context, l10n, widget.query),
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                minimum: EdgeInsets.only(
+                  bottom: math.max(
+                    0.0,
+                    nexBottomGestureStrip(context) -
+                        MediaQuery.viewInsetsOf(context).bottom,
+                  ),
+                ),
+                child: widget.field,
+              ),
+            ],
+          ),
+        ),
+        if (home)
+          ListenableBuilder(
+            listenable: preferences,
+            builder: (context, _) => _SettingsAvatar(
+              scroll: _homeScroll,
+              child: ProfileAvatar(
+                key: const ValueKey('settings-profile-avatar'),
+                photo: resolveProfilePhoto(
+                  sheet.services.mediaDir,
+                  preferences.profilePhotoPath,
+                ),
+                name: preferences.displayName?.trim() ?? '',
+                size: _settingsAvatarSize,
+                tooltip: l10n.profileOpenHint,
+                onTap: _openProfile,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One avatar throughout the scroll: it leaves its reserved spot in the card
+/// and comes to rest at the trailing edge of the existing app bar.
+class _SettingsAvatar extends StatelessWidget {
+  const _SettingsAvatar({required this.scroll, required this.child});
+
+  final ScrollController scroll;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final toolbar =
+        Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight;
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final sidePadding = Directionality.of(context) == TextDirection.rtl
+        ? MediaQuery.paddingOf(context).left
+        : MediaQuery.paddingOf(context).right;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    const expandedEnd = NexSpacing.md * 2;
+    final expandedTop = toolbar + NexSpacing.sm + NexSpacing.md;
+    final pinnedTop = (toolbar - _settingsPinnedAvatarSize) / 2;
+    return ListenableBuilder(
+      listenable: scroll,
+      child: child,
+      builder: (context, avatar) {
+        final offset = scroll.hasClients ? scroll.offset : 0.0;
+        final fraction = (offset / (expandedTop - pinnedTop)).clamp(0.0, 1.0);
+        final t = reduced ? (fraction >= 1 ? 1.0 : 0.0) : fraction;
+        // In reduced motion the photo scrolls out with the card; it snaps
+        // to toolbar size instead of continuously moving and resizing.
+        final top = reduced && t == 0
+            ? expandedTop - offset.clamp(0.0, expandedTop - pinnedTop)
+            : expandedTop + (pinnedTop - expandedTop) * t;
+        return PositionedDirectional(
+          top: safeTop + top,
+          end: expandedEnd + (NexSpacing.xs + sidePadding - expandedEnd) * t,
+          width:
+              _settingsAvatarSize +
+              (_settingsPinnedAvatarSize - _settingsAvatarSize) * t,
+          child: FittedBox(child: avatar),
+        );
+      },
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.preferences,
+    required this.onOpen,
+    required this.onPortrait,
+  });
+
+  final NexPreferences preferences;
+  final VoidCallback onOpen;
+  final VoidCallback onPortrait;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ink = scheme.onPrimaryContainer;
+    final name = preferences.displayName?.trim() ?? '';
+    final bio = preferences.profileBio.trim();
     final birthday = preferences.profileBirthday;
     final portrait = preferences.profilePortrait;
     final headline = portrait?.headline.trim() ?? '';
@@ -36,52 +193,127 @@ class _ProfileCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: NexSpacing.md),
       child: NexSurface(
         key: const ValueKey('settings-profile-surface'),
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(NexRadius.xl),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _open(context),
-          child: ProfileHeader(
-            name: preferences.displayName ?? '',
-            bio: preferences.profileBio,
-            photo: resolveProfilePhoto(
-              services.mediaDir,
-              preferences.profilePhotoPath,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [scheme.primaryContainer, scheme.tertiaryContainer],
             ),
-            birthdayLine: birthday == null
-                ? null
-                : profileBirthdayCountdown(
-                    l10n,
-                    profileBirthdayInfo(
-                      birthday,
-                      DateTime.now(),
-                      solar: preferences.solarCalendar,
-                    ).daysUntil,
-                  ),
-            birthdayColor:
-                const {
-                  'classic',
-                  'graphite',
-                }.contains(preferences.effectiveThemePreset)
-                ? theme.colorScheme.onSurface
-                : null,
-            editProfile: true,
-            onPhoto: () => _open(context),
-            footer: summary.isEmpty
-                ? null
-                : NexSurface(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(NexRadius.lg),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      key: const ValueKey('settings-portrait-preview'),
-                      leading: const Icon(Icons.auto_awesome_outlined),
-                      title: Text(l10n.portraitTitle),
-                      subtitle: NexTextSurface(summary, maxLines: 2),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _open(context, portrait: true),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: ProfileConstellation(name: name, color: ink),
+                ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.all(NexSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    name.isEmpty ? l10n.yourName : name,
+                                    textDirection: nexDirectionOf(name),
+                                    textAlign:
+                                        Directionality.of(context) ==
+                                            TextDirection.rtl
+                                        ? TextAlign.right
+                                        : TextAlign.left,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      color: ink,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (bio.isNotEmpty) ...[
+                                    const SizedBox(height: NexSpacing.xs),
+                                    NexTextSurface(
+                                      bio,
+                                      maxLines: 2,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(color: ink),
+                                    ),
+                                  ],
+                                  if (birthday != null) ...[
+                                    const SizedBox(height: NexSpacing.xs),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.cake_outlined,
+                                          size: NexSpacing.md,
+                                          color: ink,
+                                        ),
+                                        const SizedBox(width: NexSpacing.xs),
+                                        Flexible(
+                                          child: Text(
+                                            profileBirthdayCountdown(
+                                              l10n,
+                                              profileBirthdayInfo(
+                                                birthday,
+                                                DateTime.now(),
+                                                solar:
+                                                    preferences.solarCalendar,
+                                              ).daysUntil,
+                                            ),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(color: ink),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(
+                              width: _settingsAvatarSize + NexSpacing.md,
+                              height: _settingsAvatarSize,
+                            ),
+                          ],
+                        ),
+                        if (summary.isNotEmpty) ...[
+                          const SizedBox(height: NexSpacing.xs),
+                          InkWell(
+                            key: const ValueKey('settings-portrait-preview'),
+                            onTap: onPortrait,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: NexTextSurface(
+                                  summary,
+                                  maxLines: 2,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: ink,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

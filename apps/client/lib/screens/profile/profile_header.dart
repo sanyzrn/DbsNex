@@ -147,7 +147,7 @@ class ProfileHeader extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  _ProfileAvatar(
+                  ProfileAvatar(
                     photo: photo,
                     name: trimmed,
                     tooltip: editProfile
@@ -243,22 +243,23 @@ class ProfileHeader extends StatelessWidget {
 /// The picture, or the name's initials, on a ring the colour of the page —
 /// with a camera badge saying it can be changed. The whole of it is the
 /// button, and nothing outside it is.
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({
+    super.key,
     required this.photo,
     required this.name,
     required this.tooltip,
-    required this.badge,
+    this.badge,
     required this.onTap,
+    this.size = 112,
   });
 
   final File? photo;
   final String name;
   final String tooltip;
-  final IconData badge;
+  final IconData? badge;
   final VoidCallback onTap;
-
-  static const _size = 112.0;
+  final double size;
 
   String get _initials {
     final words = name
@@ -282,7 +283,7 @@ class _ProfileAvatar extends StatelessWidget {
         button: true,
         label: tooltip,
         child: SizedBox.square(
-          dimension: _size,
+          dimension: size,
           child: Stack(
             children: [
               Positioned.fill(
@@ -305,7 +306,7 @@ class _ProfileAvatar extends StatelessWidget {
                             // texture of this box rather than ~10MB of
                             // memory for a 112px circle.
                             cacheWidth:
-                                (_size * MediaQuery.devicePixelRatioOf(context))
+                                (size * MediaQuery.devicePixelRatioOf(context))
                                     .round(),
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           )
@@ -328,22 +329,23 @@ class _ProfileAvatar extends StatelessWidget {
                   ),
                 ),
               ),
-              PositionedDirectional(
-                end: 2,
-                bottom: 2,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: scheme.primary,
-                      border: Border.all(color: scheme.surface, width: 3),
+              if (badge != null)
+                PositionedDirectional(
+                  end: 2,
+                  bottom: 2,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary,
+                        border: Border.all(color: scheme.surface, width: 3),
+                      ),
+                      child: Icon(badge, size: 16, color: scheme.onPrimary),
                     ),
-                    child: Icon(badge, size: 16, color: scheme.onPrimary),
                   ),
                 ),
-              ),
             ],
           ),
         ),

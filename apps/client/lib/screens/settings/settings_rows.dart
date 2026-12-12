@@ -40,7 +40,6 @@ extension _SettingsHome on SettingsSheet {
     );
 
     return [
-      _ProfileCard(services: services, preferences: preferences),
       card(['intelligence']),
       card([
         'appearance',
