@@ -219,6 +219,17 @@ extension _DetailActions on _NoteDetailSheetState {
           preferences: widget.preferences,
           fetchArticle: widget.articleFetcher,
           openInBrowser: widget.articleBrowserOpener,
+          related: (article) => NexRelatedArchive(
+            services: widget.services,
+            preferences: widget.preferences,
+            title: article.title,
+            excerpt: article.blocks
+                .take(2)
+                .map((block) => block.text)
+                .join(' '),
+            url: url,
+            excludeId: note.id,
+          ),
         ),
       ),
     );

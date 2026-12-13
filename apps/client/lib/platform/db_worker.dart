@@ -40,6 +40,8 @@ enum _DbCommand {
   captureText,
   captureShared,
   captureLinkRequest,
+  savedLinkIds,
+  relatedArchiveNotes,
   capturedFor,
   captureChecklist,
   importNotes,

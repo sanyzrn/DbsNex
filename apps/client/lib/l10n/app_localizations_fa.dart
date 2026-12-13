@@ -7613,4 +7613,77 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get readerProgressLabel => 'پیشرفت مطالعه';
+
+  @override
+  String get followingTitle => 'دنبال‌شده‌ها';
+
+  @override
+  String get followingSubtitle => 'مقاله‌های فیدهایی که دنبال می‌کنید';
+
+  @override
+  String get followingAdd => 'دنبال کردن فید';
+
+  @override
+  String get followingEmpty =>
+      'یک فید RSS یا Atom اضافه کنید تا تازه‌ترین مقاله‌هایش را اینجا ببینید.';
+
+  @override
+  String get followingUrl => 'نشانی فید';
+
+  @override
+  String get followingInvalidUrl =>
+      'نشانی عمومی یک فید RSS یا Atom را وارد کنید.';
+
+  @override
+  String get followingAdding => 'در حال باز کردن فید';
+
+  @override
+  String get followingAddFailed =>
+      'فید خوانده نشد. نشانی را بررسی کنید یا دوباره تلاش کنید.';
+
+  @override
+  String get followingLimit => 'می‌توانید تا ۱۲ فید را دنبال کنید.';
+
+  @override
+  String get followingRefresh => 'به‌روزرسانی فید';
+
+  @override
+  String get followingRefreshing => 'در حال به‌روزرسانی فید';
+
+  @override
+  String get followingRefreshFailed =>
+      'فید به‌روز نشد. آخرین مقاله‌های دریافت‌شده هنوز اینجا هستند.';
+
+  @override
+  String get followingNoArticles => 'این فید هنوز مقاله‌ای ندارد.';
+
+  @override
+  String followingUpdated(String date) {
+    return 'آخرین به‌روزرسانی $date';
+  }
+
+  @override
+  String followingSourceActions(String name) {
+    return 'گزینه‌های $name';
+  }
+
+  @override
+  String get followingRemove => 'حذف فید';
+
+  @override
+  String followingRemoveBody(String name) {
+    return 'دیگر $name را دنبال نکنید؟ مقاله‌هایی که ذخیره کرده‌اید در کتابخانه می‌مانند.';
+  }
+
+  @override
+  String get followingSave => 'ذخیرهٔ مقاله';
+
+  @override
+  String get followingSaved => 'مقاله ذخیره شد';
+
+  @override
+  String get followingOpenSaved => 'باز کردن یادداشت ذخیره‌شده';
+
+  @override
+  String get followingRelated => 'از یادداشت‌های شما';
 }
