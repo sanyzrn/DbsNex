@@ -24,6 +24,13 @@ extension NexScheduledServices on NexServices {
 
   Future<List<ScheduledNote>> scheduledNotes() => worker.scheduledNotes();
 
+  Future<List<Note>> planNotes(DateTime from, DateTime until) =>
+      worker.planNotes(from, until);
+
+  /// The device's preferences, for surfaces like Plan that read and edit
+  /// Daily Nudge settings alongside scheduled records.
+  NexPreferences get preferences => _preferences;
+
   /// Puts every note whose time has come on the timeline.
   ///
   /// Run at launch, on every return to the app, from a timer set for the

@@ -36,9 +36,9 @@ A local-first memory app for Android, built for Persian and English.
 - 🔒 **Keep private things private.** Use the app lock and private tools for passwords, cards and private messages. Export readable notes, or create an encrypted device backup. Save and restore that backup through Google Drive using Android’s file picker; it’s a file backup, not live sync.
 - ✨ **Use AI when you choose.** Transcribe, extract text, summarize, translate or ask the assistant about your notes. AI is opt-in. Cloud features use the provider you configure; supported on-device features can work without one.
 
-## Device sync: testing only
+## Device sync on Android
 
-Eligible plain-text notes, note deletions and tag updates can sync between paired Android test builds while Nex is open. Pairing uses a one-time code and an HTTPS test server. If both phones edit the same note offline, Nex keeps a conflict copy rather than losing an edit. Media, attachments, notebooks, installments, reminders and the private vault are not synced. Deleting a tag from the tag manager stays local. This is separate from Google Drive backup and is not enabled in public Android builds.
+Eligible plain-text notes, note deletions and tag updates can sync between paired Android devices while Nex is open. Pairing uses a one-time code and an HTTPS test server. If both phones edit the same note offline, Nex keeps a conflict copy rather than losing an edit. Media, attachments, notebooks, installments, reminders and the private vault are not synced. Deleting a tag from the tag manager stays local. This is separate from Google Drive backup. Nothing syncs until you pair the phone.
 
 [Test-server and pairing setup](./apps/backend/README.md#android-text-sync-beta)
 

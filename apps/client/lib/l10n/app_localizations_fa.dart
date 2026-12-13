@@ -402,6 +402,107 @@ class AppLocalizationsFa extends AppLocalizations {
   String get homeProfileMenu => 'منوی نمایه';
 
   @override
+  String get planRecurringItem => 'تکرارشونده';
+
+  @override
+  String get planRecurringItems => 'تکرارشونده';
+
+  @override
+  String get planScheduledNote => 'یادداشت زمان‌بندی‌شده';
+
+  @override
+  String get planScheduledNotes => 'یادداشت زمان‌بندی‌شده';
+
+  @override
+  String get planNoteReminder => 'یادآور یادداشت';
+
+  @override
+  String get planReminders => 'یادآورها';
+
+  @override
+  String get planArchiveReturn => 'بازگشت از بایگانی';
+
+  @override
+  String get planMoveOrSnooze => 'جابه‌جایی یا تعویق';
+
+  @override
+  String get planAdvanceAlert => 'پیش‌آگاهی';
+
+  @override
+  String get planOptional => 'اختیاری';
+
+  @override
+  String get planReminderDone => 'انجام شد';
+
+  @override
+  String planActualDue(String when) {
+    return 'سررسید اصلی: $when';
+  }
+
+  @override
+  String planMovedFrom(String when) {
+    return 'جابه‌جا شده از $when';
+  }
+
+  @override
+  String planAdvanceFrom(String when) {
+    return 'پیش‌آگاهی از ساعت $when';
+  }
+
+  @override
+  String planTimelineArrival(String when) {
+    return 'ساعت $when در خط زمانی ظاهر می‌شود';
+  }
+
+  @override
+  String get planArchiveReturnDetail => 'از بایگانی به خط زمانی برمی‌گردد';
+
+  @override
+  String get planNudgeWithMemories =>
+      'فقط اگر موردی در انتظار یا خاطره‌ای باشد';
+
+  @override
+  String get planNudgeWithoutMemories =>
+      'فقط اگر موردی در انتظار باشد؛ روزهای خلوت ساکت است';
+
+  @override
+  String get planNudgeExplanation =>
+      'یادآوری اختیاری روزانه. فقط وقتی موردی در انتظار باشد یا خاطره‌ای برای آن روز وجود داشته باشد اعلان می‌دهد؛ روزهای خلوت ساکت می‌ماند.';
+
+  @override
+  String get planPreviousPeriod => 'قبلی';
+
+  @override
+  String get planNextPeriod => 'بعدی';
+
+  @override
+  String get planWeek => 'هفته';
+
+  @override
+  String get planMonth => 'ماه';
+
+  @override
+  String planAgendaCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString مورد';
+  }
+
+  @override
+  String get planNothingScheduled => 'در این روز موردی برنامه‌ریزی نشده است.';
+
+  @override
+  String get planNoEntriesOfType => 'از این نوع در این روز موردی نیست.';
+
+  @override
+  String get planShowAllTypes => 'نمایش همهٔ موارد';
+
+  @override
+  String get planNotesRetry => 'تلاش دوباره برای بارگیری یادداشت‌ها';
+
+  @override
   String get planTitle => 'برنامه';
 
   @override

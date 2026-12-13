@@ -92,6 +92,11 @@ abstract interface class NoteRepository {
   /// the record and the alarm is a copy of it.
   List<Note> listUpcomingReminders({int limit});
 
+  /// Notes with a reminder or Archive return from local midnight [from]
+  /// up to (but excluding) local midnight [until].
+  /// Repeating reminders may have started before [from].
+  List<Note> listPlanNotes(DateTime from, DateTime until);
+
   /// The daily brief's candidate set: every live note the choosing may pick
   /// from, read from the library itself rather than from the timeline's
   /// recency slice (2.9.0).

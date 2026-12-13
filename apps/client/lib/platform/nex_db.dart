@@ -360,6 +360,8 @@ abstract interface class NexDb {
 
   Future<List<Note>> upcomingReminders({int limit});
 
+  Future<List<Note>> planNotes(DateTime from, DateTime until);
+
   /// The daily brief's candidate set, read from the library itself: every
   /// note that can be waiting plus the newest ordinary prose — see
   /// `NoteRepository.listBriefCandidates`.

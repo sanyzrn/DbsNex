@@ -1,4 +1,5 @@
 import 'feature_label.dart';
+import 'plan_calendar_sheets.dart';
 import 'recurring_attachments.dart';
 import 'recurring_calendar.dart';
 import 'recurring_options.dart';
@@ -62,6 +63,8 @@ class RecurringScreen extends StatefulWidget {
 class _RecurringScreenState extends State<RecurringScreen>
     with WidgetsBindingObserver {
   List<NexCommitment>? _all;
+  List<ScheduledNote> _scheduledNotes = const [];
+  int _planNotesRevision = 0;
   late String _view = widget.asPlan ? 'calendar' : 'all';
   bool _working = false;
   Timer? _clock;
@@ -70,8 +73,13 @@ class _RecurringScreenState extends State<RecurringScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.services.preferences.addListener(_onPrefs);
     _startClock();
     unawaited(_load());
+  }
+
+  void _onPrefs() {
+    if (mounted) setState(() {});
   }
 
   // One clock for the visible page, never one per card or a database poll.
@@ -86,7 +94,7 @@ class _RecurringScreenState extends State<RecurringScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _startClock();
-      if (mounted) setState(() {});
+      unawaited(_load());
     } else {
       _clock?.cancel();
     }
@@ -94,14 +102,25 @@ class _RecurringScreenState extends State<RecurringScreen>
 
   @override
   void dispose() {
+    widget.services.preferences.removeListener(_onPrefs);
     WidgetsBinding.instance.removeObserver(this);
     _clock?.cancel();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final all = await widget.services.commitments();
-    if (mounted) setState(() => _all = all);
+    final services = widget.services;
+    await services.releaseDueNotes();
+    final (commitments, scheduled) = await (
+      services.commitments(),
+      services.scheduledNotes(),
+    ).wait;
+    if (!mounted) return;
+    setState(() {
+      _all = commitments;
+      _scheduledNotes = scheduled;
+      _planNotesRevision++;
+    });
   }
 
   Future<void> _edit([NexCommitment? existing]) async {
@@ -600,12 +619,15 @@ class _RecurringScreenState extends State<RecurringScreen>
                 TextButton.icon(
                   icon: const Icon(Icons.schedule_send_outlined),
                   label: Text(l10n.scheduledTitle),
-                  onPressed: () => Navigator.of(context).push<void>(
-                    NexPageRoute<void>(
-                      builder: (_) =>
-                          ScheduledScreen(services: widget.services),
-                    ),
-                  ),
+                  onPressed: () async {
+                    await Navigator.of(context).push<void>(
+                      NexPageRoute<void>(
+                        builder: (_) =>
+                            ScheduledScreen(services: widget.services),
+                      ),
+                    );
+                    if (mounted) await _load();
+                  },
                 ),
               ],
             )
@@ -688,11 +710,7 @@ class _RecurringScreenState extends State<RecurringScreen>
                           child: Center(child: CircularProgressIndicator()),
                         )
                       else if (calendar)
-                        RecurringCalendar(
-                          commitments: shown,
-                          solar: widget.services.solarCalendar,
-                          onActions: (c) => unawaited(_actions(c)),
-                        )
+                        _buildPlanCalendar(shown)
                       else if (source!.isEmpty)
                         _Empty(l10n: l10n, onAdd: () => unawaited(_edit()))
                       else if (shown.isEmpty)

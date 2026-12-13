@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:nex_core/nex_core.dart' show AttachmentKind;
+import 'package:nex_core/nex_core.dart' show AttachmentKind, NoteRepeat;
 
 import 'package:nex_client/platform/db_worker.dart';
 import 'package:nex_client/platform/db_worker_error.dart';
@@ -63,6 +63,38 @@ void main() {
           excludeId: captured.note!.id,
         );
         expect(notes.map((note) => note.id), [ordinary!.id]);
+      } finally {
+        await worker.close();
+      }
+    },
+  );
+
+  test(
+    'Plan sends local date bounds and receives notes across the worker',
+    () async {
+      final worker = await NexDbWorker.spawn(
+        dbPath: p.join(tmp.path, 'plan.sqlite'),
+        deviceId: 'test',
+        mediaDir: tmp.path,
+      );
+      try {
+        final start = DateTime(2026, 6);
+        final end = DateTime(2026, 7);
+        final recent = (await worker.captureText('Within the window'))!;
+        final repeat = (await worker.captureText('Older series'))!;
+        final expired = (await worker.captureText('Older one-time reminder'))!;
+        await worker.setDueAt(recent.id, start.add(const Duration(hours: 5)));
+        await worker.setDueAt(
+          repeat.id,
+          DateTime(2026, 5),
+          repeat: NoteRepeat.daily,
+        );
+        await worker.setDueAt(expired.id, DateTime(2026, 5));
+
+        expect(
+          (await worker.planNotes(start, end)).map((note) => note.id),
+          unorderedEquals([recent.id, repeat.id]),
+        );
       } finally {
         await worker.close();
       }

@@ -58,27 +58,17 @@ class NexTextureBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (texture == NexThemeTexture.none) return child;
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final colored = nexTextureUsesAccent(texture);
-    final ink =
-        (colored ? theme.colorScheme.primary : theme.colorScheme.onSurface)
-            .withValues(
-              alpha:
-                  (colored ? (dark ? 0.22 : 0.18) : (dark ? 0.13 : 0.10)) *
-                  opacityScale,
-            );
     return Stack(
       fit: StackFit.expand,
       children: [
         IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: NexTexturePainter(
+              painter: NexTexturePainter.forTheme(
+                context,
                 texture: texture,
-                ink: ink,
                 extent: extent,
-                pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                opacityScale: opacityScale,
               ),
             ),
           ),
@@ -97,6 +87,30 @@ class NexTexturePainter extends CustomPainter {
     this.extent = 0.5,
     this.pixelRatio,
   });
+
+  factory NexTexturePainter.forTheme(
+    BuildContext context, {
+    required NexThemeTexture texture,
+    double extent = 0.5,
+    double opacityScale = 1,
+  }) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final colored = nexTextureUsesAccent(texture);
+    final ink =
+        (colored ? theme.colorScheme.primary : theme.colorScheme.onSurface)
+            .withValues(
+              alpha:
+                  (colored ? (dark ? 0.22 : 0.18) : (dark ? 0.13 : 0.10)) *
+                  opacityScale,
+            );
+    return NexTexturePainter(
+      texture: texture,
+      ink: ink,
+      extent: extent,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+  }
 
   final NexThemeTexture texture;
   final Color ink;

@@ -404,6 +404,10 @@ class _Worker {
       _DbCommand.upcomingReminders => repo.listUpcomingReminders(
         limit: arg('limit')! as int,
       ),
+      _DbCommand.planNotes => repo.listPlanNotes(
+        arg('from')! as DateTime,
+        arg('until')! as DateTime,
+      ),
       _DbCommand.briefCandidates => repo.listBriefCandidates(),
       _DbCommand.briefSemanticPairs => repo.similarNotePairs(
         (arg('ids')! as List).cast<String>(),

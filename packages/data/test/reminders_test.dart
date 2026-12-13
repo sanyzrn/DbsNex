@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:nex_core/nex_core.dart' show NoteRepeat;
 import 'package:nex_data/nex_data.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -69,10 +70,16 @@ void main() {
       repo.insert(textNote(id));
       if (id != 'none') repo.setDueAt(id, now.add(offset));
     }
+    expect(repo.listUpcomingReminders().map((n) => n.id), [
+      'soon',
+      'later',
+    ], reason: 'a lapsed reminder must not be rescheduled at launch');
+    final from = DateTime.utc(now.year, now.month, now.day - 1);
+    final until = DateTime.utc(now.year, now.month, now.day + 3);
     expect(
-      repo.listUpcomingReminders().map((n) => n.id),
-      ['soon', 'later'],
-      reason: 'a lapsed reminder must not be rescheduled at launch',
+      repo.listPlanNotes(from, until).map((n) => n.id),
+      unorderedEquals(['past', 'soon', 'later']),
+      reason: 'the Plan calendar still shows overdue one-time reminders',
     );
   });
 
@@ -81,6 +88,71 @@ void main() {
     repo.setDueAt('n1', DateTime.now().toUtc().add(const Duration(days: 1)));
     repo.softDelete('n1');
     expect(repo.listUpcomingReminders(), isEmpty);
+    final now = DateTime.now().toUtc();
+    expect(
+      repo.listPlanNotes(
+        DateTime.utc(now.year, now.month, now.day),
+        DateTime.utc(now.year, now.month, now.day + 2),
+      ),
+      isEmpty,
+    );
+  });
+
+  test('Plan reads the full window and keeps repeats started before it', () {
+    final now = DateTime.now().toUtc();
+    final from = DateTime.utc(now.year, now.month + 1);
+    final until = DateTime.utc(now.year, now.month + 2);
+    final old = DateTime.utc(now.year, now.month - 1);
+    final fixtures = <(String, DateTime, NoteRepeat)>[
+      for (var i = 0; i < 501; i++) ('old-$i', old, NoteRepeat.once),
+      for (var i = 0; i < 501; i++) ('in-window-$i', from, NoteRepeat.once),
+      ('daily', old, NoteRepeat.daily),
+      ('weekly', old, NoteRepeat.weekly),
+      (
+        'first-microsecond',
+        from.add(const Duration(microseconds: 1)),
+        NoteRepeat.once,
+      ),
+      (
+        'last-microsecond',
+        until.subtract(const Duration(microseconds: 1)),
+        NoteRepeat.once,
+      ),
+      ('later-series', until, NoteRepeat.daily),
+      ('scheduled', from, NoteRepeat.daily),
+      ('deleted', from, NoteRepeat.once),
+    ];
+    for (final (id, at, repeat) in fixtures) {
+      repo.insert(textNote(id));
+      repo.setDueAt(id, at, repeat: repeat);
+    }
+    repo.softDelete('deleted');
+    db.db.execute('UPDATE notes SET scheduled_until = ? WHERE id = ?', [
+      until.toIso8601String(),
+      'scheduled',
+    ]);
+    repo.insert(textNote('archive-return'));
+    expect(repo.setAside('archive-return', until: from), isTrue);
+    // The same note can be relevant to both sections but is read only once.
+    expect(repo.setAside('daily', until: from), isTrue);
+
+    expect(
+      repo.listPlanNotes(from, until).map((n) => n.id),
+      unorderedEquals([
+        for (var i = 0; i < 501; i++) 'in-window-$i',
+        'daily',
+        'weekly',
+        'first-microsecond',
+        'last-microsecond',
+        'archive-return',
+      ]),
+    );
+    expect(
+      repo
+          .listPlanNotes(until, DateTime.utc(now.year, now.month + 3))
+          .map((n) => n.id),
+      unorderedEquals(['daily', 'weekly', 'later-series']),
+    );
   });
 
   test('a due date survives a backup and restore', () {

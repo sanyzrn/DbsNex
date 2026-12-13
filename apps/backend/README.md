@@ -4,8 +4,8 @@ Node.js + PostgreSQL REST/JSON API for cross-device sync. It is built and
 tested — device auth (`/auth`), the sync exchange (`/sync`), read routes
 (`/notes`, `/tags`), feedback (`/feedback`) and health checks
 (`/health`, `/health/live`, `/health/ready`) — and CI runs the live
-SyncClient against it with PostgreSQL. The Android pairing screen is available
-in an opt-in test build.
+SyncClient against it with PostgreSQL. The Android pairing screen is available in the regular app. Sync requires
+explicit pairing and a compatible test server.
 
 ## Run locally
 
@@ -33,9 +33,8 @@ reads fail open (06-development.md → Error Handling).
   An already-paired phone can issue the next code from the app. Devices use
   separate expiring tokens. Disconnect requests revocation on the server and
   clears the token locally even when offline.
-- Build Android in debug or profile mode with
-  `--dart-define=NEX_TEXT_SYNC_BETA=true`. Open **Settings → Data and backup →
-  Device sync beta**. The same local library can pair again to the same test
+- Open **Settings → Data and backup → Device sync beta** in the regular
+  Android app. No special client build is needed. The same local library can pair again to the same test
   library and HTTPS address after disconnect. The server keeps text-sync
   deletion markers without note contents so stale uploads cannot bring deleted
   notes back after re-pairing.

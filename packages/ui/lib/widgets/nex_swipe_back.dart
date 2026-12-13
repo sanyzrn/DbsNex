@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../tokens/nex_tokens.dart';
 import 'nex_bottom_gesture_shield.dart';
 import 'nex_desktop_scope.dart';
+import 'nex_route_background.dart';
 
 /// A page route that keeps the route below paintable during a full-width
 /// back-swipe. An opaque route lets the Navigator skip painting everything
@@ -57,7 +58,9 @@ class NexPageRoute<T> extends PageRoute<T> {
     // during install, so the gate has to be known by then.
     _still = MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false;
     super.install();
-    animation?.addStatusListener(_handleAnimationStatus);
+    // Hero measurement briefly substitutes a completed route animation
+    // while the page is offstage. Only the actual animation may hide it.
+    controller?.addStatusListener(_handleAnimationStatus);
   }
 
   void _handleAnimationStatus(AnimationStatus status) {
@@ -67,14 +70,13 @@ class NexPageRoute<T> extends PageRoute<T> {
   void revealPrevious() => _setOpaque(false);
 
   void coverPrevious() {
-    if (animation?.status == AnimationStatus.completed) _setOpaque(true);
+    if (controller?.isCompleted ?? false) _setOpaque(true);
   }
 
   void _setOpaque(bool value) {
     if (_opaque == value) return;
     _opaque = value;
-    if (animation?.status == AnimationStatus.completed &&
-        overlayEntries.isNotEmpty) {
+    if ((controller?.isCompleted ?? false) && overlayEntries.isNotEmpty) {
       overlayEntries.first.opaque = value;
     }
     changedInternalState();
@@ -108,7 +110,7 @@ class NexPageRoute<T> extends PageRoute<T> {
     if (_still) {
       if (desktop) return child;
       return _protectBottom(
-        swipeBackEnabled ? _NexSwipeBack(child: child) : child,
+        _NexSwipeBack(enabled: swipeBackEnabled, child: child),
       );
     }
     // A desktop page fades in; the slide and the edge swipe are a thumb's.
@@ -123,7 +125,7 @@ class NexPageRoute<T> extends PageRoute<T> {
         primaryRouteAnimation: animation,
         secondaryRouteAnimation: secondaryAnimation,
         linearTransition: false,
-        child: swipeBackEnabled ? _NexSwipeBack(child: child) : child,
+        child: _NexSwipeBack(enabled: swipeBackEnabled, child: child),
       ),
     );
   }
@@ -135,7 +137,7 @@ class NexPageRoute<T> extends PageRoute<T> {
 
   @override
   void dispose() {
-    animation?.removeStatusListener(_handleAnimationStatus);
+    controller?.removeStatusListener(_handleAnimationStatus);
     super.dispose();
   }
 }
@@ -183,9 +185,10 @@ class NexSwipeBackPageTransitionsBuilder extends PageTransitionsBuilder {
 
 /// Follows a back-swipe with the page, and pops when it has gone far enough.
 class _NexSwipeBack extends StatefulWidget {
-  const _NexSwipeBack({required this.child});
+  const _NexSwipeBack({required this.child, this.enabled = true});
 
   final Widget child;
+  final bool enabled;
 
   @override
   State<_NexSwipeBack> createState() => _NexSwipeBackState();
@@ -363,6 +366,13 @@ class _NexSwipeBackState extends State<_NexSwipeBack>
 
   @override
   Widget build(BuildContext context) {
+    final surface = ListenableBuilder(
+      listenable: _routeAnimations,
+      builder: (context, child) =>
+          NexRouteBackground.surface(context, moving: _moving, child: child!),
+      child: widget.child,
+    );
+    if (!widget.enabled) return surface;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: _onStart,
@@ -371,42 +381,7 @@ class _NexSwipeBackState extends State<_NexSwipeBack>
       onHorizontalDragCancel: _onCancel,
       child: Transform.translate(
         offset: Offset(_drag * _sign, 0),
-        // Opaque while it moves. Under the glass appearance a Scaffold is
-        // deliberately transparent, so the app's background paints once at
-        // the root and every page sits on it. That is right until a page
-        // moves against the one behind it: two surfaceless pages overlap and
-        // both of their contents are legible at once.
-        //
-        // A drag is not the only way that happens, which is what the first
-        // version of this missed. It asked `_drag > 0` — a finger on the
-        // screen — and a push or a pop is an *animation*, with `_drag` at
-        // zero throughout. So the gesture was fixed and entering and leaving
-        // a page were not: for the length of each transition the two pages
-        // ran together, briefly and every time.
-        //
-        // The honest question is whether anything is moving beside this page:
-        // arriving, leaving, being covered, uncovered, or dragged. At rest it
-        // goes back to being see-through and the root background, pattern and
-        // all, shows through as designed.
-        //
-        // `canvasColor` rather than the visual style's own base: it is the
-        // same opaque background, it is already on ThemeData, and reaching for
-        // it here keeps this widget out of the tokens/appearance import cycle.
-        // `scaffoldBackgroundColor` is the one thing it cannot be — under
-        // glass that is transparent, which is the whole bug.
-        child: ListenableBuilder(
-          listenable: _routeAnimations,
-          // The wrap is unconditional and only the colour changes. Adding and
-          // removing a `ColoredBox` around the page instead re-inflates
-          // everything under it on the way in and again on the way out, which
-          // costs the page its scroll position and its focus and shows as a
-          // flicker at exactly the moment this is trying to look calm.
-          builder: (context, child) => ColoredBox(
-            color: _moving ? Theme.of(context).canvasColor : Colors.transparent,
-            child: child,
-          ),
-          child: widget.child,
-        ),
+        child: surface,
       ),
     );
   }
