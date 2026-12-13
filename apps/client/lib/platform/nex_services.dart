@@ -21,6 +21,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'article_store.dart';
+import 'feed_reader.dart';
+import 'following_store.dart';
 import 'backup_policy.dart';
 import 'module_keep_up.dart';
 import 'brief_refresh.dart';
@@ -75,6 +77,7 @@ part 'services/brief_services.dart';
 part 'services/scheduled_services.dart';
 part 'services/cycle_services.dart';
 part 'services/note_services.dart';
+part 'services/following_services.dart';
 part 'services/ringing_services.dart';
 part 'services/habit_notification_services.dart';
 part 'services/auto_sync_services.dart';
@@ -124,6 +127,13 @@ class NexServices {
   final String mediaDir;
   final String backupDir;
   late final articles = NexArticleStore(Directory(p.dirname(dbPath)));
+  late final following = NexFollowingStore(
+    p.dirname(dbPath),
+    fetch: debugFeedFetcher,
+  );
+
+  @visibleForTesting
+  static NexFeedFetcher? debugFeedFetcher;
 
   @visibleForTesting
   static http.Client? debugCapturedLinkAiClient;

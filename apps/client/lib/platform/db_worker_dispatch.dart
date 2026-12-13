@@ -95,6 +95,16 @@ class _Worker {
       ),
       _DbCommand.search => search.search(arg('filters')! as SearchFilters),
       _DbCommand.getById => repo.getById(arg('id')! as String),
+      _DbCommand.savedLinkIds => repo.savedLinkIds(
+        (arg('urls')! as List).cast<String>(),
+        includeSetAside: true,
+      ),
+      _DbCommand.relatedArchiveNotes => repo.relatedArchiveNotes(
+        title: arg('title')! as String,
+        excerpt: arg('excerpt')! as String,
+        url: arg('url')! as String,
+        excludeId: arg('excludeId') as String?,
+      ),
       _DbCommand.captureShared => repo.captureShared(
         Map<String, String>.from(arg('payload')! as Map),
       ),
@@ -103,6 +113,9 @@ class _Worker {
         arg('url')! as String,
         caption: arg('caption') as String?,
         allowDuplicate: arg('allowDuplicate') == true,
+        includeSetAside: arg('includeSetAside') == true,
+        initialTitle: arg('initialTitle') as String?,
+        initialExcerpt: arg('initialExcerpt') as String?,
       ),
       _DbCommand.capturedFor => repo.capturedFor(arg('requestId')! as String),
       _DbCommand.captureText => capture.submitTextCapture(

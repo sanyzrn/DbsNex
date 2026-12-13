@@ -7722,4 +7722,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerProgressLabel => 'Reading progress';
+
+  @override
+  String get followingTitle => 'Following';
+
+  @override
+  String get followingSubtitle => 'Articles from feeds you follow';
+
+  @override
+  String get followingAdd => 'Follow a feed';
+
+  @override
+  String get followingEmpty =>
+      'Add an RSS or Atom feed to see its latest articles here.';
+
+  @override
+  String get followingUrl => 'Feed address';
+
+  @override
+  String get followingInvalidUrl =>
+      'Enter a public web address for an RSS or Atom feed.';
+
+  @override
+  String get followingAdding => 'Opening feed';
+
+  @override
+  String get followingAddFailed =>
+      'Could not read this feed. Check the address or try again.';
+
+  @override
+  String get followingLimit => 'You can follow up to 12 feeds.';
+
+  @override
+  String get followingRefresh => 'Refresh feed';
+
+  @override
+  String get followingRefreshing => 'Refreshing feed';
+
+  @override
+  String get followingRefreshFailed =>
+      'Could not refresh. Showing the last articles received.';
+
+  @override
+  String get followingNoArticles => 'No articles in this feed yet.';
+
+  @override
+  String followingUpdated(String date) {
+    return 'Last refreshed $date';
+  }
+
+  @override
+  String followingSourceActions(String name) {
+    return 'Actions for $name';
+  }
+
+  @override
+  String get followingRemove => 'Remove feed';
+
+  @override
+  String followingRemoveBody(String name) {
+    return 'Stop following $name? Articles you saved stay in your library.';
+  }
+
+  @override
+  String get followingSave => 'Save article';
+
+  @override
+  String get followingSaved => 'Article saved';
+
+  @override
+  String get followingOpenSaved => 'Open saved note';
+
+  @override
+  String get followingRelated => 'From your notes';
 }

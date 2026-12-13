@@ -9,6 +9,7 @@ import '../widgets/nex_shelf.dart';
 import '../widgets/storage_panel.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
+import 'following/following_screen.dart';
 import 'recently_deleted_screen.dart';
 import 'scheduled_screen.dart';
 import 'set_aside_screen.dart';
@@ -178,6 +179,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     services: services,
                     preferences: preferences,
                   ),
+                ),
+              ),
+            ),
+            NexShelfTile(
+              key: const ValueKey('library-following'),
+              title: l10n.followingTitle,
+              subtitle: l10n.followingSubtitle,
+              icon: Icons.rss_feed,
+              hue: NexHue.teal,
+              onTap: () => unawaited(
+                _open(
+                  FollowingScreen(services: services, preferences: preferences),
                 ),
               ),
             ),

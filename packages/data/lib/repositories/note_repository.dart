@@ -15,6 +15,8 @@ import '../schema/write_lock.dart';
 import '../search/vector_index.dart';
 import '../schema/zip_file_writer.dart';
 
+part 'note_discovery.dart';
+
 /// Suggested starter tags (FR-3.3) — offered, never enforced.
 const List<String> suggestedStarterTags = [
   'Idea',
@@ -284,16 +286,23 @@ class SqliteNoteRepository implements NoteRepository {
     String url, {
     String? caption,
     bool allowDuplicate = false,
-  }) => _captureShared({
-    'requestId': requestId,
-    'type': 'link',
-    'url': url,
-    'caption': ?caption,
-  }, checkDuplicate: !allowDuplicate);
+    bool includeSetAside = false,
+    String? initialTitle,
+    String? initialExcerpt,
+  }) => _captureShared(
+    {'requestId': requestId, 'type': 'link', 'url': url, 'caption': ?caption},
+    checkDuplicate: !allowDuplicate,
+    includeSetAside: includeSetAside,
+    initialTitle: initialTitle,
+    initialExcerpt: initialExcerpt,
+  );
 
   LinkCaptureResult _captureShared(
     Map<String, String> payload, {
     bool checkDuplicate = false,
+    bool includeSetAside = false,
+    String? initialTitle,
+    String? initialExcerpt,
   }) {
     final requestId = payload['requestId'];
     if (requestId == null || requestId.isEmpty) {
@@ -311,20 +320,13 @@ class SqliteNoteRepository implements NoteRepository {
         return (note: note, duplicateId: null, created: false);
       }
       if (checkDuplicate) {
-        final now = DateTime.now().toUtc().toIso8601String();
-        final matches = db.select(
-          "SELECT id FROM notes WHERE type = 'link' AND content = ? COLLATE BINARY "
-          "AND deleted_at IS NULL AND $_notSetAside AND $_notWaiting "
-          "ORDER BY created_at DESC, id DESC LIMIT 1",
-          [capturableLinkUrl(payload['url']!), now, now],
-        );
-        if (matches.isNotEmpty) {
+        final url = capturableLinkUrl(payload['url']!);
+        final match = url == null
+            ? null
+            : savedLinkIds([url], includeSetAside: includeSetAside)[url];
+        if (match != null) {
           db.execute('COMMIT');
-          return (
-            note: null,
-            duplicateId: matches.first['id'] as String,
-            created: false,
-          );
+          return (note: null, duplicateId: match, created: false);
         }
       }
       final capture = CaptureService(this, deviceId: localDeviceId!);
@@ -378,6 +380,15 @@ class SqliteNoteRepository implements NoteRepository {
           return (note: null, duplicateId: null, created: false);
         }
         throw ArgumentError('Empty shared capture');
+      }
+      if (initialTitle != null || initialExcerpt != null) {
+        setLinkMetadata(
+          note.id,
+          title: initialTitle,
+          excerpt: initialExcerpt,
+          keepTime: true,
+        );
+        note = getById(note.id)!;
       }
       db.execute('INSERT INTO capture_receipts VALUES (?, ?)', [
         requestId,

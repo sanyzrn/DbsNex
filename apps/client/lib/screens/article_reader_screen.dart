@@ -39,6 +39,7 @@ class ArticleReaderScreen extends StatefulWidget {
     required this.store,
     this.fetchArticle,
     this.openInBrowser,
+    this.related,
   });
 
   final String noteId;
@@ -48,6 +49,7 @@ class ArticleReaderScreen extends StatefulWidget {
   final NexArticleStore store;
   final NexArticleFetcher? fetchArticle;
   final NexBrowserOpener? openInBrowser;
+  final Widget Function(NexArticleDocument article)? related;
 
   @override
   State<ArticleReaderScreen> createState() => _ArticleReaderScreenState();
@@ -522,7 +524,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
           horizontal,
           NexSpacing.xl,
         ),
-        itemCount: article.blocks.length + 2,
+        itemCount: article.blocks.length + 2 + (widget.related == null ? 0 : 1),
         itemBuilder: (context, index) {
           final Widget child;
           if (index == 0) {
@@ -542,6 +544,8 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
               onRemoveOffline: _confirmRemoveOffline,
               onOpenInBrowser: _openInBrowser,
             );
+          } else if (index == article.blocks.length + 2) {
+            child = widget.related!(article);
           } else {
             final blockIndex = index - 1;
             child = ArticleBlockView(

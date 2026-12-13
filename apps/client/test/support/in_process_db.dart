@@ -132,6 +132,23 @@ class InProcessDb implements NexDb {
   }) async => _repo.existingNoteIds(ids, includeDeleted: includeDeleted);
 
   @override
+  Future<Map<String, String>> savedLinkIds(List<String> urls) async =>
+      _repo.savedLinkIds(urls, includeSetAside: true);
+
+  @override
+  Future<List<Note>> relatedArchiveNotes({
+    required String title,
+    required String excerpt,
+    required String url,
+    String? excludeId,
+  }) async => _repo.relatedArchiveNotes(
+    title: title,
+    excerpt: excerpt,
+    url: url,
+    excludeId: excludeId,
+  );
+
+  @override
   Future<Note?> captureShared(Map<String, String> payload) async {
     if (captureDelay != null) await Future<void>.delayed(captureDelay!);
     if (failSharedReplies > 0) {
@@ -152,6 +169,9 @@ class InProcessDb implements NexDb {
     String url, {
     String? caption,
     bool allowDuplicate = false,
+    bool includeSetAside = false,
+    String? initialTitle,
+    String? initialExcerpt,
   }) async {
     if (captureDelay != null) await Future<void>.delayed(captureDelay!);
     final result = _repo.captureLinkRequest(
@@ -159,6 +179,9 @@ class InProcessDb implements NexDb {
       url,
       caption: caption,
       allowDuplicate: allowDuplicate,
+      includeSetAside: includeSetAside,
+      initialTitle: initialTitle,
+      initialExcerpt: initialExcerpt,
     );
     if (failSharedReplies > 0 && result.created) {
       failSharedReplies--;
