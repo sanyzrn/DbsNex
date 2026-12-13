@@ -13,7 +13,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
         key: _profileAnchor,
         tooltip: l10n.homeProfileMenu,
         enabled: !_selecting,
-        position: PopupMenuPosition.under,
+        revealBelow: true,
         borderRadius: BorderRadius.circular(NexRadius.pill),
         onOpened: _tick,
         onSelected: (action) => unawaited(_openHomeMenuAction(action)),

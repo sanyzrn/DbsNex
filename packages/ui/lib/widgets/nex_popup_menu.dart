@@ -303,11 +303,36 @@ Future<T?> nexShowContextMenu<T>({
   }
 }
 
+/// Keep the anchor-facing edge fixed and uncover the rows away from it.
+class NexMenuRevealClipper extends CustomClipper<Rect> {
+  const NexMenuRevealClipper(this.above, this.progress);
+  final bool above;
+  final double progress;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(
+    0,
+    above ? size.height * (1 - progress) : 0,
+    size.width,
+    size.height * progress,
+  );
+
+  @override
+  bool shouldReclip(NexMenuRevealClipper oldClipper) =>
+      above != oldClipper.above || progress != oldClipper.progress;
+}
+
 /// Opens a menu above a bottom toolbar, aligned with its trailing edge.
-/// The transparent modal barrier consumes taps anywhere outside the menu.
 Future<T?> nexShowMenuAbove<T>({
   required BuildContext context,
   required List<PopupMenuEntry<T>> items,
+}) => _showDirectionalMenu(context, items, above: true);
+
+Future<T?> _showDirectionalMenu<T>(
+  BuildContext context,
+  List<PopupMenuEntry<T>> items, {
+  required bool above,
+  bool? requestFocus,
 }) {
   final navigator = Navigator.of(context);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
@@ -317,105 +342,115 @@ Future<T?> nexShowMenuAbove<T>({
     AlignmentDirectional.centerEnd.resolve(direction).alongSize(anchor.size),
   );
   final localizations = MaterialLocalizations.of(context);
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: false,
-    anchorPoint: anchorPoint,
-    barrierColor: nexMenuScrim,
-    barrierDismissible: true,
-    barrierLabel: localizations.modalBarrierDismissLabel,
-    transitionDuration: NexMotion.of(context, NexMotion.standard),
-    // A short fade and a barely-there rise: the menu arrives instead of
-    // appearing, and the scrim fades with it because the route drives both.
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: NexMotion.curve,
-        reverseCurve: NexMotion.exitCurve,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: AnimatedBuilder(
-          animation: curved,
-          builder: (context, child) => Transform.translate(
-            offset: Offset(0, NexSpacing.xs * (1 - curved.value)),
+  return navigator.push(
+    _NexDirectionalMenuRoute<T>(
+      anchorPoint: anchorPoint,
+      barrierColor: nexMenuScrim,
+      barrierLabel: localizations.modalBarrierDismissLabel,
+      transitionDuration: NexMotion.of(context, NexMotion.enter),
+      reverseTransitionDuration: NexMotion.of(context, NexMotion.standard),
+      requestFocus: requestFocus,
+      transitionBuilder: (context, animation, _, child) {
+        final progress = NexMotion.curve.transform(animation.value);
+        return FadeTransition(
+          opacity: AlwaysStoppedAnimation(progress),
+          child: ClipRect(
+            clipBehavior: progress == 1 ? Clip.none : Clip.hardEdge,
+            clipper: NexMenuRevealClipper(above, progress),
             child: child,
           ),
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.98, end: 1).animate(curved),
-            alignment: Directionality.of(context) == TextDirection.rtl
-                ? Alignment.bottomLeft
-                : Alignment.bottomRight,
-            child: child,
-          ),
-        ),
-      );
-    },
-    pageBuilder: (dialogContext, _, _) {
-      final media = MediaQuery.of(dialogContext);
-      final screen = MediaQuery.of(navigator.overlay!.context);
-      final regions = DisplayFeatureSubScreen.subScreensInBounds(
-        Offset.zero & screen.size,
-        DisplayFeatureSubScreen.avoidBounds(screen),
-      );
-      final region = regions.firstWhere(
-        (region) => region.contains(anchorPoint),
-        orElse: () => regions.first,
-      );
-      return themes.wrap(
-        CustomSingleChildLayout(
-          delegate: _MenuAboveLayout(
-            anchor: (anchor.localToGlobal(Offset.zero) & anchor.size).shift(
-              -region.topLeft,
+        );
+      },
+      pageBuilder: (dialogContext, _, _) {
+        final media = MediaQuery.of(dialogContext);
+        final screen = MediaQuery.of(navigator.overlay!.context);
+        final regions = DisplayFeatureSubScreen.subScreensInBounds(
+          Offset.zero & screen.size,
+          DisplayFeatureSubScreen.avoidBounds(screen),
+        );
+        final region = regions.firstWhere(
+          (region) => region.contains(anchorPoint),
+          orElse: () => regions.first,
+        );
+        return themes.wrap(
+          CustomSingleChildLayout(
+            delegate: _DirectionalMenuLayout(
+              above: above,
+              anchor: (anchor.localToGlobal(Offset.zero) & anchor.size).shift(
+                -region.topLeft,
+              ),
+              insets: EdgeInsets.fromLTRB(
+                media.padding.left + NexSpacing.sm,
+                math.max(media.padding.top, media.viewPadding.top) +
+                    NexSpacing.sm,
+                media.padding.right + NexSpacing.sm,
+                math.max(media.padding.bottom, media.viewInsets.bottom) +
+                    NexSpacing.sm,
+              ),
+              direction: direction,
             ),
-            insets: EdgeInsets.fromLTRB(
-              media.padding.left + NexSpacing.sm,
-              math.max(media.padding.top, media.viewPadding.top) +
-                  NexSpacing.sm,
-              media.padding.right + NexSpacing.sm,
-              math.max(media.padding.bottom, media.viewInsets.bottom) +
-                  NexSpacing.sm,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              namesRoute: true,
+              label: localizations.popupMenuLabel,
+              role: SemanticsRole.menu,
+              child: NexMenuPanel(children: items),
             ),
-            direction: direction,
           ),
-          child: Semantics(
-            container: true,
-            explicitChildNodes: true,
-            namesRoute: true,
-            label: localizations.popupMenuLabel,
-            role: SemanticsRole.menu,
-            child: NexMenuPanel(children: items),
-          ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
-class _MenuAboveLayout extends SingleChildLayoutDelegate {
-  const _MenuAboveLayout({
+class _NexDirectionalMenuRoute<T> extends RawDialogRoute<T> {
+  _NexDirectionalMenuRoute({
+    required super.anchorPoint,
+    required super.barrierColor,
+    required super.barrierLabel,
+    required super.transitionDuration,
+    required this.reverseTransitionDuration,
+    required super.transitionBuilder,
+    required super.pageBuilder,
+    super.requestFocus,
+  }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
+
+  @override
+  final Duration reverseTransitionDuration;
+}
+
+class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
+  const _DirectionalMenuLayout({
+    required this.above,
     required this.anchor,
     required this.insets,
     required this.direction,
   });
 
+  final bool above;
   final Rect anchor;
   final EdgeInsets insets;
   final TextDirection direction;
 
   Rect _available(Size size) {
     final safe = insets.deflateRect(Offset.zero & size);
-    final bottom = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
+    final top = above
+        ? safe.top
+        : (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
+    final bottom = above
+        ? (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom)
+        : safe.bottom;
     return switch (direction) {
       TextDirection.ltr => Rect.fromLTRB(
         safe.left,
-        safe.top,
+        top,
         anchor.right.clamp(safe.left, safe.right),
         bottom,
       ),
       TextDirection.rtl => Rect.fromLTRB(
         anchor.left.clamp(safe.left, safe.right),
-        safe.top,
+        top,
         safe.right,
         bottom,
       ),
@@ -435,12 +470,13 @@ class _MenuAboveLayout extends SingleChildLayoutDelegate {
       direction == TextDirection.ltr
           ? available.right - childSize.width
           : available.left,
-      available.bottom - childSize.height,
+      above ? available.bottom - childSize.height : available.top,
     );
   }
 
   @override
-  bool shouldRelayout(_MenuAboveLayout oldDelegate) =>
+  bool shouldRelayout(_DirectionalMenuLayout oldDelegate) =>
+      above != oldDelegate.above ||
       anchor != oldDelegate.anchor ||
       insets != oldDelegate.insets ||
       direction != oldDelegate.direction;
@@ -488,6 +524,7 @@ class NexPopupMenuButton<T> extends StatefulWidget {
     this.popUpAnimationStyle,
     this.borderRadius,
     this.requestFocus,
+    this.revealBelow = false,
   });
 
   final PopupMenuItemBuilder<T> itemBuilder;
@@ -507,12 +544,38 @@ class NexPopupMenuButton<T> extends StatefulWidget {
   final BorderRadius? borderRadius;
   final bool? requestFocus;
 
+  /// Use the note menu reveal for a custom trigger anchored at the top.
+  final bool revealBelow;
+
   @override
   State<NexPopupMenuButton<T>> createState() => _NexPopupMenuButtonState<T>();
 }
 
 class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
   DialogRoute<void>? _scrim;
+  bool _directionalOpen = false;
+
+  Future<void> _openBelow() async {
+    if (_directionalOpen) return;
+    final items = widget.itemBuilder(context);
+    if (items.isEmpty) return;
+    _directionalOpen = true;
+    final result = _showDirectionalMenu(
+      context,
+      items,
+      above: false,
+      requestFocus: widget.requestFocus,
+    );
+    widget.onOpened?.call();
+    final selected = await result;
+    _directionalOpen = false;
+    if (!mounted) return;
+    if (selected == null) {
+      widget.onCanceled?.call();
+    } else {
+      widget.onSelected?.call(selected);
+    }
+  }
 
   void _showScrim() {
     if (_scrim?.isActive ?? false) return;
@@ -541,6 +604,21 @@ class _NexPopupMenuButtonState<T> extends State<NexPopupMenuButton<T>> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.revealBelow && widget.child != null) {
+      return Tooltip(
+        message:
+            widget.tooltip ?? MaterialLocalizations.of(context).showMenuTooltip,
+        child: Semantics(
+          button: true,
+          enabled: widget.enabled,
+          child: InkWell(
+            onTap: widget.enabled ? _openBelow : null,
+            borderRadius: widget.borderRadius,
+            child: widget.child,
+          ),
+        ),
+      );
+    }
     final glass = context.nexVisualStyle.liquidGlass;
     final minimal = context.nexVisualStyle.minimal;
     final scheme = Theme.of(context).colorScheme;

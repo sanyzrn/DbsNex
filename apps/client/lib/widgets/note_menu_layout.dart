@@ -100,25 +100,6 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
       progress != oldDelegate.progress;
 }
 
-/// Keep the card-facing edge fixed and uncover the rows away from it.
-class _MenuReveal extends CustomClipper<Rect> {
-  const _MenuReveal(this.above, this.progress);
-  final bool above;
-  final double progress;
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTWH(
-    0,
-    above ? size.height * (1 - progress) : 0,
-    size.width,
-    size.height * progress,
-  );
-
-  @override
-  bool shouldReclip(_MenuReveal oldClipper) =>
-      above != oldClipper.above || progress != oldClipper.progress;
-}
-
 /// Leave thread connectors and gutters behind with the rest of the list.
 class _CardClip extends CustomClipper<RRect> {
   const _CardClip(this.insets, this.radius);

@@ -26,6 +26,70 @@ void main() {
     throw ArgumentError(mode);
   }
 
+  for (final above in [true, false]) {
+    testWidgets(
+      'menu reveals from its anchor and retracts back (above: $above)',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: Builder(
+                  builder: (context) => above
+                      ? TextButton(
+                          onPressed: () => nexShowMenuAbove<String>(
+                            context: context,
+                            items: [nexMenuItem(value: 'one', label: 'Action')],
+                          ),
+                          child: const Text('Trigger'),
+                        )
+                      : NexPopupMenuButton<String>(
+                          revealBelow: true,
+                          itemBuilder: (_) => [
+                            nexMenuItem(value: 'one', label: 'Action'),
+                          ],
+                          child: const Text('Trigger'),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Trigger'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        final reveal = find.byWidgetPredicate(
+          (widget) =>
+              widget is ClipRect && widget.clipper is NexMenuRevealClipper,
+        );
+        final size = tester.getSize(reveal);
+        final clipper = tester.widget<ClipRect>(reveal).clipper!;
+        final clip = clipper.getClip(size);
+        expect(clip.height, greaterThan(0));
+        expect(clip.height, lessThan(size.height));
+        expect(
+          above ? clip.bottom : clip.top,
+          closeTo(above ? size.height : 0, 0.001),
+        );
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(tester.widget<ClipRect>(reveal).clipBehavior, Clip.none);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final reverse = tester.widget<ClipRect>(reveal).clipper!.getClip(size);
+        expect(reverse.height, lessThan(size.height));
+        expect(reverse.height, greaterThan(0));
+        expect(
+          above ? reverse.bottom : reverse.top,
+          closeTo(above ? size.height : 0, 0.001),
+        );
+        await tester.pump(const Duration(milliseconds: 120));
+        await tester.pumpAndSettle();
+        expect(reveal, findsNothing);
+      },
+    );
+  }
+
   const modes = ['light', 'dark', 'minimal', 'glass'];
 
   Widget app(String mode, Widget home, {bool reduceMotion = false}) =>
