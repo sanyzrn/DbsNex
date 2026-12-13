@@ -9,6 +9,7 @@ import 'package:nex_client/widgets/nex_brand.dart';
 import 'package:nex_client/widgets/search_field_header.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 /// The home screen as it is since 2.8.0: one header for the day — the date,
@@ -116,20 +117,20 @@ void main() {
     expect(mark, findsNothing);
     expect(tester.getSize(pill).width, greaterThan(resting + 60));
     // The layout button is the home screen's, not a search's.
-    expect(find.byIcon(Icons.dashboard_customize_outlined), findsNothing);
+    expect(find.byTooltip('Profile menu'), findsNothing);
 
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(mark, findsOneWidget);
     expect(tester.getSize(pill).width, closeTo(resting, 0.5));
-    expect(find.byIcon(Icons.dashboard_customize_outlined), findsOneWidget);
+    expect(homeProfileMenu(tester), findsOneWidget);
   });
 
   testWidgets('pins live on Arrange now, not in the home layout sheet; '
       'a pin shows on the home screen at once (2.8.3)', (tester) async {
     await h.services.captureText('a note');
     await open(tester);
-    await tester.tap(find.byIcon(Icons.dashboard_customize_outlined));
+    await openFullHomeLayout(tester);
     await tester.pumpAndSettle();
     expect(find.byType(HomeLayoutSheet), findsOneWidget);
     expect(

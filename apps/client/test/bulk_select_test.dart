@@ -447,14 +447,10 @@ void main() {
     await tester.longPress(card('beta note'));
     await tester.pumpAndSettle();
     expect(selectedOf(tester, 'beta note'), isFalse);
-    // The home layout button waits until the choice is made.
-    final layout = tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.dashboard_customize_outlined),
-        matching: find.byType(IconButton),
-      ),
-    );
-    expect(layout.onPressed, isNull);
+    // The profile menu waits until the choice is made.
+    await tester.tap(find.byTooltip('Profile menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile'), findsNothing);
     expect(
       find.byWidgetPredicate(
         (w) => w is IgnorePointer && w.ignoring && w.child is AnimatedOpacity,

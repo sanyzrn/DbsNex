@@ -9,7 +9,7 @@ import '../nex_shelf.dart';
 
 /// Where a tip's button goes. The home screen decides how to get there, so
 /// a tip names a place, never a route.
-enum NexTipTarget { tools, homeLayout, guide }
+enum NexTipTarget { tools, modules, homeLayout, guide }
 
 /// What a tip may ask about before it is shown: the notes on the home
 /// screen and the person's settings. Nothing is read for a tip that is not
@@ -102,8 +102,8 @@ final List<NexTip> nexTips = [
     title: (l) => l.tipModulesTitle,
     body: (l) => l.tipModulesBody,
     when: (c) => c.modulesOn < 3,
-    target: NexTipTarget.tools,
-    action: (l) => l.tipOpenTools,
+    target: NexTipTarget.modules,
+    action: (l) => l.modulesTitle,
   ),
   NexTip(
     id: 'pin-tools',
@@ -112,8 +112,8 @@ final List<NexTip> nexTips = [
     title: (l) => l.tipPinToolsTitle,
     body: (l) => l.tipPinToolsBody,
     when: (c) => c.modulesOn > 0 && c.preferences.pinnedTools.isEmpty,
-    target: NexTipTarget.tools,
-    action: (l) => l.tipOpenTools,
+    target: NexTipTarget.modules,
+    action: (l) => l.modulesTitle,
   ),
   NexTip(
     id: 'flick-plus',

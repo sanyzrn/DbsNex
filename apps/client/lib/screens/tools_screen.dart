@@ -6,21 +6,14 @@ import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
-import '../platform/nex_services.dart';
 import '../widgets/nex_banner.dart';
 import '../widgets/nex_shelf.dart';
 import '../widgets/vault_open_builder.dart';
-import '../modules/module_rollout.dart' show nexDesktopPlatform;
-import 'module_settings_screen.dart';
-import 'modules_screen.dart';
 import 'tools/tool_catalog.dart';
 
 class ToolsScreen extends StatelessWidget {
-  const ToolsScreen({super.key, this.services, this.preferences});
+  const ToolsScreen({super.key, this.preferences});
 
-  /// Needed for the scheduled notes and the modules; without them (an
-  /// accessibility audit of the vault tiles alone) those tiles are left out.
-  final NexServices? services;
   final NexPreferences? preferences;
   @override
   Widget build(BuildContext context) {
@@ -67,74 +60,7 @@ class ToolsScreen extends StatelessWidget {
               ))
                 tile(tool),
             ]),
-            // The modules that are added, and the way to add more — see
-            // `docs/17-modules.md`. Rebuilt from the preferences, so a module
-            // added or removed on its page is here, or gone, on the way back.
-            if (!nexDesktopPlatform)
-              if ((services, preferences) case (
-                final services?,
-                final preferences?,
-              )) ...[
-                const SizedBox(height: NexSpacing.lg),
-                // The password generator lived in an "everyday" shelf here
-                // until 2.8.1; it is the Security toolbox's now, and the
-                // shelf, with nothing left on it, went with it. The hold-to-
-                // pin hint it carried moves to the modules.
-                NexShelfHeading(
-                  icon: Icons.extension_outlined,
-                  title: l.modulesTitle,
-                  note: l.toolsPinHint,
-                  // Their order and their pins, in one place (2.8.3).
-                  trailing: IconButton(
-                    key: const ValueKey('tools-arrange'),
-                    tooltip: l.moduleSettingsTip,
-                    icon: const Icon(Icons.tune),
-                    onPressed: () => Navigator.push(
-                      context,
-                      NexPageRoute<void>(
-                        builder: (_) => ModuleSettingsScreen(
-                          services: services,
-                          preferences: preferences,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: NexSpacing.sm),
-                ListenableBuilder(
-                  listenable: preferences,
-                  builder: (context, _) => nexShelfPairs([
-                    for (final tool in nexModuleTools(
-                      context,
-                      services: services,
-                      preferences: preferences,
-                    ))
-                      KeyedSubtree(
-                        key: ValueKey(
-                          'tools-${tool.id.replaceFirst('.', '-')}',
-                        ),
-                        child: tile(tool),
-                      ),
-                    NexShelfTile(
-                      key: const ValueKey('tools-modules'),
-                      title: l.modulesManage,
-                      subtitle: l.modulesManageHint,
-                      icon: Icons.extension_outlined,
-                      hue: NexHue.violet,
-                      onTap: () => Navigator.push(
-                        context,
-                        NexPageRoute<void>(
-                          builder: (_) => ModulesScreen(
-                            services: services,
-                            preferences: preferences,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]),
-                ),
-              ],
-            const SizedBox(height: 20),
+            const SizedBox(height: NexSpacing.lg),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

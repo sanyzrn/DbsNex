@@ -5,6 +5,7 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 /// The home's own changes of view are transitions, not cuts (2.8.2): list
@@ -90,17 +91,14 @@ void main() {
     );
   }
 
-  Future<void> openSheet(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.dashboard_customize_outlined));
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(homeProfileMenu(tester));
     await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('nex-sheet-handle'))).dy,
-      greaterThan(350),
-    );
+    await tester.pumpAndSettle();
   }
 
   Future<void> choose(WidgetTester tester, String key) async {
-    final choice = find.byKey(ValueKey('layout-$key'));
+    final choice = find.byKey(ValueKey('home-menu-$key'));
     await tester.ensureVisible(choice);
     await tester.pumpAndSettle();
     await tester.tap(choice);
@@ -128,7 +126,7 @@ void main() {
       (tester) async {
         await harness.preferences.setTimelineGrid(grid);
         await open(tester);
-        await openSheet(tester);
+        await openMenu(tester);
         for (final size in ['compact', 'standard', 'readable', 'compact']) {
           await checkMotion(tester, 'density-$size', face(ids.last));
         }
@@ -152,7 +150,7 @@ void main() {
       await harness.preferences.setShowDaySummary(false);
       await harness.preferences.setShowTips(false);
       await open(tester);
-      await openSheet(tester);
+      await openMenu(tester);
       final card = face(link.id);
       await checkMotion(tester, 'arrange-type', card);
       final start = tester.getRect(card);
@@ -205,7 +203,7 @@ void main() {
     await harness.preferences.setShowDaySummary(false);
     await harness.preferences.setShowTips(false);
     await open(tester);
-    await openSheet(tester);
+    await openMenu(tester);
     final id = ids[4];
     final card = face(id);
     final initial = tester.getRect(card);
@@ -217,7 +215,7 @@ void main() {
       'arrange-time',
       'view-list',
     ]) {
-      final choice = find.byKey(ValueKey('layout-$key'));
+      final choice = find.byKey(ValueKey('home-menu-$key'));
       await tester.ensureVisible(choice);
       await tester.pump();
       final last = tester.getRect(card);
@@ -266,7 +264,7 @@ void main() {
       expect(scroll.pixels, greaterThan(1000));
       expect(tester.getTopLeft(card).dy, closeTo(top, 1));
       if (reduce) expect(first, tester.getRect(card));
-      await openSheet(tester);
+      await openMenu(tester);
       for (final change in [
         'density-compact',
         'view-list',

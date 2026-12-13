@@ -31,6 +31,7 @@ import 'package:nex_client/widgets/note_spotlight.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_client/widgets/first_run_tour.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/in_process_db.dart';
 import 'support/text_input.dart';
 
@@ -1744,7 +1745,7 @@ void main() {
       // "All" is its own chip and nothing else on the screen says it.
       expect(find.text('All'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.dashboard_customize_outlined));
+      await openFullHomeLayout(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tag row'));
       await tester.pumpAndSettle();
@@ -1767,7 +1768,7 @@ void main() {
       // only way to search at all.
       expect(find.byTooltip('Search'), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.dashboard_customize_outlined));
+      await openFullHomeLayout(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Search box'));
       await tester.pumpAndSettle();

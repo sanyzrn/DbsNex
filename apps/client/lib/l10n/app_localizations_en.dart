@@ -407,6 +407,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineScrollToTop => 'Scroll to top';
 
   @override
+  String get homeProfileMenu => 'Profile menu';
+
+  @override
+  String get planTitle => 'Plan';
+
+  @override
   String get profileTitle => 'Profile';
 
   @override
@@ -4626,7 +4632,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moduleCyclePointPrivate => 'Only on this phone';
 
   @override
-  String get cycleInModules => 'In Tools → Modules';
+  String get cycleInModules => 'In Modules';
 
   @override
   String moduleRemoveTitle(String name) {
@@ -6998,14 +7004,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipModulesBody =>
-      'Habits, birthdays, medicines, cheques and instalments, parking and more are in Tools. Add only the ones you want.';
+      'Habits, birthdays, medicines, cheques and instalments, parking and more are in Modules. Add only the ones you want.';
 
   @override
   String get tipPinToolsTitle => 'Your tools on the home screen';
 
   @override
   String get tipPinToolsBody =>
-      'Hold a tool on the Tools page to pin it above your notes, one tap away.';
+      'Open Arrange in Modules to pin a tool above your notes.';
 
   @override
   String get tipFlickPlusTitle => 'Flick + to skip a step';

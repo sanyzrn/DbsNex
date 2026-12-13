@@ -27,6 +27,7 @@ import 'package:nex_client/widgets/nex_brand.dart';
 import 'package:nex_client/widgets/reminder_wheel.dart';
 import 'package:nex_client/widgets/tag_color_picker.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/in_process_db.dart';
 import 'support/text_input.dart';
 
@@ -918,7 +919,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     await openSettingsCategory(tester, 'intelligence');
 
@@ -992,7 +993,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
 
     // The groups are built lazily, so visit each category in visual order
@@ -1057,7 +1058,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     await openSettingsCategory(tester, 'appearance');
     final themes = find.byKey(const ValueKey('appearance-themes'));
@@ -1109,7 +1110,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     await openSettingsCategory(tester, 'intelligence');
 
@@ -1146,7 +1147,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
 
     expect(preferences.accentSeed, isNull);
@@ -1199,7 +1200,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     await openSettingsCategory(tester, 'gestures');
 
@@ -1245,7 +1246,7 @@ void main() {
       NexApp(services: services, preferences: preferences),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     await openSettingsCategory(tester, 'gestures');
 
@@ -1419,7 +1420,7 @@ void main() {
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     await openSettingsCategory(tester, 'language');
 

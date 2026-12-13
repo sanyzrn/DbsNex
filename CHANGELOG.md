@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Find your way from Home.** Open Plan for the calendar, recurring items and scheduled notes. Modules and Tools have their own places in the dock. Tap your profile photo for Settings and live shortcuts for the note layout.
+
 - **Follow feeds and save articles.** Open Following in Library to check your RSS and Atom feeds, save links in one tap, and find related notes while reading.
 
 - **Paste an address to save a link.** Paste into an empty note from your keyboard or the edit menu and Nex opens it in Link mode.

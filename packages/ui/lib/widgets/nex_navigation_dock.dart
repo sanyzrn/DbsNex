@@ -70,9 +70,6 @@ class NexNavigationDock extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: edge),
         child: Row(
-          // Places stay put when the interface language changes. The text in
-          // tooltips still inherits the ambient direction.
-          textDirection: TextDirection.ltr,
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             for (final action in leading)

@@ -553,3 +553,53 @@ String nexCadenceLabel(AppLocalizations l10n, NexCadence cadence, int every) =>
       NexCadence.months => l10n.cadenceMonths(every),
       NexCadence.years => l10n.cadenceYears(every),
     };
+
+extension _CommitmentList on _RecurringScreenState {
+  List<Widget> _grouped(
+    AppLocalizations l10n,
+    List<NexCommitment> all,
+    DateTime now,
+  ) {
+    final overdue = [
+      for (final c in all)
+        if (c.isOverdue(now)) c,
+    ];
+    final upcoming = [
+      for (final c in all)
+        if (!c.paused && !c.isOverdue(now)) c,
+    ];
+    final paused = [
+      for (final c in all)
+        if (c.paused) c,
+    ];
+    int byDate(NexCommitment a, NexCommitment b) => a.dueAt.compareTo(b.dueAt);
+    overdue.sort(byDate);
+    upcoming.sort(byDate);
+    paused.sort(byDate);
+
+    Widget row(NexCommitment c) => _CommitmentRow(
+      commitment: c,
+      now: now,
+      solarCalendar: widget.services.solarCalendar,
+      onMet: () => unawaited(_markMet(c)),
+      onEdit: () => unawaited(_edit(c)),
+      onActions: () => unawaited(_actions(c)),
+    );
+
+    return [
+      for (final (label, group, urgent) in [
+        (l10n.commitmentsOverdue, overdue, true),
+        (l10n.commitmentsComingUp, upcoming, false),
+        (l10n.commitmentsRested, paused, false),
+      ])
+        if (group.isNotEmpty) ...[
+          _GroupLabel(label: label, urgent: urgent, count: group.length),
+          for (final c in group) ...[
+            row(c),
+            const SizedBox(height: NexSpacing.sm),
+          ],
+          const SizedBox(height: NexSpacing.md),
+        ],
+    ];
+  }
+}

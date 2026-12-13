@@ -6,7 +6,6 @@ import 'package:nex_client/modules/module_registry.dart';
 import 'package:nex_client/screens/module_settings_screen.dart';
 import 'package:nex_client/screens/module_shelves.dart';
 import 'package:nex_client/screens/modules_screen.dart';
-import 'package:nex_client/screens/tools_screen.dart';
 
 import 'support/nex_harness.dart';
 
@@ -45,9 +44,9 @@ void main() {
     await prefs.setModuleOn('gold', true);
     await show(
       tester,
-      ToolsScreen(services: harness.services, preferences: prefs),
+      ModulesScreen(services: harness.services, preferences: prefs),
     );
-    await tester.tap(find.byKey(const ValueKey('tools-arrange')));
+    await tester.tap(find.byKey(const ValueKey('modules-arrange')));
     await tester.pumpAndSettle();
     expect(find.byType(ModuleSettingsScreen), findsOneWidget);
     expect(find.text('On your home screen'), findsOneWidget);

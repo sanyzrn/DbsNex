@@ -38,12 +38,7 @@ void main() {
   ) async {
     await tall(tester);
     await tester.pumpWidget(
-      host(
-        ToolsScreen(
-          services: harness.services,
-          preferences: harness.preferences,
-        ),
-      ),
+      host(ToolsScreen(preferences: harness.preferences)),
     );
     await tester.pumpAndSettle();
 

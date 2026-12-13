@@ -217,10 +217,9 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
               preferences: widget.preferences,
             );
       final l = AppLocalizations.of(context);
-      return AnimatedSize(
-        duration: NexMotion.of(context, NexMotion.standard),
-        curve: NexMotion.curve,
-        alignment: Alignment.topCenter,
+      return NexAnimatedSize(
+        duration: NexMotion.standard,
+        reverseDuration: NexMotion.standard,
         child: tools.isEmpty
             ? const SizedBox(width: double.infinity)
             : Padding(

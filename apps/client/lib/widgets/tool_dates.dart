@@ -346,10 +346,9 @@ class _NexToolDatesState extends State<NexToolDates> {
       Localizations.maybeLocaleOf(context) ?? const Locale('en'),
       now,
     );
-    return AnimatedSize(
-      duration: NexMotion.of(context, NexMotion.standard),
-      curve: NexMotion.curve,
-      alignment: Alignment.topCenter,
+    return NexAnimatedSize(
+      duration: NexMotion.standard,
+      reverseDuration: NexMotion.standard,
       child: lines.isEmpty
           ? const SizedBox(width: double.infinity)
           : Padding(

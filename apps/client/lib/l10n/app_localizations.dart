@@ -656,6 +656,18 @@ abstract class AppLocalizations {
   /// **'Scroll to top'**
   String get timelineScrollToTop;
 
+  /// No description provided for @homeProfileMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile menu'**
+  String get homeProfileMenu;
+
+  /// No description provided for @planTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get planTitle;
+
   /// No description provided for @profileTitle.
   ///
   /// In en, this message translates to:
@@ -7196,7 +7208,7 @@ abstract class AppLocalizations {
   /// **'No matching modules. Try another name or keyword.'**
   String get modulesSearchEmpty;
 
-  /// Tools → Modules page title, and the Modules shelf heading in Tools
+  /// Modules destination and page title
   ///
   /// In en, this message translates to:
   /// **'Modules'**
@@ -7289,7 +7301,7 @@ abstract class AppLocalizations {
   /// Settings search result for Cycle, saying where it lives
   ///
   /// In en, this message translates to:
-  /// **'In Tools → Modules'**
+  /// **'In Modules'**
   String get cycleInModules;
 
   /// Title of the remove-module question
@@ -10745,7 +10757,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipModulesBody.
   ///
   /// In en, this message translates to:
-  /// **'Habits, birthdays, medicines, cheques and instalments, parking and more are in Tools. Add only the ones you want.'**
+  /// **'Habits, birthdays, medicines, cheques and instalments, parking and more are in Modules. Add only the ones you want.'**
   String get tipModulesBody;
 
   /// No description provided for @tipPinToolsTitle.
@@ -10757,7 +10769,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipPinToolsBody.
   ///
   /// In en, this message translates to:
-  /// **'Hold a tool on the Tools page to pin it above your notes, one tap away.'**
+  /// **'Open Arrange in Modules to pin a tool above your notes.'**
   String get tipPinToolsBody;
 
   /// No description provided for @tipFlickPlusTitle.

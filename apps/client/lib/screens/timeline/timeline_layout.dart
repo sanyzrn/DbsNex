@@ -129,23 +129,20 @@ extension _TimelineLayout on TimelineScreenState {
               // Not in the middle of picking notes (2.8.6).
               onPressed: _selecting ? null : () => unawaited(revealSearch()),
             ),
-          // Not while searching: the layout is the home screen's, and a
-          // sheet over search results changing what is above the notes
-          // repainted the whole page under the person searching.
           if (!_searching)
-            IconButton(
-              tooltip: l10n.layoutTitle,
-              // Not `tune`: the content-type filter already wears that, and
-              // two identical icons on one screen meaning two different
-              // things is worse than either.
-              icon: const Icon(Icons.dashboard_customize_outlined),
-              onPressed: _selecting ? null : () => unawaited(_openHomeLayout()),
-            ),
-          // The library and the gear used to be here. They are the two things
-          // on this screen somebody reaches for with a thumb rather than with
-          // their eyes, and the top-right corner of a phone is the one place
-          // a thumb cannot go — see [_bottomBar], which is where they live
-          // now.
+            if (desktop)
+              IconButton(
+                tooltip: l10n.layoutTitle,
+                icon: const Icon(Icons.dashboard_customize_outlined),
+                onPressed: _selecting
+                    ? null
+                    : () => unawaited(_openHomeLayout()),
+              )
+            else
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
+                child: _profileMenu(l10n),
+              ),
         ],
       ),
       // Android's back gesture leaves search before it leaves the screen.
@@ -269,13 +266,8 @@ extension _TimelineLayout on TimelineScreenState {
                                 child: NexTapGuarded(
                                   controller: _guard,
                                   child: _quietWhilePicking(
-                                    AnimatedSize(
-                                      // The token itself, not `NexMotion.of`:
-                                      // at zero an AnimatedSize ticks inside its
-                                      // own layout, which is an assertion.
+                                    NexAnimatedSize(
                                       duration: NexMotion.slow,
-                                      curve: NexMotion.curve,
-                                      alignment: Alignment.topCenter,
                                       child: _searching
                                           ? const SizedBox(
                                               width: double.infinity,
@@ -666,41 +658,8 @@ extension _TimelineLayout on TimelineScreenState {
           builder: (context, away, _) => NexNavigationDock(
             recede: _dockMorph,
             away: away,
-            leading: [
-              NexDockAction(
-                icon: Icons.space_dashboard_outlined,
-                tooltip: l10n.toolsTitle,
-                onPressed: () {
-                  if (_claimedByOverlay()) return;
-                  _tick();
-                  unawaited(
-                    Navigator.push<void>(
-                      context,
-                      NexPageRoute<void>(
-                        builder: (_) => ToolsScreen(
-                          services: widget.services,
-                          preferences: widget.preferences,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              NexDockAction(
-                icon: Icons.event_repeat_outlined,
-                tooltip: l10n.commitmentsTitle,
-                onPressed: () async {
-                  if (_claimedByOverlay()) return;
-                  _tick();
-                  await RecurringScreen.show(
-                    context,
-                    services: widget.services,
-                  );
-                  await _model.loadCommitments();
-                },
-              ),
-            ],
-            // Hold capture for the assistant; the leftmost destination is Tools.
+            leading: _libraryAndPlan(l10n),
+            // Hold capture for the assistant, or flick for a shortcut.
             capture: NexLongPressGlow(
               startDelay: CaptureFlick.assistantDelay,
               colors: nexAssistantSpectrum,
@@ -730,55 +689,7 @@ extension _TimelineLayout on TimelineScreenState {
                 ),
               ),
             ),
-            trailing: [
-              NexDockAction(
-                key: _libraryAnchor,
-                icon: Icons.inventory_2_outlined,
-                tooltip: l10n.libraryTitle,
-                // Awaited, and the timeline reloads on the way back. Tags
-                // and Trash both live behind here and both change what this
-                // screen shows, and neither refreshes it on its own.
-                onPressed: () async {
-                  if (_claimedByOverlay()) return;
-                  _tick();
-                  await Navigator.push(
-                    context,
-                    NexPageRoute<void>(
-                      builder: (_) => LibraryScreen(
-                        services: widget.services,
-                        preferences: widget.preferences,
-                      ),
-                    ),
-                  );
-                  await _refresh();
-                },
-              ),
-              NexDockAction(
-                key: _settingsAnchor,
-                icon: Icons.settings_outlined,
-                tooltip: l10n.settings,
-                badge: _updateDot(l10n),
-                // Awaited so the commitments can be re-read on the way
-                // back: they are not on the timeline stream that refreshes
-                // everything else, and a brief that had not noticed the one
-                // just added would look broken to whoever just added it.
-                onPressed: () async {
-                  if (_claimedByOverlay()) return;
-                  _tick();
-                  await Navigator.push<void>(
-                    context,
-                    NexPageRoute<void>(
-                      builder: (_) => SettingsSheet(
-                        services: widget.services,
-                        preferences: widget.preferences,
-                        updates: widget.updates,
-                      ),
-                    ),
-                  );
-                  await _model.loadCommitments();
-                },
-              ),
-            ],
+            trailing: _modulesAndTools(l10n),
           ),
         ),
       ],

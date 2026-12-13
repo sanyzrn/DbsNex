@@ -49,39 +49,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the bar keeps its four places when the language turns round', (
+  testWidgets('the dock mirrors the destination order in Persian', (
     tester,
   ) async {
-    // Everything else in this app mirrors, and should: it is made of words.
-    // The bar is made of four fixed places at the bottom edge of a screen,
-    // and which thumb reaches which is not a fact about the language being
-    // read — so this is the one row whose order must survive the switch.
     for (final locale in ['en', 'fa']) {
       await preferences.setLocale(locale);
       await open(tester);
 
-      double x(Finder f) => tester.getCenter(f).dx;
-      final recurring = x(find.byIcon(Icons.event_repeat_outlined));
-      final tools = x(find.byIcon(Icons.space_dashboard_outlined));
-      // By type, not by its glyph: `Icons.add` is the sort of icon another
-      // surface starts wearing, and there is exactly one capture button.
-      final capture = x(find.byType(FloatingActionButton));
-      final library = x(find.byIcon(Icons.inventory_2_outlined));
-      final settings = x(find.byIcon(Icons.settings_outlined));
-
-      expect(tools, lessThan(recurring), reason: 'tools is first, $locale');
-      expect(
-        recurring,
-        lessThan(capture),
-        reason: 'recurring is beside capture, $locale',
-      );
-      expect(capture, lessThan(library), reason: 'capture is middle, $locale');
-      expect(library, lessThan(settings), reason: 'settings is last, $locale');
+      final positions = [
+        for (final target in [
+          find.byIcon(Icons.inventory_2_outlined),
+          find.byIcon(Icons.event_repeat_outlined),
+          find.byType(FloatingActionButton),
+          find.byIcon(Icons.extension_outlined),
+          find.byIcon(Icons.space_dashboard_outlined),
+        ])
+          tester.getCenter(target).dx,
+      ];
+      final leftToRight = [...positions]..sort();
+      expect(positions, locale == 'en' ? leftToRight : leftToRight.reversed);
     }
   });
 
   for (final enabled in [true, false]) {
-    for (final icon in [Icons.inventory_2_outlined, Icons.settings_outlined]) {
+    for (final icon in [Icons.inventory_2_outlined, Icons.extension_outlined]) {
       testWidgets('$icon respects haptics=$enabled', (tester) async {
         await preferences.setHaptics(enabled);
         await open(tester);
@@ -153,7 +144,7 @@ void main() {
       expect(tester.getRect(find.byType(FloatingActionButton)), capture);
       // Faded out is also out of reach: a touch there goes to the note that
       // is now showing under it, never to a control nobody can see.
-      expect(find.byIcon(Icons.settings_outlined).hitTestable(), findsNothing);
+      expect(find.byIcon(Icons.extension_outlined).hitTestable(), findsNothing);
       expect(
         find.byIcon(Icons.inventory_2_outlined).hitTestable(),
         findsNothing,
@@ -319,7 +310,7 @@ void main() {
       Icons.event_repeat_outlined,
       Icons.space_dashboard_outlined,
       Icons.inventory_2_outlined,
-      Icons.settings_outlined,
+      Icons.extension_outlined,
     ]) {
       final slot = tester.getRect(
         find.ancestor(

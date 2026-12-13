@@ -5,6 +5,144 @@ part of '../timeline_screen.dart';
 /// timeline_layout.dart and timeline_ai_header.dart, which were at the size
 /// limit.
 extension _TimelineHomeChrome on TimelineScreenState {
+  Widget _profileMenu(AppLocalizations l10n) {
+    final prefs = widget.preferences;
+    return NexTapGuarded(
+      controller: _guard,
+      child: NexPopupMenuButton<HomeMenuAction>(
+        key: _profileAnchor,
+        tooltip: l10n.homeProfileMenu,
+        enabled: !_selecting,
+        position: PopupMenuPosition.under,
+        borderRadius: BorderRadius.circular(NexRadius.pill),
+        onOpened: _tick,
+        onSelected: (action) => unawaited(_openHomeMenuAction(action)),
+        itemBuilder: (context) => [
+          nexMenuItem(
+            value: HomeMenuAction.profile,
+            icon: Icons.person_outline,
+            label: l10n.profileTitle,
+          ),
+          nexMenuItem(
+            value: HomeMenuAction.settings,
+            icon: Icons.settings_outlined,
+            label: l10n.settings,
+          ),
+          NexMenuControls<HomeMenuAction>(
+            height: nexMinTapTarget * 3 + NexSpacing.md,
+            child: HomeLayoutMenu(preferences: prefs),
+          ),
+        ],
+        child: SizedBox.square(
+          dimension: nexMinTapTarget,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              ExcludeSemantics(
+                child: ProfileAvatar(
+                  photo: resolveProfilePhoto(
+                    widget.services.mediaDir,
+                    prefs.profilePhotoPath,
+                  ),
+                  name: prefs.displayName?.trim() ?? '',
+                  size: 40,
+                ),
+              ),
+              if (_updateDot(l10n) case final badge?)
+                PositionedDirectional(
+                  top: NexSpacing.xs,
+                  end: NexSpacing.xs,
+                  child: badge,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openHomeMenuAction(HomeMenuAction action) async {
+    if (!mounted) return;
+    if (action == HomeMenuAction.layout) return _openHomeLayout();
+    await Navigator.push<void>(
+      context,
+      NexPageRoute<void>(
+        builder: (_) => action == HomeMenuAction.profile
+            ? ProfileScreen(
+                services: widget.services,
+                preferences: widget.preferences,
+              )
+            : SettingsSheet(
+                services: widget.services,
+                preferences: widget.preferences,
+                updates: widget.updates,
+              ),
+      ),
+    );
+    if (mounted) await _model.loadCommitments();
+  }
+
+  List<Widget> _libraryAndPlan(AppLocalizations l10n) => [
+    NexDockAction(
+      key: _libraryAnchor,
+      icon: Icons.inventory_2_outlined,
+      tooltip: l10n.libraryTitle,
+      onPressed: () => unawaited(
+        _openDockPage(
+          LibraryScreen(
+            services: widget.services,
+            preferences: widget.preferences,
+          ),
+          refreshLibrary: true,
+        ),
+      ),
+    ),
+    NexDockAction(
+      icon: Icons.event_repeat_outlined,
+      tooltip: l10n.planTitle,
+      onPressed: () => unawaited(
+        _openDockPage(RecurringScreen(services: widget.services, asPlan: true)),
+      ),
+    ),
+  ];
+
+  List<Widget> _modulesAndTools(AppLocalizations l10n) => [
+    NexDockAction(
+      icon: Icons.extension_outlined,
+      tooltip: l10n.modulesTitle,
+      onPressed: () => unawaited(
+        _openDockPage(
+          ModulesScreen(
+            services: widget.services,
+            preferences: widget.preferences,
+          ),
+        ),
+      ),
+    ),
+    NexDockAction(
+      icon: Icons.space_dashboard_outlined,
+      tooltip: l10n.toolsTitle,
+      onPressed: () => unawaited(
+        _openDockPage(ToolsScreen(preferences: widget.preferences)),
+      ),
+    ),
+  ];
+
+  Future<void> _openDockPage(Widget page, {bool refreshLibrary = false}) async {
+    if (_claimedByOverlay()) return;
+    _tick();
+    await Navigator.push<void>(
+      context,
+      NexPageRoute<void>(builder: (_) => page),
+    );
+    if (!mounted) return;
+    if (refreshLibrary) {
+      await _refresh();
+    } else if (page is RecurringScreen) {
+      await _model.loadCommitments();
+    }
+  }
+
   /// Where a home tip's button leads (2.8.4).
   void _openTipTarget(NexTipTarget target) {
     switch (target) {
@@ -13,10 +151,16 @@ extension _TimelineHomeChrome on TimelineScreenState {
           Navigator.push<void>(
             context,
             NexPageRoute<void>(
-              builder: (_) => ToolsScreen(
-                services: widget.services,
-                preferences: widget.preferences,
-              ),
+              builder: (_) => ToolsScreen(preferences: widget.preferences),
+            ),
+          ),
+        );
+      case NexTipTarget.modules:
+        unawaited(
+          _openDockPage(
+            ModulesScreen(
+              services: widget.services,
+              preferences: widget.preferences,
             ),
           ),
         );

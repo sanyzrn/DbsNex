@@ -15,6 +15,7 @@ import 'package:nex_client/screens/tag_manager_screen.dart';
 import 'package:nex_client/widgets/nex_dialog.dart';
 import 'package:nex_data/nex_data.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 /// Settings holds preferences. Content lives somewhere a person would look for
@@ -174,7 +175,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
 
     final sheet = find.byType(SettingsSheet);
