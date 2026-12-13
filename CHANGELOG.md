@@ -4,22 +4,19 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.12.0
+
 - **See everything scheduled in one Plan calendar.** Open Plan from Home to browse recurring items (with moves, snoozes, skips, and distinct advance alerts), scheduled notes, one-time and repeating note reminders, Archive return dates, and optional Daily Nudge markers together in one week or month calendar. Filter by type and tap any entry to open the item or its controls without triggering its action.
 - **Keep the theme steady as pages move.** The background pattern stays in place when you open a page, go back, or swipe to return.
 - **Follow feeds faster and keep them in backups.** Paste a site’s homepage to discover its RSS or Atom feed automatically, pull down or tap Refresh to update all feeds at once, open articles in your browser without saving, and keep your subscriptions in Complete Backups. Related-note suggestions ignore common short stop words and match Persian ZWNJ and space spellings cleanly.
 - **Keep link capture, reading, and saved filters reliable.** Ordinary dotted text like version numbers or filenames stays a plain note when pasted, reader mode preserves line breaks in multi-paragraph quotes and shows refresh progress, saved filter menus stay within reach, and starter tags appear in Persian inside the filter sheet.
 - **Keep edits safe in the device sync beta.** Changes to tags no longer undo text edits or tag renames from another phone. Removed notes stay deleted when an older device reconnects.
-
 - **Keep captured links and reminders together.** Link capture finishes as one note when the composer is removed. You can discard a duplicate Android share, and Nex explains how to keep a new caption.
 - **Read cleaner articles and feed titles.** Reader mode keeps real line breaks and article headings. Following accepts HTTPS feed addresses and keeps a single subscription when the same address is added again.
 - **See all recurring items in Plan.** The Recurring list opens with overdue and paused items visible.
-
 - **Menus open from their buttons.** The Home avatar menu reveals downward and More in note details reveals upward.
-
 - **Find your way from Home.** Open Plan for the calendar, recurring items and scheduled notes. Modules and Tools have their own places in the dock. Tap your profile photo for Settings and live shortcuts for the note layout.
-
 - **Follow feeds and save articles.** Open Following in Library to check your RSS and Atom feeds, save links in one tap, and find related notes while reading.
-
 - **Paste an address to save a link.** Paste into an empty note from your keyboard or the edit menu and Nex opens it in Link mode.
 - **See link previews and AI summaries.** Previews are on by default unless you turned them off. If you enabled AI summaries, Nex can show one separately from the website’s description.
 - **Keep offline reading copies in step with your library.** Permanently deleting a note or replacing your library removes its old offline copies. If a refresh cannot save the new copy, you can keep reading the previous one. Screen readers can navigate article headings.
