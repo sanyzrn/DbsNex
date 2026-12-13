@@ -94,8 +94,11 @@ void main() {
   }
 
   testWidgets(
-    'Settings pairs, shows a partial pull, and Sync now retries the outbox',
+    'Normal Android Settings pairs, shows a partial pull, and retries sync',
     (tester) async {
+      debugTextSyncBetaAvailable = null;
+      expect(nexTextSyncBetaAvailable, isTrue);
+      expect(h.services.textSyncConnected, isFalse);
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
