@@ -2722,6 +2722,22 @@ LIMIT ?
     return _withTags(rows);
   }
 
+  @override
+  List<Note> listReminderNotes({int limit = 500}) {
+    final rows = db.select(
+      '''
+SELECT * FROM notes
+WHERE deleted_at IS NULL
+  AND scheduled_until IS NULL
+  AND due_at IS NOT NULL
+ORDER BY due_at ASC
+LIMIT ?
+''',
+      [limit],
+    );
+    return _withTags(rows);
+  }
+
   /// The brief's candidate set: every live note the choosing may pick from,
   /// read from the library itself rather than from whatever slice of it the
   /// timeline happens to have loaded (2.9.0).

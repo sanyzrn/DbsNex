@@ -69,11 +69,15 @@ void main() {
       repo.insert(textNote(id));
       if (id != 'none') repo.setDueAt(id, now.add(offset));
     }
-    expect(
-      repo.listUpcomingReminders().map((n) => n.id),
-      ['soon', 'later'],
-      reason: 'a lapsed reminder must not be rescheduled at launch',
-    );
+    expect(repo.listUpcomingReminders().map((n) => n.id), [
+      'soon',
+      'later',
+    ], reason: 'a lapsed reminder must not be rescheduled at launch');
+    expect(repo.listReminderNotes().map((n) => n.id), [
+      'past',
+      'soon',
+      'later',
+    ], reason: 'the Plan calendar still shows overdue one-time reminders');
   });
 
   test('a deleted note keeps no reminder to reschedule', () {
@@ -81,6 +85,7 @@ void main() {
     repo.setDueAt('n1', DateTime.now().toUtc().add(const Duration(days: 1)));
     repo.softDelete('n1');
     expect(repo.listUpcomingReminders(), isEmpty);
+    expect(repo.listReminderNotes(), isEmpty);
   });
 
   test('a due date survives a backup and restore', () {

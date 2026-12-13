@@ -81,6 +81,7 @@ enum _DbCommand {
   setDueAt,
   markReminderAcked,
   upcomingReminders,
+  reminderNotes,
   briefCandidates,
   briefSemanticPairs,
   exportArchive,

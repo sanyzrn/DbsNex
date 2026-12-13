@@ -555,6 +555,45 @@ String nexCadenceLabel(AppLocalizations l10n, NexCadence cadence, int every) =>
     };
 
 extension _CommitmentList on _RecurringScreenState {
+  Widget _buildPlanCalendar(List<NexCommitment> shown) => RecurringCalendar(
+    commitments: shown,
+    scheduledNotes: _scheduledNotes,
+    reminderNotes: _reminderNotes,
+    archiveReturns: _archiveReturns,
+    dailyNudgeEnabled: widget.services.preferences.dailyNudge,
+    dailyNudgeMinutes: widget.services.preferences.dailyNudgeMinutes,
+    dailyNudgeMemories: widget.services.preferences.dailyNudgeMemories,
+    solar: widget.services.solarCalendar,
+    onActions: (c) => unawaited(_actions(c)),
+    onOpenCommitment: (c) => unawaited(_edit(c)),
+    onOpenScheduledNote: (n) => unawaited(
+      nexShowScheduledNoteSheet(
+        context,
+        services: widget.services,
+        note: n,
+      ).then((changed) {
+        if (changed && mounted) unawaited(_load());
+      }),
+    ),
+    onOpenReminderNote: (n) => unawaited(
+      nexOpenPlanNote(context, services: widget.services, note: n).then((_) {
+        if (mounted) unawaited(_load());
+      }),
+    ),
+    onOpenArchiveNote: (n) => unawaited(
+      nexOpenPlanNote(context, services: widget.services, note: n).then((_) {
+        if (mounted) unawaited(_load());
+      }),
+    ),
+    onOpenDailyNudge: () => unawaited(
+      nexShowDailyNudgeSheet(
+        context,
+        services: widget.services,
+        preferences: widget.services.preferences,
+      ),
+    ),
+  );
+
   List<Widget> _grouped(
     AppLocalizations l10n,
     List<NexCommitment> all,
