@@ -183,6 +183,161 @@ void main() {
         expect(b.repo.getById(note.id)?.content, 'Edited during pull');
       });
 
+      test('offline edits both survive a lost conflict acknowledgement', () async {
+        final a = await pair(operatorToken!);
+        final b = await pair(a.token);
+        final original = a.capture('Original');
+        await a.sync();
+        await b.sync();
+        a.repo.updateContentAt(
+          original.id,
+          'First offline edit',
+          DateTime.utc(2035),
+        );
+        b.repo.updateContentAt(
+          original.id,
+          'ویرایش آفلاین دوم',
+          DateTime.utc(2035, 1, 2),
+        );
+        await a.sync();
+        final live = http.Client();
+        addTearDown(live.close);
+        final flaky = MockClient((request) async {
+          if (request.method != 'POST') {
+            return live.get(request.url, headers: request.headers);
+          }
+          final response = await live.post(
+            request.url,
+            headers: request.headers,
+            body: request.body,
+          );
+          expect(response.statusCode, 200);
+          expect(
+            (jsonDecode(response.body) as Map)['conflict_copies'],
+            hasLength(1),
+          );
+          return http.Response('', 503);
+        });
+        await expectLater(
+          b.sync(httpClient: flaky),
+          throwsA(isA<TextSyncHttpException>()),
+        );
+        for (var pass = 0; pass < 3; pass++) {
+          await b.sync();
+          await a.sync();
+        }
+        for (final phone in [a, b]) {
+          final rows = phone.repo.listTimeline();
+          expect(
+            rows.map((note) => note.content),
+            unorderedEquals(['First offline edit', 'ویرایش آفلاین دوم']),
+          );
+          expect(phone.repo.listPending(textOnly: true), isEmpty);
+        }
+        expect(
+          a.repo.listTimeline().map((note) => note.id),
+          unorderedEquals(b.repo.listTimeline().map((note) => note.id)),
+        );
+
+        // Delete the original while the other device still edits it offline.
+        // The earlier conflict copy stays, and the deleted original stays gone.
+        b.repo.updateContentAt(
+          original.id,
+          'Late edit on deleted note',
+          DateTime.utc(2036),
+        );
+        a.repo.softDelete(original.id);
+        await a.sync();
+        await b.sync();
+        await a.sync();
+        await b.sync();
+        for (final phone in [a, b]) {
+          expect(phone.repo.getById(original.id), isNull);
+          expect(
+            phone.repo.listTimeline().single.content,
+            'First offline edit',
+          );
+          expect(phone.repo.listPending(textOnly: true), isEmpty);
+        }
+      });
+
+      for (final tagsFirst in [true, false]) {
+        test(
+          'a later tag-only change preserves the text (tags push first: $tagsFirst)',
+          () async {
+            final a = await pair(operatorToken!);
+            final b = await pair(a.token);
+            final note = a.capture('Shared base');
+            await a.sync();
+            await b.sync();
+            a.repo.updateContentAt(
+              note.id,
+              'Edited offline',
+              DateTime.utc(2035),
+            );
+            final tag = b.repo.upsertTag(name: 'Added offline');
+            b.repo.attachTag(noteId: note.id, tagId: tag.id);
+            b.repo.updateContentAt(
+              note.id,
+              'Shared base',
+              DateTime.utc(2035, 2),
+            );
+            final first = tagsFirst ? b : a;
+            final second = tagsFirst ? a : b;
+            await first.sync();
+            await second.sync();
+            await first.sync();
+            for (final phone in [a, b]) {
+              final only = phone.repo.listTimeline().single;
+              expect(only.content, 'Edited offline');
+              expect(only.tags.single.name, 'Added offline');
+            }
+          },
+        );
+      }
+
+      test('stale note writes do not undo a tag rename', () async {
+        final a = await pair(operatorToken!);
+        final b = await pair(a.token);
+        final note = a.capture('Shared note');
+        final tag = a.repo.upsertTag(name: 'Old tag name');
+        a.repo.attachTag(noteId: note.id, tagId: tag.id);
+        await a.sync();
+        await b.sync();
+
+        LibraryMaintenance(a.repo).renameTag(tag.id, 'New tag name');
+        await a.sync();
+        // B is editing a note with its earlier snapshot of the tag metadata.
+        b.repo.updateContentAt(
+          note.id,
+          'Edit while offline',
+          DateTime.utc(2035),
+        );
+        await b.sync();
+        await a.sync();
+        for (final phone in [a, b]) {
+          expect(phone.repo.getById(note.id)?.tags.single.name, 'New tag name');
+        }
+      });
+
+      test('a sequential tag removal reaches the other device', () async {
+        final a = await pair(operatorToken!);
+        final b = await pair(a.token);
+        final note = a.capture('Shared note');
+        final tag = a.repo.upsertTag(name: 'Shared tag');
+        a.repo.attachTag(noteId: note.id, tagId: tag.id);
+        await a.sync();
+        await b.sync();
+        expect(b.repo.getById(note.id)?.tags.single.name, 'Shared tag');
+        b.repo.detachTag(noteId: note.id, tagId: tag.id);
+        await b.sync();
+        await a.sync();
+        for (final phone in [a, b]) {
+          expect(phone.repo.getById(note.id)?.tags, isEmpty);
+          expect(phone.repo.getById(note.id)?.content, 'Shared note');
+        }
+      });
+
       test(
         'a note with an attachment or reminder stays local in both directions',
         () async {

@@ -11609,7 +11609,7 @@ abstract class AppLocalizations {
   /// No description provided for @textSyncTags.
   ///
   /// In en, this message translates to:
-  /// **'Tags added to notes'**
+  /// **'Tags and changes to the tags on a note'**
   String get textSyncTags;
 
   /// No description provided for @textSyncDeletions.
@@ -11621,7 +11621,7 @@ abstract class AppLocalizations {
   /// No description provided for @textSyncDeletionsDetail.
   ///
   /// In en, this message translates to:
-  /// **'Deleted notes move to Trash on the other phone.'**
+  /// **'Notes already on the other phone move to Trash there. Restoring a synced deletion keeps the note on this phone.'**
   String get textSyncDeletionsDetail;
 
   /// No description provided for @textSyncExcluded.

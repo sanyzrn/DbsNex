@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep edits safe in the device sync beta.** Changes to tags no longer undo text edits or tag renames from another phone. Removed notes stay deleted when an older device reconnects.
+
 - **Keep captured links and reminders together.** Link capture finishes as one note when the composer is removed. You can discard a duplicate Android share, and Nex explains how to keep a new caption.
 - **Read cleaner articles and feed titles.** Reader mode keeps real line breaks and article headings. Following accepts HTTPS feed addresses and keeps a single subscription when the same address is added again.
 - **See all recurring items in Plan.** The Recurring list opens with overdue and paused items visible.

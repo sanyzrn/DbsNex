@@ -203,6 +203,18 @@ extension NexAutoSyncServices on NexServices {
       final source = error is DbWorkerException
           ? error.sourceType
           : error.runtimeType.toString();
+      if (status != null && status != 401) {
+        // SyncClient may have committed a pull and some push acknowledgements
+        // before surfacing an HTTP failure. Show those changes immediately,
+        // while keeping the failed status and the remaining outbox visible.
+        try {
+          pending = await worker.pendingSyncWork(textOnly: true);
+          if (!_closed && !_disconnectingTextSync) await refreshTimeline();
+        } catch (_) {
+          // A failed local refresh should not replace the sync error.
+        }
+      }
+      if (_closed || _disconnectingTextSync) return;
       textSyncStatus.value = (
         phase: status == 401
             ? TextSyncPhase.pairingRequired

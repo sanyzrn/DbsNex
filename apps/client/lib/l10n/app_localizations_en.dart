@@ -7538,14 +7538,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Synced while Nex is open. Conflicting offline edits save a copy so nothing is overwritten.';
 
   @override
-  String get textSyncTags => 'Tags added to notes';
+  String get textSyncTags => 'Tags and changes to the tags on a note';
 
   @override
   String get textSyncDeletions => 'Note deletions';
 
   @override
   String get textSyncDeletionsDetail =>
-      'Deleted notes move to Trash on the other phone.';
+      'Notes already on the other phone move to Trash there. Restoring a synced deletion keeps the note on this phone.';
 
   @override
   String get textSyncExcluded => 'What stays on this phone only';

@@ -10,7 +10,8 @@ import { removeMedia } from "./media-store.ts";
  * device has pulled past it and the retention window has elapsed.
  *
  * Without this, a user who deleted a sensitive note had it retained in full,
- * in plaintext, forever.
+ * in plaintext, forever. Scoped text tombstones already hold no payload;
+ * retain their identity so a re-paired device cannot revive them.
  */
 export async function purgeTombstones(): Promise<{
   notes: number;
@@ -21,6 +22,7 @@ export async function purgeTombstones(): Promise<{
   const notesRes = await pool.query(
     `DELETE FROM notes n
       WHERE n.deleted_at IS NOT NULL
+        AND NOT n.text_sync_tombstone
         AND n.deleted_at < NOW() - ($1 || ' days')::interval
         AND n.seq <= COALESCE(
               (SELECT MIN(last_pull_seq) FROM device_acks WHERE user_id = n.user_id),

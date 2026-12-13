@@ -30,6 +30,7 @@ export type IncomingNote = {
   device_id: string;
   rev: number;
   base_content_hash?: string | null | undefined;
+  base_rev?: number | undefined;
   tags?: IncomingTag[] | undefined;
 };
 
@@ -312,10 +313,11 @@ async function writeNote(
     `INSERT INTO notes (
        id, user_id, type, content, media_uri, media_hash, duration_ms,
        created_at, updated_at, deleted_at, device_id, rev,
-       sync_state, server_updated_at, seq, merged_by_server
+       sync_state, server_updated_at, seq, merged_by_server, text_sync_tombstone
      )
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
-             'synced', NOW(), nextval('sync_seq'), $13)
+             'synced', NOW(), nextval('sync_seq'), $13,
+             $14::boolean AND $10::timestamptz IS NOT NULL)
      ON CONFLICT (id) DO UPDATE
         SET type              = EXCLUDED.type,
             content           = EXCLUDED.content,
@@ -330,7 +332,8 @@ async function writeNote(
             sync_state        = 'synced',
             server_updated_at = NOW(),
             seq               = nextval('sync_seq'),
-            merged_by_server  = EXCLUDED.merged_by_server
+            merged_by_server  = EXCLUDED.merged_by_server,
+            text_sync_tombstone = notes.text_sync_tombstone OR EXCLUDED.text_sync_tombstone
       WHERE notes.user_id = EXCLUDED.user_id
         AND (NOT $14::boolean OR (notes.type = 'text' AND notes.media_uri IS NULL
           AND notes.media_hash IS NULL AND notes.duration_ms IS NULL))
@@ -391,6 +394,34 @@ export function deterministicConflictId(
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = bytes.subarray(0, 16).toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+function reconcileTextFields(
+  existing: NoteRow,
+  local: NoteRow,
+  incoming: IncomingNote,
+  resolved: NoteRow,
+): void {
+  if (resolved.deleted_at !== null) return;
+
+  // If the phone saw this revision, its tag set is a sequential operation,
+  // even when the last writer was another phone. Otherwise keep the union.
+  if (incoming.base_rev === existing.rev) {
+    resolved.tag_ids = local.tag_ids;
+  }
+
+  const base = incoming.base_content_hash?.toLowerCase();
+  if (base == null || existing.device_id === local.device_id) return;
+  const leftUnchanged = sha256Hex(existing.content ?? "") === base;
+  const rightUnchanged = sha256Hex(local.content ?? "") === base;
+  if (leftUnchanged === rightUnchanged) return;
+
+  // A later change to tags also updates the note's timestamp. It cannot
+  // win the text when only the other device changed the words. Keep the
+  // author of those words for the next conflict check.
+  const edited = leftUnchanged ? local : existing;
+  resolved.content = edited.content;
+  resolved.device_id = edited.device_id;
 }
 
 export function detectTextConflict(
@@ -547,6 +578,12 @@ export async function pushChanges(input: {
   textOnly?: boolean;
 }): Promise<PushResult> {
   const result = await withTransaction(async (client) => {
+    // The pull cursor orders notes and tags by sequence. Allocate those
+    // sequences in commit order within each library, so a visible push
+    // cannot advance a pull past another push that is still uncommitted.
+    await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [
+      input.user_id,
+    ]);
     const merged: { id: string; rev: number }[] = [];
     const mediaDeduped: string[] = [];
     const rejected: Rejection[] = [];
@@ -580,10 +617,24 @@ export async function pushChanges(input: {
       }
     };
 
-    const resolveTag = async (tag: IncomingTag): Promise<string | null> => {
-      const canonical = await guard(tag.id, () =>
-        upsertTag(client, input.user_id, tag),
-      );
+    const resolveTag = async (
+      tag: IncomingTag,
+      referenceOnly = false,
+    ): Promise<string | null> => {
+      const canonical = await guard(tag.id, async () => {
+        if (referenceOnly) {
+          const remapped = remap.get(tag.id);
+          if (remapped !== undefined) return remapped;
+          const { rows } = await client.query<{ id: string }>(
+            "SELECT id FROM tags WHERE id = $1 AND user_id = $2",
+            [tag.id, input.user_id],
+          );
+          // Note payloads can contain a stale label or colour. Only a
+          // top-level tag update may change metadata for a known tag.
+          if (rows[0]) return rows[0].id;
+        }
+        return upsertTag(client, input.user_id, tag);
+      });
       if (canonical === null) return null;
       if (canonical !== tag.id) remap.set(tag.id, canonical);
       return canonical;
@@ -605,7 +656,7 @@ export async function pushChanges(input: {
         await guard(incoming.id, async () => {
           const resolved: string[] = [];
           for (const tag of embeddedTags) {
-            const canonical = await resolveTag(tag);
+            const canonical = await resolveTag(tag, input.textOnly === true);
             if (canonical === null) throw new BadRequest("unresolvable tag");
             resolved.push(canonical);
           }
@@ -656,6 +707,9 @@ export async function pushChanges(input: {
           throw new BadRequest("note is outside text sync");
         }
         const resolved = existing ? mergeNotes(existing, local) : local;
+        if (input.textOnly && existing) {
+          reconcileTextFields(existing, local, incoming, resolved);
+        }
 
         if (
           existing &&
@@ -700,6 +754,14 @@ export async function pushChanges(input: {
         // the note to every peer; acknowledging the stored revision instead
         // lets the client adopt it and drain its outbox.
         if (existing && !differs(resolved, existing)) {
+          // This can be a retry of a tombstone written by an older server
+          // without the retention marker. It does not need a fresh cursor.
+          if (input.textOnly && resolved.deleted_at !== null) {
+            await client.query(
+              "UPDATE notes SET text_sync_tombstone = TRUE WHERE id = $1 AND user_id = $2 AND NOT text_sync_tombstone",
+              [incoming.id, input.user_id],
+            );
+          }
           return {
             id: incoming.id,
             rev: existing.rev,

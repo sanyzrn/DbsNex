@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -90,6 +91,94 @@ describe("sync against a real database", { skip: enabled ? false : "set NEX_PG_T
       [USER_A, USER_B],
     ]);
     await closePool();
+  });
+
+  function textRow(id: string, overrides: { content?: string | null; deleted_at?: string } = {}) {
+    return {
+      id,
+      type: "text",
+      content: "Fixture text",
+      created_at: "2020-01-01T00:00:00.000Z",
+      updated_at: "2020-01-02T00:00:00.000Z",
+      device_id: "pg-test-a",
+      rev: 1,
+      ...overrides,
+    };
+  }
+
+  test("a pull cursor cannot pass an uncommitted push for the same library", async (t) => {
+    const fixture = { user_id: USER_A, device_id: "pg-test-a", textOnly: true };
+    const held = textRow("text-sync-cursor-held");
+    const first = textRow("text-sync-cursor-first");
+    const second = textRow("text-sync-cursor-second");
+    t.after(async () => {
+      await getPool().query("DELETE FROM notes WHERE id = ANY($1) AND user_id = $2",
+        [[held.id, first.id, second.id], USER_A]);
+    });
+    await pushChanges({ ...fixture, notes: [held], tags: [] });
+    const initial = await pullChanges(fixture);
+    const blocker = await getPool().connect();
+    const waiting: Promise<unknown>[] = [];
+    let interveningCursor: string;
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("SELECT id FROM notes WHERE id = $1 FOR UPDATE", [held.id]);
+      const backend = await blocker.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      waiting.push(pushChanges({ ...fixture, notes: [first, held], tags: [] }));
+      const waitUntil = async (condition: () => Promise<boolean>) => {
+        for (let i = 0; i < 150; i += 1) {
+          if (await condition()) return;
+          await delay(10);
+        }
+        assert.fail("PostgreSQL push did not reach its expected wait point");
+      };
+      let firstPushPid: number | undefined;
+      const blockers = "SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))";
+      await waitUntil(async () => {
+        const result = await getPool().query<{ pid: number }>(blockers, [backend.rows[0]!.pid]);
+        firstPushPid = result.rows[0]?.pid;
+        return firstPushPid !== undefined;
+      });
+      let secondCommitted = false;
+      waiting.push(pushChanges({ ...fixture, notes: [second], tags: [] }).then(() => {
+        secondCommitted = true;
+      }));
+      await waitUntil(async () => {
+        if (secondCommitted) return true;
+        const result = await getPool().query(blockers, [firstPushPid]);
+        return result.rows.length > 0;
+      });
+      interveningCursor = (await pullChanges({ ...fixture, since: initial.cursor })).cursor;
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+      await Promise.all(waiting);
+    }
+    const catchUp = await pullChanges({ ...fixture, since: interveningCursor });
+    assert.ok(catchUp.notes.some((note) => note.id === first.id),
+      "the row from the blocked push must still be reachable after the intervening pull");
+  });
+
+  test("text sync does not revive a deleted note after retention cleanup", async (t) => {
+    const { purgeTombstones } = await import("./purge.ts");
+    const fixture = { user_id: USER_A, device_id: "pg-test-a", textOnly: true };
+    const note = textRow("text-sync-retired");
+    t.after(async () => {
+      await getPool().query("DELETE FROM notes WHERE id = $1 AND user_id = $2", [note.id, USER_A]);
+    });
+    await pushChanges({ ...fixture, notes: [note], tags: [] });
+    await pushChanges({
+      ...fixture,
+      notes: [{ ...note, content: null, deleted_at: "2020-01-03T00:00:00.000Z" }],
+      tags: [],
+    });
+    await pullChanges(fixture);
+    await purgeTombstones();
+    await pushChanges({ ...fixture, notes: [note], tags: [] });
+    const result = await pullChanges(fixture);
+    const kept = result.notes.find((row) => row.id === note.id);
+    assert.ok(kept?.deleted_at, "the stale write must still be answered by a tombstone");
+    assert.equal(kept.content, null);
   });
 
   test("a second tenant's starter tag does not wedge its sync forever", async () => {
