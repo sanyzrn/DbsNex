@@ -240,7 +240,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                             clipBehavior: motion.isCompleted
                                 ? Clip.none
                                 : Clip.hardEdge,
-                            clipper: _MenuReveal(above, progress),
+                            clipper: NexMenuRevealClipper(above, progress),
                             child: panel,
                           ),
                         ),
