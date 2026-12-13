@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../platform/display_date.dart';
@@ -86,6 +88,34 @@ class FollowingStory extends StatefulWidget {
 class _FollowingStoryState extends State<FollowingStory> {
   bool _saving = false;
   String? _savedId;
+  StreamSubscription<List<Note>>? _library;
+
+  @override
+  void initState() {
+    super.initState();
+    _library = widget.services.libraryRefreshes.listen(
+      (_) => unawaited(_syncSavedState()),
+    );
+    unawaited(_syncSavedState());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_library?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _syncSavedState() async {
+    try {
+      final matches = await widget.services.worker.savedLinkIds([
+        widget.item.url,
+      ]);
+      final id = matches[widget.item.url];
+      if (mounted && id != _savedId) setState(() => _savedId = id);
+    } catch (_) {
+      // Ignore while the library is closing.
+    }
+  }
 
   Future<void> _saveOrOpen() async {
     if (_saving) return;
@@ -99,7 +129,14 @@ class _FollowingStoryState extends State<FollowingStory> {
       final result = await widget.services.saveFeedItem(widget.item);
       if (!mounted) return;
       setState(() => _savedId = result.id);
-      if (!result.created) await _open(result.id);
+      if (!result.created) {
+        await _open(result.id);
+      } else {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).followingSaved,
+        );
+      }
     } catch (_) {
       if (mounted) {
         nexShowBanner(
@@ -114,14 +151,27 @@ class _FollowingStoryState extends State<FollowingStory> {
   }
 
   Future<void> _open(String id) async {
-    final found = await nexOpenArchiveNote(
+    await nexOpenArchiveNote(
       context,
       services: widget.services,
       preferences: widget.preferences,
       id: id,
       expectedUrl: widget.item.url,
     );
-    if (!found && mounted) setState(() => _savedId = null);
+    if (mounted) await _syncSavedState();
+  }
+
+  Future<void> _openInBrowser() async {
+    final uri = Uri.tryParse(widget.item.url);
+    final opened =
+        uri != null &&
+        await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        ).catchError((Object _) => false);
+    if (!opened && mounted) {
+      nexShowBanner(context, message: AppLocalizations.of(context).cannotOpen);
+    }
   }
 
   @override
@@ -130,8 +180,23 @@ class _FollowingStoryState extends State<FollowingStory> {
     final theme = Theme.of(context);
     final item = widget.item;
     final published = item.publishedAt;
+    final host = urlHost(item.url);
+    final metaParts = <String>[
+      ?host,
+      if (published != null)
+        nexReadableDate(
+          published,
+          solar: widget.preferences.solarCalendar,
+          persian: l10n.localeName == 'fa',
+        ),
+    ];
     return Scaffold(
-      appBar: NexAppBar(title: Text(widget.sourceTitle)),
+      appBar: NexAppBar(
+        title: Text(
+          widget.sourceTitle,
+          textDirection: nexDominantDirectionOf(widget.sourceTitle),
+        ),
+      ),
       body: ListView(
         padding: EdgeInsetsDirectional.fromSTEB(
           NexSpacing.md,
@@ -148,15 +213,13 @@ class _FollowingStoryState extends State<FollowingStory> {
               style: theme.textTheme.headlineSmall,
             ),
           ),
-          if (published != null) ...[
+          if (metaParts.isNotEmpty) ...[
             const SizedBox(height: NexSpacing.sm),
             Text(
-              nexReadableDate(
-                published,
-                solar: widget.preferences.solarCalendar,
-                persian: l10n.localeName == 'fa',
+              metaParts.join(' · '),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              style: theme.textTheme.bodySmall,
             ),
           ],
           if (item.excerpt.isNotEmpty) ...[
@@ -168,19 +231,29 @@ class _FollowingStoryState extends State<FollowingStory> {
             ),
           ],
           const SizedBox(height: NexSpacing.lg),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.icon(
-              onPressed: _saving ? null : () => unawaited(_saveOrOpen()),
-              icon: Icon(
-                _savedId == null
-                    ? Icons.bookmark_add_outlined
-                    : Icons.menu_book_outlined,
+          Wrap(
+            spacing: NexSpacing.sm,
+            runSpacing: NexSpacing.sm,
+            children: [
+              FilledButton.icon(
+                onPressed: _saving ? null : () => unawaited(_saveOrOpen()),
+                icon: Icon(
+                  _savedId == null
+                      ? Icons.bookmark_add_outlined
+                      : Icons.menu_book_outlined,
+                ),
+                label: Text(
+                  _savedId == null
+                      ? l10n.followingSave
+                      : l10n.followingOpenSaved,
+                ),
               ),
-              label: Text(
-                _savedId == null ? l10n.followingSave : l10n.followingOpenSaved,
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_openInBrowser()),
+                icon: const Icon(Icons.open_in_new),
+                label: Text(l10n.readerOpenInBrowser),
               ),
-            ),
+            ],
           ),
           NexRelatedArchive(
             services: widget.services,

@@ -10,6 +10,7 @@ import '../platform/note_search.dart';
 import '../platform/timeline_shelves.dart';
 import 'nex_dialog.dart';
 import 'saved_filter_views.dart';
+import 'tag_label.dart';
 
 /// The search filter sheet: tags, note types and a date window.
 ///
@@ -56,6 +57,10 @@ class _SearchFilterSheet extends StatelessWidget {
       animation: search,
       builder: (context, _) {
         final active = search.activeFilterCount;
+        final canSave =
+            preferences != null &&
+            search.narrowed &&
+            search.matchingSavedView(preferences!.savedFilterViews) == null;
         final missingTags = search.tags.difference({
           for (final tag in search.allTags) tag.id,
         });
@@ -104,10 +109,18 @@ class _SearchFilterSheet extends StatelessWidget {
                     runSpacing: NexSpacing.xs,
                     children: [
                       for (final tag in search.allTags)
-                        FilterChip(
-                          label: Text(tag.name),
-                          selected: search.tags.contains(tag.id),
-                          onSelected: (_) => search.toggleTag(tag.id),
+                        Builder(
+                          builder: (context) {
+                            final label = nexTagLabel(tag, l10n);
+                            return FilterChip(
+                              label: Text(
+                                label,
+                                textDirection: nexDirectionOf(label),
+                              ),
+                              selected: search.tags.contains(tag.id),
+                              onSelected: (_) => search.toggleTag(tag.id),
+                            );
+                          },
                         ),
                       for (final id in missingTags)
                         FilterChip(
@@ -178,7 +191,7 @@ class _SearchFilterSheet extends StatelessWidget {
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ),
-                    if (preferences != null && search.narrowed)
+                    if (canSave)
                       TextButton.icon(
                         key: const ValueKey('filter-sheet-save-view'),
                         onPressed: () => unawaited(

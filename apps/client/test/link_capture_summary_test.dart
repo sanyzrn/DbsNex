@@ -205,6 +205,24 @@ void main() {
     },
   );
 
+  test('a deferred Share stops retrying after bounded attempts for unreachable links', () async {
+    await h.preferences.setAiEnabled(true);
+    final note = (await h.services.captureLink(_url))!;
+    var fetches = 0;
+    nexCapturedLinkReaderForTest = () => LinkReader(
+      client: MockClient((_) async {
+        fetches++;
+        return http.Response('', 404);
+      }),
+    );
+    expect(nexDeferCapturedLink(h.services, note), isTrue);
+    for (var i = 0; i < 6; i++) {
+      await nexResumeCapturedLinks(h.services);
+    }
+    expect(fetches, 3);
+    expect(providerBodies, isEmpty);
+  });
+
   for (final silent in [false, true]) {
     test(
       'Android Share starts one authorised summary (silent=$silent)',

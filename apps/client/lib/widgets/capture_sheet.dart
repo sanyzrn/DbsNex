@@ -525,6 +525,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   String _conversionKey = newUuidV7();
   String? _linkRequestText;
   bool _linkSourceLookupFailed = false;
+  bool _openedExistingLink = false;
 
   Future<bool> _settle() => _settling ??= _settleOnce();
 
@@ -536,6 +537,7 @@ class _CaptureSheetState extends State<CaptureSheet>
 
   Future<void> close() async {
     if (_closing) return;
+    _promoteComposingLinkBeforeClose();
     setState(() => _closing = true);
     if (_voiceOn) await _stopVoice(keep: true);
     final settled = await _settle();

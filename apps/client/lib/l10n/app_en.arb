@@ -4036,5 +4036,10 @@
   "followingSave": "Save article",
   "followingSaved": "Article saved",
   "followingOpenSaved": "Open saved note",
-  "followingRelated": "From your notes"
+  "followingRelated": "From your notes",
+  "followingRefreshAll": "Refresh all feeds",
+  "followingAlreadyFollowing": "Already following {name}",
+  "@followingAlreadyFollowing": {"placeholders": {"name": {"type": "String"}}},
+  "libraryFollowingCount": "{count, plural, =0{Articles from feeds you follow} =1{1 feed} other{{count} feeds}}",
+  "@libraryFollowingCount": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}}
 }

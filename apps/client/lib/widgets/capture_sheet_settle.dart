@@ -21,10 +21,16 @@ extension _CaptureSettle on _CaptureSheetState {
       if (source == null) return;
       noteId = source.id;
       persisted = _persistedWire = source.content ?? '';
-      hasReminder = source.dueAt != null;
+      if (source.dueAt != null) {
+        _set(() => hasReminder = true);
+      }
     } catch (error) {
       unawaited(NexCrashLog.handled('capture.linkSource', error));
       _linkSourceLookupFailed = true;
+    } finally {
+      // If no backing plain-text draft exists, clear `draft` so switching to
+      // Note/Checklist/Code can still create one on the next keystroke.
+      if (noteId == null) draft = null;
     }
   }
 
@@ -160,6 +166,7 @@ extension _CaptureSettle on _CaptureSheetState {
         if (choice != DuplicateLinkChoice.copy) {
           await _retireDraft(noteId);
           if (choice == DuplicateLinkChoice.open) {
+            _openedExistingLink = true;
             widget.onOpenExistingLink?.call(existing);
           }
           return true;

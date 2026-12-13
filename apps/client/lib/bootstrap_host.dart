@@ -499,6 +499,16 @@ class _OpenFailed extends StatelessWidget {
         ),
       );
       await NexArticleStore(support).clear();
+      try {
+        final prefs = await NexPreferences.load();
+        if (prefs.textSyncPairing != null ||
+            prefs.textSyncLastSuccess != null ||
+            prefs.textSyncPairingUnavailable) {
+          await prefs.clearTextSyncPairing();
+        }
+      } catch (_) {
+        // Never block recovery restart if stale sync state could not be cleared.
+      }
       await discardPickedCopy(file.path, await getTemporaryDirectory());
       onRestored();
     } on Object catch (restoreError) {

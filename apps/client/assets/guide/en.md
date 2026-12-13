@@ -85,7 +85,7 @@ Tags group related notes and can carry any colour. **Library → Tags** shows ea
 
 ![Search with filters](search.webp)
 
-**Following.** Open **Library → Following** and add a public HTTPS address for an RSS or Atom feed. Use a source’s menu to refresh it or remove it. If a refresh fails, the last articles stay visible. Tap the bookmark to save an article as a link note. A saved article opens its existing note, where **Read** opens the reader and **Save offline** keeps a text copy. Related notes appear below a feed excerpt or in the reader when there is a local match. Nex contacts feed sites when you add or refresh a source.
+**Following.** Open **Library → Following** and add a public HTTPS address for an RSS or Atom feed—or a site’s homepage to discover its feed automatically. Pull down or tap Refresh to update all feeds, or use a source’s menu to refresh or remove it. If a refresh fails, the last articles stay visible. Tap the bookmark to save an article as a link note, or open an article to read its excerpt and open it in your browser. A saved article opens its existing note, where **Read** opens the reader and **Save offline** keeps a text copy. Related notes appear below a feed excerpt or in the reader when there is a local match. Followed feeds are included in Complete Backups, and Nex only contacts feed sites when you add or refresh a source.
 
 ## Read, edit and share
 

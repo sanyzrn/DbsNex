@@ -371,17 +371,25 @@ abstract final class NexArticleExtractor {
     return body;
   }
 
-  static String? _articleHeading(ArticleHtmlElement element) {
+  static String? _articleHeading(
+    ArticleHtmlElement element, {
+    bool insideContent = false,
+  }) {
     if (_isIgnoredElement(element)) return null;
-    // A header inside the selected article can contain its own headline.
-    // A page-level header, when the selected container is body, is chrome.
+    // A header inside an <article> or <main> can contain its own headline.
+    // Outside those containers (even inside a body wrapper div), <header> is
+    // site chrome.
     if (element.tag == 'h1') {
       final text = _cleanShort(element.textContent);
       if (text != null && text.length <= 240) return text;
     }
+    final nextInside =
+        insideContent || element.tag == 'article' || element.tag == 'main';
     for (final child in element.children.whereType<ArticleHtmlElement>()) {
-      if (element.tag == 'body' && child.tag == 'header') continue;
-      if (_articleHeading(child) case final title?) return title;
+      if (!nextInside && child.tag == 'header') continue;
+      if (_articleHeading(child, insideContent: nextInside) case final title?) {
+        return title;
+      }
     }
     return null;
   }
@@ -412,9 +420,10 @@ abstract final class NexArticleExtractor {
       case 'h1' || 'h2' || 'h3' || 'h4' || 'h5' || 'h6':
         final text = _collapseSpaces(el.textContent);
         if (text.isEmpty) return;
-        // Avoid repeating the article title that the reader header already shows.
+        // Avoid repeating the article title that the reader header already shows
+        // (even after a short category/kicker paragraph at the top).
         if (el.tag == 'h1' &&
-            state.blocks.isEmpty &&
+            state.blocks.length <= 1 &&
             _normalizeForCompare(text) == state.titleNormalized) {
           return;
         }
@@ -558,6 +567,10 @@ abstract final class NexArticleExtractor {
         if (_isIgnoredElement(child)) continue;
         if (child.tag == 'br') {
           buffer.write('\n');
+        } else if (_isBlockTag(child.tag)) {
+          if (buffer.isNotEmpty) buffer.write('\n');
+          _collectInline(child, buffer);
+          if (buffer.isNotEmpty) buffer.write('\n');
         } else {
           _collectInline(child, buffer);
         }

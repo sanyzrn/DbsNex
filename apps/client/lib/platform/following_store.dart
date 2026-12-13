@@ -40,7 +40,7 @@ class NexFeedSource {
         items is! List) {
       return null;
     }
-    final address = nexFeedAddress(url);
+    final address = nexFeedSourceAddress(url);
     final refreshed = DateTime.tryParse(stamp);
     if (address == null || refreshed == null) return null;
     return NexFeedSource(
@@ -60,13 +60,13 @@ class NexFeedSource {
 class NexFollowingStore {
   NexFollowingStore(String supportPath, {NexFeedFetcher? fetch})
     : _dir = Directory(p.join(supportPath, 'following')),
-      _fetch = fetch ?? nexFetchFeed;
+      _customFetch = fetch;
 
   static const maxSources = 12;
   static const _maxSavedSnapshotBytes = 256 * 1024;
   static final _id = RegExp(r'^[0-9a-f-]{36}$');
   final Directory _dir;
-  final NexFeedFetcher _fetch;
+  final NexFeedFetcher? _customFetch;
   final _sources = <String, NexFeedSource>{};
   Future<void>? _opening;
   bool _ready = false;
@@ -128,21 +128,46 @@ class NexFollowingStore {
   }
 
   // Fragments never reach the feed server. URI comparison also normalizes
-  // host case and the default port. Keep the submitted fetch URL and its query.
-  String _feedIdentity(String url) =>
-      Uri.parse(url).removeFragment().toString();
+  // host case, default port, and a trailing path slash.
+  String _feedIdentity(String url) {
+    final uri = Uri.parse(url).removeFragment();
+    final path = uri.path.length > 1 && uri.path.endsWith('/')
+        ? uri.path.substring(0, uri.path.length - 1)
+        : uri.path;
+    return uri.replace(path: path).toString();
+  }
 
   Future<NexFeedSource?> _addSource(String url) async {
-    final snapshot = await _fetch(url);
-    if (snapshot == null || _sources.length >= maxSources) return null;
-    return _publish(newUuidV7(), url, snapshot);
+    final custom = _customFetch;
+    final String finalUrl;
+    final NexFeedSnapshot snapshot;
+    if (custom != null) {
+      final fetched = await custom(url);
+      if (fetched == null) return null;
+      finalUrl = url;
+      snapshot = fetched;
+    } else {
+      final resolved = await nexResolveFeed(url);
+      if (resolved == null) return null;
+      finalUrl = resolved.url;
+      snapshot = resolved.snapshot;
+    }
+    final resolvedIdentity = _feedIdentity(finalUrl);
+    for (final existing in _sources.values) {
+      if (_feedIdentity(existing.url) == resolvedIdentity) return existing;
+    }
+    if (_sources.length >= maxSources) return null;
+    return _publish(newUuidV7(), finalUrl, snapshot);
   }
 
   Future<bool> refresh(String id) async {
     await open();
     final source = _sources[id];
     if (source == null) return false;
-    final snapshot = await _fetch(source.url);
+    final custom = _customFetch;
+    final snapshot = custom != null
+        ? await custom(source.url)
+        : await nexFetchFeed(source.url);
     if (snapshot == null || !identical(_sources[id], source)) return false;
     _publish(id, source.url, snapshot);
     return true;
@@ -157,6 +182,46 @@ class NexFollowingStore {
     _sources.remove(id);
   }
 
+  /// Removes every followed feed snapshot from disk and memory (for example
+  /// when restoring a different library).
+  Future<void> clear() async {
+    _sources.clear();
+    _ready = false;
+    try {
+      if (await _dir.exists()) {
+        await _dir.delete(recursive: true);
+      }
+    } on FileSystemException {
+      // Best-effort cleanup; a missing or busy directory does not fail restore.
+    }
+  }
+
+  /// Exports subscriptions for a Complete Backup without altering local state.
+  Future<List<Map<String, Object?>>> exportForBackup() async {
+    await open();
+    return [
+      for (final source in sources) {'id': source.id, ...source._toJson()},
+    ];
+  }
+
+  /// Replaces local subscriptions with those from a Complete Backup.
+  Future<void> restoreFromBackup(Object? data) async {
+    await clear();
+    if (data is! List) return;
+    final seen = <String>{};
+    for (final raw in data) {
+      if (_sources.length >= maxSources) break;
+      if (raw is! Map) continue;
+      final rawId = raw['id'];
+      final id = rawId is String && _id.hasMatch(rawId) ? rawId : newUuidV7();
+      final source = NexFeedSource._fromJson(id, raw);
+      if (source == null) continue;
+      if (!seen.add(_feedIdentity(source.url))) continue;
+      _writeSource(source);
+    }
+    _ready = true;
+  }
+
   File _file(String id) => File(p.join(_dir.path, '$id.json'));
 
   NexFeedSource _publish(String id, String url, NexFeedSnapshot snapshot) {
@@ -167,14 +232,18 @@ class NexFollowingStore {
       items: snapshot.items,
       refreshedAt: DateTime.now(),
     );
+    _writeSource(source);
+    return source;
+  }
+
+  void _writeSource(NexFeedSource source) {
     // Publish a single bounded feed at once. A removal or another add cannot
     // interleave between the check, rename and in-memory update.
     _dir.createSync(recursive: true);
-    final file = _file(id);
+    final file = _file(source.id);
     final staged = File('${file.path}.part');
     staged.writeAsStringSync(jsonEncode(source._toJson()), flush: true);
     staged.renameSync(file.path);
-    _sources[id] = source;
-    return source;
+    _sources[source.id] = source;
   }
 }

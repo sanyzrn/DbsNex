@@ -7699,4 +7699,27 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get followingRelated => 'از یادداشت‌های شما';
+
+  @override
+  String get followingRefreshAll => 'به‌روزرسانی همهٔ فیدها';
+
+  @override
+  String followingAlreadyFollowing(String name) {
+    return 'هم‌اکنون $name را دنبال می‌کنید';
+  }
+
+  @override
+  String libraryFollowingCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString فید',
+      zero: 'مقاله‌های فیدهایی که دنبال می‌کنید',
+    );
+    return '$_temp0';
+  }
 }

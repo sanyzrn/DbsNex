@@ -98,14 +98,22 @@ class _FollowingScreenState extends State<FollowingScreen> {
     final url = await nexAskFeedUrl(context, initial: _lastAddress);
     if (url == null || !mounted) return;
     _lastAddress = url;
+    final existingIds = {for (final source in _following.sources) source.id};
     setState(() => _adding = true);
     try {
-      if (await _following.add(url) == null) {
+      final added = await _following.add(url);
+      if (added == null) {
         if (mounted) _showAddFailed();
         return;
       }
       _lastAddress = '';
       await _loadSaved();
+      if (mounted && existingIds.contains(added.id)) {
+        nexShowBanner(
+          context,
+          message: l10n.followingAlreadyFollowing(added.title),
+        );
+      }
     } catch (_) {
       if (mounted) _showAddFailed();
     } finally {
@@ -120,6 +128,12 @@ class _FollowingScreenState extends State<FollowingScreen> {
       message: l10n.followingAddFailed,
       kind: NexBannerKind.failed,
     );
+  }
+
+  Future<void> _refreshAll() async {
+    final sources = _following.sources;
+    if (sources.isEmpty) return;
+    await Future.wait([for (final source in sources) _refresh(source)]);
   }
 
   Future<void> _refresh(NexFeedSource source) async {
@@ -209,7 +223,6 @@ class _FollowingScreenState extends State<FollowingScreen> {
     try {
       final result = await widget.services.saveFeedItem(item);
       if (!mounted) return;
-      ++_reads;
       setState(() => _saved = {..._saved, item.url: result.id});
       if (!result.created) {
         await _openSaved(item, result.id);
@@ -235,17 +248,26 @@ class _FollowingScreenState extends State<FollowingScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final sources = _following.sources;
     return Scaffold(
       appBar: NexAppBar(
         title: Text(l10n.followingTitle),
         actions: [
-          if (sources.isNotEmpty)
+          if (sources.isNotEmpty) ...[
+            IconButton(
+              tooltip: l10n.followingRefreshAll,
+              onPressed: _refreshing.isNotEmpty
+                  ? null
+                  : () => unawaited(_refreshAll()),
+              icon: const Icon(Icons.refresh),
+            ),
             IconButton(
               tooltip: l10n.followingAdd,
               onPressed: _adding ? null : () => unawaited(_add()),
               icon: const Icon(Icons.add),
             ),
+          ],
         ],
       ),
       body: Column(
@@ -255,60 +277,93 @@ class _FollowingScreenState extends State<FollowingScreen> {
           Expanded(
             child: !_loaded && !_loadFailed
                 ? const NexLoadingList()
-                : ListView(
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                      NexSpacing.md,
-                      NexSpacing.sm,
-                      NexSpacing.md,
-                      NexSpacing.lg + nexBottomInset(context),
+                : _loadFailed
+                ? NexEmptyState(
+                    icon: Icons.rss_feed,
+                    message: l10n.operationFailed,
+                    action: FilledButton(
+                      onPressed: () {
+                        setState(() => _loadFailed = false);
+                        unawaited(_load());
+                      },
+                      child: Text(l10n.retry),
                     ),
-                    children: [
-                      if (_loadFailed)
-                        NexEmptyState(
-                          icon: Icons.rss_feed,
-                          message: l10n.operationFailed,
-                          action: FilledButton(
-                            onPressed: () {
-                              setState(() => _loadFailed = false);
-                              unawaited(_load());
-                            },
-                            child: Text(l10n.retry),
-                          ),
-                        )
-                      else if (sources.isEmpty)
-                        NexEmptyState(
-                          icon: Icons.rss_feed,
-                          message: l10n.followingEmpty,
-                          action: FilledButton.icon(
-                            onPressed: _adding ? null : () => unawaited(_add()),
-                            icon: const Icon(Icons.add),
-                            label: Text(l10n.followingAdd),
-                          ),
-                        )
-                      else
+                  )
+                : sources.isEmpty
+                ? NexEmptyState(
+                    icon: Icons.rss_feed,
+                    message: l10n.followingEmpty,
+                    action: FilledButton.icon(
+                      onPressed: _adding ? null : () => unawaited(_add()),
+                      icon: const Icon(Icons.add),
+                      label: Text(l10n.followingAdd),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _refreshAll,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        0,
+                        NexSpacing.sm,
+                        0,
+                        NexSpacing.lg + nexBottomInset(context),
+                      ),
+                      children: [
                         for (final source in sources) ...[
                           _header(source, l10n),
                           if (_failed.contains(source.id))
                             Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: NexSpacing.sm,
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                NexSpacing.md,
+                                0,
+                                NexSpacing.md,
+                                NexSpacing.sm,
                               ),
-                              child: Text(l10n.followingRefreshFailed),
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.error_outline,
+                                      size: 16,
+                                      color: theme.colorScheme.error,
+                                    ),
+                                    const SizedBox(width: NexSpacing.xs),
+                                    Expanded(
+                                      child: Text(
+                                        l10n.followingRefreshFailed,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme.colorScheme.error,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           if (source.items.isEmpty)
                             Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: NexSpacing.sm,
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                NexSpacing.md,
+                                0,
+                                NexSpacing.md,
+                                NexSpacing.sm,
                               ),
-                              child: Text(l10n.followingNoArticles),
+                              child: Text(
+                                l10n.followingNoArticles,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
-                          for (final item in source.items) ...[
+                          for (final item in source.items)
                             _tile(source, item, l10n),
-                            const SizedBox(height: NexSpacing.sm),
-                          ],
                           const SizedBox(height: NexSpacing.md),
                         ],
-                    ],
+                      ],
+                    ),
                   ),
           ),
         ],
@@ -317,10 +372,17 @@ class _FollowingScreenState extends State<FollowingScreen> {
   }
 
   Widget _header(NexFeedSource source, AppLocalizations l10n) {
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
     final persian = l10n.localeName == 'fa';
+    final refreshing = _refreshing.contains(source.id);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        NexSpacing.md,
+        NexSpacing.sm,
+        NexSpacing.xs,
+        NexSpacing.sm,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -341,14 +403,17 @@ class _FollowingScreenState extends State<FollowingScreen> {
                       source.refreshedAt,
                       solar: widget.preferences.solarCalendar,
                       persian: persian,
+                      time: true,
                     ),
                   ),
-                  style: textTheme.bodySmall,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
-          if (_refreshing.contains(source.id))
+          if (refreshing) ...[
             SizedBox.square(
               dimension: NexSpacing.md,
               child: CircularProgressIndicator(
@@ -356,6 +421,8 @@ class _FollowingScreenState extends State<FollowingScreen> {
                 semanticsLabel: l10n.followingRefreshing,
               ),
             ),
+            const SizedBox(width: NexSpacing.xs),
+          ],
           NexPopupMenuButton<_SourceAction>(
             key: ValueKey('following-menu-${source.id}'),
             tooltip: l10n.followingSourceActions(source.title),
@@ -368,6 +435,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
                 value: _SourceAction.refresh,
                 icon: Icons.refresh,
                 label: l10n.followingRefresh,
+                enabled: !refreshing,
               ),
               nexMenuItem(
                 value: _SourceAction.remove,
@@ -385,10 +453,11 @@ class _FollowingScreenState extends State<FollowingScreen> {
   Widget _tile(NexFeedSource source, NexFeedItem item, AppLocalizations l10n) {
     final saved = _saved[item.url];
     final published = item.publishedAt;
+    final theme = Theme.of(context);
     return NexCollectionTile(
       key: ValueKey((source.id, item.url)),
       leading: const NexNoteKindSquare(type: NoteType.link),
-      accent: NexHue.teal.on(context),
+      accent: NexHue.slate.on(context),
       title: Text(
         item.title,
         textDirection: nexDominantDirectionOf(item.title),
@@ -400,6 +469,9 @@ class _FollowingScreenState extends State<FollowingScreen> {
               published,
               solar: widget.preferences.solarCalendar,
               persian: l10n.localeName == 'fa',
+            ),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
       ],

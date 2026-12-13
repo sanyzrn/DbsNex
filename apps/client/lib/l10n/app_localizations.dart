@@ -12079,6 +12079,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From your notes'**
   String get followingRelated;
+
+  /// No description provided for @followingRefreshAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh all feeds'**
+  String get followingRefreshAll;
+
+  /// No description provided for @followingAlreadyFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Already following {name}'**
+  String followingAlreadyFollowing(String name);
+
+  /// No description provided for @libraryFollowingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Articles from feeds you follow} =1{1 feed} other{{count} feeds}}'**
+  String libraryFollowingCount(int count);
 }
 
 class _AppLocalizationsDelegate

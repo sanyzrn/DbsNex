@@ -146,7 +146,6 @@ extension NexAutoSyncServices on NexServices {
   }) async {
     if (manual) _manualTextSyncQueued = false;
     var pending = textSyncStatus.value.pending;
-    var conflicts = textSyncStatus.value.conflictCopies;
     try {
       pending = await worker.pendingSyncWork(textOnly: true);
       if (!(manual ? _canManualSync : _canBackgroundSync)) return;
@@ -154,7 +153,7 @@ extension NexAutoSyncServices on NexServices {
       textSyncStatus.value = (
         phase: phase,
         pending: pending,
-        conflictCopies: conflicts,
+        conflictCopies: textSyncStatus.value.conflictCopies,
       );
       if (!manual &&
           (phase == TextSyncPhase.pairingRequired ||
@@ -165,7 +164,7 @@ extension NexAutoSyncServices on NexServices {
       textSyncStatus.value = (
         phase: TextSyncPhase.syncing,
         pending: pending,
-        conflictCopies: conflicts,
+        conflictCopies: textSyncStatus.value.conflictCopies,
       );
       final pairing = _preferences.textSyncPairing!;
       final result = await worker.sync(
@@ -176,12 +175,21 @@ extension NexAutoSyncServices on NexServices {
       if (_closed || _disconnectingTextSync) return;
       pending = await worker.pendingSyncWork(textOnly: true);
       if (_closed || _disconnectingTextSync) return;
-      _autoSyncQuietUntil = DateTime.fromMillisecondsSinceEpoch(0);
-      _autoSyncFailures[this] = 0;
-      conflicts += result.conflictCopies;
-      // Save this before publishing the phase so a rebuilt screen sees both.
-      if (result.rejected.isEmpty) await _preferences.markTextSyncSuccess();
+      if (result.rejected.isEmpty) {
+        _autoSyncQuietUntil = DateTime.fromMillisecondsSinceEpoch(0);
+        _autoSyncFailures[this] = 0;
+        // Save this before publishing the phase so a rebuilt screen sees both.
+        await _preferences.markTextSyncSuccess();
+      } else {
+        // Rejected items stay pending locally; back off instead of retrying
+        // every 5 seconds after refreshTimeline() schedules another pass.
+        final rung = (_autoSyncFailures[this] ?? 0) + 1;
+        _autoSyncFailures[this] = rung;
+        _autoSyncQuietUntil = DateTime.now().add(autoSyncRetryDelayAfter(rung));
+      }
       if (_closed || _disconnectingTextSync) return;
+      final conflicts =
+          textSyncStatus.value.conflictCopies + result.conflictCopies;
       textSyncStatus.value = (
         phase: result.rejected.isEmpty
             ? TextSyncPhase.idle
@@ -203,10 +211,10 @@ extension NexAutoSyncServices on NexServices {
       final source = error is DbWorkerException
           ? error.sourceType
           : error.runtimeType.toString();
-      if (status != null && status != 401) {
-        // SyncClient may have committed a pull and some push acknowledgements
-        // before surfacing an HTTP failure. Show those changes immediately,
-        // while keeping the failed status and the remaining outbox visible.
+      if (status != 401) {
+        // SyncClient may have committed a pull page or push acknowledgements
+        // before surfacing an HTTP or transport failure. Show those changes
+        // immediately while keeping the failed/offline status visible.
         try {
           pending = await worker.pendingSyncWork(textOnly: true);
           if (!_closed && !_disconnectingTextSync) await refreshTimeline();
@@ -224,7 +232,7 @@ extension NexAutoSyncServices on NexServices {
             ? TextSyncPhase.offline
             : TextSyncPhase.failed,
         pending: pending,
-        conflictCopies: conflicts,
+        conflictCopies: textSyncStatus.value.conflictCopies,
       );
     }
   }

@@ -232,6 +232,7 @@ class NexCollectionTile extends StatelessWidget {
     this.onTap,
     this.accent,
     this.progress,
+    this.margin,
   });
 
   final Widget leading;
@@ -241,6 +242,7 @@ class NexCollectionTile extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? accent;
   final double? progress;
+  final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
@@ -325,12 +327,14 @@ class NexCollectionTile extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        0,
-        NexSpacing.md,
-        NexSpacing.sm,
-      ),
+      padding:
+          margin ??
+          const EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            0,
+            NexSpacing.md,
+            NexSpacing.sm,
+          ),
       child: card,
     );
   }

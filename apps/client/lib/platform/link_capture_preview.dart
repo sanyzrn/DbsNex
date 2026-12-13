@@ -15,8 +15,12 @@ Future<void> nexEnrichCapturedLink(NexServices services, Note note) async {
   await _enrichCapturedLink(services, note);
 }
 
+const _maxDeferredLinkAttempts = 3;
+const _maxDeferredLinkAge = Duration(hours: 24);
+
 /// Whether there was public text to hand off, regardless of the provider's
-/// response. Only a failure before this point is safe to retry automatically.
+/// response. Retries are bounded by [_maxDeferredLinkAttempts] and
+/// [_maxDeferredLinkAge] so unreachable or non-HTML links never loop forever.
 Future<bool> _enrichCapturedLink(NexServices services, Note note) async {
   final reader = nexCapturedLinkReaderForTest?.call();
   var handedOff = false;
@@ -46,13 +50,14 @@ Directory _pendingLinks(NexServices services) =>
 
 /// The invisible Android Share window exits after capture. An authorised
 /// summary can run in the foreground session without holding that window open.
-bool nexDeferCapturedLink(NexServices services, Note note) {
+bool nexDeferCapturedLink(NexServices services, Note note, {int attempt = 0}) {
   if (!(services.onlineLinkPreviews && services.canSummarizeCapturedLinks)) {
     return false;
   }
+  if (attempt >= _maxDeferredLinkAttempts) return false;
   try {
     final pending = _pendingLinks(services)..createSync(recursive: true);
-    File(p.join(pending.path, note.id)).createSync();
+    File(p.join(pending.path, note.id)).writeAsStringSync('$attempt');
     return true;
   } on FileSystemException {
     return false;
@@ -63,15 +68,22 @@ Future<void> nexResumeCapturedLinks(NexServices services) async {
   final pending = _pendingLinks(services);
   try {
     if (!pending.existsSync()) return;
+    final cutoff = DateTime.now().subtract(_maxDeferredLinkAge);
     for (final entry
         in pending.listSync(followLinks: false).whereType<File>()) {
+      var attempts = 0;
+      var expired = false;
       try {
+        final stat = entry.statSync();
+        expired = stat.modified.isBefore(cutoff);
+        attempts = int.tryParse(entry.readAsStringSync().trim()) ?? 0;
         // Claim before any await. A second window or a resume during a
         // request cannot dispatch the same summary to the provider again.
         entry.deleteSync();
       } on FileSystemException {
         continue;
       }
+      if (expired || attempts >= _maxDeferredLinkAttempts) continue;
       final note = await services.getById(p.basename(entry.path));
       if (note == null ||
           note.isSetAside() ||
@@ -82,7 +94,9 @@ Future<void> nexResumeCapturedLinks(NexServices services) async {
         continue;
       }
       final handedOff = await _enrichCapturedLink(services, note);
-      if (!handedOff) nexDeferCapturedLink(services, note);
+      if (!handedOff) {
+        nexDeferCapturedLink(services, note, attempt: attempts + 1);
+      }
     }
   } catch (_) {
     // The library may be closing. Capture itself is already durable.
@@ -105,8 +119,11 @@ Future<LinkPreview?> nexReadCapturedLink(
     if (!allowed()) return null;
     final wantsVideoTitle =
         preview.title == null && NexLinkFace.of(url).youTubeId != null;
+    var summarized = false;
     Future<void> summarize(LinkPreview words) async {
-      if (!words.isEmpty) await onWords?.call(words);
+      if (summarized || words.isEmpty) return;
+      summarized = true;
+      await onWords?.call(words);
     }
 
     final art = NexLinkArt.instance.fetch(
@@ -125,9 +142,7 @@ Future<LinkPreview?> nexReadCapturedLink(
                 title,
                 found,
               );
-              if (preview.isEmpty) {
-                await summarize(LinkPreview(title: title, excerpt: found));
-              }
+              await summarize(LinkPreview(title: title, excerpt: found));
             }
           : null,
     );
@@ -140,11 +155,21 @@ Future<LinkPreview?> nexReadCapturedLink(
           preview.title,
           preview.excerpt,
         );
+        // Metadata is enough to start. A slow cover or icon is independent.
+        await summarize(preview);
       }
-      // Metadata is enough to start. A slow cover or icon is independent.
-      await summarize(preview);
     } finally {
       await art;
+    }
+    if (wantsVideoTitle && !summarized && !preview.isEmpty && allowed()) {
+      await nexSavePreviewWords(
+        services,
+        note.id,
+        note.rev,
+        preview.title,
+        preview.excerpt,
+      );
+      await summarize(preview);
     }
     return preview;
   } catch (_) {

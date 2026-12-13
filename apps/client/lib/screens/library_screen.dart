@@ -46,6 +46,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   /// How much each shelf holds, said on its tile; null until counted.
   ({int tags, int threads, int deleted, int aside, int scheduled})? _counts;
+  int? _followingCount;
 
   NexServices get services => widget.services;
   NexPreferences get preferences => widget.preferences;
@@ -54,6 +55,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void initState() {
     super.initState();
     unawaited(_count());
+    unawaited(_countFollowing());
   }
 
   Future<void> _count() async {
@@ -82,11 +84,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
   }
 
+  Future<void> _countFollowing() async {
+    try {
+      await services.following.open();
+      final count = services.following.sources.length;
+      if (!mounted || _followingCount == count) return;
+      setState(() => _followingCount = count);
+    } catch (_) {
+      // The tile still opens Following; only the count is missing.
+    }
+  }
+
   /// Opens [page], and counts again on the way back: a tag renamed into
   /// another, a thread made, the trash emptied.
   Future<void> _open(Widget page) async {
     await Navigator.push(context, NexPageRoute<void>(builder: (_) => page));
-    if (mounted) await _count();
+    if (mounted) {
+      await _count();
+      unawaited(_countFollowing());
+    }
   }
 
   @override
@@ -185,9 +201,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
             NexShelfTile(
               key: const ValueKey('library-following'),
               title: l10n.followingTitle,
-              subtitle: l10n.followingSubtitle,
+              subtitle: _followingCount == null
+                  ? l10n.followingSubtitle
+                  : l10n.libraryFollowingCount(_followingCount!),
               icon: Icons.rss_feed,
-              hue: NexHue.teal,
+              hue: NexHue.slate,
               onTap: () => unawaited(
                 _open(
                   FollowingScreen(services: services, preferences: preferences),

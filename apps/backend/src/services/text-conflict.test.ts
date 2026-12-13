@@ -8,9 +8,12 @@ import { mergeNotes, type NoteRow } from "./merge.ts";
 process.env.DATABASE_URL ??=
   "postgresql://user:pass@127.0.0.1:5432/nex-conflict-test";
 
-const { detectTextConflict, deterministicConflictId, sha256Hex } = await import(
-  "./sync-service.ts"
-);
+const {
+  detectTextConflict,
+  deterministicConflictId,
+  reconcileTextFields,
+  sha256Hex,
+} = await import("./sync-service.ts");
 
 function makeNote(overrides: Partial<NoteRow> = {}): NoteRow {
   return {
@@ -163,5 +166,84 @@ describe("deterministicConflictId", () => {
     );
     assert.notEqual(id1, otherUser);
     assert.notEqual(id1, otherEdit);
+  });
+});
+
+describe("reconcileTextFields", () => {
+  it("preserves text edit after a peer tag merge kept the text author", () => {
+    const existing = makeNote({
+      content: "V2",
+      updated_at: "2026-01-01T10:10:00.000Z",
+      device_id: "device-b",
+      rev: 3,
+      tag_ids: ["tag-1", "tag-2"],
+    });
+    const local = makeNote({
+      content: "V3",
+      updated_at: "2026-01-01T10:06:00.000Z",
+      device_id: "device-b",
+      rev: 3,
+      tag_ids: ["tag-1"],
+    });
+    const resolved = mergeNotes(existing, local);
+    reconcileTextFields(
+      existing,
+      local,
+      { base_rev: 2, base_content_hash: sha256Hex("V2") },
+      resolved,
+    );
+    assert.equal(resolved.content, "V3");
+    assert.deepEqual(resolved.tag_ids, ["tag-1", "tag-2"]);
+  });
+
+  it("preserves peer tags when a later edit arrives from a pre-merge rev", () => {
+    const existing = makeNote({
+      content: "V2",
+      updated_at: "2026-01-01T10:10:00.000Z",
+      device_id: "device-b",
+      rev: 3,
+      tag_ids: ["tag-1", "tag-2"],
+    });
+    const local = makeNote({
+      content: "V3",
+      updated_at: "2026-01-01T10:11:00.000Z",
+      device_id: "device-b",
+      rev: 3,
+      tag_ids: ["tag-1"],
+    });
+    const resolved = mergeNotes(existing, local);
+    reconcileTextFields(
+      existing,
+      local,
+      { base_rev: 2, base_content_hash: sha256Hex("V2") },
+      resolved,
+    );
+    assert.equal(resolved.content, "V3");
+    assert.deepEqual(resolved.tag_ids, ["tag-1", "tag-2"]);
+  });
+
+  it("applies sequential tag removal when base_rev matches existing.rev", () => {
+    const existing = makeNote({
+      content: "V2",
+      updated_at: "2026-01-01T10:10:00.000Z",
+      device_id: "device-b",
+      rev: 3,
+      tag_ids: ["tag-1", "tag-2"],
+    });
+    const local = makeNote({
+      content: "V2",
+      updated_at: "2026-01-01T10:12:00.000Z",
+      device_id: "device-a",
+      rev: 4,
+      tag_ids: ["tag-1"],
+    });
+    const resolved = mergeNotes(existing, local);
+    reconcileTextFields(
+      existing,
+      local,
+      { base_rev: 3, base_content_hash: sha256Hex("V2") },
+      resolved,
+    );
+    assert.deepEqual(resolved.tag_ids, ["tag-1"]);
   });
 });

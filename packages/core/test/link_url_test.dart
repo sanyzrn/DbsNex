@@ -21,6 +21,22 @@ void main() {
       'https://[2001:db8::1]/',
     );
     expect(pastedLinkAddress('https://example.com:65536'), isNull);
+    // Ordinary dotted tokens, versions, and bare file names stay plain notes.
+    expect(pastedLinkAddress('v2.11.1'), isNull);
+    expect(pastedLinkAddress('README.md'), isNull);
+    expect(pastedLinkAddress('report.pdf'), isNull);
+    expect(pastedLinkAddress('main.dart'), isNull);
+    expect(pastedLinkAddress('Node.js'), isNull);
+    expect(pastedLinkAddress('10.5kg'), isNull);
+    expect(pastedLinkAddress('e.g.'), isNull);
+    expect(pastedLinkAddress('localhost'), isNull);
+    // Unicode/IDN domains and explicit schemes/ports still count as links.
+    expect(
+      pastedLinkAddress('https://bücher.de/buch'),
+      'https://bücher.de/buch',
+    );
+    expect(pastedLinkAddress('bücher.de'), 'bücher.de');
+    expect(pastedLinkAddress('localhost:8080'), 'localhost:8080');
   });
   group('web addresses in plain writing', () {
     test('finds the screenshot URL without changing the surrounding note', () {

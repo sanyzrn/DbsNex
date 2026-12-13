@@ -9,7 +9,7 @@ extension NexArchiveDiscovery on SqliteNoteRepository {
   }) {
     final matches = <String, String>{};
     final addresses = urls.toSet().toList();
-    final now = DateTime.now().toUtc().toIso8601String();
+    final now = _now().toUtc().toIso8601String();
     const active = SqliteNoteRepository._notSetAside;
     const released = SqliteNoteRepository._notWaiting;
     for (var start = 0; start < addresses.length; start += 250) {
@@ -46,7 +46,7 @@ ORDER BY ${includeSetAside ? '($active) DESC,' : ''} created_at DESC, id DESC
     final titleWords = _discoveryWords(title).take(8).toSet();
     final source = {...titleWords, ..._discoveryWords(excerpt).take(8)};
     if (source.length < 2) return const [];
-    final now = DateTime.now().toUtc().toIso8601String();
+    final now = _now().toUtc().toIso8601String();
     final candidates = <({Note note, int score})>[];
     final rows = db.select(
       '''
@@ -89,6 +89,56 @@ LIMIT 64
 
 final _discoveryWord = RegExp(r'\p{L}[\p{L}\p{N}]*', unicode: true);
 const _discoveryStopWords = {
+  // 3-letter English function words (token minimum is 3 chars).
+  'all',
+  'and',
+  'any',
+  'are',
+  'but',
+  'can',
+  'day',
+  'did',
+  'end',
+  'etc',
+  'for',
+  'get',
+  'got',
+  'had',
+  'has',
+  'her',
+  'him',
+  'his',
+  'how',
+  'its',
+  'let',
+  'may',
+  'new',
+  'not',
+  'now',
+  'off',
+  'old',
+  'one',
+  'our',
+  'out',
+  'own',
+  'per',
+  'put',
+  'say',
+  'see',
+  'she',
+  'the',
+  'too',
+  'top',
+  'two',
+  'use',
+  'via',
+  'was',
+  'way',
+  'who',
+  'why',
+  'yet',
+  'you',
+  // Longer English stop words and generic web chrome.
   'about',
   'after',
   'also',
@@ -139,38 +189,119 @@ const _discoveryStopWords = {
   'http',
   'https',
   'www',
+  // Persian function words (including ZWNJ-collapsed forms) and feed chrome.
   'برای',
   'این',
+  'اینکه',
+  'آنها',
   'است',
+  'هست',
+  'نیست',
   'بود',
+  'بودن',
   'شده',
+  'شدن',
   'شود',
+  'شوند',
+  'میشود',
+  'میشوند',
   'کرد',
+  'کردن',
   'کند',
+  'کنند',
+  'میکند',
+  'میکنند',
+  'میتواند',
+  'میتوانند',
+  'میدهد',
+  'میگوید',
+  'میخواهد',
   'های',
   'همین',
+  'همان',
+  'همه',
   'خود',
   'یکی',
   'دیگر',
+  'دیگری',
+  'باید',
+  'توسط',
+  'اما',
+  'ولی',
+  'اگر',
+  'چون',
+  'زیرا',
+  'بنابراین',
+  'البته',
+  'مثلا',
+  'بسیار',
+  'همچنین',
+  'فقط',
+  'تنها',
+  'حتی',
+  'چند',
+  'کمتر',
+  'بیشتر',
+  'مانند',
+  'بدون',
+  'هنگام',
+  'وقتی',
+  'کدام',
+  'چگونه',
+  'چرا',
+  'کجا',
+  'شما',
+  'ایشان',
   'مطلب',
   'خبر',
   'اخبار',
   'تازه',
-  'بیشتر',
   'ادامه',
-  'کردن',
   'خواهد',
   'دارد',
+  'دارند',
+  'داشته',
+  'داشتن',
   'همراه',
   'درباره',
   'مقاله',
   'مقالهها',
 };
 
+String _foldLatinDiacritics(String input) => input.replaceAllMapped(
+  _latinDiacritics,
+  (match) => switch (match[0]!) {
+    'á' || 'à' || 'â' || 'ä' || 'ã' || 'å' => 'a',
+    'ç' => 'c',
+    'é' || 'è' || 'ê' || 'ë' => 'e',
+    'í' || 'ì' || 'î' || 'ï' || 'ı' => 'i',
+    'ñ' => 'n',
+    'ó' || 'ò' || 'ô' || 'ö' || 'õ' || 'ø' => 'o',
+    'ú' || 'ù' || 'û' || 'ü' => 'u',
+    'ý' || 'ÿ' => 'y',
+    'ğ' => 'g',
+    'ş' => 's',
+    _ => match[0]!,
+  },
+);
+
+final _latinDiacritics = RegExp(r'[áàâäãåçéèêëíìîïıñóòôöõøúùûüýÿğş]');
+
 Set<String> _discoveryWords(String raw) {
   final words = <String>{};
-  final sample = raw.length > 4096 ? raw.substring(0, 4096) : raw;
-  final folded = nexSearchFold(sample).toLowerCase();
+  var end = raw.length > 4096 ? 4096 : raw.length;
+  // Never slice between a UTF-16 surrogate pair.
+  if (end < raw.length &&
+      end > 0 &&
+      (raw.codeUnitAt(end - 1) & 0xFC00) == 0xD800) {
+    end--;
+  }
+  final sample = end == raw.length ? raw : raw.substring(0, end);
+  // Split ZWNJ to spaces so Persian compounds match notes_fts and space-split
+  // spellings symmetrically without double-counting one word as two matches.
+  final folded = _foldLatinDiacritics(
+    nexSearchFold(sample.replaceAll('\u200C', ' ')).toLowerCase(),
+  );
   for (final match in _discoveryWord.allMatches(folded)) {
     final word = match[0]!;
     if (word.length >= 3 &&

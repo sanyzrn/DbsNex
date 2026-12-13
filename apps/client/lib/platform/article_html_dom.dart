@@ -34,13 +34,51 @@ final class ArticleHtmlElement extends ArticleHtmlNode {
     return buffer.toString();
   }
 
+  static const _textBlockTags = {
+    'address',
+    'article',
+    'aside',
+    'blockquote',
+    'dd',
+    'div',
+    'dl',
+    'dt',
+    'figcaption',
+    'figure',
+    'footer',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'header',
+    'hr',
+    'li',
+    'main',
+    'nav',
+    'ol',
+    'p',
+    'pre',
+    'section',
+    'table',
+    'td',
+    'th',
+    'tr',
+    'ul',
+  };
+
   static void _collectText(ArticleHtmlElement element, StringBuffer buffer) {
     for (final child in element.children) {
       if (child is ArticleHtmlText) {
         buffer.write(child.text);
       } else if (child is ArticleHtmlElement) {
-        if (child.tag == 'br') {
+        if (child.tag == 'br' || child.tag == 'hr') {
           buffer.write('\n');
+        } else if (_textBlockTags.contains(child.tag)) {
+          if (buffer.isNotEmpty) buffer.write('\n');
+          _collectText(child, buffer);
+          if (buffer.isNotEmpty) buffer.write('\n');
         } else {
           _collectText(child, buffer);
         }
@@ -97,13 +135,32 @@ String _decodeWithCharset(Uint8List bytes, String charset) {
       normalized == 'iso-8859-6') {
     return NexTextImport.decodeText(bytes);
   }
+  if (normalized == 'windows-1252' || normalized == 'cp1252') {
+    return _decodeWindows1252(bytes);
+  }
   if (normalized == 'iso-8859-1' ||
       normalized == 'latin1' ||
-      normalized == 'latin-1' ||
-      normalized == 'windows-1252') {
+      normalized == 'latin-1') {
     return latin1.decode(bytes);
   }
   return NexTextImport.decodeText(bytes);
+}
+
+// Windows-1252 maps 0x80..0x9F to punctuation/symbols rather than C1 controls.
+const _windows1252Extras = [
+  0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, //
+  0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+  0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+  0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+];
+
+String _decodeWindows1252(Uint8List bytes) {
+  final units = Uint16List(bytes.length);
+  for (var i = 0; i < bytes.length; i++) {
+    final b = bytes[i];
+    units[i] = (b >= 0x80 && b <= 0x9F) ? _windows1252Extras[b - 0x80] : b;
+  }
+  return String.fromCharCodes(units);
 }
 
 bool _hasUnicodeBom(Uint8List bytes) =>
@@ -123,7 +180,7 @@ String decodeFeedXmlBytes(Uint8List bytes, {String? contentType}) {
   final declared = _xmlEncoding.firstMatch(peek)?.group(1);
   final charset = header ?? declared;
   return charset == null
-      ? utf8.decode(bytes)
+      ? utf8.decode(bytes, allowMalformed: true)
       : _decodeWithCharset(bytes, charset);
 }
 
