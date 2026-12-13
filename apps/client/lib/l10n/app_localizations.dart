@@ -11929,6 +11929,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading progress'**
   String get readerProgressLabel;
+
+  /// No description provided for @followingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Following'**
+  String get followingTitle;
+
+  /// No description provided for @followingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Articles from feeds you follow'**
+  String get followingSubtitle;
+
+  /// No description provided for @followingAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow a feed'**
+  String get followingAdd;
+
+  /// No description provided for @followingEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an RSS or Atom feed to see its latest articles here.'**
+  String get followingEmpty;
+
+  /// No description provided for @followingUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed address'**
+  String get followingUrl;
+
+  /// No description provided for @followingInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a public web address for an RSS or Atom feed.'**
+  String get followingInvalidUrl;
+
+  /// No description provided for @followingAdding.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening feed'**
+  String get followingAdding;
+
+  /// No description provided for @followingAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this feed. Check the address or try again.'**
+  String get followingAddFailed;
+
+  /// No description provided for @followingLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can follow up to 12 feeds.'**
+  String get followingLimit;
+
+  /// No description provided for @followingRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh feed'**
+  String get followingRefresh;
+
+  /// No description provided for @followingRefreshing.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing feed'**
+  String get followingRefreshing;
+
+  /// No description provided for @followingRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh. Showing the last articles received.'**
+  String get followingRefreshFailed;
+
+  /// No description provided for @followingNoArticles.
+  ///
+  /// In en, this message translates to:
+  /// **'No articles in this feed yet.'**
+  String get followingNoArticles;
+
+  /// No description provided for @followingUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last refreshed {date}'**
+  String followingUpdated(String date);
+
+  /// No description provided for @followingSourceActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for {name}'**
+  String followingSourceActions(String name);
+
+  /// No description provided for @followingRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove feed'**
+  String get followingRemove;
+
+  /// No description provided for @followingRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop following {name}? Articles you saved stay in your library.'**
+  String followingRemoveBody(String name);
+
+  /// No description provided for @followingSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save article'**
+  String get followingSave;
+
+  /// No description provided for @followingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Article saved'**
+  String get followingSaved;
+
+  /// No description provided for @followingOpenSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Open saved note'**
+  String get followingOpenSaved;
+
+  /// No description provided for @followingRelated.
+  ///
+  /// In en, this message translates to:
+  /// **'From your notes'**
+  String get followingRelated;
 }
 
 class _AppLocalizationsDelegate

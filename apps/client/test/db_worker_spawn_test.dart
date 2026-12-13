@@ -34,6 +34,41 @@ void main() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
+  test(
+    'Following captures and looks up links and local matches across the worker',
+    () async {
+      final worker = await NexDbWorker.spawn(
+        dbPath: p.join(tmp.path, 'following.sqlite'),
+        deviceId: 'test',
+        mediaDir: tmp.path,
+      );
+      try {
+        const url = 'https://example.org/article';
+        final ordinary = await worker.captureText(
+          'Typography accessible forms',
+        );
+        final captured = await worker.captureLinkRequest(
+          'feed-story',
+          url,
+          includeSetAside: true,
+          initialTitle: 'Accessible forms',
+          initialExcerpt: 'Typography for form labels',
+        );
+        expect(captured.note?.title, 'Accessible forms');
+        expect(await worker.savedLinkIds([url]), {url: captured.note!.id});
+        final notes = await worker.relatedArchiveNotes(
+          title: 'Accessible forms',
+          excerpt: 'Typography',
+          url: url,
+          excludeId: captured.note!.id,
+        );
+        expect(notes.map((note) => note.id), [ordinary!.id]);
+      } finally {
+        await worker.close();
+      }
+    },
+  );
+
   test('offline article ownership includes notes still in Trash', () async {
     final worker = await NexDbWorker.spawn(
       dbPath: p.join(tmp.path, 'article-owners.sqlite'),

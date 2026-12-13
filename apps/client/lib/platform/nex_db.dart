@@ -29,6 +29,14 @@ abstract interface class NexDb {
     bool includeDeleted = false,
   });
 
+  Future<Map<String, String>> savedLinkIds(List<String> urls);
+  Future<List<Note>> relatedArchiveNotes({
+    required String title,
+    required String excerpt,
+    required String url,
+    String? excludeId,
+  });
+
   Future<Note?> captureText(String content);
   Future<Note?> captureShared(Map<String, String> payload);
   Future<LinkCaptureResult> captureLinkRequest(
@@ -36,6 +44,9 @@ abstract interface class NexDb {
     String url, {
     String? caption,
     bool allowDuplicate = false,
+    bool includeSetAside = false,
+    String? initialTitle,
+    String? initialExcerpt,
   });
 
   /// The note share [requestId] already became, or null if it never

@@ -142,12 +142,18 @@ extension NexNoteServices on NexServices {
     String url, {
     String? caption,
     bool allowDuplicate = false,
+    bool includeSetAside = false,
+    String? initialTitle,
+    String? initialExcerpt,
   }) async {
     final result = await worker.captureLinkRequest(
       requestId,
       url,
       caption: caption,
       allowDuplicate: allowDuplicate,
+      includeSetAside: includeSetAside,
+      initialTitle: initialTitle,
+      initialExcerpt: initialExcerpt,
     );
     if (result.created) _queueDailyNudge();
     return result;

@@ -256,6 +256,39 @@ class LinkReader {
     }
   }
 
+  static const maxFeedBytes = 512 * 1024;
+
+  /// An explicit feed refresh, with the same DNS and redirect checks as
+  /// previews. Stop the whole request on its deadline, including the body.
+  Future<(Uint8List, Uri, String?)?> readFeed(Uri url) async {
+    final abort = Completer<void>();
+    Future<(Uint8List, Uri, String?)?> fetch() async {
+      final opened = await _open(
+        url,
+        accept: 'application/atom+xml,application/rss+xml,application/xml,text/xml,*/*;q=0.1',
+        abortTrigger: abort.future,
+        publicFeed: true,
+      );
+      if (opened == null) return null;
+      final (response, location) = opened;
+      final bytes = await readCapped(response.stream, maxFeedBytes + 1);
+      if (bytes.isEmpty || bytes.length > maxFeedBytes) return null;
+      return (
+        Uint8List.fromList(bytes),
+        location,
+        response.headers['content-type'],
+      );
+    }
+
+    try {
+      return await fetch().timeout(const Duration(seconds: 14));
+    } catch (_) {
+      return null;
+    } finally {
+      abort.complete();
+    }
+  }
+
   /// Fetches a public HTML page on demand for in-app article reading.
   ///
   /// Uses the same public-address, DNS and per-hop redirect checks as
@@ -343,22 +376,34 @@ class LinkReader {
   Future<(http.StreamedResponse, Uri)?> _open(
     Uri start, {
     required String accept,
+    Future<void>? abortTrigger,
+    bool publicFeed = false,
   }) async {
     var target = start;
     // Redirects are followed by hand so that every hop is checked: a
     // public page that answers with a redirect to 127.0.0.1 would otherwise
     // walk the preview straight onto the phone's own services.
     for (var hop = 0; hop <= _maxRedirects; hop++) {
-      if (!isPublicWebUrl(target)) return null;
+      if (!isPublicWebUrl(target) ||
+          (publicFeed && target.userInfo.isNotEmpty)) {
+        return null;
+      }
       if (!await _resolvesPublic(target)) return null;
-      final request = http.Request('GET', target)
-        ..followRedirects = false
-        ..headers.addAll({
-          // Some sites serve a stub to anything that does not look like a
-          // browser. This is the smallest honest thing that gets real HTML.
-          'User-Agent': 'Mozilla/5.0 (compatible; Nex/1.0; +link-preview)',
-          'Accept': accept,
-        });
+      final request =
+          (abortTrigger == null
+                ? http.Request('GET', target)
+                : http.AbortableRequest(
+                    'GET',
+                    target,
+                    abortTrigger: abortTrigger,
+                  ))
+            ..followRedirects = false
+            ..headers.addAll({
+              // Some sites serve a stub to anything that does not look like a
+              // browser. This is the smallest honest thing that gets real HTML.
+              'User-Agent': 'Mozilla/5.0 (compatible; Nex/1.0; +link-preview)',
+              'Accept': accept,
+            });
       final sent = await _client.send(request).timeout(_timeout);
       final location = sent.headers['location'];
       if (sent.isRedirect ||

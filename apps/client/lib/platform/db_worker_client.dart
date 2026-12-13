@@ -51,6 +51,23 @@ mixin _DbClient implements NexDb {
       _send<Note?>(_DbCommand.captureText, {'content': content});
 
   @override
+  Future<Map<String, String>> savedLinkIds(List<String> urls) =>
+      _send<Map<String, String>>(_DbCommand.savedLinkIds, {'urls': urls});
+
+  @override
+  Future<List<Note>> relatedArchiveNotes({
+    required String title,
+    required String excerpt,
+    required String url,
+    String? excludeId,
+  }) => _send<List<Note>>(_DbCommand.relatedArchiveNotes, {
+    'title': title,
+    'excerpt': excerpt,
+    'url': url,
+    'excludeId': excludeId,
+  });
+
+  @override
   Future<Note?> captureShared(Map<String, String> payload) =>
       _send<Note?>(_DbCommand.captureShared, {'payload': payload});
 
@@ -60,11 +77,17 @@ mixin _DbClient implements NexDb {
     String url, {
     String? caption,
     bool allowDuplicate = false,
+    bool includeSetAside = false,
+    String? initialTitle,
+    String? initialExcerpt,
   }) => _send<LinkCaptureResult>(_DbCommand.captureLinkRequest, {
     'requestId': requestId,
     'url': url,
     'caption': caption,
     'allowDuplicate': allowDuplicate,
+    'includeSetAside': includeSetAside,
+    'initialTitle': initialTitle,
+    'initialExcerpt': initialExcerpt,
   });
 
   @override
