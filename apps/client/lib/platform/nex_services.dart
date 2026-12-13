@@ -123,6 +123,10 @@ class NexServices {
   final String dbPath;
   final String mediaDir;
   final String backupDir;
+  late final articles = NexArticleStore(Directory(p.dirname(dbPath)));
+
+  @visibleForTesting
+  static http.Client? debugCapturedLinkAiClient;
 
   /// The alarms behind the due dates, owned here: every path that changes a
   /// due date goes through this class, so none can miss scheduling one.
@@ -719,31 +723,6 @@ class NexServices {
 
   /// The Android side of the chosen folder. Replaced by tests.
   NexBackupFolderChannel backupFolder = const NexBackupFolderChannel();
-
-  /// What went wrong, short enough to show: the kind of error and, for the
-  /// ones Nex throws itself, its own fixed wording ("Unsafe media blob") —
-  /// never a path or anything read from a note.
-  static String _why(Object error) {
-    final message = switch (error) {
-      FormatException(:final message) => message,
-      StateError(:final message) => message,
-      _ => '',
-    };
-    final short = message.length > 60 ? message.substring(0, 60) : message;
-    return short.isEmpty
-        ? '${error.runtimeType}'
-        : '${error.runtimeType}: $short';
-  }
-
-  // Static: a closure over `this` here would be carried into the isolate
-  // below, and the preferences it reaches cannot be sent.
-  static List<File> _newestBackups(String dir) =>
-      Directory(dir)
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.nexbak'))
-          .toList()
-        ..sort((a, b) => b.path.compareTo(a.path));
 
   /// The last thing sync said when it failed, short enough to put in a banner.
   ///

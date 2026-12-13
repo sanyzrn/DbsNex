@@ -4,7 +4,7 @@ part of '../nex_preferences.dart';
 /// searches, media sweeps.
 mixin _LibraryPreferences on _PreferencesStore {
   bool get onlineLinkPreviews =>
-      _prefs.getBool('links.online_previews') ?? false;
+      _prefs.getBool('links.online_previews') ?? true;
 
   Future<void> setOnlineLinkPreviews(bool value) =>
       _setBool('links.online_previews', value);

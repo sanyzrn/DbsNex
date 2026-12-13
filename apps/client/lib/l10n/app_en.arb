@@ -917,6 +917,7 @@
     "description": "Drops every active search filter"
   },
   "searchFilterTags": "Tags",
+  "searchFilterMissingTag": "Unavailable tag",
   "@searchFilterTags": {
     "description": "Filter section heading: tags"
   },
@@ -1697,10 +1698,11 @@
   "duplicateLinkTitle": "Link already saved",
   "duplicateLinkBody": "This exact link is already in your library.",
   "duplicateLinkLater": "Later",
+  "duplicateLinkDiscardDraft": "Discard draft",
   "duplicateLinkOpen": "Open existing",
   "duplicateLinkCopy": "Save another copy",
   "onlineLinkPreviews": "Online link previews",
-  "onlineLinkPreviewsHint": "Contact saved links’ websites for titles and pictures.",
+  "onlineLinkPreviewsHint": "Fetch titles and pictures from linked sites. Enabled by default. AI summaries use your Intelligence settings.",
   "linkNotValid": "That does not look like a link.",
   "@linkNotValid": {
       "description": "Shown when pasted text cannot be read as a URL"

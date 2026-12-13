@@ -2606,6 +2606,12 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get searchFilterTags;
 
+  /// No description provided for @searchFilterMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable tag'**
+  String get searchFilterMissingTag;
+
   /// Filter section heading: note types
   ///
   /// In en, this message translates to:
@@ -3896,6 +3902,12 @@ abstract class AppLocalizations {
   /// **'Later'**
   String get duplicateLinkLater;
 
+  /// No description provided for @duplicateLinkDiscardDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard draft'**
+  String get duplicateLinkDiscardDraft;
+
   /// No description provided for @duplicateLinkOpen.
   ///
   /// In en, this message translates to:
@@ -3917,7 +3929,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineLinkPreviewsHint.
   ///
   /// In en, this message translates to:
-  /// **'Contact saved links’ websites for titles and pictures.'**
+  /// **'Fetch titles and pictures from linked sites. Enabled by default. AI summaries use your Intelligence settings.'**
   String get onlineLinkPreviewsHint;
 
   /// Shown when pasted text cannot be read as a URL

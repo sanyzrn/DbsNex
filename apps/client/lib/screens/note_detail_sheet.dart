@@ -208,6 +208,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   /// button dimmed for good, and not tried again on every reload.
   bool _playerFailed = false;
   StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<List<Note>>? _linkDetailsSub;
 
   @override
   void initState() {
@@ -216,6 +217,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       _note = note;
     }
     _reload();
+    _linkDetailsSub = widget.services.libraryRefreshes.listen((notes) {
+      final current = _note;
+      if (!mounted || current == null || current.type != NoteType.link) return;
+      final update = notes.where((note) => note.id == current.id).firstOrNull;
+      if (update != null &&
+          update.rev >= current.rev &&
+          (update.summaryText != current.summaryText ||
+              update.linkExcerpt != current.linkExcerpt ||
+              update.title != current.title)) {
+        unawaited(_reload());
+      }
+    });
     if (widget.editOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await _reload();
@@ -278,6 +291,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   @override
   void dispose() {
     _stateSub?.cancel();
+    _linkDetailsSub?.cancel();
     _player?.dispose();
     _snippetScrollController?.dispose();
     super.dispose();

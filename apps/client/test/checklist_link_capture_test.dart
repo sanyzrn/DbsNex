@@ -384,10 +384,39 @@ void main() {
     expect((await services.getById(original.id))?.caption, isNull);
   });
 
+  testWidgets('a duplicate draft can be discarded without touching its match', (
+    tester,
+  ) async {
+    const url = 'https://example.com/reading-list';
+    final original = (await services.captureLink(url))!;
+    preferences.editorDrafts = EditorDrafts(harness.root.path);
+    await openComposer(tester);
+    await tester.tap(find.byTooltip('Link'));
+    await tester.pumpAndSettle();
+    await enterNexText(tester, _field, 'My new caption $url');
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard draft'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CaptureSheet), findsNothing);
+    final after = (await services.timeline(limit: 5)).single;
+    expect(
+      (after.id, after.rev, after.caption),
+      (original.id, original.rev, original.caption),
+    );
+    expect(preferences.editorDrafts!.read('link-new'), isNull);
+    await openComposer(tester);
+    expect(nexInputController(tester, _field).text, isEmpty);
+  });
+
   testWidgets('clearing Link mode removes a provisional draft from Note mode', (
     tester,
   ) async {
     await openComposer(tester);
+    // Type across multiple edits; a whole address inserted into an empty
+    // field in one edit would already enter Link mode.
+    await enterNexText(tester, _field, 'https://');
     await enterNexText(tester, _field, 'https://example.com/draft');
     await tester.pumpAndSettle();
     expect(await services.timeline(limit: 5), hasLength(1));

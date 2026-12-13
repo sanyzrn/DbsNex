@@ -654,6 +654,7 @@
     "description": "Drops every active search filter"
   },
   "searchFilterTags": "برچسب‌ها",
+  "searchFilterMissingTag": "برچسب در دسترس نیست",
   "@searchFilterTags": {
     "description": "Filter section heading: tags"
   },
@@ -1022,10 +1023,11 @@
   "duplicateLinkTitle": "این پیوند قبلاً ذخیره شده",
   "duplicateLinkBody": "همین پیوند در کتابخانه‌ات هست.",
   "duplicateLinkLater": "بعداً",
+  "duplicateLinkDiscardDraft": "حذف پیش‌نویس",
   "duplicateLinkOpen": "باز کردن پیوند قبلی",
   "duplicateLinkCopy": "ذخیرهٔ یک نسخهٔ دیگر",
   "onlineLinkPreviews": "پیش‌نمایش آنلاین پیوندها",
-  "onlineLinkPreviewsHint": "عنوان و تصویر پیوندهای ذخیره‌شده از سایت‌هایشان دریافت می‌شود.",
+  "onlineLinkPreviewsHint": "عنوان و تصویر از سایت پیوند دریافت می‌شود. این گزینه به‌طور پیش‌فرض روشن است. خلاصه‌سازی پیوند تابع تنظیمات هوش مصنوعی است.",
   "linkNotValid": "این شبیه لینک نیست.",
   "@linkNotValid": {
       "description": "Shown when pasted text cannot be read as a URL"

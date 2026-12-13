@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:nex_data/nex_data.dart';
+import 'package:nex_client/platform/article_document.dart';
 import 'package:nex_client/platform/backup_policy.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
@@ -65,6 +66,21 @@ void main() {
         ),
       );
       final note = (await services.captureText('Original text'))!;
+      const article = NexArticleDocument(
+        url: 'https://example.com/article',
+        title: 'Article',
+        blocks: [
+          NexArticleBlock(
+            kind: NexArticleBlockKind.paragraph,
+            text: 'Saved only on this device',
+          ),
+        ],
+      );
+      final link = (await services.captureLink(article.url))!;
+      final articleDir = Directory('${root.path}/saved_articles')..createSync();
+      final store = services.articles;
+      final offlineFile = File('${articleDir.path}/${link.id}.json');
+      expect(await store.save(link.id, article), isNotNull);
       final key = FullBackup.newKey();
       VaultEntry secret(String value) => VaultEntry(
         id: 'vault-one',
@@ -122,6 +138,7 @@ void main() {
         services.restoreFullBackup(File(backup), key),
         throwsA(isA<VaultAuthenticationRequired>()),
       );
+      expect(offlineFile.existsSync(), isTrue);
       expect(preferences.displayName, 'Changed profile');
       expect(
         (await vault.read()).entries
@@ -140,6 +157,8 @@ void main() {
         allowVaultRestore: true,
       );
       expect(result.error, isNull);
+      expect(offlineFile.existsSync(), isFalse);
+      expect(store.has(link.id), isFalse);
       expect(
         (await vault.read()).entries
             .singleWhere((e) => e.kind == VaultKind.password)
@@ -172,6 +191,10 @@ void main() {
       expect(await preferences.pendingRestoreRecovery(), isNull);
       final restored = NexDatabase.open(db);
       try {
+        expect(
+          SqliteNoteRepository(restored).getById(link.id)?.linkUrl,
+          article.url,
+        );
         expect(
           SqliteNoteRepository(restored).getById(note.id)?.content,
           'Original text',

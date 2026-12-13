@@ -1,3 +1,26 @@
+final _linkEdgeMarks = RegExp(
+  r'^[\s\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]+|'
+  r'[\s\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]+$',
+);
+final _linkInteriorMarks = RegExp(
+  r'[\s\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]',
+);
+final _domainLabel = RegExp(
+  r'^[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$',
+  unicode: true,
+);
+final _numericHost = RegExp(r'^[0-9.]+$');
+
+String _unwrappedLink(String raw) {
+  final text = raw.replaceAll(_linkEdgeMarks, '');
+  if (text.length < 2) return text;
+  const wrappers = {'<': '>', '"': '"', '“': '”', '«': '»'};
+  if (wrappers[text[0]] == text[text.length - 1]) {
+    return text.substring(1, text.length - 1).replaceAll(_linkEdgeMarks, '');
+  }
+  return text;
+}
+
 /// Turns what someone actually pasted into something openable, or null.
 ///
 /// The permissive half is deliberate: a share sheet, a chat app and a browser
@@ -11,21 +34,20 @@
 /// none of them are a bookmark. Anything with no host — `https://`, a bare
 /// word, a sentence someone pasted by mistake — is not a URL either.
 String? normaliseUrl(String raw) {
-  var text = raw.trim();
+  final text = _unwrappedLink(raw);
   if (text.isEmpty) return null;
-  // A pasted link often arrives wrapped by the app that sent it.
-  if (text.startsWith('<') && text.endsWith('>')) {
-    text = text.substring(1, text.length - 1).trim();
-  }
-  if (text.contains(RegExp(r'\s'))) return null;
+  if (text.contains(_linkInteriorMarks)) return null;
 
   final withScheme = text.contains('://') ? text : 'https://$text';
   final uri = Uri.tryParse(withScheme);
   if (uri == null) return null;
   if (uri.scheme != 'http' && uri.scheme != 'https') return null;
-  if (uri.host.isEmpty) return null;
-  // A host has to look like one: at least one dot, or localhost.
-  if (!uri.host.contains('.') && uri.host != 'localhost') return null;
+  final host = uri.host;
+  if (host.isEmpty || uri.port > 65535) return null;
+  // A host has to look like one: a dotted name, an IPv6 address, or localhost.
+  if (!host.contains('.') && !host.contains(':') && host != 'localhost') {
+    return null;
+  }
   return uri.toString();
 }
 
@@ -33,11 +55,32 @@ String? normaliseUrl(String raw) {
 /// host still gets the default scheme that makes it an openable link.
 String? capturableLinkUrl(String raw) {
   if (normaliseUrl(raw) == null) return null;
-  var text = raw.trim();
-  if (text.startsWith('<') && text.endsWith('>')) {
-    text = text.substring(1, text.length - 1).trim();
-  }
+  final text = _unwrappedLink(raw);
   return text.contains('://') ? text : 'https://$text';
+}
+
+/// The original address in a whole-field paste, excluding surrounding
+/// clipboard marks. An email address or other bare user-info is ordinary text.
+String? pastedLinkAddress(String raw) {
+  final url = capturableLinkUrl(raw);
+  if (url == null) return null;
+  final uri = Uri.parse(url);
+  if (uri.userInfo.isNotEmpty) return null;
+  final host = uri.host;
+  if (!host.contains(':')) {
+    final labels =
+        (host.endsWith('.') ? host.substring(0, host.length - 1) : host).split(
+          '.',
+        );
+    if (!labels.every(_domainLabel.hasMatch)) return null;
+    // A decimal or dotted date is only an address if it is an IPv4 literal.
+    if (_numericHost.hasMatch(host) &&
+        (labels.length != 4 ||
+            labels.any((part) => (int.tryParse(part) ?? 256) > 255))) {
+      return null;
+    }
+  }
+  return _unwrappedLink(raw);
 }
 
 /// A web address inside ordinary writing. Offsets refer to the original

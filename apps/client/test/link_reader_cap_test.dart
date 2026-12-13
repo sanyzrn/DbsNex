@@ -95,6 +95,67 @@ void main() {
     final preview = await LinkReader(client: client).read('https://e.x/');
     expect(preview.title, 'Hi');
   });
+
+  test('the direct reader connects only to vetted socket addresses', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final receivedHosts = <String?>[];
+    server.listen((request) {
+      receivedHosts.add(request.headers.value(HttpHeaders.hostHeader));
+      request.response
+        ..headers.contentType = ContentType.html
+        ..write('<html><head><title>Fixture</title></head></html>')
+        ..close();
+    });
+    final sockets = <Object>[];
+    final lookups = <String>[];
+    final parent = Zone.current;
+
+    await IOOverrides.runZoned(
+      () async {
+        final reader = LinkReader(
+          resolve: (host) async {
+            lookups.add(host);
+            return [
+              InternetAddress('93.184.216.34'),
+              if (host == 'mixed.example')
+                InternetAddress.loopbackIPv4
+              else
+                InternetAddress('93.184.216.35'),
+            ];
+          },
+        );
+        addTearDown(reader.close);
+        final refused = await reader.readPage('http://mixed.example/article');
+        expect(refused.status, LinkPageFetchStatus.unreadable);
+        expect(sockets, isEmpty);
+
+        final fetched = await reader.readPage('http://public.example/article');
+        expect(fetched.status, LinkPageFetchStatus.ok);
+        expect(fetched.finalUri?.host, 'public.example');
+        expect(lookups, ['mixed.example', 'public.example']);
+        expect(sockets, [
+          InternetAddress('93.184.216.34'),
+          InternetAddress('93.184.216.35'),
+        ]);
+        expect(receivedHosts, ['public.example']);
+      },
+      socketStartConnect: (address, port, {sourceAddress, sourcePort = 0}) async {
+        sockets.add(address as Object);
+        if (address == InternetAddress('93.184.216.34')) {
+          throw const SocketException('First fixture address unavailable');
+        }
+        // Route the checked address to a local HTTP fixture. No public service
+        // is involved and a hostname reaching the connector fails above.
+        if (address != InternetAddress('93.184.216.35')) {
+          throw StateError('Unexpected socket destination');
+        }
+        return parent.run(
+          () => Socket.startConnect(InternetAddress.loopbackIPv4, server.port),
+        );
+      },
+    );
+  });
 }
 
 class _EndlessClient extends http.BaseClient {

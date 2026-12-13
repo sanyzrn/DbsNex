@@ -936,7 +936,10 @@ WHERE id = ?
   /// Public for the worker command the link-art sweep reads: at every launch
   /// it walks the pictures on disk and asks this of every note that has one.
   /// A superset member, like `backup` and `undelete` — not on the core port.
-  List<String> existingNoteIds(List<String> ids) {
+  List<String> existingNoteIds(
+    List<String> ids, {
+    bool includeDeleted = false,
+  }) {
     if (ids.isEmpty) return const [];
     final found = <String>[];
     // SQLite's default host-parameter ceiling; chunks keep any library size
@@ -948,7 +951,8 @@ WHERE id = ?
         (start + chunkSize).clamp(0, ids.length),
       );
       final rows = db.select(
-        'SELECT id FROM notes WHERE deleted_at IS NULL AND id IN '
+        'SELECT id FROM notes WHERE '
+        '${includeDeleted ? '' : 'deleted_at IS NULL AND '}id IN '
         '(${List.filled(chunk.length, '?').join(',')})',
         chunk,
       );
@@ -1991,6 +1995,22 @@ WHERE id = ?
       noteId,
     ]);
   }
+
+  bool saveSummaryIfCurrent(
+    String id,
+    String? source,
+    String text, {
+    bool ifEmpty = false,
+  }) => db.together(() {
+    final note = getById(id);
+    if (note == null ||
+        note.aiSourceText != source ||
+        (ifEmpty && note.summaryText?.trim().isNotEmpty == true)) {
+      return false;
+    }
+    setSummaryText(id, text);
+    return true;
+  });
 
   /// Appends explicitly accepted AI output using the current stored caption.
   /// Reading and writing together prevents a concurrent edit being overwritten.

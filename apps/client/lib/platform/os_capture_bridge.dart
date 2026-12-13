@@ -23,9 +23,11 @@ class OsCaptureBridge {
   OsCaptureBridge(
     this.services, {
     this.maxAttachmentBytes = defaultMaxAttachmentBytes,
+    this.silentShareWindow = false,
   });
 
   final NexServices services;
+  final bool silentShareWindow;
   static const _channel = MethodChannel('nex/os_capture');
   final _events = StreamController<Map<Object?, Object?>>.broadcast();
 
@@ -506,7 +508,9 @@ class OsCaptureBridge {
       return false;
     }
     if (result.note case final Note note when result.created) {
-      unawaited(nexReadCapturedLink(services, note));
+      if (!silentShareWindow || !nexDeferCapturedLink(services, note)) {
+        unawaited(nexEnrichCapturedLink(services, note));
+      }
       try {
         services.scheduleEnrichment(note.id);
       } catch (_) {}

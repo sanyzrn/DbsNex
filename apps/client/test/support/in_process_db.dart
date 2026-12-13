@@ -126,8 +126,10 @@ class InProcessDb implements NexDb {
   }
 
   @override
-  Future<List<String>> existingNoteIds(List<String> ids) async =>
-      _repo.existingNoteIds(ids);
+  Future<List<String>> existingNoteIds(
+    List<String> ids, {
+    bool includeDeleted = false,
+  }) async => _repo.existingNoteIds(ids, includeDeleted: includeDeleted);
 
   @override
   Future<Note?> captureShared(Map<String, String> payload) async {
@@ -292,13 +294,9 @@ class InProcessDb implements NexDb {
   Future<bool> saveSummaryIfCurrent(
     String id,
     String? source,
-    String text,
-  ) async {
-    final note = _repo.getById(id);
-    if (note == null || note.aiSourceText != source) return false;
-    _repo.setSummaryText(id, text);
-    return true;
-  }
+    String text, {
+    bool ifEmpty = false,
+  }) async => _repo.saveSummaryIfCurrent(id, source, text, ifEmpty: ifEmpty);
 
   @override
   Future<void> setLinkMetadata(

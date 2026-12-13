@@ -36,8 +36,13 @@ mixin _DbClient implements NexDb {
       _send<Note?>(_DbCommand.getById, {'id': id});
 
   @override
-  Future<List<String>> existingNoteIds(List<String> ids) =>
-      _send<List<String>>(_DbCommand.notesExist, {'ids': ids});
+  Future<List<String>> existingNoteIds(
+    List<String> ids, {
+    bool includeDeleted = false,
+  }) => _send<List<String>>(_DbCommand.notesExist, {
+    'ids': ids,
+    'includeDeleted': includeDeleted,
+  });
 
   /* ------------------------------------------------------------ capturing */
 
@@ -179,12 +184,17 @@ mixin _DbClient implements NexDb {
       _send<void>(_DbCommand.setSummaryText, {'id': id, 'text': text});
 
   @override
-  Future<bool> saveSummaryIfCurrent(String id, String? source, String text) =>
-      _send<bool>(_DbCommand.saveSummaryIfCurrent, {
-        'id': id,
-        'source': source,
-        'text': text,
-      });
+  Future<bool> saveSummaryIfCurrent(
+    String id,
+    String? source,
+    String text, {
+    bool ifEmpty = false,
+  }) => _send<bool>(_DbCommand.saveSummaryIfCurrent, {
+    'id': id,
+    'source': source,
+    'text': text,
+    'ifEmpty': ifEmpty,
+  });
 
   @override
   Future<void> setLinkMetadata(

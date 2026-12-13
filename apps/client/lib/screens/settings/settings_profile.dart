@@ -2,6 +2,7 @@ part of '../settings_sheet.dart';
 
 const _settingsAvatarSize = 72.0;
 const _settingsPinnedAvatarSize = 48.0;
+const _settingsCardInset = NexSpacing.md;
 
 class _SettingsLanding extends StatefulWidget {
   const _SettingsLanding({
@@ -64,9 +65,9 @@ class _SettingsLandingState extends State<_SettingsLanding> {
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(
-                      NexSpacing.md,
+                      _settingsCardInset,
                       NexSpacing.sm,
-                      NexSpacing.md,
+                      _settingsCardInset,
                       NexSpacing.sm,
                     ),
                     children: home
@@ -132,9 +133,6 @@ class _SettingsAvatar extends StatelessWidget {
     final toolbar =
         Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight;
     final safeTop = MediaQuery.paddingOf(context).top;
-    final sidePadding = Directionality.of(context) == TextDirection.rtl
-        ? MediaQuery.paddingOf(context).left
-        : MediaQuery.paddingOf(context).right;
     final reduced = MediaQuery.disableAnimationsOf(context);
     const expandedEnd = NexSpacing.md * 2;
     final expandedTop = toolbar + NexSpacing.sm + NexSpacing.md;
@@ -153,7 +151,7 @@ class _SettingsAvatar extends StatelessWidget {
             : expandedTop + (pinnedTop - expandedTop) * t;
         return PositionedDirectional(
           top: safeTop + top,
-          end: expandedEnd + (NexSpacing.xs + sidePadding - expandedEnd) * t,
+          end: expandedEnd + (_settingsCardInset - expandedEnd) * t,
           width:
               _settingsAvatarSize +
               (_settingsPinnedAvatarSize - _settingsAvatarSize) * t,

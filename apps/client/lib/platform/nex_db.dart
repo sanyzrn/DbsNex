@@ -24,7 +24,10 @@ abstract interface class NexDb {
   /// Which of [ids] are live notes, as one read — the batched form of the
   /// per-id `getById != null` the link-art sweep used to cross the isolate
   /// once per link with a picture, at every launch.
-  Future<List<String>> existingNoteIds(List<String> ids);
+  Future<List<String>> existingNoteIds(
+    List<String> ids, {
+    bool includeDeleted = false,
+  });
 
   Future<Note?> captureText(String content);
   Future<Note?> captureShared(Map<String, String> payload);
@@ -109,7 +112,12 @@ abstract interface class NexDb {
   /// Keeps [text] as [id]'s summary while its source text is still
   /// [source] — null for a note that has none, which is a link with no
   /// caption and no excerpt.
-  Future<bool> saveSummaryIfCurrent(String id, String? source, String text);
+  Future<bool> saveSummaryIfCurrent(
+    String id,
+    String? source,
+    String text, {
+    bool ifEmpty = false,
+  });
 
   /// Fetched link metadata. A null field is left alone rather than cleared;
   /// [keepTime] leaves the note's time, and its place, as they are.

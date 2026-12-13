@@ -36,7 +36,7 @@ class ArticleReaderScreen extends StatefulWidget {
     required this.url,
     this.initialTitle,
     this.preferences,
-    this.store,
+    required this.store,
     this.fetchArticle,
     this.openInBrowser,
   });
@@ -45,7 +45,7 @@ class ArticleReaderScreen extends StatefulWidget {
   final String url;
   final String? initialTitle;
   final NexPreferences? preferences;
-  final NexArticleStore? store;
+  final NexArticleStore store;
   final NexArticleFetcher? fetchArticle;
   final NexBrowserOpener? openInBrowser;
 
@@ -68,7 +68,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
   late bool _serif = widget.preferences?.readerSerif ?? false;
   late int _lineSpacing = widget.preferences?.readerLineSpacing ?? 1;
 
-  NexArticleStore get _store => widget.store ?? NexArticleStore.instance;
+  NexArticleStore get _store => widget.store;
   NexArticleFetcher get _fetcher =>
       widget.fetchArticle ?? NexArticleExtractor.fetch;
 
@@ -156,19 +156,27 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
     final result = await _fetcher(widget.url);
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
-    setState(() => _refreshing = false);
     switch (result) {
       case NexArticleLoaded(:final article):
-        final current = _article;
-        if (current != null && current.isSavedOffline) {
-          final updated = await _store.save(widget.noteId, article);
-          if (!mounted) return;
-          setState(() => _article = updated ?? article);
-        } else {
-          setState(() => _article = article);
+        final updated = _article?.isSavedOffline == true
+            ? await _store.save(widget.noteId, article)
+            : article;
+        if (!mounted) return;
+        setState(() {
+          _refreshing = false;
+          if (updated != null) _article = updated;
+        });
+        if (updated == null) {
+          nexShowBanner(
+            context,
+            message: l10n.readerSaveFailed,
+            kind: NexBannerKind.failed,
+          );
+          return;
         }
         nexShowBanner(context, message: l10n.readerRefreshedBanner);
       case NexArticleFailed():
+        setState(() => _refreshing = false);
         nexShowBanner(
           context,
           message: l10n.readerRefreshFailed,

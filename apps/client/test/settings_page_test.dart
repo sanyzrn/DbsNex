@@ -211,6 +211,7 @@ void main() {
           )
           .position;
       final original = tester.getRect(avatar);
+      final cardRect = tester.getRect(card);
       final element = tester.element(avatar);
       final searchRect = tester.getRect(search);
       expect(original.top, greaterThan(tester.getTopLeft(card).dy));
@@ -233,6 +234,10 @@ void main() {
       expect(pinned.top, greaterThanOrEqualTo(24));
       expect(pinned.bottom, lessThanOrEqualTo(24 + kToolbarHeight));
       expect(pinned.width, closeTo(48, 0.001));
+      expect(
+        language == 'fa' ? pinned.left : pinned.right,
+        closeTo(language == 'fa' ? cardRect.left : cardRect.right, 0.001),
+      );
       expect(
         pinned.center.dx,
         language == 'fa'

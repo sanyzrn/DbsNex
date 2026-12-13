@@ -27,7 +27,10 @@ String nexSavedViewSummary(
     if (view.query.isNotEmpty) '“${view.query}”',
     for (final type in view.types) nexNoteTypeFilterLabel(l10n, type.wireName),
     for (final id in view.tagIds)
-      if (byId[id] case final tag?) nexTagLabel(tag, l10n),
+      if (byId[id] case final tag?)
+        nexTagLabel(tag, l10n)
+      else
+        l10n.searchFilterMissingTag,
     if (view.datePreset != NoteDatePreset.any)
       _datePresetLabel(l10n, view.datePreset),
   ];

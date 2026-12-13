@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 
 import 'article_document.dart';
 
@@ -13,12 +12,11 @@ import 'article_document.dart';
 /// scripts, or raw HTML are stored. Saving or removing an offline copy never
 /// modifies or deletes the underlying note.
 class NexArticleStore extends ChangeNotifier {
-  NexArticleStore._();
+  NexArticleStore(Directory support)
+    : _dir = Directory(p.join(support.path, 'saved_articles'));
 
-  static final instance = NexArticleStore._();
-
-  Directory? _dir;
-  Future<Directory?>? _opening;
+  final Directory _dir;
+  bool _indexed = false;
   final Set<String> _savedIds = {};
 
   static final RegExp _safeId = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
@@ -26,30 +24,22 @@ class NexArticleStore extends ChangeNotifier {
   /// Synchronous check against the loaded directory index.
   bool has(String noteId) => _savedIds.contains(noteId);
 
-  /// Opens the offline-articles folder and indexes which notes have a saved
-  /// copy so UI surfaces can show offline status without reading bodies.
-  Future<void> open() async {
-    await _folder();
-    notifyListeners();
-  }
-
-  Future<Directory?> _folder() => _opening ??= () async {
-    if (_dir != null) return _dir;
+  /// Index an existing folder without creating one on the read path.
+  void open() {
+    if (_indexed) return;
     try {
-      final support = await getApplicationSupportDirectory();
-      final dir = Directory('${support.path}/saved_articles');
-      await dir.create(recursive: true);
-      _index(dir);
-      return _dir = dir;
-    } catch (_) {
-      return null;
+      _index(_dir);
+      _indexed = true;
+      if (_savedIds.isNotEmpty) notifyListeners();
+    } on FileSystemException {
+      // If the directory is temporarily unreadable, try on the next use.
     }
-  }();
+  }
 
   void _index(Directory dir) {
     _savedIds.clear();
     if (!dir.existsSync()) return;
-    for (final entity in dir.listSync().whereType<File>()) {
+    for (final entity in dir.listSync(followLinks: false).whereType<File>()) {
       final name = entity.uri.pathSegments.last;
       if (!name.endsWith('.json')) continue;
       final id = name.substring(0, name.length - '.json'.length);
@@ -64,9 +54,8 @@ class NexArticleStore extends ChangeNotifier {
 
   /// Whether [noteId] currently has a saved offline article on disk.
   Future<bool> contains(String noteId) async {
-    final dir = await _folder();
-    if (dir == null) return false;
-    final file = _fileFor(dir, noteId);
+    open();
+    final file = _fileFor(_dir, noteId);
     if (file == null) return false;
     final exists = await file.exists();
     if (exists) {
@@ -80,10 +69,9 @@ class NexArticleStore extends ChangeNotifier {
   /// Loads the offline article saved for [noteId], or null when none exists
   /// or the stored file is unreadable.
   Future<NexArticleDocument?> load(String noteId) async {
-    final dir = _dir ?? await _folder();
-    if (dir == null) return null;
+    open();
     if (!_savedIds.contains(noteId)) return null;
-    final file = _fileFor(dir, noteId);
+    final file = _fileFor(_dir, noteId);
     if (file == null || !file.existsSync()) {
       _savedIds.remove(noteId);
       return null;
@@ -107,13 +95,13 @@ class NexArticleStore extends ChangeNotifier {
     String noteId,
     NexArticleDocument article,
   ) async {
-    final dir = _dir ?? await _folder();
-    if (dir == null) return null;
-    final target = _fileFor(dir, noteId);
+    open();
+    final target = _fileFor(_dir, noteId);
     if (target == null) return null;
     final stamped = article.copyWith(savedAt: DateTime.now().toUtc());
     final part = File('${target.path}.part');
     try {
+      _dir.createSync(recursive: true);
       part.writeAsStringSync(stamped.encodeJson(), flush: true);
       part.renameSync(target.path);
       _savedIds.add(noteId);
@@ -129,40 +117,49 @@ class NexArticleStore extends ChangeNotifier {
 
   /// Removes the offline copy for [noteId] without touching the note itself.
   Future<void> remove(String noteId) async {
-    final dir = _dir ?? await _folder();
-    final existed = _savedIds.remove(noteId);
-    if (dir != null) {
-      final target = _fileFor(dir, noteId);
-      if (target != null) {
-        try {
-          if (target.existsSync()) target.deleteSync();
-        } catch (_) {}
-      }
+    if (_remove(noteId)) notifyListeners();
+  }
+
+  bool _remove(String noteId) {
+    final target = _fileFor(_dir, noteId);
+    if (target == null) return false;
+    try {
+      final part = File('${target.path}.part');
+      if (part.existsSync()) part.deleteSync();
+      if (target.existsSync()) target.deleteSync();
+    } on FileSystemException {
+      // Keep failed removals indexed so the next sweep can retry them.
+      return false;
     }
-    if (existed) notifyListeners();
+    return _savedIds.remove(noteId);
+  }
+
+  /// Removes copies whose notes no longer exist, including leftovers from
+  /// an interrupted purge. The caller includes notes still in Trash.
+  Future<void> sweep(
+    Future<List<String>> Function(List<String>) existingNotes,
+  ) async {
+    open();
+    if (_savedIds.isEmpty) return;
+    final ids = _savedIds.toList();
+    final existing = (await existingNotes(ids)).toSet();
+    var changed = false;
+    for (final id in ids) {
+      if (!existing.contains(id)) changed = _remove(id) || changed;
+    }
+    if (changed) notifyListeners();
   }
 
   /// Clears all saved offline articles (e.g., on full library replacement).
   Future<void> clear() async {
-    final dir = await _folder();
     final hadAny = _savedIds.isNotEmpty;
-    _savedIds.clear();
-    if (dir != null) {
-      try {
-        await dir.delete(recursive: true);
-        await dir.create(recursive: true);
-      } catch (_) {}
+    try {
+      if (_dir.existsSync()) await _dir.delete(recursive: true);
+      _savedIds.clear();
+      _indexed = true;
+      if (hadAny) notifyListeners();
+    } on FileSystemException {
+      // Failed removals remain eligible for a later cleanup.
     }
-    if (hadAny) notifyListeners();
-  }
-
-  /// Points the store at [dir] for isolated tests (and simulates an app
-  /// restart when called again with the same directory).
-  @visibleForTesting
-  void debugUse(Directory dir) {
-    _savedIds.clear();
-    _dir = dir;
-    _opening = Future.value(dir);
-    _index(dir);
   }
 }

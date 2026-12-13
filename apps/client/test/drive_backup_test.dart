@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/article_document.dart';
 import 'package:nex_client/platform/full_backup.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/restart_scope.dart';
@@ -264,6 +265,24 @@ void main() {
     final existingNote = (await receiver.services.captureText(
       'Existing phone note',
     ))!;
+    const article = NexArticleDocument(
+      url: 'https://example.com/device-only',
+      title: 'Device-only article',
+      blocks: [
+        NexArticleBlock(
+          kind: NexArticleBlockKind.paragraph,
+          text: 'Offline text',
+        ),
+      ],
+    );
+    final savedLink = (await receiver.services.captureLink(article.url))!;
+    expect(
+      await receiver.services.articles.save(savedLink.id, article),
+      isNotNull,
+    );
+    final offline = File(
+      p.join(receiver.root.path, 'saved_articles', '${savedLink.id}.json'),
+    );
 
     const channel = MethodChannel('nex/os_capture');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -331,6 +350,7 @@ void main() {
     expect(pickCalls, 1);
     expect(restarted, isFalse);
     expect(File(pickedCopy!).existsSync(), isTrue);
+    expect(offline.existsSync(), isTrue);
     expect(
       (await receiver.services.getById(existingNote.id))?.content,
       'Existing phone note',
@@ -343,6 +363,7 @@ void main() {
     await tester.pump();
     await waitUntil(() => restarted && !File(pickedCopy!).existsSync());
     expect(pickCalls, 1);
+    expect(offline.existsSync(), isFalse);
 
     final restored = NexDatabase.open(receiver.dbPath);
     try {

@@ -1570,6 +1570,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get searchFilterTags => 'برچسب‌ها';
 
   @override
+  String get searchFilterMissingTag => 'برچسب در دسترس نیست';
+
+  @override
   String get searchFilterTypes => 'نوع‌ها';
 
   @override
@@ -2407,6 +2410,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get duplicateLinkLater => 'بعداً';
 
   @override
+  String get duplicateLinkDiscardDraft => 'حذف پیش‌نویس';
+
+  @override
   String get duplicateLinkOpen => 'باز کردن پیوند قبلی';
 
   @override
@@ -2417,7 +2423,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get onlineLinkPreviewsHint =>
-      'عنوان و تصویر پیوندهای ذخیره‌شده از سایت‌هایشان دریافت می‌شود.';
+      'عنوان و تصویر از سایت پیوند دریافت می‌شود. این گزینه به‌طور پیش‌فرض روشن است. خلاصه‌سازی پیوند تابع تنظیمات هوش مصنوعی است.';
 
   @override
   String get linkNotValid => 'این شبیه لینک نیست.';

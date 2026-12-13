@@ -13,6 +13,7 @@ import 'package:nex_core/nex_core.dart'
         newUuidV7,
         normaliseUrl,
         parseChecklist,
+        pastedLinkAddress,
         urlHost,
         writtenLink;
 import 'package:record/record.dart';
@@ -232,6 +233,8 @@ class _CaptureSheetState extends State<CaptureSheet>
 
   /// What the switcher and the box show.
   CaptureKind get _shown => _voiceOn ? CaptureKind.voice : _kind;
+  bool _noteModeChosen = false;
+  String? _composingLinkPaste;
 
   /// The write the first keystroke starts.
   ///
@@ -250,6 +253,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   @override
   void initState() {
     super.initState();
+    controller.addListener(_finishComposingLinkPaste);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_checkClipboard());
     if (widget.initialKind == CaptureKind.voice) {
@@ -602,6 +606,7 @@ class _CaptureSheetState extends State<CaptureSheet>
       unawaited(settling);
     }
     debounce?.cancel();
+    controller.removeListener(_finishComposingLinkPaste);
     controller.dispose();
     _fieldFocus.dispose();
     super.dispose();

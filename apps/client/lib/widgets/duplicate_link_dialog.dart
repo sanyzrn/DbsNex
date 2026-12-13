@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import 'nex_dialog.dart';
 
-enum DuplicateLinkChoice { open, copy }
+enum DuplicateLinkChoice { open, copy, discard }
 
-Future<DuplicateLinkChoice?> nexAskDuplicateLink(BuildContext context) {
+Future<DuplicateLinkChoice?> nexAskDuplicateLink(
+  BuildContext context, {
+  bool canDiscardDraft = false,
+}) {
   final l10n = AppLocalizations.of(context);
   return nexShowDialog<DuplicateLinkChoice>(
     context: context,
@@ -17,6 +20,15 @@ Future<DuplicateLinkChoice?> nexAskDuplicateLink(BuildContext context) {
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.duplicateLinkLater),
         ),
+        if (canDiscardDraft)
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, DuplicateLinkChoice.discard),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(l10n.duplicateLinkDiscardDraft),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context, DuplicateLinkChoice.copy),
           child: Text(l10n.duplicateLinkCopy),

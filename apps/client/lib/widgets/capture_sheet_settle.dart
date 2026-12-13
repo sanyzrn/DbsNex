@@ -119,13 +119,18 @@ extension _CaptureSettle on _CaptureSheetState {
       );
       if (result.duplicateId case final existing?) {
         if (!mounted) return false;
-        final choice = await nexAskDuplicateLink(context);
+        final choice = await nexAskDuplicateLink(
+          context,
+          canDiscardDraft: true,
+        );
         if (!mounted || choice == null) return false;
-        if (choice == DuplicateLinkChoice.open) {
+        if (choice != DuplicateLinkChoice.copy) {
           await draft;
           await _writes;
           await _retireDraft(noteId);
-          widget.onOpenExistingLink?.call(existing);
+          if (choice == DuplicateLinkChoice.open) {
+            widget.onOpenExistingLink?.call(existing);
+          }
           return true;
         }
         result = await widget.services.captureLinkRequest(
@@ -159,7 +164,7 @@ extension _CaptureSettle on _CaptureSheetState {
       }
       await _retireDraft(sourceId);
       widget.onCommitted?.call(made.id);
-      widget.onLinkCaptured?.call(previewSource);
+      if (result.created) widget.onLinkCaptured?.call(previewSource);
       return true;
     } catch (error) {
       unawaited(NexCrashLog.handled('capture.link', error));

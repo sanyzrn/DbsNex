@@ -126,11 +126,14 @@ class ArticleMasthead extends StatelessWidget {
             ],
           ),
           const SizedBox(height: NexSpacing.md),
-          Text(
-            article.title,
-            textDirection:
-                nexDominantDirectionOf(article.title) ?? articleDirection,
-            style: typography.mastheadTitle,
+          Semantics(
+            headingLevel: 1,
+            child: Text(
+              article.title,
+              textDirection:
+                  nexDominantDirectionOf(article.title) ?? articleDirection,
+              style: typography.mastheadTitle,
+            ),
           ),
           if (metaParts.isNotEmpty) ...[
             const SizedBox(height: NexSpacing.sm),
@@ -227,11 +230,14 @@ class ArticleBlockView extends StatelessWidget {
             : (level <= 2 ? NexSpacing.xl : NexSpacing.lg);
         return Padding(
           padding: EdgeInsets.only(top: topGap, bottom: NexSpacing.sm),
-          child: Text(
-            block.text,
-            textDirection: blockDir,
-            textAlign: TextAlign.start,
-            style: typography.headingStyle(level, blockRtl: blockRtl),
+          child: Semantics(
+            headingLevel: level,
+            child: Text(
+              block.text,
+              textDirection: blockDir,
+              textAlign: TextAlign.start,
+              style: typography.headingStyle(level, blockRtl: blockRtl),
+            ),
           ),
         );
 

@@ -34,6 +34,29 @@ void main() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
+  test('offline article ownership includes notes still in Trash', () async {
+    final worker = await NexDbWorker.spawn(
+      dbPath: p.join(tmp.path, 'article-owners.sqlite'),
+      deviceId: 'local',
+      mediaDir: tmp.path,
+    );
+    try {
+      final note = (await worker.captureLink('https://example.com/article'))!;
+      await worker.deleteNote(note.id);
+      expect(await worker.existingNoteIds([note.id]), isEmpty);
+      expect(await worker.existingNoteIds([note.id], includeDeleted: true), [
+        note.id,
+      ]);
+      await worker.purgeAllDeleted();
+      expect(
+        await worker.existingNoteIds([note.id], includeDeleted: true),
+        isEmpty,
+      );
+    } finally {
+      await worker.close();
+    }
+  });
+
   test(
     'capture remains available while sync waits for its HTTP response',
     () async {
@@ -142,9 +165,9 @@ void main() {
       expect(await first.timeline(limit: 100), hasLength(40));
       await first.backup(p.join(tmp.path, 'backups'), mediaDir: mediaDir);
       expect(
-        Directory(
-          p.join(tmp.path, 'backups'),
-        ).listSync().where((f) => f.path.endsWith('.nexbak')),
+        Directory(p.join(tmp.path, 'backups'))
+            .listSync()
+            .where((f) => f.path.endsWith('.nexbak')),
         hasLength(1),
       );
       expect(
