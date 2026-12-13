@@ -117,6 +117,17 @@ void main() {
         updatedAt: now,
       ),
     );
+    await harness.services.worker.saveCommitment(
+      NexCommitment(
+        id: 'plan-overdue',
+        title: 'Check the boiler',
+        cadence: NexCadence.weeks,
+        every: 1,
+        dueAt: now.subtract(const Duration(days: 3)),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
     final l = AppLocalizations.of(tester.element(find.byType(TimelineScreen)));
@@ -147,6 +158,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RecurringCalendar), findsNothing);
     expect(find.text('Water the plants'), findsOneWidget);
+    expect(find.text('Check the boiler'), findsOneWidget);
     expect(find.text(l.commitmentAdd), findsOneWidget);
     await tester.tap(find.text(l.scheduledTitle));
     await tester.pumpAndSettle();

@@ -142,8 +142,11 @@ extension NexLibraryServices on NexServices {
       await articles.sweep(
         (ids) => worker.existingNoteIds(ids, includeDeleted: true),
       );
-    } catch (_) {
+    } catch (error) {
       // A closed or unavailable library cannot establish what is orphaned.
+      if (!_closed) {
+        unawaited(NexCrashLog.handled('reader.offlineSweep', error));
+      }
     }
   }
 

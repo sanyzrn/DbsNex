@@ -41,6 +41,72 @@ void main() {
     },
   );
 
+  test('XML text titles retain angle brackets and literal entities', () {
+    final feed = nexParseFeed("""
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <title>Learn &lt;code&gt;</title>
+        <entry><title>Write &amp;lt;br&amp;gt; or &lt;br&gt;</title>
+          <link href="/article" />
+          <summary type="text">The literal &lt;tag&gt; belongs here.</summary>
+        </entry>
+        <entry><title type="html">&lt;em&gt;Formatted&lt;/em&gt;</title>
+          <link href="/second" />
+        </entry>
+      </feed>
+      """, location);
+    expect(feed.title, 'Learn <code>');
+    expect(feed.items.first.title, 'Write &lt;br&gt; or <br>');
+    expect(feed.items.first.excerpt, 'The literal <tag> belongs here.');
+    expect(feed.items.last.title, 'Formatted');
+  });
+
+  test('decodes XML encoding and ignores malformed RSS dates', () async {
+    final reader = LinkReader(
+      client: MockClient((request) async {
+        return http.Response.bytes([
+          ..."<?xml version='1.0' encoding='ISO-8859-1'?><rss><channel><title>Caf"
+              .codeUnits,
+          0xE9,
+          ..."""
+        </title>
+        <item><title>Impossible date</title><link>/one</link>
+        <pubDate>Fri, 31 Apr 2026 13:00:00 GMT</pubDate></item>
+        <item><title>Named offset</title><link>/two</link>
+        <pubDate>Fri, 30 Apr 2026 13:00:00 EDT</pubDate></item>
+        </channel></rss>
+        """
+              .codeUnits,
+        ], 200);
+      }),
+    );
+    final feed = await nexFetchFeed(location.toString(), reader: reader);
+    expect(feed?.title, 'Café');
+    expect(feed?.items.first.publishedAt, DateTime.utc(2026, 4, 30, 17));
+    expect(feed?.items.last.publishedAt, isNull);
+  });
+
+  test('concurrent spelling variants fetch one subscription', () async {
+    final dir = Directory.systemTemp.createTempSync('same_feed_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final fetch = Completer<NexFeedSnapshot?>();
+    var requests = 0;
+    final store = NexFollowingStore(
+      dir.path,
+      fetch: (_) {
+        requests++;
+        return fetch.future;
+      },
+    );
+    await store.open();
+    final one = store.add('https://Journal.example:443/feed?a=1&b=2#one');
+    final two = store.add('https://journal.example/feed?a=1&b=2#two');
+    expect(await store.add('http://journal.example/feed'), isNull);
+    fetch.complete((title: 'Journal', items: <NexFeedItem>[]));
+    expect((await one)?.id, (await two)?.id);
+    expect(requests, 1);
+    expect(store.sources, hasLength(1));
+  });
+
   test('Atom alternate article links and inherited XML base', () {
     final feed = nexParseFeed('''
 <atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xml:base="../">

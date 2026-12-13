@@ -18,11 +18,13 @@ class NexArticleStore extends ChangeNotifier {
   final Directory _dir;
   bool _indexed = false;
   final Set<String> _savedIds = {};
+  final Set<String> _unreadableIds = {};
 
   static final RegExp _safeId = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
 
   /// Synchronous check against the loaded directory index.
-  bool has(String noteId) => _savedIds.contains(noteId);
+  bool has(String noteId) =>
+      _savedIds.contains(noteId) && !_unreadableIds.contains(noteId);
 
   /// Index an existing folder without creating one on the read path.
   void open() {
@@ -73,18 +75,22 @@ class NexArticleStore extends ChangeNotifier {
     if (!_savedIds.contains(noteId)) return null;
     final file = _fileFor(_dir, noteId);
     if (file == null || !file.existsSync()) {
-      _savedIds.remove(noteId);
+      if (_savedIds.remove(noteId)) notifyListeners();
       return null;
     }
     try {
       final raw = file.readAsStringSync();
       final article = NexArticleDocument.tryDecodeJson(raw);
-      if (article == null) return null;
-      _savedIds.add(noteId);
+      if (article == null) {
+        if (_unreadableIds.add(noteId)) notifyListeners();
+        return null;
+      }
+      if (_unreadableIds.remove(noteId)) notifyListeners();
       return article.savedAt == null
           ? article.copyWith(savedAt: file.lastModifiedSync())
           : article;
-    } catch (_) {
+    } on FileSystemException {
+      if (_unreadableIds.add(noteId)) notifyListeners();
       return null;
     }
   }
@@ -104,6 +110,7 @@ class NexArticleStore extends ChangeNotifier {
       _dir.createSync(recursive: true);
       part.writeAsStringSync(stamped.encodeJson(), flush: true);
       part.renameSync(target.path);
+      _unreadableIds.remove(noteId);
       _savedIds.add(noteId);
       notifyListeners();
       return stamped;
@@ -131,6 +138,7 @@ class NexArticleStore extends ChangeNotifier {
       // Keep failed removals indexed so the next sweep can retry them.
       return false;
     }
+    _unreadableIds.remove(noteId);
     return _savedIds.remove(noteId);
   }
 
@@ -156,6 +164,7 @@ class NexArticleStore extends ChangeNotifier {
     try {
       if (_dir.existsSync()) await _dir.delete(recursive: true);
       _savedIds.clear();
+      _unreadableIds.clear();
       _indexed = true;
       if (hadAny) notifyListeners();
     } on FileSystemException {

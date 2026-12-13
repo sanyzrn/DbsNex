@@ -5,12 +5,45 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:nex_client/platform/article_document.dart';
 import 'package:nex_client/platform/article_extractor.dart';
 import 'package:nex_client/platform/article_html_dom.dart';
 import 'package:nex_client/platform/link_reader.dart';
 
 void main() {
+  testWidgets('the reader shares one deadline across redirects and body', (
+    tester,
+  ) async {
+    final requested = <String>[];
+    final reader = LinkReader(
+      client: MockClient((request) async {
+        requested.add(request.url.path);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        return request.url.path == '/start'
+            ? http.Response('', 302, headers: {'location': '/article'})
+            : http.Response('article', 200);
+      }),
+    );
+    LinkPageResponse? result;
+    final done = reader
+        .readPage(
+          'https://example.com/start',
+          timeout: const Duration(milliseconds: 60),
+        )
+        .then((value) {
+          result = value;
+        });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(requested, ['/start', '/article']);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(result?.status, LinkPageFetchStatus.network);
+    await tester.pump(const Duration(milliseconds: 20));
+    await done;
+    expect(result?.status, LinkPageFetchStatus.network);
+  });
+
   group('NexArticleExtractor.extractFromHtml', () {
     test('extracts Persian RTL article hierarchy and strips clutter & scripts', () {
       const html = '''
@@ -99,6 +132,27 @@ void main() {
       expect(plain, isNot(contains('تمامی حقوق')));
       expect(plain, isNot(contains('banner.jpg')));
     });
+
+    test(
+      'uses the article heading and distinguishes source wraps from breaks',
+      () {
+        final loaded = NexArticleExtractor.extractFromHtml("""
+        <header><h1>The news masthead</h1></header>
+        <article><h1>Spacing on the web</h1>
+          <p>Source-wrapped prose
+            continues on the same line in a browser.<br>Here comes an actual
+            line break, and the literal text &amp;lt;tag&amp;gt; stays as written.</p>
+          <p>This second paragraph makes it clear where the article itself ends.</p>
+        </article>
+        """, url: 'https://example.com/reader') as NexArticleLoaded;
+        expect(loaded.article.title, 'Spacing on the web');
+        expect(
+          loaded.article.blocks.first.text,
+          'Source-wrapped prose continues on the same line in a browser.\n'
+          'Here comes an actual line break, and the literal text &lt;tag&gt; stays as written.',
+        );
+      },
+    );
 
     test('extracts English article with JSON-LD metadata and code blocks', () {
       const html = '''

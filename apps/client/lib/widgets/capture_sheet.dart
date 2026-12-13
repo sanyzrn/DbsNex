@@ -34,6 +34,7 @@ import 'schedule_picker.dart';
 import 'nex_text_field.dart';
 import 'keyboard_dismisser.dart';
 import 'duplicate_link_dialog.dart';
+import '../platform/link_capture_preview.dart';
 
 part 'capture_sheet_writes.dart';
 
@@ -205,7 +206,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   /// buzz of its own), and the standard capture message unless a site names
   /// its own.
   void _fail([String? message]) {
-    if (!mounted) return;
+    if (_disposed || !mounted) return;
     NexBannerHost.of(context)?.show(
       message: message ?? AppLocalizations.of(context).captureFailed,
       kind: NexBannerKind.failed,
@@ -286,6 +287,12 @@ class _CaptureSheetState extends State<CaptureSheet>
       if (text is! String || text.trim().isEmpty) continue;
       _kind = kind;
       controller.text = text;
+      if ((kind, checkpoint?['sourceDraft'])
+          case (CaptureKind.link, final String id)
+          when RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(id)) {
+        _draftId = id;
+        draft = _restoreLinkSource(id);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (kind == CaptureKind.link) {
@@ -327,10 +334,7 @@ class _CaptureSheetState extends State<CaptureSheet>
       if (value.trim().isEmpty) {
         widget.preferences.editorDrafts?.clear(_linkDraftKey);
       } else {
-        widget.preferences.editorDrafts?.writeSoon(_linkDraftKey, {
-          'text': value,
-          if (_linkRequestText == value) 'request': _conversionKey,
-        });
+        _checkpointLink(value);
       }
     } else {
       try {
@@ -520,6 +524,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   ({Note note, String text, CaptureKind kind})? _conversion;
   String _conversionKey = newUuidV7();
   String? _linkRequestText;
+  bool _linkSourceLookupFailed = false;
 
   Future<bool> _settle() => _settling ??= _settleOnce();
 

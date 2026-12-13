@@ -156,28 +156,21 @@ class OsCaptureBridge {
   /// equivalent surface yet.
   static bool get isSupported => !kIsWeb && Platform.isAndroid;
 
-  /// Registers the handler and drains anything the native side queued while
-  /// Dart was not listening.
-  ///
-  /// No `isSupported` check any more. The channel is the authority on whether
-  /// it exists — the `MissingPluginException` catch below already says so —
-  /// and a `Platform.isAndroid` check up here made this method unreachable
-  /// from any test, since a widget test runs on the host. That is the same
-  /// trade [NexVideoPreview.poster] states in its own doc comment, and the
-  /// reason the reminder scheduling path had to be pulled apart before it
-  /// could be covered at all.
   String? get duplicateLinkNoteId => _duplicateLink?.noteId;
+  bool get duplicateLinkHasCaption =>
+      _duplicateLink?.caption?.trim().isNotEmpty == true;
   ({String requestId, String noteId, String url, String? caption})?
   _duplicateLink;
   void Function()? onDuplicateLink;
   bool openedExistingLink = false;
 
   /// A duplicate pauses the durable inbox at its current request. Only a
-  /// choice to save a copy or open the match acknowledges that request.
-  /// Later leaves it in the inbox for a later visit.
+  /// explicit save, open or discard acknowledges that request. Later leaves
+  /// it in the inbox for a later visit.
   Future<void> resolveDuplicateLink({
     required bool saveCopy,
     required bool openExisting,
+    bool discard = false,
   }) async {
     final pending = _duplicateLink;
     if (pending == null) return;
@@ -191,7 +184,7 @@ class OsCaptureBridge {
       _handledLaunchShare = true;
     }
     await _channel.invokeMethod<void>(
-      saveCopy || openExisting ? 'ackPending' : 'holdPending',
+      saveCopy || openExisting || discard ? 'ackPending' : 'holdPending',
       {'requestId': pending.requestId},
     );
     openedExistingLink |= openExisting;

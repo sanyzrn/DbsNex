@@ -303,8 +303,9 @@ class LinkReader {
     if (start == null || !isPublicWebUrl(start)) {
       return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
     }
-    var target = start;
-    try {
+    final abort = Completer<void>();
+    Future<LinkPageResponse> fetch() async {
+      var target = start;
       for (var hop = 0; hop <= _maxRedirects; hop++) {
         if (!isPublicWebUrl(target)) {
           return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
@@ -312,13 +313,22 @@ class LinkReader {
         if (!await _resolvesPublic(target)) {
           return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
         }
-        final request = http.Request('GET', target)
-          ..followRedirects = false
-          ..headers.addAll({
-            'User-Agent': 'Mozilla/5.0 (compatible; Nex/1.0; +article-reader)',
-            'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
-          });
-        final sent = await _client.send(request).timeout(timeout);
+        if (abort.isCompleted) {
+          return const LinkPageResponse(status: LinkPageFetchStatus.network);
+        }
+        final request =
+            http.AbortableRequest('GET', target, abortTrigger: abort.future)
+              ..followRedirects = false
+              ..headers.addAll({
+                'User-Agent':
+                    'Mozilla/5.0 (compatible; Nex/1.0; +article-reader)',
+                'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+              });
+        final sent = await _client.send(request);
+        if (abort.isCompleted) {
+          unawaited(sent.stream.listen(null).cancel());
+          return const LinkPageResponse(status: LinkPageFetchStatus.network);
+        }
         final location = sent.headers['location'];
         if (sent.isRedirect ||
             (sent.statusCode ~/ 100 == 3 && location != null)) {
@@ -351,7 +361,7 @@ class LinkReader {
           unawaited(sent.stream.listen(null).cancel());
           return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
         }
-        final body = await readCapped(sent.stream, maxBytes).timeout(timeout);
+        final body = await readCapped(sent.stream, maxBytes);
         if (body.isEmpty) {
           return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
         }
@@ -363,10 +373,16 @@ class LinkReader {
         );
       }
       return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
+    }
+
+    try {
+      return await fetch().timeout(timeout);
     } on FormatException {
       return const LinkPageResponse(status: LinkPageFetchStatus.unreadable);
     } catch (_) {
       return const LinkPageResponse(status: LinkPageFetchStatus.network);
+    } finally {
+      abort.complete();
     }
   }
 
@@ -385,7 +401,8 @@ class LinkReader {
     // walk the preview straight onto the phone's own services.
     for (var hop = 0; hop <= _maxRedirects; hop++) {
       if (!isPublicWebUrl(target) ||
-          (publicFeed && target.userInfo.isNotEmpty)) {
+          (publicFeed &&
+              (target.userInfo.isNotEmpty || target.scheme != 'https'))) {
         return null;
       }
       if (!await _resolvesPublic(target)) return null;

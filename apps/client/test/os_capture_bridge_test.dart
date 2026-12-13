@@ -200,6 +200,35 @@ void main() {
     },
   );
 
+  testWidgets('discard acknowledges just the duplicate Android Share', (
+    tester,
+  ) async {
+    native.pending = sharedLink;
+    final preferences = await NexPreferences.load();
+    await preferences.setLocale('en');
+    await preferences.completeOnboarding();
+    await preferences.completeTour();
+    final original = (await services.captureLink(sharedUrl))!;
+    final bridge = OsCaptureBridge(services);
+    addTearDown(bridge.dispose);
+    await bridge.start();
+    await tester.pumpWidget(
+      NexApp(services: services, preferences: preferences, osCapture: bridge),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard share'));
+    await tester.pumpAndSettle();
+    expect(
+      native.calls.where((method) => method == 'ackPending'),
+      hasLength(1),
+    );
+    expect(native.calls, isNot(contains('holdPending')));
+    expect(native.queue, isEmpty);
+    expect(bridge.handledLaunchShare, isFalse);
+    final note = (await db.timeline(limit: 5)).single;
+    expect((note.id, note.rev), (original.id, original.rev));
+  });
+
   testWidgets('a warm Share can save a copy with the original payload', (
     tester,
   ) async {

@@ -62,6 +62,7 @@ final class ArticleHtmlElement extends ArticleHtmlNode {
 /// `<meta charset>` hint, or UTF-8 with Windows-1256 fallback (for older
 /// Persian pages).
 String decodeArticleHtmlBytes(Uint8List bytes, {String? contentType}) {
+  if (_hasUnicodeBom(bytes)) return NexTextImport.decodeText(bytes);
   final headerCharset = _extractCharset(contentType ?? '');
   if (headerCharset != null) {
     return _decodeWithCharset(bytes, headerCharset);
@@ -102,8 +103,34 @@ String _decodeWithCharset(Uint8List bytes, String charset) {
       normalized == 'windows-1252') {
     return latin1.decode(bytes);
   }
-  return utf8.decode(bytes, allowMalformed: true);
+  return NexTextImport.decodeText(bytes);
 }
+
+bool _hasUnicodeBom(Uint8List bytes) =>
+    (bytes.length >= 2 &&
+        ((bytes[0] == 0xFF && bytes[1] == 0xFE) ||
+            (bytes[0] == 0xFE && bytes[1] == 0xFF))) ||
+    (bytes.length >= 3 &&
+        bytes[0] == 0xEF &&
+        bytes[1] == 0xBB &&
+        bytes[2] == 0xBF);
+
+/// XML defaults to UTF-8 and may declare its encoding in the prolog.
+String decodeFeedXmlBytes(Uint8List bytes, {String? contentType}) {
+  if (_hasUnicodeBom(bytes)) return NexTextImport.decodeText(bytes);
+  final header = _extractCharset(contentType ?? '');
+  final peek = latin1.decode(bytes.take(256).toList());
+  final declared = _xmlEncoding.firstMatch(peek)?.group(1);
+  final charset = header ?? declared;
+  return charset == null
+      ? utf8.decode(bytes)
+      : _decodeWithCharset(bytes, charset);
+}
+
+final _xmlEncoding = RegExp(
+  r'''^<\?xml\s+[^>]*?\bencoding\s*=\s*["']([a-zA-Z0-9._-]+)["']''',
+  caseSensitive: false,
+);
 
 final RegExp _charsetPattern = RegExp(
   r'charset\s*=\s*["\x27]?([a-zA-Z0-9._-]+)',
@@ -367,7 +394,9 @@ bool _isTagNameChar(int c) =>
 bool _isSpace(int c) =>
     c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0C;
 
-final RegExp _entityPattern = RegExp(r'&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);');
+final RegExp _entityPattern = RegExp(
+  r'&(#(?:x|X)[0-9a-fA-F]+|#\d+|[a-zA-Z]+);',
+);
 
 /// Decodes common HTML entities, including Persian/Arabic directional marks
 /// and zero-width joiners.
@@ -377,14 +406,20 @@ String decodeArticleHtmlEntities(String input) {
     final token = match.group(1)!;
     if (token.startsWith('#x') || token.startsWith('#X')) {
       final code = int.tryParse(token.substring(2), radix: 16);
-      if (code != null && code > 0 && code <= 0x10FFFF) {
+      if (code != null &&
+          code > 0 &&
+          code <= 0x10FFFF &&
+          !(code >= 0xD800 && code <= 0xDFFF)) {
         return String.fromCharCode(code);
       }
       return match.group(0)!;
     }
     if (token.startsWith('#')) {
       final code = int.tryParse(token.substring(1));
-      if (code != null && code > 0 && code <= 0x10FFFF) {
+      if (code != null &&
+          code > 0 &&
+          code <= 0x10FFFF &&
+          !(code >= 0xD800 && code <= 0xDFFF)) {
         return String.fromCharCode(code);
       }
       return match.group(0)!;

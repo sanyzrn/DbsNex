@@ -4,6 +4,30 @@ part of 'capture_sheet.dart';
 /// written, and a checklist or link box turned into its note, the draft the
 /// words were on their way from removed.
 extension _CaptureSettle on _CaptureSheetState {
+  void _checkpointLink(String text) {
+    widget.preferences.editorDrafts?.writeSoon(
+      _CaptureSheetState._linkDraftKey,
+      {
+        'text': text,
+        'sourceDraft': _draftId,
+        if (_linkRequestText == text) 'request': _conversionKey,
+      },
+    );
+  }
+
+  Future<void> _restoreLinkSource(String id) async {
+    try {
+      final source = await widget.services.worker.capturedFor('draft-$id');
+      if (source == null) return;
+      noteId = source.id;
+      persisted = _persistedWire = source.content ?? '';
+      hasReminder = source.dueAt != null;
+    } catch (error) {
+      unawaited(NexCrashLog.handled('capture.linkSource', error));
+      _linkSourceLookupFailed = true;
+    }
+  }
+
   Future<bool> _settleOnce() async {
     final link = _kind == CaptureKind.link ? writtenLink(_latestText) : null;
     if (link == null) await flush();
@@ -22,11 +46,7 @@ extension _CaptureSettle on _CaptureSheetState {
       _fail();
       return false;
     }
-    if (link != null) {
-      // A forced route teardown has no screen on which to ask.
-      if (_disposed) return false;
-      return _settleLink(link, text);
-    }
+    if (link != null) return _settleLink(link, text);
     if (_kind == CaptureKind.link && _matchesStored) {
       widget.preferences.editorDrafts?.clear(_CaptureSheetState._linkDraftKey);
     }
@@ -50,7 +70,7 @@ extension _CaptureSettle on _CaptureSheetState {
             );
           case CaptureKind.link:
             // A malformed address keeps the words as a regular note.
-            if (mounted) {
+            if (!_disposed && mounted) {
               nexShowBanner(
                 context,
                 message: AppLocalizations.of(context).linkKeptAsNote,
@@ -92,8 +112,14 @@ extension _CaptureSettle on _CaptureSheetState {
       _fail();
       return false;
     }
-    await _retireDraft(id);
-    widget.onCommitted?.call(made.id);
+    try {
+      await _retireDraft(id);
+    } catch (error) {
+      unawaited(NexCrashLog.handled('capture.conversionDelete', error));
+      _fail();
+      return false;
+    }
+    if (!_disposed && mounted) widget.onCommitted?.call(made.id);
     return true;
   }
 
@@ -102,15 +128,21 @@ extension _CaptureSettle on _CaptureSheetState {
     String text,
   ) async {
     try {
+      await draft;
+      await _writes;
+      if (_linkSourceLookupFailed) {
+        _linkSourceLookupFailed = false;
+        await _restoreLinkSource(_draftId);
+        if (_linkSourceLookupFailed) {
+          _fail();
+          return false;
+        }
+      }
       if (_linkRequestText != text) {
         _linkRequestText = text;
         _conversionKey = newUuidV7();
-        final drafts = widget.preferences.editorDrafts;
-        drafts?.writeSoon(_CaptureSheetState._linkDraftKey, {
-          'text': text,
-          'request': _conversionKey,
-        });
-        drafts?.flushPending();
+        _checkpointLink(text);
+        widget.preferences.editorDrafts?.flushPending();
       }
       var result = await widget.services.captureLinkRequest(
         'link-$_conversionKey',
@@ -118,15 +150,14 @@ extension _CaptureSettle on _CaptureSheetState {
         caption: link.words,
       );
       if (result.duplicateId case final existing?) {
-        if (!mounted) return false;
+        if (_disposed || !mounted) return false;
         final choice = await nexAskDuplicateLink(
           context,
-          canDiscardDraft: true,
+          discardLabel: AppLocalizations.of(context).duplicateLinkDiscardDraft,
+          hasDraftDetails: link.words?.trim().isNotEmpty == true || hasReminder,
         );
-        if (!mounted || choice == null) return false;
+        if (_disposed || !mounted || choice == null) return false;
         if (choice != DuplicateLinkChoice.copy) {
-          await draft;
-          await _writes;
           await _retireDraft(noteId);
           if (choice == DuplicateLinkChoice.open) {
             widget.onOpenExistingLink?.call(existing);
@@ -146,8 +177,6 @@ extension _CaptureSettle on _CaptureSheetState {
         return false;
       }
       _conversion = (note: made, text: text, kind: CaptureKind.link);
-      await draft;
-      await _writes;
       final sourceId = noteId;
       var previewSource = made;
       if (sourceId != null) {
@@ -163,8 +192,12 @@ extension _CaptureSettle on _CaptureSheetState {
         }
       }
       await _retireDraft(sourceId);
-      widget.onCommitted?.call(made.id);
-      if (result.created) widget.onLinkCaptured?.call(previewSource);
+      if (!_disposed && mounted) {
+        widget.onCommitted?.call(made.id);
+        widget.onLinkCaptured?.call(previewSource);
+      } else {
+        unawaited(nexEnrichCapturedLink(widget.services, previewSource));
+      }
       return true;
     } catch (error) {
       unawaited(NexCrashLog.handled('capture.link', error));
@@ -174,6 +207,25 @@ extension _CaptureSettle on _CaptureSheetState {
   }
 
   Future<void> _retireDraft(String? id) async {
+    final journal = widget.services.captureJournal;
+    journal.complete(_draftId);
+    if (id != null) {
+      // Do not let a pending plain-text journal replay after its receipt is
+      // purged. Keep the Link checkpoint until both removals succeed.
+      if (_kind == CaptureKind.link) await journal.flush();
+      for (var attempt = 0; ; attempt++) {
+        try {
+          await widget.services.deleteNote(id, refresh: false);
+          await widget.services.purgeNote(id);
+          break;
+        } catch (_) {
+          if (attempt == 1) rethrow;
+        }
+      }
+    }
+    if (_kind == CaptureKind.link) {
+      widget.preferences.editorDrafts?.clear(_CaptureSheetState._linkDraftKey);
+    }
     _conversion = null;
     debounce?.cancel();
     noteId = null;
@@ -181,24 +233,6 @@ extension _CaptureSettle on _CaptureSheetState {
     persisted = '';
     _persistedWire = '';
     _latestText = '';
-    if (_kind == CaptureKind.link) {
-      widget.preferences.editorDrafts?.clear(_CaptureSheetState._linkDraftKey);
-    }
-    try {
-      widget.services.captureJournal.complete(_draftId);
-    } catch (_) {}
-    if (id == null) return;
-    // This was the provisional text for a converted capture, not part of the
-    // library the person asked to keep.
-    for (var attempt = 0; attempt < 2; attempt++) {
-      try {
-        await widget.services.deleteNote(id, refresh: false);
-        await widget.services.purgeNote(id);
-        break;
-      } catch (error) {
-        unawaited(NexCrashLog.handled('capture.conversionDelete', error));
-      }
-    }
-    widget.onRetracted?.call(id);
+    if (id != null && !_disposed && mounted) widget.onRetracted?.call(id);
   }
 }

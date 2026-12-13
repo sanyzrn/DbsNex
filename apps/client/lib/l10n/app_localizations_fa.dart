@@ -2416,6 +2416,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get duplicateLinkLater => 'بعداً';
 
   @override
+  String get duplicateLinkDetailsBody =>
+      'این پیوند قبلاً در کتابخانه ذخیره شده. برای نگه‌داشتن توضیح یا یادآور تازه، یک نسخهٔ دیگر ذخیره کنید. با باز کردن یادداشت قبلی، آن یادداشت همان‌طور می‌ماند و این ثبت پاک می‌شود.';
+
+  @override
+  String get duplicateLinkDiscardShare => 'دور انداختن اشتراک';
+
+  @override
   String get duplicateLinkDiscardDraft => 'حذف پیش‌نویس';
 
   @override
@@ -4601,17 +4608,17 @@ class AppLocalizationsFa extends AppLocalizations {
   String get moduleStepSetUp => 'راه‌اندازی';
 
   @override
-  String get moduleStepAddToTools => 'افزودن به ابزارها';
+  String get moduleStepAddToTools => 'افزودن به ماژول‌ها';
 
   @override
-  String get moduleStepRemoveFromTools => 'برداشتن از ابزارها';
+  String get moduleStepRemoveFromTools => 'برداشتن از ماژول‌ها';
 
   @override
   String get moduleStepTidy => 'جمع‌وجور کردن';
 
   @override
   String moduleAddedBanner(String name) {
-    return '$name حالا در ابزارهاست';
+    return '$name حالا در ماژول‌هاست';
   }
 
   @override
@@ -6783,7 +6790,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get moduleSettingsYoursHint =>
-      'بکشید تا ترتیبشان در صفحهٔ ابزارها مشخص شود.';
+      'برای تغییر ترتیب در صفحهٔ ماژول‌ها، آن‌ها را بکشید.';
 
   @override
   String get moduleSettingsNoModules => 'هنوز ماژولی اضافه نکرده‌اید.';
@@ -6875,7 +6882,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get onboardingModulesBody =>
-      'نکس پیش از هر چیز جای یادداشت است. کنارش می‌توانید ابزارهای کوچکی اضافه کنید — عادت‌ها، تولدها، داروها، چک و اقساط، پارک خودرو، طلا و چیزهای دیگر. هر کدام تا اضافه‌اش نکنید خاموش می‌ماند و داده‌اش را جدا نگه می‌دارد. همین حالا هر کدام را بزنید تا اضافه شود، یا بعداً از «ابزارها».';
+      'نکس پیش از هر چیز جای یادداشت است. کنارش می‌توانید ابزارهای کوچکی اضافه کنید — عادت‌ها، تولدها، داروها، چک و اقساط، پارک خودرو، طلا و چیزهای دیگر. هر کدام تا اضافه‌اش نکنید خاموش می‌ماند و داده‌اش را جدا نگه می‌دارد. همین حالا هر کدام را بزنید تا اضافه شود، یا بعداً از «ماژول‌ها».';
 
   @override
   String get tipLabel => 'نکته';
@@ -7638,7 +7645,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get followingInvalidUrl =>
-      'نشانی عمومی یک فید RSS یا Atom را وارد کنید.';
+      'نشانی عمومی HTTPS یک فید RSS یا Atom را وارد کنید.';
 
   @override
   String get followingAdding => 'در حال باز کردن فید';
