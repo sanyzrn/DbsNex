@@ -244,10 +244,8 @@ void main() {
     },
   );
 
-  test(
-    'RSS namespace collisions, HTML block spacing, colon offsets, content fallbacks and HTML autodiscovery',
-    () async {
-      final rss = nexParseFeed('''
+  test('RSS namespace collisions, HTML block spacing, colon offsets, content fallbacks and HTML autodiscovery', () async {
+    final rss = nexParseFeed('''
 <rss version="2.0"
      xmlns:atom="http://www.w3.org/2005/Atom"
      xmlns:content="http://purl.org/rss/1.0/modules/content/"
@@ -271,14 +269,14 @@ void main() {
   </channel>
 </rss>
 ''', location);
-      expect(rss.items, hasLength(2));
-      expect(rss.items.first.url, 'https://journal.example/posts/iran-offset');
-      expect(rss.items.first.excerpt, 'First sentence. Second sentence.');
-      expect(rss.items.first.publishedAt, DateTime.utc(2026, 12, 2, 4, 35));
-      expect(rss.items.last.excerpt, 'Alpha Beta');
-      expect(rss.items.last.publishedAt, DateTime.utc(2026, 12, 1, 10));
+    expect(rss.items, hasLength(2));
+    expect(rss.items.first.url, 'https://journal.example/posts/iran-offset');
+    expect(rss.items.first.excerpt, 'First sentence. Second sentence.');
+    expect(rss.items.first.publishedAt, DateTime.utc(2026, 12, 2, 4, 35));
+    expect(rss.items.last.excerpt, 'Alpha Beta');
+    expect(rss.items.last.publishedAt, DateTime.utc(2026, 12, 1, 10));
 
-      final atom = nexParseFeed('''
+    final atom = nexParseFeed('''
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Atom Journal</title>
   <entry>
@@ -290,72 +288,77 @@ void main() {
   </entry>
 </feed>
 ''', location);
-      expect(atom.items.single.url, 'https://journal.example/atom-story');
-      expect(atom.items.single.excerpt, 'One. Two.');
+    expect(atom.items.single.url, 'https://journal.example/atom-story');
+    expect(atom.items.single.excerpt, 'One. Two.');
 
-      // HTML autodiscovery follows one public HTTPS alternate link.
-      final reader = LinkReader(
-        client: MockClient((request) async {
-          if (request.url.path == '/') {
-            return http.Response(
-              '<html><head>'
-              '<link rel="alternate" type="application/rss+xml" href="/blog/feed.xml">'
-              '</head><body>Hello</body></html>',
-              200,
-              headers: {'content-type': 'text/html; charset=utf-8'},
-            );
-          }
-          if (request.url.path == '/blog/feed.xml') {
-            return http.Response(
-              '<rss><channel><title>Discovered</title>'
-              '<item><title>Found</title><link>/post</link></item>'
-              '</channel></rss>',
-              200,
-              headers: {'content-type': 'application/rss+xml'},
-            );
-          }
-          return http.Response('', 404);
-        }),
-      );
-      final resolved = await nexResolveFeed(
-        'https://journal.example/',
-        reader: reader,
-      );
-      expect(resolved?.url, 'https://journal.example/blog/feed.xml');
-      expect(resolved?.snapshot.title, 'Discovered');
-      expect(resolved?.snapshot.items.single.url, 'https://journal.example/post');
+    // HTML autodiscovery follows one public HTTPS alternate link.
+    final reader = LinkReader(
+      client: MockClient((request) async {
+        if (request.url.path == '/') {
+          return http.Response(
+            '<html><head>'
+            '<link rel="alternate" type="application/rss+xml" href="/blog/feed.xml">'
+            '</head><body>Hello</body></html>',
+            200,
+            headers: {'content-type': 'text/html; charset=utf-8'},
+          );
+        }
+        if (request.url.path == '/blog/feed.xml') {
+          return http.Response(
+            '<rss><channel><title>Discovered</title>'
+            '<item><title>Found</title><link>/post</link></item>'
+            '</channel></rss>',
+            200,
+            headers: {'content-type': 'application/rss+xml'},
+          );
+        }
+        return http.Response('', 404);
+      }),
+    );
+    final resolved = await nexResolveFeed(
+      'https://journal.example/',
+      reader: reader,
+    );
+    expect(resolved?.url, 'https://journal.example/blog/feed.xml');
+    expect(resolved?.snapshot.title, 'Discovered');
+    expect(resolved?.snapshot.items.single.url, 'https://journal.example/post');
 
-      // Trailing-dot local hostnames stay blocked.
-      expect(isPublicWebUrl(Uri.parse('https://localhost./feed')), isFalse);
-      expect(isPublicWebUrl(Uri.parse('https://router.local./feed')), isFalse);
+    // Trailing-dot local hostnames stay blocked.
+    expect(isPublicWebUrl(Uri.parse('https://localhost./feed')), isFalse);
+    expect(isPublicWebUrl(Uri.parse('https://router.local./feed')), isFalse);
+  });
+
+  test(
+    'Following store normalizes trailing slash and round-trips backup/clear',
+    () async {
+      final root = Directory.systemTemp.createTempSync('nex_following_backup_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final store = NexFollowingStore(
+        root.path,
+        fetch: (_) async => (
+          title: 'Design',
+          items: const [
+            NexFeedItem(url: 'https://design.example/p1', title: 'Post 1'),
+          ],
+        ),
+      );
+      final first = (await store.add('https://design.example/feed/'))!;
+      final dup = (await store.add('https://design.example/feed'))!;
+      expect(dup.id, first.id);
+
+      final exported = await store.exportForBackup();
+      expect(exported, hasLength(1));
+
+      await store.clear();
+      expect(store.sources, isEmpty);
+
+      await store.restoreFromBackup(exported);
+      expect(store.sources, hasLength(1));
+      expect(store.sources.single.title, 'Design');
+      expect(
+        store.sources.single.items.single.url,
+        'https://design.example/p1',
+      );
     },
   );
-
-  test('Following store normalizes trailing slash and round-trips backup/clear', () async {
-    final root = Directory.systemTemp.createTempSync('nex_following_backup_');
-    addTearDown(() => root.deleteSync(recursive: true));
-    final store = NexFollowingStore(
-      root.path,
-      fetch: (_) async => (
-        title: 'Design',
-        items: const [
-          NexFeedItem(url: 'https://design.example/p1', title: 'Post 1'),
-        ],
-      ),
-    );
-    final first = (await store.add('https://design.example/feed/'))!;
-    final dup = (await store.add('https://design.example/feed'))!;
-    expect(dup.id, first.id);
-
-    final exported = await store.exportForBackup();
-    expect(exported, hasLength(1));
-
-    await store.clear();
-    expect(store.sources, isEmpty);
-
-    await store.restoreFromBackup(exported);
-    expect(store.sources, hasLength(1));
-    expect(store.sources.single.title, 'Design');
-    expect(store.sources.single.items.single.url, 'https://design.example/p1');
-  });
 }

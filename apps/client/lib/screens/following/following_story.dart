@@ -163,7 +163,8 @@ class _FollowingStoryState extends State<FollowingStory> {
 
   Future<void> _openInBrowser() async {
     final uri = Uri.tryParse(widget.item.url);
-    final opened = uri != null &&
+    final opened =
+        uri != null &&
         await launchUrl(
           uri,
           mode: LaunchMode.externalApplication,

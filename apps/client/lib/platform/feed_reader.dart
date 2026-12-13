@@ -99,10 +99,7 @@ Future<NexResolvedFeed?> nexResolveFeed(
         return (snapshot: nexParseFeed(xml, location), discovered: null);
       } on FormatException {
         final html = decodeArticleHtmlBytes(bytes, contentType: contentType);
-        return (
-          snapshot: null,
-          discovered: nexDiscoverFeedUrl(html, location),
-        );
+        return (snapshot: null, discovered: nexDiscoverFeedUrl(html, location));
       }
     });
     if (parsed.snapshot case final snapshot?) {
@@ -133,7 +130,11 @@ String? nexDiscoverFeedUrl(String html, Uri location) {
     if (element.tag != 'link') continue;
     final rel = (element.attr('rel') ?? '').toLowerCase().split(RegExp(r'\s+'));
     if (!rel.contains('alternate')) continue;
-    final type = (element.attr('type') ?? '').split(';').first.trim().toLowerCase();
+    final type = (element.attr('type') ?? '')
+        .split(';')
+        .first
+        .trim()
+        .toLowerCase();
     if (type != 'application/rss+xml' && type != 'application/atom+xml') {
       continue;
     }
@@ -169,8 +170,7 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
     if (event is XmlEndElementEvent) depth--;
   }
   final root = XmlDocument.parse(source).rootElement;
-  final atom =
-      root.name.local == 'feed' && root.namespaceUri == _atomNamespace;
+  final atom = root.name.local == 'feed' && root.namespaceUri == _atomNamespace;
   final feedNs = atom ? _atomNamespace : null;
   final channel = atom
       ? root
@@ -249,11 +249,7 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
   );
 }
 
-XmlElement? _element(
-  XmlElement parent,
-  String name, {
-  String? namespaceUri,
-}) {
+XmlElement? _element(XmlElement parent, String name, {String? namespaceUri}) {
   XmlElement? fallback;
   for (final node in parent.childElements) {
     if (node.name.local != name) continue;

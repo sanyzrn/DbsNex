@@ -21,10 +21,7 @@ const _maxDeferredLinkAge = Duration(hours: 24);
 /// Whether there was public text to hand off, regardless of the provider's
 /// response. Retries are bounded by [_maxDeferredLinkAttempts] and
 /// [_maxDeferredLinkAge] so unreachable or non-HTML links never loop forever.
-Future<bool> _enrichCapturedLink(
-  NexServices services,
-  Note note,
-) async {
+Future<bool> _enrichCapturedLink(NexServices services, Note note) async {
   final reader = nexCapturedLinkReaderForTest?.call();
   var handedOff = false;
   try {
@@ -53,11 +50,7 @@ Directory _pendingLinks(NexServices services) =>
 
 /// The invisible Android Share window exits after capture. An authorised
 /// summary can run in the foreground session without holding that window open.
-bool nexDeferCapturedLink(
-  NexServices services,
-  Note note, {
-  int attempt = 0,
-}) {
+bool nexDeferCapturedLink(NexServices services, Note note, {int attempt = 0}) {
   if (!(services.onlineLinkPreviews && services.canSummarizeCapturedLinks)) {
     return false;
   }

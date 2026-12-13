@@ -31,7 +31,10 @@ void main() {
     expect(pastedLinkAddress('e.g.'), isNull);
     expect(pastedLinkAddress('localhost'), isNull);
     // Unicode/IDN domains and explicit schemes/ports still count as links.
-    expect(pastedLinkAddress('https://bücher.de/buch'), 'https://bücher.de/buch');
+    expect(
+      pastedLinkAddress('https://bücher.de/buch'),
+      'https://bücher.de/buch',
+    );
     expect(pastedLinkAddress('bücher.de'), 'bücher.de');
     expect(pastedLinkAddress('localhost:8080'), 'localhost:8080');
   });

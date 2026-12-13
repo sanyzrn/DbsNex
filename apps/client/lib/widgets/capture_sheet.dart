@@ -527,15 +527,6 @@ class _CaptureSheetState extends State<CaptureSheet>
   bool _linkSourceLookupFailed = false;
   bool _openedExistingLink = false;
 
-  void _promoteComposingLinkBeforeClose() {
-    final pending = _composingLinkPaste;
-    if (pending == null) return;
-    _composingLinkPaste = null;
-    if (_canInferLink && controller.text == pending) {
-      _kind = CaptureKind.link;
-    }
-  }
-
   Future<bool> _settle() => _settling ??= _settleOnce();
 
   /// A blank field is saved once its draft is gone. Otherwise both the words

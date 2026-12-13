@@ -373,7 +373,10 @@ void main() {
       final item = article.blocks.singleWhere(
         (b) => b.kind == NexArticleBlockKind.listItem,
       );
-      expect(item.text, contains('Parent item\nNested child one\nNested child two'));
+      expect(
+        item.text,
+        contains('Parent item\nNested child one\nNested child two'),
+      );
     });
 
     test('decodes windows-1252 punctuation and tolerates malformed UTF-8 feed bytes', () {
@@ -385,7 +388,10 @@ void main() {
         0x97, // —
       ]);
       expect(
-        decodeArticleHtmlBytes(cp1252, contentType: 'text/html; charset=windows-1252'),
+        decodeArticleHtmlBytes(
+          cp1252,
+          contentType: 'text/html; charset=windows-1252',
+        ),
         'Hello “world”—',
       );
       final malformedUtf8 = Uint8List.fromList([

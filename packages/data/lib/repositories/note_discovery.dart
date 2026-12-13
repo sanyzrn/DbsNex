@@ -285,15 +285,15 @@ String _foldLatinDiacritics(String input) => input.replaceAllMapped(
   },
 );
 
-final _latinDiacritics = RegExp(
-  r'[áàâäãåçéèêëíìîïıñóòôöõøúùûüýÿğş]',
-);
+final _latinDiacritics = RegExp(r'[áàâäãåçéèêëíìîïıñóòôöõøúùûüýÿğş]');
 
 Set<String> _discoveryWords(String raw) {
   final words = <String>{};
   var end = raw.length > 4096 ? 4096 : raw.length;
   // Never slice between a UTF-16 surrogate pair.
-  if (end < raw.length && end > 0 && (raw.codeUnitAt(end - 1) & 0xFC00) == 0xD800) {
+  if (end < raw.length &&
+      end > 0 &&
+      (raw.codeUnitAt(end - 1) & 0xFC00) == 0xD800) {
     end--;
   }
   final sample = end == raw.length ? raw : raw.substring(0, end);

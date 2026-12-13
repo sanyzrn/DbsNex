@@ -335,6 +335,15 @@ extension _CaptureModes on _CaptureSheetState {
     changed(pending);
   }
 
+  void _promoteComposingLinkBeforeClose() {
+    final pending = _composingLinkPaste;
+    if (pending == null) return;
+    _composingLinkPaste = null;
+    if (_canInferLink && controller.text == pending) {
+      _kind = CaptureKind.link;
+    }
+  }
+
   /// The shared capture field keeps its text and focus across kind changes.
   Widget _field(BuildContext context, AppLocalizations l10n) {
     final kind = _kind;
