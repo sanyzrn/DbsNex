@@ -1,5 +1,20 @@
 part of 'nex_services.dart';
 
+/// What went wrong, short enough to show: the kind of error and, for the
+/// ones Nex throws itself, its own fixed wording ("Unsafe media blob") —
+/// never a path or anything read from a note.
+String _describeFolderBackupFailure(Object error) {
+  final message = switch (error) {
+    FormatException(:final message) => message,
+    StateError(:final message) => message,
+    _ => '',
+  };
+  final short = message.length > 60 ? message.substring(0, 60) : message;
+  return short.isEmpty
+      ? '${error.runtimeType}'
+      : '${error.runtimeType}: $short';
+}
+
 /// The automatic copy to a chosen folder (W1.6).
 extension NexFolderBackup on NexServices {
   /// Copies an encrypted complete backup into the folder the person chose,
@@ -47,12 +62,12 @@ extension NexFolderBackup on NexServices {
       } catch (error) {
         unawaited(
           NexServices.noteDiagnostic(
-            'folder backup: ${NexServices._why(error)}',
+            'folder backup: ${_describeFolderBackupFailure(error)}',
           ),
         );
         await _preferences.markBackupFolderFailed(
           NexBackupFolderFailure.backup,
-          detail: NexServices._why(error),
+          detail: _describeFolderBackupFailure(error),
         );
         return false;
       }
@@ -74,12 +89,12 @@ extension NexFolderBackup on NexServices {
     } catch (error) {
       unawaited(
         NexServices.noteDiagnostic(
-          'folder backup failed: ${NexServices._why(error)}',
+          'folder backup failed: ${_describeFolderBackupFailure(error)}',
         ),
       );
       await _preferences.markBackupFolderFailed(
         NexBackupFolderFailure.backup,
-        detail: NexServices._why(error),
+        detail: _describeFolderBackupFailure(error),
       );
       return false;
     } finally {

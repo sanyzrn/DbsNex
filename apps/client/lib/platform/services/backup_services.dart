@@ -1,5 +1,13 @@
 part of '../nex_services.dart';
 
+List<File> _newestBackups(String dir) =>
+    Directory(dir)
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.nexbak'))
+        .toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+
 /// Removes the temporary safety copy a full restore made for its undo
 /// journal, once that journal is no longer live.
 ///
@@ -127,7 +135,7 @@ extension NexBackupServices on NexServices {
     if (vault != null) settings['vault'] = vault;
     // The folder's copy reuses a restore point made moments ago rather than
     // adding one: with five kept, a second point a day pushed history out.
-    final fresh = NexServices._newestBackups(backupDir).firstOrNull;
+    final fresh = _newestBackups(backupDir).firstOrNull;
     if (!reuseFresh ||
         fresh == null ||
         DateTime.now().difference(fresh.lastModifiedSync()) >
@@ -135,7 +143,7 @@ extension NexBackupServices on NexServices {
       await worker.backup(backupDir, mediaDir: mediaDir);
       await _backupPolicy.markDone();
     }
-    final backups = NexServices._newestBackups(backupDir);
+    final backups = _newestBackups(backupDir);
     final library = await portableBackup(backups.first);
     final cache = await getTemporaryDirectory();
     final output = p.join(
