@@ -2423,7 +2423,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get onlineLinkPreviewsHint =>
-      'عنوان و تصویر از سایت پیوند دریافت می‌شود. خلاصه‌سازی پیوند هم از همین پیش‌نمایش استفاده می‌کند.';
+      'عنوان و تصویر از سایت پیوند دریافت می‌شود. این گزینه به‌طور پیش‌فرض روشن است. خلاصه‌سازی پیوند تابع تنظیمات هوش مصنوعی است.';
 
   @override
   String get linkNotValid => 'این شبیه لینک نیست.';

@@ -5,6 +5,69 @@ part of '../nex_services.dart';
 extension NexNoteServices on NexServices {
   bool get onlineLinkPreviews => _preferences.onlineLinkPreviews;
 
+  // The intelligence consent and capability switch authorise the AI request.
+  // Preview settings only decide whether there is website text to work with.
+  bool get canSummarizeCapturedLinks =>
+      !_closed &&
+      _preferences.effectiveAiCapabilities.summarization &&
+      aiTextAvailableWith(_preferences.aiProvider);
+
+  Future<void> summarizeCapturedLink(
+    Note captured,
+    String publicMetadata,
+  ) async {
+    if (!canSummarizeCapturedLinks || publicMetadata.trim().isEmpty) return;
+    final config = _preferences.aiProvider;
+    final language = _preferences.aiOutputLanguage;
+    bool stillAuthorized() {
+      final current = _preferences.aiProvider;
+      return canSummarizeCapturedLinks &&
+          current.provider == config.provider &&
+          current.apiKey == config.apiKey &&
+          current.baseUrl == config.baseUrl &&
+          current.model == config.model &&
+          _preferences.aiOutputLanguage == language;
+    }
+
+    bool sameLink(Note? note) =>
+        note != null &&
+        note.linkUrl != null &&
+        note.linkUrl == captured.linkUrl &&
+        !note.isSetAside() &&
+        note.summaryText?.trim().isNotEmpty != true;
+
+    final before = await getById(captured.id);
+    if (!sameLink(before) || !stillAuthorized()) return;
+    final adapter = CloudAIAdapter(
+      config: config,
+      outputLanguage: language,
+      client: NexServices.debugCapturedLinkAiClient,
+    );
+    try {
+      final summary = await NexDisclosureLog.about(
+        () => adapter.summarizeText(publicMetadata),
+        notes: [captured.id],
+      );
+      if (summary == null || summary.trim().isEmpty || !stillAuthorized()) {
+        return;
+      }
+      final current = await getById(captured.id);
+      if (!sameLink(current) || !stillAuthorized()) return;
+      if (await worker.saveSummaryIfCurrent(
+        captured.id,
+        current!.aiSourceText,
+        summary,
+        ifEmpty: true,
+      )) {
+        await refreshTimeline();
+      }
+    } catch (_) {
+      // Website metadata already belongs to the note if the provider fails.
+    } finally {
+      adapter.close();
+    }
+  }
+
   Future<Note?> captureText(String content) =>
       _afterNudgeWrite(worker.captureText(content));
 

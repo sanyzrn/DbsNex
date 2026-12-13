@@ -3929,7 +3929,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineLinkPreviewsHint.
   ///
   /// In en, this message translates to:
-  /// **'Fetch titles and pictures from linked sites. Link summaries also use these previews.'**
+  /// **'Fetch titles and pictures from linked sites. Enabled by default. AI summaries use your Intelligence settings.'**
   String get onlineLinkPreviewsHint;
 
   /// Shown when pasted text cannot be read as a URL

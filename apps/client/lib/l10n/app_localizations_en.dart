@@ -2444,7 +2444,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineLinkPreviewsHint =>
-      'Fetch titles and pictures from linked sites. Link summaries also use these previews.';
+      'Fetch titles and pictures from linked sites. Enabled by default. AI summaries use your Intelligence settings.';
 
   @override
   String get linkNotValid => 'That does not look like a link.';

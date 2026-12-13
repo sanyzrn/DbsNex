@@ -123,6 +123,10 @@ class NexServices {
   final String dbPath;
   final String mediaDir;
   final String backupDir;
+  late final articles = NexArticleStore(Directory(p.dirname(dbPath)));
+
+  @visibleForTesting
+  static http.Client? debugCapturedLinkAiClient;
 
   /// The alarms behind the due dates, owned here: every path that changes a
   /// due date goes through this class, so none can miss scheduling one.

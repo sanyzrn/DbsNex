@@ -166,7 +166,7 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
       }
     }
 
-    final bridge = OsCaptureBridge(services);
+    final bridge = OsCaptureBridge(services, silentShareWindow: silent);
     if (silent) {
       bridge.onDuplicateLink = () {
         if (mounted && !_showShareUi) setState(() => _showShareUi = true);
@@ -498,7 +498,7 @@ class _OpenFailed extends StatelessWidget {
           backupFile: file.path,
         ),
       );
-      await NexArticleStore.instance.clear();
+      await NexArticleStore(support).clear();
       await discardPickedCopy(file.path, await getTemporaryDirectory());
       onRestored();
     } on Object catch (restoreError) {

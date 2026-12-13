@@ -56,7 +56,6 @@ import '../platform/capture_failure.dart';
 import '../platform/daily_nudge.dart';
 import '../platform/download_notice.dart';
 import '../platform/model_install_controller.dart';
-import '../platform/article_store.dart';
 import '../platform/link_art.dart';
 import '../platform/link_capture_preview.dart';
 import '../platform/nex_preferences.dart';
@@ -470,6 +469,7 @@ class TimelineScreenState extends State<TimelineScreen>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.locked && !widget.locked) {
       _resumeHeldArrival();
+      unawaited(nexResumeCapturedLinks(widget.services));
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _offerSharedDuplicate(),
       );
@@ -705,6 +705,7 @@ class TimelineScreenState extends State<TimelineScreen>
       return;
     }
     if (state == AppLifecycleState.resumed) {
+      if (!widget.locked) unawaited(nexResumeCapturedLinks(widget.services));
       _syncRinging();
       unawaited(_loadAiSummary());
       // A night phrase must not survive a night in the background: returning

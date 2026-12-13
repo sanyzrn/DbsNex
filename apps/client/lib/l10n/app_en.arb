@@ -1702,7 +1702,7 @@
   "duplicateLinkOpen": "Open existing",
   "duplicateLinkCopy": "Save another copy",
   "onlineLinkPreviews": "Online link previews",
-  "onlineLinkPreviewsHint": "Fetch titles and pictures from linked sites. Link summaries also use these previews.",
+  "onlineLinkPreviewsHint": "Fetch titles and pictures from linked sites. Enabled by default. AI summaries use your Intelligence settings.",
   "linkNotValid": "That does not look like a link.",
   "@linkNotValid": {
       "description": "Shown when pasted text cannot be read as a URL"

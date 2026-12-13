@@ -113,7 +113,7 @@ extension NexLibraryServices on NexServices {
       syncConfigured: _purgeMustRespectSync,
       textOnly: _protectTextSyncDeletions,
     );
-    if (purged) unawaited(NexArticleStore.instance.remove(id));
+    if (purged) unawaited(articles.remove(id));
     return purged;
   }
 
@@ -139,7 +139,7 @@ extension NexLibraryServices on NexServices {
   /// from Trash, including tombstones retained for sync.
   Future<void> sweepOfflineArticles() async {
     try {
-      await NexArticleStore.instance.sweep(
+      await articles.sweep(
         (ids) => worker.existingNoteIds(ids, includeDeleted: true),
       );
     } catch (_) {

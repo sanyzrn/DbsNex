@@ -1027,7 +1027,7 @@
   "duplicateLinkOpen": "باز کردن پیوند قبلی",
   "duplicateLinkCopy": "ذخیرهٔ یک نسخهٔ دیگر",
   "onlineLinkPreviews": "پیش‌نمایش آنلاین پیوندها",
-  "onlineLinkPreviewsHint": "عنوان و تصویر از سایت پیوند دریافت می‌شود. خلاصه‌سازی پیوند هم از همین پیش‌نمایش استفاده می‌کند.",
+  "onlineLinkPreviewsHint": "عنوان و تصویر از سایت پیوند دریافت می‌شود. این گزینه به‌طور پیش‌فرض روشن است. خلاصه‌سازی پیوند تابع تنظیمات هوش مصنوعی است.",
   "linkNotValid": "این شبیه لینک نیست.",
   "@linkNotValid": {
       "description": "Shown when pasted text cannot be read as a URL"

@@ -2,6 +2,26 @@ import 'package:nex_core/nex_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('a standalone paste ignores outer direction marks and quotes only', () {
+    expect(
+      pastedLinkAddress('\u200f«\u2066Example.com/صفحه?a=B%2fc\u2069»'),
+      'Example.com/صفحه?a=B%2fc',
+    );
+    expect(pastedLinkAddress('name@example.com'), isNull);
+    expect(pastedLinkAddress('این را بخوانید https://example.com'), isNull);
+    expect(pastedLinkAddress('https://exam\u200fple.com'), isNull);
+    expect(pastedLinkAddress('2026.12.13'), isNull);
+    expect(pastedLinkAddress('3.14'), isNull);
+    expect(
+      pastedLinkAddress('http://192.0.2.1/admin'),
+      'http://192.0.2.1/admin',
+    );
+    expect(
+      pastedLinkAddress('https://[2001:db8::1]/'),
+      'https://[2001:db8::1]/',
+    );
+    expect(pastedLinkAddress('https://example.com:65536'), isNull);
+  });
   group('web addresses in plain writing', () {
     test('finds the screenshot URL without changing the surrounding note', () {
       const text = 'افزودن امکانات اکو\n\nhttps://realmetaverse.ir/cipher/';
@@ -10,19 +30,16 @@ void main() {
       expect(text.substring(link.start, link.end), link.url);
     });
 
-    test(
-      'keeps query, fragment and balanced parentheses, outside punctuation stays text',
-      () {
-        const text =
-            '(https://en.wikipedia.org/wiki/Link_(The_Legend_of_Zelda)), '
-            'https://x.dev/a?q=1&b=2#part! www.example.com/،';
-        expect(nexTextLinks(text).map((l) => l.url), [
-          'https://en.wikipedia.org/wiki/Link_(The_Legend_of_Zelda)',
-          'https://x.dev/a?q=1&b=2#part',
-          'https://www.example.com/',
-        ]);
-      },
-    );
+    test('keeps query, fragment and balanced parentheses, outside punctuation stays text', () {
+      const text =
+          '(https://en.wikipedia.org/wiki/Link_(The_Legend_of_Zelda)), '
+          'https://x.dev/a?q=1&b=2#part! www.example.com/،';
+      expect(nexTextLinks(text).map((l) => l.url), [
+        'https://en.wikipedia.org/wiki/Link_(The_Legend_of_Zelda)',
+        'https://x.dev/a?q=1&b=2#part',
+        'https://www.example.com/',
+      ]);
+    });
 
     test(
       'recognises uppercase schemes and ignores malformed and unsafe links',

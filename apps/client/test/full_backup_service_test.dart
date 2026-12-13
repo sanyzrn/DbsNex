@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:nex_client/platform/article_document.dart';
-import 'package:nex_client/platform/article_store.dart';
 import 'package:nex_client/platform/backup_policy.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
@@ -79,7 +78,7 @@ void main() {
       );
       final link = (await services.captureLink(article.url))!;
       final articleDir = Directory('${root.path}/saved_articles')..createSync();
-      final store = NexArticleStore.instance..debugUse(articleDir);
+      final store = services.articles;
       final offlineFile = File('${articleDir.path}/${link.id}.json');
       expect(await store.save(link.id, article), isNotNull);
       final key = FullBackup.newKey();

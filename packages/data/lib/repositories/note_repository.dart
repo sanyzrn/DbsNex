@@ -1996,6 +1996,22 @@ WHERE id = ?
     ]);
   }
 
+  bool saveSummaryIfCurrent(
+    String id,
+    String? source,
+    String text, {
+    bool ifEmpty = false,
+  }) => db.together(() {
+    final note = getById(id);
+    if (note == null ||
+        note.aiSourceText != source ||
+        (ifEmpty && note.summaryText?.trim().isNotEmpty == true)) {
+      return false;
+    }
+    setSummaryText(id, text);
+    return true;
+  });
+
   /// Appends explicitly accepted AI output using the current stored caption.
   /// Reading and writing together prevents a concurrent edit being overwritten.
   bool appendCaption(String noteId, String text) => db.together(() {

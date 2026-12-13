@@ -60,7 +60,8 @@ extension TimelineCommands on TimelineScreenState {
         // The page is read after the note exists, never before: a bookmark
         // is saved the moment you ask for it, and the title and description
         // are an improvement that arrives late or not at all.
-        onLinkCaptured: (note) => unawaited(_readLink(note)),
+        onLinkCaptured: (note) =>
+            unawaited(nexEnrichCapturedLink(widget.services, note)),
         onOpenExistingLink: (id) => existingLink = id,
         onCamera: () {
           Navigator.pop(sheetContext);

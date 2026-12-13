@@ -414,6 +414,9 @@ void main() {
     tester,
   ) async {
     await openComposer(tester);
+    // Type across multiple edits; a whole address inserted into an empty
+    // field in one edit would already enter Link mode.
+    await enterNexText(tester, _field, 'https://');
     await enterNexText(tester, _field, 'https://example.com/draft');
     await tester.pumpAndSettle();
     expect(await services.timeline(limit: 5), hasLength(1));

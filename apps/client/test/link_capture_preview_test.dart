@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:nex_client/platform/link_art.dart';
 import 'package:nex_client/platform/link_capture_preview.dart';
 import 'package:nex_client/platform/link_reader.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 
 import 'support/nex_harness.dart';
@@ -21,7 +22,7 @@ void main() {
       '<meta property="og:image" content="/cover.png">';
 
   test(
-    'a saved link needs consent before fetching its title and picture',
+    'previews default on and fetch after save, and explicit off stops fetching',
     () async {
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
@@ -40,12 +41,8 @@ void main() {
           );
         }),
       );
+      expect(h.preferences.onlineLinkPreviews, isTrue);
       final note = (await h.services.captureLink(url))!;
-      await nexReadCapturedLink(h.services, note, reader: reader);
-      expect(asked, isEmpty);
-      expect((await h.services.getById(note.id))?.linkUrl, url);
-
-      await h.preferences.setOnlineLinkPreviews(true);
       final fetching = nexReadCapturedLink(h.services, note, reader: reader);
       expect((await h.services.getById(note.id))?.title, isNull);
       htmlReply.complete(
@@ -61,6 +58,31 @@ void main() {
       expect(after.updatedAt, note.updatedAt);
       expect(asked, contains('/cover.png'));
       expect(art.of(note.id)?.cover?.existsSync(), isTrue);
+
+      await h.preferences.setOnlineLinkPreviews(false);
+      final reloaded = await NexPreferences.load();
+      addTearDown(reloaded.dispose);
+      expect(reloaded.onlineLinkPreviews, isFalse);
+      asked.clear();
+      await nexReadCapturedLink(h.services, note, reader: reader);
+      expect(asked, isEmpty);
+      expect((await h.services.getById(note.id))?.linkUrl, url);
+      await h.preferences.setOnlineLinkPreviews(true);
+      final optedIn = await NexPreferences.load();
+      addTearDown(optedIn.dispose);
+      expect(optedIn.onlineLinkPreviews, isTrue);
+    },
+  );
+
+  test(
+    'an existing install with no preview setting gets the same default',
+    () async {
+      final h = await NexTestHarness.create(
+        preferences: {'appearance.locale': 'fa'},
+      );
+      addTearDown(h.dispose);
+      expect(h.preferences.onlineLinkPreviews, isTrue);
+      expect(h.preferences.aiEnabled, isFalse);
     },
   );
 

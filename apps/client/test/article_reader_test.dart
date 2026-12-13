@@ -14,10 +14,11 @@ import 'support/nex_harness.dart';
 
 void main() {
   late Directory articlesDir;
+  late NexArticleStore store;
 
   setUp(() async {
     articlesDir = await Directory.systemTemp.createTemp('nex_reader_widget_');
-    NexArticleStore.instance.debugUse(articlesDir);
+    store = NexArticleStore(articlesDir);
   });
 
   tearDown(() async {
@@ -162,7 +163,7 @@ void main() {
         find.byKey(const ValueKey('reader-offline-badge')),
         findsOneWidget,
       );
-      expect(NexArticleStore.instance.has(note.id), isTrue);
+      expect(h.services.articles.has(note.id), isTrue);
 
       // Pop back to link details: offline badge appears on Read action.
       await tester.pageBack();
@@ -173,7 +174,8 @@ void main() {
       );
 
       // Simulate cold app restart + airplane mode (fetcher fails & counts calls).
-      NexArticleStore.instance.debugUse(articlesDir);
+      final reopened = NexArticleStore(h.root)..open();
+      expect(reopened.has(note.id), isTrue);
       var offlineFetchCalls = 0;
       await pumpDetail(
         fetcher: (url) async {
@@ -208,7 +210,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(NexArticleStore.instance.has(note.id), isFalse);
+      expect(h.services.articles.has(note.id), isFalse);
       expect(find.byKey(const ValueKey('reader-offline-badge')), findsNothing);
       // Note and link remain completely untouched in the database!
       final stillThere = await h.services.getById(note.id);
@@ -289,6 +291,7 @@ void main() {
             theme: theme,
             textScaler: const TextScaler.linear(1.8),
             home: ArticleReaderScreen(
+              store: store,
               noteId: 'fa-narrow',
               url: samplePersian.url,
               fetchArticle: (_) async => const NexArticleLoaded(samplePersian),
@@ -331,14 +334,15 @@ void main() {
     'a failed write during refresh keeps the saved copy and reports failure',
     (tester) async {
       const id = 'offline';
-      final store = NexArticleStore.instance;
       expect(await store.save(id, sampleEnglish), isNotNull);
       // A directory at the staging path prevents writing the replacement
       // while leaving the original file readable.
-      Directory('${articlesDir.path}/$id.json.part').createSync();
+      Directory('${articlesDir.path}/saved_articles/$id.json.part')
+          .createSync();
       await tester.pumpWidget(
         wrapApp(
           home: ArticleReaderScreen(
+            store: store,
             noteId: id,
             url: sampleEnglish.url,
             fetchArticle: (_) async => NexArticleLoaded(samplePersian),
@@ -374,6 +378,7 @@ void main() {
         wrapApp(
           locale: const Locale('fa'),
           home: ArticleReaderScreen(
+            store: store,
             noteId: 'headings',
             url: samplePersian.url,
             fetchArticle: (_) async => const NexArticleLoaded(samplePersian),
@@ -395,11 +400,12 @@ void main() {
     (tester) async {
       final h = await NexTestHarness.create(name: 'reader_prefs_');
       addTearDown(h.dispose);
-      await NexArticleStore.instance.save('note-saved', sampleEnglish);
+      await store.save('note-saved', sampleEnglish);
 
       await tester.pumpWidget(
         wrapApp(
           home: ArticleReaderScreen(
+            store: store,
             noteId: 'note-saved',
             url: sampleEnglish.url,
             preferences: h.preferences,
@@ -441,7 +447,7 @@ void main() {
         find.byKey(const ValueKey('reader-offline-badge')),
         findsOneWidget,
       );
-      expect(NexArticleStore.instance.has('note-saved'), isTrue);
+      expect(store.has('note-saved'), isTrue);
 
       await tester.pumpWidget(const SizedBox());
     },

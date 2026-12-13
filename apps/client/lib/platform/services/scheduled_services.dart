@@ -145,9 +145,6 @@ extension NexScheduledServices on NexServices {
   Future<void> setCaption(String id, String caption) =>
       _afterLibraryWrite(worker.setCaption(id, caption));
 
-  Future<void> summarizeInto(String id, String summary) =>
-      worker.setSummaryText(id, summary);
-
   Future<void> setLinkMetadata(
     String id, {
     String? title,

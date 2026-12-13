@@ -308,7 +308,7 @@ extension NexBackupServices on NexServices {
       }
       // Article copies are device-local. Keep them until the full restore
       // commits so a rollback retains the original library's offline copies.
-      await NexArticleStore.instance.clear();
+      await articles.clear();
       await _clearStaleTextSyncPairing();
       try {
         if (p.isWithin(backupDir, safety.path)) {
@@ -458,7 +458,7 @@ extension NexBackupServices on NexServices {
     return _restoreExclusively(() async {
       final result = await _restoreBackup(backup);
       if (result.error == null) {
-        await NexArticleStore.instance.clear();
+        await articles.clear();
         await _clearStaleTextSyncPairing();
       }
       return result;

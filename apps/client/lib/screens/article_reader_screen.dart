@@ -36,7 +36,7 @@ class ArticleReaderScreen extends StatefulWidget {
     required this.url,
     this.initialTitle,
     this.preferences,
-    this.store,
+    required this.store,
     this.fetchArticle,
     this.openInBrowser,
   });
@@ -45,7 +45,7 @@ class ArticleReaderScreen extends StatefulWidget {
   final String url;
   final String? initialTitle;
   final NexPreferences? preferences;
-  final NexArticleStore? store;
+  final NexArticleStore store;
   final NexArticleFetcher? fetchArticle;
   final NexBrowserOpener? openInBrowser;
 
@@ -68,7 +68,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
   late bool _serif = widget.preferences?.readerSerif ?? false;
   late int _lineSpacing = widget.preferences?.readerLineSpacing ?? 1;
 
-  NexArticleStore get _store => widget.store ?? NexArticleStore.instance;
+  NexArticleStore get _store => widget.store;
   NexArticleFetcher get _fetcher =>
       widget.fetchArticle ?? NexArticleExtractor.fetch;
 

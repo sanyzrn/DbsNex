@@ -164,7 +164,7 @@ extension _CaptureSettle on _CaptureSheetState {
       }
       await _retireDraft(sourceId);
       widget.onCommitted?.call(made.id);
-      widget.onLinkCaptured?.call(previewSource);
+      if (result.created) widget.onLinkCaptured?.call(previewSource);
       return true;
     } catch (error) {
       unawaited(NexCrashLog.handled('capture.link', error));

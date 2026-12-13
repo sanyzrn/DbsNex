@@ -51,39 +51,6 @@ extension _TimelineCapture on TimelineScreenState {
     );
   }
 
-  /// Reads the page a link note points at, and asks the provider to summarise
-  /// it if one is configured.
-  ///
-  /// Never awaited by the capture path and never able to fail it: the note is
-  /// already saved by the time this runs, and every outcome here — offline, a
-  /// 404, a page with no title, no AI provider — leaves a link note that still
-  /// opens. The two halves are independent, so a page that reads fine but
-  /// cannot be summarised still gets its title.
-  Future<void> _readLink(Note note) async {
-    final preview = await nexReadCapturedLink(widget.services, note);
-    if (preview == null || !mounted || !_aiHeaderAvailable) return;
-    // The page's own words are what gets summarised, never the URL — a bare
-    // address tells a model nothing, and sending one would spend a request to
-    // be told so.
-    final source = [
-      preview.title,
-      preview.excerpt,
-    ].whereType<String>().join('\n');
-    if (source.trim().isEmpty) return;
-    final adapter = _aiAdapter();
-    try {
-      final summary = await adapter.summarizeText(source);
-      if (summary != null && summary.isNotEmpty) {
-        await widget.services.summarizeInto(note.id, summary);
-        if (mounted) await widget.services.refreshTimeline();
-      }
-    } catch (_) {
-      // A bookmark that could not be summarised is still a bookmark.
-    } finally {
-      adapter.close();
-    }
-  }
-
   /// Media from the system picker, or a photo from Nex's own camera panel. The
   /// phone's camera app is the fallback when the panel cannot open a camera.
   ///

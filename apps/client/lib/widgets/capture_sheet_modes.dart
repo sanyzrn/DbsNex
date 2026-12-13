@@ -13,6 +13,8 @@ extension _CaptureModes on _CaptureSheetState {
     // While recording, the recorder's own two buttons decide what happens
     // to it — a tap on another kind is not a decision to keep or to lose it.
     if (_voiceOn || kind == _kind) return;
+    _composingLinkPaste = null;
+    if (kind == CaptureKind.note) _noteModeChosen = true;
     final wasCode = _kind == CaptureKind.code;
     final wasLink = _kind == CaptureKind.link;
     final row = _inputRowKey.currentContext?.findRenderObject();
@@ -257,7 +259,7 @@ extension _CaptureModes on _CaptureSheetState {
       return;
     }
     if (!mounted || _closing || _voiceOn) return;
-    final pasted = _kind == CaptureKind.link
+    var pasted = _kind == CaptureKind.link
         ? data?.text?.trim() ?? ''
         : data?.text ?? '';
     if (pasted.isEmpty) {
@@ -269,25 +271,8 @@ extension _CaptureModes on _CaptureSheetState {
       return;
     }
     final value = controller.value;
-    // An address pasted into an empty note is a link someone is saving: the
-    // box becomes a link box, so it is kept as a link note — with the page's
-    // title and summary — rather than as a line of text that happens to be
-    // a URL. Only on the Paste button, which reads the clipboard only when
-    // pressed, and only into an empty box: an address pasted into words
-    // already written is part of them. The Note chip turns it back, words
-    // and all.
-    if (_kind == CaptureKind.note &&
-        value.text.trim().isEmpty &&
-        normaliseUrl(pasted) != null) {
-      final address = pasted.trim();
-      _set(() => _kind = CaptureKind.link);
-      controller.value = TextEditingValue(
-        text: address,
-        selection: TextSelection.collapsed(offset: address.length),
-      );
-      changed(address);
-      if (!_fieldFocus.hasFocus) _fieldFocus.requestFocus();
-      return;
+    if (_canInferLink && value.text.trim().isEmpty) {
+      pasted = pastedLinkAddress(pasted) ?? pasted;
     }
     final selection = value.selection.isValid
         ? value.selection
@@ -306,12 +291,48 @@ extension _CaptureModes on _CaptureSheetState {
     if (_kind == CaptureKind.code) {
       _codeChanged(text);
     } else {
-      changed(text);
+      _acceptEditorChange(text);
     }
     // A paste can arrive after the button took the focus from the field.
     // Hand it back only when it is really gone; asking a focused field
     // changes nothing and never closes the keyboard.
     if (!_fieldFocus.hasFocus) _fieldFocus.requestFocus();
+  }
+
+  bool get _canInferLink =>
+      _kind == CaptureKind.note && !_noteModeChosen && !_voiceOn && !_closing;
+
+  /// The paragraph editor receives both system Paste and keyboard insertions.
+  /// An address arriving as one whole edit in an empty note is the signal,
+  /// since Android keyboards do not identify their clipboard delta as Paste.
+  void _acceptEditorChange(String text) {
+    if (_canInferLink &&
+        _latestText.trim().isEmpty &&
+        pastedLinkAddress(text) != null) {
+      if (_linkCompositionActive) {
+        _composingLinkPaste = text;
+      } else {
+        _set(() => _kind = CaptureKind.link);
+      }
+    }
+    changed(text);
+  }
+
+  bool get _linkCompositionActive =>
+      controller.value.isComposingRangeValid &&
+      !controller.value.composing.isCollapsed;
+
+  void _finishComposingLinkPaste() {
+    final pending = _composingLinkPaste;
+    if (pending == null) return;
+    if (!_canInferLink || controller.text != pending) {
+      _composingLinkPaste = null;
+      return;
+    }
+    if (_linkCompositionActive) return;
+    _composingLinkPaste = null;
+    _set(() => _kind = CaptureKind.link);
+    changed(pending);
   }
 
   /// The shared capture field keeps its text and focus across kind changes.
@@ -402,7 +423,7 @@ extension _CaptureModes on _CaptureSheetState {
             contentPadding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
           ),
           textInputAction: action,
-          onChanged: code ? _codeChanged : changed,
+          onChanged: code ? _codeChanged : _acceptEditorChange,
           onSubmitted: action == TextInputAction.newline
               ? null
               : (_) => _submit(),

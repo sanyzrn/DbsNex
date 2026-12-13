@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Paste an address to save a link.** Paste into an empty note from your keyboard or the edit menu and Nex opens it in Link mode.
+- **See link previews and AI summaries.** Previews are on by default unless you turned them off. If you enabled AI summaries, Nex can show one separately from the website’s description.
 - **Keep offline reading copies in step with your library.** Permanently deleting a note or replacing your library removes its old offline copies. If a refresh cannot save the new copy, you can keep reading the previous one. Screen readers can navigate article headings.
 - **Discard a duplicate link draft.** Close the capture sheet without saving another copy and keep the original note.
 - **Find unavailable tags in saved views.** Remove the affected filter from your current search while keeping the other criteria.

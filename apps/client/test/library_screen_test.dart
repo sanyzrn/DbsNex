@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nex_client/app.dart';
 import 'package:nex_client/platform/article_document.dart';
-import 'package:nex_client/platform/article_store.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/library_screen.dart';
@@ -93,7 +92,7 @@ void main() {
     tester,
   ) async {
     final dir = Directory('${harness.root.path}/saved_articles')..createSync();
-    final store = NexArticleStore.instance..debugUse(dir);
+    final store = services.articles;
     Future<String> saveLink(String path, {bool deleted = true}) async {
       final url = 'https://example.com/$path';
       final note = (await services.captureLink(url))!;

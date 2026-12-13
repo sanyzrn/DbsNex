@@ -182,13 +182,12 @@ class _Worker {
       _DbCommand.setTitle => NexDbWorker._voided(
         () => repo.setTitle(arg('id')! as String, arg('title') as String?),
       ),
-      _DbCommand.saveSummaryIfCurrent => () {
-        final id = arg('id')! as String;
-        final note = repo.getById(id);
-        if (note == null || note.aiSourceText != arg('source')) return false;
-        repo.setSummaryText(id, arg('text')! as String);
-        return true;
-      }(),
+      _DbCommand.saveSummaryIfCurrent => repo.saveSummaryIfCurrent(
+        arg('id')! as String,
+        arg('source') as String?,
+        arg('text')! as String,
+        ifEmpty: arg('ifEmpty') == true,
+      ),
       _DbCommand.setSummaryText => NexDbWorker._voided(
         () => repo.setSummaryText(arg('id')! as String, arg('text')! as String),
       ),

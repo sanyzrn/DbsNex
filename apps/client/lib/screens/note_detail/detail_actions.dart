@@ -215,6 +215,7 @@ extension _DetailActions on _NoteDetailSheetState {
           noteId: note.id,
           url: url,
           initialTitle: note.title,
+          store: widget.services.articles,
           preferences: widget.preferences,
           fetchArticle: widget.articleFetcher,
           openInBrowser: widget.articleBrowserOpener,

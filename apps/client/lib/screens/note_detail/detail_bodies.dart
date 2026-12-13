@@ -164,11 +164,13 @@ class _LinkBody extends StatelessWidget {
     required this.note,
     required this.onOpen,
     required this.onRead,
+    required this.store,
   });
 
   final Note note;
   final VoidCallback onOpen;
   final VoidCallback onRead;
+  final NexArticleStore store;
 
   @override
   Widget build(BuildContext context) {
@@ -246,9 +248,9 @@ class _LinkBody extends StatelessWidget {
         if (url.trim().isNotEmpty) ...[
           const SizedBox(height: NexSpacing.sm),
           ListenableBuilder(
-            listenable: NexArticleStore.instance,
+            listenable: store,
             builder: (context, _) {
-              final hasOffline = NexArticleStore.instance.has(note.id);
+              final hasOffline = store.has(note.id);
               return FilledButton.tonal(
                 key: const ValueKey('link-detail-read'),
                 onPressed: onRead,
