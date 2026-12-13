@@ -13,6 +13,7 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 void main() {
@@ -212,7 +213,7 @@ void main() {
         }
 
         await capture('home');
-        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await openHomeSettings(tester);
         await tester.pumpAndSettle();
         final appearance = find.byKey(
           const ValueKey('settings-category-appearance'),

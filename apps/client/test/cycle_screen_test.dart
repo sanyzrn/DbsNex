@@ -13,13 +13,13 @@ import 'support/nex_harness.dart';
 
 /// «Cycle»: the first questions, the one big button, a day's log, and
 /// deleting it all.
-/// Back to Tools if on the cycle page, then into it again.
+/// Back to Modules if on the cycle page, then into it again.
 Future<void> reopen(WidgetTester tester) async {
   if (find.byType(CycleScreen).evaluate().isNotEmpty) {
     Navigator.of(tester.element(find.byType(CycleScreen))).pop();
     await tester.pumpAndSettle();
   }
-  await tester.tap(find.byIcon(Icons.water_drop_outlined).first);
+  await tester.tap(find.byKey(const ValueKey('module-cycle-go')));
   await tester.pumpAndSettle();
   expect(find.byType(CycleScreen), findsOneWidget);
 }
@@ -55,7 +55,7 @@ void main() {
       tester,
       preferences: {'cycle.enabled': true, ...preferences},
     );
-    await tester.tap(find.byIcon(Icons.space_dashboard_outlined));
+    await tester.tap(find.byIcon(Icons.extension_outlined));
     await tester.pumpAndSettle();
     await reopen(tester);
     return harness;

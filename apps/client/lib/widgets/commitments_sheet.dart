@@ -5,6 +5,7 @@ import 'recurring_options.dart';
 
 import 'dart:convert';
 import 'dart:async';
+
 import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import 'nex_shelf.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/relative_span.dart';
 import '../platform/nex_services.dart';
+import '../screens/scheduled_screen.dart';
 import 'nex_dialog.dart';
 import 'nex_text_field.dart';
 import 'nex_banner.dart';
@@ -36,16 +38,16 @@ part 'commitments/commitment_rows.dart';
 /// daily brief, each one from its own lead time, and here when somebody wants
 /// to see the whole list.
 ///
-/// Reached from Recurring beside Capture in the home dock.
 class RecurringScreen extends StatefulWidget {
-  const RecurringScreen({super.key, required this.services});
+  const RecurringScreen({
+    super.key,
+    required this.services,
+    this.asPlan = false,
+  });
 
   final NexServices services;
+  final bool asPlan;
 
-  /// A page of its own. It used to be a sheet over the timeline, and a
-  /// sheet is the size of a question — which is how it was treated: things
-  /// that come round every month, with money and medicine among them, in
-  /// something that looked like it could be flicked away.
   static Future<void> show(
     BuildContext context, {
     required NexServices services,
@@ -60,7 +62,7 @@ class RecurringScreen extends StatefulWidget {
 class _RecurringScreenState extends State<RecurringScreen>
     with WidgetsBindingObserver {
   List<NexCommitment>? _all;
-  String _view = 'all';
+  late String _view = widget.asPlan ? 'calendar' : 'all';
   bool _working = false;
   Timer? _clock;
 
@@ -581,7 +583,7 @@ class _RecurringScreenState extends State<RecurringScreen>
         .toList();
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     return Scaffold(
-      floatingActionButton: source == null || source.isEmpty
+      floatingActionButton: source == null || (source.isEmpty && !calendar)
           ? null
           : FloatingActionButton.extended(
               heroTag: null,
@@ -591,27 +593,43 @@ class _RecurringScreenState extends State<RecurringScreen>
             ),
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(title: Text(l10n.commitmentsTitle)),
+          if (widget.asPlan)
+            SliverAppBar(
+              title: Text(l10n.planTitle),
+              actions: [
+                TextButton.icon(
+                  icon: const Icon(Icons.schedule_send_outlined),
+                  label: Text(l10n.scheduledTitle),
+                  onPressed: () => Navigator.of(context).push<void>(
+                    NexPageRoute<void>(
+                      builder: (_) =>
+                          ScheduledScreen(services: widget.services),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            SliverAppBar.large(title: Text(l10n.commitmentsTitle)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
             sliver: SliverList.list(
               children: [
-                // What a recurring item actually is, and what the app does
-                // with one. This page had a title, a plus and a list, and
-                // nothing at all that said why anybody would put something
-                // in it — which is the whole of what was wrong with it.
-                Text(
-                  l10n.commitmentsAbout,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    height: 1.45,
+                if (widget.asPlan)
+                  _viewPicker(context, calendar)
+                else
+                  Text(
+                    l10n.commitmentsAbout,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.45,
+                    ),
+                    textDirection: nexDirectionOf(l10n.commitmentsAbout),
                   ),
-                  textDirection: nexDirectionOf(l10n.commitmentsAbout),
-                ),
-                if (source != null && source.isNotEmpty) ...[
+                if (source != null &&
+                    source.isNotEmpty &&
+                    (!widget.asPlan || !calendar)) ...[
                   const SizedBox(height: NexSpacing.md),
-                  // How many there are. A count is the one thing somebody
-                  // opening a list already wants to know.
                   Text(
                     l10n.commitmentsCount(source.length),
                     style: theme.textTheme.labelLarge?.copyWith(
@@ -635,25 +653,7 @@ class _RecurringScreenState extends State<RecurringScreen>
                     _Payments(totals: totals),
                   ],
                   const SizedBox(height: NexSpacing.md),
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        icon: const Icon(Icons.view_agenda_outlined),
-                        label: Text(nexLabel(context, 'List', 'فهرست')),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        icon: const Icon(Icons.calendar_month_outlined),
-                        label: Text(nexLabel(context, 'Calendar', 'تقویم')),
-                      ),
-                    ],
-                    selected: {calendar},
-                    onSelectionChanged: (value) => setState(
-                      () => _view = value.first ? 'calendar' : 'all',
-                    ),
-                  ),
+                  if (!widget.asPlan) _viewPicker(context, calendar),
                   if (!calendar) ...[
                     const SizedBox(height: NexSpacing.sm),
                     Wrap(
@@ -675,9 +675,6 @@ class _RecurringScreenState extends State<RecurringScreen>
                   ],
                 ],
                 const SizedBox(height: NexSpacing.md),
-                // Calendar or a list, and which list: one view fades into
-                // the next (2.8.2). The list arriving, or changing under the
-                // same view, is not a change of view and stays in place.
                 NexSegmentSwap(
                   selection: _view,
                   child: Column(
@@ -690,14 +687,14 @@ class _RecurringScreenState extends State<RecurringScreen>
                           ),
                           child: Center(child: CircularProgressIndicator()),
                         )
-                      else if (source!.isEmpty)
-                        _Empty(l10n: l10n, onAdd: () => unawaited(_edit()))
                       else if (calendar)
                         RecurringCalendar(
                           commitments: shown,
                           solar: widget.services.solarCalendar,
                           onActions: (c) => unawaited(_actions(c)),
                         )
+                      else if (source!.isEmpty)
+                        _Empty(l10n: l10n, onAdd: () => unawaited(_edit()))
                       else if (shown.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(
@@ -730,57 +727,32 @@ class _RecurringScreenState extends State<RecurringScreen>
     );
   }
 
-  /// The list, in the order somebody actually needs it.
-  ///
-  /// Flat and sorted by date, the thing that has been overdue for a week sat
-  /// wherever the arithmetic put it, between two items that are fine. Three
-  /// groups say the only thing this list is for: what has slipped, what is
-  /// coming, and what is not running at all.
-  List<Widget> _grouped(
-    AppLocalizations l10n,
-    List<NexCommitment> all,
-    DateTime now,
-  ) {
-    final overdue = [
-      for (final c in all)
-        if (c.isOverdue(now)) c,
-    ];
-    final upcoming = [
-      for (final c in all)
-        if (!c.paused && !c.isOverdue(now)) c,
-    ];
-    final paused = [
-      for (final c in all)
-        if (c.paused) c,
-    ];
-    int byDate(NexCommitment a, NexCommitment b) => a.dueAt.compareTo(b.dueAt);
-    overdue.sort(byDate);
-    upcoming.sort(byDate);
-    paused.sort(byDate);
-
-    Widget row(NexCommitment c) => _CommitmentRow(
-      commitment: c,
-      now: now,
-      solarCalendar: widget.services.solarCalendar,
-      onMet: () => unawaited(_markMet(c)),
-      onEdit: () => unawaited(_edit(c)),
-      onActions: () => unawaited(_actions(c)),
-    );
-
-    return [
-      for (final (label, group, urgent) in [
-        (l10n.commitmentsOverdue, overdue, true),
-        (l10n.commitmentsComingUp, upcoming, false),
-        (l10n.commitmentsRested, paused, false),
-      ])
-        if (group.isNotEmpty) ...[
-          _GroupLabel(label: label, urgent: urgent, count: group.length),
-          for (final c in group) ...[
-            row(c),
-            const SizedBox(height: NexSpacing.sm),
-          ],
-          const SizedBox(height: NexSpacing.md),
+  Widget _viewPicker(BuildContext context, bool calendar) =>
+      SegmentedButton<bool>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(
+            value: false,
+            icon: const Icon(Icons.view_agenda_outlined),
+            label: Text(
+              widget.asPlan
+                  ? AppLocalizations.of(context).commitmentsTitle
+                  : nexLabel(context, 'List', 'فهرست'),
+            ),
+          ),
+          ButtonSegment(
+            value: true,
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: Text(nexLabel(context, 'Calendar', 'تقویم')),
+          ),
         ],
-    ];
-  }
+        selected: {calendar},
+        onSelectionChanged: (value) => setState(
+          () => _view = value.first
+              ? 'calendar'
+              : widget.asPlan
+              ? 'week'
+              : 'all',
+        ),
+      );
 }

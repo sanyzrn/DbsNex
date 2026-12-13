@@ -76,7 +76,7 @@ extension _TimelineNavigation on TimelineScreenState {
             radius: NexRadius.pill,
           ),
           TourStop(
-            key: _settingsAnchor,
+            key: _profileAnchor,
             title: l10n.tourSettingsTitle,
             body: l10n.tourSettingsBody,
             radius: NexRadius.pill,

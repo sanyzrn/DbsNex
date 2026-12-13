@@ -5,7 +5,7 @@ import 'package:nex_client/modules/module_rollout.dart';
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
-import 'package:nex_client/screens/tools_screen.dart';
+import 'package:nex_client/screens/modules_screen.dart';
 
 import 'support/nex_harness.dart';
 
@@ -134,11 +134,13 @@ void main() {
   );
 
   for (final locale in ['en', 'fa']) {
-    testWidgets('every add-on has a Tools entry ($locale)', (tester) async {
+    testWidgets('every reviewed add-on has a Modules launch action ($locale)', (
+      tester,
+    ) async {
       for (final id in moduleIds) {
         await harness.preferences.setModuleOn(id, true);
       }
-      tester.view.physicalSize = const Size(400, 900);
+      tester.view.physicalSize = const Size(400, 4200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -149,7 +151,7 @@ void main() {
           theme: locale == 'fa'
               ? nexDarkTheme(liquidGlass: true)
               : nexLightTheme(),
-          home: ToolsScreen(
+          home: ModulesScreen(
             services: harness.services,
             preferences: harness.preferences,
           ),
@@ -163,7 +165,7 @@ void main() {
       for (final id in moduleIds) {
         expect(harness.preferences.isModuleOn(id), isTrue);
         expect(
-          find.byKey(ValueKey('tool-module.$id')),
+          find.byKey(ValueKey('module-$id-go')),
           reviewed.contains(id) ? findsOneWidget : findsNothing,
         );
       }

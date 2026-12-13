@@ -103,10 +103,7 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       services: widget.services,
       preferences: widget.preferences,
     ),
-    NexSection.tools => (_) => ToolsScreen(
-      services: widget.services,
-      preferences: widget.preferences,
-    ),
+    NexSection.tools => (_) => ToolsScreen(preferences: widget.preferences),
     NexSection.settings => (_) => SettingsSheet(
       services: widget.services,
       preferences: widget.preferences,

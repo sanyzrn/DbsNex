@@ -11,6 +11,7 @@ import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/profile/profile_constellation.dart';
 import 'package:nex_client/screens/profile_screen.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 /// Settings is a page, like Tools and the library: it opens over the
@@ -49,7 +50,7 @@ void main() {
       NexApp(services: services, preferences: preferences),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     final about = find.byKey(const ValueKey('settings-category-about'));
     await tester.scrollUntilVisible(
@@ -88,7 +89,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await openHomeSettings(tester);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSheet), findsOneWidget);
     // A page has a way back, where the sheet had a close button.
@@ -103,7 +104,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSheet), findsNothing);
-    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(homeProfileMenu(tester), findsOneWidget);
   });
 
   testWidgets(
@@ -282,7 +283,7 @@ void main() {
         NexApp(services: services, preferences: preferences),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await openHomeSettings(tester);
       await tester.pumpAndSettle();
       final preview = find.byKey(const ValueKey('settings-portrait-preview'));
       expect(

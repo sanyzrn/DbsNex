@@ -15,7 +15,7 @@ import 'tools_screen.dart' show nexToggleToolPin;
 /// Pinning used to be a hold on a tile, which most people never found, and
 /// the pins and the modules kept the order they happened to be added in.
 /// Here every tool has its pin in plain sight, what is on the home screen is
-/// put in order by dragging, and so are the modules on the Tools page.
+/// put in order by dragging, and so are the installed modules.
 class ModuleSettingsScreen extends StatelessWidget {
   const ModuleSettingsScreen({
     super.key,

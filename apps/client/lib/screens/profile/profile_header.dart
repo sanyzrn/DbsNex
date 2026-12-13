@@ -248,17 +248,17 @@ class ProfileAvatar extends StatelessWidget {
     super.key,
     required this.photo,
     required this.name,
-    required this.tooltip,
+    this.tooltip,
     this.badge,
-    required this.onTap,
+    this.onTap,
     this.size = 112,
   });
 
   final File? photo;
   final String name;
-  final String tooltip;
+  final String? tooltip;
   final IconData? badge;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final double size;
 
   String get _initials {
@@ -277,79 +277,82 @@ class ProfileAvatar extends StatelessWidget {
     final scheme = theme.colorScheme;
     final photo = this.photo;
     final initials = _initials;
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: SizedBox.square(
-          dimension: size,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Material(
-                  shape: CircleBorder(
-                    side: BorderSide(color: scheme.surface, width: 4),
-                  ),
-                  color: scheme.secondaryContainer,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onTap,
-                    child: photo != null
-                        ? Image.file(
-                            photo,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            // The picture is picked at up to 1600px square;
-                            // decoded at the circle's own size it is a
-                            // texture of this box rather than ~10MB of
-                            // memory for a 112px circle.
-                            cacheWidth:
-                                (size * MediaQuery.devicePixelRatioOf(context))
-                                    .round(),
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          )
-                        : Center(
-                            child: initials.isEmpty
-                                ? Icon(
-                                    Icons.person_outline,
-                                    size: 48,
-                                    color: scheme.onSecondaryContainer,
-                                  )
-                                : Text(
-                                    initials,
-                                    style: theme.textTheme.headlineMedium
+    final avatar = SizedBox.square(
+      dimension: size,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Material(
+              shape: CircleBorder(
+                side: BorderSide(color: scheme.surface, width: 4),
+              ),
+              color: scheme.secondaryContainer,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: photo != null
+                    ? Image.file(
+                        photo,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        // The picture is picked at up to 1600px square;
+                        // decoded at the circle's own size it is a
+                        // texture of this box rather than ~10MB of
+                        // memory for a 112px circle.
+                        cacheWidth:
+                            (size * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      )
+                    : Center(
+                        child: initials.isEmpty
+                            ? Icon(
+                                Icons.person_outline,
+                                size: size < 64 ? 24 : 48,
+                                color: scheme.onSecondaryContainer,
+                              )
+                            : Text(
+                                initials,
+                                style:
+                                    (size < 64
+                                            ? theme.textTheme.labelLarge
+                                            : theme.textTheme.headlineMedium)
                                         ?.copyWith(
                                           color: scheme.onSecondaryContainer,
                                           fontWeight: FontWeight.w600,
                                         ),
-                                  ),
-                          ),
+                              ),
+                      ),
+              ),
+            ),
+          ),
+          if (badge != null)
+            PositionedDirectional(
+              end: 2,
+              bottom: 2,
+              child: IgnorePointer(
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.primary,
+                    border: Border.all(color: scheme.surface, width: 3),
                   ),
+                  child: Icon(badge, size: 16, color: scheme.onPrimary),
                 ),
               ),
-              if (badge != null)
-                PositionedDirectional(
-                  end: 2,
-                  bottom: 2,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: scheme.primary,
-                        border: Border.all(color: scheme.surface, width: 3),
-                      ),
-                      child: Icon(badge, size: 16, color: scheme.onPrimary),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
+    if (tooltip case final label?) {
+      return Tooltip(
+        message: label,
+        child: Semantics(button: true, label: label, child: avatar),
+      );
+    }
+    return avatar;
   }
 }

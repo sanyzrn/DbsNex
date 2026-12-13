@@ -18,7 +18,7 @@ import 'module_settings_screen.dart';
 
 part 'modules_plan_card.dart';
 
-/// Tools → Modules: every optional feature Nex ships, and the one place to
+/// Modules: every optional feature Nex ships, and the one place to
 /// add or remove each — see `docs/17-modules.md`.
 ///
 /// Compact, searchable cards reveal details and management actions on tap.

@@ -399,6 +399,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get timelineScrollToTop => 'رفتن به بالای صفحه';
 
   @override
+  String get homeProfileMenu => 'منوی نمایه';
+
+  @override
+  String get planTitle => 'برنامه';
+
+  @override
   String get profileTitle => 'پروفایل';
 
   @override
@@ -4571,7 +4577,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get moduleCyclePointPrivate => 'فقط روی همین گوشی';
 
   @override
-  String get cycleInModules => 'در ابزارها ← ماژول‌ها';
+  String get cycleInModules => 'در ماژول‌ها';
 
   @override
   String moduleRemoveTitle(String name) {
@@ -6898,14 +6904,14 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get tipModulesBody =>
-      'عادت‌ها، تولدها، داروها، چک و اقساط، پارک خودرو و چیزهای دیگر در «ابزارها» هستند. فقط همان‌هایی را که می‌خواهید اضافه کنید.';
+      'عادت‌ها، تولدها، داروها، چک و اقساط، پارک خودرو و چیزهای دیگر در «ماژول‌ها» هستند. فقط همان‌هایی را که می‌خواهید اضافه کنید.';
 
   @override
   String get tipPinToolsTitle => 'ابزارهایتان روی صفحهٔ خانه';
 
   @override
   String get tipPinToolsBody =>
-      'در صفحهٔ «ابزارها» یک ابزار را نگه دارید تا بالای یادداشت‌ها سنجاق شود و با یک لمس در دسترس باشد.';
+      'در صفحهٔ ماژول‌ها، دکمهٔ چیدمان را بزنید و ابزار دلخواهتان را بالای یادداشت‌ها سنجاق کنید.';
 
   @override
   String get tipFlickPlusTitle => 'با کشیدن + یک قدم جلوتر';

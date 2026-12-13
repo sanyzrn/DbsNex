@@ -106,6 +106,11 @@ import '../widgets/swipe_actions.dart';
 import '../widgets/tag_picker.dart';
 import '../desktop/desktop_note_card.dart';
 import 'home_layout_sheet.dart';
+import 'home_layout_menu.dart';
+import 'modules_screen.dart';
+import 'profile_screen.dart';
+import 'profile/profile_header.dart';
+import '../platform/profile_photo.dart';
 import 'camera_sheet.dart';
 import 'tools_screen.dart';
 import 'guide_screen.dart';
@@ -432,7 +437,7 @@ class TimelineScreenState extends State<TimelineScreen>
   final _captureAnchor = GlobalKey();
   final _searchAnchor = GlobalKey();
   final _libraryAnchor = GlobalKey();
-  final _settingsAnchor = GlobalKey();
+  final _profileAnchor = GlobalKey();
 
   /// How wide the timeline's column of cards gets on a window with room to
   /// spare, and therefore how wide the bottom bar gets: the two are the same

@@ -446,6 +446,26 @@ class _MenuAboveLayout extends SingleChildLayoutDelegate {
       direction != oldDelegate.direction;
 }
 
+/// Interactive controls that stay in an anchored menu while their state changes.
+class NexMenuControls<T> extends PopupMenuEntry<T> {
+  const NexMenuControls({super.key, required this.height, required this.child});
+
+  @override
+  final double height;
+  final Widget child;
+
+  @override
+  bool represents(T? value) => false;
+
+  @override
+  State<NexMenuControls<T>> createState() => _NexMenuControlsState<T>();
+}
+
+class _NexMenuControlsState<T> extends State<NexMenuControls<T>> {
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// One bounded glass surface around a menu, rather than one blur per entry.
 class NexPopupMenuButton<T> extends StatefulWidget {
   const NexPopupMenuButton({

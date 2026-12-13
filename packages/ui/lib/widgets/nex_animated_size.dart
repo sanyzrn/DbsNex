@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+
 import '../tokens/nex_tokens.dart';
 
 /// Implicit sizing for content that has no explicit height. Reduced motion
 /// bypasses the animation, including Flutter's zero-duration layout ticker.
 class NexAnimatedSize extends StatefulWidget {
-  const NexAnimatedSize({super.key, required this.child});
+  const NexAnimatedSize({
+    super.key,
+    required this.child,
+    this.duration = NexMotion.morph,
+    this.reverseDuration = NexMotion.slow,
+  });
   final Widget child;
+  final Duration duration, reverseDuration;
   @override
   State<NexAnimatedSize> createState() => _NexAnimatedSizeState();
 }
@@ -22,8 +29,8 @@ class _NexAnimatedSizeState extends State<NexAnimatedSize> {
     return MediaQuery.disableAnimationsOf(context)
         ? content
         : AnimatedSize(
-            duration: NexMotion.morph,
-            reverseDuration: NexMotion.slow,
+            duration: widget.duration,
+            reverseDuration: widget.reverseDuration,
             curve: NexMotion.curve,
             alignment: Alignment.topCenter,
             child: content,

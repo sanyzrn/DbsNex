@@ -10,7 +10,7 @@ import 'package:nex_client/platform/nex_services.dart';
 
 import 'support/nex_harness.dart';
 
-/// «Cycle» is a module (ADR-040): added and removed in Tools → Modules, off
+/// «Cycle» is a module (ADR-040): added and removed in Modules, off
 /// by default, and off completely, keeping its data or not.
 void main() {
   Widget host(Widget child) => MaterialApp(
@@ -21,17 +21,12 @@ void main() {
   );
 
   Future<void> showTools(WidgetTester tester, NexTestHarness harness) async {
-    // Tall enough for the Modules shelf, at the foot of the page.
+    // Keep the same viewport as the Modules fixture.
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      host(
-        ToolsScreen(
-          services: harness.services,
-          preferences: harness.preferences,
-        ),
-      ),
+      host(ToolsScreen(preferences: harness.preferences)),
     );
     await tester.pumpAndSettle();
   }
@@ -63,23 +58,11 @@ void main() {
     testWidgets('is off by default, with no tile in Tools', (tester) async {
       expect(harness.preferences.cycleEnabled, isFalse);
       await showTools(tester, harness);
-      expect(find.byKey(const ValueKey('tools-module-cycle')), findsNothing);
+      expect(find.text('Cycle'), findsNothing);
     });
 
-    testWidgets('is added in Tools → Modules, and opened from Tools', (
-      tester,
-    ) async {
-      await showTools(tester, harness);
-      expect(find.byKey(const ValueKey('tools-module-cycle')), findsNothing);
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('tools-modules')),
-        400,
-        maxScrolls: 30,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byKey(const ValueKey('tools-modules')));
-      await tester.pumpAndSettle();
-      expect(find.byType(ModulesScreen), findsOneWidget);
+    testWidgets('is added and opened from Modules', (tester) async {
+      await showModules(tester, harness);
       await tester.tap(find.byKey(const ValueKey('module-cycle')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -127,22 +110,7 @@ void main() {
       expect(find.byType(CycleScreen), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-
-      // And back in Tools, its own tile.
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('tools-module-cycle')),
-        -400,
-        maxScrolls: 30,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('tools-module-cycle'))),
-        alignment: 0.5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tools-module-cycle')));
+      await tester.tap(find.byKey(const ValueKey('module-cycle-go')));
       await tester.pumpAndSettle();
       expect(find.byType(CycleScreen), findsOneWidget);
     });
@@ -210,13 +178,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('keeps it on after the update, with its tile in Tools', (
-      tester,
-    ) async {
-      expect(harness.preferences.cycleEnabled, isTrue);
-      await showTools(tester, harness);
-      expect(find.byKey(const ValueKey('tools-module-cycle')), findsOneWidget);
-    });
+    testWidgets(
+      'keeps it on after the update, with a launch action in Modules',
+      (tester) async {
+        expect(harness.preferences.cycleEnabled, isTrue);
+        await showModules(tester, harness);
+        expect(find.byKey(const ValueKey('module-cycle-go')), findsOneWidget);
+      },
+    );
 
     testWidgets('off, keeping the data: the tile goes, the data stays', (
       tester,
@@ -227,7 +196,7 @@ void main() {
       expect(harness.preferences.cycleSetUp, isTrue);
 
       await showTools(tester, harness);
-      expect(find.byKey(const ValueKey('tools-module-cycle')), findsNothing);
+      expect(find.text('Cycle'), findsNothing);
 
       // Back on: everything is where it was.
       await harness.preferences.setCycleEnabled(true);

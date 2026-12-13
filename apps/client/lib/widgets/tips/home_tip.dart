@@ -154,10 +154,9 @@ class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final tip = widget.hidden ? null : _tip;
-    return AnimatedSize(
-      duration: NexMotion.of(context, NexMotion.standard),
-      curve: NexMotion.curve,
-      alignment: Alignment.topCenter,
+    return NexAnimatedSize(
+      duration: NexMotion.standard,
+      reverseDuration: NexMotion.standard,
       child: AnimatedSwitcher(
         duration: NexMotion.of(context, NexMotion.standard),
         child: tip == null
