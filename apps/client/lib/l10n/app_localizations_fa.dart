@@ -7437,14 +7437,14 @@ class AppLocalizationsFa extends AppLocalizations {
       'هنگام باز بودن نکس همگام می‌شوند. در ویرایش هم‌زمانِ آفلاین یک کپی ذخیره می‌شود تا متنی پاک نشود.';
 
   @override
-  String get textSyncTags => 'برچسب‌های اضافه‌شده به یادداشت‌ها';
+  String get textSyncTags => 'برچسب‌ها و تغییر برچسب‌های هر یادداشت';
 
   @override
   String get textSyncDeletions => 'حذف یادداشت‌ها';
 
   @override
   String get textSyncDeletionsDetail =>
-      'یادداشت‌های حذف‌شده در گوشی دیگر به سطل زباله می‌روند.';
+      'یادداشتی که در گوشی دیگر هم هست، به سطل زبالهٔ آن گوشی می‌رود. پس از همگام‌شدن حذف، برگرداندن یادداشت فقط روی همین گوشی انجام می‌شود.';
 
   @override
   String get textSyncExcluded => 'چه چیزهایی فقط روی همین گوشی می‌مانند';

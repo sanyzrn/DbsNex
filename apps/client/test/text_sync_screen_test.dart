@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/text_sync_pairing.dart';
@@ -11,6 +14,7 @@ import 'package:nex_client/screens/text_sync_screen.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 void main() {
@@ -88,6 +92,146 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Settings pairs, shows a partial pull, and Sync now retries the outbox',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final draft = (await h.services.captureText('My offline note'))!;
+      final token = 't' * 43;
+      var pushes = 0;
+      var pairs = 0;
+      var pulls = 0;
+      final remoteNote = {
+        'id': 'peer-note',
+        'type': 'text',
+        'content': 'A note sent by the other phone',
+        'created_at': '2026-12-10T00:00:00.000Z',
+        'updated_at': '2026-12-10T00:00:00.000Z',
+        'device_id': 'peer',
+        'rev': 1,
+        'tag_ids': <String>[],
+      };
+      final transport = MockClient((request) async {
+        if (request.url.host != 'sync.example.com') {
+          return http.Response('', 404);
+        }
+        switch (request.url.path) {
+          case '/auth/pair':
+            pairs++;
+            expect(jsonDecode(request.body), containsPair('scope', 'text-v1'));
+            return http.Response(
+              jsonEncode({
+                'device_id': 'device-fixture',
+                'library_id': 'library-fixture',
+                'token': token,
+                'scope': 'text-v1',
+              }),
+              201,
+            );
+          case '/sync/push':
+            expect(request.headers['authorization'], 'Bearer $token');
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['scope'], 'text-v1');
+            expect((body['notes'] as List).single['id'], draft.id);
+            if (++pushes == 1) return http.Response('', 503);
+            return http.Response(
+              jsonEncode({
+                'merged': [
+                  {'id': draft.id, 'rev': 1},
+                ],
+              }),
+              200,
+            );
+          case '/sync/pull':
+            expect(request.headers['authorization'], 'Bearer $token');
+            final page = ++pulls;
+            return http.Response(
+              jsonEncode({
+                'notes': [
+                  if (page == 1) remoteNote,
+                  if (page == 3)
+                    {
+                      ...remoteNote,
+                      'id': 'peer-later',
+                      'content': 'Foreground catch-up',
+                    },
+                ],
+                'tags': <Object>[],
+                'cursor': page < 3 ? '1' : '2',
+                'has_more': false,
+              }),
+              200,
+            );
+        }
+        return http.Response('', 404);
+      });
+      try {
+        await http.runWithClient(() async {
+          await tester.pumpWidget(h.app());
+          await tester.pumpAndSettle();
+
+          Future<void> openSync() async {
+            await openHomeSettings(tester);
+            final data = find.byKey(const ValueKey('settings-category-data'));
+            await tester.ensureVisible(data);
+            await tester.tap(data);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Device sync beta'));
+            await tester.pumpAndSettle();
+          }
+
+          await openSync();
+          final fields = find.descendant(
+            of: find.byType(TextSyncScreen),
+            matching: find.byType(TextField),
+          );
+          await tester.enterText(fields.at(0), 'https://sync.example.com');
+          await tester.enterText(fields.at(1), 'A' * 43);
+          await tester.pump();
+          await tester.tap(
+            find.widgetWithText(FilledButton, 'Pair and enable sync'),
+          );
+          await tester.pumpAndSettle();
+
+          expect(pairs, 1);
+          expect(pushes, 1);
+          expect(pulls, 1);
+          expect(find.text('Sync needs attention'), findsOneWidget);
+          expect(h.services.textSyncStatus.value.pending, isTrue);
+          Navigator.of(tester.element(find.byType(TextSyncScreen)))
+              .popUntil((route) => route.isFirst);
+          await tester.pumpAndSettle();
+          expect(find.text('A note sent by the other phone'), findsOneWidget);
+
+          await openSync();
+          await tester.tap(find.widgetWithText(FilledButton, 'Sync now'));
+          await tester.pumpAndSettle();
+          expect(find.text('All eligible text notes synced'), findsOneWidget);
+          expect(pushes, 2);
+          expect(pulls, 2);
+          expect(
+            (await h.services.timeline()).map((note) => note.id),
+            unorderedEquals([draft.id, 'peer-note']),
+          );
+
+          await tester.pump(NexAutoSyncServices.autoSyncInterval);
+          await tester.pumpAndSettle();
+          expect(pulls, 3);
+          Navigator.of(tester.element(find.byType(TextSyncScreen)))
+              .popUntil((route) => route.isFirst);
+          await tester.pumpAndSettle();
+          expect(find.text('Foreground catch-up'), findsOneWidget);
+          await tester.pumpWidget(const SizedBox.shrink());
+        }, () => transport);
+      } finally {
+        h.services.setTextSyncForeground(false);
+      }
+    },
+  );
 
   testWidgets('rejects non-HTTPS server addresses with clear guidance', (
     tester,

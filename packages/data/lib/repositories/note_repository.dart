@@ -1255,7 +1255,13 @@ AND NOT EXISTS (SELECT 1 FROM nex_meta WHERE key = 'sync_text_deleted/' || notes
       [id],
     );
     return rows.isEmpty
-        ? (eligible: true, pending: false, exists: false)
+        ? (
+            eligible: db.select('SELECT 1 FROM nex_meta WHERE key = ?', [
+              'sync_text_deleted/$id',
+            ]).isEmpty,
+            pending: false,
+            exists: false,
+          )
         : (
             eligible: rows.single['eligible'] == 1,
             pending: rows.single['sync_state'] == 'pending',
@@ -1267,6 +1273,9 @@ AND NOT EXISTS (SELECT 1 FROM nex_meta WHERE key = 'sync_text_deleted/' || notes
     db.execute("INSERT OR IGNORE INTO nex_meta (key, value) VALUES (?, '1')", [
       'sync_text_deleted/$id',
     ]);
+    db.execute('DELETE FROM nex_meta WHERE key = ?', [
+      'sync_text_base_rev/$id',
+    ]);
     savePlainSyncBaseHash(id, null);
   }
 
@@ -1277,6 +1286,22 @@ AND NOT EXISTS (SELECT 1 FROM nex_meta WHERE key = 'sync_text_deleted/' || notes
       'sync_text_base_hash/$noteId',
     ]);
     return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  /// The last authoritative revision applied to both the note and its tags.
+  int? plainSyncBaseRevision(String id) {
+    final rows = db.select('SELECT value FROM nex_meta WHERE key = ?', [
+      'sync_text_base_rev/$id',
+    ]);
+    return rows.isEmpty ? null : int.tryParse(rows.first['value'] as String);
+  }
+
+  void savePlainSyncBaseRevision(String id, int revision) {
+    db.execute(
+      'INSERT INTO nex_meta (key, value) VALUES (?, ?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      ['sync_text_base_rev/$id', '$revision'],
+    );
   }
 
   void savePlainSyncBaseHash(String noteId, String? content) {

@@ -813,6 +813,8 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nex
           PORT: "4000"
           NEX_TEST_MODE: "1"
+          NEX_ENABLE_TEXT_SYNC_BETA: "1"
+          AUTH_RATE_LIMIT: "1000"
           NEX_AUTO_MIGRATE: "0"
           # A page small enough that the pagination case can force three pages
           # without pushing 1,500 notes over HTTP, and limits high enough that
@@ -844,6 +846,7 @@ jobs:
         working-directory: packages/data
         env:
           RUN_SYNC_MATRIX: "1"
+          RUN_TEXT_SYNC_MATRIX: "1"
           SYNC_BASE_URL: http://127.0.0.1:4000
           # Must match the server's, so the pagination case knows how many
           # notes it takes to force a second page.
@@ -853,6 +856,7 @@ jobs:
         run: |
           dart pub get
           python3 ../../tools/require_tests.py --format dart -- dart test --reporter=json test/sync_matrix_test.dart
+          python3 ../../tools/require_tests.py --format dart -- dart test --reporter=json test/text_sync_matrix_test.dart
 
       - name: Backend log
         if: always()

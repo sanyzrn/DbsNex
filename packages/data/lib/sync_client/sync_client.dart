@@ -497,10 +497,10 @@ class SyncClient implements SyncPort {
           tagIds: tagIds,
         );
         if (textOnly) {
-          repo.savePlainSyncBaseHash(
-            id,
-            n['deleted_at'] != null ? null : n['content'] as String?,
-          );
+          if (n['deleted_at'] == null) {
+            repo.savePlainSyncBaseRevision(id, n['rev'] as int);
+            repo.savePlainSyncBaseHash(id, n['content'] as String?);
+          }
         }
       }
       if (!deferred) {
@@ -644,8 +644,10 @@ class SyncClient implements SyncPort {
     'deleted_at': note.deletedAt?.toUtc().toIso8601String(),
     'device_id': textOnly ? deviceId : note.deviceId,
     'rev': note.rev,
-    if (textOnly && !note.isDeleted)
+    if (textOnly && !note.isDeleted) ...{
       'base_content_hash': ?repo.plainSyncBaseHash(note.id),
+      'base_rev': ?repo.plainSyncBaseRevision(note.id),
+    },
     'tags': textOnly && note.isDeleted
         ? const []
         : note.tags.map((t) => t.toJson()).toList(),

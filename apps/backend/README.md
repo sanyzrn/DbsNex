@@ -36,7 +36,9 @@ reads fail open (06-development.md → Error Handling).
 - Build Android in debug or profile mode with
   `--dart-define=NEX_TEXT_SYNC_BETA=true`. Open **Settings → Data and backup →
   Device sync beta**. The same local library can pair again to the same test
-  library and HTTPS address after disconnect.
+  library and HTTPS address after disconnect. The server keeps text-sync
+  deletion markers without note contents so stale uploads cannot bring deleted
+  notes back after re-pairing.
 - For the local integration suite, use the synthetic device fixtures from
   CI's sync matrix. Set `NEX_TEST_MODE=1` only on the disposable matrix server
   so the suite can reset its fixture library. Run
