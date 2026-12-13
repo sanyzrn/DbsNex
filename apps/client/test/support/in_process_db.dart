@@ -680,8 +680,8 @@ class InProcessDb implements NexDb {
       _repo.listUpcomingReminders(limit: limit);
 
   @override
-  Future<List<Note>> reminderNotes({int limit = 500}) async =>
-      _repo.listReminderNotes(limit: limit);
+  Future<List<Note>> planNotes(DateTime from, DateTime until) async =>
+      _repo.listPlanNotes(from, until);
 
   @override
   Future<List<Note>> briefCandidates() async => _repo.listBriefCandidates();

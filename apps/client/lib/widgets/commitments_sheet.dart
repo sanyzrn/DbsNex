@@ -64,8 +64,7 @@ class _RecurringScreenState extends State<RecurringScreen>
     with WidgetsBindingObserver {
   List<NexCommitment>? _all;
   List<ScheduledNote> _scheduledNotes = const [];
-  List<Note> _reminderNotes = const [];
-  List<Note> _archiveReturns = const [];
+  int _planNotesRevision = 0;
   late String _view = widget.asPlan ? 'calendar' : 'all';
   bool _working = false;
   Timer? _clock;
@@ -110,13 +109,17 @@ class _RecurringScreenState extends State<RecurringScreen>
   }
 
   Future<void> _load() async {
-    final records = await nexLoadPlanRecords(widget.services);
+    final services = widget.services;
+    await services.releaseDueNotes();
+    final (commitments, scheduled) = await (
+      services.commitments(),
+      services.scheduledNotes(),
+    ).wait;
     if (!mounted) return;
     setState(() {
-      _all = records.commitments;
-      _scheduledNotes = records.scheduledNotes;
-      _reminderNotes = records.reminderNotes;
-      _archiveReturns = records.archiveReturns;
+      _all = commitments;
+      _scheduledNotes = scheduled;
+      _planNotesRevision++;
     });
   }
 

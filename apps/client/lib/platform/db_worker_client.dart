@@ -485,8 +485,8 @@ mixin _DbClient implements NexDb {
       _send<List<Note>>(_DbCommand.upcomingReminders, {'limit': limit});
 
   @override
-  Future<List<Note>> reminderNotes({int limit = 500}) =>
-      _send<List<Note>>(_DbCommand.reminderNotes, {'limit': limit});
+  Future<List<Note>> planNotes(DateTime from, DateTime until) =>
+      _send<List<Note>>(_DbCommand.planNotes, {'from': from, 'until': until});
 
   @override
   Future<List<Note>> briefCandidates() =>

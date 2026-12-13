@@ -5,7 +5,6 @@ import 'package:nex_ui/nex_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/display_date.dart';
 import 'due_label.dart';
-import 'feature_label.dart';
 import 'plan_calendar_model.dart';
 import 'plan_calendar_sheets.dart';
 
@@ -43,9 +42,9 @@ class PlanAgendaTile extends StatelessWidget {
     final muted = entry.isOptional || entry.isAdvanceAlert || entry.isDone;
 
     final clock = nexDueClock(context, entry.at);
-    final title = _headline(context, l10n);
+    final title = _headline(l10n);
     final detail = _detailLine(context, l10n, persian: persian);
-    final statusBadge = _statusBadge(context, l10n, scheme, accent);
+    final statusBadge = _statusBadge(l10n, scheme, accent);
 
     final background = entry.isOptional || entry.isAdvanceAlert
         ? scheme.surfaceContainerLow
@@ -196,11 +195,7 @@ class PlanAgendaTile extends StatelessWidget {
                         ),
                         if (onMoveOrSnooze != null)
                           IconButton(
-                            tooltip: nexLabel(
-                              context,
-                              'Move or snooze',
-                              'جابه‌جایی یا تعویق',
-                            ),
+                            tooltip: l10n.planMoveOrSnooze,
                             icon: const Icon(Icons.more_time),
                             onPressed: onMoveOrSnooze,
                           )
@@ -227,30 +222,25 @@ class PlanAgendaTile extends StatelessWidget {
     );
   }
 
-  String _headline(BuildContext context, AppLocalizations l10n) {
+  String _headline(AppLocalizations l10n) {
     if (entry.kind == PlanEntryKind.dailyNudge) return l10n.nudgeTitle;
     if (entry.title.isNotEmpty) return entry.title;
     final note = entry.note;
     if (note != null) return l10n.noteType(note.type.wireName);
-    return nexLabel(context, 'Scheduled note', 'یادداشت زمان‌بندی‌شده');
+    return l10n.planScheduledNote;
   }
 
   Widget? _statusBadge(
-    BuildContext context,
     AppLocalizations l10n,
     ColorScheme scheme,
     Color accent,
   ) {
     if (entry.isAdvanceAlert) {
-      return _Pill(
-        label: nexLabel(context, 'Advance alert', 'پیش‌آگاهی'),
-        color: accent,
-        outlined: true,
-      );
+      return _Pill(label: l10n.planAdvanceAlert, color: accent, outlined: true);
     }
     if (entry.isOptional) {
       return _Pill(
-        label: nexLabel(context, 'Optional', 'اختیاری'),
+        label: l10n.planOptional,
         color: scheme.onSurfaceVariant,
         outlined: true,
       );
@@ -260,7 +250,7 @@ class PlanAgendaTile extends StatelessWidget {
     }
     if (entry.isDone) {
       return _Pill(
-        label: nexLabel(context, 'Done', 'انجام شد'),
+        label: l10n.planReminderDone,
         color: scheme.onSurfaceVariant,
         outlined: true,
       );
@@ -293,11 +283,7 @@ class PlanAgendaTile extends StatelessWidget {
             persian: persian,
             time: true,
           );
-          return nexLabel(
-            context,
-            'Actual due: $dueText',
-            'سررسید اصلی: $dueText',
-          );
+          return l10n.planActualDue(dueText);
         }
         final parts = <String>[];
         if (entry.originalDueAt case final orig?) {
@@ -307,54 +293,26 @@ class PlanAgendaTile extends StatelessWidget {
             persian: persian,
             time: true,
           );
-          parts.add(
-            nexLabel(
-              context,
-              'Moved from $origText',
-              'جابه‌جا شده از $origText',
-            ),
-          );
+          parts.add(l10n.planMovedFrom(origText));
         }
         if (entry.sameDayAdvanceAt case final alert?) {
           final clock = nexDueClock(context, alert);
-          parts.add(
-            nexLabel(
-              context,
-              'Advance alert from $clock',
-              'پیش‌آگاهی از ساعت $clock',
-            ),
-          );
+          parts.add(l10n.planAdvanceFrom(clock));
         }
         return parts.isEmpty ? null : parts.join(' · ');
       case PlanEntryKind.scheduledNote:
-        return nexLabel(
-          context,
-          'Appears in timeline at ${nexDueClock(context, entry.at)}',
-          'ساعت ${nexDueClock(context, entry.at)} در خط زمانی ظاهر می‌شود',
-        );
+        return l10n.planTimelineArrival(nexDueClock(context, entry.at));
       case PlanEntryKind.noteReminder:
         if (entry.clearsOnDone && !entry.isDone) {
           return l10n.remindClearsOnCard;
         }
         return null;
       case PlanEntryKind.archiveReturn:
-        return nexLabel(
-          context,
-          'Returns to timeline from Archive',
-          'از بایگانی به خط زمانی برمی‌گردد',
-        );
+        return l10n.planArchiveReturnDetail;
       case PlanEntryKind.dailyNudge:
         return dailyNudgeMemories
-            ? nexLabel(
-                context,
-                'Only if something is waiting or a memory matches',
-                'فقط اگر موردی در انتظار یا خاطره‌ای باشد',
-              )
-            : nexLabel(
-                context,
-                'Only if something is waiting — quiet days stay silent',
-                'فقط اگر موردی در انتظار باشد؛ روزهای خلوت ساکت است',
-              );
+            ? l10n.planNudgeWithMemories
+            : l10n.planNudgeWithoutMemories;
     }
   }
 }

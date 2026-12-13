@@ -2723,17 +2723,31 @@ LIMIT ?
   }
 
   @override
-  List<Note> listReminderNotes({int limit = 500}) {
+  List<Note> listPlanNotes(DateTime from, DateTime until) {
+    // Use the UTC date boundary as a prefix. Dart omits zero microseconds
+    // before Z, so the full ISO string can sort after the first microsecond.
+    String boundary(DateTime date) =>
+        date.toUtc().toIso8601String().split('Z').first;
+    final start = boundary(from);
+    final end = boundary(until);
     final rows = db.select(
       '''
-SELECT * FROM notes
-WHERE deleted_at IS NULL
-  AND scheduled_until IS NULL
-  AND due_at IS NOT NULL
-ORDER BY due_at ASC
-LIMIT ?
+WITH plan_ids AS (
+  SELECT id FROM notes
+  WHERE deleted_at IS NULL AND scheduled_until IS NULL
+    AND due_at >= ? AND due_at < ?
+  UNION
+  SELECT id FROM notes
+  WHERE deleted_at IS NULL AND scheduled_until IS NULL
+    AND due_repeat IN ('daily', 'weekly') AND due_at < ?
+  UNION
+  SELECT id FROM notes
+  WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL
+    AND set_aside_until >= ? AND set_aside_until < ?
+)
+SELECT n.* FROM plan_ids JOIN notes n USING (id)
 ''',
-      [limit],
+      [start, end, start, start, end],
     );
     return _withTags(rows);
   }

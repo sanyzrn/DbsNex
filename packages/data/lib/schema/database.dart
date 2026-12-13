@@ -259,6 +259,16 @@ CREATE TABLE IF NOT EXISTS note_tags (
       'CREATE INDEX IF NOT EXISTS idx_notes_sync_state ON notes(sync_state);',
     );
     db.execute('CREATE INDEX IF NOT EXISTS idx_notes_due_at ON notes(due_at);');
+    db.execute('''
+CREATE INDEX IF NOT EXISTS idx_notes_plan_repeat ON notes(due_at)
+WHERE deleted_at IS NULL AND scheduled_until IS NULL
+  AND due_repeat IN ('daily', 'weekly');
+''');
+    db.execute('''
+CREATE INDEX IF NOT EXISTS idx_notes_archive_return ON notes(set_aside_until)
+WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL
+  AND set_aside_until IS NOT NULL;
+''');
     // The timeline's own order (PERF-05): live notes, pinned first, then the
     // most recently changed. Without it every timeline read — after every
     // capture, edit, pin and note close — scanned all live rows and sorted

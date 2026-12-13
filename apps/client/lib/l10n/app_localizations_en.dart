@@ -410,6 +410,113 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeProfileMenu => 'Profile menu';
 
   @override
+  String get planRecurringItem => 'Recurring item';
+
+  @override
+  String get planRecurringItems => 'Recurring items';
+
+  @override
+  String get planScheduledNote => 'Scheduled note';
+
+  @override
+  String get planScheduledNotes => 'Scheduled notes';
+
+  @override
+  String get planNoteReminder => 'Note reminder';
+
+  @override
+  String get planReminders => 'Reminders';
+
+  @override
+  String get planArchiveReturn => 'Archive return';
+
+  @override
+  String get planMoveOrSnooze => 'Move or snooze';
+
+  @override
+  String get planAdvanceAlert => 'Advance alert';
+
+  @override
+  String get planOptional => 'Optional';
+
+  @override
+  String get planReminderDone => 'Done';
+
+  @override
+  String planActualDue(String when) {
+    return 'Actual due: $when';
+  }
+
+  @override
+  String planMovedFrom(String when) {
+    return 'Moved from $when';
+  }
+
+  @override
+  String planAdvanceFrom(String when) {
+    return 'Advance alert from $when';
+  }
+
+  @override
+  String planTimelineArrival(String when) {
+    return 'Appears in timeline at $when';
+  }
+
+  @override
+  String get planArchiveReturnDetail => 'Returns to timeline from Archive';
+
+  @override
+  String get planNudgeWithMemories =>
+      'Only if something is waiting or a memory matches';
+
+  @override
+  String get planNudgeWithoutMemories =>
+      'Only if something is waiting — quiet days stay silent';
+
+  @override
+  String get planNudgeExplanation =>
+      'Optional daily check-in. It only notifies when something is waiting or a memory matches — quiet days stay silent.';
+
+  @override
+  String get planPreviousPeriod => 'Previous';
+
+  @override
+  String get planNextPeriod => 'Next';
+
+  @override
+  String get planWeek => 'Week';
+
+  @override
+  String get planMonth => 'Month';
+
+  @override
+  String planAgendaCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get planNothingScheduled => 'Nothing scheduled for this day.';
+
+  @override
+  String get planNoEntriesOfType => 'Nothing of this type on this day.';
+
+  @override
+  String get planShowAllTypes => 'Show all types';
+
+  @override
+  String get planNotesRetry => 'Retry loading notes';
+
+  @override
   String get planTitle => 'Plan';
 
   @override

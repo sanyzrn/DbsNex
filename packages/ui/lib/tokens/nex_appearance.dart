@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/nex_route_background.dart';
 import '../widgets/nex_theme_texture.dart';
 import 'nex_tokens.dart';
 
@@ -401,40 +402,37 @@ class NexAppBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final base = context.nexVisualStyle.baseColor;
-    if (pattern == NexBackgroundPattern.plain) {
-      return ColoredBox(
-        color: base,
-        child: NexTextureBackdrop(
-          texture: texture,
-          opacityScale: textureOpacityScale,
-          child: child,
-        ),
-      );
-    }
+    final CustomPainter? painter = switch ((pattern, texture)) {
+      (NexBackgroundPattern.plain, NexThemeTexture.none) => null,
+      (NexBackgroundPattern.plain, _) => NexTexturePainter.forTheme(
+        context,
+        texture: texture,
+        opacityScale: textureOpacityScale,
+      ),
+      _ => _BackgroundPainter(
+        pattern: pattern,
+        brightness: theme.brightness,
+        accent: theme.colorScheme.primary,
+        pixelRatio: MediaQuery.devicePixelRatioOf(context),
+      ),
+    };
+    if (painter == null) return ColoredBox(color: base, child: child);
     return ColoredBox(
       color: base,
-      child: RepaintBoundary(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Its own repaint boundary, so the pattern's picture is recorded
-            // once and merely referenced while the page above it scrolls:
-            // sharing the stack's boundary kept the pattern inside the
-            // repaints the scrolling child caused, and its vector commands
-            // ran again on every frame the list moved. The painter draws a
-            // raster-cached image, so even the raster side is one quad.
-            RepaintBoundary(
-              child: CustomPaint(
-                painter: _BackgroundPainter(
-                  pattern: pattern,
-                  brightness: theme.brightness,
-                  accent: theme.colorScheme.primary,
-                  pixelRatio: MediaQuery.devicePixelRatioOf(context),
-                ),
+      child: NexRouteBackground(
+        anchor: context,
+        base: base,
+        painter: painter,
+        child: RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              IgnorePointer(
+                child: RepaintBoundary(child: CustomPaint(painter: painter)),
               ),
-            ),
-            child,
-          ],
+              child,
+            ],
+          ),
         ),
       ),
     );

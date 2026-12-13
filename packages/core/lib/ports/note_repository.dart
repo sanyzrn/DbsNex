@@ -92,10 +92,10 @@ abstract interface class NoteRepository {
   /// the record and the alarm is a copy of it.
   List<Note> listUpcomingReminders({int limit});
 
-  /// Every live, non-scheduled note carrying a reminder — including past
-  /// one-time reminders that have not been cleared and all repeating series —
-  /// soonest first, for the Plan calendar.
-  List<Note> listReminderNotes({int limit});
+  /// Notes with a reminder or Archive return from local midnight [from]
+  /// up to (but excluding) local midnight [until].
+  /// Repeating reminders may have started before [from].
+  List<Note> listPlanNotes(DateTime from, DateTime until);
 
   /// The daily brief's candidate set: every live note the choosing may pick
   /// from, read from the library itself rather than from the timeline's

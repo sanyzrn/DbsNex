@@ -662,6 +662,174 @@ abstract class AppLocalizations {
   /// **'Profile menu'**
   String get homeProfileMenu;
 
+  /// No description provided for @planRecurringItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring item'**
+  String get planRecurringItem;
+
+  /// No description provided for @planRecurringItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring items'**
+  String get planRecurringItems;
+
+  /// No description provided for @planScheduledNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled note'**
+  String get planScheduledNote;
+
+  /// No description provided for @planScheduledNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled notes'**
+  String get planScheduledNotes;
+
+  /// No description provided for @planNoteReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Note reminder'**
+  String get planNoteReminder;
+
+  /// No description provided for @planReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get planReminders;
+
+  /// No description provided for @planArchiveReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive return'**
+  String get planArchiveReturn;
+
+  /// No description provided for @planMoveOrSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or snooze'**
+  String get planMoveOrSnooze;
+
+  /// No description provided for @planAdvanceAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Advance alert'**
+  String get planAdvanceAlert;
+
+  /// No description provided for @planOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get planOptional;
+
+  /// No description provided for @planReminderDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get planReminderDone;
+
+  /// No description provided for @planActualDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual due: {when}'**
+  String planActualDue(String when);
+
+  /// No description provided for @planMovedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved from {when}'**
+  String planMovedFrom(String when);
+
+  /// No description provided for @planAdvanceFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Advance alert from {when}'**
+  String planAdvanceFrom(String when);
+
+  /// No description provided for @planTimelineArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Appears in timeline at {when}'**
+  String planTimelineArrival(String when);
+
+  /// No description provided for @planArchiveReturnDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Returns to timeline from Archive'**
+  String get planArchiveReturnDetail;
+
+  /// No description provided for @planNudgeWithMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Only if something is waiting or a memory matches'**
+  String get planNudgeWithMemories;
+
+  /// No description provided for @planNudgeWithoutMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Only if something is waiting — quiet days stay silent'**
+  String get planNudgeWithoutMemories;
+
+  /// No description provided for @planNudgeExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional daily check-in. It only notifies when something is waiting or a memory matches — quiet days stay silent.'**
+  String get planNudgeExplanation;
+
+  /// No description provided for @planPreviousPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get planPreviousPeriod;
+
+  /// No description provided for @planNextPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get planNextPeriod;
+
+  /// No description provided for @planWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get planWeek;
+
+  /// No description provided for @planMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get planMonth;
+
+  /// No description provided for @planAgendaCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String planAgendaCount(int count);
+
+  /// No description provided for @planNothingScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing scheduled for this day.'**
+  String get planNothingScheduled;
+
+  /// No description provided for @planNoEntriesOfType.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing of this type on this day.'**
+  String get planNoEntriesOfType;
+
+  /// No description provided for @planShowAllTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all types'**
+  String get planShowAllTypes;
+
+  /// No description provided for @planNotesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry loading notes'**
+  String get planNotesRetry;
+
   /// No description provided for @planTitle.
   ///
   /// In en, this message translates to:

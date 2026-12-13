@@ -558,8 +558,8 @@ extension _CommitmentList on _RecurringScreenState {
   Widget _buildPlanCalendar(List<NexCommitment> shown) => RecurringCalendar(
     commitments: shown,
     scheduledNotes: _scheduledNotes,
-    reminderNotes: _reminderNotes,
-    archiveReturns: _archiveReturns,
+    loadNotes: widget.services.planNotes,
+    notesRevision: _planNotesRevision,
     dailyNudgeEnabled: widget.services.preferences.dailyNudge,
     dailyNudgeMinutes: widget.services.preferences.dailyNudgeMinutes,
     dailyNudgeMemories: widget.services.preferences.dailyNudgeMemories,

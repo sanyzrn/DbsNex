@@ -24,9 +24,8 @@ extension NexScheduledServices on NexServices {
 
   Future<List<ScheduledNote>> scheduledNotes() => worker.scheduledNotes();
 
-  /// Live, non-scheduled notes that carry a reminder, soonest first.
-  Future<List<Note>> reminderNotes({int limit = 500}) =>
-      worker.reminderNotes(limit: limit);
+  Future<List<Note>> planNotes(DateTime from, DateTime until) =>
+      worker.planNotes(from, until);
 
   /// The device's preferences, for surfaces like Plan that read and edit
   /// Daily Nudge settings alongside scheduled records.

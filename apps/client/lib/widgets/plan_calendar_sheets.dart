@@ -12,42 +12,12 @@ import '../platform/reminders.dart';
 import '../screens/scheduled_screen.dart';
 import 'collection_page.dart';
 import 'due_label.dart';
-import 'feature_label.dart';
 import 'nex_banner.dart';
 import 'nex_dialog.dart';
 import 'nex_shelf.dart';
 import 'nex_time_picker.dart';
 import 'plan_calendar_model.dart';
 import 'schedule_picker.dart';
-
-/// Snapshot of all core Nex records shown on the Plan calendar.
-typedef NexPlanRecords = ({
-  List<NexCommitment> commitments,
-  List<ScheduledNote> scheduledNotes,
-  List<Note> reminderNotes,
-  List<Note> archiveReturns,
-});
-
-/// Reads all core Nex scheduled records together, releasing any due scheduled
-/// notes first so already-arrived notes never appear as still waiting.
-Future<NexPlanRecords> nexLoadPlanRecords(NexServices services) async {
-  await services.releaseDueNotes();
-  final (commitments, scheduled, reminders, setAside) = await (
-    services.commitments(),
-    services.scheduledNotes(),
-    services.reminderNotes(),
-    services.listSetAside(),
-  ).wait;
-  return (
-    commitments: commitments,
-    scheduledNotes: scheduled,
-    reminderNotes: reminders,
-    archiveReturns: [
-      for (final note in setAside)
-        if (note.setAsideUntil != null) note,
-    ],
-  );
-}
 
 /// Opens a note from the Plan calendar without executing any scheduled action.
 Future<void> nexOpenPlanNote(
@@ -69,26 +39,26 @@ nexPlanKindStyle(BuildContext context, PlanEntryKind kind) {
   final scheme = Theme.of(context).colorScheme;
   return switch (kind) {
     PlanEntryKind.recurring => (
-      label: nexLabel(context, 'Recurring item', 'تکرارشونده'),
-      shortLabel: nexLabel(context, 'Recurring items', 'تکرارشونده'),
+      label: l10n.planRecurringItem,
+      shortLabel: l10n.planRecurringItems,
       icon: Icons.event_repeat_outlined,
       color: scheme.primary,
     ),
     PlanEntryKind.scheduledNote => (
-      label: nexLabel(context, 'Scheduled note', 'یادداشت زمان‌بندی‌شده'),
-      shortLabel: nexLabel(context, 'Scheduled notes', 'یادداشت زمان‌بندی‌شده'),
+      label: l10n.planScheduledNote,
+      shortLabel: l10n.planScheduledNotes,
       icon: Icons.schedule_send_outlined,
       color: NexHue.sky.on(context),
     ),
     PlanEntryKind.noteReminder => (
-      label: nexLabel(context, 'Note reminder', 'یادآور یادداشت'),
-      shortLabel: nexLabel(context, 'Reminders', 'یادآورها'),
+      label: l10n.planNoteReminder,
+      shortLabel: l10n.planReminders,
       icon: Icons.notifications_outlined,
       color: NexHue.teal.on(context),
     ),
     PlanEntryKind.archiveReturn => (
-      label: nexLabel(context, 'Archive return', 'بازگشت از بایگانی'),
-      shortLabel: nexLabel(context, 'Archive', 'بایگانی'),
+      label: l10n.planArchiveReturn,
+      shortLabel: l10n.setAsidePageTitle,
       icon: Icons.unarchive_outlined,
       color: NexHue.amber.on(context),
     ),
@@ -146,11 +116,7 @@ Future<bool> nexShowScheduledNoteSheet(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        nexLabel(
-                          ctx,
-                          'Scheduled note',
-                          'یادداشت زمان‌بندی‌شده',
-                        ),
+                        l10n.planScheduledNote,
                         style: theme.textTheme.titleLarge,
                       ),
                       const SizedBox(height: 2),
@@ -349,11 +315,7 @@ Future<void> nexShowDailyNudgeSheet(
               Text(l10n.nudgeTitle, style: theme.textTheme.titleLarge),
               const SizedBox(height: NexSpacing.xs),
               Text(
-                nexLabel(
-                  ctx,
-                  'Optional daily check-in. It only notifies when something is waiting or a memory matches — quiet days stay silent.',
-                  'یادآوری اختیاری روزانه. فقط وقتی موردی در انتظار باشد یا خاطره‌ای برای آن روز وجود داشته باشد اعلان می‌دهد؛ روزهای خلوت ساکت می‌ماند.',
-                ),
+                l10n.planNudgeExplanation,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                   height: 1.45,

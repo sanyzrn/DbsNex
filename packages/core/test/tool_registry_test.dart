@@ -96,7 +96,7 @@ class _FakeNoteRepository implements NoteRepository {
   List<Note> listUpcomingReminders({int limit = 200}) => [];
 
   @override
-  List<Note> listReminderNotes({int limit = 500}) => [];
+  List<Note> listPlanNotes(DateTime from, DateTime until) => [];
 
   @override
   List<Note> listBriefCandidates() => [];

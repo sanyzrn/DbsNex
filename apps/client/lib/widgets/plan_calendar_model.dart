@@ -126,19 +126,11 @@ Map<DateTime, List<PlanAgendaEntry>> buildPlanCalendarEntries(
   final fromDay = _dateOnly(from);
   final toDay = _dateOnly(to);
   if (toDay.isBefore(fromDay)) return const {};
-  final endOfRange = DateTime(
-    toDay.year,
-    toDay.month,
-    toDay.day,
-    23,
-    59,
-    59,
-    999,
-  );
+  final until = DateTime(toDay.year, toDay.month, toDay.day + 1);
   final today = _dateOnly(now);
 
   bool inRange(DateTime local) =>
-      !local.isBefore(fromDay) && !local.isAfter(endOfRange);
+      !local.isBefore(fromDay) && local.isBefore(until);
 
   final byDay = <DateTime, List<PlanAgendaEntry>>{};
   void add(PlanAgendaEntry entry) {
@@ -162,8 +154,10 @@ Map<DateTime, List<PlanAgendaEntry>> buildPlanCalendarEntries(
     final occurrences = nexOccurrences(
       commitment,
       from: fromDay,
-      to: endOfRange,
-      max: 200,
+      to: until.subtract(const Duration(microseconds: 1)),
+      // An hourly schedule is the densest. Allow for a moved occurrence
+      // alongside the regular slots in this window.
+      max: until.difference(fromDay).inHours + 2,
     );
     final seenOccurrenceMs = <int>{};
     final dueDays = <DateTime>{};
@@ -240,11 +234,14 @@ Map<DateTime, List<PlanAgendaEntry>> buildPlanCalendarEntries(
       continue;
     }
     final start = stored.toLocal();
+    if (!start.isBefore(until) ||
+        (note.dueRepeat == NoteRepeat.once && start.isBefore(fromDay))) {
+      continue;
+    }
     final startDay = _dateOnly(start);
     final title = _notePreview(note);
     switch (note.dueRepeat) {
       case NoteRepeat.once:
-        if (!inRange(start)) break;
         final done = note.reminderAckedAt != null;
         add(
           PlanAgendaEntry(

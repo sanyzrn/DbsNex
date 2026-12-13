@@ -5,6 +5,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 ## Unreleased
 
 - **See everything scheduled in one Plan calendar.** Open Plan from Home to browse recurring items (with moves, snoozes, skips, and distinct advance alerts), scheduled notes, one-time and repeating note reminders, Archive return dates, and optional Daily Nudge markers together in one week or month calendar. Filter by type and tap any entry to open the item or its controls without triggering its action.
+- **Keep the theme steady as pages move.** The background pattern stays in place when you open a page, go back, or swipe to return.
 - **Follow feeds faster and keep them in backups.** Paste a site’s homepage to discover its RSS or Atom feed automatically, pull down or tap Refresh to update all feeds at once, open articles in your browser without saving, and keep your subscriptions in Complete Backups. Related-note suggestions ignore common short stop words and match Persian ZWNJ and space spellings cleanly.
 - **Keep link capture, reading, and saved filters reliable.** Ordinary dotted text like version numbers or filenames stays a plain note when pasted, reader mode preserves line breaks in multi-paragraph quotes and shows refresh progress, saved filter menus stay within reach, and starter tags appear in Persian inside the filter sheet.
 - **Keep edits safe in the device sync beta.** Changes to tags no longer undo text edits or tag renames from another phone. Removed notes stay deleted when an older device reconnects.

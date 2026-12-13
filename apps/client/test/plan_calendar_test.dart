@@ -215,6 +215,31 @@ void main() {
       );
     });
 
+    test('hourly occurrences continue through the end of the month', () {
+      final from = DateTime(2026, 6);
+      final lastDay = DateTime(2026, 6, 30);
+      final byDay = buildPlanCalendarEntries(
+        PlanCalendarData(
+          commitments: [
+            NexCommitment(
+              id: 'hourly',
+              title: 'Hourly check',
+              cadence: NexCadence.hours,
+              every: 1,
+              dueAt: from,
+              createdAt: from,
+              updatedAt: from,
+            ),
+          ],
+        ),
+        from: from,
+        to: lastDay,
+        now: from,
+      );
+      expect(byDay.keys, hasLength(30));
+      expect(byDay[lastDay], hasLength(24));
+    });
+
     test('reflects recurring skips, snoozes, and paused state accurately', () {
       final now = DateTime(2026, 3, 2, 7, 0);
       final base = NexCommitment(
@@ -270,6 +295,65 @@ void main() {
   });
 
   group('Plan screen widget & live data changes', () {
+    testWidgets('Plan from the dock shows reminders beyond the old cap', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final harness = await NexTestHarness.create(
+        preferences: {'appearance.solar_calendar': false},
+      );
+      addTearDown(harness.dispose);
+
+      final now = DateTime.now();
+      final today = DateUtils.dateOnly(now);
+      final old = DateTime(today.year, today.month - 3, 1);
+      for (var i = 0; i < 501; i++) {
+        final note = (await harness.db.captureText('Old reminder $i'))!;
+        await harness.db.setDueAt(note.id, old);
+      }
+      final recent = (await harness.db.captureText('Recent reminder'))!;
+      await harness.db.setDueAt(
+        recent.id,
+        today.add(const Duration(hours: 1)),
+        clears: true,
+      );
+      final repeating = (await harness.db.captureText('Older daily reminder'))!;
+      await harness.db.setDueAt(
+        repeating.id,
+        old.add(const Duration(days: 1)),
+        repeat: NoteRepeat.daily,
+      );
+      final nextMonth = DateTime(today.year, today.month + 1);
+      final future = (await harness.db.captureText('Next month reminder'))!;
+      await harness.db.setDueAt(future.id, nextMonth);
+
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Plan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecurringCalendar), findsOneWidget);
+      final notes = await harness.services.planNotes(
+        DateTime(today.year, today.month),
+        nextMonth,
+      );
+      expect(
+        notes.map((note) => note.id),
+        containsAll([recent.id, repeating.id]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Recent reminder'), findsOneWidget);
+      expect(find.text('Older daily reminder'), findsOneWidget);
+      expect(find.text('Next month reminder'), findsNothing);
+
+      await tester.tap(find.byTooltip('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next month reminder'), findsOneWidget);
+      expect(find.text('Older daily reminder'), findsOneWidget);
+      expect(find.text('Recent reminder'), findsNothing);
+    });
+
     testWidgets(
       'shows mixed agenda, filters by type, and opens items without executing actions',
       (tester) async {
@@ -399,7 +483,7 @@ void main() {
           expect(find.text('Call Sam'), findsOneWidget);
           await tapVisible(find.text('Call Sam'));
           expect(find.byType(NoteDetailSheet), findsOneWidget);
-          expect((await harness.services.reminderNotes()).length, 1);
+          expect((await harness.db.getById(reminderNote.id))!.dueAt, isNotNull);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
 

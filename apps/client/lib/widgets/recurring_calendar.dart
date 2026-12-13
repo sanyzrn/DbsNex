@@ -3,8 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import '../l10n/app_localizations.dart';
 import '../platform/display_date.dart';
-import 'feature_label.dart';
 import 'plan_agenda_tile.dart';
 import 'plan_calendar_model.dart';
 import 'plan_calendar_sheets.dart';
@@ -32,6 +32,8 @@ class RecurringCalendar extends StatefulWidget {
     this.scheduledNotes = const [],
     this.reminderNotes = const [],
     this.archiveReturns = const [],
+    this.loadNotes,
+    this.notesRevision = 0,
     this.dailyNudgeEnabled = false,
     this.dailyNudgeMinutes,
     this.dailyNudgeMemories = true,
@@ -59,6 +61,8 @@ class RecurringCalendar extends StatefulWidget {
   final List<ScheduledNote> scheduledNotes;
   final List<Note> reminderNotes;
   final List<Note> archiveReturns;
+  final Future<List<Note>> Function(DateTime from, DateTime until)? loadNotes;
+  final int notesRevision;
   final bool dailyNudgeEnabled;
   final int? dailyNudgeMinutes;
   final bool dailyNudgeMemories;
@@ -77,6 +81,8 @@ class RecurringCalendar extends StatefulWidget {
 class _RecurringCalendarState extends State<RecurringCalendar> {
   bool _month = true;
   PlanEntryKind? _filter;
+  (DateTime, DateTime, int)? _requestedRange;
+  Future<List<Note>>? _notes;
   late DateTime _anchor = DateUtils.dateOnly(
     widget.today ?? widget.now ?? DateTime.now(),
   );
@@ -93,6 +99,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
   @override
   void didUpdateWidget(covariant RecurringCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.loadNotes != widget.loadNotes) _requestedRange = null;
     if (!widget.dailyNudgeEnabled && _filter == PlanEntryKind.dailyNudge) {
       _filter = null;
     }
@@ -196,18 +203,51 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
       day.month,
       day.day,
     ).difference(DateTime.utc(_today.year, _today.month, _today.day)).inDays;
-    if (diff == 0) return nexLabel(context, 'Today', 'امروز');
-    if (diff == 1) return nexLabel(context, 'Tomorrow', 'فردا');
-    if (diff == -1) return nexLabel(context, 'Yesterday', 'دیروز');
+    final l10n = AppLocalizations.of(context);
+    if (diff == 0) return l10n.remindDayToday;
+    if (diff == 1) return l10n.remindDayTomorrow;
+    if (diff == -1) return l10n.timelineGroupYesterday;
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final (from, to) = _range;
+    final load = widget.loadNotes;
+    if (load == null) return _calendar(context, from, to);
+    final request = (from, to, widget.notesRevision);
+    if (_requestedRange != request) {
+      _requestedRange = request;
+      _notes = load(from, DateTime(to.year, to.month, to.day + 1));
+    }
+    return FutureBuilder(
+      future: _notes,
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        return _calendar(
+          context,
+          from,
+          to,
+          notes: loading ? const [] : snapshot.data ?? const [],
+          loading: loading,
+          failed: snapshot.hasError && !loading,
+        );
+      },
+    );
+  }
+
+  Widget _calendar(
+    BuildContext context,
+    DateTime from,
+    DateTime to, {
+    List<Note>? notes,
+    bool loading = false,
+    bool failed = false,
+  }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final minimal = context.nexVisualStyle.minimal;
-    final (from, to) = _range;
+    final l10n = AppLocalizations.of(context);
     final activeFilter =
         (_filter == PlanEntryKind.dailyNudge && !widget.dailyNudgeEnabled)
         ? null
@@ -216,8 +256,8 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     final data = PlanCalendarData(
       commitments: widget.commitments,
       scheduledNotes: widget.scheduledNotes,
-      reminderNotes: widget.reminderNotes,
-      archiveReturns: widget.archiveReturns,
+      reminderNotes: notes ?? widget.reminderNotes,
+      archiveReturns: notes ?? widget.archiveReturns,
       dailyNudgeEnabled: widget.dailyNudgeEnabled,
       dailyNudgeMinutes: widget.dailyNudgeMinutes,
       dailyNudgeMemories: widget.dailyNudgeMemories,
@@ -265,7 +305,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: nexLabel(context, 'Previous', 'قبلی'),
+                    tooltip: l10n.planPreviousPeriod,
                     icon: const Icon(Icons.navigate_before),
                     onPressed: () => _step(-1),
                   ),
@@ -281,7 +321,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
                     ),
                   ),
                   IconButton(
-                    tooltip: nexLabel(context, 'Next', 'بعدی'),
+                    tooltip: l10n.planNextPeriod,
                     icon: const Icon(Icons.navigate_next),
                     onPressed: () => _step(1),
                   ),
@@ -297,14 +337,8 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
                   SegmentedButton<bool>(
                     showSelectedIcon: false,
                     segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(nexLabel(context, 'Week', 'هفته')),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(nexLabel(context, 'Month', 'ماه')),
-                      ),
+                      ButtonSegment(value: false, label: Text(l10n.planWeek)),
+                      ButtonSegment(value: true, label: Text(l10n.planMonth)),
                     ],
                     selected: {_month},
                     onSelectionChanged: (value) => setState(() {
@@ -317,7 +351,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
                       key: const ValueKey('plan-jump-today'),
                       onPressed: _jumpToToday,
                       icon: const Icon(Icons.today_outlined, size: 18),
-                      label: Text(nexLabel(context, 'Today', 'امروز')),
+                      label: Text(l10n.remindDayToday),
                     ),
                 ],
               ),
@@ -333,7 +367,16 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         // Selected-day heading + count.
         _agendaHeader(context, selectedEntries, activeFilter: activeFilter),
         const SizedBox(height: NexSpacing.sm),
-        if (selectedEntries.isEmpty)
+        if (loading)
+          const Center(child: CircularProgressIndicator())
+        else if (failed)
+          Center(
+            child: TextButton(
+              onPressed: () => setState(() => _requestedRange = null),
+              child: Text(AppLocalizations.of(context).planNotesRetry),
+            ),
+          ),
+        if (!loading && !failed && selectedEntries.isEmpty)
           _emptyDay(
             context,
             activeFilter: activeFilter,
@@ -387,6 +430,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     Map<PlanEntryKind, int> counts,
     PlanEntryKind? activeFilter,
   ) {
+    final l10n = AppLocalizations.of(context);
     final kinds = [
       PlanEntryKind.recurring,
       PlanEntryKind.scheduledNote,
@@ -400,7 +444,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         children: [
           PlanFilterChip(
             key: const ValueKey('plan-filter-all'),
-            label: nexLabel(context, 'All', 'همه'),
+            label: l10n.all,
             selected: activeFilter == null,
             color: Theme.of(context).colorScheme.primary,
             onTap: () => setState(() => _filter = null),
@@ -436,18 +480,15 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final relative = _relativeDayTag(context, _selected);
     final concreteCount = planDayMarkerCount(entries, filter: activeFilter);
     final hasOnlyOptional = concreteCount == 0 && entries.isNotEmpty;
     final countLabel = hasOnlyOptional
-        ? nexLabel(context, 'Optional', 'اختیاری')
+        ? l10n.planOptional
         : concreteCount == 0
         ? null
-        : nexLabel(
-            context,
-            concreteCount == 1 ? '1 item' : '$concreteCount items',
-            '${_digits(concreteCount)} مورد',
-          );
+        : l10n.planAgendaCount(concreteCount);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
       child: Row(
@@ -504,17 +545,10 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final message = activeFilter == null
-        ? nexLabel(
-            context,
-            'Nothing scheduled for this day.',
-            'در این روز موردی برنامه‌ریزی نشده است.',
-          )
-        : nexLabel(
-            context,
-            'Nothing of this type on this day.',
-            'از این نوع در این روز موردی نیست.',
-          );
+        ? l10n.planNothingScheduled
+        : l10n.planNoEntriesOfType;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: NexSpacing.md,
@@ -538,9 +572,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
             const SizedBox(height: NexSpacing.xs),
             TextButton(
               onPressed: () => setState(() => _filter = null),
-              child: Text(
-                nexLabel(context, 'Show all types', 'نمایش همهٔ موارد'),
-              ),
+              child: Text(l10n.planShowAllTypes),
             ),
           ],
         ],
