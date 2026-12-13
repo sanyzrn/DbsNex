@@ -7,27 +7,34 @@ enum DuplicateLinkChoice { open, copy, discard }
 
 Future<DuplicateLinkChoice?> nexAskDuplicateLink(
   BuildContext context, {
-  bool canDiscardDraft = false,
+  String? discardLabel,
+  bool hasDraftDetails = false,
 }) {
   final l10n = AppLocalizations.of(context);
   return nexShowDialog<DuplicateLinkChoice>(
     context: context,
     builder: (context) => NexAlertDialog(
       title: Text(l10n.duplicateLinkTitle),
-      content: NexDialogBody(child: Text(l10n.duplicateLinkBody)),
+      content: NexDialogBody(
+        child: Text(
+          hasDraftDetails
+              ? l10n.duplicateLinkDetailsBody
+              : l10n.duplicateLinkBody,
+        ),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.duplicateLinkLater),
         ),
-        if (canDiscardDraft)
+        if (discardLabel != null)
           TextButton(
             onPressed: () =>
                 Navigator.pop(context, DuplicateLinkChoice.discard),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: Text(l10n.duplicateLinkDiscardDraft),
+            child: Text(discardLabel),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context, DuplicateLinkChoice.copy),

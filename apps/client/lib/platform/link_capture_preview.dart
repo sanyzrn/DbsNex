@@ -12,19 +12,30 @@ import 'nex_services.dart';
 LinkReader Function()? nexCapturedLinkReaderForTest;
 
 Future<void> nexEnrichCapturedLink(NexServices services, Note note) async {
+  await _enrichCapturedLink(services, note);
+}
+
+/// Whether there was public text to hand off, regardless of the provider's
+/// response. Only a failure before this point is safe to retry automatically.
+Future<bool> _enrichCapturedLink(NexServices services, Note note) async {
   final reader = nexCapturedLinkReaderForTest?.call();
+  var handedOff = false;
   try {
     await nexReadCapturedLink(
       services,
       note,
       reader: reader,
       onWords: services.canSummarizeCapturedLinks
-          ? (preview) => services.summarizeCapturedLink(
-              note,
-              [?preview.title, ?preview.excerpt].join('\n'),
-            )
+          ? (preview) {
+              handedOff = true;
+              return services.summarizeCapturedLink(
+                note,
+                [?preview.title, ?preview.excerpt].join('\n'),
+              );
+            }
           : null,
     );
+    return handedOff;
   } finally {
     reader?.close();
   }
@@ -62,9 +73,16 @@ Future<void> nexResumeCapturedLinks(NexServices services) async {
         continue;
       }
       final note = await services.getById(p.basename(entry.path));
-      if (note != null && !note.isSetAside() && note.linkUrl != null) {
-        await nexEnrichCapturedLink(services, note);
+      if (note == null ||
+          note.isSetAside() ||
+          note.linkUrl == null ||
+          note.summaryText?.trim().isNotEmpty == true ||
+          !services.onlineLinkPreviews ||
+          !services.canSummarizeCapturedLinks) {
+        continue;
       }
+      final handedOff = await _enrichCapturedLink(services, note);
+      if (!handedOff) nexDeferCapturedLink(services, note);
     }
   } catch (_) {
     // The library may be closing. Capture itself is already durable.

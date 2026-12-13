@@ -222,6 +222,40 @@ void main() {
     },
   );
 
+  testWidgets('Read recovers from a damaged offline copy', (tester) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final note = (await h.services.captureLink(sampleEnglish.url))!;
+    await h.services.articles.save(note.id, sampleEnglish);
+    File('${h.root.path}/saved_articles/${note.id}.json')
+        .writeAsStringSync('{invalid');
+    await tester.pumpWidget(
+      wrapApp(
+        home: Scaffold(
+          body: NoteDetailSheet(
+            services: h.services,
+            preferences: h.preferences,
+            noteId: note.id,
+            articleFetcher: (_) async => const NexArticleLoaded(sampleEnglish),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final read = find.byKey(const ValueKey('link-detail-read'));
+    await tester.tap(read);
+    await tester.pumpAndSettle();
+    expect(find.text(sampleEnglish.title), findsOneWidget);
+    expect(h.services.articles.has(note.id), isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('link-detail-offline-badge')),
+      findsNothing,
+    );
+    expect((await h.services.getById(note.id))?.rev, note.rev);
+  });
+
   testWidgets(
     'unreadable or restricted page leaves note untouched and offers Open in browser',
     (tester) async {

@@ -63,11 +63,9 @@ abstract final class NexArticleExtractor {
       return const NexArticleFailed(NexArticleFailure.unreadable);
     }
     final root = parseArticleHtml(html);
-    final meta = _extractMetadata(root, url);
     final body = _firstTag(root, 'body') ?? root;
-
-    // Pick the best article container using readability-style scoring.
     final container = _selectMainContainer(body);
+    final meta = _extractMetadata(root, url, container: container);
     if (container == null) {
       return _classifyEmptyFailure(body, meta);
     }
@@ -137,7 +135,11 @@ abstract final class NexArticleExtractor {
     return _accessWallPattern.hasMatch(joined);
   }
 
-  static _ArticleMeta _extractMetadata(ArticleHtmlElement root, String url) {
+  static _ArticleMeta _extractMetadata(
+    ArticleHtmlElement root,
+    String url, {
+    required ArticleHtmlElement? container,
+  }) {
     String? ogTitle;
     String? twitterTitle;
     String? ogSiteName;
@@ -149,7 +151,6 @@ abstract final class NexArticleExtractor {
     String? ldHeadline;
     String? ldAuthor;
     String? ldDate;
-    String? firstH1;
 
     for (final el in root.descendants()) {
       switch (el.tag) {
@@ -192,13 +193,6 @@ abstract final class NexArticleExtractor {
           }
         case 'title':
           htmlTitle ??= _cleanShort(el.textContent);
-        case 'h1':
-          if (firstH1 == null && !_isIgnoredElement(el)) {
-            final text = _cleanShort(el.textContent);
-            if (text != null && text.length >= 6 && text.length <= 240) {
-              firstH1 = text;
-            }
-          }
         case 'a' || 'span' || 'p' || 'div':
           if (metaAuthor == null) {
             final rel = (el.attr('rel') ?? '').toLowerCase();
@@ -229,7 +223,12 @@ abstract final class NexArticleExtractor {
 
     final siteName = ogSiteName ?? NexLinkFace.of(url).name;
     var title =
-        firstH1 ?? ogTitle ?? ldHeadline ?? twitterTitle ?? htmlTitle ?? '';
+        (container == null ? null : _articleHeading(container)) ??
+        ogTitle ??
+        ldHeadline ??
+        twitterTitle ??
+        htmlTitle ??
+        '';
     if (title == htmlTitle && siteName.isNotEmpty) {
       title = _stripSiteSuffix(title, siteName);
     }
@@ -372,6 +371,21 @@ abstract final class NexArticleExtractor {
     return body;
   }
 
+  static String? _articleHeading(ArticleHtmlElement element) {
+    if (_isIgnoredElement(element)) return null;
+    // A header inside the selected article can contain its own headline.
+    // A page-level header, when the selected container is body, is chrome.
+    if (element.tag == 'h1') {
+      final text = _cleanShort(element.textContent);
+      if (text != null && text.length <= 240) return text;
+    }
+    for (final child in element.children.whereType<ArticleHtmlElement>()) {
+      if (element.tag == 'body' && child.tag == 'header') continue;
+      if (_articleHeading(child) case final title?) return title;
+    }
+    return null;
+  }
+
   static double _baseScore(ArticleHtmlElement el) {
     var score = switch (el.tag) {
       'article' => 30.0,
@@ -489,7 +503,7 @@ abstract final class NexArticleExtractor {
     for (final child in el.children) {
       if (state.reachedCap) break;
       if (child is ArticleHtmlText) {
-        inlineBuffer.write(child.text);
+        inlineBuffer.write(child.text.replaceAll(_sourceWhitespace, ' '));
       } else if (child is ArticleHtmlElement) {
         if (_isIgnoredElement(child)) continue;
         if (child.tag == 'br') {
@@ -498,7 +512,7 @@ abstract final class NexArticleExtractor {
           flushInline();
           _walkBlocks(child, state);
         } else {
-          inlineBuffer.write(_extractInlineText(child, preserveEdges: true));
+          _collectInline(child, inlineBuffer);
         }
       }
     }
@@ -529,34 +543,26 @@ abstract final class NexArticleExtractor {
     return result;
   }
 
-  static String _extractInlineText(
-    ArticleHtmlElement el, {
-    bool preserveEdges = false,
-  }) {
+  static String _extractInlineText(ArticleHtmlElement element) {
     final buffer = StringBuffer();
-    void collect(ArticleHtmlElement node) {
-      if (_isIgnoredElement(node)) return;
-      for (final child in node.children) {
-        if (child is ArticleHtmlText) {
-          buffer.write(child.text);
-        } else if (child is ArticleHtmlElement) {
-          if (_isIgnoredElement(child)) continue;
-          if (child.tag == 'br') {
-            buffer.write('\n');
-          } else {
-            collect(child);
-          }
+    _collectInline(element, buffer);
+    return _normalizeInlineBuffer(buffer.toString());
+  }
+
+  static void _collectInline(ArticleHtmlElement element, StringBuffer buffer) {
+    if (_isIgnoredElement(element)) return;
+    for (final child in element.children) {
+      if (child is ArticleHtmlText) {
+        buffer.write(child.text.replaceAll(_sourceWhitespace, ' '));
+      } else if (child is ArticleHtmlElement) {
+        if (_isIgnoredElement(child)) continue;
+        if (child.tag == 'br') {
+          buffer.write('\n');
+        } else {
+          _collectInline(child, buffer);
         }
       }
     }
-
-    collect(el);
-    final text = _normalizeInlineBuffer(buffer.toString());
-    if (!preserveEdges || text.isEmpty) return text;
-    final raw = buffer.toString();
-    final leadSpace = raw.isNotEmpty && _startsWithSpace(raw) ? ' ' : '';
-    final trailSpace = raw.isNotEmpty && _endsWithSpace(raw) ? ' ' : '';
-    return '$leadSpace$text$trailSpace';
   }
 
   static bool _isLinkOnlyClutter(ArticleHtmlElement el, String text) {
@@ -707,7 +713,7 @@ final RegExp _accessWallPattern = RegExp(
 );
 
 final RegExp _multiSpace = RegExp(r'[ \t\f\r]+');
-final RegExp _multiNewline = RegExp(r'\n{2,}');
+final RegExp _sourceWhitespace = RegExp(r'[\t\r\n\f]+');
 
 String _collapseSpaces(String text) =>
     text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -720,11 +726,8 @@ String _normalizeInlineBuffer(String raw) {
       .map((line) => line.replaceAll(_multiSpace, ' ').trim())
       .where((line) => line.isNotEmpty)
       .toList();
-  return lines.join('\n').replaceAll(_multiNewline, '\n').trim();
+  return lines.join('\n');
 }
-
-bool _startsWithSpace(String s) => s.codeUnitAt(0) <= 0x20;
-bool _endsWithSpace(String s) => s.codeUnitAt(s.length - 1) <= 0x20;
 
 int _punctuationCount(String text) {
   var count = 0;

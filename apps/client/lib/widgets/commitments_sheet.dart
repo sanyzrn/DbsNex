@@ -747,12 +747,7 @@ class _RecurringScreenState extends State<RecurringScreen>
           ),
         ],
         selected: {calendar},
-        onSelectionChanged: (value) => setState(
-          () => _view = value.first
-              ? 'calendar'
-              : widget.asPlan
-              ? 'week'
-              : 'all',
-        ),
+        onSelectionChanged: (value) =>
+            setState(() => _view = value.first ? 'calendar' : 'all'),
       );
 }

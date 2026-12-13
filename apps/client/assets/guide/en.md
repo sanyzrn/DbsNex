@@ -15,7 +15,7 @@ Tap **+** at the centre of the bottom bar to write. The kinds sit at the top of 
 
 Paste a web address into an empty Note from Nex, the keyboard or the edit menu to switch to Link. To keep it as text, choose Note. A link pasted into words you’ve already written stays part of the note.
 
-**Duplicate links.** If the same address is already in your active library, **Open existing** opens that note and **Save another copy** keeps your new caption with a separate note. **Later** keeps the link in the capture box or leaves the Android share pending for the next launch. In the capture box, choose **Discard draft** to close it and keep just the original note.
+**Duplicate links.** If the same address is already in your active library, **Open existing** opens that note and **Save another copy** keeps your new caption with a separate note. **Later** keeps the link in the capture box or leaves the Android share pending for the next launch. In the capture box, choose **Discard draft** to close it and keep just the original note. Choose **Discard share** to clear the Android inbox item.
 
 **Code.** Choose **Code** and type or paste. Nex detects common languages on paste. To change the language manually, edit the saved snippet. Enter carries the current indentation to the next line, brackets and quotes can pair as you type, and Tab and Shift+Tab indent or outdent. Long snippets open with a preview and **Show more code**. Use the line-number and wrap buttons to change the view, or **Find in code** to list matching lines and jump to the one you pick. **Copy code** preserves the source. **Save to device** and **Share code as file** give it the language’s extension. If the assistant is available, you can ask it to explain the code, review it or suggest tests.
 
@@ -85,7 +85,7 @@ Tags group related notes and can carry any colour. **Library → Tags** shows ea
 
 ![Search with filters](search.webp)
 
-**Following.** Open **Library → Following** and add a public RSS or Atom feed address. Use a source’s menu to refresh it or remove it. If a refresh fails, the last articles stay visible. Tap the bookmark to save an article as a link note. A saved article opens its existing note, where **Read** opens the reader and **Save offline** keeps a text copy. Related notes appear below a feed excerpt or in the reader when there is a local match. Nex contacts feed sites when you add or refresh a source.
+**Following.** Open **Library → Following** and add a public HTTPS address for an RSS or Atom feed. Use a source’s menu to refresh it or remove it. If a refresh fails, the last articles stay visible. Tap the bookmark to save an article as a link note. A saved article opens its existing note, where **Read** opens the reader and **Save offline** keeps a text copy. Related notes appear below a feed excerpt or in the reader when there is a local match. Nex contacts feed sites when you add or refresh a source.
 
 ## Read, edit and share
 

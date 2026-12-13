@@ -108,20 +108,33 @@ class NexFollowingStore {
     }
   }
 
+  final _adding = <String, Future<NexFeedSource?>>{};
+
   Future<NexFeedSource?> add(String value) async {
     await open();
-    final url = nexFeedAddress(value);
+    final url = nexFeedSourceAddress(value);
     if (url == null) return null;
+    final identity = _feedIdentity(url);
     for (final source in _sources.values) {
-      if (source.url == url) return source;
+      if (_feedIdentity(source.url) == identity) return source;
     }
     if (_sources.length >= maxSources) return null;
+    return _adding.putIfAbsent(
+      identity,
+      () => _addSource(url).whenComplete(() {
+        _adding.remove(identity);
+      }),
+    );
+  }
+
+  // Fragments never reach the feed server. URI comparison also normalizes
+  // host case and the default port. Keep the submitted fetch URL and its query.
+  String _feedIdentity(String url) =>
+      Uri.parse(url).removeFragment().toString();
+
+  Future<NexFeedSource?> _addSource(String url) async {
     final snapshot = await _fetch(url);
-    if (snapshot == null) return null;
-    for (final source in _sources.values) {
-      if (source.url == url) return source;
-    }
-    if (_sources.length >= maxSources) return null;
+    if (snapshot == null || _sources.length >= maxSources) return null;
     return _publish(newUuidV7(), url, snapshot);
   }
 

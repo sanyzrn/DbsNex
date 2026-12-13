@@ -21,6 +21,15 @@ String? nexFeedAddress(String value) {
       : null;
 }
 
+/// A subscription needs HTTPS on the Android release build. Article links
+/// are still saved as printed by their publisher.
+String? nexFeedSourceAddress(String value) {
+  final address = nexFeedAddress(value);
+  return address != null && Uri.parse(address).scheme == 'https'
+      ? address
+      : null;
+}
+
 class NexFeedItem {
   const NexFeedItem({
     required this.url,
@@ -65,13 +74,13 @@ typedef NexFeedFetcher = Future<NexFeedSnapshot?> Function(String url);
 Future<NexFeedSnapshot?> nexFetchFeed(String url, {LinkReader? reader}) async {
   final client = reader ?? LinkReader();
   try {
-    final address = nexFeedAddress(url);
+    final address = nexFeedSourceAddress(url);
     if (address == null) return null;
     final response = await client.readFeed(Uri.parse(address));
     if (response == null) return null;
     final (bytes, location, contentType) = response;
     return await Isolate.run(() {
-      final xml = decodeArticleHtmlBytes(bytes, contentType: contentType);
+      final xml = decodeFeedXmlBytes(bytes, contentType: contentType);
       return nexParseFeed(xml, location);
     });
   } catch (_) {
@@ -118,10 +127,12 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
     final (raw, owner) = link;
     final url = _resolve(raw, owner, location);
     if (url == null) continue;
-    final headline = _plain(_element(node, 'title')?.innerText, _maxTitle);
-    final excerpt = _plain(
-      _element(node, atom ? 'summary' : 'description')?.innerText,
+    final headline = _feedText(_element(node, 'title'), _maxTitle, atom: atom);
+    final excerpt = _feedText(
+      _element(node, atom ? 'summary' : 'description'),
       _maxExcerpt,
+      atom: atom,
+      rssHtml: true,
     );
     rows.add((
       index: rows.length,
@@ -147,7 +158,7 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
   });
   final addresses = <String>{};
   return (
-    title: _plain(_element(channel, 'title')?.innerText, _maxTitle),
+    title: _feedText(_element(channel, 'title'), _maxTitle, atom: atom),
     items: List.unmodifiable(
       rows
           .map((r) => r.item)
@@ -220,22 +231,28 @@ DateTime? _date(XmlElement? node) {
   if (month == 0) return null;
   var year = int.parse(match[3]!);
   if (year < 100) year += year < 50 ? 2000 : 1900;
-  final utc = DateTime.utc(
-    year,
-    month,
-    int.parse(match[1]!),
-    int.parse(match[4]!),
-    int.parse(match[5]!),
-    int.parse(match[6] ?? '0'),
-  );
+  final day = int.parse(match[1]!);
+  final hour = int.parse(match[4]!);
+  final minute = int.parse(match[5]!);
+  final second = int.parse(match[6] ?? '0');
+  final utc = DateTime.utc(year, month, day, hour, minute, second);
+  if (utc.month != month ||
+      utc.day != day ||
+      hour > 23 ||
+      minute > 59 ||
+      second > 59) {
+    return null;
+  }
   final zone = match[7]!.toUpperCase();
   final numeric = zone.startsWith('+') || zone.startsWith('-');
   if (!numeric) {
     final offset = _zoneMinutes[zone];
     return offset == null ? null : utc.subtract(Duration(minutes: offset));
   }
-  final offset =
-      int.parse(zone.substring(1, 3)) * 60 + int.parse(zone.substring(3));
+  final zoneHour = int.parse(zone.substring(1, 3));
+  final zoneMinute = int.parse(zone.substring(3));
+  if (zoneHour > 23 || zoneMinute > 59) return null;
+  final offset = zoneHour * 60 + zoneMinute;
   return utc.subtract(
     Duration(minutes: zone.startsWith('+') ? offset : -offset),
   );
@@ -275,10 +292,16 @@ const _zoneMinutes = {
   'PDT': -420,
 };
 
-String _plain(String? text, int limit) {
-  if (text == null || text.isEmpty) return '';
-  final snippet = _clip(text, 8192);
-  final words = parseArticleHtml(snippet).textContent;
+String _feedText(
+  XmlElement? element,
+  int limit, {
+  required bool atom,
+  bool rssHtml = false,
+}) {
+  if (element == null) return '';
+  final snippet = _clip(element.innerText, 8192);
+  final html = atom ? element.getAttribute('type') == 'html' : rssHtml;
+  final words = html ? parseArticleHtml(snippet).textContent : snippet;
   return _clip(words.replaceAll(RegExp(r'\s+'), ' ').trim(), limit);
 }
 

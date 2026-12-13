@@ -21,7 +21,7 @@ Future<String?> nexAskFeedUrl(BuildContext context, {required String initial}) {
     builder: (dialogContext) {
       void submit() {
         if (form.currentState?.validate() == true) {
-          Navigator.pop(dialogContext, nexFeedAddress(address.trim()));
+          Navigator.pop(dialogContext, nexFeedSourceAddress(address.trim()));
         }
       }
 
@@ -45,7 +45,8 @@ Future<String?> nexAskFeedUrl(BuildContext context, {required String initial}) {
               ),
               onChanged: (value) => address = value,
               onFieldSubmitted: (_) => submit(),
-              validator: (value) => nexFeedAddress(value?.trim() ?? '') == null
+              validator: (value) =>
+                  nexFeedSourceAddress(value?.trim() ?? '') == null
                   ? l10n.followingInvalidUrl
                   : null,
             ),

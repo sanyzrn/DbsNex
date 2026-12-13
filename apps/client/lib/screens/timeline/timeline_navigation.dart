@@ -366,13 +366,18 @@ extension _TimelineNavigation on TimelineScreenState {
     _duplicateShareShowing = true;
     unawaited(() async {
       try {
-        final choice = await nexAskDuplicateLink(context);
+        final choice = await nexAskDuplicateLink(
+          context,
+          discardLabel: AppLocalizations.of(context).duplicateLinkDiscardShare,
+          hasDraftDetails: bridge!.duplicateLinkHasCaption,
+        );
         if (!mounted) return;
         // The app may have locked while Android was in the background.
         if (widget.locked && choice != null) return;
-        await bridge!.resolveDuplicateLink(
+        await bridge.resolveDuplicateLink(
           saveCopy: choice == DuplicateLinkChoice.copy,
           openExisting: choice == DuplicateLinkChoice.open,
+          discard: choice == DuplicateLinkChoice.discard,
         );
         if (choice == DuplicateLinkChoice.open) {
           _surfaceTimeline();

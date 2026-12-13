@@ -2437,6 +2437,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicateLinkLater => 'Later';
 
   @override
+  String get duplicateLinkDetailsBody =>
+      'This link is already in your library. Save another copy to keep your new caption or reminder. Opening the existing note leaves that note unchanged and clears this capture.';
+
+  @override
+  String get duplicateLinkDiscardShare => 'Discard share';
+
+  @override
   String get duplicateLinkDiscardDraft => 'Discard draft';
 
   @override
@@ -4656,17 +4663,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moduleStepSetUp => 'Setting up';
 
   @override
-  String get moduleStepAddToTools => 'Adding to Tools';
+  String get moduleStepAddToTools => 'Adding to Modules';
 
   @override
-  String get moduleStepRemoveFromTools => 'Removing from Tools';
+  String get moduleStepRemoveFromTools => 'Removing from Modules';
 
   @override
   String get moduleStepTidy => 'Tidying up';
 
   @override
   String moduleAddedBanner(String name) {
-    return '$name is in Tools now';
+    return '$name is in Modules now';
   }
 
   @override
@@ -6882,8 +6889,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moduleSettingsYours => 'Your modules';
 
   @override
-  String get moduleSettingsYoursHint =>
-      'Drag to set their order on the Tools page.';
+  String get moduleSettingsYoursHint => 'Drag to set their order in Modules.';
 
   @override
   String get moduleSettingsNoModules => 'No modules added yet.';
@@ -6975,7 +6981,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingModulesBody =>
-      'Nex is notes first. Beside them you can add small tools — habits, birthdays, medicines, cheques and instalments, parking, gold and more. Each stays off until you add it and keeps its own data. Tap any to add it now, or later from Tools.';
+      'Nex is notes first. Beside them you can add small tools — habits, birthdays, medicines, cheques and instalments, parking, gold and more. Each stays off until you add it and keeps its own data. Tap any to add it now, or later from Modules.';
 
   @override
   String get tipLabel => 'Tip';
@@ -7747,7 +7753,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get followingInvalidUrl =>
-      'Enter a public web address for an RSS or Atom feed.';
+      'Enter a public HTTPS address for an RSS or Atom feed.';
 
   @override
   String get followingAdding => 'Opening feed';

@@ -184,6 +184,27 @@ void main() {
     },
   );
 
+  test(
+    'a deferred Share retries missing website text before any AI call',
+    () async {
+      await h.preferences.setAiEnabled(true);
+      final note = (await h.services.captureLink(_url))!;
+      final online = nexCapturedLinkReaderForTest;
+      nexCapturedLinkReaderForTest = () =>
+          LinkReader(client: MockClient((_) async => http.Response('', 503)));
+      expect(nexDeferCapturedLink(h.services, note), isTrue);
+      await nexResumeCapturedLinks(h.services);
+      expect(providerBodies, isEmpty);
+      nexCapturedLinkReaderForTest = online;
+      picture.complete(http.Response('', 404));
+      completion.complete(reply());
+      await nexResumeCapturedLinks(h.services);
+      await nexResumeCapturedLinks(h.services);
+      expect(providerBodies, hasLength(1));
+      expect((await h.services.getById(note.id))?.summaryText, _summary);
+    },
+  );
+
   for (final silent in [false, true]) {
     test(
       'Android Share starts one authorised summary (silent=$silent)',

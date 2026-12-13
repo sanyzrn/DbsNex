@@ -275,7 +275,7 @@ void main() {
       expect(prefs.cycleEnabled, isTrue);
       expect(find.byType(ModuleInstallProgress), findsNothing);
       expect(find.byKey(const ValueKey('module-cycle-open')), findsOneWidget);
-      expect(find.text('Cycle is in Tools now'), findsOneWidget);
+      expect(find.text('Cycle is in Modules now'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
 
@@ -287,7 +287,7 @@ void main() {
       await tester.pump(moduleRemoveTime ~/ 4);
       // Taken apart where it stood, among the added, before it moves.
       expect(prefs.cycleEnabled, isFalse);
-      expect(find.text('Removing from Tools'), findsOneWidget);
+      expect(find.text('Removing from Modules'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Added')).dy,
         lessThan(

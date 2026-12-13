@@ -3914,6 +3914,18 @@ abstract class AppLocalizations {
   /// **'Later'**
   String get duplicateLinkLater;
 
+  /// No description provided for @duplicateLinkDetailsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is already in your library. Save another copy to keep your new caption or reminder. Opening the existing note leaves that note unchanged and clears this capture.'**
+  String get duplicateLinkDetailsBody;
+
+  /// No description provided for @duplicateLinkDiscardShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard share'**
+  String get duplicateLinkDiscardShare;
+
   /// No description provided for @duplicateLinkDiscardDraft.
   ///
   /// In en, this message translates to:
@@ -7343,13 +7355,13 @@ abstract class AppLocalizations {
   /// Install step
   ///
   /// In en, this message translates to:
-  /// **'Adding to Tools'**
+  /// **'Adding to Modules'**
   String get moduleStepAddToTools;
 
   /// Remove step
   ///
   /// In en, this message translates to:
-  /// **'Removing from Tools'**
+  /// **'Removing from Modules'**
   String get moduleStepRemoveFromTools;
 
   /// Remove step
@@ -7361,7 +7373,7 @@ abstract class AppLocalizations {
   /// Banner after a module is added
   ///
   /// In en, this message translates to:
-  /// **'{name} is in Tools now'**
+  /// **'{name} is in Modules now'**
   String moduleAddedBanner(String name);
 
   /// Notification destination fallback message
@@ -10613,7 +10625,7 @@ abstract class AppLocalizations {
   /// No description provided for @moduleSettingsYoursHint.
   ///
   /// In en, this message translates to:
-  /// **'Drag to set their order on the Tools page.'**
+  /// **'Drag to set their order in Modules.'**
   String get moduleSettingsYoursHint;
 
   /// No description provided for @moduleSettingsNoModules.
@@ -10703,7 +10715,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingModulesBody.
   ///
   /// In en, this message translates to:
-  /// **'Nex is notes first. Beside them you can add small tools — habits, birthdays, medicines, cheques and instalments, parking, gold and more. Each stays off until you add it and keeps its own data. Tap any to add it now, or later from Tools.'**
+  /// **'Nex is notes first. Beside them you can add small tools — habits, birthdays, medicines, cheques and instalments, parking, gold and more. Each stays off until you add it and keeps its own data. Tap any to add it now, or later from Modules.'**
   String get onboardingModulesBody;
 
   /// No description provided for @tipLabel.
@@ -11975,7 +11987,7 @@ abstract class AppLocalizations {
   /// No description provided for @followingInvalidUrl.
   ///
   /// In en, this message translates to:
-  /// **'Enter a public web address for an RSS or Atom feed.'**
+  /// **'Enter a public HTTPS address for an RSS or Atom feed.'**
   String get followingInvalidUrl;
 
   /// No description provided for @followingAdding.

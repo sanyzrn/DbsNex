@@ -10,6 +10,7 @@ import '../platform/article_document.dart';
 import '../platform/article_extractor.dart';
 import '../platform/article_store.dart';
 import '../platform/link_art.dart';
+import '../platform/link_reader.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/copy_feedback.dart';
 import '../widgets/nex_banner.dart';
@@ -71,14 +72,31 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
   late int _lineSpacing = widget.preferences?.readerLineSpacing ?? 1;
 
   NexArticleStore get _store => widget.store;
-  NexArticleFetcher get _fetcher =>
-      widget.fetchArticle ?? NexArticleExtractor.fetch;
+  LinkReader? _reader;
+
+  Future<NexArticleFetchResult> _fetchArticle() async {
+    try {
+      final fetch = widget.fetchArticle;
+      if (fetch != null) return await fetch(widget.url);
+      final reader = _reader = LinkReader();
+      try {
+        return await NexArticleExtractor.fetch(widget.url, reader: reader);
+      } finally {
+        reader.close();
+        _reader = null;
+      }
+    } catch (_) {
+      return const NexArticleFailed(NexArticleFailure.network);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    unawaited(_loadInitial());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadInitial());
+    });
   }
 
   @override
@@ -86,6 +104,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _reader?.close();
     _progress.dispose();
     _showTitleInBar.dispose();
     super.dispose();
@@ -134,7 +153,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
       _loading = true;
       _failure = null;
     });
-    final result = await _fetcher(widget.url);
+    final result = await _fetchArticle();
     if (!mounted) return;
     switch (result) {
       case NexArticleLoaded(:final article):
@@ -155,7 +174,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
   Future<void> _refreshFromWeb() async {
     if (_refreshing) return;
     setState(() => _refreshing = true);
-    final result = await _fetcher(widget.url);
+    final result = await _fetchArticle();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     switch (result) {
