@@ -131,6 +131,8 @@ extension NexBackupServices on NexServices {
     bool encryptLibrary = false,
   }) async {
     final settings = _preferences.backupSettings();
+    final feeds = await following.exportForBackup();
+    if (feeds.isNotEmpty) settings['following'] = feeds;
     final vault = includeVault ? await VaultStore().backup() : null;
     if (vault != null) settings['vault'] = vault;
     // The folder's copy reuses a restore point made moments ago rather than
@@ -317,6 +319,11 @@ extension NexBackupServices on NexServices {
       // Article copies are device-local. Keep them until the full restore
       // commits so a rollback retains the original library's offline copies.
       await articles.clear();
+      if (settings.containsKey('following')) {
+        await following.restoreFromBackup(settings['following']);
+      } else {
+        await following.clear();
+      }
       await _clearStaleTextSyncPairing();
       try {
         if (p.isWithin(backupDir, safety.path)) {
@@ -467,6 +474,7 @@ extension NexBackupServices on NexServices {
       final result = await _restoreBackup(backup);
       if (result.error == null) {
         await articles.clear();
+        await following.clear();
         await _clearStaleTextSyncPairing();
       }
       return result;

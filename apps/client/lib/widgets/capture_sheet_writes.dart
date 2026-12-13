@@ -107,6 +107,7 @@ extension _CaptureSheetWrites on _CaptureSheetState {
   /// kept first, in its kind.
   Future<void> _leaveFor(VoidCallback launch) async {
     if (_closing) return;
+    _promoteComposingLinkBeforeClose();
     _set(() => _closing = true);
     if (_voiceOn) await _stopVoice(keep: true);
     final settled = await _settle();
@@ -119,6 +120,10 @@ extension _CaptureSheetWrites on _CaptureSheetState {
     _set(() => _allowClose = true);
     nexDismissKeyboard(context);
     if (!mounted) return;
+    if (_openedExistingLink) {
+      Navigator.pop(context);
+      return;
+    }
     launch();
   }
 }

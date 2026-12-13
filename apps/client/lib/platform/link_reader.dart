@@ -15,6 +15,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
+import 'article_html_dom.dart';
+
 typedef _Lookup = Future<List<InternetAddress>> Function(String host);
 
 /// What a page says about itself.
@@ -101,10 +103,7 @@ class LinkReader {
     final literal = InternetAddress.tryParse(uri.host);
     if (literal != null) return [literal];
     final addresses = await resolve(uri.host).timeout(_timeout);
-    return addresses.isNotEmpty &&
-            addresses.every(
-              (address) => isPublicWebUrl(uri.replace(host: address.address)),
-            )
+    return addresses.isNotEmpty && addresses.every(_isPublicIp)
         ? addresses
         : const [];
   }
@@ -181,7 +180,7 @@ class LinkReader {
       );
       if (opened == null) return const LinkPreview();
       final (response, at) = opened;
-      final type = response.headers['content-type'] ?? '';
+      final type = (response.headers['content-type'] ?? '').toLowerCase();
       // Not an error, just not a page: a PDF or an image has no <title>, and
       // trying to parse one as HTML finds nothing slowly.
       if (!type.contains('html')) {
@@ -197,7 +196,10 @@ class LinkReader {
         _maxBytes,
       ).timeout(_timeout);
       return parseLinkPreview(
-        utf8.decode(body, allowMalformed: true),
+        decodeArticleHtmlBytes(
+          Uint8List.fromList(body),
+          contentType: response.headers['content-type'],
+        ),
         base: at,
       );
     } catch (_) {
@@ -458,9 +460,13 @@ class LinkReader {
 /// address they resolve to back through this.
 bool isPublicWebUrl(Uri uri) {
   if (uri.scheme != 'https' && uri.scheme != 'http') return false;
-  final host = uri.host.toLowerCase();
-  if (host.isEmpty) return false;
-  if (host == 'localhost' ||
+  final rawHost = uri.host.toLowerCase();
+  if (rawHost.isEmpty) return false;
+  final host = rawHost.endsWith('.')
+      ? rawHost.substring(0, rawHost.length - 1)
+      : rawHost;
+  if (host.isEmpty ||
+      host == 'localhost' ||
       host.endsWith('.localhost') ||
       host.endsWith('.local') ||
       host.endsWith('.internal')) {
@@ -472,6 +478,10 @@ bool isPublicWebUrl(Uri uri) {
         : host,
   );
   if (address == null) return true;
+  return _isPublicIp(address);
+}
+
+bool _isPublicIp(InternetAddress address) {
   if (address.isLoopback || address.isLinkLocal || address.isMulticast) {
     return false;
   }
@@ -491,9 +501,8 @@ bool isPublicWebUrl(Uri uri) {
   final mapped =
       b.sublist(0, 10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff;
   if (mapped) {
-    return isPublicWebUrl(
-      uri.replace(host: '${b[12]}.${b[13]}.${b[14]}.${b[15]}'),
-    );
+    final v4 = InternetAddress.tryParse('${b[12]}.${b[13]}.${b[14]}.${b[15]}');
+    return v4 != null && _isPublicIp(v4);
   }
   return true;
 }

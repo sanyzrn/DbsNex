@@ -2582,5 +2582,10 @@
   "followingSave": "ذخیرهٔ مقاله",
   "followingSaved": "مقاله ذخیره شد",
   "followingOpenSaved": "باز کردن یادداشت ذخیره‌شده",
-  "followingRelated": "از یادداشت‌های شما"
+  "followingRelated": "از یادداشت‌های شما",
+  "followingRefreshAll": "به‌روزرسانی همهٔ فیدها",
+  "followingAlreadyFollowing": "هم‌اکنون {name} را دنبال می‌کنید",
+  "@followingAlreadyFollowing": {"placeholders": {"name": {"type": "String"}}},
+  "libraryFollowingCount": "{count, plural, =0{مقاله‌های فیدهایی که دنبال می‌کنید} other{{count} فید}}",
+  "@libraryFollowingCount": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}}
 }

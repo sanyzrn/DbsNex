@@ -222,11 +222,16 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       final current = _note;
       if (!mounted || current == null || current.type != NoteType.link) return;
       final update = notes.where((note) => note.id == current.id).firstOrNull;
-      if (update != null &&
-          update.rev >= current.rev &&
-          (update.summaryText != current.summaryText ||
-              update.linkExcerpt != current.linkExcerpt ||
-              update.title != current.title)) {
+      if (update != null) {
+        if (update.rev >= current.rev &&
+            (update.summaryText != current.summaryText ||
+                update.linkExcerpt != current.linkExcerpt ||
+                update.title != current.title)) {
+          unawaited(_reload());
+        }
+      } else if (current.title == null || current.summaryText == null) {
+        // Notes opened from Search or Archive sit outside the active timeline
+        // window, so re-read by id when background enrichment finishes.
         unawaited(_reload());
       }
     });
@@ -234,7 +239,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await _reload();
         if (!mounted) return;
-        if (_note?.type == NoteType.text || _note?.type == NoteType.link) {
+        if (_note?.type == NoteType.text) {
           await _editContent();
         } else if (_note?.type == NoteType.checklist) {
           await _editChecklist();

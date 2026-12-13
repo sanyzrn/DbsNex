@@ -25,7 +25,11 @@ export async function purgeTombstones(): Promise<{
         AND NOT n.text_sync_tombstone
         AND n.deleted_at < NOW() - ($1 || ' days')::interval
         AND n.seq <= COALESCE(
-              (SELECT MIN(last_pull_seq) FROM device_acks WHERE user_id = n.user_id),
+              (SELECT MIN(da.last_pull_seq)
+                 FROM device_acks da
+                 JOIN devices d ON d.device_id = da.device_id
+                WHERE da.user_id = n.user_id
+                  AND d.revoked_at IS NULL),
               0
             )`,
     [env.TOMBSTONE_RETENTION_DAYS],

@@ -449,44 +449,63 @@ class SavedViewsStrip extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: NexSpacing.xs),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-        child: Row(
-          children: [
-            if (canSave)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-                child: ActionChip(
-                  key: const ValueKey('save-filter-view-button'),
-                  avatar: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: Text(l10n.saveView),
-                  onPressed: () => unawaited(
-                    nexShowSaveFilterViewDialog(
-                      context,
-                      search: search,
-                      preferences: preferences,
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsetsDirectional.only(
+                start: NexSpacing.md,
+                end: active == null ? NexSpacing.md : NexSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  if (canSave)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: NexSpacing.sm,
+                      ),
+                      child: ActionChip(
+                        key: const ValueKey('save-filter-view-button'),
+                        avatar: const Icon(
+                          Icons.bookmark_add_outlined,
+                          size: 18,
+                        ),
+                        label: Text(l10n.saveView),
+                        onPressed: () => unawaited(
+                          nexShowSaveFilterViewDialog(
+                            context,
+                            search: search,
+                            preferences: preferences,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  for (final view in views)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: NexSpacing.sm,
+                      ),
+                      child: ChoiceChip(
+                        key: ValueKey('saved-view-chip-${view.id}'),
+                        selected: active?.id == view.id,
+                        label: Text(
+                          view.name,
+                          textDirection: nexDirectionOf(view.name),
+                        ),
+                        onSelected: (_) => onSelect(view),
+                      ),
+                    ),
+                ],
               ),
-            for (final view in views)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-                child: ChoiceChip(
-                  key: ValueKey('saved-view-chip-${view.id}'),
-                  selected: active?.id == view.id,
-                  label: Text(
-                    view.name,
-                    textDirection: nexDirectionOf(view.name),
-                  ),
-                  onSelected: (_) => onSelect(view),
-                ),
-              ),
-            if (active != null)
-              _SavedViewMenu(view: active, preferences: preferences),
-          ],
-        ),
+            ),
+          ),
+          if (active != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: NexSpacing.xs),
+              child: _SavedViewMenu(view: active, preferences: preferences),
+            ),
+        ],
       ),
     );
   }

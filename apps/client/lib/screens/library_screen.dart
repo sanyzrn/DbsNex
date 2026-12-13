@@ -45,7 +45,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
   late final Future<StorageSnapshot> _storage = widget.services.storage();
 
   /// How much each shelf holds, said on its tile; null until counted.
-  ({int tags, int threads, int deleted, int aside, int scheduled})? _counts;
+  ({
+    int tags,
+    int threads,
+    int deleted,
+    int aside,
+    int scheduled,
+    int following,
+  })?
+  _counts;
 
   NexServices get services => widget.services;
   NexPreferences get preferences => widget.preferences;
@@ -58,12 +66,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> _count() async {
     try {
-      final (tags, threads, deleted, aside, scheduled) = await (
+      final (tags, threads, deleted, aside, scheduled, _) = await (
         services.listTags(),
         services.threads(),
         services.deletedNotes(),
         services.setAsideCount(),
         services.scheduledNotes(),
+        services.following.open(),
       ).wait;
       final counts = (
         tags: tags.length,
@@ -71,6 +80,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         deleted: deleted.length,
         aside: aside,
         scheduled: scheduled.length,
+        following: services.following.sources.length,
       );
       if (!mounted) return;
       // A sub-page that closed without a change must not repaint these
@@ -185,9 +195,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
             NexShelfTile(
               key: const ValueKey('library-following'),
               title: l10n.followingTitle,
-              subtitle: l10n.followingSubtitle,
+              subtitle: counts == null
+                  ? l10n.followingSubtitle
+                  : l10n.libraryFollowingCount(counts.following),
               icon: Icons.rss_feed,
-              hue: NexHue.teal,
+              hue: NexHue.slate,
               onTap: () => unawaited(
                 _open(
                   FollowingScreen(services: services, preferences: preferences),

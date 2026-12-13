@@ -340,6 +340,61 @@ void main() {
       expect(result, isA<NexArticleFailed>());
       expect((result as NexArticleFailed).reason, NexArticleFailure.network);
     });
+
+    test('preserves breaks in multi-paragraph blockquotes and skips wrapped page headers', () {
+      const html = '''
+<!doctype html>
+<html>
+<head>
+  <meta property="og:title" content="Real Article Title">
+</head>
+<body>
+  <div id="app">
+    <header><h1>Site Navbar Brand</h1></header>
+    <p>This is a full-length opening paragraph with plenty of readable content to ensure extraction succeeds cleanly on body fallback.</p>
+    <blockquote><p>First quoted paragraph.</p><p>Second quoted paragraph.</p></blockquote>
+    <ul><li>Parent item<ul><li>Nested child one</li><li>Nested child two</li></ul></li></ul>
+    <p>Another full-length closing paragraph with additional context so the article meets the minimum content threshold easily.</p>
+  </div>
+</body>
+</html>
+''';
+      final result = NexArticleExtractor.extractFromHtml(
+        html,
+        url: 'https://example.org/wrapped',
+      );
+      expect(result, isA<NexArticleLoaded>());
+      final article = (result as NexArticleLoaded).article;
+      expect(article.title, 'Real Article Title');
+      final quote = article.blocks.singleWhere(
+        (b) => b.kind == NexArticleBlockKind.blockquote,
+      );
+      expect(quote.text, 'First quoted paragraph.\nSecond quoted paragraph.');
+      final item = article.blocks.singleWhere(
+        (b) => b.kind == NexArticleBlockKind.listItem,
+      );
+      expect(item.text, contains('Parent item\nNested child one\nNested child two'));
+    });
+
+    test('decodes windows-1252 punctuation and tolerates malformed UTF-8 feed bytes', () {
+      final cp1252 = Uint8List.fromList([
+        ...'Hello '.codeUnits,
+        0x93, // “
+        ...'world'.codeUnits,
+        0x94, // ”
+        0x97, // —
+      ]);
+      expect(
+        decodeArticleHtmlBytes(cp1252, contentType: 'text/html; charset=windows-1252'),
+        'Hello “world”—',
+      );
+      final malformedUtf8 = Uint8List.fromList([
+        ...'<rss><channel><title>Ok '.codeUnits,
+        0xFF,
+        ...'</title></channel></rss>'.codeUnits,
+      ]);
+      expect(decodeFeedXmlBytes(malformedUtf8), contains('<title>Ok '));
+    });
   });
 }
 

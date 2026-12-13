@@ -93,4 +93,54 @@ void main() {
       isEmpty,
     );
   });
+
+  test('discovery ignores 3-letter English stop words and matches Persian ZWNJ and Latin diacritics symmetrically', () {
+    final unrelated = capture.submitTextCapture(
+      'The plan for you and all can wait',
+    )!;
+    final persianSpaced = capture.submitTextCapture(
+      'طراحی فرم های دسترس پذیر برای وب',
+    )!;
+    final persianZwnj = capture.submitTextCapture(
+      'یادداشت کتاب‌های معماری نرم‌افزار',
+    )!;
+    final accented = capture.submitTextCapture(
+      'Notes on cafe resume formatting tips',
+    )!;
+
+    // 3-letter stop words alone must never match unrelated English notes.
+    expect(
+      repo.relatedArchiveNotes(
+        title: 'The new way for you and all',
+        excerpt: 'How not to use one day',
+        url: 'https://example.org/stop',
+      ),
+      isEmpty,
+    );
+    expect(unrelated.id, isNotEmpty);
+
+    // Article uses ZWNJ, note uses spaces.
+    final zwnjToSpace = repo.relatedArchiveNotes(
+      title: 'فرم‌های دسترس‌پذیر',
+      excerpt: '',
+      url: 'https://example.org/fa-1',
+    );
+    expect(zwnjToSpace.map((n) => n.id), [persianSpaced.id]);
+
+    // Article uses spaces, note uses ZWNJ.
+    final spaceToZwnj = repo.relatedArchiveNotes(
+      title: 'کتاب های معماری نرم افزار',
+      excerpt: '',
+      url: 'https://example.org/fa-2',
+    );
+    expect(spaceToZwnj.map((n) => n.id), [persianZwnj.id]);
+
+    // Article uses Latin diacritics, note uses plain ASCII.
+    final diacriticMatch = repo.relatedArchiveNotes(
+      title: 'Café résumé guide',
+      excerpt: '',
+      url: 'https://example.org/cafe',
+    );
+    expect(diacriticMatch.map((n) => n.id), [accented.id]);
+  });
 }

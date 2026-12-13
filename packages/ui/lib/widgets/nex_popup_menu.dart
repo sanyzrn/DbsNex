@@ -350,18 +350,8 @@ Future<T?> _showDirectionalMenu<T>(
       transitionDuration: NexMotion.of(context, NexMotion.enter),
       reverseTransitionDuration: NexMotion.of(context, NexMotion.standard),
       requestFocus: requestFocus,
-      transitionBuilder: (context, animation, _, child) {
-        final progress = NexMotion.curve.transform(animation.value);
-        return FadeTransition(
-          opacity: AlwaysStoppedAnimation(progress),
-          child: ClipRect(
-            clipBehavior: progress == 1 ? Clip.none : Clip.hardEdge,
-            clipper: NexMenuRevealClipper(above, progress),
-            child: child,
-          ),
-        );
-      },
-      pageBuilder: (dialogContext, _, _) {
+      transitionBuilder: (_, _, _, child) => child,
+      pageBuilder: (dialogContext, animation, _) {
         final media = MediaQuery.of(dialogContext);
         final screen = MediaQuery.of(navigator.overlay!.context);
         final regions = DisplayFeatureSubScreen.subScreensInBounds(
@@ -389,13 +379,27 @@ Future<T?> _showDirectionalMenu<T>(
               ),
               direction: direction,
             ),
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              namesRoute: true,
-              label: localizations.popupMenuLabel,
-              role: SemanticsRole.menu,
-              child: NexMenuPanel(children: items),
+            child: AnimatedBuilder(
+              animation: animation,
+              builder: (context, child) {
+                final progress = NexMotion.curve.transform(animation.value);
+                return FadeTransition(
+                  opacity: AlwaysStoppedAnimation(progress),
+                  child: ClipRect(
+                    clipBehavior: progress == 1 ? Clip.none : Clip.hardEdge,
+                    clipper: NexMenuRevealClipper(above, progress),
+                    child: child,
+                  ),
+                );
+              },
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                namesRoute: true,
+                label: localizations.popupMenuLabel,
+                role: SemanticsRole.menu,
+                child: NexMenuPanel(children: items),
+              ),
             ),
           ),
         );
@@ -441,20 +445,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     final bottom = above
         ? (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom)
         : safe.bottom;
-    return switch (direction) {
-      TextDirection.ltr => Rect.fromLTRB(
-        safe.left,
-        top,
-        anchor.right.clamp(safe.left, safe.right),
-        bottom,
-      ),
-      TextDirection.rtl => Rect.fromLTRB(
-        anchor.left.clamp(safe.left, safe.right),
-        top,
-        safe.right,
-        bottom,
-      ),
-    };
+    return Rect.fromLTRB(safe.left, top, safe.right, bottom);
   }
 
   @override
@@ -466,10 +457,12 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     final available = _available(size);
+    final maxX = math.max(available.left, available.right - childSize.width);
+    final idealX = direction == TextDirection.ltr
+        ? anchor.right - childSize.width
+        : anchor.left;
     return Offset(
-      direction == TextDirection.ltr
-          ? available.right - childSize.width
-          : available.left,
+      idealX.clamp(available.left, maxX),
       above ? available.bottom - childSize.height : available.top,
     );
   }

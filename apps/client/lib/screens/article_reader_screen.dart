@@ -434,7 +434,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
                 icon: Icons.open_in_new,
                 label: l10n.readerOpenInBrowser,
               ),
-              if (article != null && article.isSavedOffline)
+              if (article != null)
                 nexMenuItem(
                   value: _ReaderMenuAction.refresh,
                   icon: Icons.refresh,
@@ -461,27 +461,40 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
             ? null
             : PreferredSize(
                 preferredSize: const Size.fromHeight(2.5),
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _progress,
-                  builder: (context, value, _) => Semantics(
-                    label: l10n.readerProgressLabel,
-                    value: '${(value * 100).round()}%',
-                    child: Directionality(
-                      textDirection: articleDir,
-                      child: SizedBox(
+                child: _refreshing
+                    ? SizedBox(
                         height: 2.5,
                         child: LinearProgressIndicator(
-                          value: value,
                           minHeight: 2.5,
+                          semanticsLabel: l10n.readerRefreshFromWeb,
                           backgroundColor: scheme.outlineVariant.withValues(
                             alpha: 0.2,
                           ),
                           valueColor: AlwaysStoppedAnimation(scheme.primary),
                         ),
+                      )
+                    : ValueListenableBuilder<double>(
+                        valueListenable: _progress,
+                        builder: (context, value, _) => Semantics(
+                          label: l10n.readerProgressLabel,
+                          value: '${(value * 100).round()}%',
+                          child: Directionality(
+                            textDirection: articleDir,
+                            child: SizedBox(
+                              height: 2.5,
+                              child: LinearProgressIndicator(
+                                value: value,
+                                minHeight: 2.5,
+                                backgroundColor: scheme.outlineVariant
+                                    .withValues(alpha: 0.2),
+                                valueColor: AlwaysStoppedAnimation(
+                                  scheme.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
               ),
       ),
       body: SafeArea(

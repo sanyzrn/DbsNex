@@ -71,24 +71,57 @@ class NexRelatedArchive extends StatefulWidget {
 }
 
 class _NexRelatedArchiveState extends State<NexRelatedArchive> {
-  late Future<List<Note>> _notes = _load();
+  List<Note> _notes = const [];
+  StreamSubscription<List<Note>>? _library;
+  int _generation = 0;
 
-  Future<List<Note>> _load() => widget.services.worker.relatedArchiveNotes(
-    title: widget.title,
-    excerpt: widget.excerpt,
-    url: widget.url,
-    excludeId: widget.excludeId,
-  );
+  @override
+  void initState() {
+    super.initState();
+    _library = widget.services.libraryRefreshes.listen(
+      (_) => unawaited(_load()),
+    );
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_library?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final epoch = ++_generation;
+    try {
+      final notes = await widget.services.worker.relatedArchiveNotes(
+        title: widget.title,
+        excerpt: widget.excerpt,
+        url: widget.url,
+        excludeId: widget.excludeId,
+      );
+      if (mounted && epoch == _generation) {
+        setState(() => _notes = notes);
+      }
+    } catch (_) {
+      // Keep the last shown suggestions if the library is closing.
+    }
+  }
 
   @override
   void didUpdateWidget(NexRelatedArchive oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.services != widget.services) {
+      unawaited(_library?.cancel());
+      _library = widget.services.libraryRefreshes.listen(
+        (_) => unawaited(_load()),
+      );
+    }
     if (oldWidget.services != widget.services ||
         oldWidget.title != widget.title ||
         oldWidget.excerpt != widget.excerpt ||
         oldWidget.url != widget.url ||
         oldWidget.excludeId != widget.excludeId) {
-      _notes = _load();
+      unawaited(_load());
     }
   }
 
@@ -99,57 +132,52 @@ class _NexRelatedArchiveState extends State<NexRelatedArchive> {
       preferences: widget.preferences,
       id: note.id,
     );
-    if (!mounted) return;
-    final updated = _load();
-    setState(() {
-      _notes = updated;
-    });
+    if (mounted) await _load();
+  }
+
+  String _titleFor(Note note, AppLocalizations l10n) {
+    final display = note.displayText?.trim();
+    if (display != null && display.isNotEmpty) return display;
+    return nexNoteHeadline(note, l10n);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_notes.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    return FutureBuilder<List<Note>>(
-      future: _notes,
-      builder: (context, snapshot) {
-        final notes = snapshot.data;
-        if (snapshot.connectionState != ConnectionState.done ||
-            notes == null ||
-            notes.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        return Padding(
-          key: const ValueKey('related-archive'),
-          padding: const EdgeInsets.only(top: NexSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                headingLevel: 2,
-                child: Text(
-                  l10n.followingRelated,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              for (final note in notes) ...[
-                const SizedBox(height: NexSpacing.sm),
-                NexCollectionTile(
+    return Padding(
+      key: const ValueKey('related-archive'),
+      padding: const EdgeInsets.only(top: NexSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            headingLevel: 2,
+            child: Text(
+              l10n.followingRelated,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          for (final note in _notes)
+            Builder(
+              builder: (context) {
+                final title = _titleFor(note, l10n);
+                return NexCollectionTile(
                   key: ValueKey('related-note-${note.id}'),
+                  margin: const EdgeInsets.only(bottom: NexSpacing.sm),
                   leading: NexNoteKindSquare(type: note.type),
                   title: Text(
-                    nexNoteHeadline(note, l10n),
-                    textDirection: nexDominantDirectionOf(
-                      nexNoteHeadline(note, l10n),
-                    ),
+                    title,
+                    textDirection: nexDominantDirectionOf(title),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => unawaited(_open(note)),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 }

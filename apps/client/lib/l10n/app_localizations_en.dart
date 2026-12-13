@@ -7807,4 +7807,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get followingRelated => 'From your notes';
+
+  @override
+  String get followingRefreshAll => 'Refresh all feeds';
+
+  @override
+  String followingAlreadyFollowing(String name) {
+    return 'Already following $name';
+  }
+
+  @override
+  String libraryFollowingCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString feeds',
+      one: '1 feed',
+      zero: 'Articles from feeds you follow',
+    );
+    return '$_temp0';
+  }
 }

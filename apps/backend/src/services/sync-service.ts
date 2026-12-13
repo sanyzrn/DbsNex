@@ -396,32 +396,46 @@ export function deterministicConflictId(
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
-function reconcileTextFields(
+export function reconcileTextFields(
   existing: NoteRow,
   local: NoteRow,
-  incoming: IncomingNote,
+  incoming: Pick<IncomingNote, "base_rev" | "base_content_hash">,
   resolved: NoteRow,
 ): void {
   if (resolved.deleted_at !== null) return;
 
   // If the phone saw this revision, its tag set is a sequential operation,
-  // even when the last writer was another phone. Otherwise keep the union.
-  if (incoming.base_rev === existing.rev) {
-    resolved.tag_ids = local.tag_ids;
+  // even when the last writer was another phone. If it pushed from an older
+  // revision, keep the union even when existing.device_id matches local
+  // (for example after an earlier tag merge preserved the text author).
+  if (incoming.base_rev != null) {
+    resolved.tag_ids =
+      incoming.base_rev === existing.rev
+        ? local.tag_ids
+        : Array.from(new Set([...existing.tag_ids, ...local.tag_ids])).sort();
   }
 
   const base = incoming.base_content_hash?.toLowerCase();
-  if (base == null || existing.device_id === local.device_id) return;
+  if (base == null) return;
   const leftUnchanged = sha256Hex(existing.content ?? "") === base;
   const rightUnchanged = sha256Hex(local.content ?? "") === base;
   if (leftUnchanged === rightUnchanged) return;
 
+  // A direct text edit on top of the stored content wins over unchanged text,
+  // even if another device's tag change bumped updated_at earlier.
+  if (leftUnchanged) {
+    resolved.content = local.content;
+    resolved.device_id = local.device_id;
+    return;
+  }
+
   // A later change to tags also updates the note's timestamp. It cannot
   // win the text when only the other device changed the words. Keep the
   // author of those words for the next conflict check.
-  const edited = leftUnchanged ? local : existing;
-  resolved.content = edited.content;
-  resolved.device_id = edited.device_id;
+  if (existing.device_id !== local.device_id) {
+    resolved.content = existing.content;
+    resolved.device_id = existing.device_id;
+  }
 }
 
 export function detectTextConflict(
@@ -620,10 +634,11 @@ export async function pushChanges(input: {
     const resolveTag = async (
       tag: IncomingTag,
       referenceOnly = false,
+      stagedRemap?: Map<string, string>,
     ): Promise<string | null> => {
       const canonical = await guard(tag.id, async () => {
         if (referenceOnly) {
-          const remapped = remap.get(tag.id);
+          const remapped = stagedRemap?.get(tag.id) ?? remap.get(tag.id);
           if (remapped !== undefined) return remapped;
           const { rows } = await client.query<{ id: string }>(
             "SELECT id FROM tags WHERE id = $1 AND user_id = $2",
@@ -636,7 +651,7 @@ export async function pushChanges(input: {
         return upsertTag(client, input.user_id, tag);
       });
       if (canonical === null) return null;
-      if (canonical !== tag.id) remap.set(tag.id, canonical);
+      if (canonical !== tag.id) (stagedRemap ?? remap).set(tag.id, canonical);
       return canonical;
     };
 
@@ -653,16 +668,24 @@ export async function pushChanges(input: {
         : incoming.tags ?? [];
       let tagIds: string[] | null = embeddedTags.length === 0 ? [] : null;
       if (embeddedTags.length > 0) {
+        const noteRemap = new Map<string, string>();
         await guard(incoming.id, async () => {
           const resolved: string[] = [];
           for (const tag of embeddedTags) {
-            const canonical = await resolveTag(tag, input.textOnly === true);
+            const canonical = await resolveTag(
+              tag,
+              input.textOnly === true,
+              noteRemap,
+            );
             if (canonical === null) throw new BadRequest("unresolvable tag");
             resolved.push(canonical);
           }
           tagIds = resolved;
         });
         if (tagIds === null) continue; // already reported by the guard
+        for (const [clientId, canonicalId] of noteRemap) {
+          remap.set(clientId, canonicalId);
+        }
       }
 
       if (incoming.media_hash) {

@@ -70,8 +70,22 @@ class NexFeedItem {
 
 typedef NexFeedSnapshot = ({String title, List<NexFeedItem> items});
 typedef NexFeedFetcher = Future<NexFeedSnapshot?> Function(String url);
+typedef NexResolvedFeed = ({String url, NexFeedSnapshot snapshot});
 
-Future<NexFeedSnapshot?> nexFetchFeed(String url, {LinkReader? reader}) async {
+const _atomNamespace = 'http://www.w3.org/2005/Atom';
+const _atomAlternateUri = 'http://www.iana.org/assignments/relation/alternate';
+const _contentNamespace = 'http://purl.org/rss/1.0/modules/content/';
+const _dcNamespace = 'http://purl.org/dc/elements/1.1/';
+
+Future<NexFeedSnapshot?> nexFetchFeed(String url, {LinkReader? reader}) async =>
+    (await nexResolveFeed(url, reader: reader))?.snapshot;
+
+/// Fetches an RSS/Atom feed directly, or follows a single HTML `<link
+/// rel="alternate">` autodiscovery hop when the user pastes a site's homepage.
+Future<NexResolvedFeed?> nexResolveFeed(
+  String url, {
+  LinkReader? reader,
+}) async {
   final client = reader ?? LinkReader();
   try {
     final address = nexFeedSourceAddress(url);
@@ -79,15 +93,61 @@ Future<NexFeedSnapshot?> nexFetchFeed(String url, {LinkReader? reader}) async {
     final response = await client.readFeed(Uri.parse(address));
     if (response == null) return null;
     final (bytes, location, contentType) = response;
-    return await Isolate.run(() {
-      final xml = decodeFeedXmlBytes(bytes, contentType: contentType);
-      return nexParseFeed(xml, location);
+    final parsed = await Isolate.run(() {
+      try {
+        final xml = decodeFeedXmlBytes(bytes, contentType: contentType);
+        return (snapshot: nexParseFeed(xml, location), discovered: null);
+      } on FormatException {
+        final html = decodeArticleHtmlBytes(bytes, contentType: contentType);
+        return (
+          snapshot: null,
+          discovered: nexDiscoverFeedUrl(html, location),
+        );
+      }
     });
+    if (parsed.snapshot case final snapshot?) {
+      return (url: address, snapshot: snapshot);
+    }
+    final discovered = parsed.discovered;
+    if (discovered == null || discovered == address) return null;
+    final feedResponse = await client.readFeed(Uri.parse(discovered));
+    if (feedResponse == null) return null;
+    final (feedBytes, feedLocation, feedType) = feedResponse;
+    final snapshot = await Isolate.run(() {
+      final xml = decodeFeedXmlBytes(feedBytes, contentType: feedType);
+      return nexParseFeed(xml, feedLocation);
+    });
+    return (url: discovered, snapshot: snapshot);
   } catch (_) {
     return null;
   } finally {
     if (reader == null) client.close();
   }
+}
+
+/// Finds the first public HTTPS RSS or Atom alternate link declared in an HTML
+/// document (standard feed autodiscovery).
+String? nexDiscoverFeedUrl(String html, Uri location) {
+  final doc = parseArticleHtml(html);
+  for (final element in doc.descendants()) {
+    if (element.tag != 'link') continue;
+    final rel = (element.attr('rel') ?? '').toLowerCase().split(RegExp(r'\s+'));
+    if (!rel.contains('alternate')) continue;
+    final type = (element.attr('type') ?? '').split(';').first.trim().toLowerCase();
+    if (type != 'application/rss+xml' && type != 'application/atom+xml') {
+      continue;
+    }
+    final rawHref = element.attr('href')?.trim();
+    if (rawHref == null || rawHref.isEmpty) continue;
+    final href = Uri.tryParse(rawHref);
+    if (href == null) continue;
+    final resolved = href.hasScheme
+        ? rawHref
+        : location.resolveUri(href).toString();
+    final valid = nexFeedSourceAddress(resolved);
+    if (valid != null) return valid;
+  }
+  return null;
 }
 
 /// RSS 2.0 and Atom 1.0. Check the XML budget before building a tree and
@@ -110,30 +170,45 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
   }
   final root = XmlDocument.parse(source).rootElement;
   final atom =
-      root.name.local == 'feed' &&
-      root.namespaceUri == 'http://www.w3.org/2005/Atom';
+      root.name.local == 'feed' && root.namespaceUri == _atomNamespace;
+  final feedNs = atom ? _atomNamespace : null;
   final channel = atom
       ? root
       : root.name.local == 'rss'
-      ? _element(root, 'channel')
+      ? _element(root, 'channel', namespaceUri: null)
       : null;
   if (channel == null) throw const FormatException('Unknown feed format');
 
   final rows = <({NexFeedItem item, int index})>[];
   for (final node in channel.childElements) {
     if (node.name.local != (atom ? 'entry' : 'item')) continue;
+    if (atom && node.namespaceUri != _atomNamespace) continue;
     final link = atom ? _atomLink(node) : _rssLink(node);
     if (link == null) continue;
     final (raw, owner) = link;
     final url = _resolve(raw, owner, location);
     if (url == null) continue;
-    final headline = _feedText(_element(node, 'title'), _maxTitle, atom: atom);
-    final excerpt = _feedText(
-      _element(node, atom ? 'summary' : 'description'),
+    final headline = _feedText(
+      _element(node, 'title', namespaceUri: feedNs),
+      _maxTitle,
+      atom: atom,
+    );
+    var excerpt = _feedText(
+      _element(node, atom ? 'summary' : 'description', namespaceUri: feedNs),
       _maxExcerpt,
       atom: atom,
       rssHtml: true,
     );
+    if (excerpt.isEmpty) {
+      excerpt = _feedText(
+        atom
+            ? _element(node, 'content', namespaceUri: _atomNamespace)
+            : _element(node, 'encoded', namespaceUri: _contentNamespace),
+        _maxExcerpt,
+        atom: atom,
+        rssHtml: true,
+      );
+    }
     rows.add((
       index: rows.length,
       item: NexFeedItem(
@@ -142,8 +217,10 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
         excerpt: excerpt,
         publishedAt: _date(
           atom
-              ? _element(node, 'published') ?? _element(node, 'updated')
-              : _element(node, 'pubDate'),
+              ? _element(node, 'published', namespaceUri: _atomNamespace) ??
+                    _element(node, 'updated', namespaceUri: _atomNamespace)
+              : _element(node, 'pubDate', namespaceUri: null) ??
+                    _element(node, 'date', namespaceUri: _dcNamespace),
         ),
       ),
     ));
@@ -158,7 +235,11 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
   });
   final addresses = <String>{};
   return (
-    title: _feedText(_element(channel, 'title'), _maxTitle, atom: atom),
+    title: _feedText(
+      _element(channel, 'title', namespaceUri: feedNs),
+      _maxTitle,
+      atom: atom,
+    ),
     items: List.unmodifiable(
       rows
           .map((r) => r.item)
@@ -168,16 +249,44 @@ NexFeedSnapshot nexParseFeed(String source, Uri location) {
   );
 }
 
-XmlElement? _element(XmlElement parent, String name) =>
-    parent.childElements.where((node) => node.name.local == name).firstOrNull;
+XmlElement? _element(
+  XmlElement parent,
+  String name, {
+  String? namespaceUri,
+}) {
+  XmlElement? fallback;
+  for (final node in parent.childElements) {
+    if (node.name.local != name) continue;
+    final ns = node.namespaceUri;
+    final matchesNs = namespaceUri == null
+        ? (ns == null || ns.isEmpty)
+        : ns == namespaceUri;
+    if (matchesNs) return node;
+    fallback ??= node;
+  }
+  return namespaceUri == _contentNamespace || namespaceUri == _dcNamespace
+      ? null
+      : fallback;
+}
 
 (String, XmlElement)? _atomLink(XmlElement entry) {
-  for (final link in entry.childElements.where((e) => e.name.local == 'link')) {
-    final rel = link.getAttribute('rel');
-    final type = link.getAttribute('type');
+  for (final link in entry.childElements.where(
+    (e) => e.name.local == 'link' && e.namespaceUri == _atomNamespace,
+  )) {
+    final rel = link.getAttribute('rel')?.trim().toLowerCase();
+    final type = link
+        .getAttribute('type')
+        ?.split(';')
+        .first
+        .trim()
+        .toLowerCase();
     final href = link.getAttribute('href');
-    if ((rel == null || rel == 'alternate') &&
+    if ((rel == null ||
+            rel.isEmpty ||
+            rel == 'alternate' ||
+            rel == _atomAlternateUri) &&
         (type == null ||
+            type.isEmpty ||
             type == 'text/html' ||
             type == 'application/xhtml+xml') &&
         href != null &&
@@ -189,11 +298,11 @@ XmlElement? _element(XmlElement parent, String name) =>
 }
 
 (String, XmlElement)? _rssLink(XmlElement entry) {
-  final link = _element(entry, 'link');
+  final link = _element(entry, 'link', namespaceUri: null);
   if (link != null && link.innerText.trim().isNotEmpty) {
     return (link.innerText, link);
   }
-  final guid = _element(entry, 'guid');
+  final guid = _element(entry, 'guid', namespaceUri: null);
   if (guid == null || guid.getAttribute('isPermaLink') == 'false') return null;
   final target = Uri.tryParse(guid.innerText.trim());
   return target?.hasAuthority == true ? (guid.innerText, guid) : null;
@@ -211,8 +320,8 @@ String? _resolve(String raw, XmlElement owner, Uri location) {
     ancestors.add(node);
   }
   for (final node in ancestors.reversed) {
-    final rawBase = node.getAttribute('xml:base');
-    if (rawBase == null) continue;
+    final rawBase = node.getAttribute('xml:base')?.trim();
+    if (rawBase == null || rawBase.isEmpty) continue;
     final next = Uri.tryParse(rawBase);
     if (next == null) return null;
     base = base.resolveUri(next);
@@ -243,24 +352,26 @@ DateTime? _date(XmlElement? node) {
       second > 59) {
     return null;
   }
-  final zone = match[7]!.toUpperCase();
-  final numeric = zone.startsWith('+') || zone.startsWith('-');
+  final rawZone = match[7]?.toUpperCase();
+  if (rawZone == null || rawZone.isEmpty) return utc;
+  final numeric = rawZone.startsWith('+') || rawZone.startsWith('-');
   if (!numeric) {
-    final offset = _zoneMinutes[zone];
+    final offset = _zoneMinutes[rawZone];
     return offset == null ? null : utc.subtract(Duration(minutes: offset));
   }
-  final zoneHour = int.parse(zone.substring(1, 3));
-  final zoneMinute = int.parse(zone.substring(3));
+  final digits = rawZone.substring(1).replaceAll(':', '');
+  final zoneHour = int.parse(digits.substring(0, 2));
+  final zoneMinute = int.parse(digits.substring(2));
   if (zoneHour > 23 || zoneMinute > 59) return null;
   final offset = zoneHour * 60 + zoneMinute;
   return utc.subtract(
-    Duration(minutes: zone.startsWith('+') ? offset : -offset),
+    Duration(minutes: rawZone.startsWith('+') ? offset : -offset),
   );
 }
 
 final _rssDate = RegExp(
-  r'^(?:[a-z]{3},\s*)?(\d{1,2})\s+([a-z]{3})\s+(\d{2}|\d{4})\s+'
-  r'(\d{2}):(\d{2})(?::(\d{2}))?\s+([+-]\d{4}|[a-z]{1,5})$',
+  r'^(?:[a-z]{3,9},\s*)?(\d{1,2})\s+([a-z]{3})\s+(\d{2}|\d{4})\s+'
+  r'(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s+([+-]\d{2}:?\d{2}|[a-z]{1,5}))?$',
   caseSensitive: false,
 );
 const _months = [
@@ -282,6 +393,12 @@ const _zoneMinutes = {
   'UTC': 0,
   'UT': 0,
   'Z': 0,
+  'BST': 60,
+  'CET': 60,
+  'CEST': 120,
+  'IRST': 210,
+  'IRDT': 270,
+  'IST': 330,
   'EST': -300,
   'EDT': -240,
   'CST': -360,
@@ -299,9 +416,16 @@ String _feedText(
   bool rssHtml = false,
 }) {
   if (element == null) return '';
-  final snippet = _clip(element.innerText, 8192);
-  final html = atom ? element.getAttribute('type') == 'html' : rssHtml;
-  final words = html ? parseArticleHtml(snippet).textContent : snippet;
+  final atomType = atom
+      ? element.getAttribute('type')?.trim().toLowerCase()
+      : null;
+  final isXhtml = atomType == 'xhtml';
+  final isHtml = atom ? (atomType == 'html' || isXhtml) : rssHtml;
+  final raw = isXhtml
+      ? element.children.map((child) => child.toXmlString()).join()
+      : element.innerText;
+  final snippet = _clip(raw, 8192);
+  final words = isHtml ? parseArticleHtml(snippet).textContent : snippet;
   return _clip(words.replaceAll(RegExp(r'\s+'), ' ').trim(), limit);
 }
 

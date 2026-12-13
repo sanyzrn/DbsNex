@@ -9,7 +9,78 @@ final _domainLabel = RegExp(
   r'^[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$',
   unicode: true,
 );
+final _domainTld = RegExp(
+  r'^(?:xn--[a-z0-9-]+|\p{L}{2,})$',
+  unicode: true,
+  caseSensitive: false,
+);
 final _numericHost = RegExp(r'^[0-9.]+$');
+const _commonFileExtensions = {
+  'apk',
+  'cpp',
+  'css',
+  'csv',
+  'dart',
+  'dmg',
+  'doc',
+  'docx',
+  'exe',
+  'gif',
+  'gz',
+  'hpp',
+  'htm',
+  'html',
+  'iso',
+  'java',
+  'jpeg',
+  'jpg',
+  'js',
+  'json',
+  'jsx',
+  'kt',
+  'm4a',
+  'md',
+  'mp3',
+  'mp4',
+  'nexbak',
+  'nexfull',
+  'pdf',
+  'php',
+  'png',
+  'ppt',
+  'pptx',
+  'py',
+  'rar',
+  'rb',
+  'scss',
+  'sql',
+  'sqlite',
+  'svg',
+  'swift',
+  'tar',
+  'toml',
+  'ts',
+  'tsx',
+  'txt',
+  'vue',
+  'wav',
+  'webp',
+  'xls',
+  'xlsx',
+  'xml',
+  'yaml',
+  'yml',
+  'zip',
+};
+
+String _decodeHost(String host) {
+  if (!host.contains('%')) return host;
+  try {
+    return Uri.decodeComponent(host);
+  } on ArgumentError {
+    return host;
+  }
+}
 
 String _unwrappedLink(String raw) {
   final text = raw.replaceAll(_linkEdgeMarks, '');
@@ -62,25 +133,45 @@ String? capturableLinkUrl(String raw) {
 /// The original address in a whole-field paste, excluding surrounding
 /// clipboard marks. An email address or other bare user-info is ordinary text.
 String? pastedLinkAddress(String raw) {
-  final url = capturableLinkUrl(raw);
+  final unwrapped = _unwrappedLink(raw);
+  final url = capturableLinkUrl(unwrapped);
   if (url == null) return null;
   final uri = Uri.parse(url);
   if (uri.userInfo.isNotEmpty) return null;
-  final host = uri.host;
+  final hasScheme = unwrapped.contains('://');
+  final rawHost = uri.host;
+  final host = _decodeHost(rawHost);
   if (!host.contains(':')) {
-    final labels =
-        (host.endsWith('.') ? host.substring(0, host.length - 1) : host).split(
-          '.',
-        );
+    final trimmedHost = host.endsWith('.')
+        ? host.substring(0, host.length - 1)
+        : host;
+    final labels = trimmedHost.split('.');
     if (!labels.every(_domainLabel.hasMatch)) return null;
+    final isNumeric = _numericHost.hasMatch(trimmedHost);
     // A decimal or dotted date is only an address if it is an IPv4 literal.
-    if (_numericHost.hasMatch(host) &&
+    if (isNumeric &&
         (labels.length != 4 ||
             labels.any((part) => (int.tryParse(part) ?? 256) > 255))) {
       return null;
     }
+    if (!hasScheme) {
+      if (trimmedHost.toLowerCase() == 'localhost' && !uri.hasPort) {
+        return null;
+      }
+      if (!isNumeric && labels.length >= 2) {
+        final tld = labels.last.toLowerCase();
+        if (!_domainTld.hasMatch(tld)) return null;
+        final bareToken =
+            !trimmedHost.toLowerCase().startsWith('www.') &&
+            !uri.hasPort &&
+            uri.path.isEmpty &&
+            !uri.hasQuery &&
+            !uri.hasFragment;
+        if (bareToken && _commonFileExtensions.contains(tld)) return null;
+      }
+    }
   }
-  return _unwrappedLink(raw);
+  return unwrapped;
 }
 
 /// A web address inside ordinary writing. Offsets refer to the original

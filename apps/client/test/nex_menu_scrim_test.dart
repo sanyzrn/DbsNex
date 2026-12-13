@@ -63,6 +63,8 @@ void main() {
               widget is ClipRect && widget.clipper is NexMenuRevealClipper,
         );
         final size = tester.getSize(reveal);
+        // The reveal clips the menu panel itself, not the entire viewport.
+        expect(size, tester.getSize(find.byType(NexMenuPanel)));
         final clipper = tester.widget<ClipRect>(reveal).clipper!;
         final clip = clipper.getClip(size);
         expect(clip.height, greaterThan(0));

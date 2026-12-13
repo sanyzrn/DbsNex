@@ -16,6 +16,7 @@ import 'app_version.dart';
 import 'l10n/app_localizations.dart';
 import 'platform/article_store.dart';
 import 'platform/export_cache.dart';
+import 'platform/following_store.dart';
 import 'platform/metrics.dart';
 import 'platform/app_lock.dart';
 import 'platform/nex_preferences.dart';
@@ -499,6 +500,17 @@ class _OpenFailed extends StatelessWidget {
         ),
       );
       await NexArticleStore(support).clear();
+      await NexFollowingStore(support.path).clear();
+      try {
+        final prefs = await NexPreferences.load();
+        if (prefs.textSyncPairing != null ||
+            prefs.textSyncLastSuccess != null ||
+            prefs.textSyncPairingUnavailable) {
+          await prefs.clearTextSyncPairing();
+        }
+      } catch (_) {
+        // Never block recovery restart if stale sync state could not be cleared.
+      }
       await discardPickedCopy(file.path, await getTemporaryDirectory());
       onRestored();
     } on Object catch (restoreError) {

@@ -240,6 +240,9 @@ class NexPreferences extends _PreferencesStore
     if (value.containsKey('vault')) {
       VaultSnapshot.fromJson(Map<String, dynamic>.from(value['vault'] as Map));
     }
+    if (value.containsKey('following') && value['following'] is! List) {
+      throw const FormatException('Invalid following backup');
+    }
     if (value['version'] != 1 ||
         value['preferences'] is! Map ||
         value['credentials'] is! Map) {
