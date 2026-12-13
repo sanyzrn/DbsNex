@@ -131,8 +131,9 @@ extension NexBackupServices on NexServices {
     bool encryptLibrary = false,
   }) async {
     final settings = _preferences.backupSettings();
-    final feeds = await following.exportForBackup();
-    if (feeds.isNotEmpty) settings['following'] = feeds;
+    // Always record `following` (including `[]`) so restoring an explicitly
+    // empty subscription list is distinct from an older backup with no RSS data.
+    settings['following'] = await following.exportForBackup();
     final vault = includeVault ? await VaultStore().backup() : null;
     if (vault != null) settings['vault'] = vault;
     // The folder's copy reuses a restore point made moments ago rather than
@@ -319,10 +320,11 @@ extension NexBackupServices on NexServices {
       // Article copies are device-local. Keep them until the full restore
       // commits so a rollback retains the original library's offline copies.
       await articles.clear();
+      // Preserve current RSS subscriptions when restoring an older Complete
+      // Backup that predates Following support (no `following` key). A newer
+      // backup always carries `following` (possibly `[]`) and applies it.
       if (settings.containsKey('following')) {
         await following.restoreFromBackup(settings['following']);
-      } else {
-        await following.clear();
       }
       await _clearStaleTextSyncPairing();
       try {
@@ -474,7 +476,6 @@ extension NexBackupServices on NexServices {
       final result = await _restoreBackup(backup);
       if (result.error == null) {
         await articles.clear();
-        await following.clear();
         await _clearStaleTextSyncPairing();
       }
       return result;
