@@ -199,120 +199,144 @@ class _LinkBody extends StatelessWidget {
           ),
           const SizedBox(height: NexSpacing.sm),
         ],
-        InkWell(
-          onTap: onOpen,
+        NexSurface(
+          key: const ValueKey('link-detail-card'),
+          color: scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(NexRadius.md),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(NexSpacing.md),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(NexRadius.md),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.public, size: 18, color: scheme.primary),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                key: const ValueKey('link-detail-open'),
+                onTap: onOpen,
+                child: Padding(
+                  padding: const EdgeInsets.all(NexSpacing.md),
+                  child: Row(
                     children: [
-                      if (host != null)
-                        Text(
-                          video == null ? host : l10n.openOnYouTube,
-                          style: theme.textTheme.titleSmall,
+                      Icon(Icons.public, size: 18, color: scheme.primary),
+                      const SizedBox(width: NexSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (host != null)
+                              Text(
+                                video == null ? host : l10n.openOnYouTube,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            // The full address under the host, so it is possible to
+                            // see where a link actually goes before following it.
+                            Text(
+                              url,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                      // The full address under the host, so it is possible to
-                      // see where a link actually goes before following it.
-                      Text(
-                        url,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      ),
+                      Icon(
+                        Icons.open_in_new,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ],
                   ),
                 ),
-                Icon(
-                  Icons.open_in_new,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (url.trim().isNotEmpty) ...[
-          const SizedBox(height: NexSpacing.sm),
-          ListenableBuilder(
-            listenable: store,
-            builder: (context, _) {
-              final hasOffline = store.has(note.id);
-              return FilledButton.tonal(
-                key: const ValueKey('link-detail-read'),
-                onPressed: onRead,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: NexSpacing.md,
-                    vertical: NexSpacing.sm + 4,
+              ),
+              if (url.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.sm,
+                    0,
+                    NexSpacing.sm,
+                    NexSpacing.xs,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(NexRadius.md),
-                  ),
-                ),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.center,
-                  spacing: NexSpacing.sm,
-                  runSpacing: NexSpacing.xs,
-                  children: [
-                    Icon(
-                      hasOffline ? Icons.menu_book : Icons.menu_book_outlined,
-                      size: 19,
-                    ),
-                    Text(l10n.readArticle),
-                    if (hasOffline)
-                      DecoratedBox(
-                        key: const ValueKey('link-detail-offline-badge'),
-                        decoration: BoxDecoration(
-                          color: scheme.surface.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(NexRadius.pill),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: NexSpacing.sm,
-                            vertical: 2,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ListenableBuilder(
+                      listenable: store,
+                      builder: (context, _) {
+                        final hasOffline = store.has(note.id);
+                        return TextButton(
+                          key: const ValueKey('link-detail-read'),
+                          onPressed: onRead,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, nexMinTapTarget),
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: NexSpacing.sm,
+                              vertical: NexSpacing.xs,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(NexRadius.md),
+                            ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            alignment: WrapAlignment.start,
+                            spacing: NexSpacing.sm,
+                            runSpacing: NexSpacing.xs,
                             children: [
                               Icon(
-                                Icons.offline_pin,
-                                size: 13,
-                                color: scheme.primary,
+                                hasOffline
+                                    ? Icons.menu_book
+                                    : Icons.menu_book_outlined,
+                                size: 19,
                               ),
-                              const SizedBox(width: NexSpacing.xs),
-                              Text(
-                                l10n.readArticleOfflineBadge,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurface,
-                                  fontWeight: FontWeight.w600,
+                              Text(l10n.readArticle),
+                              if (hasOffline)
+                                DecoratedBox(
+                                  key: const ValueKey(
+                                    'link-detail-offline-badge',
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surface.withValues(
+                                      alpha: 0.72,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      NexRadius.pill,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsetsDirectional.symmetric(
+                                          horizontal: NexSpacing.sm,
+                                          vertical: 2,
+                                        ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.offline_pin,
+                                          size: 13,
+                                          color: scheme.primary,
+                                        ),
+                                        const SizedBox(width: NexSpacing.xs),
+                                        Text(
+                                          l10n.readArticleOfflineBadge,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: scheme.onSurface,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
-                        ),
-                      ),
-                  ],
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              );
-            },
+            ],
           ),
-        ],
+        ),
       ],
     );
   }

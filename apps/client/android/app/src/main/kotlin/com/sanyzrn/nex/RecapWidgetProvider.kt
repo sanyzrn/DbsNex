@@ -94,6 +94,14 @@ class RecapWidgetProvider : AppWidgetProvider() {
             NexWidgetActions.openApp(context),
         )
 
+        views.setContentDescription(R.id.nex_recap_header,
+            displayContext.getString(R.string.widget_recap_picker_label))
+        views.setContentDescription(R.id.nex_recap_refresh,
+            displayContext.getString(R.string.widget_a11y_recap_refresh))
+        views.setOnClickPendingIntent(R.id.nex_recap_refresh, NexWidgetActions.refreshRecap(context))
+        val canRefresh = snapshot != null && !snapshot.appLock && snapshot.recap.isNotBlank()
+        views.setViewVisibility(R.id.nex_recap_refresh, if (canRefresh) View.VISIBLE else View.GONE)
+        NexWidgetAppearance.applyTint(views, R.id.nex_recap_refresh_icon, NexWidgetAppearance.iconAccent(context))
         views.setViewVisibility(R.id.nex_recap_previous, View.GONE)
         when {
             snapshot?.appLock == true -> {
@@ -146,7 +154,7 @@ class RecapWidgetProvider : AppWidgetProvider() {
                 )
                 views.setPendingIntentTemplate(
                     R.id.nex_recap_body,
-                    NexWidgetActions.openApp(context),
+                    NexWidgetActions.openRecapRowTemplate(context),
                 )
             }
         }

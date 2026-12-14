@@ -33,12 +33,11 @@
         android:id="@+id/nex_recap_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="40dp"
+        android:minHeight="48dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="6dp">
+        android:paddingEnd="8dp">
 
         <ImageView
             android:id="@+id/nex_recap_glyph"
@@ -56,7 +55,22 @@
             android:layout_marginStart="10dp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:visibility="gone" />
+            android:visibility="invisible" />
+
+        <FrameLayout
+            android:id="@+id/nex_recap_refresh"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/nex_widget_bg_action"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/nex_recap_refresh_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/nex_widget_ic_refresh" />
+        </FrameLayout>
     </LinearLayout>
 
     <ListView
@@ -107,24 +121,11 @@
         android:paddingEnd="20dp"
         android:visibility="gone">
 
-        <!-- The brief's own glyph, faded to a watermark above the words — the
-             page with the sparkle through its corner, the same drawing the
-             app's summarise icon is. An empty state that shows the mark of
-             the thing it is waiting for reads as a promise rather than as
-             an error. -->
-        <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:alpha="0.55"
-            android:importantForAccessibility="no"
-            android:src="@drawable/nex_widget_ic_recap" />
-
         <TextView
             android:id="@+id/nex_recap_empty_title"
             style="@style/NexWidget.EmptyTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:gravity="center" />
 
         <TextView

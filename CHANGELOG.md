@@ -4,6 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Capture or check today’s Plan from Android Home.** Choose a second shortcut for the compact Capture widget or widen it for text, voice, photo, and checklist. Today in Plan shows the next items with times and types, with an option to show their titles.
+- **Read in Nex from the link card.** The compact reading shortcut is distinct from opening the website.
+
 - **Swipe the Plan calendar.** Move between months or weeks inside the calendar card. Active Home layout shortcuts use the theme accent; Settings remains in the dock.
 
 ## v2.12.1

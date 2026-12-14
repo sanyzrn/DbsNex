@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 // NoteType arrives through nex_data, which re-exports nex_core — importing
@@ -11,17 +12,7 @@ import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
 import '../platform/timeline_shelves.dart';
 
-/// What the home-screen widget is allowed to show.
-///
-/// The widget started as "the top of the timeline", which is the right
-/// default and the wrong answer for anyone whose timeline is mostly one kind
-/// of thing. Somebody keeping a shopping list wants the checklists; somebody
-/// filing receipts wants the photos under one tag; and the timeline they want
-/// on their home screen is not always the timeline they scroll.
-///
-/// Two filters, because they compose into every request anyone has actually
-/// made: a set of kinds, and one tag. Both empty is the default, and it is
-/// the same list the app shows.
+/// Content and shortcuts for Nex's Android home-screen widgets.
 class WidgetSettingsScreen extends StatefulWidget {
   const WidgetSettingsScreen({
     super.key,
@@ -225,6 +216,57 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (Platform.isAndroid) ...[
+                const SizedBox(height: NexSpacing.md),
+                _Panel(
+                  icon: Icons.bolt_outlined,
+                  title: l10n.widgetSettingsCapturePair,
+                  child: Wrap(
+                    spacing: NexSpacing.sm,
+                    runSpacing: NexSpacing.sm,
+                    children: [
+                      for (final (mode, type) in const [
+                        (CaptureShortcut.voice, NoteType.voice),
+                        (CaptureShortcut.camera, NoteType.photo),
+                        (CaptureShortcut.checklist, NoteType.checklist),
+                      ])
+                        ChoiceChip(
+                          label: Text(
+                            nexNoteTypeFilterLabel(l10n, type.wireName),
+                          ),
+                          selected:
+                              widget.preferences.captureWidgetSecondary == mode,
+                          onSelected: (selected) {
+                            if (selected) {
+                              unawaited(
+                                widget.preferences.setCaptureWidgetSecondary(
+                                  mode,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                _Panel(
+                  padded: false,
+                  child: NexSwitchTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: NexSpacing.md,
+                      vertical: NexSpacing.xs,
+                    ),
+                    secondary: const Icon(Icons.event_note_outlined),
+                    title: Text(l10n.widgetSettingsPlanTitles),
+                    subtitle: Text(l10n.widgetSettingsPlanTitlesHint),
+                    value: widget.preferences.planWidgetShowTitles,
+                    onChanged: (value) => unawaited(
+                      widget.preferences.setPlanWidgetShowTitles(value),
+                    ),
+                  ),
+                ),
+              ],
             ],
           );
         },

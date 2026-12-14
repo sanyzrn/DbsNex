@@ -335,6 +335,7 @@ extension _TimelineNavigation on TimelineScreenState {
     widget.osCapture?.onRecapRefreshRequested = _refreshRecapFromOs;
     widget.osCapture?.onOpenTimelineRequested = _openTimelineFromOs;
     widget.osCapture?.onOpenCycleRequested = _openCycleFromOs;
+    widget.osCapture?.onOpenPlanRequested = _openPlanFromOs;
     final requested = widget.osCapture?.takeRequest();
     if (requested != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -353,6 +354,8 @@ extension _TimelineNavigation on TimelineScreenState {
             _openCycleFromOs();
           case PendingOsRequestKind.openNote:
             _openNoteFromOs(requested.noteId!);
+          case PendingOsRequestKind.openPlan:
+            _openPlanFromOs(requested.planEntryId);
         }
       });
     }
@@ -583,6 +586,24 @@ extension _TimelineNavigation on TimelineScreenState {
             services: widget.services,
             preferences: widget.preferences,
           ),
+        ),
+      ),
+    );
+  }
+
+  void _openPlanFromOs(String? entryId) {
+    if (!mounted) return;
+    if (widget.locked) {
+      _osArrivalHeld = () => _openPlanFromOs(entryId);
+      return;
+    }
+    _surfaceTimeline();
+    unawaited(
+      _openDockPage(
+        RecurringScreen(
+          services: widget.services,
+          asPlan: true,
+          initialPlanEntryId: entryId,
         ),
       ),
     );

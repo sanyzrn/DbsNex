@@ -269,7 +269,14 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       // change while the app is away: someone who switches to "after a
       // minute" mid-afternoon should not find that Nex has no idea when it
       // was last open.
-      unawaited(widget.preferences.setAppLockLeftAt(DateTime.now()));
+      final recorded = widget.preferences.setAppLockLeftAt(DateTime.now());
+      unawaited(
+        recorded.then((_) async {
+          if (widget.preferences.appLockTiming == AppLockTiming.after) {
+            await widget.widgets?.refreshPlanLock();
+          }
+        }),
+      );
       if (widget.preferences.appLockTiming == AppLockTiming.immediately) {
         _lock();
       } else {

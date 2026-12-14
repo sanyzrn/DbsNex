@@ -428,6 +428,23 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/recap_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".PlanWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_plan_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/plan_widget_info" />
+        </receiver>
+
         <!--
           The two Cycle widgets: the full one and the discreet ring. They read
           nex_cycle_widget.json, which the app writes beside the notes snapshot

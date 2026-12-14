@@ -9,7 +9,21 @@
     <string name="widget_recap_picker_label">خلاصه هوشمند</string>
 
     <string name="widget_capture_label">ثبت</string>
-    <string name="widget_capture_description">ثبت یک فکر، بدون باز کردن Nex</string>
+    <string name="widget_capture_description">ثبت یادداشت، صدا، عکس یا چک‌لیست با یک لمس</string>
+    <string name="widget_plan_label">برنامهٔ امروز</string>
+    <string name="widget_plan_description">موارد پیشِ رو در برنامهٔ امروز</string>
+    <string name="widget_plan_open">%1$s، %2$s. باز کردن برنامهٔ امروز</string>
+    <string name="widget_plan_empty">برای بقیهٔ امروز برنامه‌ای نیست</string>
+    <string name="widget_plan_refresh">برای تازه کردن برنامهٔ امروز، نکس را باز کنید</string>
+    <string name="widget_plan_locked">برای دیدن برنامه، قفل نکس را باز کنید</string>
+    <string name="widget_plan_compact">برای دیدن برنامهٔ امروز بزنید</string>
+    <string name="widget_plan_recurring">مورد تکرارشونده</string>
+    <string name="widget_plan_advance">هشدار پیش از موعد</string>
+    <string name="widget_plan_scheduled">یادداشت زمان‌بندی‌شده</string>
+    <string name="widget_plan_reminder">یادآور یادداشت</string>
+    <string name="widget_plan_archive">بازگشت از بایگانی</string>
+    <string name="widget_plan_nudge">تلنگر روزانه</string>
+    <string name="widget_spoken_separator">"، "</string>
     <string name="widget_timeline_description">بالای خط زمانی شما، همراه با دکمهٔ ثبت</string>
     <string name="widget_recap_description">آنچه روی دستتان مانده، در چند خط</string>
 

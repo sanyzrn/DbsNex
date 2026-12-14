@@ -26,10 +26,13 @@ class RecapWidgetService : RemoteViewsService() {
     private class Factory(private val context: Context) : RemoteViewsFactory {
 
         @Volatile private var lines: List<String> = emptyList()
+        @Volatile private var direction = NexWidgetAppearance.localized(context)
+            .resources.configuration.layoutDirection
 
         override fun onCreate() {}
 
         override fun onDataSetChanged() {
+            direction = NexWidgetAppearance.localized(context).resources.configuration.layoutDirection
             val snapshot = NexWidgetSnapshot.read(context)
             lines = if (snapshot == null || snapshot.appLock) {
                 emptyList()
@@ -48,6 +51,7 @@ class RecapWidgetService : RemoteViewsService() {
         override fun getViewAt(position: Int): RemoteViews {
             val line = lines.getOrNull(position).orEmpty()
             val views = RemoteViews(context.packageName, R.layout.widget_recap_row)
+            views.setInt(R.id.nex_recap_row, "setLayoutDirection", direction)
             views.setTextViewText(R.id.nex_recap_row, line)
             // A tap on a line opens the app, as a tap anywhere else on the
             // widget does; the template is set by the provider.

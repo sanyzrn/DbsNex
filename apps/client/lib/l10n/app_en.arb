@@ -199,11 +199,14 @@
   "@notificationSoundUnavailable": {
       "description": "Shown when the OS notification settings could not be opened"
   },
-  "widgetSettingsTitle": "Home screen widget",
+  "widgetSettingsTitle": "Home screen widgets",
+  "widgetSettingsCapturePair": "Second shortcut in compact Capture",
+  "widgetSettingsPlanTitles": "Show titles in Today in Plan",
+  "widgetSettingsPlanTitlesHint": "Times and item types stay visible when your agenda is shown.",
   "@widgetSettingsTitle": {
       "description": "Title of the widget settings screen and its row in Settings"
   },
-  "widgetSettingsIntro": "By default the widget shows the top of your timeline. These narrow it down.",
+  "widgetSettingsIntro": "Choose which notes the Timeline widget shows.",
   "@widgetSettingsIntro": {
       "description": "Explains what the widget settings do"
   },
@@ -236,11 +239,11 @@
   "@widgetSettingsPinnedFirstHint": {
       "description": "Explains both sides of the pinned-first switch"
   },
-  "widgetSettingsWhenLocked": "Show notes while Nex is locked",
+  "widgetSettingsWhenLocked": "Show widget content while Nex is locked",
   "@widgetSettingsWhenLocked": {
       "description": "Switch that lets the widget keep showing notes while the app lock is closed"
   },
-  "widgetSettingsWhenLockedHint": "Off, the widget empties itself whenever the lock closes. On, your notes stay on the home screen, where anyone holding the phone can read them.",
+  "widgetSettingsWhenLockedHint": "Notes, recaps, and your Plan agenda stay visible on the home screen when this is on.",
   "@widgetSettingsWhenLockedHint": {
       "description": "Explains both sides of the show-while-locked switch"
   },
@@ -3972,7 +3975,7 @@
   "textSyncFailedShort": "Needs attention",
   "textSyncPendingShort": "Changes waiting",
   "syncServerHint": "https://sync.example.com",
-  "readArticle": "Read",
+  "readArticle": "Read in Nex",
   "@readArticle": {"description": "Action in link details that opens the in-app article reading view."},
   "readArticleOfflineBadge": "Offline",
   "@readArticleOfflineBadge": {"description": "Short badge indicating an offline reading copy is stored on this device."},

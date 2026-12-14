@@ -63,6 +63,13 @@ mixin _HomePreferences on _PreferencesStore {
   bool get widgetShowWhenLocked =>
       _prefs.getBool('widget.show_when_locked') ?? false;
 
+  bool get planWidgetShowTitles =>
+      _prefs.getBool('widget.plan.show_titles') ?? false;
+
+  CaptureShortcut get captureWidgetSecondary =>
+      CaptureShortcut.fromWire(_prefs.getString('widget.capture.secondary')) ??
+      CaptureShortcut.voice;
+
   /// Which tags the widget is limited to, as id to name. Empty is the whole
   /// timeline.
   ///
@@ -190,6 +197,14 @@ mixin _HomePreferences on _PreferencesStore {
 
   Future<void> setWidgetShowWhenLocked(bool value) async {
     await _prefs.setBool('widget.show_when_locked', value);
+    _notifyNow();
+  }
+
+  Future<void> setPlanWidgetShowTitles(bool value) =>
+      _setBool('widget.plan.show_titles', value);
+
+  Future<void> setCaptureWidgetSecondary(CaptureShortcut value) async {
+    await _prefs.setString('widget.capture.secondary', value.name);
     _notifyNow();
   }
 

@@ -18,8 +18,7 @@ import android.widget.RemoteViews
  * first rows of the stream, in the order the app puts them in (pinned first,
  * then most recently touched, unless the widget has been told to ignore
  * pinning), each row the same 64dp height with a type glyph, a two-line
- * preview and a relative time — the same anatomy, buckets and vocabulary as
- * an in-app card, compressed to a glance.
+ * preview and a localized date and time.
  *
  * Everything it knows comes from the snapshot file Dart writes
  * ([NexWidgetSnapshot]); the widget never touches SQLite, and the file is
@@ -43,7 +42,7 @@ class TimelineWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) {
-            manager.updateAppWidget(id, views(context, manager, id))
+            manager.updateAppWidget(id, views(context))
         }
         // One call for the batch: the launcher rebinds the list service, and
         // the factory re-reads the snapshot — rows can never out-fresh the
@@ -60,7 +59,7 @@ class TimelineWidgetProvider : AppWidgetProvider() {
         // The ListView scrolls whatever height the launcher grants; rows do
         // not reflow with size. Re-rendering keeps the header's paddings and
         // the rest of the frame honest after a resize all the same.
-        manager.updateAppWidget(id, views(context, manager, id))
+        manager.updateAppWidget(id, views(context))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -72,7 +71,7 @@ class TimelineWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun views(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
+    private fun views(context: Context): RemoteViews {
         val displayContext = NexWidgetAppearance.localized(context)
         val views = RemoteViews(context.packageName, R.layout.widget_timeline)
         views.setInt(R.id.nex_widget_timeline_root, "setLayoutDirection", displayContext.resources.configuration.layoutDirection)
@@ -88,6 +87,8 @@ class TimelineWidgetProvider : AppWidgetProvider() {
             R.id.nex_widget_header,
             NexWidgetActions.openApp(context),
         )
+        views.setContentDescription(R.id.nex_widget_header,
+            displayContext.getString(R.string.widget_timeline_picker_label))
         for ((button, mode, label) in CAPTURE_ROW) {
             views.setOnClickPendingIntent(button, NexWidgetActions.capture(context, mode))
             views.setContentDescription(button, displayContext.getString(label))
@@ -125,6 +126,10 @@ class TimelineWidgetProvider : AppWidgetProvider() {
                     R.id.nex_widget_empty_hint,
                     displayContext.getString(R.string.widget_empty_hint),
                 )
+                views.setContentDescription(R.id.nex_widget_empty,
+                    displayContext.getString(R.string.widget_empty_a11y))
+                views.setOnClickPendingIntent(R.id.nex_widget_empty,
+                    NexWidgetActions.capture(context, NexQuickCapture.MODE_TEXT))
             }
             else -> {
                 views.setViewVisibility(R.id.nex_widget_locked, View.GONE)

@@ -67,8 +67,8 @@ class OsCaptureBridge {
   /// Called when a plain tap on a widget asks for the timeline itself.
   void Function()? onOpenTimelineRequested;
 
-  /// Called when a Cycle widget asks for «Cycle».
   void Function()? onOpenCycleRequested;
+  void Function(String? entryId)? onOpenPlanRequested;
 
   PendingOsRequest? _request;
 
@@ -97,6 +97,10 @@ class OsCaptureBridge {
       PendingOsRequestKind.refreshRecap => _call(onRecapRefreshRequested),
       PendingOsRequestKind.openTimeline => _call(onOpenTimelineRequested),
       PendingOsRequestKind.openCycle => _call(onOpenCycleRequested),
+      PendingOsRequestKind.openPlan => switch (onOpenPlanRequested) {
+        final open? => _run(() => open(request.planEntryId)),
+        null => false,
+      },
       PendingOsRequestKind.openNote => switch (onOpenNoteRequested) {
         final open? => _run(() => open(request.noteId!)),
         null => false,
@@ -329,9 +333,7 @@ class OsCaptureBridge {
     }
   }
 
-  /// The payload types that came from another app, rather than from Nex's own
-  /// widget. `text_capture` is the widget asking for the capture sheet, which
-  /// is the one launch that does want the app on screen.
+  /// Shares from another app, which can be handled without opening Nex.
   static bool _isShare(String? type) =>
       type == 'shared_text' || type == 'shared_photo' || type == 'shared_file';
 
@@ -355,6 +357,9 @@ class OsCaptureBridge {
         return false;
       case 'open_cycle':
         _dispatch(const PendingOsRequest.openCycle());
+        return false;
+      case 'open_plan':
+        _dispatch(PendingOsRequest.openPlan(payload['id'] as String?));
         return false;
       case 'shared_text':
         final text = (payload['text'] as String?)?.trim() ?? '';

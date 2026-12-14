@@ -25,7 +25,7 @@ The small clipboard icon in the editor’s corner pastes into an empty **Note**,
 
 Flick **+** left or right to start a shortcut without opening the box — by default left records a voice note and right opens the camera. Choose them in **Settings → Gestures**. As you swipe, a border traces the screen in the shortcut’s colour from Settings; releasing after it completes opens the shortcut, while returning or releasing early cancels it. A tap still writes a note. Hold still to open the assistant: its glow starts after a short pause so swiping does not flash it. Reduced motion skips the border and glow.
 
-To have a note arrive later — a letter to yourself, a thought for next month — **hold** the send button instead of tapping it and choose when: tomorrow morning, next week, in a month, in a year, or any day and time. Until then it is not in your notes, search or widgets, but it stays in the library and in every backup; at its time it lands on the timeline with a notification. **Library → Scheduled** shows what is on its way, soonest first: when each arrives and in how many days, with a bar for how much of the wait is behind it. Its button delivers it now, and its menu changes the time or discards it — a discarded note moves to Recently deleted, where it can be brought back.
+To have a note arrive later — a letter to yourself, a thought for next month — **hold** the send button instead of tapping it and choose when: tomorrow morning, next week, in a month, in a year, or any day and time. Until then it stays out of your Timeline widget, notes, and search, but it stays in the library and in every backup; at its time it lands on the timeline with a notification. **Library → Scheduled** shows what is on its way, soonest first: when each arrives and in how many days, with a bar for how much of the wait is behind it. Its button delivers it now, and its menu changes the time or discards it — a discarded note moves to Recently deleted, where it can be brought back.
 
 Without opening Nex first: add the **Nex capture** tile to your Quick Settings (pull the shade down twice, then edit the tiles), or turn on **Settings → Capture → Capture from notifications** for a silent row with **Note**, **Voice** and **Photo** buttons.
 
@@ -85,7 +85,7 @@ Tags group related notes and can carry any colour. **Library → Tags** shows ea
 
 ![Search with filters](search.webp)
 
-**Following.** Open **Library → Following** and add a public HTTPS address for an RSS or Atom feed—or a site’s homepage to discover its feed automatically. Pull down or tap Refresh to update all feeds, or use a source’s menu to refresh or remove it. If a refresh fails, the last articles stay visible. Tap the bookmark to save an article as a link note, or open an article to read its excerpt and open it in your browser. A saved article opens its existing note, where **Read** opens the reader and **Save offline** keeps a text copy. Related notes appear below a feed excerpt or in the reader when there is a local match. Followed feeds are included in Complete Backups, and Nex only contacts feed sites when you add or refresh a source.
+**Following.** Open **Library → Following** and add a public HTTPS address for an RSS or Atom feed—or a site’s homepage to discover its feed automatically. Pull down or tap Refresh to update all feeds, or use a source’s menu to refresh or remove it. If a refresh fails, the last articles stay visible. Tap the bookmark to save an article as a link note, or open an article to read its excerpt and open it in your browser. A saved article opens its existing note, where **Read in Nex** opens the reader and **Save offline** keeps a text copy. Related notes appear below a feed excerpt or in the reader when there is a local match. Followed feeds are included in Complete Backups, and Nex only contacts feed sites when you add or refresh a source.
 
 ## Read, edit and share
 
@@ -107,7 +107,7 @@ When you write in two languages, each line keeps its own direction and side whil
 
 Web addresses in a note or caption become links automatically. Tap a link to open it in your browser; hold it for **Open link** or **Copy link**. Hold ordinary words to select and copy text.
 
-**Read an article.** Open a saved link and tap **Read**. Nex loads the page directly from its website when there is no offline copy. Use **Save offline** to keep a text copy on this device, or **Remove offline copy** to free that space. Offline copies stay on this device and are excluded from backups. They are removed when the note is permanently deleted or the library is replaced.
+**Read an article.** Open a saved link and tap **Read in Nex**. Nex loads the page directly from its website when there is no offline copy. Use **Save offline** to keep a text copy on this device, or **Remove offline copy** to free that space. Offline copies stay on this device and are excluded from backups. They are removed when the note is permanently deleted or the library is replaced.
 
 ![A note's details](note-details.webp)
 
@@ -296,7 +296,9 @@ Confirmations and warnings arrive from the top. Tap a notice or swipe it upward 
 
 ## Home-screen widgets
 
-Add the **Nex Capture**, **Nex Timeline** or **Smart summary** widget from your launcher. The Timeline widget starts a note, a voice note, a photo from the camera or the gallery, or a checklist with one tap from its top row; the Smart summary widget shows the recap under the Nex logo and scrolls when it is longer than the widget, and when there is none yet, tapping it asks for one. Under **Settings → Home screen widget**, choose which kinds of note and which tag the timeline widget shows and whether pinned notes come first. Widgets follow the app's language and accent. While the app lock is closed they hide your notes, unless you choose otherwise.
+Add **Nex Capture**, **Nex Timeline**, **Smart summary**, or **Today in Plan** from the Android widget picker. Compact Capture starts a text note or a second shortcut of your choice. Widen it to see text, voice, camera, and checklist together. Timeline also offers Gallery from its top row. Smart summary scrolls through your latest recap and has a refresh button that opens Nex to write a new one.
+
+**Today in Plan** shows the date and up to three upcoming items, depending on the widget’s height. Tap the header to open Plan for today or tap an item to open it in Nex. The widget starts with times and item types. Enable **Show titles in Today in Plan** under **Settings → Home screen widgets** if you want titles on the launcher. This is also where you pick the compact Capture shortcut and choose how Timeline filters and orders notes. Widgets follow Nex’s language and respect its app lock.
 
 With Cycle on, two more are in the launcher's list. **Cycle** shows the ring, where you are ("12 days until your period", "Period, day 2"), the fertile window and a kind word for the day, in Cycle's own colours. **Cycle, discreet** is just the ring and one number, with no words. Both count from today's date, so they stay right even on days you do not open Nex; a tap opens Cycle, behind the app lock, and while the lock is closed they show nothing.
 

@@ -72,6 +72,7 @@ extension NexScheduledServices on NexServices {
   Future<bool> rescheduleNote(String id, DateTime releaseAt) async {
     final moved = await worker.rescheduleNote(id, releaseAt);
     if (moved) {
+      _planController.add(null);
       for (final note in await worker.scheduledNotes()) {
         if (note.id == id) await reminders.scheduleArrival(note);
       }
@@ -84,6 +85,7 @@ extension NexScheduledServices on NexServices {
   /// no trash and no undo.
   Future<void> discardScheduled(String id) async {
     await _afterNudgeWrite(worker.discardScheduled(id));
+    _planController.add(null);
     await reminders.cancelArrival(id);
     await _armScheduledTimer();
   }

@@ -18,9 +18,8 @@ import android.widget.RemoteViewsService
  * (the same mapping the timeline cards use), the preview text Dart already
  * cut to size, or — when the note has no text of its own, like a photo
  * nobody captioned — the type's name in the widget's language, which is what
- * the timeline card does in the same situation. The relative time is the
- * same bucket set the app shows, formatted here so it ages honestly between
- * pushes instead of freezing at whatever the snapshot said.
+ * the timeline card does in the same situation. An absolute timestamp stays
+ * accurate between pushes.
  */
 class TimelineWidgetService : RemoteViewsService() {
 
@@ -65,6 +64,8 @@ class TimelineWidgetService : RemoteViewsService() {
         override fun getViewAt(position: Int): RemoteViews {
             val note = notes.getOrNull(position) ?: return getLoadingView()
             val views = RemoteViews(context.packageName, R.layout.widget_timeline_row)
+            views.setInt(R.id.nex_widget_row_root, "setLayoutDirection",
+                display.resources.configuration.layoutDirection)
             views.setImageViewResource(R.id.nex_widget_row_icon, iconFor(note.type))
             val preview = note.preview.trim()
             // A row with no text of its own speaks its type's name, the way
@@ -73,9 +74,12 @@ class TimelineWidgetService : RemoteViewsService() {
             // doc asks of a card read-out.
             val spoken = if (preview.isEmpty()) typeLabel(note.type) else preview
             views.setTextViewText(R.id.nex_widget_row_preview, spoken)
-            val time = NexWidgetTime.label(display, note.updatedAt, System.currentTimeMillis())
+            val time = NexWidgetTime.label(display, note.updatedAt)
             views.setTextViewText(R.id.nex_widget_row_time, time)
-            views.setContentDescription(R.id.nex_widget_row_root, "$spoken, $time")
+            val separator = display.getString(R.string.widget_spoken_separator)
+            val announcement = if (preview.isEmpty()) listOf(spoken, time)
+                else listOf(typeLabel(note.type), spoken, time)
+            views.setContentDescription(R.id.nex_widget_row_root, announcement.joinToString(separator))
             // The note id rides the template's fill-in intent, and the
             // template is immutable to everyone but the launcher that fills
             // it in — the row itself carries nothing secret.
