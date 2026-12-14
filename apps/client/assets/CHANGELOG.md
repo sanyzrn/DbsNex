@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep Plan on the calendar.** Open the bottom menu to add a recurring item or go to the Recurring or Scheduled pages.
 - **See your active Home layout at a glance.** The profile menu highlights the current choices and opens the full layout controls from Screen layout.
 
 ## v2.12.0

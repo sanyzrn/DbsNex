@@ -14,6 +14,7 @@ import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/screens/tools_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
+import 'package:nex_client/widgets/commitments_sheet.dart';
 import 'package:nex_client/widgets/recurring_calendar.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -182,19 +183,42 @@ void main() {
     await tap(l.planTitle);
     expect(find.byType(RecurringCalendar), findsOneWidget);
     expect(find.text(l.commitmentAdd), findsNothing);
+    expect(find.text(l.scheduledTitle), findsNothing);
+    expect(find.text(l.commitmentsTitle), findsNothing);
     expect(
       tester.widget<RecurringCalendar>(find.byType(RecurringCalendar)).solar,
       isTrue,
     );
     expect(find.text('Water the plants'), findsOneWidget);
-    await tester.tap(find.text(l.commitmentsTitle));
-    await tester.pumpAndSettle();
+    Future<void> planAction(String label) async {
+      await tap(l.moreActions);
+      final action = find.text(label);
+      expect(
+        tester.getBottomLeft(action).dy,
+        lessThan(tester.getTopLeft(find.byTooltip(l.moreActions)).dy),
+      );
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+
+    await planAction(l.commitmentAdd);
+    expect(find.byType(CommitmentEditor), findsOneWidget);
+    expect(
+      tester.widget<CommitmentEditor>(find.byType(CommitmentEditor)).existing,
+      isNull,
+    );
+    await tap(l.cancel);
+    expect(find.byType(RecurringCalendar), findsOneWidget);
+
+    await planAction(l.commitmentsTitle);
     expect(find.byType(RecurringCalendar), findsNothing);
     expect(find.text('Water the plants'), findsOneWidget);
     expect(find.text('Check the boiler'), findsOneWidget);
     expect(find.text(l.commitmentAdd), findsOneWidget);
-    await tester.tap(find.text(l.scheduledTitle));
-    await tester.pumpAndSettle();
+    await back();
+    expect(find.byType(RecurringCalendar), findsOneWidget);
+
+    await planAction(l.scheduledTitle);
     expect(find.byType(ScheduledScreen), findsOneWidget);
     await back();
     await back();

@@ -29,6 +29,8 @@ import 'recurring_timing.dart';
 part 'commitments/commitment_editor.dart';
 part 'commitments/commitment_rows.dart';
 
+enum _PlanAction { addRecurring, recurring, scheduled }
+
 /// The standing obligations: the insurance every year, the rent every month,
 /// the tablet every eight hours, the glass of water every two.
 ///
@@ -130,6 +132,44 @@ class _RecurringScreenState extends State<RecurringScreen>
       services: widget.services,
     );
     if (saved == true) await _load();
+  }
+
+  Future<void> _openPlanMenu(BuildContext anchor, AppLocalizations l10n) async {
+    final action = await nexShowMenuAbove<_PlanAction>(
+      context: anchor,
+      items: [
+        nexMenuItem(
+          value: _PlanAction.addRecurring,
+          icon: Icons.add,
+          label: l10n.commitmentAdd,
+        ),
+        nexMenuItem(
+          value: _PlanAction.recurring,
+          icon: Icons.event_repeat_outlined,
+          label: l10n.commitmentsTitle,
+        ),
+        nexMenuItem(
+          value: _PlanAction.scheduled,
+          icon: Icons.schedule_send_outlined,
+          label: l10n.scheduledTitle,
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _PlanAction.addRecurring:
+        await _edit();
+        return;
+      case _PlanAction.recurring:
+        await RecurringScreen.show(context, services: widget.services);
+      case _PlanAction.scheduled:
+        await Navigator.of(context).push<void>(
+          NexPageRoute<void>(
+            builder: (_) => ScheduledScreen(services: widget.services),
+          ),
+        );
+    }
+    if (mounted) await _load();
   }
 
   /// Ticks one off, which rolls it forward rather than finishing it.
@@ -597,14 +637,21 @@ class _RecurringScreenState extends State<RecurringScreen>
     final source = _all;
     final now = DateTime.now();
     final calendar = _view == 'calendar';
-    final planCalendar = widget.asPlan && calendar;
     final shown = source
         ?.where((c) => calendar || _inView(c, _view, now))
         .toList();
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     return Scaffold(
-      floatingActionButton:
-          planCalendar || source == null || (source.isEmpty && !calendar)
+      floatingActionButton: widget.asPlan
+          ? Builder(
+              builder: (anchor) => FloatingActionButton(
+                heroTag: null,
+                tooltip: l10n.moreActions,
+                onPressed: () => unawaited(_openPlanMenu(anchor, l10n)),
+                child: const Icon(Icons.more_horiz),
+              ),
+            )
+          : source == null || (source.isEmpty && !calendar)
           ? null
           : FloatingActionButton.extended(
               heroTag: null,
@@ -615,33 +662,14 @@ class _RecurringScreenState extends State<RecurringScreen>
       body: CustomScrollView(
         slivers: [
           if (widget.asPlan)
-            SliverAppBar(
-              title: Text(l10n.planTitle),
-              actions: [
-                TextButton.icon(
-                  icon: const Icon(Icons.schedule_send_outlined),
-                  label: Text(l10n.scheduledTitle),
-                  onPressed: () async {
-                    await Navigator.of(context).push<void>(
-                      NexPageRoute<void>(
-                        builder: (_) =>
-                            ScheduledScreen(services: widget.services),
-                      ),
-                    );
-                    if (mounted) await _load();
-                  },
-                ),
-              ],
-            )
+            SliverAppBar(title: Text(l10n.planTitle))
           else
             SliverAppBar.large(title: Text(l10n.commitmentsTitle)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
             sliver: SliverList.list(
               children: [
-                if (widget.asPlan)
-                  _viewPicker(context, calendar)
-                else
+                if (!widget.asPlan)
                   Text(
                     l10n.commitmentsAbout,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -650,9 +678,7 @@ class _RecurringScreenState extends State<RecurringScreen>
                     ),
                     textDirection: nexDirectionOf(l10n.commitmentsAbout),
                   ),
-                if (source != null &&
-                    source.isNotEmpty &&
-                    (!widget.asPlan || !calendar)) ...[
+                if (!widget.asPlan && source != null && source.isNotEmpty) ...[
                   const SizedBox(height: NexSpacing.md),
                   Text(
                     l10n.commitmentsCount(source.length),
@@ -677,7 +703,7 @@ class _RecurringScreenState extends State<RecurringScreen>
                     _Payments(totals: totals),
                   ],
                   const SizedBox(height: NexSpacing.md),
-                  if (!widget.asPlan) _viewPicker(context, calendar),
+                  _viewPicker(context, calendar),
                   if (!calendar) ...[
                     const SizedBox(height: NexSpacing.sm),
                     Wrap(
@@ -738,11 +764,7 @@ class _RecurringScreenState extends State<RecurringScreen>
                   ),
                 ),
                 // Room for the button floating over the end of the list.
-                SizedBox(
-                  height:
-                      (planCalendar ? NexSpacing.md : 96) +
-                      nexBottomInset(context),
-                ),
+                SizedBox(height: 96 + nexBottomInset(context)),
               ],
             ),
           ),
@@ -758,11 +780,7 @@ class _RecurringScreenState extends State<RecurringScreen>
           ButtonSegment(
             value: false,
             icon: const Icon(Icons.view_agenda_outlined),
-            label: Text(
-              widget.asPlan
-                  ? AppLocalizations.of(context).commitmentsTitle
-                  : nexLabel(context, 'List', 'فهرست'),
-            ),
+            label: Text(nexLabel(context, 'List', 'فهرست')),
           ),
           ButtonSegment(
             value: true,
