@@ -9,8 +9,11 @@ Finder homeProfileMenu(WidgetTester tester) => find.byTooltip(
       .homeProfileMenu,
 );
 
-Future<void> openHomeSettings(WidgetTester tester) =>
-    _openHomeMenuItem(tester, Icons.settings_outlined);
+Future<void> openHomeSettings(WidgetTester tester) async {
+  final l10n = AppLocalizations.of(tester.element(find.byType(TimelineScreen)));
+  await tester.tap(find.byTooltip(l10n.settings).hitTestable());
+  await tester.pumpAndSettle();
+}
 
 Future<void> openFullHomeLayout(WidgetTester tester) =>
     _openHomeMenuItem(tester, Icons.dashboard_customize_outlined);

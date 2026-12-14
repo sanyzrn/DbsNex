@@ -31,12 +31,6 @@ extension _TimelineHomeChrome on TimelineScreenState {
           ),
           homeMenuDivider(),
           nexMenuItem(
-            value: HomeMenuAction.settings,
-            icon: Icons.settings_outlined,
-            label: l10n.settings,
-          ),
-          homeMenuDivider(),
-          nexMenuItem(
             value: HomeMenuAction.layout,
             icon: Icons.dashboard_customize_outlined,
             label: l10n.homeMenuLayout,

@@ -221,3 +221,38 @@ extension _PlanAgendaHeading on _RecurringCalendarState {
     return null;
   }
 }
+
+/// Own horizontal drags only within the calendar card, whose bounds shrink
+/// in week view. The surrounding route can still handle back swipes.
+class _PlanPeriodSwipe extends StatefulWidget {
+  const _PlanPeriodSwipe({required this.onStep, required this.child});
+
+  final ValueChanged<int> onStep;
+  final Widget child;
+
+  @override
+  State<_PlanPeriodSwipe> createState() => _PlanPeriodSwipeState();
+}
+
+class _PlanPeriodSwipeState extends State<_PlanPeriodSwipe> {
+  double _distance = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const ValueKey('plan-calendar-card'),
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true, // Previous/next are already accessible buttons.
+    onHorizontalDragStart: (_) => _distance = 0,
+    onHorizontalDragUpdate: (details) => _distance += details.primaryDelta ?? 0,
+    onHorizontalDragEnd: (details) {
+      final velocity = details.primaryVelocity ?? 0;
+      final travel = velocity.abs() >= 500 ? velocity : _distance;
+      if (velocity.abs() < 500 && _distance.abs() < 32) return;
+      final forward = Directionality.of(context) == TextDirection.rtl
+          ? travel > 0
+          : travel < 0;
+      widget.onStep(forward ? 1 : -1);
+    },
+    child: widget.child,
+  );
+}

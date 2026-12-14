@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_ui/nex_ui.dart';
 
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
@@ -151,6 +152,95 @@ void main() {
         direction,
       );
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (language, nextDx) in [('en', -180.0), ('fa', 180.0)]) {
+    testWidgets('only the calendar card owns the swipe in $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  NexPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      body: SingleChildScrollView(
+                        child: RecurringCalendar(
+                          commitments: [weekly()],
+                          solar: false,
+                          today: DateTime(2026, 3, 2),
+                          onActions: (_) {},
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Open Plan'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Plan'));
+      await tester.pumpAndSettle();
+      final calendar = find.byType(RecurringCalendar);
+      final card = find.byKey(const ValueKey('plan-calendar-card'));
+      final context = tester.element(calendar);
+      final l10n = AppLocalizations.of(context);
+      final material = MaterialLocalizations.of(context);
+      Finder month(int number) => find.text(
+        nexDigits(
+          material.formatMonthYear(DateTime(2026, number)),
+          persian: language == 'fa',
+        ),
+      );
+
+      Future<void> swipeOnCard(double dx) async {
+        await tester.drag(card, Offset(dx, 0));
+        await tester.pumpAndSettle();
+        expect(calendar, findsOneWidget);
+      }
+
+      expect(month(3), findsOneWidget);
+      await swipeOnCard(nextDx);
+      expect(month(4), findsOneWidget);
+      // The reverse swipe is also the route's back direction.
+      await swipeOnCard(-nextDx);
+      expect(month(3), findsOneWidget);
+
+      await tester.tap(
+        find.bySemanticsLabel(language == 'fa' ? '۲, ۱' : '2, 1'),
+      );
+      await tester.pumpAndSettle();
+      final monthHeight = tester.getSize(card).height;
+      await tester.tap(find.text(l10n.planWeek));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(card).height, lessThan(monthHeight));
+      final nextMonday = find.bySemanticsLabel(
+        language == 'fa' ? '۹, ۱' : '9, 1',
+      );
+      expect(nextMonday, findsNothing);
+      await swipeOnCard(nextDx);
+      expect(nextMonday, findsOneWidget);
+      await swipeOnCard(-nextDx);
+      expect(nextMonday, findsNothing);
+
+      // A point that used to be in the month card is now outside the week
+      // card. It still belongs to the page's normal swipe-back handler.
+      final outside = tester.getBottomLeft(card) + const Offset(200, 200);
+      await tester.dragFrom(outside, Offset(-nextDx, 0));
+      await tester.pumpAndSettle();
+      expect(calendar, findsNothing);
+      expect(find.text('Open Plan'), findsOneWidget);
     });
   }
 
