@@ -4,11 +4,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **See which note gestures work in List view.** Gestures and menus shows how to swipe a note and makes clear that the shortcut is for List view. Meditation and light exercise are listed as coming soon.
-- **Move through Plan at a glance.** The calendar gives the period and selected day more space, with directional transitions as you move between dates.
-- **Open Private vault from your profile menu.** Find passwords, bank cards and private saved messages together behind the lock.
-- **Keep Plan on the calendar.** Open the bottom menu to add a recurring item or go to the Recurring or Scheduled pages.
-- **See your active Home layout at a glance.** The profile menu highlights the current choices and opens the full layout controls from Screen layout.
+## v2.12.1
+
+- **A clearer Plan calendar.** Follow the day’s agenda along a time rail and see the selected week at a glance. Month and day changes move in the direction of travel. The bottom menu opens Recurring, Scheduled, and the add-recurring form.
+- **Find what you need from Home.** The dock puts Settings and Library on one side of Capture, and Plan and Modules on the other. Tap your profile photo for Private vault and live layout shortcuts. The Nex logo no longer shows a background flash when tapped.
+- **Know when note swipes work.** Gestures and menus now explains that note swipes work only in List view.
+- **See what’s coming.** Meditation and light exercise appear in Coming Soon.
 
 ## v2.12.0
 
