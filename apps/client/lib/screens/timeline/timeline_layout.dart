@@ -658,7 +658,7 @@ extension _TimelineLayout on TimelineScreenState {
           builder: (context, away, _) => NexNavigationDock(
             recede: _dockMorph,
             away: away,
-            leading: _libraryAndPlan(l10n),
+            leading: _settingsAndLibrary(l10n),
             // Hold capture for the assistant, or flick for a shortcut.
             capture: NexLongPressGlow(
               startDelay: CaptureFlick.assistantDelay,
@@ -689,7 +689,7 @@ extension _TimelineLayout on TimelineScreenState {
                 ),
               ),
             ),
-            trailing: _moduleSideActions(l10n),
+            trailing: _planAndModules(l10n),
           ),
         ),
       ],

@@ -97,7 +97,16 @@ extension _TimelineHomeChrome on TimelineScreenState {
     if (mounted) await _model.loadCommitments();
   }
 
-  List<Widget> _libraryAndPlan(AppLocalizations l10n) => [
+  List<Widget> _settingsAndLibrary(AppLocalizations l10n) => [
+    NexDockAction(
+      icon: Icons.settings_outlined,
+      tooltip: l10n.settings,
+      onPressed: () {
+        if (_claimedByOverlay()) return;
+        _tick();
+        unawaited(_openHomeMenuAction(HomeMenuAction.settings));
+      },
+    ),
     NexDockAction(
       key: _libraryAnchor,
       icon: Icons.inventory_2_outlined,
@@ -112,16 +121,16 @@ extension _TimelineHomeChrome on TimelineScreenState {
         ),
       ),
     ),
+  ];
+
+  List<Widget> _planAndModules(AppLocalizations l10n) => [
     NexDockAction(
-      icon: Icons.event_repeat_outlined,
+      icon: Icons.calendar_month_outlined,
       tooltip: l10n.planTitle,
       onPressed: () => unawaited(
         _openDockPage(RecurringScreen(services: widget.services, asPlan: true)),
       ),
     ),
-  ];
-
-  List<Widget> _moduleSideActions(AppLocalizations l10n) => [
     NexDockAction(
       icon: Icons.extension_outlined,
       tooltip: l10n.modulesTitle,
@@ -134,8 +143,6 @@ extension _TimelineHomeChrome on TimelineScreenState {
         ),
       ),
     ),
-    // Keep capture and the other shortcuts in their existing positions.
-    const SizedBox.shrink(),
   ];
 
   Future<void> _openDockPage(Widget page, {bool refreshLibrary = false}) async {

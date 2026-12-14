@@ -46,6 +46,31 @@ void main() {
       final l = AppLocalizations.of(
         tester.element(find.byType(TimelineScreen)),
       );
+      final dock = find.byType(NexNavigationDock);
+      Finder shortcut(String label) =>
+          find.descendant(of: dock, matching: find.byTooltip(label));
+      final dockLabels = [
+        l.settings,
+        l.libraryTitle,
+        l.capture,
+        l.planTitle,
+        l.modulesTitle,
+      ];
+      for (var i = 1; i < dockLabels.length; i++) {
+        final x = tester.getCenter(shortcut(dockLabels[i])).dx;
+        final previous = tester.getCenter(shortcut(dockLabels[i - 1])).dx;
+        expect(
+          x,
+          language == 'fa' ? lessThan(previous) : greaterThan(previous),
+        );
+      }
+      expect(
+        find.descendant(
+          of: shortcut(l.planTitle),
+          matching: find.byIcon(Icons.calendar_month_outlined),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
 
@@ -233,6 +258,9 @@ void main() {
     await back();
     await back();
 
+    await tap(l.settings);
+    expect(find.byType(SettingsSheet), findsOneWidget);
+    await back();
     await tap(l.modulesTitle);
     expect(find.byType(ModulesScreen), findsOneWidget);
     await back();
