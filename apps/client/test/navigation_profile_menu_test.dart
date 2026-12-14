@@ -5,6 +5,7 @@ import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/screens/home_layout_menu.dart';
+import 'package:nex_client/screens/home_layout_sheet.dart';
 import 'package:nex_client/screens/library_screen.dart';
 import 'package:nex_client/screens/modules_screen.dart';
 import 'package:nex_client/screens/profile_screen.dart';
@@ -53,6 +54,20 @@ void main() {
         findsNothing,
       );
       expect(find.text('Primary note'), findsOneWidget);
+      final viewRow = find.byKey(const ValueKey('home-menu-indicator-view'));
+      final view = find.byKey(const ValueKey('home-menu-view-list'));
+      expect(tester.widget<IconButton>(view).isSelected, isTrue);
+      expect(
+        find.descendant(of: menu, matching: find.byType(IconButton)),
+        findsNWidgets(8),
+      );
+      final layout = find.text(l.homeMenuLayout);
+      expect(layout.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(layout).dy,
+        lessThan(tester.getTopLeft(viewRow).dy),
+      );
+
       final choices = [
         ('view-grid', l.timelineViewGrid),
         ('density-readable', l.cardDensityReadable),
@@ -62,7 +77,16 @@ void main() {
       for (final (key, label) in choices) {
         final control = find.byKey(ValueKey('home-menu-$key'));
         expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+        final before = tester.widget<CustomPaint>(viewRow).painter!;
         await tester.tap(control);
+        if (key == 'view-grid') {
+          await tester.pump();
+          final start = tester.widget<CustomPaint>(viewRow).painter!;
+          expect(start.shouldRepaint(before), language == 'fa');
+          await tester.pump(NexMotion.standard ~/ 2);
+          final middle = tester.widget<CustomPaint>(viewRow).painter!;
+          expect(middle.shouldRepaint(start), language == 'en');
+        }
         await tester.pumpAndSettle();
         expect(tester.widget<IconButton>(control).isSelected, isTrue);
         expect(menu, findsOneWidget);
@@ -84,6 +108,14 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(menu, findsNothing);
+      await tester.tap(homeProfileMenu(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(layout);
+      await tester.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(find.byType(HomeLayoutSheet), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.profileTitle));

@@ -138,6 +138,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureHint => 'What\'s on your mind?';
 
   @override
+  String get homeMenuLayout => 'Screen layout';
+
+  @override
   String get layoutTitle => 'Home layout';
 
   @override

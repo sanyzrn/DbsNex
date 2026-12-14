@@ -23,13 +23,20 @@ extension _TimelineHomeChrome on TimelineScreenState {
             icon: Icons.person_outline,
             label: l10n.profileTitle,
           ),
+          homeMenuDivider(),
           nexMenuItem(
             value: HomeMenuAction.settings,
             icon: Icons.settings_outlined,
             label: l10n.settings,
           ),
+          homeMenuDivider(),
+          nexMenuItem(
+            value: HomeMenuAction.layout,
+            icon: Icons.dashboard_customize_outlined,
+            label: l10n.homeMenuLayout,
+          ),
           NexMenuControls<HomeMenuAction>(
-            height: nexMinTapTarget * 3 + NexSpacing.md,
+            height: HomeLayoutMenu.height,
             child: HomeLayoutMenu(preferences: prefs),
           ),
         ],

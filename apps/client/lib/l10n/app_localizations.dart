@@ -254,6 +254,12 @@ abstract class AppLocalizations {
   /// **'What\'s on your mind?'**
   String get captureHint;
 
+  /// No description provided for @homeMenuLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen layout'**
+  String get homeMenuLayout;
+
   /// No description provided for @layoutTitle.
   ///
   /// In en, this message translates to:

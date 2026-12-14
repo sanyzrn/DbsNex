@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **See your active Home layout at a glance.** The profile menu highlights the current choices and opens the full layout controls from Screen layout.
+
 ## v2.12.0
 
 - **See everything scheduled in one Plan calendar.** Open Plan from Home to browse recurring items (with moves, snoozes, skips, and distinct advance alerts), scheduled notes, one-time and repeating note reminders, Archive return dates, and optional Daily Nudge markers together in one week or month calendar. Filter by type and tap any entry to open the item or its controls without triggering its action.

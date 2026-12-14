@@ -135,6 +135,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get captureHint => 'چی تو ذهنته؟';
 
   @override
+  String get homeMenuLayout => 'چیدمان صفحه';
+
+  @override
   String get layoutTitle => 'چیدمان خانه';
 
   @override
