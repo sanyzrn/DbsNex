@@ -62,6 +62,18 @@ void main() {
         find.descendant(of: menu, matching: find.byType(IconButton)),
         findsNWidgets(8),
       );
+      final order = [
+        l.profileTitle,
+        l.toolsTitle,
+        l.settings,
+        l.homeMenuLayout,
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          tester.getTopLeft(find.text(order[i - 1])).dy,
+          lessThan(tester.getTopLeft(find.text(order[i])).dy),
+        );
+      }
       final layout = find.text(l.homeMenuLayout);
       expect(layout.hitTestable(), findsOneWidget);
       expect(
@@ -130,9 +142,7 @@ void main() {
     });
   }
 
-  testWidgets('dock opens Library, Plan, Modules, Vault and Quick Capture', (
-    tester,
-  ) async {
+  testWidgets('dock and profile menu open their destinations', (tester) async {
     final harness = await NexTestHarness.create(
       onboarded: true,
       preferences: {'appearance.solar_calendar': true},
@@ -226,14 +236,18 @@ void main() {
     await tap(l.modulesTitle);
     expect(find.byType(ModulesScreen), findsOneWidget);
     await back();
+    expect(find.byTooltip(l.vaultDockLabel), findsNothing);
+    await tester.tap(homeProfileMenu(tester));
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byTooltip(l.vaultDockLabel),
+        of: find.widgetWithText(PopupMenuItem<HomeMenuAction>, l.toolsTitle),
         matching: find.byIcon(Icons.lock_outline),
       ),
       findsOneWidget,
     );
-    await tap(l.vaultDockLabel);
+    await tester.tap(find.text(l.toolsTitle));
+    await tester.pumpAndSettle();
     expect(find.byType(ToolsScreen), findsOneWidget);
     expect(find.text(l.toolsTitle), findsOneWidget);
     expect(find.text(l.modulesManage), findsNothing);

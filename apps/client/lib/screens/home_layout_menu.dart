@@ -9,7 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/timeline_shelves.dart';
 
-enum HomeMenuAction { profile, settings, layout }
+enum HomeMenuAction { profile, vault, settings, layout }
 
 PopupMenuEntry<HomeMenuAction> homeMenuDivider() =>
     NexMenuControls<HomeMenuAction>(

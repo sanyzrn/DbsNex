@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Find private items under the lock.** The Vault shortcut opens Private vault, where passwords, bank cards and private saved messages stay together.
+- **Open Private vault from your profile menu.** Find passwords, bank cards and private saved messages together behind the lock.
 - **Keep Plan on the calendar.** Open the bottom menu to add a recurring item or go to the Recurring or Scheduled pages.
 - **See your active Home layout at a glance.** The profile menu highlights the current choices and opens the full layout controls from Screen layout.
 

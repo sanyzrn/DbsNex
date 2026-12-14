@@ -25,6 +25,12 @@ extension _TimelineHomeChrome on TimelineScreenState {
           ),
           homeMenuDivider(),
           nexMenuItem(
+            value: HomeMenuAction.vault,
+            icon: Icons.lock_outline,
+            label: l10n.toolsTitle,
+          ),
+          homeMenuDivider(),
+          nexMenuItem(
             value: HomeMenuAction.settings,
             icon: Icons.settings_outlined,
             label: l10n.settings,
@@ -70,21 +76,23 @@ extension _TimelineHomeChrome on TimelineScreenState {
 
   Future<void> _openHomeMenuAction(HomeMenuAction action) async {
     if (!mounted) return;
-    if (action == HomeMenuAction.layout) return _openHomeLayout();
+    final page = switch (action) {
+      HomeMenuAction.profile => ProfileScreen(
+        services: widget.services,
+        preferences: widget.preferences,
+      ),
+      HomeMenuAction.vault => ToolsScreen(preferences: widget.preferences),
+      HomeMenuAction.settings => SettingsSheet(
+        services: widget.services,
+        preferences: widget.preferences,
+        updates: widget.updates,
+      ),
+      HomeMenuAction.layout => null,
+    };
+    if (page == null) return _openHomeLayout();
     await Navigator.push<void>(
       context,
-      NexPageRoute<void>(
-        builder: (_) => action == HomeMenuAction.profile
-            ? ProfileScreen(
-                services: widget.services,
-                preferences: widget.preferences,
-              )
-            : SettingsSheet(
-                services: widget.services,
-                preferences: widget.preferences,
-                updates: widget.updates,
-              ),
-      ),
+      NexPageRoute<void>(builder: (_) => page),
     );
     if (mounted) await _model.loadCommitments();
   }
@@ -113,7 +121,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
     ),
   ];
 
-  List<Widget> _modulesAndTools(AppLocalizations l10n) => [
+  List<Widget> _moduleSideActions(AppLocalizations l10n) => [
     NexDockAction(
       icon: Icons.extension_outlined,
       tooltip: l10n.modulesTitle,
@@ -126,13 +134,8 @@ extension _TimelineHomeChrome on TimelineScreenState {
         ),
       ),
     ),
-    NexDockAction(
-      icon: Icons.lock_outline,
-      tooltip: l10n.vaultDockLabel,
-      onPressed: () => unawaited(
-        _openDockPage(ToolsScreen(preferences: widget.preferences)),
-      ),
-    ),
+    // Keep capture and the other shortcuts in their existing positions.
+    const SizedBox.shrink(),
   ];
 
   Future<void> _openDockPage(Widget page, {bool refreshLibrary = false}) async {

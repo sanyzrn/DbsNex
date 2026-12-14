@@ -689,7 +689,7 @@ extension _TimelineLayout on TimelineScreenState {
                 ),
               ),
             ),
-            trailing: _modulesAndTools(l10n),
+            trailing: _moduleSideActions(l10n),
           ),
         ),
       ],
