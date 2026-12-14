@@ -146,7 +146,9 @@ void main() {
     }
   }
 
-  testWidgets('the page lists every module, added ones first', (tester) async {
+  testWidgets('the page lists discoverable modules, added ones first', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -167,7 +169,12 @@ void main() {
 
     await show();
     expect(find.text('Nothing added yet'), findsOneWidget);
-    for (final module in nexModules) {
+    for (final module in nexModules.where(
+      (module) => !module.listedInModules,
+    )) {
+      expect(find.byKey(ValueKey('module-${module.id}')), findsNothing);
+    }
+    for (final module in nexModules.where((module) => module.listedInModules)) {
       // Available and Soon cards occupy separate sections. Registry order
       // crosses those sections, so each lookup starts at the top of the list.
       tester

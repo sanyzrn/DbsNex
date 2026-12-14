@@ -3,6 +3,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'notebook_book.dart';
 import 'notebook_catalog.dart';
+import 'notebook_projections.dart';
 
 /// One actual due item scheduled for today from a specific user notebook.
 class NotebookTodayItem {
@@ -37,7 +38,7 @@ class NotebookTodayItem {
 
 /// Loads all actual due items for [today] across [books].
 ///
-/// Relies on [notebookDues] with each book's effective template and isolated
+/// Relies on [duesBetween] with each book's effective template and isolated
 /// [NotebookBookStore], so:
 /// - Only actual due date fields (`field.due && !field.hidden`) are included
 ///   (never recording dates or reminder/alarm timestamps).
@@ -67,14 +68,13 @@ Future<List<NotebookTodayItem>> loadNotebookTodayItems(
     final effective = await notebookEffectiveTemplates([
       entry.template,
     ], bookStore);
-    final dues = notebookDues(pages, effective, day, day);
+    final dues = duesBetween(pages, effective, day, day);
     if (dues.isEmpty) continue;
 
     final pagesById = {for (final page in pages) page.id: page};
     final tplByKey = {for (final tpl in effective) tpl.key: tpl};
     for (final due in dues) {
       final page = pagesById[due.recordId];
-      if (page != null && _isDoneInStages(due, page.body)) continue;
       final tpl = page == null ? null : tplByKey[page.body['template']];
       final timeText = (page != null && tpl != null)
           ? _firstTimeValue(tpl, page.body)
@@ -102,14 +102,6 @@ Future<List<NotebookTodayItem>> loadNotebookTodayItems(
     return a.due.id.compareTo(b.due.id);
   });
   return items;
-}
-
-bool _isDoneInStages(ModuleDue due, Map<String, Object?> body) {
-  final stages = body['stages'];
-  if (stages is! List) return false;
-  if (stages.contains('deliver')) return true;
-  if (due.kind == 'tailoring.fitting' && stages.contains('fit')) return true;
-  return false;
 }
 
 String? _firstTimeValue(NotebookTemplate template, Map<String, Object?> body) {

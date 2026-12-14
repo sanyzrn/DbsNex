@@ -106,7 +106,9 @@ void main() {
       tester,
       ModulesScreen(services: harness.services, preferences: prefs),
     );
-    final available = nexModules.where((m) => m.available).length;
+    final available = nexModules
+        .where((m) => m.available && m.listedInModules)
+        .length;
     expect(find.text('None added · $available to add'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('modules-shelf-money')));

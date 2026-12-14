@@ -112,6 +112,30 @@ void main() {
         now: today,
       );
 
+      const module = NotebooksModule(catalog: nexNotebookCatalog);
+      final moduleDues = await module.dues(rootStore, today, today);
+      expect(
+        moduleDues.map((due) => (due.recordId, due.kind)),
+        unorderedEquals(
+          items.map((item) => (item.due.recordId, item.due.kind)),
+        ),
+      );
+      expect(moduleDues.every((due) => due.private), isTrue);
+
+      final pages = {
+        for (final page in await store.list('page')) page.id: page,
+      };
+      final summary = module.summarize(pages['both-today']!);
+      expect(summary?.title, 'سارا رضایی');
+      expect(summary?.private, isTrue);
+      expect(module.summarize(pages['archived-today']!), isNull);
+      expect(
+        module
+            .summarize((await rootStore.list(notebookBookKind)).single)
+            ?.title,
+        'کارگاه ۱',
+      );
+
       expect(items, hasLength(3));
       expect(
         items.map((i) => (i.due.recordId, i.due.kind, i.due.labelFa)).toSet(),

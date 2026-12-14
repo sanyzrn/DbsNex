@@ -249,6 +249,7 @@ class _NotebooksHomeState extends State<NotebooksHome> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('notebooks-create-fab'),
+        heroTag: null,
         onPressed: () => unawaited(_createBook()),
         icon: const Icon(Icons.add),
         label: Text(_word('createAction')),

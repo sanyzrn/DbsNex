@@ -3,6 +3,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'notebook_book.dart';
 import 'notebook_catalog.dart';
+import 'notebook_projections.dart';
 import 'notebooks_home.dart';
 
 /// Unified Notebooks module — the single entry point on the Modules screen.
@@ -100,9 +101,23 @@ class NotebooksModule extends NexStoredModule {
       final effective = await notebookEffectiveTemplates([
         entry.template,
       ], bookStore);
-      collected.addAll(notebookDues(pages, effective, from, to));
+      collected.addAll(duesBetween(pages, effective, from, to));
     }
     return collected;
+  }
+
+  /// Like the family modules, notebook summaries are always private.
+  ModuleSummary? summarize(ModuleRecord record) {
+    if (record.kind == notebookBookKind) {
+      final book = NotebookBook.fromRecord(record);
+      return book == null
+          ? null
+          : ModuleSummary(title: book.name, private: true);
+    }
+    if (record.kind != 'page' && !record.kind.endsWith(':page')) return null;
+    return summarizeNotebook(record, [
+      for (final entry in catalog.templates) entry.template,
+    ]);
   }
 
   @override
