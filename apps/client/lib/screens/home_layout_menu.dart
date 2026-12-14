@@ -30,7 +30,7 @@ PopupMenuEntry<HomeMenuAction> homeMenuDivider() =>
 class HomeLayoutMenu extends StatelessWidget {
   const HomeLayoutMenu({super.key, required this.preferences});
 
-  static const height = nexMinTapTarget * 3 + NexSpacing.sm;
+  static const height = nexMinTapTarget * 3 + NexSpacing.xs * 2 + NexSpacing.sm;
 
   final NexPreferences preferences;
 
@@ -64,6 +64,7 @@ class HomeLayoutMenu extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: NexSpacing.xs),
             _choiceRow(
               'density',
               index: preferences.cardDensity.index,
@@ -85,6 +86,7 @@ class HomeLayoutMenu extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: NexSpacing.xs),
             _choiceRow(
               'arrange',
               index: preferences.timelineArrangement.index,
@@ -126,8 +128,27 @@ class HomeLayoutMenu extends StatelessWidget {
           : index;
       final target = Rect.fromLTRB(visualIndex + 0.5, 0, visualIndex + 0.5, 0);
       final colors = Theme.of(context).colorScheme;
-      return SizedBox(
+      final highContrast = MediaQuery.highContrastOf(context);
+      final minimal = context.nexVisualStyle.minimal;
+      return Container(
         height: nexMinTapTarget,
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(NexRadius.lg)),
+          color: colors.surfaceContainerHighest.withValues(alpha: 0.68),
+          // Use a foreground border so it never shrinks the 48dp tap targets.
+        ),
+        foregroundDecoration: minimal && !highContrast
+            ? null
+            : BoxDecoration(
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(NexRadius.lg),
+                ),
+                border: Border.all(
+                  color: highContrast
+                      ? colors.outline
+                      : colors.outlineVariant.withValues(alpha: 0.62),
+                ),
+              ),
         child: Stack(
           fit: StackFit.passthrough,
           children: [
@@ -141,7 +162,10 @@ class HomeLayoutMenu extends StatelessWidget {
                     painter: _IndicatorPainter(
                       edges!,
                       choices.length,
-                      colors.primary.withValues(alpha: 0.20),
+                      colors.primary.withValues(
+                        alpha: highContrast ? 0.25 : 0.18,
+                      ),
+                      colors.primary.withValues(alpha: highContrast ? 1 : 0.42),
                     ),
                   ),
                 ),
@@ -158,7 +182,26 @@ class HomeLayoutMenu extends StatelessWidget {
                       color: i == index
                           ? colors.primary
                           : colors.onSurfaceVariant,
-                      icon: Icon(choice.icon),
+                      icon: Icon(choice.icon, size: NexSpacing.lg),
+                      selectedIcon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(choice.icon, size: NexSpacing.lg),
+                          PositionedDirectional(
+                            top: -NexSpacing.xs,
+                            end: -NexSpacing.sm,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const SizedBox.square(
+                                dimension: NexSpacing.xs,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       onPressed: () {
                         if (i == index) return;
                         nexTick();
@@ -176,28 +219,37 @@ class HomeLayoutMenu extends StatelessWidget {
 }
 
 class _IndicatorPainter extends CustomPainter {
-  const _IndicatorPainter(this.edges, this.count, this.color);
+  const _IndicatorPainter(this.edges, this.count, this.fill, this.outline);
 
   // Horizontal edges in slots; the painter scales them to the menu's width.
   final Rect edges;
   final int count;
-  final Color color;
+  final Color fill;
+  final Color outline;
 
   @override
   void paint(Canvas canvas, Size size) {
     final slot = size.width / count;
-    final halfWidth =
-        math.min(slot - NexSpacing.xs, nexMinTapTarget + NexSpacing.sm) / 2;
-    const halfHeight = (nexMinTapTarget - NexSpacing.sm) / 2;
+    const inset = NexSpacing.xs;
+    final halfWidth = math.max(0.0, slot / 2 - inset);
     final rect = Rect.fromLTRB(
       edges.left * slot - halfWidth,
-      size.height / 2 - halfHeight,
+      inset,
       edges.right * slot + halfWidth,
-      size.height / 2 + halfHeight,
+      size.height - inset,
     );
+    if (rect.isEmpty) return;
+    final pill = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(NexRadius.inside(NexRadius.lg, inset)),
+    );
+    canvas.drawRRect(pill, Paint()..color = fill);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(NexRadius.pill)),
-      Paint()..color = color,
+      pill,
+      Paint()
+        ..color = outline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
     );
   }
 
@@ -205,7 +257,8 @@ class _IndicatorPainter extends CustomPainter {
   bool shouldRepaint(_IndicatorPainter oldDelegate) =>
       oldDelegate.edges != edges ||
       oldDelegate.count != count ||
-      oldDelegate.color != color;
+      oldDelegate.fill != fill ||
+      oldDelegate.outline != outline;
 }
 
 /// Lead with the near edge, then pull the trailing edge into place. A single
