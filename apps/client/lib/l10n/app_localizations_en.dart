@@ -1208,6 +1208,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swipeActions => 'Swipe actions';
 
   @override
+  String get swipeListViewHint =>
+      'In List view only: swipe a note sideways to use these shortcuts.';
+
+  @override
   String get transcription => 'Transcription';
 
   @override
@@ -1367,10 +1371,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterHasReminder => 'Has a reminder';
 
   @override
-  String get swipeLeading => 'Swipe from the leading edge';
+  String get swipeLeading => 'Swipe a note right';
 
   @override
-  String get swipeTrailing => 'Swipe from the trailing edge';
+  String get swipeTrailing => 'Swipe a note left';
 
   @override
   String get noTagsYet => 'No tags yet';
@@ -4848,6 +4852,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get planTelegramTitle => 'Telegram bridge';
+
+  @override
+  String get planExerciseAbout =>
+      'Desk movement breaks for long workdays, with gentle shoulder and wrist stretches and short walks.';
+
+  @override
+  String get planExerciseTitle => 'Exercise';
+
+  @override
+  String get planMeditationAbout =>
+      'Short guided sessions for taking a quiet break or resetting your focus.';
+
+  @override
+  String get planMeditationTitle => 'Meditation';
 
   @override
   String get planTelegramAbout =>

@@ -53,6 +53,14 @@ void main() {
     expect(titles, hasLength(nexModulePlans.length * 2));
   });
 
+  test('meditation and exercise are coming soon, not installable', () {
+    for (final id in ['meditation', 'exercise']) {
+      final plan = nexModulePlans.singleWhere((plan) => plan.id == id);
+      expect(plan.stage, NexModuleStage.soon);
+      expect(nexModuleActive(id, harness.preferences), isFalse);
+    }
+  });
+
   test('all modules start off in a fresh install', () {
     expect(nexModulesOn(harness.preferences), isEmpty);
   });

@@ -346,7 +346,8 @@
   "fileNameForbidden": "نام نمی‌تواند این نویسه‌ها را داشته باشد: \\ / : * ? \" < > |",
   "fileNameTooLong": "این نام خیلی بلند است",
   "share": "هم‌رسانی",
-  "swipeActions": "کشیدن انگشت",
+  "swipeActions": "کشیدن یادداشت",
+  "swipeListViewHint": "فقط در نمای فهرستی: یادداشت را به چپ یا راست بکشید تا میان‌برش اجرا شود.",
   "transcription": "تبدیل گفتار به متن",
   "ocr": "شرح و متن تصویر",
   "tagSuggestions": "پیشنهاد برچسب",
@@ -408,11 +409,11 @@
   "@filterHasReminder": {
     "description": "Timeline filter row: show only notes with a reminder still ahead of them"
   },
-  "swipeLeading": "کشیدن از لبهٔ آغاز",
+  "swipeLeading": "یادداشت را به چپ بکشید",
   "@swipeLeading": {
     "description": "Swipe-action mapping row in Settings"
   },
-  "swipeTrailing": "کشیدن از لبهٔ پایان",
+  "swipeTrailing": "یادداشت را به راست بکشید",
   "@swipeTrailing": {
     "description": "Swipe-action mapping row in Settings"
   },
@@ -1069,11 +1070,11 @@
   "captureKinds": "نوع چیزی که ثبت می‌کنید",
   "captureRecording": "در حال ضبط",
   "linkKeptAsNote": "این لینک نبود، برای همین یادداشت ماند.",
-  "captureFlickTitle": "کشیدن دکمهٔ +",
-  "captureFlickSubtitle": "دکمهٔ + را به یک طرف بکشید تا کاری را مستقیم شروع کنید، بدون باز شدن کادر ثبت. زدن همچنان یادداشت می‌نویسد و نگه داشتن، دستیار را باز می‌کند.",
-  "captureFlickLeft": "کشیدن به چپ",
-  "captureFlickRight": "کشیدن به راست",
-  "captureFlickOff": "هیچ",
+  "captureFlickTitle": "میان‌برهای دکمهٔ +",
+  "captureFlickSubtitle": "دکمهٔ + را به چپ یا راست بکشید تا بدون باز کردن کادر ثبت، کار دلخواهتان را شروع کنید. یک لمس، ثبت یادداشت را باز می‌کند و لمس طولانی، دستیار را.",
+  "captureFlickLeft": "به چپ بکشید",
+  "captureFlickRight": "به راست بکشید",
+  "captureFlickOff": "هیچ کاری",
   "openLink": "باز کردن لینک",
   "copyLink": "کپی لینک",
   "@openLink": {
@@ -1762,6 +1763,10 @@
   "planParkingAbout": "با یک لمس جای ماشین ذخیره می‌شود: نقطه روی نقشه، طبقه و ستون، یک عکس و یک توضیح. پیش از تمام شدن زمان پارک هم یادآوری می‌کند.",
   "@planParkingAbout": {"description": "Planned module: parking spot"},
   "planTelegramTitle": "پل تلگرام",
+  "planExerciseAbout": "حرکت‌های سبک پشت میز برای کارمندان، مثل کشش ملایم شانه و مچ، همراه با قدم‌زدن‌های کوتاه.",
+  "planExerciseTitle": "ورزش",
+  "planMeditationAbout": "جلسه‌های کوتاه مدیتیشن برای چند دقیقه مکث یا تمرکز دوباره.",
+  "planMeditationTitle": "مدیتیشن",
   "@planTelegramTitle": {"description": "Planned module title: Telegram connection"},
   "planTelegramAbout": "پیامی را به ربات تلگرام خودتان بفرستید تا به‌صورت یادداشت در Nex بنشیند. ربات و توکن مال خودتان است و مستقیم از همین گوشی خوانده می‌شود، بدون هیچ سروری از ما در میان.",
   "@planTelegramAbout": {"description": "Planned module: Telegram connection"},

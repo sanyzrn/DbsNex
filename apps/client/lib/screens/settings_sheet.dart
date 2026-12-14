@@ -371,7 +371,7 @@ class SettingsSheet extends StatelessWidget {
         _Searchable(
           text:
               '${l10n.swipeActions} ${l10n.swipeLeading} ${l10n.swipeTrailing} '
-              'swipe gesture edge کشیدن لبه',
+              '${l10n.swipeListViewHint} swipe gesture edge کشیدن لبه',
           child: _SwipeMapping(preferences: preferences),
         ),
         _Searchable(
@@ -383,8 +383,8 @@ class SettingsSheet extends StatelessWidget {
         ),
         _Searchable(
           text:
-              '${nexLabel(context, 'Hold menu', 'منوی نگه‌داشتن')} '
-              'long press hold menu actions نگه داشتن منو',
+              '${nexLabel(context, 'Hold menu', 'منوی لمس طولانی')} '
+              'long press hold menu actions لمس طولانی نگه داشتن منو',
           child: _HoldMenuChoices(preferences: preferences),
         ),
       ],

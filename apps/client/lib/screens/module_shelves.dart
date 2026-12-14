@@ -18,6 +18,8 @@ const _shelves = <String, String>{
   'assets': 'money',
   'cycle': 'health',
   'pause': 'health',
+  'meditation': 'health',
+  'exercise': 'health',
   'smoke_free': 'health',
   'habits': 'health',
   'medicine': 'health',

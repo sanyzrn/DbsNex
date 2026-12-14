@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **See which note gestures work in List view.** Gestures and menus shows how to swipe a note and makes clear that the shortcut is for List view. Meditation and light exercise are listed as coming soon.
 - **Move through Plan at a glance.** The calendar gives the period and selected day more space, with directional transitions as you move between dates.
 - **Open Private vault from your profile menu.** Find passwords, bank cards and private saved messages together behind the lock.
 - **Keep Plan on the calendar.** Open the bottom menu to add a recurring item or go to the Recurring or Scheduled pages.

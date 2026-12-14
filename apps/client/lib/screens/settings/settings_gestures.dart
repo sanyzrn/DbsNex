@@ -30,6 +30,13 @@ class _SwipeMapping extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(l10n.swipeActions, style: theme.textTheme.titleSmall),
+          const SizedBox(height: NexSpacing.xs),
+          Text(
+            l10n.swipeListViewHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: NexSpacing.sm),
           _SwipePreview(leading: leading, trailing: trailing),
           const SizedBox(height: NexSpacing.md),
@@ -280,7 +287,7 @@ class _HoldMenuChoices extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  nexLabel(context, 'Hold menu', 'منوی نگه‌داشتن'),
+                  nexLabel(context, 'Hold menu', 'منوی لمس طولانی'),
                   style: theme.textTheme.titleSmall,
                 ),
               ),
@@ -309,10 +316,10 @@ class _HoldMenuChoices extends StatelessWidget {
                     'screen. A note only shows the actions it can use — '
                     'Open link on a link, Translate when there is a '
                     'provider to ask.',
-                'انتخاب کنید با نگه‌داشتن یادداشت در صفحهٔ اصلی چه '
-                    'گزینه‌هایی بیاید. هر یادداشت فقط گزینه‌هایی را نشان '
-                    'می‌دهد که برایش کار می‌کنند؛ مثلاً باز کردن لینک فقط '
-                    'برای لینک.',
+                'انتخاب کنید با لمس طولانی یادداشت در صفحهٔ اصلی '
+                    'چه گزینه‌هایی ببینید. هر یادداشت فقط گزینه‌های مرتبط '
+                    'را نشان می‌دهد؛ مثلاً «باز کردن لینک» فقط برای '
+                    'یادداشت‌های پیوندی است.',
               ),
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
