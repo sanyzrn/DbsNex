@@ -114,3 +114,110 @@ class _PlanArrival extends StatelessWidget {
     );
   }
 }
+
+extension _PlanAgendaHeading on _RecurringCalendarState {
+  Widget _agendaHeader(
+    BuildContext context,
+    List<PlanAgendaEntry> entries, {
+    required DateTime periodStart,
+    required PlanEntryKind? activeFilter,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final relative = _relativeDayTag(context, _selected);
+    final concreteCount = planDayMarkerCount(entries, filter: activeFilter);
+    final hasOnlyOptional = concreteCount == 0 && entries.isNotEmpty;
+    final countLabel = hasOnlyOptional
+        ? l10n.planOptional
+        : concreteCount == 0
+        ? null
+        : l10n.planAgendaCount(concreteCount);
+    final locale = Localizations.localeOf(context).languageCode;
+    final weekday = DateFormat.EEEE(locale).format(_selected);
+    final month = _title(_selected);
+    final crossesMonth = month != _title(periodStart);
+    final date = nexReadableDate(
+      _selected,
+      solar: widget.solar,
+      persian: _persianDigits,
+    );
+    return Semantics(
+      header: true,
+      liveRegion: true,
+      label: '$weekday, $date',
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minWidth: nexMinTapTarget),
+              padding: const EdgeInsets.all(NexSpacing.sm),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(NexRadius.md),
+              ),
+              child: Text(
+                _digits(_dayNumber(_selected)),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: NexSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Text(weekday, style: theme.textTheme.titleLarge),
+                ),
+                if (crossesMonth)
+                  ExcludeSemantics(
+                    child: Text(month, style: theme.textTheme.labelMedium),
+                  ),
+                if (relative != null || countLabel != null)
+                  Wrap(
+                    spacing: NexSpacing.sm,
+                    runSpacing: NexSpacing.xs,
+                    children: [
+                      if (relative != null)
+                        Text(
+                          relative,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (countLabel != null)
+                        Text(
+                          _digits(countLabel),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _relativeDayTag(BuildContext context, DateTime day) {
+    final diff = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(_today.year, _today.month, _today.day)).inDays;
+    final l10n = AppLocalizations.of(context);
+    if (diff == 0) return l10n.remindDayToday;
+    if (diff == 1) return l10n.remindDayTomorrow;
+    if (diff == -1) return l10n.timelineGroupYesterday;
+    return null;
+  }
+}

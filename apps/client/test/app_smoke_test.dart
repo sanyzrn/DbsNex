@@ -1252,7 +1252,7 @@ void main() {
 
     // Sanity: the page really is right-to-left, or the rest proves nothing.
     expect(
-      Directionality.of(tester.element(find.text('کشیدن از لبهٔ آغاز'))),
+      Directionality.of(tester.element(find.text('یادداشت را به چپ بکشید'))),
       TextDirection.rtl,
     );
 
@@ -1262,12 +1262,12 @@ void main() {
     );
 
     expect(
-      (tester.widget<Icon>(arrowBeside('کشیدن از لبهٔ آغاز').first)).icon,
+      (tester.widget<Icon>(arrowBeside('یادداشت را به چپ بکشید').first)).icon,
       Icons.arrow_forward,
       reason: 'the leading edge travels forward in either direction',
     );
     expect(
-      (tester.widget<Icon>(arrowBeside('کشیدن از لبهٔ پایان').first)).icon,
+      (tester.widget<Icon>(arrowBeside('یادداشت را به راست بکشید').first)).icon,
       Icons.arrow_back,
     );
   });
