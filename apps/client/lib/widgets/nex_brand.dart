@@ -387,6 +387,10 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(NexRadius.md),
+            // The wordmark animation is the touch feedback. Keep focus visible.
+            hoverColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            splashFactory: NoSplash.splashFactory,
             onTap: _touched,
             child: ConstrainedBox(
               constraints: const BoxConstraints(

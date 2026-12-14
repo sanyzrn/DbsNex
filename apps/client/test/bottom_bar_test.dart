@@ -11,7 +11,7 @@ import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
-import 'package:nex_client/screens/tools_screen.dart';
+import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/widgets/ai_chat_sheet.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 
@@ -49,6 +49,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  AppLocalizations labels(WidgetTester tester) =>
+      AppLocalizations.of(tester.element(find.byType(TimelineScreen)));
+
+  Finder dockShortcut(String label) => find.descendant(
+    of: find.byType(NexNavigationDock),
+    matching: find.byTooltip(label),
+  );
+
   testWidgets('the dock mirrors the destination order in Persian', (
     tester,
   ) async {
@@ -56,15 +64,16 @@ void main() {
       await preferences.setLocale(locale);
       await open(tester);
 
+      final l10n = labels(tester);
       final positions = [
-        for (final target in [
-          find.byIcon(Icons.inventory_2_outlined),
-          find.byIcon(Icons.event_repeat_outlined),
-          find.byType(FloatingActionButton),
-          find.byIcon(Icons.extension_outlined),
-          find.byIcon(Icons.space_dashboard_outlined),
+        for (final name in [
+          l10n.settings,
+          l10n.libraryTitle,
+          l10n.capture,
+          l10n.planTitle,
+          l10n.modulesTitle,
         ])
-          tester.getCenter(target).dx,
+          tester.getCenter(dockShortcut(name)).dx,
       ];
       final leftToRight = [...positions]..sort();
       expect(positions, locale == 'en' ? leftToRight : leftToRight.reversed);
@@ -306,15 +315,16 @@ void main() {
 
   testWidgets('every action in the bar is a full tap target', (tester) async {
     await open(tester);
-    for (final icon in [
-      Icons.event_repeat_outlined,
-      Icons.space_dashboard_outlined,
-      Icons.inventory_2_outlined,
-      Icons.extension_outlined,
+    final l10n = labels(tester);
+    for (final name in [
+      l10n.settings,
+      l10n.libraryTitle,
+      l10n.planTitle,
+      l10n.modulesTitle,
     ]) {
       final slot = tester.getRect(
         find.ancestor(
-          of: find.byIcon(icon),
+          of: dockShortcut(name),
           matching: find.byType(NexDockAction),
         ),
       );
@@ -375,14 +385,14 @@ void main() {
   });
 
   testWidgets(
-    'tools opens from the dock; hold capture offers assistant setup',
+    'settings opens from the dock; hold capture offers assistant setup',
     (tester) async {
       await open(tester);
       expect(find.byIcon(Icons.auto_awesome), findsNothing);
       expect(find.byType(NexDockAction), findsNWidgets(4));
-      await tester.tap(find.byIcon(Icons.space_dashboard_outlined));
+      await tester.tap(dockShortcut(labels(tester).settings));
       await tester.pumpAndSettle();
-      expect(find.byType(ToolsScreen), findsOneWidget);
+      expect(find.byType(SettingsSheet), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       final l10n = AppLocalizations.of(

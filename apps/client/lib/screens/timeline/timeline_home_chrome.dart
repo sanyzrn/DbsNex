@@ -23,13 +23,26 @@ extension _TimelineHomeChrome on TimelineScreenState {
             icon: Icons.person_outline,
             label: l10n.profileTitle,
           ),
+          homeMenuDivider(),
+          nexMenuItem(
+            value: HomeMenuAction.vault,
+            icon: Icons.lock_outline,
+            label: l10n.toolsTitle,
+          ),
+          homeMenuDivider(),
           nexMenuItem(
             value: HomeMenuAction.settings,
             icon: Icons.settings_outlined,
             label: l10n.settings,
           ),
+          homeMenuDivider(),
+          nexMenuItem(
+            value: HomeMenuAction.layout,
+            icon: Icons.dashboard_customize_outlined,
+            label: l10n.homeMenuLayout,
+          ),
           NexMenuControls<HomeMenuAction>(
-            height: nexMinTapTarget * 3 + NexSpacing.md,
+            height: HomeLayoutMenu.height,
             child: HomeLayoutMenu(preferences: prefs),
           ),
         ],
@@ -63,26 +76,37 @@ extension _TimelineHomeChrome on TimelineScreenState {
 
   Future<void> _openHomeMenuAction(HomeMenuAction action) async {
     if (!mounted) return;
-    if (action == HomeMenuAction.layout) return _openHomeLayout();
+    final page = switch (action) {
+      HomeMenuAction.profile => ProfileScreen(
+        services: widget.services,
+        preferences: widget.preferences,
+      ),
+      HomeMenuAction.vault => ToolsScreen(preferences: widget.preferences),
+      HomeMenuAction.settings => SettingsSheet(
+        services: widget.services,
+        preferences: widget.preferences,
+        updates: widget.updates,
+      ),
+      HomeMenuAction.layout => null,
+    };
+    if (page == null) return _openHomeLayout();
     await Navigator.push<void>(
       context,
-      NexPageRoute<void>(
-        builder: (_) => action == HomeMenuAction.profile
-            ? ProfileScreen(
-                services: widget.services,
-                preferences: widget.preferences,
-              )
-            : SettingsSheet(
-                services: widget.services,
-                preferences: widget.preferences,
-                updates: widget.updates,
-              ),
-      ),
+      NexPageRoute<void>(builder: (_) => page),
     );
     if (mounted) await _model.loadCommitments();
   }
 
-  List<Widget> _libraryAndPlan(AppLocalizations l10n) => [
+  List<Widget> _settingsAndLibrary(AppLocalizations l10n) => [
+    NexDockAction(
+      icon: Icons.settings_outlined,
+      tooltip: l10n.settings,
+      onPressed: () {
+        if (_claimedByOverlay()) return;
+        _tick();
+        unawaited(_openHomeMenuAction(HomeMenuAction.settings));
+      },
+    ),
     NexDockAction(
       key: _libraryAnchor,
       icon: Icons.inventory_2_outlined,
@@ -97,16 +121,16 @@ extension _TimelineHomeChrome on TimelineScreenState {
         ),
       ),
     ),
+  ];
+
+  List<Widget> _planAndModules(AppLocalizations l10n) => [
     NexDockAction(
-      icon: Icons.event_repeat_outlined,
+      icon: Icons.calendar_month_outlined,
       tooltip: l10n.planTitle,
       onPressed: () => unawaited(
         _openDockPage(RecurringScreen(services: widget.services, asPlan: true)),
       ),
     ),
-  ];
-
-  List<Widget> _modulesAndTools(AppLocalizations l10n) => [
     NexDockAction(
       icon: Icons.extension_outlined,
       tooltip: l10n.modulesTitle,
@@ -117,13 +141,6 @@ extension _TimelineHomeChrome on TimelineScreenState {
             preferences: widget.preferences,
           ),
         ),
-      ),
-    ),
-    NexDockAction(
-      icon: Icons.space_dashboard_outlined,
-      tooltip: l10n.toolsTitle,
-      onPressed: () => unawaited(
-        _openDockPage(ToolsScreen(preferences: widget.preferences)),
       ),
     ),
   ];

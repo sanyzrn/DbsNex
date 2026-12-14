@@ -31,6 +31,7 @@
   "appTitle": "Nex",
   "capture": "Capture",
   "captureHint": "What's on your mind?",
+  "homeMenuLayout": "Screen layout",
   "layoutTitle": "Home layout",
   "layoutSubtitle": "What sits above your notes.",
   "layoutGreeting": "Greeting",
@@ -542,6 +543,7 @@
   "fileNameTooLong": "That name is too long",
   "share": "Share",
   "swipeActions": "Swipe actions",
+  "swipeListViewHint": "In List view only: swipe a note sideways to use these shortcuts.",
   "transcription": "Transcription",
   "ocr": "Image description & text",
   "tagSuggestions": "Tag suggestions",
@@ -633,11 +635,11 @@
   "@filterHasReminder": {
     "description": "Timeline filter row: show only notes with a reminder still ahead of them"
   },
-  "swipeLeading": "Swipe from the leading edge",
+  "swipeLeading": "Swipe a note right",
   "@swipeLeading": {
     "description": "Swipe-action mapping row in Settings"
   },
-  "swipeTrailing": "Swipe from the trailing edge",
+  "swipeTrailing": "Swipe a note left",
   "@swipeTrailing": {
     "description": "Swipe-action mapping row in Settings"
   },
@@ -3022,6 +3024,10 @@
   "planParkingAbout": "One tap saves where the car is: the spot on a map, the floor and pillar, a photo and a note. A reminder before the parking time runs out.",
   "@planParkingAbout": {"description": "Planned module: parking spot"},
   "planTelegramTitle": "Telegram bridge",
+  "planExerciseAbout": "Desk movement breaks for long workdays, with gentle shoulder and wrist stretches and short walks.",
+  "planExerciseTitle": "Exercise",
+  "planMeditationAbout": "Short guided sessions for taking a quiet break or resetting your focus.",
+  "planMeditationTitle": "Meditation",
   "@planTelegramTitle": {"description": "Planned module title: Telegram connection"},
   "planTelegramAbout": "Forward a message to your own Telegram bot and it lands in Nex as a note. Your bot and your token, read straight from this phone, with no server of ours in between.",
   "@planTelegramAbout": {"description": "Planned module: Telegram connection"},
@@ -3125,7 +3131,8 @@
   "backupKeySaved": "I saved the recovery code somewhere safe",
   "backupIncludeModel": "Include downloaded offline model (about 2.6 GB)",
   "backupRecoveryKey": "Enter the recovery code",
-  "toolsTitle": "Tools",
+  "toolsTitle": "Private vault",
+  "vaultDockLabel": "Vault",
   "toolsPrivateHint": "Separate from notes, search and AI.",
   "vaultPasswords": "Passwords",
   "vaultPasswordsHint": "Accounts, passwords and Chrome CSV import.",

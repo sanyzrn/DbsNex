@@ -4,6 +4,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.12.1
+
+- **A clearer Plan calendar.** Follow the day’s agenda along a time rail and see the selected week at a glance. Month and day changes move in the direction of travel. The bottom menu opens Recurring, Scheduled, and the add-recurring form.
+- **Find what you need from Home.** The dock puts Settings and Library on one side of Capture, and Plan and Modules on the other. Tap your profile photo for Private vault and live layout shortcuts. The Nex logo no longer shows a background flash when tapped.
+- **Know when note swipes work.** Gestures and menus now explains that note swipes work only in List view.
+- **See what’s coming.** Meditation and light exercise appear in Coming Soon.
+
 ## v2.12.0
 
 - **See everything scheduled in one Plan calendar.** Open Plan from Home to browse recurring items (with moves, snoozes, skips, and distinct advance alerts), scheduled notes, one-time and repeating note reminders, Archive return dates, and optional Daily Nudge markers together in one week or month calendar. Filter by type and tap any entry to open the item or its controls without triggering its action.

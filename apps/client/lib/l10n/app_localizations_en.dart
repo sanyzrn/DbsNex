@@ -138,6 +138,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureHint => 'What\'s on your mind?';
 
   @override
+  String get homeMenuLayout => 'Screen layout';
+
+  @override
   String get layoutTitle => 'Home layout';
 
   @override
@@ -1205,6 +1208,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swipeActions => 'Swipe actions';
 
   @override
+  String get swipeListViewHint =>
+      'In List view only: swipe a note sideways to use these shortcuts.';
+
+  @override
   String get transcription => 'Transcription';
 
   @override
@@ -1364,10 +1371,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterHasReminder => 'Has a reminder';
 
   @override
-  String get swipeLeading => 'Swipe from the leading edge';
+  String get swipeLeading => 'Swipe a note right';
 
   @override
-  String get swipeTrailing => 'Swipe from the trailing edge';
+  String get swipeTrailing => 'Swipe a note left';
 
   @override
   String get noTagsYet => 'No tags yet';
@@ -4847,6 +4854,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planTelegramTitle => 'Telegram bridge';
 
   @override
+  String get planExerciseAbout =>
+      'Desk movement breaks for long workdays, with gentle shoulder and wrist stretches and short walks.';
+
+  @override
+  String get planExerciseTitle => 'Exercise';
+
+  @override
+  String get planMeditationAbout =>
+      'Short guided sessions for taking a quiet break or resetting your focus.';
+
+  @override
+  String get planMeditationTitle => 'Meditation';
+
+  @override
   String get planTelegramAbout =>
       'Forward a message to your own Telegram bot and it lands in Nex as a note. Your bot and your token, read straight from this phone, with no server of ours in between.';
 
@@ -5070,7 +5091,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupRecoveryKey => 'Enter the recovery code';
 
   @override
-  String get toolsTitle => 'Tools';
+  String get toolsTitle => 'Private vault';
+
+  @override
+  String get vaultDockLabel => 'Vault';
 
   @override
   String get toolsPrivateHint => 'Separate from notes, search and AI.';

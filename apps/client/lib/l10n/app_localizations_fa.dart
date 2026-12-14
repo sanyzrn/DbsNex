@@ -135,6 +135,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get captureHint => 'چی تو ذهنته؟';
 
   @override
+  String get homeMenuLayout => 'چیدمان صفحه';
+
+  @override
   String get layoutTitle => 'چیدمان خانه';
 
   @override
@@ -1182,7 +1185,11 @@ class AppLocalizationsFa extends AppLocalizations {
   String get share => 'هم‌رسانی';
 
   @override
-  String get swipeActions => 'کشیدن انگشت';
+  String get swipeActions => 'کشیدن یادداشت';
+
+  @override
+  String get swipeListViewHint =>
+      'فقط در نمای فهرستی: یادداشت را به چپ یا راست بکشید تا میان‌برش اجرا شود.';
 
   @override
   String get transcription => 'تبدیل گفتار به متن';
@@ -1344,10 +1351,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filterHasReminder => 'دارای یادآور';
 
   @override
-  String get swipeLeading => 'کشیدن از لبهٔ آغاز';
+  String get swipeLeading => 'یادداشت را به چپ بکشید';
 
   @override
-  String get swipeTrailing => 'کشیدن از لبهٔ پایان';
+  String get swipeTrailing => 'یادداشت را به راست بکشید';
 
   @override
   String get noTagsYet => 'هنوز برچسبی نساخته‌اید';
@@ -2555,20 +2562,20 @@ class AppLocalizationsFa extends AppLocalizations {
   String get linkKeptAsNote => 'این لینک نبود، برای همین یادداشت ماند.';
 
   @override
-  String get captureFlickTitle => 'کشیدن دکمهٔ +';
+  String get captureFlickTitle => 'میان‌برهای دکمهٔ +';
 
   @override
   String get captureFlickSubtitle =>
-      'دکمهٔ + را به یک طرف بکشید تا کاری را مستقیم شروع کنید، بدون باز شدن کادر ثبت. زدن همچنان یادداشت می‌نویسد و نگه داشتن، دستیار را باز می‌کند.';
+      'دکمهٔ + را به چپ یا راست بکشید تا بدون باز کردن کادر ثبت، کار دلخواهتان را شروع کنید. یک لمس، ثبت یادداشت را باز می‌کند و لمس طولانی، دستیار را.';
 
   @override
-  String get captureFlickLeft => 'کشیدن به چپ';
+  String get captureFlickLeft => 'به چپ بکشید';
 
   @override
-  String get captureFlickRight => 'کشیدن به راست';
+  String get captureFlickRight => 'به راست بکشید';
 
   @override
-  String get captureFlickOff => 'هیچ';
+  String get captureFlickOff => 'هیچ کاری';
 
   @override
   String get openLink => 'باز کردن لینک';
@@ -4786,6 +4793,20 @@ class AppLocalizationsFa extends AppLocalizations {
   String get planTelegramTitle => 'پل تلگرام';
 
   @override
+  String get planExerciseAbout =>
+      'حرکت‌های سبک پشت میز برای کارمندان، مثل کشش ملایم شانه و مچ، همراه با قدم‌زدن‌های کوتاه.';
+
+  @override
+  String get planExerciseTitle => 'ورزش';
+
+  @override
+  String get planMeditationAbout =>
+      'جلسه‌های کوتاه مدیتیشن برای چند دقیقه مکث یا تمرکز دوباره.';
+
+  @override
+  String get planMeditationTitle => 'مدیتیشن';
+
+  @override
   String get planTelegramAbout =>
       'پیامی را به ربات تلگرام خودتان بفرستید تا به‌صورت یادداشت در Nex بنشیند. ربات و توکن مال خودتان است و مستقیم از همین گوشی خوانده می‌شود، بدون هیچ سروری از ما در میان.';
 
@@ -5003,7 +5024,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get backupRecoveryKey => 'کد بازیابی را وارد کنید';
 
   @override
-  String get toolsTitle => 'ابزارها';
+  String get toolsTitle => 'صندوق خصوصی';
+
+  @override
+  String get vaultDockLabel => 'صندوق';
 
   @override
   String get toolsPrivateHint => 'جدا از یادداشت‌ها، جست‌وجو و هوش مصنوعی.';

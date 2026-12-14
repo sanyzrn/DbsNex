@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../modules/module_segments.dart';
 import '../platform/display_date.dart';
 import 'plan_agenda_tile.dart';
 import 'plan_calendar_model.dart';
 import 'plan_calendar_sheets.dart';
+
+part 'plan_calendar_presentation.dart';
 
 /// Nex's Plan calendar: a week or month grid covering everything scheduled in
 /// core Nex, type filters, and one chronological agenda for the tapped day.
@@ -81,6 +84,8 @@ class RecurringCalendar extends StatefulWidget {
 class _RecurringCalendarState extends State<RecurringCalendar> {
   bool _month = true;
   PlanEntryKind? _filter;
+  int _periodDirection = 0;
+  int _dayDirection = 0;
   (DateTime, DateTime, int)? _requestedRange;
   Future<List<Note>>? _notes;
   late DateTime _anchor = DateUtils.dateOnly(
@@ -137,6 +142,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
 
   void _step(int direction) {
     setState(() {
+      _periodDirection = direction;
       if (!_month) {
         _anchor = DateTime(
           _anchor.year,
@@ -158,57 +164,40 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
       } else {
         _anchor = DateTime(_anchor.year, _anchor.month + direction);
       }
-      _selected = _anchor;
+      _selectDay(_anchor);
     });
   }
 
+  void _selectDay(DateTime day) {
+    if (day == _selected) return;
+    _dayDirection = day.isAfter(_selected) ? 1 : -1;
+    _selected = day;
+  }
+
   void _jumpToToday() {
+    final (from, to) = _range;
     setState(() {
+      _periodDirection = _today.isBefore(from)
+          ? -1
+          : (_today.isAfter(to) ? 1 : 0);
       _anchor = _today;
-      _selected = _today;
+      _selectDay(_today);
     });
   }
 
   String _title(DateTime start) {
     if (widget.solar) {
-      final p = nexPersianDate(_month ? _anchor : start);
+      final p = nexPersianDate(start);
       final month = _persianDigits
           ? nexPersianMonthNames[p.month - 1]
           : nexPersianMonthNamesLatin[p.month - 1];
       return '$month ${_digits(p.year)}';
     }
-    return _digits(
-      MaterialLocalizations.of(context)
-          .formatMonthYear(_month ? _anchor : start),
-    );
+    return _digits(MaterialLocalizations.of(context).formatMonthYear(start));
   }
 
   int _dayNumber(DateTime day) =>
       widget.solar ? nexPersianDate(day).day : day.day;
-
-  String _selectedDayHeading(BuildContext context, DateTime day) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final weekday = DateFormat.EEEE(locale).format(day);
-    final date = nexReadableDate(
-      day,
-      solar: widget.solar,
-      persian: _persianDigits,
-    );
-    return '$weekday، $date'.replaceFirst('، ', _persianDigits ? '، ' : ', ');
-  }
-
-  String? _relativeDayTag(BuildContext context, DateTime day) {
-    final diff = DateTime.utc(
-      day.year,
-      day.month,
-      day.day,
-    ).difference(DateTime.utc(_today.year, _today.month, _today.day)).inDays;
-    final l10n = AppLocalizations.of(context);
-    if (diff == 0) return l10n.remindDayToday;
-    if (diff == 1) return l10n.remindDayTomorrow;
-    if (diff == -1) return l10n.timelineGroupYesterday;
-    return null;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,10 +233,6 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     bool loading = false,
     bool failed = false,
   }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final minimal = context.nexVisualStyle.minimal;
-    final l10n = AppLocalizations.of(context);
     final activeFilter =
         (_filter == PlanEntryKind.dailyNudge && !widget.dailyNudgeEnabled)
         ? null
@@ -277,126 +262,186 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         _today.isBefore(from) ||
         _today.isAfter(to);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final period = (from, to);
+    final calendar = _periodCard(
+      context,
+      title: _title(from),
+      period: period,
+      showTodayJump: showTodayJump,
+      grid: _grid(context, from, to, byDay, activeFilter),
+    );
+    final agenda = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Calendar surface card.
-        Container(
-          padding: const EdgeInsets.fromLTRB(
-            NexSpacing.sm,
-            NexSpacing.xs,
-            NexSpacing.sm,
-            NexSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(NexRadius.xl),
-            border: minimal
-                ? null
-                : Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.6),
-                  ),
-          ),
+        _filterStrip(context, countsByKind, activeFilter),
+        const SizedBox(height: NexSpacing.md),
+        _PlanArrival(
+          key: ValueKey(_selected),
+          direction: _dayDirection,
+          distance: NexSpacing.lg,
+          duration: NexMotion.standard,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: l10n.planPreviousPeriod,
-                    icon: const Icon(Icons.navigate_before),
-                    onPressed: () => _step(-1),
-                  ),
-                  Expanded(
-                    child: Text(
-                      _title(from),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.planNextPeriod,
-                    icon: const Icon(Icons.navigate_next),
-                    onPressed: () => _step(1),
-                  ),
-                ],
+              _agendaHeader(
+                context,
+                selectedEntries,
+                periodStart: from,
+                activeFilter: activeFilter,
               ),
-              const SizedBox(height: NexSpacing.xs),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: NexSpacing.sm,
-                runSpacing: NexSpacing.xs,
-                children: [
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: false, label: Text(l10n.planWeek)),
-                      ButtonSegment(value: true, label: Text(l10n.planMonth)),
-                    ],
-                    selected: {_month},
-                    onSelectionChanged: (value) => setState(() {
-                      _month = value.first;
-                      _anchor = _selected;
-                    }),
+              const SizedBox(height: NexSpacing.md),
+              if (loading)
+                const Center(child: CircularProgressIndicator())
+              else if (failed)
+                Center(
+                  child: TextButton(
+                    onPressed: () => setState(() => _requestedRange = null),
+                    child: Text(AppLocalizations.of(context).planNotesRetry),
                   ),
-                  if (showTodayJump)
-                    TextButton.icon(
-                      key: const ValueKey('plan-jump-today'),
-                      onPressed: _jumpToToday,
-                      icon: const Icon(Icons.today_outlined, size: 18),
-                      label: Text(l10n.remindDayToday),
-                    ),
-                ],
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              _grid(context, from, to, byDay, activeFilter),
+                )
+              else if (selectedEntries.isEmpty)
+                _emptyDay(
+                  context,
+                  activeFilter: activeFilter,
+                  otherCountOnDay: selectedAll.length,
+                )
+              else
+                for (final entry in selectedEntries)
+                  PlanAgendaTile(
+                    entry: entry,
+                    solar: widget.solar,
+                    dailyNudgeMemories: widget.dailyNudgeMemories,
+                    onTap: _tapHandlerFor(entry),
+                    onMoveOrSnooze:
+                        entry.kind == PlanEntryKind.recurring &&
+                            entry.isNextOccurrence &&
+                            entry.commitment != null
+                        ? () => widget.onActions(entry.commitment!)
+                        : null,
+                  ),
             ],
           ),
         ),
-        const SizedBox(height: NexSpacing.sm + 2),
-        // Compact horizontal type filter strip (never wraps into tall rows).
-        _filterStrip(context, countsByKind, activeFilter),
-        const SizedBox(height: NexSpacing.md),
-        // Selected-day heading + count.
-        _agendaHeader(context, selectedEntries, activeFilter: activeFilter),
-        const SizedBox(height: NexSpacing.sm),
-        if (loading)
-          const Center(child: CircularProgressIndicator())
-        else if (failed)
-          Center(
-            child: TextButton(
-              onPressed: () => setState(() => _requestedRange = null),
-              child: Text(AppLocalizations.of(context).planNotesRetry),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 760) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: calendar),
+              const SizedBox(width: NexSpacing.lg),
+              Expanded(child: agenda),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            calendar,
+            const SizedBox(height: NexSpacing.md),
+            agenda,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _periodCard(
+    BuildContext context, {
+    required String title,
+    required (DateTime, DateTime) period,
+    required bool showTodayJump,
+    required Widget grid,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    return NexSurface(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(NexRadius.xl),
+      border: BorderSide(color: scheme.outlineVariant),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PlanPeriodHeading(
+            title: _PlanArrival(
+              key: ValueKey(period),
+              direction: _periodDirection,
+              distance: NexSpacing.md,
+              duration: NexMotion.standard,
+              child: Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineLarge,
+                ),
+              ),
+            ),
+            today: IconButton(
+              key: const ValueKey('plan-jump-today'),
+              tooltip: l10n.remindDayToday,
+              icon: const Icon(Icons.today_outlined),
+              onPressed: showTodayJump ? _jumpToToday : null,
             ),
           ),
-        if (!loading && !failed && selectedEntries.isEmpty)
-          _emptyDay(
-            context,
-            activeFilter: activeFilter,
-            otherCountOnDay: selectedAll.length,
-          )
-        else
-          for (final entry in selectedEntries)
-            PlanAgendaTile(
-              entry: entry,
-              solar: widget.solar,
-              dailyNudgeMemories: widget.dailyNudgeMemories,
-              onTap: _tapHandlerFor(entry),
-              onMoveOrSnooze:
-                  entry.kind == PlanEntryKind.recurring &&
-                      entry.isNextOccurrence &&
-                      entry.commitment != null
-                  ? () => widget.onActions(entry.commitment!)
-                  : null,
+          Padding(
+            padding: const EdgeInsets.all(NexSpacing.sm),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: NexAdaptiveSegments<bool>(
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            label: Text(l10n.planWeek),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(l10n.planMonth),
+                          ),
+                        ],
+                        selected: {_month},
+                        onSelectionChanged: (value) => setState(() {
+                          _month = value.first;
+                          _anchor = _selected;
+                          _periodDirection = 0;
+                        }),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l10n.planPreviousPeriod,
+                      icon: const Icon(Icons.navigate_before),
+                      onPressed: () => _step(-1),
+                    ),
+                    IconButton(
+                      tooltip: l10n.planNextPeriod,
+                      icon: const Icon(Icons.navigate_next),
+                      onPressed: () => _step(1),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                NexAnimatedSize(
+                  duration: NexMotion.enter,
+                  reverseDuration: NexMotion.exit,
+                  child: _PlanArrival(
+                    key: ValueKey(period),
+                    direction: _periodDirection,
+                    distance: NexSpacing.xl,
+                    duration: NexMotion.enter,
+                    child: grid,
+                  ),
+                ),
+              ],
             ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -473,71 +518,6 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     );
   }
 
-  Widget _agendaHeader(
-    BuildContext context,
-    List<PlanAgendaEntry> entries, {
-    required PlanEntryKind? activeFilter,
-  }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context);
-    final relative = _relativeDayTag(context, _selected);
-    final concreteCount = planDayMarkerCount(entries, filter: activeFilter);
-    final hasOnlyOptional = concreteCount == 0 && entries.isNotEmpty;
-    final countLabel = hasOnlyOptional
-        ? l10n.planOptional
-        : concreteCount == 0
-        ? null
-        : l10n.planAgendaCount(concreteCount);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Wrap(
-              spacing: NexSpacing.sm,
-              runSpacing: NexSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  _selectedDayHeading(context, _selected),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (relative != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: NexSpacing.sm,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(NexRadius.pill),
-                    ),
-                    child: Text(
-                      relative,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (countLabel != null)
-            Text(
-              countLabel,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _emptyDay(
     BuildContext context, {
     required PlanEntryKind? activeFilter,
@@ -549,14 +529,11 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     final message = activeFilter == null
         ? l10n.planNothingScheduled
         : l10n.planNoEntriesOfType;
-    return Container(
+    return NexSurface(
+      color: scheme.surfaceContainerLow,
       padding: const EdgeInsets.symmetric(
         horizontal: NexSpacing.md,
         vertical: NexSpacing.lg,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -604,6 +581,9 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     }
     final labels = MaterialLocalizations.of(context).narrowWeekdays;
     final firstIndex = widget.solar ? 6 : 1; // narrowWeekdays[0] is Sunday.
+    final showRules =
+        !context.nexVisualStyle.minimal || MediaQuery.highContrastOf(context);
+    final selectedWeek = _weekStart(_selected);
     return Column(
       children: [
         Row(
@@ -623,21 +603,37 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
           ],
         ),
         const SizedBox(height: NexSpacing.xs),
-        for (var row = 0; row < days.length ~/ 7; row++)
-          Row(
-            children: [
-              for (final day in days.skip(row * 7).take(7))
-                Expanded(
-                  child: _cell(
-                    context,
-                    day,
-                    inRange: !day.isBefore(from) && !day.isAfter(to),
-                    entries: byDay[day] ?? const <PlanAgendaEntry>[],
-                    activeFilter: activeFilter,
+        for (var row = 0; row < days.length ~/ 7; row++) ...[
+          if (showRules)
+            Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+          AnimatedContainer(
+            duration: NexMotion.of(context, NexMotion.standard),
+            curve: NexMotion.curve,
+            decoration: BoxDecoration(
+              color: _month && days[row * 7] == selectedWeek
+                  ? Color.alphaBlend(
+                      scheme.primaryContainer.withValues(alpha: 0.55),
+                      scheme.surfaceContainerLow,
+                    )
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(NexRadius.md),
+            ),
+            child: Row(
+              children: [
+                for (final day in days.skip(row * 7).take(7))
+                  Expanded(
+                    child: _cell(
+                      context,
+                      day,
+                      inRange: !day.isBefore(from) && !day.isAfter(to),
+                      entries: byDay[day] ?? const <PlanAgendaEntry>[],
+                      activeFilter: activeFilter,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
+        ],
       ],
     );
   }
@@ -651,7 +647,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
   }) {
     // Days of neighbouring months only complete the grid's first and last
     // rows: blank, like a paper calendar, and not a thing to tap.
-    if (!inRange) return const SizedBox(height: 48);
+    if (!inRange) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final minimal = context.nexVisualStyle.minimal;
@@ -668,48 +664,54 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     } else if (isToday) {
       bg = scheme.primaryContainer;
       fg = scheme.onPrimaryContainer;
-    } else if (markerCount > 0) {
-      bg = scheme.primary.withValues(
-        alpha: 0.08 + 0.05 * markerCount.clamp(1, 3),
-      );
-      fg = scheme.onSurface;
     } else {
       bg = Colors.transparent;
       fg = scheme.onSurface;
     }
 
+    void select() => setState(() => _selectDay(day));
     return Semantics(
       button: true,
       excludeSemantics: true,
       selected: isSelected,
       label: '${_digits(_dayNumber(day))}, ${_digits(markerCount)}',
-      onTap: () => setState(() => _selected = day),
+      onTap: select,
       child: InkWell(
         borderRadius: BorderRadius.circular(NexRadius.md),
-        onTap: () => setState(() => _selected = day),
-        child: Container(
-          height: 48,
-          margin: const EdgeInsets.all(2),
+        onTap: select,
+        child: AnimatedContainer(
+          duration: NexMotion.of(context, NexMotion.standard),
+          curve: NexMotion.curve,
+          constraints: const BoxConstraints(minHeight: nexMinTapTarget),
+          margin: const EdgeInsets.symmetric(horizontal: 2),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(NexRadius.md),
-            border: !minimal && isToday && !isSelected
+            border:
+                (!minimal || MediaQuery.highContrastOf(context)) &&
+                    isToday &&
+                    !isSelected
                 ? Border.all(color: scheme.primary.withValues(alpha: 0.5))
                 : null,
           ),
+          alignment: Alignment.center,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                _digits(_dayNumber(day)),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: fg,
-                  fontWeight: isToday || isSelected ? FontWeight.w700 : null,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _digits(_dayNumber(day)),
+                  maxLines: 1,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: fg,
+                    fontWeight: isToday || isSelected ? FontWeight.w700 : null,
+                  ),
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: NexSpacing.xs),
               SizedBox(
-                height: 6,
+                height: NexSpacing.sm,
                 child: dots.isEmpty
                     ? null
                     : Row(
@@ -717,7 +719,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (var i = 0; i < dots.length; i++) ...[
-                            if (i > 0) const SizedBox(width: 2.5),
+                            if (i > 0) const SizedBox(width: 2),
                             dots[i],
                           ],
                         ],

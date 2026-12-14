@@ -254,6 +254,12 @@ abstract class AppLocalizations {
   /// **'What\'s on your mind?'**
   String get captureHint;
 
+  /// No description provided for @homeMenuLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen layout'**
+  String get homeMenuLayout;
+
   /// No description provided for @layoutTitle.
   ///
   /// In en, this message translates to:
@@ -1976,6 +1982,12 @@ abstract class AppLocalizations {
   /// **'Swipe actions'**
   String get swipeActions;
 
+  /// No description provided for @swipeListViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In List view only: swipe a note sideways to use these shortcuts.'**
+  String get swipeListViewHint;
+
   /// No description provided for @transcription.
   ///
   /// In en, this message translates to:
@@ -2195,13 +2207,13 @@ abstract class AppLocalizations {
   /// Swipe-action mapping row in Settings
   ///
   /// In en, this message translates to:
-  /// **'Swipe from the leading edge'**
+  /// **'Swipe a note right'**
   String get swipeLeading;
 
   /// Swipe-action mapping row in Settings
   ///
   /// In en, this message translates to:
-  /// **'Swipe from the trailing edge'**
+  /// **'Swipe a note left'**
   String get swipeTrailing;
 
   /// Empty state in the tag manager
@@ -7652,6 +7664,30 @@ abstract class AppLocalizations {
   /// **'Telegram bridge'**
   String get planTelegramTitle;
 
+  /// No description provided for @planExerciseAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Desk movement breaks for long workdays, with gentle shoulder and wrist stretches and short walks.'**
+  String get planExerciseAbout;
+
+  /// No description provided for @planExerciseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise'**
+  String get planExerciseTitle;
+
+  /// No description provided for @planMeditationAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Short guided sessions for taking a quiet break or resetting your focus.'**
+  String get planMeditationAbout;
+
+  /// No description provided for @planMeditationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meditation'**
+  String get planMeditationTitle;
+
   /// Planned module: Telegram connection
   ///
   /// In en, this message translates to:
@@ -7949,8 +7985,14 @@ abstract class AppLocalizations {
   /// No description provided for @toolsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Tools'**
+  /// **'Private vault'**
   String get toolsTitle;
+
+  /// No description provided for @vaultDockLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get vaultDockLabel;
 
   /// No description provided for @toolsPrivateHint.
   ///

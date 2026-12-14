@@ -126,6 +126,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hold menu'), findsOneWidget);
     expect(find.text('Swipe actions'), findsOneWidget);
+    expect(
+      find.text(
+        'In List view only: swipe a note sideways to use these shortcuts.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.enterText(searchField(), 'zzzqqq');
     await tester.pumpAndSettle();

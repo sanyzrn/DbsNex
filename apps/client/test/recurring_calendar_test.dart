@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart';
 
 import 'package:nex_client/l10n/app_localizations.dart';
@@ -27,7 +28,14 @@ void main() {
   Widget calendar(
     List<NexCommitment> items, {
     ValueChanged<NexCommitment>? onActions,
+    String language = 'en',
+    bool reduceMotion = false,
   }) => MaterialApp(
+    locale: Locale(language),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      child: child!,
+    ),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
@@ -92,6 +100,59 @@ void main() {
     expect(find.bySemanticsLabel('2, 1'), findsOneWidget);
     expect(find.bySemanticsLabel('9, 1'), findsNothing);
   });
+
+  for (final (language, reduceMotion) in [
+    ('en', false),
+    ('fa', false),
+    ('en', true),
+  ]) {
+    testWidgets('date movement follows reading direction in $language '
+        '(reduced motion: $reduceMotion)', (tester) async {
+      await tester.pumpWidget(
+        calendar([weekly()], language: language, reduceMotion: reduceMotion),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(RecurringCalendar));
+      final l10n = AppLocalizations.of(context);
+      final material = MaterialLocalizations.of(context);
+      final direction = language == 'fa' ? -1 : 1;
+      final next = find.byTooltip(l10n.planNextPeriod);
+      final previous = find.byTooltip(l10n.planPreviousPeriod);
+      final april = find.text(
+        nexDigits(
+          material.formatMonthYear(DateTime(2026, 4)),
+          persian: language == 'fa',
+        ),
+      );
+
+      Future<void> expectArrival(Finder finder, int sign) async {
+        final start = tester.getTopLeft(finder).dx;
+        await tester.pumpAndSettle();
+        final travel = (start - tester.getTopLeft(finder).dx) * sign;
+        expect(travel, reduceMotion ? 0 : greaterThan(0));
+      }
+
+      await tester.tap(next);
+      await tester.pump();
+      await expectArrival(april, direction);
+
+      // Direction changes during a transition still reach the intended period.
+      await tester.tap(next);
+      await tester.pump();
+      await tester.tap(previous);
+      await tester.pump();
+      await expectArrival(april, -direction);
+
+      final digits = language == 'fa' ? '۲, ۰' : '2, 0';
+      await tester.tap(find.bySemanticsLabel(digits));
+      await tester.pump();
+      await expectArrival(
+        find.text(DateFormat.EEEE(language).format(DateTime(2026, 4, 2))),
+        direction,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('attachments', () {
     late NexTestHarness harness;

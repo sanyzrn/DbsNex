@@ -5,6 +5,7 @@ import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/screens/home_layout_menu.dart';
+import 'package:nex_client/screens/home_layout_sheet.dart';
 import 'package:nex_client/screens/library_screen.dart';
 import 'package:nex_client/screens/modules_screen.dart';
 import 'package:nex_client/screens/profile_screen.dart';
@@ -13,6 +14,7 @@ import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/screens/tools_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
+import 'package:nex_client/widgets/commitments_sheet.dart';
 import 'package:nex_client/widgets/recurring_calendar.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -44,6 +46,31 @@ void main() {
       final l = AppLocalizations.of(
         tester.element(find.byType(TimelineScreen)),
       );
+      final dock = find.byType(NexNavigationDock);
+      Finder shortcut(String label) =>
+          find.descendant(of: dock, matching: find.byTooltip(label));
+      final dockLabels = [
+        l.settings,
+        l.libraryTitle,
+        l.capture,
+        l.planTitle,
+        l.modulesTitle,
+      ];
+      for (var i = 1; i < dockLabels.length; i++) {
+        final x = tester.getCenter(shortcut(dockLabels[i])).dx;
+        final previous = tester.getCenter(shortcut(dockLabels[i - 1])).dx;
+        expect(
+          x,
+          language == 'fa' ? lessThan(previous) : greaterThan(previous),
+        );
+      }
+      expect(
+        find.descendant(
+          of: shortcut(l.planTitle),
+          matching: find.byIcon(Icons.calendar_month_outlined),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
 
@@ -53,6 +80,32 @@ void main() {
         findsNothing,
       );
       expect(find.text('Primary note'), findsOneWidget);
+      final viewRow = find.byKey(const ValueKey('home-menu-indicator-view'));
+      final view = find.byKey(const ValueKey('home-menu-view-list'));
+      expect(tester.widget<IconButton>(view).isSelected, isTrue);
+      expect(
+        find.descendant(of: menu, matching: find.byType(IconButton)),
+        findsNWidgets(8),
+      );
+      final order = [
+        l.profileTitle,
+        l.toolsTitle,
+        l.settings,
+        l.homeMenuLayout,
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          tester.getTopLeft(find.text(order[i - 1])).dy,
+          lessThan(tester.getTopLeft(find.text(order[i])).dy),
+        );
+      }
+      final layout = find.text(l.homeMenuLayout);
+      expect(layout.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(layout).dy,
+        lessThan(tester.getTopLeft(viewRow).dy),
+      );
+
       final choices = [
         ('view-grid', l.timelineViewGrid),
         ('density-readable', l.cardDensityReadable),
@@ -62,7 +115,16 @@ void main() {
       for (final (key, label) in choices) {
         final control = find.byKey(ValueKey('home-menu-$key'));
         expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+        final before = tester.widget<CustomPaint>(viewRow).painter!;
         await tester.tap(control);
+        if (key == 'view-grid') {
+          await tester.pump();
+          final start = tester.widget<CustomPaint>(viewRow).painter!;
+          expect(start.shouldRepaint(before), language == 'fa');
+          await tester.pump(NexMotion.standard ~/ 2);
+          final middle = tester.widget<CustomPaint>(viewRow).painter!;
+          expect(middle.shouldRepaint(start), language == 'en');
+        }
         await tester.pumpAndSettle();
         expect(tester.widget<IconButton>(control).isSelected, isTrue);
         expect(menu, findsOneWidget);
@@ -86,6 +148,14 @@ void main() {
       expect(menu, findsNothing);
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
+      await tester.tap(layout);
+      await tester.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(find.byType(HomeLayoutSheet), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(homeProfileMenu(tester));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.profileTitle));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
@@ -97,9 +167,7 @@ void main() {
     });
   }
 
-  testWidgets('dock opens Library, Plan, Modules, Tools and Quick Capture', (
-    tester,
-  ) async {
+  testWidgets('dock and profile menu open their destinations', (tester) async {
     final harness = await NexTestHarness.create(
       onboarded: true,
       preferences: {'appearance.solar_calendar': true},
@@ -149,30 +217,71 @@ void main() {
 
     await tap(l.planTitle);
     expect(find.byType(RecurringCalendar), findsOneWidget);
+    expect(find.text(l.commitmentAdd), findsNothing);
+    expect(find.text(l.scheduledTitle), findsNothing);
+    expect(find.text(l.commitmentsTitle), findsNothing);
     expect(
       tester.widget<RecurringCalendar>(find.byType(RecurringCalendar)).solar,
       isTrue,
     );
     expect(find.text('Water the plants'), findsOneWidget);
-    await tester.tap(find.text(l.commitmentsTitle));
-    await tester.pumpAndSettle();
+    Future<void> planAction(String label) async {
+      await tap(l.moreActions);
+      final action = find.text(label);
+      expect(
+        tester.getBottomLeft(action).dy,
+        lessThan(tester.getTopLeft(find.byTooltip(l.moreActions)).dy),
+      );
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+
+    await planAction(l.commitmentAdd);
+    expect(find.byType(CommitmentEditor), findsOneWidget);
+    expect(
+      tester.widget<CommitmentEditor>(find.byType(CommitmentEditor)).existing,
+      isNull,
+    );
+    await tap(l.cancel);
+    expect(find.byType(RecurringCalendar), findsOneWidget);
+
+    await planAction(l.commitmentsTitle);
     expect(find.byType(RecurringCalendar), findsNothing);
     expect(find.text('Water the plants'), findsOneWidget);
     expect(find.text('Check the boiler'), findsOneWidget);
     expect(find.text(l.commitmentAdd), findsOneWidget);
-    await tester.tap(find.text(l.scheduledTitle));
-    await tester.pumpAndSettle();
+    await back();
+    expect(find.byType(RecurringCalendar), findsOneWidget);
+
+    await planAction(l.scheduledTitle);
     expect(find.byType(ScheduledScreen), findsOneWidget);
     await back();
     await back();
 
+    await tap(l.settings);
+    expect(find.byType(SettingsSheet), findsOneWidget);
+    await back();
     await tap(l.modulesTitle);
     expect(find.byType(ModulesScreen), findsOneWidget);
     await back();
-    await tap(l.toolsTitle);
+    expect(find.byTooltip(l.vaultDockLabel), findsNothing);
+    await tester.tap(homeProfileMenu(tester));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.widgetWithText(PopupMenuItem<HomeMenuAction>, l.toolsTitle),
+        matching: find.byIcon(Icons.lock_outline),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(l.toolsTitle));
+    await tester.pumpAndSettle();
     expect(find.byType(ToolsScreen), findsOneWidget);
+    expect(find.text(l.toolsTitle), findsOneWidget);
     expect(find.text(l.modulesManage), findsNothing);
     expect(find.text(l.vaultPasswords), findsOneWidget);
+    expect(find.text(l.vaultCards), findsOneWidget);
+    expect(find.text(l.toolsMessages), findsOneWidget);
     await back();
     await tap(l.capture);
     final capture = find.byType(CaptureSheet);
