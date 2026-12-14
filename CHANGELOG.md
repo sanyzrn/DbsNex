@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Keep notebook deadlines and photos together.** Set separate reminders for fitting and delivery; complete backup restores now check for missing notebook photos.
 - **Clearer Home layout controls.** The display, card size and grouping shortcuts now have distinct rows and a tinted selection that slides to the next icon.
 - **Capture or check today’s Plan from Android Home.** Choose a second shortcut for the compact Capture widget or widen it for text, voice, photo, and checklist. Today in Plan shows the next items with times and types, with an option to show their titles.
 - **Read in Nex from the link card.** The compact reading shortcut is distinct from opening the website.

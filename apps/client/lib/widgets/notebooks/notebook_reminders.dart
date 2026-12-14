@@ -14,6 +14,8 @@ class _NotebookReminderSection extends StatefulWidget {
     required this.raw,
     required this.choice,
     required this.onChoice,
+    this.reminderFields = const {},
+    this.onReminderFields,
     this.store,
     this.kind = 'page',
     this.recordId,
@@ -25,6 +27,8 @@ class _NotebookReminderSection extends StatefulWidget {
   final Map<String, Object?> raw;
   final String choice;
   final ValueChanged<String> onChoice;
+  final Set<String> reminderFields;
+  final ValueChanged<Set<String>>? onReminderFields;
 
   /// The record's own store, id and day: present only on a record that
   /// exists, where the generic reminder control can offer a reminder of
@@ -89,12 +93,15 @@ class _NotebookReminderSectionState extends State<_NotebookReminderSection> {
       for (final lead in NotebookReminderLead.values)
         (key: lead.key, label: lead.label.inContext(context)),
     ];
-    final plan = notebookReminderPlan(widget.template, {
+    final dueFields = notebookReminderDueFields(widget.template);
+    final multiDue = dueFields.length > 1;
+    final schedule = notebookReminderSchedule(widget.template, {
       ...widget.raw,
       'remind': true,
       'reminderLead': widget.choice == 'off' ? 'at' : widget.choice,
+      if (multiDue) 'reminderFields': widget.reminderFields.toList(),
     });
-    final when = plan.isEmpty ? null : plan.single.at;
+    final hasUpcoming = schedule.isNotEmpty;
     final customAt = _customAt;
     return Padding(
       key: const ValueKey('notebook-reminder'),
@@ -139,19 +146,57 @@ class _NotebookReminderSectionState extends State<_NotebookReminderSection> {
             selected: {widget.choice},
             onSelectionChanged: (selection) => widget.onChoice(selection.first),
           ),
-          if (widget.choice != 'off' && when != null)
+          if (widget.choice != 'off' && multiDue)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
-              child: Text(
-                words(context, 'reminderRings', {
-                  'when': nexDueWhen(l10n, when, DateTime.now()),
-                }),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              child: Wrap(
+                spacing: NexSpacing.xs,
+                runSpacing: NexSpacing.xs,
+                children: [
+                  for (final field in dueFields)
+                    FilterChip(
+                      key: ValueKey('notebook-reminder-field-${field.key}'),
+                      label: Text(field.label.inContext(context)),
+                      selected: widget.reminderFields.contains(field.key),
+                      onSelected: widget.onReminderFields == null
+                          ? null
+                          : (selected) {
+                              final next = {...widget.reminderFields};
+                              if (selected) {
+                                next.add(field.key);
+                              } else {
+                                next.remove(field.key);
+                              }
+                              widget.onReminderFields!(next);
+                            },
+                    ),
+                ],
               ),
             ),
-          if (widget.choice != 'off' && when == null)
+          if (widget.choice != 'off' && hasUpcoming)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final item in schedule)
+                    Text(
+                      multiDue && item.label != null
+                          ? words(context, 'reminderRingsFor', {
+                              'label': item.label!.inContext(context),
+                              'when': nexDueWhen(l10n, item.at, DateTime.now()),
+                            })
+                          : words(context, 'reminderRings', {
+                              'when': nexDueWhen(l10n, item.at, DateTime.now()),
+                            }),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (widget.choice != 'off' && !hasUpcoming)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
               child: Text(
@@ -161,7 +206,7 @@ class _NotebookReminderSectionState extends State<_NotebookReminderSection> {
                 ),
               ),
             ),
-          if (widget.choice != 'off' && when != null && customAt != null)
+          if (widget.choice != 'off' && hasUpcoming && customAt != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
               child: Text(

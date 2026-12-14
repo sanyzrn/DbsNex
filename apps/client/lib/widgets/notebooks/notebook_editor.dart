@@ -76,6 +76,8 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       'usedPreviousDetails': _usedPreviousDetails,
       'reminderChoice': _reminderChoice,
       'reminderExplicitlyOff': _reminderExplicitlyOff,
+      if (notebookReminderDueFields(widget.template).length > 1)
+        'reminderFields': _reminderFields.toList()..sort(),
       if (_courseId != null) 'courseId': _courseId,
     },
     snapshotText: _draftDateText,
@@ -181,6 +183,10 @@ class _NotebookEditorState extends State<_NotebookEditor> {
   /// as `remind: false` or tapped Off during this edit), so "Done today" or
   /// rhythm booking never silently re-enables a reminder they turned off.
   late bool _reminderExplicitlyOff = _seed['remind'] == false;
+  late Set<String> _reminderFields = notebookSelectedReminderFields(
+    widget.template,
+    _seed,
+  );
 
   /// Whether this notebook's form can carry a reminder at all — a day to
   /// ring on. A journal of numbered sessions or a blank personal notebook
@@ -269,6 +275,12 @@ class _NotebookEditorState extends State<_NotebookEditor> {
       }
       if (restored['reminderExplicitlyOff'] is bool) {
         _reminderExplicitlyOff = restored['reminderExplicitlyOff'] == true;
+      }
+      if (restored['reminderFields'] is List) {
+        _reminderFields = notebookSelectedReminderFields(
+          widget.template,
+          restored,
+        );
       }
       if (restored['courseId'] case final String courseId
           when widget.record == null && courseId.isNotEmpty) {
@@ -532,10 +544,17 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                         });
                         _draft.changed();
                       },
+                      reminderFields: _reminderFields,
+                      onReminderFields: (fields) {
+                        setState(() => _reminderFields = fields);
+                        _draft.changed();
+                      },
                       store: widget.record == null ? null : widget.store,
                       kind: widget.kind,
                       recordId: widget.record?.id,
-                      initial: notebookDay(_seed[widget.template.dateKey]),
+                      initial:
+                          notebookReminderMoment(widget.template, _seed)?.at ??
+                          notebookRecordDay(_seed, template: widget.template),
                       onCustomSet: widget.record == null
                           ? null
                           : (at) => unawaited(_onCustomReminderSet(at)),

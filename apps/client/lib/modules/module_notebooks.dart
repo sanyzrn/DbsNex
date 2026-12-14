@@ -696,10 +696,33 @@ String? notebookVisitNoService(Map<String, Object?> body) =>
       _ => null,
     };
 
+/// The primary calendar day of a record: its template's [NotebookTemplate.dateKey]
+/// (or first due date when none), falling back to `visitDate` without a template.
+DateTime? notebookRecordDay(
+  Map<String, Object?> body, {
+  NotebookTemplate? template,
+}) {
+  if (template == null) return notebookDay(body['visitDate']);
+  if (template.dateKey case final key?) {
+    final day = notebookDay(body[key]);
+    if (day != null) return day;
+  }
+  for (final field in template.fields) {
+    if (!field.due) continue;
+    final day = notebookDay(body[field.key]);
+    if (day != null) return day;
+  }
+  return null;
+}
+
 /// Used for date-based grouping only. A calendar day does not mark a visit
 /// completed. An explicit cancellation or no-show stays outside Upcoming.
-bool notebookVisitIsUpcoming(Map<String, Object?> body, DateTime now) {
-  final day = notebookDay(body['visitDate']);
+bool notebookVisitIsUpcoming(
+  Map<String, Object?> body,
+  DateTime now, {
+  NotebookTemplate? template,
+}) {
+  final day = notebookRecordDay(body, template: template);
   return notebookVisitNoService(body) == null &&
       day != null &&
       day.isAfter(DateTime(now.year, now.month, now.day));
@@ -765,6 +788,8 @@ List<ModuleDue> notebookDues(
                         at: day,
                         title: template.title(record.body),
                         kind: '${template.key}.${field.key}',
+                        labelEn: field.en,
+                        labelFa: field.fa,
                         private: true,
                       ),
   ];

@@ -252,6 +252,7 @@ const notebookScreenStrings = NexModuleStrings(
     'reminderAutoNote': 'Follows this page’s date and time when saved.',
     'reminderOff': 'Off',
     'reminderRings': 'Rings {when}',
+    'reminderRingsFor': '{label}: rings {when}',
     'reminderNeedFuture':
         'Add a future date on this page to arm this reminder.',
     'reminderWillReplaceCustom':
@@ -499,6 +500,7 @@ const notebookScreenStrings = NexModuleStrings(
     'reminderAutoNote': 'با ذخیره، روی تاریخ و ساعت همین برگه تنظیم می‌شود.',
     'reminderOff': 'خاموش',
     'reminderRings': 'زنگ می‌زند {when}',
+    'reminderRingsFor': '{label}: زنگ می‌زند {when}',
     'reminderNeedFuture': 'برای فعال شدن، تاریخ آینده در این برگه ثبت کنید.',
     'reminderWillReplaceCustom':
         'با ذخیره، جایگزین یادآوری دلخواه می‌شود تا اعلان تکراری نگیرید.',

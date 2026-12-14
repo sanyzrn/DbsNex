@@ -250,18 +250,15 @@ extension _NotebookEditorFlows on _NotebookEditorState {
       _draft.changed();
     }
     if (!hadAuto) return;
-    for (final lead in NotebookReminderLead.values) {
-      await widget.store.clearReminder(
-        notebookReminderKey(_id, lead, kind: widget.kind),
-      );
-    }
+    await clearNotebookAutoReminders(widget.store, _id, kind: widget.kind);
     if (!mounted || _busy) return;
     final latest = await widget.store.get(widget.kind, _id);
     if (!mounted || _busy) return;
     if (latest != null && latest['remind'] == true) {
       final updated = {...latest}
         ..['remind'] = false
-        ..remove('reminderLead');
+        ..remove('reminderLead')
+        ..remove('reminderFields');
       await widget.store.put(widget.kind, _id, updated);
     }
     if (mounted) {

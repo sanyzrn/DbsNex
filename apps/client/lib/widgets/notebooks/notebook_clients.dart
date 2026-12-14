@@ -27,11 +27,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
   String? _service;
   DateTime? _from, _until;
 
-  /// The clients whose cards the person has opened, kept as real state
-  /// (2.9.18): a reload — the round-trip through a booking, a save, an
-  /// import — rebuilds the list, and a card a person had open survives it
-  /// by design rather than by build order, so the rows they were reading
-  /// are still there when they come back.
+  /// Expanded client cards, kept across reloads.
   final _expandedClients = <String>{};
 
   Future<(List<ModuleRecord>, List<ModuleRecord>)> _load() async =>
@@ -52,23 +48,20 @@ class _NotebookClientsState extends State<_NotebookClients> {
     });
   }
 
-  bool _pageMatchesFilters(ModuleRecord record) {
-    if (_service != null && record.body['template'] != _service) {
-      return false;
-    }
+  bool _pageMatchesFilters(
+    ModuleRecord record,
+    Map<String, NotebookTemplate> lookup,
+  ) {
+    if (_service != null && record.body['template'] != _service) return false;
     final from = _from, until = _until;
     if (from != null || until != null) {
-      final day = notebookDay(record.body['visitDate']);
+      final day = notebookRecordDay(
+        record.body,
+        template: lookup[record.body['template']],
+      );
       if (day == null) return false;
-      if (from != null &&
-          day.isBefore(DateTime(from.year, from.month, from.day))) {
-        return false;
-      }
-      // Until is the day itself included, the way a person reads "until".
-      if (until != null &&
-          day.isAfter(DateTime(until.year, until.month, until.day))) {
-        return false;
-      }
+      if (from != null && day.isBefore(DateUtils.dateOnly(from))) return false;
+      if (until != null && day.isAfter(DateUtils.dateOnly(until))) return false;
     }
     return true;
   }
@@ -119,7 +112,11 @@ class _NotebookClientsState extends State<_NotebookClients> {
       final previous = visits
           .where(
             (visit) =>
-                !notebookVisitIsUpcoming(visit.body, now) &&
+                !notebookVisitIsUpcoming(
+                  visit.body,
+                  now,
+                  template: lookup[visit.body['template']],
+                ) &&
                 notebookVisitNoService(visit.body) == null &&
                 visit.body['status'] != 'booked',
           )
@@ -321,13 +318,18 @@ class _NotebookClientsState extends State<_NotebookClients> {
           }
           final (clients, records) = data;
 
-          // A history reads in visit order, not in "last edited" order:
-          // correcting an old page must not move it to the top of the list.
+          // History reads in visit order, not "last edited" order.
           DateTime visitDay(ModuleRecord record) =>
-              notebookDay(record.body['visitDate']) ?? record.updatedAt;
-          // A visit saved before the shared client list existed carries a
-          // name and no stable id. The shared grouping uses the stable id
-          // first and falls back to the name only when one client has it.
+              notebookRecordDay(
+                record.body,
+                template: lookup[record.body['template']],
+              ) ??
+              record.updatedAt;
+          bool isUpcoming(ModuleRecord visit) => notebookVisitIsUpcoming(
+            visit.body,
+            now,
+            template: lookup[visit.body['template']],
+          );
           final known = [
             for (final record in records)
               if (record.body['archived'] != true &&
@@ -339,7 +341,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
           };
           final groups = notebookVisitsByClient(
             known,
-            dateKey: 'visitDate',
+            templates: lookup,
             clients: clients,
           );
 
@@ -370,7 +372,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
             DateTime? lastHistoryDay(ModuleRecord client) {
               for (final visit
                   in groups['id:${client.id}'] ?? const <ModuleRecord>[]) {
-                if (!notebookVisitIsUpcoming(visit.body, now) &&
+                if (!isUpcoming(visit) &&
                     notebookVisitNoService(visit.body) == null) {
                   return visitDay(visit);
                 }
@@ -393,16 +395,12 @@ class _NotebookClientsState extends State<_NotebookClients> {
                 visit.id: numbered.length - index,
             };
             final matching = filtering
-                ? visits.where(_pageMatchesFilters).toList()
+                ? visits.where((v) => _pageMatchesFilters(v, lookup)).toList()
                 : visits;
             if (_filtering && matching.isEmpty) continue;
             shownVisits += matching.length;
-            final upcoming = matching
-                .where((visit) => notebookVisitIsUpcoming(visit.body, now))
-                .toList();
-            final earlier = matching.where(
-              (visit) => !notebookVisitIsUpcoming(visit.body, now),
-            );
+            final upcoming = matching.where(isUpcoming).toList();
+            final earlier = matching.where((visit) => !isUpcoming(visit));
             final countSource = earlier
                 .where((visit) => notebookVisitNoService(visit.body) == null)
                 .toList();
@@ -739,7 +737,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
     required bool last,
   }) {
     final template = lookup[visit.body['template']]!;
-    final day = notebookDay(visit.body['visitDate']);
+    final day = notebookRecordDay(visit.body, template: template);
     final service = _serviceText(visit, lookup, context);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -752,9 +750,7 @@ class _NotebookClientsState extends State<_NotebookClients> {
         notebookScreenStrings(context, 'visitPhotos', {'n': photos}),
       if (last) notebookScreenStrings(context, 'lastVisitMark'),
     ];
-    // The craft of the visit, said under it (2.9.18): the formula, the
-    // colour code, the materials — so the person can read what was done
-    // last time without opening the record.
+    // Craft details shown under the visit without opening it.
     final craft = notebookVisitCraft(template, visit.body);
     final subtitle = details.isEmpty && craft.isEmpty
         ? null
