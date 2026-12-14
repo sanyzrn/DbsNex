@@ -8,8 +8,6 @@ import 'package:nex_client/modules/personal_journals/journals_search.dart';
 import 'package:nex_client/modules/personal_journals/module.dart';
 import 'package:nex_client/modules/personal_journals/templates.dart';
 
-import 'package:nex_client/screens/modules_screen.dart';
-
 import '../../support/nex_harness.dart';
 import '../../support/notebook_test_flows.dart';
 import '../../support/text_input.dart';
@@ -28,14 +26,12 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ModulesScreen(
+        home: module.open(
           services: harness.services,
           preferences: harness.preferences,
         ),
       ),
     );
-    await settleNotebook(tester);
-    await tester.tap(find.byKey(ValueKey('module-${module.id}-go')));
     await settleNotebook(tester);
     final template = find.byKey(
       const ValueKey('notebook-template-five_minutes'),

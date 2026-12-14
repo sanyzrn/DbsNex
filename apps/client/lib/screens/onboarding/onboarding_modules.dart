@@ -4,7 +4,8 @@ part of '../onboarding_screen.dart';
 /// except Cycle, which asks its own questions when it is added from Tools.
 List<NexModule> _onboardingModules() => [
   for (final module in nexModules)
-    if (module.available && module.id != 'cycle') module,
+    if (module.available && module.listedInModules && module.id != 'cycle')
+      module,
 ];
 
 /// The page that says Nex has small tools beside the notes (2.8.4), and lets

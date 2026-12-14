@@ -353,6 +353,7 @@ const sessionsLearningTemplates = <NotebookTemplate>[
         'تاریخ',
         input: NotebookInput.date,
         required: true,
+        due: true,
       ),
       NotebookField(
         'start',

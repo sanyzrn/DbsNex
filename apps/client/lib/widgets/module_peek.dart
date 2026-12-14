@@ -212,9 +212,12 @@ class _ModulePeekState extends State<ModulePeek> {
                         for (final due in dues.take(6))
                           _DueRow(
                             title: switch (widget.module.dueLabel(
-                              l10n,
-                              due.kind,
-                            )) {
+                                  l10n,
+                                  due.kind,
+                                ) ??
+                                due.labelFor(
+                                  persian: l10n.localeName.startsWith('fa'),
+                                )) {
                               null => due.title,
                               final what when due.title.isEmpty => what,
                               final what => l10n.toolDatesWhat(due.title, what),

@@ -22,6 +22,7 @@ const notebookReservedFieldKeys = <String>{
   'archived',
   'remind',
   'reminderLead',
+  'reminderFields',
   'cycleCleared',
   'rhythmDueClearedFor',
   'courseId',

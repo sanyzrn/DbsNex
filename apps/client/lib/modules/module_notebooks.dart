@@ -457,116 +457,6 @@ String? notebookTitleDateKey(NotebookTemplate template) {
   return null;
 }
 
-/// A whole, non-negative number as the shared engine accepts one — money
-/// through its grouping commas. The one reader of a stored amount, so a
-/// list row and the record itself can never disagree about what was written.
-int? notebookWholeRial(String text, {required bool money}) {
-  final value = notebookAscii(money ? nexUngroupMoney(text) : text);
-  if (!RegExp(r'^\d+$').hasMatch(value)) return null;
-  final parsed = int.tryParse(value);
-  return parsed != null && parsed >= 0 && parsed <= 9007199254740991
-      ? parsed
-      : null;
-}
-
-bool notebookHasRow(Map<String, Object?> row, List<NotebookField> columns) =>
-    row.entries.any((entry) {
-      final isKnown = columns.any((column) => column.key == entry.key);
-      return !isKnown ||
-          notebookText(entry.value).isNotEmpty ||
-          entry.value is List && (entry.value as List).isNotEmpty;
-    });
-
-NotebookWords? validateNotebookField(NotebookField field, Object? value) {
-  final text = notebookText(value);
-  if (field.input == NotebookInput.rows ||
-      field.input == NotebookInput.checks) {
-    return null;
-  }
-  if (text.isEmpty) {
-    return field.required ? notebookWords('Required', 'ضروری') : null;
-  }
-  return switch (field.input) {
-    NotebookInput.date when notebookDay(text) == null => notebookWords(
-      'Choose a valid date.',
-      'تاریخ معتبر انتخاب کنید.',
-    ),
-    NotebookInput.time
-        when !RegExp(r'^(?:[01]\d|2[0-3]):[0-5]\d$')
-            .hasMatch(notebookAscii(text)) =>
-      notebookWords(
-        'Enter a time in HH:MM format.',
-        'ساعت را به شکل ساعت:دقیقه بنویسید.',
-      ),
-    NotebookInput.count || NotebookInput.money
-        when notebookWholeRial(
-              text,
-              money: field.input == NotebookInput.money,
-            ) ==
-            null =>
-      notebookWords(
-        'Enter a whole number of zero or more.',
-        'صفر یا عدد صحیح مثبت بنویسید.',
-      ),
-    NotebookInput.reference || NotebookInput.photo
-        when text.contains('://') && !_isWebReference(text) =>
-      notebookWords(
-        'Enter a valid HTTP or HTTPS address.',
-        'نشانی معتبر HTTP یا HTTPS بنویسید.',
-      ),
-    _ => null,
-  };
-}
-
-bool _isWebReference(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.scheme == 'https' || uri.scheme == 'http') &&
-      uri.host.isNotEmpty &&
-      !RegExp(r'\s').hasMatch(value);
-}
-
-Map<String, Object?> encodeNotebookFields(
-  Map<String, Object?> seed,
-  List<NotebookField> fields,
-  Map<String, Object?> raw,
-) {
-  final result = {...seed};
-  for (final field in fields) {
-    final value = raw[field.key];
-    final text = notebookText(value);
-    final normalized = switch (field.input) {
-      NotebookInput.person =>
-        text.isEmpty
-            ? null
-            : {
-                ...notebookMap(seed[field.key]),
-                ...notebookMap(value),
-                'name': text,
-              },
-      NotebookInput.date => notebookDay(text)?.toIso8601String(),
-      NotebookInput.time => text.isEmpty ? null : notebookAscii(text),
-      NotebookInput.money || NotebookInput.count => notebookWholeRial(
-        text,
-        money: field.input == NotebookInput.money,
-      ),
-      NotebookInput.checks => value is List && value.isNotEmpty ? value : null,
-      NotebookInput.rows => [
-        for (final row in notebookRows(value))
-          if (notebookHasRow(row, field.columns))
-            encodeNotebookFields(row, field.columns, row),
-      ],
-      _ => text.isEmpty ? null : text,
-    };
-    if (normalized == null || normalized is List && normalized.isEmpty) {
-      result.remove(field.key);
-    } else {
-      result[field.key] = normalized;
-    }
-  }
-  return result;
-}
-
 String notebookClientId(String name) =>
     nexSearchFold(name.trim()).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
@@ -696,10 +586,33 @@ String? notebookVisitNoService(Map<String, Object?> body) =>
       _ => null,
     };
 
+/// The primary calendar day of a record: its template's [NotebookTemplate.dateKey]
+/// (or first due date when none), falling back to `visitDate` without a template.
+DateTime? notebookRecordDay(
+  Map<String, Object?> body, {
+  NotebookTemplate? template,
+}) {
+  if (template == null) return notebookDay(body['visitDate']);
+  if (template.dateKey case final key?) {
+    final day = notebookDay(body[key]);
+    if (day != null) return day;
+  }
+  for (final field in template.fields) {
+    if (!field.due) continue;
+    final day = notebookDay(body[field.key]);
+    if (day != null) return day;
+  }
+  return null;
+}
+
 /// Used for date-based grouping only. A calendar day does not mark a visit
 /// completed. An explicit cancellation or no-show stays outside Upcoming.
-bool notebookVisitIsUpcoming(Map<String, Object?> body, DateTime now) {
-  final day = notebookDay(body['visitDate']);
+bool notebookVisitIsUpcoming(
+  Map<String, Object?> body,
+  DateTime now, {
+  NotebookTemplate? template,
+}) {
+  final day = notebookRecordDay(body, template: template);
   return notebookVisitNoService(body) == null &&
       day != null &&
       day.isAfter(DateTime(now.year, now.month, now.day));
@@ -736,6 +649,43 @@ ModuleSummary? summarizeNotebook(
   return null;
 }
 
+/// Whether [body] is finished by either [NotebookTemplate.complete] or a
+/// checklist-driven delivery step (`tailoring` `deliver`, `confectionery`
+/// `delivered`).
+bool notebookRecordDone(NotebookTemplate template, Map<String, Object?> body) {
+  if (template.complete(body)) return true;
+  if (template.key == 'tailoring') {
+    final stages = body['stages'];
+    return stages is List && stages.contains('deliver');
+  }
+  if (template.key == 'confectionery') {
+    final steps = body['steps'];
+    return steps is List && steps.contains('delivered');
+  }
+  return false;
+}
+
+/// Whether [fieldKey]'s due obligation has already been fulfilled via
+/// checklist/step completion on [body], even when the record itself does not
+/// have a single terminal `statusKey`.
+bool notebookDueFieldDone(
+  NotebookTemplate template,
+  String fieldKey,
+  Map<String, Object?> body,
+) {
+  if (notebookRecordDone(template, body)) return true;
+  if (template.key == 'tailoring') {
+    final stages = body['stages'];
+    return stages is List && fieldKey == 'fitting' && stages.contains('fit');
+  }
+  if (template.key == 'updo' && fieldKey == 'trialDate') {
+    final steps = body['steps'];
+    return steps is List &&
+        (steps.contains('trial') || steps.contains('finished'));
+  }
+  return false;
+}
+
 List<ModuleDue> notebookDues(
   List<ModuleRecord> records,
   List<NotebookTemplate> templates,
@@ -765,6 +715,8 @@ List<ModuleDue> notebookDues(
                         at: day,
                         title: template.title(record.body),
                         kind: '${template.key}.${field.key}',
+                        labelEn: field.en,
+                        labelFa: field.fa,
                         private: true,
                       ),
   ];

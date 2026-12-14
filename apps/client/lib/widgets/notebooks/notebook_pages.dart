@@ -10,6 +10,7 @@ class _NotebookPages extends StatefulWidget {
     required this.kind,
     required this.sharedClients,
     this.openRecord,
+    this.initialStatus,
     this.title,
     this.hero,
     this.hue = NexHue.slate,
@@ -33,6 +34,7 @@ class _NotebookPages extends StatefulWidget {
   /// time: a page the person closed stays closed, and a save returns to
   /// the list like every save does.
   final String? openRecord;
+  final String? initialStatus;
 
   /// What a single-notebook module opens with: its icon, its id and the two
   /// lines of words. The large line itself is read from the records here, so
@@ -53,7 +55,8 @@ class _NotebookPagesState extends State<_NotebookPages> {
   bool _opening = false;
   NexModuleMonth? _month;
   bool _week = false;
-  String? _status;
+  late String? _status = widget.initialStatus;
+  String? _metricFilter;
 
   /// The way this notebook's records are being read — the list the screens
   /// always had, or one of the grouped views the shared engine offers. Kept
@@ -121,12 +124,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
   bool get _narrowed =>
       _search.text.trim().isNotEmpty ||
       _status != null ||
+      _metricFilter != null ||
       _month != null ||
       _week;
 
   void _resetFilters() => setState(() {
     _search.clear();
     _status = null;
+    _metricFilter = null;
     _month = null;
     _week = false;
   });
@@ -175,6 +180,25 @@ class _NotebookPagesState extends State<_NotebookPages> {
   bool get _hasMoney =>
       _template.fields.any((field) => field.input == NotebookInput.money);
 
+  bool get _hasPhotos => _template.fields.any(
+    (field) => !field.hidden && field.input == NotebookInput.photo,
+  );
+
+  Future<void> _openGallery() async {
+    await _notebookPush<void>(
+      context,
+      _NotebookPhotoGallery(
+        store: widget.store,
+        templates: [_template],
+        onOpenRecord: (record) {
+          Navigator.of(context).pop();
+          unawaited(_edit(record));
+        },
+      ),
+    );
+    if (mounted) _reload();
+  }
+
   /// The views this notebook can be read in: the list, the timeline wherever
   /// the notebook keeps a day, and the module's own (2.9.18) — a grouper per
   /// view, so a new one is one function, never a new screen.
@@ -200,6 +224,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
         grouper: view.grouper,
       ),
   ];
+
+  Future<void> _openClients() async {
+    await _notebookPush<void>(
+      context,
+      _NotebookClients(store: widget.store, templates: [_template]),
+    );
+    if (mounted) _reload();
+  }
 
   Future<void> _openCustomizer() async {
     final base = widget.builtIn
@@ -245,6 +277,23 @@ class _NotebookPagesState extends State<_NotebookPages> {
     final body = record.body;
     final status = notebookText(body[_template.statusKey]);
     if (_status != null && status != _status) return false;
+    if (_metricFilter case final metric?) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      switch (metric) {
+        case 'overdue':
+          final due = notebookFirstDueDay(_template, body);
+          if (due == null || !due.isBefore(today)) return false;
+        case 'done':
+          if (!notebookRecordDone(_template, body)) return false;
+        case 'open':
+          final settlement = notebookOrderSettlement(body);
+          final outstanding = settlement.state == NotebookOrderState.unpaid
+              ? settlement.total
+              : settlement.balance;
+          if (outstanding == null || outstanding <= BigInt.zero) return false;
+      }
+    }
     if (_month case final month?) {
       final date = notebookDay(body[_template.dateKey]);
       if (date == null ||
@@ -308,6 +357,13 @@ class _NotebookPagesState extends State<_NotebookPages> {
           // its place is with the title, where the arrangement of the whole
           // shelf already sits, and not among the filters that narrow the
           // list below it.
+          if (widget.sharedClients && !_archive)
+            IconButton(
+              key: const ValueKey('notebook-client-history'),
+              tooltip: words(context, 'history'),
+              icon: const Icon(Icons.people_outline),
+              onPressed: _openClients,
+            ),
           if (!_archive)
             IconButton(
               key: const ValueKey('notebook-customize'),
@@ -393,7 +449,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
               final byDay = right.compareTo(left);
               return byDay != 0 ? byDay : b.updatedAt.compareTo(a.updatedAt);
             });
-          final family = notebookFamilyOf(widget.store.module);
+          final family = notebookFamilyOf(widget.store.notebookFamilyModule);
           final solar = NexModuleCalendar.solarOf(context);
           final sessionNumbers = notebookSessionNumbers(pages, _template);
           // One index and one grouping for the whole list, not one per row:
@@ -420,7 +476,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
               ? null
               : notebookGroupedRows(grouper, _template, rows);
           final banded =
-              view == null &&
+              grouper == null &&
               (family == NotebookFamily.homeCare ||
                   family == NotebookFamily.journals);
           if (grouped != null) {
@@ -534,7 +590,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
     final theme = Theme.of(context);
     final status = _template.status;
     final month = _month;
-    final family = notebookFamilyOf(widget.store.module);
+    final family = notebookFamilyOf(widget.store.notebookFamilyModule);
     final views = _views;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -568,6 +624,10 @@ class _NotebookPagesState extends State<_NotebookPages> {
           _NotebookSummaryStrip(
             metrics: notebookSummaryMetrics(_template, loaded, DateTime.now()),
             hue: widget.hue,
+            selectedKey: _metricFilter,
+            onSelect: (key) => setState(
+              () => _metricFilter = _metricFilter == key ? null : key,
+            ),
           ),
         // The way the records are read: list, timeline, a module's own.
         if (views.length > 1 && inView > 0)
@@ -613,6 +673,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
         ),
         const SizedBox(height: NexSpacing.xs),
         if (_template.dateKey != null ||
+            _hasPhotos ||
             const {
               'study',
               'appointments',
@@ -650,6 +711,13 @@ class _NotebookPagesState extends State<_NotebookPages> {
                     _week = value;
                     _month = null;
                   }),
+                ),
+              if (_hasPhotos && !_archive)
+                ActionChip(
+                  key: const ValueKey('notebook-photo-gallery-btn'),
+                  avatar: const Icon(Icons.photo_library_outlined, size: 16),
+                  label: Text(words(context, 'photoGallery')),
+                  onPressed: _openGallery,
                 ),
             ],
           ),

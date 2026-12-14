@@ -150,6 +150,8 @@ const _strings = NexModuleStrings(
     'shareReview': 'Share',
     'copied': 'Copied.',
     'shareFailed': 'Could not share.',
+    'recentEntries': 'Recent entries',
+    'allEntriesAction': 'All entries & settings',
   },
   fa: {
     'title': 'دفترهای شخصی',
@@ -219,6 +221,8 @@ const _strings = NexModuleStrings(
     'shareReview': 'هم‌رسانی',
     'copied': 'رونوشت شد.',
     'shareFailed': 'هم‌رسانی انجام نشد.',
+    'recentEntries': 'نوشته‌های اخیر',
+    'allEntriesAction': 'همهٔ برگه‌ها و تنظیمات',
   },
 );
 

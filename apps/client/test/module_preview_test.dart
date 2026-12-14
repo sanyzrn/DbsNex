@@ -50,6 +50,7 @@ void main() {
       'family_fund',
       // 2.9.14.
       'installments',
+      'notebooks',
       'beauty_services',
       'orders_projects',
       'sessions_learning',
@@ -65,7 +66,7 @@ void main() {
       moduleIds,
       containsAll(['prompt_studio', 'security_tools', 'cheques']),
     );
-    expect(moduleIds, hasLength(25));
+    expect(moduleIds, hasLength(26));
   });
 
   test(
@@ -82,7 +83,7 @@ void main() {
   );
 
   test('all modules default off, including the 2.9.14 add-ons', () {
-    expect(moduleIds, hasLength(25));
+    expect(moduleIds, hasLength(26));
     expect(
       nexModules.whereType<NexStoredModule>().map((m) => m.id).toSet(),
       moduleIds,
@@ -162,11 +163,14 @@ void main() {
         nexModulesOn(harness.preferences).map((m) => m.id).toSet(),
         reviewed,
       );
+      final listed = reviewed
+          .where((id) => nexModulesById[id]?.listedInModules ?? false)
+          .toSet();
       for (final id in moduleIds) {
         expect(harness.preferences.isModuleOn(id), isTrue);
         expect(
           find.byKey(ValueKey('module-$id-go')),
-          reviewed.contains(id) ? findsOneWidget : findsNothing,
+          listed.contains(id) ? findsOneWidget : findsNothing,
         );
       }
       expect(tester.takeException(), isNull);

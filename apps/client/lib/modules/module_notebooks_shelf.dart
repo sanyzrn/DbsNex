@@ -15,6 +15,9 @@ import 'nex_stored_module.dart';
 abstract class NotebookShelfModule extends NexStoredModule {
   const NotebookShelfModule();
 
+  @override
+  bool get listedInModules => false;
+
   List<NotebookTemplate> get templates => const [];
   bool get sharedClients => false;
 
@@ -36,6 +39,7 @@ abstract class NotebookShelfModule extends NexStoredModule {
     NexModuleStore store, {
     String? template,
     String? record,
+    String? initialStatus,
   }) => NotebookScreen(
     store: store,
     templates: templates,
@@ -45,6 +49,7 @@ abstract class NotebookShelfModule extends NexStoredModule {
     hue: hue,
     openTemplate: template,
     openRecord: record,
+    initialStatus: initialStatus,
   );
 
   /// Opens [page] the way the shared screens open their own: the calendar

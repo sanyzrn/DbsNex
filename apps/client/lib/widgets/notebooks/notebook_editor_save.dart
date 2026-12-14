@@ -59,6 +59,7 @@ extension _NotebookEditorSave on _NotebookEditorState {
       // respect that choice.
       if (_reminderChoice == 'off') {
         saved.remove('reminderLead');
+        saved.remove('reminderFields');
         if (_reminderExplicitlyOff ||
             latest['remind'] == true ||
             latest['remind'] == false ||
@@ -71,6 +72,11 @@ extension _NotebookEditorSave on _NotebookEditorState {
       } else {
         saved['remind'] = true;
         saved['reminderLead'] = _reminderChoice;
+        if (notebookReminderDueFields(widget.template).length > 1) {
+          saved['reminderFields'] = _reminderFields.toList()..sort();
+        } else {
+          saved.remove('reminderFields');
+        }
       }
       // The touch-up rhythm (2.9.18) and record rhythm (2.9.19):
       final booking = notebookRhythmBooking(
@@ -176,21 +182,42 @@ extension _NotebookEditorSave on _NotebookEditorState {
     });
   }
 
-  Future<void> _archive() => _write(() async {
-    if (!await _draft.flush()) throw StateError('Could not keep the draft');
-    final body = await widget.store.get(widget.kind, _id);
-    if (body == null) throw StateError('Page disappeared');
-    await widget.store.put(widget.kind, _id, {
-      ...body,
-      'archived': body['archived'] != true,
+  Future<void> _archive() {
+    final l10n = AppLocalizations.of(context);
+    return _write(() async {
+      if (!await _draft.flush()) throw StateError('Could not keep the draft');
+      final body = await widget.store.get(widget.kind, _id);
+      if (body == null) throw StateError('Page disappeared');
+      final nextArchived = body['archived'] != true;
+      final updated = {...body, 'archived': nextArchived};
+      await widget.store.put(widget.kind, _id, updated);
+      final armed = await armNotebookReminders(
+        widget.store,
+        widget.template,
+        ModuleRecord(
+          module: widget.store.module,
+          kind: widget.kind,
+          id: _id,
+          body: updated,
+          updatedAt: DateTime.now(),
+        ),
+        l10n,
+      );
+      if (!armed && !nextArchived && updated['remind'] == true && mounted) {
+        nexShowBanner(
+          context,
+          message: notebookScreenStrings(context, 'reminderSetFailed'),
+          kind: NexBannerKind.failed,
+        );
+      }
+      return (
+        outcome: _seed['archived'] == true
+            ? _NotebookOutcome.restored
+            : _NotebookOutcome.archived,
+        cycle: null,
+      );
     });
-    return (
-      outcome: _seed['archived'] == true
-          ? _NotebookOutcome.restored
-          : _NotebookOutcome.archived,
-      cycle: null,
-    );
-  });
+  }
 
   Future<void> _write(Future<_NotebookSaveResult> Function() action) async {
     if (_busy) return;

@@ -86,7 +86,11 @@ DateTime? notebookFirstDueDay(
   if (template.complete(body)) return null;
   DateTime? earliest;
   for (final field in template.fields) {
-    if (!field.due || field.hidden) continue;
+    if (!field.due ||
+        field.hidden ||
+        notebookDueFieldDone(template, field.key, body)) {
+      continue;
+    }
     final day = notebookDay(body[field.key]);
     if (day != null && (earliest == null || day.isBefore(earliest))) {
       earliest = day;

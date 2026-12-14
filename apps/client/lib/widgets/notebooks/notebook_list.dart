@@ -161,65 +161,278 @@ extension _NotebookPagesList on _NotebookPagesState {
     return NexGroupedRow(
       index: i,
       count: count,
-      child: InkWell(
-        key: ValueKey('notebook-page-${record.id}'),
-        onTap: () => _edit(record),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: NexSpacing.md,
-              vertical: NexSpacing.sm,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    if (leading case final mark?) ...[
-                      mark,
-                      const SizedBox(width: NexSpacing.md),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            heading,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: done ? muted : null,
-                            ),
-                          ),
-                          if (meta.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(top: 2),
-                              child: Text(
-                                meta.join(' · '),
-                                key: ValueKey('notebook-note-${record.id}'),
-                                maxLines: journals ? 2 : 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: alert
-                                      ? theme.colorScheme.error
-                                      : muted,
-                                ),
+      child: Builder(
+        builder: (rowContext) => InkWell(
+          key: ValueKey('notebook-page-${record.id}'),
+          onTap: () => _edit(record),
+          onLongPress: () => unawaited(_showRowMenu(rowContext, record)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: NexSpacing.md,
+                vertical: NexSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      if (leading case final mark?) ...[
+                        mark,
+                        const SizedBox(width: NexSpacing.md),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              heading,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: done ? muted : null,
                               ),
                             ),
-                        ],
+                            if (meta.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  top: 2,
+                                ),
+                                child: Text(
+                                  meta.join(' · '),
+                                  key: ValueKey('notebook-note-${record.id}'),
+                                  maxLines: journals ? 2 : 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: alert
+                                        ? theme.colorScheme.error
+                                        : muted,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (!stackMoney) ?end,
-                  ],
-                ),
-                if (stackMoney) ?trailing,
-              ],
+                      if (!stackMoney) ?end,
+                    ],
+                  ),
+                  if (stackMoney) ?trailing,
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  NotebookOption? _nextStageOf(Map<String, Object?> body) {
+    final status = _template.status;
+    if (status == null || _template.complete(body)) return null;
+    final key = notebookText(body[_template.statusKey]);
+    final index = status.options.indexWhere((option) => option.key == key);
+    if (index < 0 || index + 1 >= status.options.length) return null;
+    return status.options[index + 1];
+  }
+
+  Future<void> _showRowMenu(
+    BuildContext rowContext,
+    ModuleRecord record,
+  ) async {
+    final words = notebookScreenStrings;
+    final body = record.body;
+    final archived = body['archived'] == true;
+    final nextStage = archived ? null : _nextStageOf(body);
+    final hasRhythm = !archived && _template.rhythm != null;
+    final box = rowContext.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(rowContext).context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final rect = Rect.fromPoints(
+      box.localToGlobal(Offset.zero, ancestor: overlay),
+      box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+    );
+    final action = await nexShowContextMenu<String>(
+      context: rowContext,
+      position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
+      items: [
+        nexMenuItem(
+          value: 'edit',
+          icon: Icons.edit_outlined,
+          label: words(context, 'editAction'),
+        ),
+        if (nextStage != null)
+          nexMenuItem(
+            value: 'nextStage',
+            icon: Icons.arrow_forward_outlined,
+            label: words(context, 'moveToStage', {
+              'stage': nextStage.label.inContext(context),
+            }),
+          ),
+        if (hasRhythm)
+          nexMenuItem(
+            value: 'rhythmDone',
+            icon: Icons.task_alt_outlined,
+            label: words(context, 'rhythmDoneToday'),
+          ),
+        nexMenuItem(
+          value: 'copySummary',
+          icon: Icons.copy_outlined,
+          label: words(context, 'copySummary'),
+        ),
+        if (_template.orderAmounts)
+          nexMenuItem(
+            value: 'shareInvoice',
+            icon: Icons.receipt_long_outlined,
+            label: words(context, 'shareInvoice'),
+          ),
+        nexMenuItem(
+          value: 'archive',
+          icon: archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+          label: words(context, archived ? 'restore' : 'archive'),
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'edit':
+        await _edit(record);
+      case 'nextStage':
+        if (nextStage != null) await _advanceStage(record, nextStage);
+      case 'rhythmDone':
+        await _markRhythmDoneToday(record);
+      case 'copySummary':
+        await nexModuleCopyText(
+          notebookSummaryText(
+            _template,
+            body,
+            persian: NexModuleStrings.persian(context),
+            solar: NexModuleCalendar.solarOf(context),
+            maskAmounts: notebookAmountsHidden(context),
+          ),
+        );
+        if (mounted) {
+          nexShowBanner(context, message: words(context, 'summaryCopied'));
+        }
+      case 'shareInvoice':
+        try {
+          await nexModuleShareText(
+            notebookInvoiceText(
+              _template,
+              body,
+              persian: NexModuleStrings.persian(context),
+              solar: NexModuleCalendar.solarOf(context),
+              maskAmounts: notebookAmountsHidden(context),
+            ),
+          );
+        } catch (_) {
+          if (mounted) {
+            nexShowBanner(
+              context,
+              message: words(context, 'invoiceShareFailed'),
+              kind: NexBannerKind.failed,
+            );
+          }
+        }
+      case 'archive':
+        await _toggleArchiveRow(record);
+    }
+  }
+
+  Future<void> _advanceStage(ModuleRecord record, NotebookOption next) async {
+    final l10n = AppLocalizations.of(context);
+    final words = notebookScreenStrings;
+    final latest = await widget.store.get(widget.kind, record.id);
+    if (latest == null || _template.statusKey == null) return;
+    final updated = {...latest, _template.statusKey!: next.key};
+    await widget.store.put(widget.kind, record.id, updated);
+    await armNotebookReminders(
+      widget.store,
+      _template,
+      ModuleRecord(
+        module: widget.store.module,
+        kind: widget.kind,
+        id: record.id,
+        body: updated,
+        updatedAt: DateTime.now(),
+      ),
+      l10n,
+    );
+    if (!mounted) return;
+    nexShowBanner(
+      context,
+      message: words(context, 'stageMoved', {
+        'stage': next.label.inContext(context),
+      }),
+    );
+  }
+
+  Future<void> _markRhythmDoneToday(ModuleRecord record) async {
+    final rhythm = _template.rhythm;
+    if (rhythm == null) return;
+    final l10n = AppLocalizations.of(context);
+    final solar = NexModuleCalendar.solarOf(context);
+    final words = notebookScreenStrings;
+    final latest = await widget.store.get(widget.kind, record.id);
+    if (latest == null) return;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final updated = {...latest, rhythm.from: notebookDateText(today)}
+      ..remove('rhythmDueClearedFor');
+    final booking = notebookRhythmBooking(
+      _template,
+      updated,
+      latest,
+      now,
+      solar: solar,
+    );
+    if (booking != null) {
+      updated[booking.field] = notebookDateText(booking.day);
+    }
+    notebookRhythmLogCompletion(updated, rhythm);
+    await widget.store.put(widget.kind, record.id, updated);
+    await armNotebookReminders(
+      widget.store,
+      _template,
+      ModuleRecord(
+        module: widget.store.module,
+        kind: widget.kind,
+        id: record.id,
+        body: updated,
+        updatedAt: now,
+      ),
+      l10n,
+    );
+    if (!mounted) return;
+    nexShowBanner(context, message: words(context, 'rhythmUpdated'));
+  }
+
+  Future<void> _toggleArchiveRow(ModuleRecord record) async {
+    final l10n = AppLocalizations.of(context);
+    final words = notebookScreenStrings;
+    final latest = await widget.store.get(widget.kind, record.id);
+    if (latest == null) return;
+    final nextArchived = latest['archived'] != true;
+    final updated = {...latest, 'archived': nextArchived};
+    await widget.store.put(widget.kind, record.id, updated);
+    await armNotebookReminders(
+      widget.store,
+      _template,
+      ModuleRecord(
+        module: widget.store.module,
+        kind: widget.kind,
+        id: record.id,
+        body: updated,
+        updatedAt: DateTime.now(),
+      ),
+      l10n,
+    );
+    if (!mounted) return;
+    nexShowBanner(
+      context,
+      message: words(context, nextArchived ? 'archivedDone' : 'restoredDone'),
     );
   }
 }

@@ -84,9 +84,11 @@ List<NexToolDate> nexToolDates(
       );
     }
     for (final due in open.where((d) => !d.private)) {
-      final what = module is NexStoredModule
-          ? module.dueLabel(l10n, due.kind)
-          : null;
+      final what =
+          (module is NexStoredModule
+              ? module.dueLabel(l10n, due.kind)
+              : null) ??
+          due.labelFor(persian: l10n.localeName.startsWith('fa'));
       lines.add(
         NexToolDate(
           id: '${module.id}:${due.id}',

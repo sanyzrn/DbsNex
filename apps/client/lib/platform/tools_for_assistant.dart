@@ -109,7 +109,7 @@ String nexToolsContext(
 }
 
 String _titleOf(ModuleDue due, String? Function(String kind)? label) {
-  final what = label?.call(due.kind);
+  final what = label?.call(due.kind) ?? due.labelFor(persian: false);
   if (what == null) return due.title;
   if (due.title.isEmpty) return what;
   return '${due.title} ($what)';

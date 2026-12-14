@@ -18,6 +18,11 @@ import '../platform/nex_services.dart';
 class NexModuleStore {
   NexModuleStore(this._services, this.module);
 
+  /// A child store sharing the same backing [NexServices] and [module].
+  NexModuleStore.from(NexModuleStore parent)
+    : _services = parent._services,
+      module = parent.module;
+
   final NexServices _services;
 
   /// The module these records belong to.
@@ -161,6 +166,27 @@ class NexModuleStore {
   /// rebuilds on.
   Stream<void> get changes =>
       _services.moduleChanges.where((changed) => changed == module).map((_) {});
+}
+
+/// Implemented by per-book stores that belong to the unified `notebooks`
+/// module while presenting a specific notebook family's experience.
+abstract interface class NotebookFamilyScopedStore {
+  String get notebookFamilyModule;
+  String? get notebookBookName => null;
+}
+
+/// Keeps [NexModuleStore]'s interface unchanged for test doubles while
+/// letting notebook widgets resolve the active family cleanly.
+extension NexModuleNotebookFamily on NexModuleStore {
+  String get notebookFamilyModule => switch (this) {
+    final NotebookFamilyScopedStore scoped => scoped.notebookFamilyModule,
+    _ => module,
+  };
+
+  String? get notebookBookName => switch (this) {
+    final NotebookFamilyScopedStore scoped => scoped.notebookBookName,
+    _ => null,
+  };
 }
 
 /// The photos a module's records may keep, on the app's own media

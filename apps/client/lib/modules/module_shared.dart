@@ -52,6 +52,8 @@ class ModuleDue {
     required this.at,
     required this.title,
     required this.kind,
+    this.labelEn,
+    this.labelFa,
     this.amountRial,
     this.done = false,
     this.private = false,
@@ -73,6 +75,18 @@ class ModuleDue {
 
   /// The module's word for it (`cheque-in`, `dose`, …).
   final String kind;
+
+  /// Optional localized labels for dynamic/custom due fields not in static maps.
+  final String? labelEn;
+  final String? labelFa;
+
+  /// Fallback label when [NexStoredModule.dueLabel] does not recognize [kind].
+  String? labelFor({required bool persian}) {
+    final primary = persian ? labelFa : labelEn;
+    if (primary != null && primary.isNotEmpty) return primary;
+    final fallback = persian ? labelEn : labelFa;
+    return fallback != null && fallback.isNotEmpty ? fallback : null;
+  }
 
   /// Money, when there is any: positive in, negative out.
   final int? amountRial;

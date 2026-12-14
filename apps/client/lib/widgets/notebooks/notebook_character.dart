@@ -34,8 +34,14 @@ DateTime _notebookDayOf(
   ModuleRecord record,
   String? dateKey, [
   DateTime? fallback,
+  Map<String, NotebookTemplate>? templates,
 ]) =>
-    notebookDay(dateKey == null ? null : record.body[dateKey]) ??
+    (templates != null && templates[record.body['template']] != null
+        ? notebookRecordDay(
+            record.body,
+            template: templates[record.body['template']],
+          )
+        : notebookDay(dateKey == null ? null : record.body[dateKey])) ??
     fallback ??
     record.updatedAt;
 
@@ -92,10 +98,12 @@ Map<String, List<ModuleRecord>> notebookVisitsByClient(
   List<ModuleRecord> pages, {
   String? dateKey = 'visitDate',
   List<ModuleRecord> clients = const [],
+  Map<String, NotebookTemplate>? templates,
 }) => notebookVisitsByClientIndex(
   pages,
   dateKey: dateKey,
   idsByName: clients.isEmpty ? null : notebookClientIdsByName(clients),
+  templates: templates,
 );
 
 /// [notebookVisitsByClient] over an index already built by
@@ -105,6 +113,7 @@ Map<String, List<ModuleRecord>> notebookVisitsByClientIndex(
   List<ModuleRecord> pages, {
   String? dateKey = 'visitDate',
   Map<String, Set<String>>? idsByName,
+  Map<String, NotebookTemplate>? templates,
 }) {
   final grouped = <String, List<ModuleRecord>>{};
   for (final page in pages) {
@@ -118,7 +127,9 @@ Map<String, List<ModuleRecord>> notebookVisitsByClientIndex(
       final byDay = _notebookDayOf(
         b,
         dateKey,
-      ).compareTo(_notebookDayOf(a, dateKey));
+        null,
+        templates,
+      ).compareTo(_notebookDayOf(a, dateKey, null, templates));
       return byDay != 0 ? byDay : b.updatedAt.compareTo(a.updatedAt);
     });
   }
@@ -441,7 +452,11 @@ NotebookRowNote? notebookRowDue(
   final today = DateTime(now.year, now.month, now.day);
   DateTime? nearest;
   for (final field in template.fields) {
-    if (!field.due) continue;
+    if (!field.due ||
+        field.hidden ||
+        notebookDueFieldDone(template, field.key, body)) {
+      continue;
+    }
     final day = notebookDay(body[field.key]);
     if (day == null) continue;
     if (nearest == null || day.isBefore(nearest)) nearest = day;

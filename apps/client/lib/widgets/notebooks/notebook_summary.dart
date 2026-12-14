@@ -16,10 +16,17 @@ typedef _NotebookViewChoice = ({
 /// of the archive (a different list, its own words) and out of an empty
 /// notebook (the empty state is the honest number).
 class _NotebookSummaryStrip extends StatelessWidget {
-  const _NotebookSummaryStrip({required this.metrics, required this.hue});
+  const _NotebookSummaryStrip({
+    required this.metrics,
+    required this.hue,
+    this.selectedKey,
+    this.onSelect,
+  });
 
   final List<NotebookMetric> metrics;
   final NexHue hue;
+  final String? selectedKey;
+  final ValueChanged<String>? onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +34,7 @@ class _NotebookSummaryStrip extends StatelessWidget {
     final scheme = theme.colorScheme;
     final persian = NexModuleStrings.persian(context);
     final l10n = AppLocalizations.of(context);
+    final accent = hue.of(theme.brightness);
     // The count alone is the hero's own line — a strip that said it twice
     // said nothing. The strip begins at the second figure, which is the one
     // the person does not already know.
@@ -62,49 +70,67 @@ class _NotebookSummaryStrip extends StatelessWidget {
                       ),
                     ),
                   ),
-                Container(
-                  key: ValueKey('notebook-summary-${metric.key}'),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: NexSpacing.sm,
-                    vertical: NexSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: metric.alert
-                        ? scheme.errorContainer
-                        : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(NexRadius.lg),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        switch (metric.key) {
-                          'overdue' => Icons.warning_amber_outlined,
-                          'done' => Icons.task_alt_outlined,
-                          'open' => Icons.receipt_long_outlined,
-                          _ => Icons.layers_outlined,
-                        },
-                        size: 16,
-                        color: metric.alert
-                            ? scheme.onErrorContainer
-                            : hue.of(theme.brightness),
+                Material(
+                  color: metric.alert
+                      ? scheme.errorContainer
+                      : selectedKey == metric.key
+                      ? accent.withValues(alpha: 0.14)
+                      : scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(NexRadius.lg),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('notebook-summary-${metric.key}'),
+                    onTap: onSelect == null
+                        ? null
+                        : () => onSelect!(metric.key),
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: NexSpacing.sm,
+                        vertical: NexSpacing.xs,
                       ),
-                      const SizedBox(width: NexSpacing.xs),
-                      Text(
-                        _valueOf(context, metric, persian, l10n),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: metric.alert ? scheme.onErrorContainer : null,
-                        ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(NexRadius.lg),
+                        border: selectedKey == metric.key
+                            ? Border.all(
+                                color: metric.alert ? scheme.error : accent,
+                              )
+                            : null,
                       ),
-                      const SizedBox(width: NexSpacing.xs),
-                      Text(
-                        metric.label.inContext(context),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: metric.alert
-                              ? scheme.onErrorContainer
-                              : scheme.onSurfaceVariant,
-                        ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            switch (metric.key) {
+                              'overdue' => Icons.warning_amber_outlined,
+                              'done' => Icons.task_alt_outlined,
+                              'open' => Icons.receipt_long_outlined,
+                              _ => Icons.layers_outlined,
+                            },
+                            size: 16,
+                            color: metric.alert
+                                ? scheme.onErrorContainer
+                                : accent,
+                          ),
+                          const SizedBox(width: NexSpacing.xs),
+                          Text(
+                            _valueOf(context, metric, persian, l10n),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: metric.alert
+                                  ? scheme.onErrorContainer
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: NexSpacing.xs),
+                          Text(
+                            metric.label.inContext(context),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: metric.alert
+                                  ? scheme.onErrorContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],

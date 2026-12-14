@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import '../platform/nex_preferences.dart';
 import 'assets/module.dart';
 import 'beauty_services/module.dart';
@@ -14,11 +16,17 @@ import 'installments/module.dart';
 import 'lent_borrowed/module.dart';
 import 'maintenance/module.dart';
 import 'my_library/module.dart';
+import 'my_library/my_library_home.dart';
 import 'medicine/module.dart';
+import 'module_notebooks_shelf.dart';
 import 'nex_module.dart';
+import 'notebooks/module.dart';
+import 'notebooks/notebook_catalog.dart';
+import 'nex_module_store.dart';
 import 'occasions/module.dart';
 import 'parking/module.dart';
 import 'personal_journals/module.dart';
+import 'personal_journals/journals_home.dart';
 import 'pause_module.dart';
 import 'price_lens/module.dart';
 import 'prompt_studio/module.dart';
@@ -54,6 +62,7 @@ const List<NexModule> nexModules = [
   PromptStudioModule(),
   SecurityToolsModule(),
   ChequeManagerModule(),
+  NotebooksModule(catalog: nexNotebookCatalog),
   BeautyServicesModule(),
   OrdersProjectsModule(),
   SessionsLearningModule(),
@@ -99,3 +108,58 @@ bool nexModuleActive(String id, NexPreferences preferences) {
   final module = nexModulesById[id];
   return module != null && module.available && module.isOn(preferences);
 }
+
+/// Reuse the family definitions and specialist screens without cross-module
+/// dependencies inside the notebooks module.
+const nexNotebookCatalog = NotebookCatalog([
+  NotebookCatalogFamily(
+    shelf: OrdersProjectsModule(),
+    en: 'Orders & Projects',
+    fa: 'سفارش‌ها و کارها',
+    taglineEn: 'Tailoring, repairs, commissions and deliveries',
+    taglineFa: 'خیاطی، تعمیرات، سفارش‌ها و تحویل کار',
+  ),
+  NotebookCatalogFamily(
+    shelf: PersonalJournalsModule(),
+    home: _journalsHome,
+    en: 'Personal Journals',
+    fa: 'ژورنال‌های شخصی',
+    taglineEn: 'Daily reflection, gratitude, mood and travel',
+    taglineFa: 'روزنگار، شکرگزاری، حال روز و سفرنامه',
+  ),
+  NotebookCatalogFamily(
+    shelf: BeautyServicesModule(),
+    en: 'Beauty & Services',
+    fa: 'آرایشی و زیبایی',
+    taglineEn: 'Clients, formulas, appointments and before/after',
+    taglineFa: 'مشتری‌ها، فرمول‌ها، نوبت‌ها و قبل و بعد',
+  ),
+  NotebookCatalogFamily(
+    shelf: SessionsLearningModule(),
+    en: 'Sessions & Learning',
+    fa: 'جلسات و آموزش',
+    taglineEn: 'Tutoring, coaching, classes and session packs',
+    taglineFa: 'تدریس، کوچینگ، کلاس‌ها و بسته‌های جلسات',
+  ),
+  NotebookCatalogFamily(
+    shelf: HomeCareModule(),
+    en: 'Home & Care',
+    fa: 'خانه و نگهداری',
+    taglineEn: 'Plants, pets, vehicles, appliances and home care',
+    taglineFa: 'گیاهان، حیوانات، خودرو، لوازم و نگهداری خانه',
+  ),
+  NotebookCatalogFamily(
+    shelf: MyLibraryModule(),
+    home: _libraryHome,
+    en: 'My Library',
+    fa: 'کتابخانه من',
+    taglineEn: 'Books, reading progress and saved quotes',
+    taglineFa: 'کتاب‌ها، پیشرفت مطالعه و جمله‌های ماندگار',
+  ),
+]);
+
+Widget _journalsHome(NotebookShelfModule module, NexModuleStore store) =>
+    JournalsHome(module: module, store: store);
+
+Widget _libraryHome(NotebookShelfModule module, NexModuleStore store) =>
+    MyLibraryHome(module: module, store: store);

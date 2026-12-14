@@ -198,7 +198,9 @@ class _NotebookLandingState extends State<_NotebookLanding> {
                 final loaded = snapshot.data;
                 if (loaded == null) return const _NotebookLoading();
                 final (counts, clients, layout, pages) = loaded;
-                final family = notebookFamilyOf(widget.store.module);
+                final family = notebookFamilyOf(
+                  widget.store.notebookFamilyModule,
+                );
                 final now = DateTime.now();
                 final visible = [
                   for (final key in layout.order)

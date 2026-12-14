@@ -42,6 +42,52 @@ NotebookGroup? ordersPipelineGroup(
   );
 }
 
+/// Progress-stage reading for checklist-driven order notebooks (`tailoring`,
+/// `confectionery`) that track steps as a checklist rather than a single
+/// status dropdown.
+const ordersChecklistView = NotebookViewSpec(
+  'stages',
+  'Stages',
+  'مراحل کار',
+  grouper: ordersChecklistGroup,
+  icon: Icons.view_week_outlined,
+);
+
+NotebookGroup? ordersChecklistGroup(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+) {
+  final field = template.fields
+      .where(
+        (f) =>
+            !f.hidden &&
+            f.input == NotebookInput.checks &&
+            (f.key == 'stages' || f.key == 'steps'),
+      )
+      .firstOrNull;
+  if (field == null || field.options.isEmpty) return null;
+  final raw = body[field.key];
+  final checked = raw is List ? raw.whereType<String>().toSet() : <String>{};
+  var highest = -1;
+  for (var i = 0; i < field.options.length; i++) {
+    if (checked.contains(field.options[i].key)) highest = i;
+  }
+  if (highest < 0) {
+    return NotebookGroup(
+      key: 'not_started',
+      order: field.options.length + 1,
+      label: (context) =>
+          notebookWords('Not started', 'شروع نشده').inContext(context),
+    );
+  }
+  final option = field.options[highest];
+  return NotebookGroup(
+    key: option.key,
+    order: field.options.length - highest,
+    label: (context) => option.label.inContext(context),
+  );
+}
+
 /// The next stage of a record, or null when there is none to move to: the
 /// one stage ahead of the record's own, for a record that is not finished
 /// and whose stage the template itself names. The quick move on a record

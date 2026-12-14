@@ -264,6 +264,7 @@ const homeCareTemplates = <NotebookTemplate>[
     icon: Icons.local_florist_outlined,
     titleKey: 'plant',
     dateKey: 'nextDate',
+    views: [homeCareLocationView],
     noun: _nounPlant,
     fields: [
       NotebookField(

@@ -7,7 +7,7 @@ import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
-import '../module_photo_reference.dart';
+import 'backup_module_photos.dart';
 import 'database.dart';
 import 'restore_transaction.dart';
 import 'backup_media_store.dart';
@@ -250,7 +250,7 @@ class NexBackupArchive {
         expected[p.normalize(File(uri).absolute.path)] =
             row['media_hash'] as String? ?? '';
       }
-      for (final name in _notebookPhotos(snapshot)) {
+      for (final name in backupModulePhotos(snapshot)) {
         final path = p.join(media.absolute.path, name);
         if (FileSystemEntity.typeSync(path, followLinks: false) ==
             FileSystemEntityType.file) {
@@ -633,7 +633,7 @@ class NexBackupArchive {
           throw const FormatException('Referenced backup media is missing');
         }
       }
-      for (final name in _notebookPhotos(db)) {
+      for (final name in backupModulePhotos(db)) {
         final recorded = missingById['module_records:$name'];
         if (recorded?['uri'] == name && recorded?['relative'] == name) {
           continue;
@@ -646,40 +646,6 @@ class NexBackupArchive {
       }
     } finally {
       db.close();
-    }
-  }
-
-  /// Beauty services stores its picker output in flat photo fields. Drafts
-  /// store the same fields under "fields". Free-text references in other
-  /// modules and unreadable rows remain available to the legacy restore path.
-  static Set<String> _notebookPhotos(Database db) {
-    if (db.select('PRAGMA table_info(module_records)').isEmpty) return {};
-    return {
-      for (final row in db.select(
-        "SELECT kind, body FROM module_records WHERE module = 'beauty_services' "
-        "AND (kind = 'page' OR (kind = 'draft' AND id LIKE 'page:%'))",
-      ))
-        ..._beautyPhotoFields(row),
-    };
-  }
-
-  static Iterable<String> _beautyPhotoFields(Row row) sync* {
-    final encoded = row['body'];
-    if (encoded is! String) return;
-    Object? decoded;
-    try {
-      decoded = jsonDecode(encoded);
-    } on FormatException {
-      return;
-    }
-    if (decoded is! Map || decoded['discarded'] == true) return;
-    final fields = row['kind'] == 'page' ? decoded : decoded['fields'];
-    if (fields is! Map) return;
-    for (final key in ['photo', 'reference']) {
-      if (fields[key] case final String value) {
-        final name = ownedModulePhotoName('beauty_services', value);
-        if (name != null) yield name;
-      }
     }
   }
 

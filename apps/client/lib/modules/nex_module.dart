@@ -22,6 +22,12 @@ abstract class NexModule {
   /// add-on only after its review; temporarily pausing it must not erase it.
   bool get available => nexModuleAvailable(id);
 
+  /// Whether this module is offered directly on the Modules catalogue and
+  /// onboarding shelves. Legacy notebook families stay registered and
+  /// reachable for existing data, while the unified Notebooks module is the
+  /// single entry point on the Modules screen.
+  bool get listedInModules => true;
+
   String title(AppLocalizations l10n);
 
   /// One line, under the title on its card and its Tools tile.

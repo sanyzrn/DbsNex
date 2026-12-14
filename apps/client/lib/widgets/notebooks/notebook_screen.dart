@@ -252,6 +252,7 @@ const notebookScreenStrings = NexModuleStrings(
     'reminderAutoNote': 'Follows this page’s date and time when saved.',
     'reminderOff': 'Off',
     'reminderRings': 'Rings {when}',
+    'reminderRingsFor': '{label}: rings {when}',
     'reminderNeedFuture':
         'Add a future date on this page to arm this reminder.',
     'reminderWillReplaceCustom':
@@ -288,6 +289,10 @@ const notebookScreenStrings = NexModuleStrings(
     'choiceEmpty': 'Add at least one choice.',
     'save': 'Save',
     'cancel2': 'Cancel',
+    'editAction': 'Edit',
+    'moveToStage': 'Move to {stage}',
+    'stageMoved': 'Moved to {stage}.',
+    'rhythmUpdated': 'Marked done today — next due date updated.',
   },
   fa: {
     'search': 'جست‌وجو',
@@ -499,6 +504,7 @@ const notebookScreenStrings = NexModuleStrings(
     'reminderAutoNote': 'با ذخیره، روی تاریخ و ساعت همین برگه تنظیم می‌شود.',
     'reminderOff': 'خاموش',
     'reminderRings': 'زنگ می‌زند {when}',
+    'reminderRingsFor': '{label}: زنگ می‌زند {when}',
     'reminderNeedFuture': 'برای فعال شدن، تاریخ آینده در این برگه ثبت کنید.',
     'reminderWillReplaceCustom':
         'با ذخیره، جایگزین یادآوری دلخواه می‌شود تا اعلان تکراری نگیرید.',
@@ -535,6 +541,10 @@ const notebookScreenStrings = NexModuleStrings(
     'choiceEmpty': 'دست‌کم یک گزینه بیفزا.',
     'save': 'ذخیره',
     'cancel2': 'انصراف',
+    'editAction': 'ویرایش',
+    'moveToStage': 'انتقال به {stage}',
+    'stageMoved': 'به مرحلهٔ «{stage}» منتقل شد.',
+    'rhythmUpdated': 'برای امروز ثبت شد و موعد بعدی به‌روزرسانی شد.',
   },
 );
 
@@ -568,6 +578,7 @@ class NotebookScreen extends StatefulWidget {
     this.hue = NexHue.slate,
     this.openTemplate,
     this.openRecord,
+    this.initialStatus,
   });
 
   final NexModuleStore store;
@@ -577,19 +588,9 @@ class NotebookScreen extends StatefulWidget {
   final bool sharedClients;
   final String kind;
   final NexHue hue;
-
-  /// The notebook a module's own home opens this shelf at, by its key —
-  /// the pages of that notebook alone, the same way the landing page opens
-  /// them, so a home that gathers its own readings still leaves every
-  /// record to the shared list and editor. Null keeps the landing, or the
-  /// single notebook's own pages.
   final String? openTemplate;
-
-  /// A record [openTemplate]'s pages open on, once: its id, or the empty
-  /// string for a page that does not exist yet — the editor of a new
-  /// record, opened the way the list's own button opens it. A record that
-  /// is not there opens nothing; the list stays.
   final String? openRecord;
+  final String? initialStatus;
 
   @override
   State<NotebookScreen> createState() => _NotebookScreenState();
@@ -613,6 +614,15 @@ class _NotebookScreenState extends State<NotebookScreen> {
         _templates = templates;
       });
     });
+  }
+
+  @override
+  void didUpdateWidget(NotebookScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store ||
+        oldWidget.templates != widget.templates) {
+      _templates = _load();
+    }
   }
 
   Future<List<NotebookTemplate>> _load() =>
@@ -649,7 +659,17 @@ class _NotebookScreenState extends State<NotebookScreen> {
               store: widget.store,
               kind: widget.kind,
               sharedClients: widget.sharedClients,
+              title: effective.length == 1 ? title : null,
               openRecord: widget.openRecord,
+              initialStatus: widget.initialStatus,
+              hero: effective.length == 1
+                  ? (
+                      icon: widget.icon,
+                      moduleId: widget.store.notebookFamilyModule,
+                      eyebrow: title,
+                      caption: widget.strings(context, 'tagline'),
+                    )
+                  : null,
               hue: widget.hue,
             );
           }
@@ -666,7 +686,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
               // own name repeated in a larger size.
               hero: (
                 icon: widget.icon,
-                moduleId: widget.store.module,
+                moduleId: widget.store.notebookFamilyModule,
                 eyebrow: title,
                 caption: widget.strings(context, 'tagline'),
               ),

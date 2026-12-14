@@ -244,7 +244,9 @@ class _ModulesScreenState extends State<ModulesScreen>
 
           bool inShelf(String id) =>
               _category == null || nexModuleCategory(id) == _category;
-          final everyAvailable = nexModules.where((m) => m.available);
+          final everyAvailable = nexModules.where(
+            (m) => m.available && m.listedInModules,
+          );
           final addedCount = everyAvailable.where(shownOn).length;
           final visible = everyAvailable
               .where((m) => inShelf(m.id))
@@ -258,7 +260,8 @@ class _ModulesScreenState extends State<ModulesScreen>
           final plans =
               [
                     for (final m in nexModules)
-                      if (!m.available) NexModulePlan.forModule(m),
+                      if (!m.available && m.listedInModules)
+                        NexModulePlan.forModule(m),
                     ...nexModulePlans,
                   ]
                   .where((p) => inShelf(p.id))

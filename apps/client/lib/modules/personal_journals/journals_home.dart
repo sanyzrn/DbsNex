@@ -122,21 +122,53 @@ class _JournalsHomeState extends State<JournalsHome> {
         ),
       );
 
-  Future<void> _writeToday() => NotebookShelfModule.pushNotebookPage(
-    context,
-    widget.module.pagesScreen(
-      widget.store,
-      template: 'five_minutes',
-      record: '',
-    ),
-  );
+  Future<void> _writeToday() {
+    final templates = widget.module.templates;
+    final key = templates.any((t) => t.key == 'five_minutes')
+        ? 'five_minutes'
+        : (templates.isNotEmpty ? templates.first.key : 'five_minutes');
+    return NotebookShelfModule.pushNotebookPage(
+      context,
+      widget.module.pagesScreen(widget.store, template: key, record: ''),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final solar = NexModuleCalendar.solarOf(context);
+    final singleTemplate = widget.module.templates.length == 1
+        ? widget.module.templates.single
+        : null;
     return Scaffold(
-      appBar: NexAppBar(title: Text(_word(context, 'title'))),
+      appBar: NexAppBar(
+        title: Text(_word(context, 'title')),
+        actions: [
+          if (singleTemplate != null) ...[
+            IconButton(
+              key: const ValueKey('journals-appbar-search'),
+              tooltip: _word(context, 'searchTitle'),
+              onPressed: () => unawaited(_openSearch()),
+              icon: const Icon(Icons.search),
+            ),
+            IconButton(
+              key: const ValueKey('journals-appbar-pages'),
+              tooltip: _word(context, 'allEntriesAction'),
+              onPressed: () => unawaited(_openNotebook(singleTemplate.key)),
+              icon: const Icon(Icons.list_alt_outlined),
+            ),
+          ],
+        ],
+      ),
+      floatingActionButton: singleTemplate == null
+          ? null
+          : FloatingActionButton.extended(
+              key: const ValueKey('journals-new-entry'),
+              heroTag: null,
+              onPressed: _writeToday,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(singleTemplate.noun.fresh.inContext(context)),
+            ),
       body: FutureBuilder<(List<ModuleRecord>, List<NotebookTemplate>)>(
         future: _data,
         builder: (context, snapshot) {
@@ -197,13 +229,38 @@ class _JournalsHomeState extends State<JournalsHome> {
             if (known == null || day.isAfter(known)) latest[key] = day;
           }
           final prompt = journalPromptOf(now);
+          final singleMode = templates.length == 1;
+          final recentEntries = singleMode
+              ? ([
+                  for (final page in pages)
+                    if (page.body['archived'] != true &&
+                        byKey[page.body['template']] != null)
+                      page,
+                ]..sort((a, b) {
+                  final left = journalEntryDay(
+                    byKey[a.body['template']],
+                    a.body,
+                  );
+                  final right = journalEntryDay(
+                    byKey[b.body['template']],
+                    b.body,
+                  );
+                  final byDay = (right ?? b.updatedAt).compareTo(
+                    left ?? a.updatedAt,
+                  );
+                  return byDay != 0
+                      ? byDay
+                      : b.updatedAt.compareTo(a.updatedAt);
+                }))
+              : const <ModuleRecord>[];
           return ListView(
             key: const ValueKey('journals-home'),
             padding: EdgeInsetsDirectional.fromSTEB(
               NexSpacing.md,
               NexSpacing.sm,
               NexSpacing.md,
-              NexSpacing.xl + nexBottomInset(context),
+              (singleTemplate != null ? NexSpacing.xl * 3 : NexSpacing.xl) +
+                  nexBottomInset(context),
             ),
             children: [
               NexModuleHero(
@@ -331,6 +388,77 @@ class _JournalsHomeState extends State<JournalsHome> {
                       ),
                   ],
                 ),
+              ],
+              if (singleMode && recentEntries.isNotEmpty) ...[
+                const SizedBox(height: NexSpacing.md),
+                Text(
+                  _word(context, 'recentEntries'),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.xs),
+                for (final (i, entry) in recentEntries.take(3).indexed)
+                  NexGroupedRow(
+                    index: i,
+                    count: recentEntries.length.clamp(0, 3),
+                    child: InkWell(
+                      key: ValueKey('journals-recent-entry-${entry.id}'),
+                      onTap: () => _openNotebookEntry(entry),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: NexSpacing.md,
+                          vertical: NexSpacing.sm,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    journalEcho(
+                                          byKey[entry.body['template']],
+                                          entry.body,
+                                        ).isEmpty
+                                        ? _word(context, 'dayEchoBlank')
+                                        : journalEcho(
+                                            byKey[entry.body['template']],
+                                            entry.body,
+                                          ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                  if (journalEntryDay(
+                                        byKey[entry.body['template']],
+                                        entry.body,
+                                      )
+                                      case final entryDay?)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text(
+                                        nexModuleDateLabel(context, entryDay),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
               ],
               const SizedBox(height: NexSpacing.md),
               nexShelfPairs([
