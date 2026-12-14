@@ -82,6 +82,31 @@ void main() {
       expect(find.text('Primary note'), findsOneWidget);
       final viewRow = find.byKey(const ValueKey('home-menu-indicator-view'));
       final view = find.byKey(const ValueKey('home-menu-view-list'));
+      final grid = find.byKey(const ValueKey('home-menu-view-grid'));
+      final densityRow = find.byKey(
+        const ValueKey('home-menu-indicator-density'),
+      );
+      final arrangeRow = find.byKey(
+        const ValueKey('home-menu-indicator-arrange'),
+      );
+      expect(
+        tester.getSize(view).height,
+        greaterThanOrEqualTo(nexMinTapTarget),
+      );
+      expect(
+        tester.getCenter(view).dx,
+        language == 'fa'
+            ? greaterThan(tester.getCenter(grid).dx)
+            : lessThan(tester.getCenter(grid).dx),
+      );
+      expect(
+        tester.getTopLeft(densityRow).dy - tester.getBottomLeft(viewRow).dy,
+        NexSpacing.xs,
+      );
+      expect(
+        tester.getTopLeft(arrangeRow).dy - tester.getBottomLeft(densityRow).dy,
+        NexSpacing.xs,
+      );
       expect(tester.widget<IconButton>(view).isSelected, isTrue);
       expect(
         find.descendant(of: menu, matching: find.byType(IconButton)),
