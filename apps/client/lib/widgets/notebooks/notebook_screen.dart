@@ -651,6 +651,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
               store: widget.store,
               kind: widget.kind,
               sharedClients: widget.sharedClients,
+              title: effective.length == 1 ? title : null,
               openRecord: widget.openRecord,
               hue: widget.hue,
             );

@@ -6,8 +6,14 @@ import 'package:nex_client/modules/module_api.dart';
 import 'notebook_book.dart';
 import 'notebook_catalog.dart';
 import 'notebook_create_sheet.dart';
+import 'notebooks_today_desk.dart';
 
 typedef _BookSummary = ({NotebookBook book, int pageCount});
+typedef _HomeData = ({
+  List<_BookSummary> books,
+  List<NotebookTodayItem> todayItems,
+  DateTime today,
+});
 
 /// Home screen of the unified Notebooks module: create, browse, rename,
 /// delete, and enter independent notebooks built from the 36 shared templates.
@@ -19,6 +25,7 @@ class NotebooksHome extends StatefulWidget {
     required this.strings,
     required this.icon,
     required this.hue,
+    this.now,
   });
 
   final NexModuleStore store;
@@ -26,6 +33,7 @@ class NotebooksHome extends StatefulWidget {
   final NexModuleStrings strings;
   final IconData icon;
   final NexHue hue;
+  final DateTime Function()? now;
 
   @override
   State<NotebooksHome> createState() => _NotebooksHomeState();
@@ -34,7 +42,11 @@ class NotebooksHome extends StatefulWidget {
 class _NotebooksHomeState extends State<NotebooksHome> {
   final _search = TextEditingController();
   late StreamSubscription<void> _changes;
-  late Future<List<_BookSummary>> _data;
+  late Future<_HomeData> _data;
+  late AppLifecycleListener _lifecycle;
+  late DateTime _requestedDay;
+  Timer? _dayBoundary;
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
   String _query = '';
   String? _familyFilter;
 
@@ -43,23 +55,48 @@ class _NotebooksHomeState extends State<NotebooksHome> {
     super.initState();
     _data = _load();
     _changes = widget.store.changes.listen((_) => _reload());
+    _lifecycle = AppLifecycleListener(onResume: _refreshToday);
+    _scheduleDayBoundary(_requestedDay);
   }
 
   @override
   void dispose() {
+    _dayBoundary?.cancel();
+    _lifecycle.dispose();
     unawaited(_changes.cancel());
     _search.dispose();
     super.dispose();
   }
 
-  Future<List<_BookSummary>> _load() async {
+  void _scheduleDayBoundary(DateTime now) {
+    _dayBoundary?.cancel();
+    // Use the next local calendar day, not a fixed 24-hour interval.
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _dayBoundary = Timer(nextDay.difference(now), _refreshToday);
+  }
+
+  void _refreshToday() {
+    final now = _now;
+    if (!DateUtils.isSameDay(_requestedDay, now)) _reload();
+    _scheduleDayBoundary(now);
+  }
+
+  Future<_HomeData> _load() async {
+    final today = _now;
+    _requestedDay = today;
     final books = await listNotebookBooks(widget.store);
     final summaries = <_BookSummary>[];
     for (final book in books) {
       final count = await notebookBookPageCount(widget.store, book);
       summaries.add((book: book, pageCount: count));
     }
-    return summaries;
+    final todayItems = await loadNotebookTodayItems(
+      widget.store,
+      books,
+      widget.catalog,
+      now: today,
+    );
+    return (books: summaries, todayItems: todayItems, today: today);
   }
 
   void _reload() {
@@ -96,6 +133,19 @@ class _NotebooksHomeState extends State<NotebooksHome> {
     await NotebookShelfModule.pushNotebookPage<void>(
       context,
       notebookBookScreen(widget.store, book, widget.catalog),
+    );
+    _reload();
+  }
+
+  Future<void> _openTodayItem(NotebookTodayItem item) async {
+    await NotebookShelfModule.pushNotebookPage<void>(
+      context,
+      notebookBookRecordScreen(
+        widget.store,
+        item.book,
+        widget.catalog,
+        recordId: item.due.recordId,
+      ),
     );
     _reload();
   }
@@ -203,7 +253,7 @@ class _NotebooksHomeState extends State<NotebooksHome> {
         icon: const Icon(Icons.add),
         label: Text(_word('createAction')),
       ),
-      body: FutureBuilder<List<_BookSummary>>(
+      body: FutureBuilder<_HomeData>(
         future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -216,17 +266,19 @@ class _NotebooksHomeState extends State<NotebooksHome> {
               ),
             );
           }
-          final all = snapshot.data;
-          if (all == null) {
+          final data = snapshot.data;
+          if (data == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          return _buildBody(context, all, fa);
+          return _buildBody(context, data, fa);
         },
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, List<_BookSummary> all, bool fa) {
+  Widget _buildBody(BuildContext context, _HomeData data, bool fa) {
+    final all = data.books;
+    final todayItems = data.todayItems;
     final theme = Theme.of(context);
     final totalPages = all.fold<int>(0, (sum, item) => sum + item.pageCount);
     final q = _query.trim().toLowerCase();
@@ -238,146 +290,169 @@ class _NotebooksHomeState extends State<NotebooksHome> {
           item,
     ];
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         NexSpacing.md,
         NexSpacing.sm,
         NexSpacing.md,
         96,
       ),
-      children: [
-        NexModuleHero(
-          moduleId: widget.store.module,
-          icon: widget.icon,
-          eyebrow: _word('title'),
-          headline: all.isEmpty
-              ? _word('heroEmptyHeadline')
-              : _word('bookCount', {
-                  'count': nexDigits('${all.length}', persian: fa),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NexModuleHero(
+            moduleId: widget.store.module,
+            icon: widget.icon,
+            eyebrow: _word('title'),
+            headline: all.isEmpty
+                ? _word('heroEmptyHeadline')
+                : _word('bookCount', {
+                    'count': nexDigits('${all.length}', persian: fa),
+                  }),
+            caption: all.isEmpty
+                ? _word('heroEmptyCaption')
+                : _word('totalPagesCaption', {
+                    'count': nexDigits('$totalPages', persian: fa),
+                  }),
+            chips: [
+              if (todayItems.isNotEmpty)
+                _word('todayDueChip', {
+                  'count': nexDigits('${todayItems.length}', persian: fa),
                 }),
-          caption: all.isEmpty
-              ? _word('heroEmptyCaption')
-              : _word('totalPagesCaption', {
-                  'count': nexDigits('$totalPages', persian: fa),
-                }),
-          chips: [
-            _word('templatesChip', {
-              'count': nexDigits(
-                '${widget.catalog.templates.length}',
-                persian: fa,
-              ),
-            }),
-          ],
-        ),
-        const SizedBox(height: NexSpacing.md),
-        if (all.isEmpty) ...[
-          NexEmptyState(
-            icon: Icons.collections_bookmark_outlined,
-            message: _word('emptyMessage'),
-            action: FilledButton.icon(
-              key: const ValueKey('notebooks-empty-create'),
-              onPressed: () => unawaited(_createBook()),
-              icon: const Icon(Icons.add),
-              label: Text(_word('createAction')),
-            ),
-          ),
-          const SizedBox(height: NexSpacing.lg),
-          Text(
-            fa ? 'شروع سریع از قالب‌های پرکاربرد' : 'Quick start templates',
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: NexSpacing.xs),
-          Wrap(
-            spacing: NexSpacing.xs,
-            runSpacing: NexSpacing.xs,
-            children: [
-              for (final entry in widget.catalog.templates.where(
-                (e) => e.canCreateBook,
-              ))
-                ActionChip(
-                  key: ValueKey(
-                    'quick-template-${entry.familyId}-${entry.templateKey}',
-                  ),
-                  avatar: Icon(
-                    entry.template.icon,
-                    size: 16,
-                    color: nexModuleAccent(context, entry.familyId),
-                  ),
-                  label: Text(entry.label(context)),
-                  onPressed: () =>
-                      unawaited(_createBook(initialTemplate: entry)),
+              _word('templatesChip', {
+                'count': nexDigits(
+                  '${widget.catalog.templates.length}',
+                  persian: fa,
                 ),
+              }),
             ],
           ),
-        ] else ...[
-          NexSearchField(
-            controller: _search,
-            fieldKey: const ValueKey('notebooks-home-search'),
-            hintText: _word('searchHint'),
-            onChanged: (value) => setState(() => _query = value),
-          ),
-          if (usedFamilies.length > 1) ...[
-            const SizedBox(height: NexSpacing.sm),
-            SizedBox(
-              height: 38,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      end: NexSpacing.xs,
-                    ),
-                    child: ChoiceChip(
-                      label: Text(fa ? 'همه' : 'All'),
-                      selected: _familyFilter == null,
-                      onSelected: (_) => setState(() => _familyFilter = null),
-                    ),
-                  ),
-                  for (final family in widget.catalog.families)
-                    if (usedFamilies.contains(family.id))
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: NexSpacing.xs,
-                        ),
-                        child: ChoiceChip(
-                          avatar: Icon(family.icon, size: 15),
-                          label: Text(family.label(context)),
-                          selected: _familyFilter == family.id,
-                          onSelected: (_) => setState(
-                            () => _familyFilter = _familyFilter == family.id
-                                ? null
-                                : family.id,
-                          ),
-                        ),
-                      ),
-                ],
+          const SizedBox(height: NexSpacing.md),
+          if (all.isEmpty) ...[
+            NexEmptyState(
+              icon: Icons.collections_bookmark_outlined,
+              message: _word('emptyMessage'),
+              action: FilledButton.icon(
+                key: const ValueKey('notebooks-empty-create'),
+                onPressed: () => unawaited(_createBook()),
+                icon: const Icon(Icons.add),
+                label: Text(_word('createAction')),
               ),
             ),
-          ],
-          const SizedBox(height: NexSpacing.md),
-          if (visible.isEmpty)
-            NexEmptyState(
-              icon: Icons.search_off_outlined,
-              message: _word('noMatch'),
-            )
-          else
-            for (final item in visible)
-              _NotebookBookCard(
-                book: item.book,
-                entry: widget.catalog.entryFor(
-                  item.book.familyId,
-                  item.book.templateKey,
-                ),
-                pageCount: item.pageCount,
-                persian: fa,
-                onOpen: () => unawaited(_openBook(item.book)),
-                onRename: () => unawaited(_renameBook(item.book)),
-                onDelete: () => unawaited(_deleteBook(item.book)),
+            const SizedBox(height: NexSpacing.lg),
+            Text(
+              fa ? 'شروع سریع از قالب‌های پرکاربرد' : 'Quick start templates',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            Wrap(
+              spacing: NexSpacing.xs,
+              runSpacing: NexSpacing.xs,
+              children: [
+                for (final entry in widget.catalog.templates.where(
+                  (e) => e.canCreateBook,
+                ))
+                  ActionChip(
+                    key: ValueKey(
+                      'quick-template-${entry.familyId}-${entry.templateKey}',
+                    ),
+                    avatar: Icon(
+                      entry.template.icon,
+                      size: 16,
+                      color: nexModuleAccent(context, entry.familyId),
+                    ),
+                    label: Text(entry.label(context)),
+                    onPressed: () =>
+                        unawaited(_createBook(initialTemplate: entry)),
+                  ),
+              ],
+            ),
+          ] else ...[
+            NotebooksTodayDesk(
+              items: todayItems,
+              today: data.today,
+              onOpenItem: (item) => unawaited(_openTodayItem(item)),
+            ),
+            const SizedBox(height: NexSpacing.md),
+            Padding(
+              padding: const EdgeInsets.only(bottom: NexSpacing.xs),
+              child: Text(
+                fa ? 'قفسهٔ دفترها' : 'Your notebooks',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            NexSearchField(
+              controller: _search,
+              fieldKey: const ValueKey('notebooks-home-search'),
+              hintText: _word('searchHint'),
+              onChanged: (value) => setState(() => _query = value),
+            ),
+            if (usedFamilies.length > 1) ...[
+              const SizedBox(height: NexSpacing.sm),
+              SizedBox(
+                height: 38,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: NexSpacing.xs,
+                      ),
+                      child: ChoiceChip(
+                        label: Text(fa ? 'همه' : 'All'),
+                        selected: _familyFilter == null,
+                        onSelected: (_) => setState(() => _familyFilter = null),
+                      ),
+                    ),
+                    for (final family in widget.catalog.families)
+                      if (usedFamilies.contains(family.id))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: NexSpacing.xs,
+                          ),
+                          child: ChoiceChip(
+                            avatar: Icon(family.icon, size: 15),
+                            label: Text(family.label(context)),
+                            selected: _familyFilter == family.id,
+                            onSelected: (_) => setState(
+                              () => _familyFilter = _familyFilter == family.id
+                                  ? null
+                                  : family.id,
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: NexSpacing.md),
+            if (visible.isEmpty)
+              NexEmptyState(
+                icon: Icons.search_off_outlined,
+                message: _word('noMatch'),
+              )
+            else
+              for (final item in visible)
+                _NotebookBookCard(
+                  book: item.book,
+                  entry: widget.catalog.entryFor(
+                    item.book.familyId,
+                    item.book.templateKey,
+                  ),
+                  pageCount: item.pageCount,
+                  persian: fa,
+                  onOpen: () => unawaited(_openBook(item.book)),
+                  onRename: () => unawaited(_renameBook(item.book)),
+                  onDelete: () => unawaited(_deleteBook(item.book)),
+                ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

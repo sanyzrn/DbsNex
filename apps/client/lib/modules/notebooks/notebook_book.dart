@@ -332,6 +332,34 @@ Widget notebookBookScreen(
   return entry.family.home?.call(shelf, bookStore) ?? shelf.screen(bookStore);
 }
 
+/// Opens a specific [recordId] inside [book] using its isolated
+/// [NotebookBookStore] and domain-appropriate shelf.
+Widget notebookBookRecordScreen(
+  NexModuleStore rootStore,
+  NotebookBook book,
+  NotebookCatalog catalog, {
+  required String recordId,
+}) {
+  final entry = catalog.entryFor(book.familyId, book.templateKey);
+  if (entry == null) {
+    return Scaffold(
+      appBar: NexAppBar(title: Text(book.name)),
+      body: const SizedBox.shrink(),
+    );
+  }
+  final bookStore = NotebookBookStore(
+    rootStore,
+    bookId: book.id,
+    familyId: book.familyId,
+  );
+  final shelf = _BookShelfModule(book: book, entry: entry);
+  return shelf.pagesScreen(
+    bookStore,
+    template: book.templateKey,
+    record: recordId,
+  );
+}
+
 class _BookShelfModule extends NotebookShelfModule {
   _BookShelfModule({required this.book, required this.entry})
     : _strings = _stringsFor(book, entry);

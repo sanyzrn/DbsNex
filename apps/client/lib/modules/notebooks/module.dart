@@ -135,6 +135,7 @@ const _strings = NexModuleStrings(
     'bookCount': '{count} notebooks',
     'totalPagesCaption': '{count} active pages across your notebooks',
     'templatesChip': '{count} templates in the catalogue',
+    'todayDueChip': '{count} due today',
     'emptyMessage':
         'Start with tailoring or a five-minute journal. You can make '
         'several independent notebooks from the same template.',
@@ -159,6 +160,7 @@ const _strings = NexModuleStrings(
     'bookCount': '{count} دفتر',
     'totalPagesCaption': '{count} برگهٔ فعال در دفترهای شما',
     'templatesChip': '{count} قالب در فهرست',
+    'todayDueChip': '{count} موعد امروز',
     'emptyMessage':
         'با خیاطی یا ژورنال پنج‌دقیقه‌ای شروع کنید؛ از هرکدام '
         'می‌توانید چند دفتر کاملاً مستقل داشته باشید.',
