@@ -597,12 +597,14 @@ class _RecurringScreenState extends State<RecurringScreen>
     final source = _all;
     final now = DateTime.now();
     final calendar = _view == 'calendar';
+    final planCalendar = widget.asPlan && calendar;
     final shown = source
         ?.where((c) => calendar || _inView(c, _view, now))
         .toList();
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     return Scaffold(
-      floatingActionButton: source == null || (source.isEmpty && !calendar)
+      floatingActionButton:
+          planCalendar || source == null || (source.isEmpty && !calendar)
           ? null
           : FloatingActionButton.extended(
               heroTag: null,
@@ -736,7 +738,11 @@ class _RecurringScreenState extends State<RecurringScreen>
                   ),
                 ),
                 // Room for the button floating over the end of the list.
-                SizedBox(height: 96 + nexBottomInset(context)),
+                SizedBox(
+                  height:
+                      (planCalendar ? NexSpacing.md : 96) +
+                      nexBottomInset(context),
+                ),
               ],
             ),
           ),

@@ -181,6 +181,7 @@ void main() {
 
     await tap(l.planTitle);
     expect(find.byType(RecurringCalendar), findsOneWidget);
+    expect(find.text(l.commitmentAdd), findsNothing);
     expect(
       tester.widget<RecurringCalendar>(find.byType(RecurringCalendar)).solar,
       isTrue,
