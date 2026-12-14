@@ -25,7 +25,9 @@ Set<String> backupModulePhotos(Database db) {
     }
     if (decoded is! Map || decoded['discarded'] == true) continue;
     final kind = row['kind'];
-    final fields = kind == 'draft' ? decoded['fields'] : decoded;
+    final isDraft =
+        kind == 'draft' || (kind is String && kind.endsWith(':draft'));
+    final fields = isDraft ? decoded['fields'] : decoded;
     if (fields is! Map) continue;
     if (module == 'beauty_services' &&
         (kind == 'page' ||

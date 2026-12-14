@@ -154,7 +154,8 @@ class _NotebookEditorState extends State<_NotebookEditor> {
     // name never mix. Existing legacy sessions stay without a course ID so we
     // never guess which course they belong to.
     if (widget.record == null &&
-        notebookFamilyOf(widget.store.module) == NotebookFamily.sessions &&
+        notebookFamilyOf(widget.store.notebookFamilyModule) ==
+            NotebookFamily.sessions &&
         _hasCourse) {
       return _id;
     }
@@ -503,7 +504,7 @@ class _NotebookEditorState extends State<_NotebookEditor> {
                   // day suggested — a session of its own, opened from the
                   // session it follows.
                   if (widget.record != null &&
-                      notebookFamilyOf(widget.store.module) ==
+                      notebookFamilyOf(widget.store.notebookFamilyModule) ==
                           NotebookFamily.sessions &&
                       _hasCourse)
                     Align(

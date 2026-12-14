@@ -44,6 +44,7 @@ const nexAvailableModuleIds = {
   'price_lens',
   'assets',
   'family_fund',
+  'notebooks',
   'beauty_services',
   'orders_projects',
   'sessions_learning',

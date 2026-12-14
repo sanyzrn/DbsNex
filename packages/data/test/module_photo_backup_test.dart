@@ -327,4 +327,78 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('book-scoped notebook pages and active drafts back up and restore isolated photos', () {
+    final media = Directory(p.join(first.path, 'media'))
+      ..createSync(recursive: true);
+    final db = NexDatabase.open(p.join(first.path, 'nex.sqlite'));
+    addTearDown(db.close);
+    final records = SqliteModuleRecordRepository(db);
+
+    const book1Photo =
+        'module-notebooks-01960000-0000-7000-8000-000000000101.png';
+    const book2Photo =
+        'module-notebooks-01960000-0000-7000-8000-000000000102.png';
+    const book1DraftPhoto =
+        'module-notebooks-01960000-0000-7000-8000-000000000103.jpg';
+    const discardedDraftPhoto =
+        'module-notebooks-01960000-0000-7000-8000-000000000104.jpg';
+
+    File(p.join(media.path, book1Photo)).writeAsBytesSync([11, 12, 13]);
+    File(p.join(media.path, book2Photo)).writeAsBytesSync([21, 22, 23]);
+    File(p.join(media.path, book1DraftPhoto)).writeAsBytesSync([31, 32, 33]);
+
+    records.put('notebooks', 'b:book-1:page', 'p1', {
+      'template': 'tailoring',
+      'photo': book1Photo,
+    });
+    records.put('notebooks', 'b:book-2:page', 'p1', {
+      'template': 'tailoring',
+      'photo': book2Photo,
+    });
+    records.put('notebooks', 'b:book-1:draft', 'page:tailoring:new', {
+      'base': '{}',
+      'fields': {'photo': book1DraftPhoto},
+    });
+    records.put('notebooks', 'b:book-2:draft', 'page:tailoring:old', {
+      'base': '{}',
+      'discarded': true,
+      'fields': {'photo': discardedDraftPhoto},
+    });
+
+    final backup = NexBackupArchive.create(
+      database: db,
+      mediaDir: media.path,
+      backupDir: p.join(first.path, 'backups'),
+    );
+
+    final freshMedia = Directory(p.join(second.path, 'media'))
+      ..createSync(recursive: true);
+    final freshPath = p.join(second.path, 'nex.sqlite');
+    NexBackupArchive.restore(
+      liveDbPath: freshPath,
+      mediaDir: freshMedia.path,
+      backupFile: backup.path,
+    );
+
+    expect(File(p.join(freshMedia.path, book1Photo)).readAsBytesSync(), [
+      11,
+      12,
+      13,
+    ]);
+    expect(File(p.join(freshMedia.path, book2Photo)).readAsBytesSync(), [
+      21,
+      22,
+      23,
+    ]);
+    expect(File(p.join(freshMedia.path, book1DraftPhoto)).readAsBytesSync(), [
+      31,
+      32,
+      33,
+    ]);
+    expect(
+      File(p.join(freshMedia.path, discardedDraftPhoto)).existsSync(),
+      isFalse,
+    );
+  });
 }

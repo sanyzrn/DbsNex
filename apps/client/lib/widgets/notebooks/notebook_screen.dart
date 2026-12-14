@@ -668,7 +668,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
               // own name repeated in a larger size.
               hero: (
                 icon: widget.icon,
-                moduleId: widget.store.module,
+                moduleId: widget.store.notebookFamilyModule,
                 eyebrow: title,
                 caption: widget.strings(context, 'tagline'),
               ),

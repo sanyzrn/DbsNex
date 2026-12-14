@@ -122,14 +122,16 @@ class _JournalsHomeState extends State<JournalsHome> {
         ),
       );
 
-  Future<void> _writeToday() => NotebookShelfModule.pushNotebookPage(
-    context,
-    widget.module.pagesScreen(
-      widget.store,
-      template: 'five_minutes',
-      record: '',
-    ),
-  );
+  Future<void> _writeToday() {
+    final templates = widget.module.templates;
+    final key = templates.any((t) => t.key == 'five_minutes')
+        ? 'five_minutes'
+        : (templates.isNotEmpty ? templates.first.key : 'five_minutes');
+    return NotebookShelfModule.pushNotebookPage(
+      context,
+      widget.module.pagesScreen(widget.store, template: key, record: ''),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

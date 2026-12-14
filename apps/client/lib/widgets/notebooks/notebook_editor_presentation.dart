@@ -130,7 +130,7 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
             )
           else
             _NotebookRecap(
-              family: notebookFamilyOf(widget.store.module),
+              family: notebookFamilyOf(widget.store.notebookFamilyModule),
               template: template,
               seed: _seed,
               record: widget.record,

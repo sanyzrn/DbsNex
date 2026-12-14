@@ -393,7 +393,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
               final byDay = right.compareTo(left);
               return byDay != 0 ? byDay : b.updatedAt.compareTo(a.updatedAt);
             });
-          final family = notebookFamilyOf(widget.store.module);
+          final family = notebookFamilyOf(widget.store.notebookFamilyModule);
           final solar = NexModuleCalendar.solarOf(context);
           final sessionNumbers = notebookSessionNumbers(pages, _template);
           // One index and one grouping for the whole list, not one per row:
@@ -534,7 +534,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
     final theme = Theme.of(context);
     final status = _template.status;
     final month = _month;
-    final family = notebookFamilyOf(widget.store.module);
+    final family = notebookFamilyOf(widget.store.notebookFamilyModule);
     final views = _views;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

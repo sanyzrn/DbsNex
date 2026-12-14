@@ -53,6 +53,7 @@ const _moduleHues = <String, double>{
   // maintenance amber and the medicine rose. Its hero had been falling back
   // to the theme's primary, so the module read as no colour of its own.
   'converter': 176,
+  'notebooks': 262,
   'beauty_services': 342,
   'orders_projects': 210,
   'sessions_learning': 169,

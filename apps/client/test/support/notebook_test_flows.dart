@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/module_api.dart';
-import 'package:nex_client/screens/modules_screen.dart';
 
 import 'nex_harness.dart';
 import 'text_input.dart';
@@ -75,14 +74,12 @@ void testNotebookModule(NotebookShelfModule module, List<int> numbers) {
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ModulesScreen(
+          home: module.open(
             services: harness.services,
             preferences: harness.preferences,
           ),
         ),
       );
-      await settleNotebook(tester);
-      await tester.tap(find.byKey(ValueKey('module-${module.id}-go')));
       await settleNotebook(tester);
       if (module.templates.length > 1) {
         await tester.tap(

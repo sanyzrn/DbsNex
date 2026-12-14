@@ -15,6 +15,9 @@ import 'nex_stored_module.dart';
 abstract class NotebookShelfModule extends NexStoredModule {
   const NotebookShelfModule();
 
+  @override
+  bool get listedInModules => false;
+
   List<NotebookTemplate> get templates => const [];
   bool get sharedClients => false;
 

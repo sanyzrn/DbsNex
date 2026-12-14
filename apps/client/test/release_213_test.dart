@@ -226,6 +226,7 @@ void main() {
         'assets',
         'family_fund',
         'installments',
+        'notebooks',
         'beauty_services',
         'orders_projects',
         'sessions_learning',

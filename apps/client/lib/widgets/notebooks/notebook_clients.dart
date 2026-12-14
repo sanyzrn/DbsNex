@@ -253,7 +253,8 @@ class _NotebookClientsState extends State<_NotebookClients> {
           // (2.9.18): the photos of every visit, as the pairs a comparison
           // reads. A salon keeps them; a notebook family that does not
           // never sees the door.
-          if (notebookFamilyOf(widget.store.module) == NotebookFamily.beauty)
+          if (notebookFamilyOf(widget.store.notebookFamilyModule) ==
+              NotebookFamily.beauty)
             IconButton(
               key: const ValueKey('notebook-clients-gallery'),
               tooltip: words(context, 'photoGallery'),
