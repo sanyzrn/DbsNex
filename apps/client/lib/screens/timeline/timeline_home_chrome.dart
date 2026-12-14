@@ -127,8 +127,8 @@ extension _TimelineHomeChrome on TimelineScreenState {
       ),
     ),
     NexDockAction(
-      icon: Icons.space_dashboard_outlined,
-      tooltip: l10n.toolsTitle,
+      icon: Icons.lock_outline,
+      tooltip: l10n.vaultDockLabel,
       onPressed: () => unawaited(
         _openDockPage(ToolsScreen(preferences: widget.preferences)),
       ),

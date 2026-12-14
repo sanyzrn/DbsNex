@@ -5073,7 +5073,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupRecoveryKey => 'Enter the recovery code';
 
   @override
-  String get toolsTitle => 'Tools';
+  String get toolsTitle => 'Private vault';
+
+  @override
+  String get vaultDockLabel => 'Vault';
 
   @override
   String get toolsPrivateHint => 'Separate from notes, search and AI.';

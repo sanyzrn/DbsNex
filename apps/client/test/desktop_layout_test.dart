@@ -56,7 +56,7 @@ void main() {
         'Notes',
         'Recurring',
         'Library',
-        'Tools',
+        'Vault',
       ]) {
         expect(find.text(label), findsWidgets, reason: label);
       }
@@ -125,7 +125,7 @@ void main() {
       await h.preferences.setCycleEnabled(true);
       expect(h.preferences.cycleEnabled, isFalse);
       expect(nexModuleAvailable('cycle'), isFalse);
-      await tester.tap(find.text('Tools').first);
+      await tester.tap(find.text('Vault').first);
       await tester.pumpAndSettle();
       expect(find.text('Cycle'), findsNothing);
       expect(find.text('Modules'), findsNothing);

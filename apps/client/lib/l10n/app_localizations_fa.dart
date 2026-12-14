@@ -5006,7 +5006,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get backupRecoveryKey => 'کد بازیابی را وارد کنید';
 
   @override
-  String get toolsTitle => 'ابزارها';
+  String get toolsTitle => 'صندوق خصوصی';
+
+  @override
+  String get vaultDockLabel => 'صندوق';
 
   @override
   String get toolsPrivateHint => 'جدا از یادداشت‌ها، جست‌وجو و هوش مصنوعی.';

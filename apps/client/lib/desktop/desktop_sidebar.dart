@@ -196,8 +196,8 @@ class _NexSidebarState extends State<NexSidebar> {
                     onTap: () => _section(NexSection.library),
                   ),
                   _RailItem(
-                    icon: Icons.space_dashboard_outlined,
-                    label: l10n.toolsTitle,
+                    icon: Icons.lock_outline,
+                    label: l10n.vaultDockLabel,
                     selected: section == NexSection.tools,
                     onTap: () => _section(NexSection.tools),
                   ),

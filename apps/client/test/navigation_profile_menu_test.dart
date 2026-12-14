@@ -130,7 +130,7 @@ void main() {
     });
   }
 
-  testWidgets('dock opens Library, Plan, Modules, Tools and Quick Capture', (
+  testWidgets('dock opens Library, Plan, Modules, Vault and Quick Capture', (
     tester,
   ) async {
     final harness = await NexTestHarness.create(
@@ -226,10 +226,20 @@ void main() {
     await tap(l.modulesTitle);
     expect(find.byType(ModulesScreen), findsOneWidget);
     await back();
-    await tap(l.toolsTitle);
+    expect(
+      find.descendant(
+        of: find.byTooltip(l.vaultDockLabel),
+        matching: find.byIcon(Icons.lock_outline),
+      ),
+      findsOneWidget,
+    );
+    await tap(l.vaultDockLabel);
     expect(find.byType(ToolsScreen), findsOneWidget);
+    expect(find.text(l.toolsTitle), findsOneWidget);
     expect(find.text(l.modulesManage), findsNothing);
     expect(find.text(l.vaultPasswords), findsOneWidget);
+    expect(find.text(l.vaultCards), findsOneWidget);
+    expect(find.text(l.toolsMessages), findsOneWidget);
     await back();
     await tap(l.capture);
     final capture = find.byType(CaptureSheet);

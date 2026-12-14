@@ -7955,8 +7955,14 @@ abstract class AppLocalizations {
   /// No description provided for @toolsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Tools'**
+  /// **'Private vault'**
   String get toolsTitle;
+
+  /// No description provided for @vaultDockLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get vaultDockLabel;
 
   /// No description provided for @toolsPrivateHint.
   ///
