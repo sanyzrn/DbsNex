@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Swipe the Plan calendar.** Move between months or weeks inside the calendar card. Active Home layout shortcuts use the theme accent; Settings remains in the dock.
+
 ## v2.12.1
 
 - **A clearer Plan calendar.** Follow the day’s agenda along a time rail and see the selected week at a glance. Month and day changes move in the direction of travel. The bottom menu opens Recurring, Scheduled, and the add-recurring form.

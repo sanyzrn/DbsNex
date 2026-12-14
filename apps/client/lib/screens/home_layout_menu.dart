@@ -141,7 +141,7 @@ class HomeLayoutMenu extends StatelessWidget {
                     painter: _IndicatorPainter(
                       edges!,
                       choices.length,
-                      colors.secondaryContainer,
+                      colors.primary.withValues(alpha: 0.20),
                     ),
                   ),
                 ),
@@ -156,7 +156,7 @@ class HomeLayoutMenu extends StatelessWidget {
                       tooltip: choice.label,
                       isSelected: i == index,
                       color: i == index
-                          ? colors.onSecondaryContainer
+                          ? colors.primary
                           : colors.onSurfaceVariant,
                       icon: Icon(choice.icon),
                       onPressed: () {

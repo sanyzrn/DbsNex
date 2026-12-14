@@ -263,12 +263,15 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         _today.isAfter(to);
 
     final period = (from, to);
-    final calendar = _periodCard(
-      context,
-      title: _title(from),
-      period: period,
-      showTodayJump: showTodayJump,
-      grid: _grid(context, from, to, byDay, activeFilter),
+    final calendar = _PlanPeriodSwipe(
+      onStep: _step,
+      child: _periodCard(
+        context,
+        title: _title(from),
+        period: period,
+        showTodayJump: showTodayJump,
+        grid: _grid(context, from, to, byDay, activeFilter),
+      ),
     );
     final agenda = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

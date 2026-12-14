@@ -87,18 +87,17 @@ void main() {
         find.descendant(of: menu, matching: find.byType(IconButton)),
         findsNWidgets(8),
       );
-      final order = [
-        l.profileTitle,
-        l.toolsTitle,
-        l.settings,
-        l.homeMenuLayout,
-      ];
+      final order = [l.profileTitle, l.toolsTitle, l.homeMenuLayout];
       for (var i = 1; i < order.length; i++) {
         expect(
           tester.getTopLeft(find.text(order[i - 1])).dy,
           lessThan(tester.getTopLeft(find.text(order[i])).dy),
         );
       }
+      expect(
+        find.widgetWithText(PopupMenuItem<HomeMenuAction>, l.settings),
+        findsNothing,
+      );
       final layout = find.text(l.homeMenuLayout);
       expect(layout.hitTestable(), findsOneWidget);
       expect(
@@ -126,7 +125,12 @@ void main() {
           expect(middle.shouldRepaint(start), language == 'en');
         }
         await tester.pumpAndSettle();
-        expect(tester.widget<IconButton>(control).isSelected, isTrue);
+        final selected = tester.widget<IconButton>(control);
+        expect(selected.isSelected, isTrue);
+        expect(
+          selected.color,
+          Theme.of(tester.element(control)).colorScheme.primary,
+        );
         expect(menu, findsOneWidget);
         if (key == 'view-grid') {
           expect(harness.preferences.timelineGrid, isTrue);
