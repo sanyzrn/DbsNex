@@ -47,11 +47,8 @@ class NotebookCatalogEntry {
   String get familyId => family.id;
   String get templateKey => template.key;
 
-  /// The catalogue lists all templates while we validate independent storage
-  /// with the tailoring and five-minute journal pilot.
-  bool get canCreateBook =>
-      (familyId == 'orders_projects' && templateKey == 'tailoring') ||
-      (familyId == 'personal_journals' && templateKey == 'five_minutes');
+  /// Whether this template is ready for creating independent notebooks.
+  bool get canCreateBook => true;
 
   String label(BuildContext context) =>
       Localizations.localeOf(context).languageCode == 'fa'

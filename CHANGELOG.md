@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Create independent notebooks.** Open Modules → Notebooks to browse 36 templates and create separate tailoring or five-minute journal notebooks, each with its own pages, photos and reminders.
+- **Create independent notebooks.** Create separate notebooks from any of 36 templates in Modules → Notebooks. Today’s Desk shows what’s due and opens the original entry in its notebook.
 - **Keep notebook deadlines and photos together.** Set separate reminders for fitting and delivery; complete backup restores now check for missing notebook photos.
 - **Clearer Home layout controls.** The display, card size and grouping shortcuts now have distinct rows and a tinted selection that slides to the next icon.
 - **Capture or check today’s Plan from Android Home.** Choose a second shortcut for the compact Capture widget or widen it for text, voice, photo, and checklist. Today in Plan shows the next items with times and types, with an option to show their titles.

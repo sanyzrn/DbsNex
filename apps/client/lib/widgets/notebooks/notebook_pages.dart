@@ -201,6 +201,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
       ),
   ];
 
+  Future<void> _openClients() async {
+    await _notebookPush<void>(
+      context,
+      _NotebookClients(store: widget.store, templates: [_template]),
+    );
+    if (mounted) _reload();
+  }
+
   Future<void> _openCustomizer() async {
     final base = widget.builtIn
         .where((template) => template.key == _template.key)
@@ -308,6 +316,13 @@ class _NotebookPagesState extends State<_NotebookPages> {
           // its place is with the title, where the arrangement of the whole
           // shelf already sits, and not among the filters that narrow the
           // list below it.
+          if (widget.sharedClients && !_archive)
+            IconButton(
+              key: const ValueKey('notebook-client-history'),
+              tooltip: words(context, 'history'),
+              icon: const Icon(Icons.people_outline),
+              onPressed: _openClients,
+            ),
           if (!_archive)
             IconButton(
               key: const ValueKey('notebook-customize'),

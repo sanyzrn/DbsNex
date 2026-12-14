@@ -98,10 +98,8 @@ void main() {
         expect(nexNotebookCatalog.families, hasLength(6));
         expect(nexNotebookCatalog.templates, hasLength(36));
         expect(
-          nexNotebookCatalog.templates
-              .where((entry) => entry.canCreateBook)
-              .map((entry) => entry.templateKey),
-          unorderedEquals(['tailoring', 'five_minutes']),
+          nexNotebookCatalog.templates.where((entry) => entry.canCreateBook),
+          hasLength(36),
         );
 
         final legacyShelfModules = nexModules
@@ -153,43 +151,40 @@ void main() {
       },
     );
 
-    testWidgets('non-pilot templates are visible but cannot create books', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _host(
-          const NotebooksModule(
-            catalog: nexNotebookCatalog,
-          ).open(services: harness.services, preferences: harness.preferences),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('notebooks-create-fab')));
-      await tester.pumpAndSettle();
-      final search = find.byKey(const ValueKey('notebook-template-search'));
-      final template = nexNotebookCatalog
-          .entryFor('my_library', 'books')!
-          .template;
-      await tester.enterText(search, template.fa);
-      await tester.pumpAndSettle();
-      final tile = find.byKey(const ValueKey('pick-template-my_library-books'));
-      await tester.ensureVisible(tile);
-      expect(tester.widget<InkWell>(tile).onTap, isNull);
-      expect(find.text('به‌زودی'), findsWidgets);
-      final store = NexModuleStore(harness.services, 'notebooks');
-      await expectLater(
-        createNotebookBook(
-          store,
-          catalog: nexNotebookCatalog,
-          name: 'Library',
-          familyId: 'my_library',
-          templateKey: 'books',
-        ),
-        throwsStateError,
-      );
-      final books = await tester.runAsync(() => listNotebookBooks(store));
-      expect(books, isEmpty);
-    });
+    testWidgets(
+      'non-pilot templates are searchable and selectable in create sheet',
+      (tester) async {
+        await tester.pumpWidget(
+          _host(
+            const NotebooksModule(catalog: nexNotebookCatalog).open(
+              services: harness.services,
+              preferences: harness.preferences,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('notebooks-create-fab')));
+        await tester.pumpAndSettle();
+        final search = find.byKey(const ValueKey('notebook-template-search'));
+        final template = nexNotebookCatalog
+            .entryFor('my_library', 'books')!
+            .template;
+        await tester.enterText(search, template.fa);
+        await tester.pumpAndSettle();
+        final tile = find.byKey(
+          const ValueKey('pick-template-my_library-books'),
+        );
+        await tester.ensureVisible(tile);
+        expect(tester.widget<InkWell>(tile).onTap, isNotNull);
+        expect(find.text('به‌زودی'), findsNothing);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('notebook-create-name')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
       'UI flow creates two Tailoring notebooks and one Journal notebook with domain-appropriate screens',
@@ -440,6 +435,17 @@ void main() {
       // Verify restored DB + media files preserve books, isolation & photo bytes.
       final freshDb = NexDatabase.open(freshDbPath);
       addTearDown(freshDb.close);
+      final restoredReminders = freshDb.db.select(
+        "SELECT id FROM module_records WHERE module = 'notebooks' "
+        "AND kind = '__reminder'",
+      );
+      expect(
+        restoredReminders.map((row) => row['id']),
+        unorderedEquals([
+          for (final reminder in rem1) 'b:${tailor1.id}:${reminder.id}',
+          for (final reminder in rem2) 'b:${tailor2.id}:${reminder.id}',
+        ]),
+      );
       final restoredPhoto1 = File(p.join(freshMedia.path, photo1!));
       final restoredPhoto2 = File(p.join(freshMedia.path, photo2!));
       expect(restoredPhoto1.existsSync(), isTrue);

@@ -119,6 +119,17 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
     final theme = Theme.of(context);
     final fa = _persian;
     final q = _query.trim().toLowerCase();
+    final totalCount = widget.catalog.templates.length;
+    final enabledCount = widget.catalog.templates
+        .where((entry) => entry.canCreateBook)
+        .length;
+    final subtitle = enabledCount == totalCount
+        ? (fa
+              ? '${nexDigits('$totalCount', persian: true)} قالب آماده در ${nexDigits('${widget.catalog.families.length}', persian: true)} خانواده برای ساخت دفتر مستقل'
+              : '$totalCount templates across ${widget.catalog.families.length} families, ready for independent notebooks.')
+        : (fa
+              ? '${nexDigits('$enabledCount', persian: true)} از ${nexDigits('$totalCount', persian: true)} قالب آمادهٔ ساخت دفتر مستقل است'
+              : '$enabledCount of $totalCount templates are ready for independent notebooks.');
     final families = [
       for (final family in widget.catalog.families)
         if (_selectedFamilyId == null || family.id == _selectedFamilyId) family,
@@ -162,9 +173,7 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      fa
-                          ? '${nexDigits('${widget.catalog.templates.length}', persian: true)} قالب برای مرور؛ فعلاً خیاطی و ژورنال پنج‌دقیقه‌ای فعال‌اند'
-                          : '${widget.catalog.templates.length} templates to explore. Tailoring and Five-minute Journal are available now.',
+                      subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

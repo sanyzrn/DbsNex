@@ -149,6 +149,23 @@ void main() {
       expect(overdue.order, greaterThan(3.0));
     });
 
+    test('only open appointments are due, and missed bookings are overdue', () {
+      final appointments = const SessionsLearningModule().templates.firstWhere(
+        (template) => template.key == 'appointments',
+      );
+      String? group(String date, String status) => sessionsScheduleGroup(
+        appointments,
+        {'date': date, 'status': status},
+        now: now,
+      )?.key;
+
+      expect(group('2026-12-09', 'booked'), 'overdue');
+      expect(group('2026-12-10', 'booked'), 'today');
+      expect(group('2026-12-10', 'completed'), 'held');
+      expect(group('2026-12-09', 'completed'), 'held');
+      expect(group('2026-12-09', 'cancelled'), 'cancelled');
+    });
+
     test('a cancelled appointment keeps its own corner', () {
       final cancelled = sessionsScheduleGroup(tutoring, {
         ...session('a', '2026-12-16').body,

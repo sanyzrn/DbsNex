@@ -446,17 +446,11 @@ void main() {
       },
     );
 
-    test(
-      '36 templates stay browsable and non-pilot templates remain gated',
-      () {
-        final all = nexNotebookCatalog.templates.toList();
-        expect(all, hasLength(36));
-        final enabled = all.where((e) => e.canCreateBook).toList();
-        expect(enabled.map((e) => '${e.familyId}/${e.templateKey}').toSet(), {
-          'orders_projects/tailoring',
-          'personal_journals/five_minutes',
-        });
-      },
-    );
+    test('all 36 templates across 6 families stay browsable and enabled', () {
+      final all = nexNotebookCatalog.templates.toList();
+      expect(all, hasLength(36));
+      final enabled = all.where((e) => e.canCreateBook).toList();
+      expect(enabled, hasLength(36));
+    });
   });
 }

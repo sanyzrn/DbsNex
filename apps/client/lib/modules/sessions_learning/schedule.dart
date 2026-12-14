@@ -65,7 +65,16 @@ NotebookGroup? sessionsScheduleGroup(
   // ahead or today, and once it has been held, the next date its record
   // still names. A record with neither — a session that is simply over —
   // is history, not an appointment, and its own band says so.
-  final DateTime? waiting = day != null && !day.isBefore(today) ? day : follow;
+  // The appointment log records explicit completion, unlike session logs
+  // whose old entries are treated as held unless they have a follow-up.
+  final bookedAppointment =
+      template.key == 'appointments' && !template.complete(body);
+  final DateTime? waiting =
+      day != null &&
+          (bookedAppointment ||
+              (template.key != 'appointments' && !day.isBefore(today)))
+      ? day
+      : follow;
   if (waiting == null) {
     if (day == null) return null;
     return NotebookGroup(
@@ -115,7 +124,7 @@ DateTime? sessionsFollowUpDay(
       ? null
       : notebookDay(body[template.dateKey]);
   for (final field in template.fields) {
-    if (!field.due || field.hidden) continue;
+    if (!field.due || field.hidden || field.key == template.dateKey) continue;
     final candidate = notebookDay(body[field.key]);
     if (candidate == null) continue;
     if (day != null && candidate.isBefore(day)) continue;

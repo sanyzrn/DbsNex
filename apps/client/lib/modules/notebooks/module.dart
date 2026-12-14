@@ -136,14 +136,15 @@ class NotebooksModule extends NexStoredModule {
 const _strings = NexModuleStrings(
   en: {
     'title': 'Notebooks',
-    'tagline': 'Browse 36 templates',
+    'tagline': '36 notebook templates',
     'about':
-        'Browse templates for tailoring, journals, clients, '
-        'classes, home care, or reading. Start with tailoring and journaling, '
-        'each with its own pages, photos and reminders.',
-    'point1': '36 templates to explore',
-    'point2': 'Multiple tailoring or journal notebooks',
-    'point3': 'Separate pages, photos & reminders',
+        'Create independent notebooks from 36 templates across beauty '
+        'services, orders & projects, personal journals, sessions & learning, '
+        'home care, and your library — each with its own pages, clients, '
+        'photos and reminders.',
+    'point1': '36 ready-to-use templates',
+    'point2': 'Multiple independent notebooks per template',
+    'point3': 'Separate pages, clients, photos & reminders',
     'createAction': 'Create notebook',
     'heroEmptyHeadline': 'No notebooks yet',
     'heroEmptyCaption': 'Pick a template, name it, and start your first one.',
@@ -152,8 +153,8 @@ const _strings = NexModuleStrings(
     'templatesChip': '{count} templates in the catalogue',
     'todayDueChip': '{count} due today',
     'emptyMessage':
-        'Start with tailoring or a five-minute journal. You can make '
-        'several independent notebooks from the same template.',
+        'Pick any of the 36 templates to start. You can create '
+        'multiple independent notebooks from the same template.',
     'searchHint': 'Search your notebooks',
     'noMatch': 'No notebook matches that filter.',
     'loadError': 'Could not load your notebooks.',
@@ -161,14 +162,14 @@ const _strings = NexModuleStrings(
   },
   fa: {
     'title': 'دفاتر',
-    'tagline': 'مرور ۳۶ قالب دفتر',
+    'tagline': '۳۶ قالب دفتر مستقل',
     'about':
-        'قالب‌های خیاطی، ژورنال، مشتری‌ها، جلسات، خانه و کتابخانه را ببینید. '
-        'فعلاً از خیاطی و ژورنال شروع کنید؛ هر دفتر برگه‌ها، عکس‌ها و '
-        'یادآورهای جداگانه دارد.',
-    'point1': '۳۶ قالب برای مرور',
-    'point2': 'چند دفتر مستقل خیاطی یا ژورنال',
-    'point3': 'برگه، عکس و یادآور کاملاً مجزا',
+        'از میان ۳۶ قالب آماده در ۶ خانواده (زیبایی، سفارش و پروژه، ژورنال '
+        'شخصی، جلسات و آموزش، خانه و کتابخانه) دفترهای مستقل بسازید؛ هر دفتر '
+        'برگه‌ها، مخاطبان، عکس‌ها و یادآورهای جداگانه دارد.',
+    'point1': '۳۶ قالب آماده در ۶ خانواده',
+    'point2': 'ساخت چند دفتر مستقل از هر قالب',
+    'point3': 'برگه، مخاطب، عکس و یادآور کاملاً مجزا',
     'createAction': 'ایجاد دفتر',
     'heroEmptyHeadline': 'هنوز دفتری نساخته‌اید',
     'heroEmptyCaption': 'قالب را انتخاب کنید، نام بگذارید و شروع کنید.',
@@ -177,8 +178,8 @@ const _strings = NexModuleStrings(
     'templatesChip': '{count} قالب در فهرست',
     'todayDueChip': '{count} موعد امروز',
     'emptyMessage':
-        'با خیاطی یا ژورنال پنج‌دقیقه‌ای شروع کنید؛ از هرکدام '
-        'می‌توانید چند دفتر کاملاً مستقل داشته باشید.',
+        'هر یک از ۳۶ قالب را انتخاب کنید و شروع کنید؛ از یک قالب '
+        'می‌توانید چند دفتر کاملاً مستقل بسازید.',
     'searchHint': 'جستجو در دفترهای شما',
     'noMatch': 'دفتری با این جستجو پیدا نشد.',
     'loadError': 'دفترها بارگذاری نشدند.',

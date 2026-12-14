@@ -15,9 +15,20 @@ List<ModuleDue> duesBetween(
 }
 
 bool _isDoneInStages(ModuleDue due, Map<String, Object?>? body) {
-  if (!due.kind.startsWith('tailoring.')) return false;
-  final stages = body?['stages'];
-  if (stages is! List) return false;
-  if (stages.contains('deliver')) return true;
-  return due.kind == 'tailoring.fitting' && stages.contains('fit');
+  if (due.kind.startsWith('tailoring.')) {
+    final stages = body?['stages'];
+    if (stages is! List) return false;
+    if (stages.contains('deliver')) return true;
+    return due.kind == 'tailoring.fitting' && stages.contains('fit');
+  }
+  if (due.kind == 'confectionery.delivery') {
+    final steps = body?['steps'];
+    return steps is List && steps.contains('delivered');
+  }
+  if (due.kind == 'updo.trialDate') {
+    final steps = body?['steps'];
+    return steps is List &&
+        (steps.contains('trial') || steps.contains('finished'));
+  }
+  return false;
 }

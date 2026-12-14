@@ -108,6 +108,28 @@ class _NotebooksHomeState extends State<NotebooksHome> {
 
   bool get _persian => Localizations.localeOf(context).languageCode == 'fa';
 
+  static const _featuredQuickStarts = [
+    ('orders_projects', 'tailoring'),
+    ('personal_journals', 'five_minutes'),
+    ('beauty_services', 'keratin'),
+    ('sessions_learning', 'appointments'),
+    ('home_care', 'appliance_care'),
+    ('my_library', 'books'),
+  ];
+
+  List<NotebookCatalogEntry> _quickStartTemplates() {
+    final curated = <NotebookCatalogEntry>[];
+    for (final (familyId, templateKey) in _featuredQuickStarts) {
+      final entry = widget.catalog.entryFor(familyId, templateKey);
+      if (entry != null && entry.canCreateBook) curated.add(entry);
+    }
+    if (curated.isNotEmpty) return curated;
+    return widget.catalog.templates
+        .where((entry) => entry.canCreateBook)
+        .take(6)
+        .toList();
+  }
+
   String _word(String key, [Map<String, Object?> params = const {}]) =>
       widget.strings(context, key, params);
 
@@ -352,9 +374,7 @@ class _NotebooksHomeState extends State<NotebooksHome> {
               spacing: NexSpacing.xs,
               runSpacing: NexSpacing.xs,
               children: [
-                for (final entry in widget.catalog.templates.where(
-                  (e) => e.canCreateBook,
-                ))
+                for (final entry in _quickStartTemplates())
                   ActionChip(
                     key: ValueKey(
                       'quick-template-${entry.familyId}-${entry.templateKey}',
