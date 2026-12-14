@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'cycle_widget.dart';
 import 'nex_preferences.dart';
+import 'plan_widget_snapshot.dart';
 
 import 'package:nex_ai/cloud.dart';
 
@@ -308,6 +309,9 @@ class NexWidgetBridge {
 
   File? _file;
   File? _cycleFile;
+  File? _planFile;
+  bool _planTitles = false;
+  StreamSubscription<void>? _planSubscription;
   Timer? _timer;
   StreamSubscription<List<Note>>? _subscription;
   StreamSubscription<void>? _cycleSubscription;
@@ -316,7 +320,7 @@ class NexWidgetBridge {
   bool _disposed = false;
 
   /// Writes the first snapshot and subscribes for the rest of the app's run.
-  Future<void> start() async {
+  Future<void> start({bool? androidPlan}) async {
     // Same directory the database lives in: `getApplicationSupportDirectory`
     // is `context.filesDir` on Android, which is where the Kotlin reader
     // looks. App-private storage, same UID as the widget provider, and no
@@ -324,6 +328,11 @@ class NexWidgetBridge {
     final support = await getApplicationSupportDirectory();
     _file = File(p.join(support.path, NexWidgetSnapshotCache.fileName));
     _cycleFile = File(p.join(support.path, NexCycleWidgetSnapshot.fileName));
+    if (androidPlan ?? Platform.isAndroid) {
+      _planFile = File(p.join(support.path, PlanWidgetSnapshot.fileName));
+      _planTitles = preferences.planWidgetShowTitles;
+      _planSubscription = services.planChanges.listen((_) => _schedule());
+    }
     preferences.addListener(_onPreferencesChanged);
     // A longer or shorter scroll window cannot change a widget snapshot.
     // Real refreshes still count even when the visible notes look identical.
@@ -360,6 +369,12 @@ class NexWidgetBridge {
     if (_disposed) return;
     final lock = _hidden;
     final filter = _filterSignature;
+    final titles = preferences.planWidgetShowTitles;
+    if (_planFile != null && _planTitles && !titles) {
+      _clearPlan(locked: lock);
+      unawaited(_push());
+    }
+    _planTitles = titles;
     // The lock is written straight through rather than debounced: content
     // must leave the file the moment it is switched on, and 300ms of a
     // locked library's notes still on disk is 300ms too many.
@@ -384,6 +399,8 @@ class NexWidgetBridge {
       '|${(preferences.widgetTagIds.toList()..sort()).join(',')}'
       '|${preferences.widgetPinnedFirst}|${preferences.briefHabitsAllowed}'
       '|${preferences.locale?.languageCode}|${preferences.accentSeed}'
+      '|${preferences.planWidgetShowTitles}|${preferences.captureWidgetSecondary.name}'
+      '|${preferences.solarCalendar}|${preferences.dailyNudge}|${preferences.dailyNudgeMinutes}'
       // What the Cycle widgets show moves with these too.
       '|${preferences.cycleEnabled}|${preferences.cycleSetUp}'
       '|${preferences.cycleMode.name}|${preferences.cyclePregnancyStart}'
@@ -402,6 +419,18 @@ class NexWidgetBridge {
   /// disk is 300ms too many.
   Future<void> refresh() => _write();
 
+  /// Re-arm the launcher's clock once the app lock records when Nex left.
+  Future<void> refreshPlanLock() async {
+    if (_planFile == null || _disposed) return;
+    try {
+      await _channel.invokeMethod<void>('pushPlanWidget');
+    } on MissingPluginException {
+      // No Android widgets on this host.
+    } on PlatformException {
+      // The ordinary widget update will retry on the next app change.
+    }
+  }
+
   /// Coalesces a burst of refreshes (a capture fires several: commit,
   /// enrichment, receipt) into one file write and one broadcast.
   void _schedule() {
@@ -415,6 +444,7 @@ class NexWidgetBridge {
   Future<void> _write() {
     // Privacy updates cannot wait behind a slow timeline query.
     if (_hidden && !_disposed) {
+      _clearPlan(locked: true);
       final file = _file;
       if (file != null) {
         try {
@@ -492,7 +522,7 @@ class NexWidgetBridge {
       var publishedLock = lock;
       if (_hidden && !publishedLock) {
         publishedLock = true;
-        await temp.writeAsString(
+        temp.writeAsStringSync(
           jsonEncode(
             NexWidgetSnapshot.build(appLock: true, notes: const []).toJson(),
           ),
@@ -501,6 +531,7 @@ class NexWidgetBridge {
       }
       // No event-loop gap between the final privacy check and atomic publish.
       temp.renameSync(file.path);
+      await _writePlan();
       await _writeCycle();
       _lastWrittenLock = publishedLock;
       _lastWrittenFilter = _filterSignature;
@@ -511,6 +542,46 @@ class NexWidgetBridge {
       // The snapshot is a copy, not the library: any failure here leaves the
       // notes untouched and the widget showing whatever it last had. Nothing
       // in the app should break because its home screen could not refresh.
+    }
+  }
+
+  void _clearPlan({required bool locked}) {
+    final file = _planFile;
+    if (file == null) return;
+    try {
+      PlanWidgetSnapshot.publish(
+        file,
+        PlanWidgetSnapshot.unavailable(locked: locked),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _writePlan() async {
+    final file = _planFile;
+    if (file == null || _disposed) return;
+    if (_hidden) return _clearPlan(locked: true);
+    final now = DateTime.now();
+    final from = PlanWidgetSnapshot.day(now);
+    try {
+      final data = await PlanWidgetSnapshot.load(
+        services,
+        from: from,
+        until: PlanWidgetSnapshot.day(from, PlanWidgetSnapshot.days),
+      );
+      if (_disposed) return;
+      if (_hidden) return _clearPlan(locked: true);
+      // The privacy checks and atomic publish run in the same event-loop turn.
+      PlanWidgetSnapshot.publish(
+        file,
+        PlanWidgetSnapshot.build(
+          data,
+          now: now,
+          showTitles: preferences.planWidgetShowTitles,
+          solar: preferences.solarCalendar,
+        ),
+      );
+    } catch (error) {
+      unawaited(NexCrashLog.handled('widget.plan_snapshot', error));
     }
   }
 
@@ -586,6 +657,8 @@ class NexWidgetBridge {
       await _channel.invokeMethod<void>('pushWidgets', {
         'locale': preferences.locale?.languageCode,
         'accent': preferences.accentSeed,
+        'captureSecondary': preferences.captureWidgetSecondary.name,
+        'solar': preferences.solarCalendar,
       });
     } on MissingPluginException {
       // No native half on this platform — nothing to refresh.
@@ -615,6 +688,8 @@ class NexWidgetBridge {
     _subscription = null;
     unawaited(_cycleSubscription?.cancel());
     _cycleSubscription = null;
+    unawaited(_planSubscription?.cancel());
+    _planSubscription = null;
     preferences.removeListener(_onPreferencesChanged);
   }
 }

@@ -355,9 +355,16 @@ open class MainActivity : FlutterFragmentActivity() {
             // written; this is only the nudge that tells them to look. One
             // explicit broadcast per provider — the same path a system update
             // takes, so there is one rendering code path and not two.
+            "pushPlanWidget" -> {
+                NexWidgetActions.refreshPlan(applicationContext)
+                result.success(null)
+            }
             "pushWidgets" -> {
-                NexWidgetAppearance.save(applicationContext,
-                    call.argument<String>("locale"), call.argument<String>("accent"))
+                NexWidgetAppearance.save(
+                    applicationContext,
+                    call.argument<String>("locale"), call.argument<String>("accent"),
+                    call.argument<String>("captureSecondary"), call.argument<Boolean>("solar") == true,
+                )
                 NexWidgetActions.refreshAll(applicationContext)
                 // The quick-capture row and the tile speak the app's language
                 // too (LOC-03): the row is re-posted if it is on, and the tile
@@ -766,6 +773,11 @@ open class MainActivity : FlutterFragmentActivity() {
         // like every other route in.
         if (intent?.action == ACTION_OPEN_CYCLE) {
             return enqueue(mapOf("type" to "open_cycle"), live)
+        }
+        if (intent?.action == ACTION_OPEN_PLAN) {
+            val id = intent.getStringExtra(EXTRA_PLAN_ENTRY_ID)
+            val payload = mapOf("type" to "open_plan")
+            return enqueue(if (id == null) payload else payload + ("id" to id), live)
         }
         // A file handed to Nex to open, rather than shared into it: a .md
         // tapped in a file manager, or Telegram's "Open in". Same payload as
@@ -1338,5 +1350,7 @@ open class MainActivity : FlutterFragmentActivity() {
 
         /** Sent by a tap on either Cycle widget; carries nothing. */
         const val ACTION_OPEN_CYCLE = "com.sanyzrn.nex.OPEN_CYCLE"
+        const val ACTION_OPEN_PLAN = "com.sanyzrn.nex.OPEN_PLAN"
+        const val EXTRA_PLAN_ENTRY_ID = "plan_entry_id"
     }
 }

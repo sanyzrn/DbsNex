@@ -1031,13 +1031,31 @@ abstract class AppLocalizations {
   /// Title of the widget settings screen and its row in Settings
   ///
   /// In en, this message translates to:
-  /// **'Home screen widget'**
+  /// **'Home screen widgets'**
   String get widgetSettingsTitle;
+
+  /// No description provided for @widgetSettingsCapturePair.
+  ///
+  /// In en, this message translates to:
+  /// **'Second shortcut in compact Capture'**
+  String get widgetSettingsCapturePair;
+
+  /// No description provided for @widgetSettingsPlanTitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Show titles in Today in Plan'**
+  String get widgetSettingsPlanTitles;
+
+  /// No description provided for @widgetSettingsPlanTitlesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Times and item types stay visible when your agenda is shown.'**
+  String get widgetSettingsPlanTitlesHint;
 
   /// Explains what the widget settings do
   ///
   /// In en, this message translates to:
-  /// **'By default the widget shows the top of your timeline. These narrow it down.'**
+  /// **'Choose which notes the Timeline widget shows.'**
   String get widgetSettingsIntro;
 
   /// Heading above the note-type filter chips
@@ -1091,13 +1109,13 @@ abstract class AppLocalizations {
   /// Switch that lets the widget keep showing notes while the app lock is closed
   ///
   /// In en, this message translates to:
-  /// **'Show notes while Nex is locked'**
+  /// **'Show widget content while Nex is locked'**
   String get widgetSettingsWhenLocked;
 
   /// Explains both sides of the show-while-locked switch
   ///
   /// In en, this message translates to:
-  /// **'Off, the widget empties itself whenever the lock closes. On, your notes stay on the home screen, where anyone holding the phone can read them.'**
+  /// **'Notes, recaps, and your Plan agenda stay visible on the home screen when this is on.'**
   String get widgetSettingsWhenLockedHint;
 
   /// Tooltip of the lock button on the timeline
@@ -11933,7 +11951,7 @@ abstract class AppLocalizations {
   /// Action in link details that opens the in-app article reading view.
   ///
   /// In en, this message translates to:
-  /// **'Read'**
+  /// **'Read in Nex'**
   String get readArticle;
 
   /// Short badge indicating an offline reading copy is stored on this device.

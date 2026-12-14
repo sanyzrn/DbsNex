@@ -12,4 +12,7 @@
     style="@style/NexWidget.Recap"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:gravity="center_vertical|start"
+    android:textDirection="firstStrong"
     android:background="?android:attr/selectableItemBackground" />

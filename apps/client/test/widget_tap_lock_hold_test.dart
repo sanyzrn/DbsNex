@@ -10,6 +10,7 @@ import 'package:nex_client/platform/os_capture_bridge.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
+import 'package:nex_client/widgets/commitments_sheet.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -116,6 +117,32 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a cold Plan row waits for unlock and opens scheduled controls', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final note = (await services.captureText('Still waiting'))!;
+    final scheduled = (await services.scheduleNote(
+      note.id,
+      DateTime(now.year, now.month, now.day, 23, 59, 59),
+    ))!;
+    await bridge.handle({
+      'type': 'open_plan',
+      'id': 'scheduled:${scheduled.id}',
+    });
+    await pumpLocked(tester);
+    expect(find.byType(RecurringScreen), findsNothing);
+
+    locked.value = false;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecurringScreen), findsOneWidget);
+    expect(find.text('Deliver now'), findsOneWidget);
+    expect((await services.scheduledNotes()).single.id, scheduled.id);
+    await tester.pumpWidget(const SizedBox());
+    await services.discardScheduled(scheduled.id);
   });
 
   testWidgets('a capture keyboard shortcut does nothing behind the lock', (

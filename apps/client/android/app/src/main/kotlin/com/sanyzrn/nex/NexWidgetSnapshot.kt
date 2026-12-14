@@ -1,11 +1,12 @@
 package com.sanyzrn.nex
 
 import android.content.Context
+import android.text.format.DateFormat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
-import java.util.Locale
+import java.util.Date
 
 /**
  * The denormalized snapshot the Dart side writes for the home-screen widgets.
@@ -144,39 +145,13 @@ data class NexWidgetSnapshot(
     }
 }
 
-/**
- * Relative time in the widget's own words, using the same buckets the
- * timeline cards use (`nexRelativeTimeOf` in packages/ui): now, Xm, Xh, Xd,
- * Xw, Xmo, Xy — "الان", "۵ دقیقه قبل" and so on in Persian.
- *
- * Labels are Android string resources, so `values-fa` answers for Persian
- * without any of this code knowing about it. The count is formatted with the
- * resource's own locale so a Persian device reads "۵", not "5" — Java's
- * `%d` follows the locale it is handed, and `fa` without a region still
- * formats through Persian digits, but `fa_IR` is pinned anyway so the
- * choice does not drift with the device's country setting.
- *
- * Computed at render time, never stored: a label baked into the snapshot
- * would say "5m" for hours, because nothing wakes a widget to re-render it.
- * From the epoch in the file, every re-render (a data push, a resize, a
- * locale change) relabels honestly.
- */
+/** A timeline timestamp stays accurate even when the launcher keeps the same views. */
 object NexWidgetTime {
-
-    fun label(context: Context, epochMs: Long, nowMs: Long): String {
-        val resources = context.resources
-        val locale = resources.configuration.locales[0]
-        val formatLocale = if (locale.language == "fa") Locale("fa", "IR") else locale
-        val minutes = ((nowMs - epochMs) / 60_000L).coerceAtLeast(0L)
-        val (resource, count) = when {
-            minutes < 1 -> return resources.getString(R.string.widget_time_now)
-            minutes < 60 -> R.string.widget_time_minutes to minutes
-            minutes < 60L * 24 -> R.string.widget_time_hours to minutes / 60
-            minutes < 60L * 24 * 7 -> R.string.widget_time_days to minutes / (60 * 24)
-            minutes < 60L * 24 * 30 -> R.string.widget_time_weeks to minutes / (60 * 24 * 7)
-            minutes < 60L * 24 * 365 -> R.string.widget_time_months to minutes / (60 * 24 * 30)
-            else -> R.string.widget_time_years to minutes / (60L * 24 * 365)
-        }
-        return String.format(formatLocale, resources.getString(resource), count)
+    fun label(context: Context, epochMs: Long): String {
+        val date = Date(epochMs)
+        return listOf(
+            DateFormat.getMediumDateFormat(context).format(date),
+            DateFormat.getTimeFormat(context).format(date),
+        ).joinToString(" · ")
     }
 }

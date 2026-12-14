@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 
 /**
@@ -56,6 +57,8 @@ object NexWidgetActions {
     private const val RC_OPEN_NOTE = 0x4E650003
     private const val RC_REFRESH_RECAP = 0x4E650004
     private const val RC_OPEN_CYCLE = 0x4E650005
+    private const val RC_OPEN_PLAN = 0x4E650006
+    private const val RC_RECAP_ROW = 0x4E650007
 
     // One per capture-row button. The mode rides in an extra, and extras do
     // not take part in PendingIntent matching — five buttons sharing one
@@ -138,6 +141,22 @@ object NexWidgetActions {
             textCaptureIntent(context).putExtra(NexQuickCapture.EXTRA_CAPTURE_MODE, mode)
         }
 
+    /** Each row has its own immutable intent identity. Extras alone do not distinguish taps. */
+    fun openPlan(context: Context, entryId: String? = null): PendingIntent =
+        activity(context, RC_OPEN_PLAN) {
+            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_PLAN)
+                .addFlags(launchFlags).apply {
+                    if (entryId != null) {
+                        data = Uri.Builder().scheme("nex-widget").authority("plan")
+                            .appendPath(entryId).build()
+                        putExtra(MainActivity.EXTRA_PLAN_ENTRY_ID, entryId)
+                    }
+                }
+        }
+
+    fun openRecapRowTemplate(context: Context): PendingIntent =
+        collectionTemplate(context, RC_RECAP_ROW, openAppIntent(context))
+
     /** Opens the timeline and asks it for a new brief (FR-8 / ADR-027). */
     fun refreshRecapIntent(context: Context): Intent =
         Intent(context, MainActivity::class.java)
@@ -155,13 +174,15 @@ object NexWidgetActions {
      * PendingIntent would silently swallow it — every row would open the app
      * with no note at all.
      */
-    fun openNoteTemplate(context: Context): PendingIntent {
-        val intent = openNoteIntent(context)
+    fun openNoteTemplate(context: Context): PendingIntent =
+        collectionTemplate(context, RC_OPEN_NOTE, openNoteIntent(context))
+
+    private fun collectionTemplate(context: Context, requestCode: Int, intent: Intent): PendingIntent {
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             flags = flags or PendingIntent.FLAG_MUTABLE
         }
-        return PendingIntent.getActivity(context, RC_OPEN_NOTE, intent, flags)
+        return PendingIntent.getActivity(context, requestCode, intent, flags)
     }
 
     private inline fun activity(
@@ -190,17 +211,25 @@ object NexWidgetActions {
             CaptureWidgetProvider::class.java,
             TimelineWidgetProvider::class.java,
             RecapWidgetProvider::class.java,
+            PlanWidgetProvider::class.java,
             CycleWidgetProvider::class.java,
             CycleDiscreetWidgetProvider::class.java,
         )
-        for (provider in providers) {
-            val ids = manager.getAppWidgetIds(ComponentName(context, provider))
-            if (ids.isEmpty()) continue
-            val update = Intent(context, provider).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-            }
-            context.sendBroadcast(update)
+        for (provider in providers) refresh(context, manager, provider)
+    }
+
+    fun refreshPlan(context: Context) {
+        val manager = AppWidgetManager.getInstance(context) ?: return
+        refresh(context, manager, PlanWidgetProvider::class.java)
+    }
+
+    private fun refresh(context: Context, manager: AppWidgetManager, provider: Class<*>) {
+        val ids = manager.getAppWidgetIds(ComponentName(context, provider))
+        if (ids.isEmpty()) return
+        val update = Intent(context, provider).apply {
+            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
         }
+        context.sendBroadcast(update)
     }
 }

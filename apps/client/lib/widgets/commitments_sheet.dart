@@ -1,4 +1,6 @@
 import 'feature_label.dart';
+import '../platform/plan_widget_snapshot.dart';
+import 'plan_calendar_model.dart';
 import 'plan_calendar_sheets.dart';
 import 'recurring_attachments.dart';
 import 'recurring_calendar.dart';
@@ -46,10 +48,12 @@ class RecurringScreen extends StatefulWidget {
     super.key,
     required this.services,
     this.asPlan = false,
+    this.initialPlanEntryId,
   });
 
   final NexServices services;
   final bool asPlan;
+  final String? initialPlanEntryId;
 
   static Future<void> show(
     BuildContext context, {
@@ -77,7 +81,7 @@ class _RecurringScreenState extends State<RecurringScreen>
     WidgetsBinding.instance.addObserver(this);
     widget.services.preferences.addListener(_onPrefs);
     _startClock();
-    unawaited(_load());
+    unawaited(_load().then((_) => _openInitialPlanEntry()));
   }
 
   void _onPrefs() {

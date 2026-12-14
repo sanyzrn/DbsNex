@@ -59,6 +59,7 @@ extension NexLibraryServices on NexServices {
   Future<NexCommitment> saveCommitment(NexCommitment commitment) async {
     final saved = await _inReminderLane(() async {
       final saved = await worker.saveCommitment(commitment);
+      _planController.add(null);
       await reminders.scheduleCommitment(saved);
       return saved;
     });
@@ -74,7 +75,10 @@ extension NexLibraryServices on NexServices {
   Future<NexCommitment?> markCommitmentMet(String id, {DateTime? at}) async {
     final next = await _inReminderLane(() async {
       final next = await worker.markCommitmentMet(id, at: at);
-      if (next != null) await reminders.scheduleCommitment(next);
+      if (next != null) {
+        _planController.add(null);
+        await reminders.scheduleCommitment(next);
+      }
       return next;
     });
     _queueDailyNudge();
@@ -84,6 +88,7 @@ extension NexLibraryServices on NexServices {
   Future<void> deleteCommitment(String id) async {
     await _inReminderLane(() async {
       await worker.deleteCommitment(id);
+      _planController.add(null);
       await reminders.cancelCommitment(id);
     });
     _queueDailyNudge();

@@ -611,11 +611,21 @@ class AppLocalizationsFa extends AppLocalizations {
   String get notificationSoundUnavailable => 'این گوشی چنین صفحه‌ای ندارد.';
 
   @override
-  String get widgetSettingsTitle => 'ویجت صفحهٔ خانه';
+  String get widgetSettingsTitle => 'ویجت‌های صفحهٔ اصلی';
+
+  @override
+  String get widgetSettingsCapturePair => 'میان‌بر دوم در ویجت کوچک ثبت';
+
+  @override
+  String get widgetSettingsPlanTitles => 'نمایش عنوان‌ها در برنامهٔ امروز';
+
+  @override
+  String get widgetSettingsPlanTitlesHint =>
+      'وقتی برنامه نمایش داده می‌شود، ساعت و نوع هر مورد پیداست.';
 
   @override
   String get widgetSettingsIntro =>
-      'به‌طور پیش‌فرض ویجت ابتدای تایم‌لاین را نشان می‌دهد. اینها محدودش می‌کنند.';
+      'انتخاب کنید ویجت خط زمانی کدام یادداشت‌ها را نشان دهد.';
 
   @override
   String get widgetSettingsKinds => 'نوع یادداشت';
@@ -644,11 +654,12 @@ class AppLocalizationsFa extends AppLocalizations {
       'روشن باشد، سنجاق‌شده‌ها مثل خود Nex بالا می‌نشینند. خاموش باشد، همان‌جایی می‌مانند که تاریخشان می‌گوید، انگار اصلاً سنجاق نشده‌اند.';
 
   @override
-  String get widgetSettingsWhenLocked => 'نمایش یادداشت‌ها وقتی Nex قفل است';
+  String get widgetSettingsWhenLocked =>
+      'نمایش محتوای ویجت‌ها وقتی نکس قفل است';
 
   @override
   String get widgetSettingsWhenLockedHint =>
-      'خاموش باشد، ویجت هر بار که قفل بسته می‌شود خالی می‌شود. روشن باشد، یادداشت‌ها روی صفحهٔ اصلی می‌مانند و هرکس گوشی دستش باشد می‌تواند بخواندشان.';
+      'اگر روشن باشد، یادداشت‌ها، خلاصه و برنامهٔ امروز حتی وقتی نکس قفل است روی صفحهٔ اصلی دیده می‌شوند.';
 
   @override
   String get securityLockNow => 'همین حالا قفل کن';
@@ -7625,7 +7636,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get syncServerHint => 'https://sync.example.com';
 
   @override
-  String get readArticle => 'خواندن';
+  String get readArticle => 'خواندن در نکس';
 
   @override
   String get readArticleOfflineBadge => 'آفلاین';

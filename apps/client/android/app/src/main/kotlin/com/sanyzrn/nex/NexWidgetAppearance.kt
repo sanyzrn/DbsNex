@@ -58,10 +58,22 @@ object NexWidgetAppearance {
         return target
     }
 
-    fun save(context: Context, locale: String?, accent: String?) {
+    fun save(context: Context, locale: String?, accent: String?, secondary: String?, solar: Boolean) {
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
-            .putString("locale", locale).putString("accent", accent).apply()
+            .putString("locale", locale).putString("accent", accent)
+            .putString("captureSecondary", secondary).putBoolean("solar", solar).apply()
     }
+
+    fun captureSecondary(context: Context): String? = when (
+        val choice = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+            .getString("captureSecondary", null)
+    ) {
+        "camera" -> NexQuickCapture.MODE_PHOTO
+        else -> choice
+    }
+
+    fun solar(context: Context): Boolean = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        .getBoolean("solar", false)
 
     fun localized(context: Context): Context {
         val language = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)

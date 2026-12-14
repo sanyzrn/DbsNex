@@ -15,7 +15,21 @@
     <string name="widget_recap_picker_label">Smart summary</string>
 
     <string name="widget_capture_label">Capture</string>
-    <string name="widget_capture_description">Capture a thought without opening Nex first</string>
+    <string name="widget_capture_description">Start a note, voice recording, photo, or checklist with one tap</string>
+    <string name="widget_plan_label">Today in Plan</string>
+    <string name="widget_plan_description">See upcoming items on today’s Plan agenda</string>
+    <string name="widget_plan_open">%1$s, %2$s. Open Plan for today</string>
+    <string name="widget_plan_empty">Nothing else scheduled today</string>
+    <string name="widget_plan_refresh">Open Nex to update today’s agenda</string>
+    <string name="widget_plan_locked">Unlock Nex to see your agenda</string>
+    <string name="widget_plan_compact">Tap to see today’s agenda</string>
+    <string name="widget_plan_recurring">Recurring item</string>
+    <string name="widget_plan_advance">Advance alert</string>
+    <string name="widget_plan_scheduled">Scheduled note</string>
+    <string name="widget_plan_reminder">Note reminder</string>
+    <string name="widget_plan_archive">Archive return</string>
+    <string name="widget_plan_nudge">Daily Nudge</string>
+    <string name="widget_spoken_separator">", "</string>
     <string name="widget_timeline_description">The top of your timeline, with a capture button</string>
     <string name="widget_recap_description">What is waiting on you, in a few lines</string>
 

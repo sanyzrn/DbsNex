@@ -555,6 +555,61 @@ String nexCadenceLabel(AppLocalizations l10n, NexCadence cadence, int every) =>
     };
 
 extension _CommitmentList on _RecurringScreenState {
+  Future<void> _openInitialPlanEntry() async {
+    final id = widget.initialPlanEntryId;
+    if (!mounted || id == null || !widget.asPlan) return;
+    final now = DateTime.now();
+    final day = PlanWidgetSnapshot.day(now);
+    final services = widget.services;
+    final data = await PlanWidgetSnapshot.load(
+      services,
+      from: day,
+      until: PlanWidgetSnapshot.day(day, 1),
+    );
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final prefs = services.preferences;
+    if (prefs.appLockEnabled && prefs.appLockClosed) return;
+    final entries = buildPlanCalendarEntries(
+      data,
+      from: day,
+      to: day,
+      now: now,
+    );
+    final entry = entries[day]?.where((entry) => entry.id == id).firstOrNull;
+    if (entry == null) return;
+    switch (entry.kind) {
+      case PlanEntryKind.recurring:
+        await _edit(entry.commitment!);
+      case PlanEntryKind.scheduledNote:
+        await _openPlanScheduled(entry.scheduledNote!);
+      case PlanEntryKind.noteReminder:
+      case PlanEntryKind.archiveReturn:
+        await _openPlanNote(entry.note!);
+      case PlanEntryKind.dailyNudge:
+        await _openPlanNudge();
+    }
+  }
+
+  Future<void> _openPlanScheduled(ScheduledNote note) async {
+    final changed = await nexShowScheduledNoteSheet(
+      context,
+      services: widget.services,
+      note: note,
+    );
+    if (changed && mounted) await _load();
+  }
+
+  Future<void> _openPlanNote(Note note) async {
+    await nexOpenPlanNote(context, services: widget.services, note: note);
+    if (mounted) await _load();
+  }
+
+  Future<void> _openPlanNudge() => nexShowDailyNudgeSheet(
+    context,
+    services: widget.services,
+    preferences: widget.services.preferences,
+  );
+
   Widget _buildPlanCalendar(List<NexCommitment> shown) => RecurringCalendar(
     commitments: shown,
     scheduledNotes: _scheduledNotes,
@@ -566,32 +621,10 @@ extension _CommitmentList on _RecurringScreenState {
     solar: widget.services.solarCalendar,
     onActions: (c) => unawaited(_actions(c)),
     onOpenCommitment: (c) => unawaited(_edit(c)),
-    onOpenScheduledNote: (n) => unawaited(
-      nexShowScheduledNoteSheet(
-        context,
-        services: widget.services,
-        note: n,
-      ).then((changed) {
-        if (changed && mounted) unawaited(_load());
-      }),
-    ),
-    onOpenReminderNote: (n) => unawaited(
-      nexOpenPlanNote(context, services: widget.services, note: n).then((_) {
-        if (mounted) unawaited(_load());
-      }),
-    ),
-    onOpenArchiveNote: (n) => unawaited(
-      nexOpenPlanNote(context, services: widget.services, note: n).then((_) {
-        if (mounted) unawaited(_load());
-      }),
-    ),
-    onOpenDailyNudge: () => unawaited(
-      nexShowDailyNudgeSheet(
-        context,
-        services: widget.services,
-        preferences: widget.services.preferences,
-      ),
-    ),
+    onOpenScheduledNote: (note) => unawaited(_openPlanScheduled(note)),
+    onOpenReminderNote: (note) => unawaited(_openPlanNote(note)),
+    onOpenArchiveNote: (note) => unawaited(_openPlanNote(note)),
+    onOpenDailyNudge: () => unawaited(_openPlanNudge()),
   );
 
   List<Widget> _grouped(

@@ -107,6 +107,57 @@ void main() {
     home: home,
   );
 
+  for (final (language, label) in [
+    ('en', 'Read in Nex'),
+    ('fa', 'خواندن در نکس'),
+  ]) {
+    testWidgets(
+      'the link card has a separate compact reader action in $language',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final h = await NexTestHarness.create();
+        addTearDown(h.dispose);
+        final note = (await h.services.captureLink(sampleEnglish.url))!;
+        await h.services.articles.save(note.id, sampleEnglish);
+        await tester.pumpWidget(
+          wrapApp(
+            locale: Locale(language),
+            textScaler: const TextScaler.linear(1.4),
+            home: Scaffold(
+              body: NoteDetailSheet(
+                services: h.services,
+                preferences: h.preferences,
+                noteId: note.id,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final card = find.byKey(const ValueKey('link-detail-card'));
+        final read = find.byKey(const ValueKey('link-detail-read'));
+        final open = find.byKey(const ValueKey('link-detail-open'));
+        expect(find.descendant(of: card, matching: read), findsOneWidget);
+        expect(find.descendant(of: card, matching: open), findsOneWidget);
+        expect(find.descendant(of: open, matching: read), findsNothing);
+        expect(
+          find.descendant(of: read, matching: find.text(label)),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSize(read).width,
+          lessThan(tester.getSize(card).width),
+        );
+        expect(
+          find.byKey(const ValueKey('link-detail-offline-badge')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Read fetches only on tap, saves offline, survives restart without internet, and removes copy without touching note',
     (tester) async {

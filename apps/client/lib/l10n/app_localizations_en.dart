@@ -626,11 +626,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'This phone has no screen for that.';
 
   @override
-  String get widgetSettingsTitle => 'Home screen widget';
+  String get widgetSettingsTitle => 'Home screen widgets';
+
+  @override
+  String get widgetSettingsCapturePair => 'Second shortcut in compact Capture';
+
+  @override
+  String get widgetSettingsPlanTitles => 'Show titles in Today in Plan';
+
+  @override
+  String get widgetSettingsPlanTitlesHint =>
+      'Times and item types stay visible when your agenda is shown.';
 
   @override
   String get widgetSettingsIntro =>
-      'By default the widget shows the top of your timeline. These narrow it down.';
+      'Choose which notes the Timeline widget shows.';
 
   @override
   String get widgetSettingsKinds => 'Kinds of note';
@@ -659,11 +669,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'On, pinned notes sit at the top the way they do in Nex. Off, they stay wherever their own date puts them, as though they were not pinned.';
 
   @override
-  String get widgetSettingsWhenLocked => 'Show notes while Nex is locked';
+  String get widgetSettingsWhenLocked =>
+      'Show widget content while Nex is locked';
 
   @override
   String get widgetSettingsWhenLockedHint =>
-      'Off, the widget empties itself whenever the lock closes. On, your notes stay on the home screen, where anyone holding the phone can read them.';
+      'Notes, recaps, and your Plan agenda stay visible on the home screen when this is on.';
 
   @override
   String get securityLockNow => 'Lock now';
@@ -7732,7 +7743,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncServerHint => 'https://sync.example.com';
 
   @override
-  String get readArticle => 'Read';
+  String get readArticle => 'Read in Nex';
 
   @override
   String get readArticleOfflineBadge => 'Offline';

@@ -9,33 +9,11 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 
-/**
- * The Capture widget: Nex's capture reflex on the home screen (FR-8.1,
- * ADR-027). One accent tile, one action — a tap opens Nex straight into text
- * capture, the same sheet the timeline's own button opens, with zero fields
- * to fill before typing.
- *
- * There is deliberately no data in this widget and therefore no snapshot, no
- * update channel and no privacy state to manage: a capture is typed inside
- * the app, behind the app-lock gate when that is on, so the tile renders
- * identically whether the library is locked, empty or full. Everything about
- * it that can change — the label's language, the theme, the wallpaper-derived
- * colors — is resolved from resources at render time.
- *
- * One tile, two shapes. Android 12's widget picker sizes widgets in cells and
- * older launchers resize in raw dp; both end up here either way, in
- * `onUpdate` or in `onAppWidgetOptionsChanged`. At one cell wide the tile is
- * the glyph alone, mirroring the timeline's capture button; stretched to two
- * cells or more it grows the "Capture" label, so the wide shape still reads
- * as a verb and not as a brand block. The break sits at 100dp: one cell is
- * 40–57dp of usable width on every grid this app can be placed on, and two
- * cells never come back under 110dp.
- */
+/** Existing one-cell instances stay usable; two-cell instances show a pair. */
 class CaptureWidgetProvider : AppWidgetProvider() {
-
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) {
-            manager.updateAppWidget(id, views(context, manager, id))
+            manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id)))
         }
     }
 
@@ -45,56 +23,66 @@ class CaptureWidgetProvider : AppWidgetProvider() {
         id: Int,
         newOptions: Bundle?,
     ) {
-        manager.updateAppWidget(id, views(context, manager, id))
+        manager.updateAppWidget(id, views(context, newOptions ?: manager.getAppWidgetOptions(id)))
     }
 
-    /**
-     * A locale change re-renders every running widget with the new strings —
-     * RemoteViews carry the *rendered* text, not the resource reference, so
-     * nothing else would pick up `values-fa` on a device that switched.
-     */
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
             val manager = AppWidgetManager.getInstance(context) ?: return
-            val ids = manager.getAppWidgetIds(ComponentName(context, this::class.java))
-            onUpdate(context, manager, ids)
+            onUpdate(context, manager, manager.getAppWidgetIds(ComponentName(context, javaClass)))
         }
     }
 
-    private fun views(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
-        val options = manager.getAppWidgetOptions(id)
-        val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= WIDE_AT_DP
-        val displayContext = NexWidgetAppearance.localized(context)
+    private fun views(context: Context, options: Bundle): RemoteViews {
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110)
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 48)
+        val display = NexWidgetAppearance.localized(context)
+        if (width in 1 until 96) return singleTile(context, display)
+        val modes = if (width >= 200) MODES else listOf(
+            MODES.first(),
+            MODES.firstOrNull { it.mode == NexWidgetAppearance.captureSecondary(context) }
+                ?: MODES[1],
+        )
+        val views = RemoteViews(context.packageName, R.layout.widget_capture_shortcuts)
+        views.setInt(R.id.nex_quick_capture_root, "setLayoutDirection",
+            display.resources.configuration.layoutDirection)
+        views.removeAllViews(R.id.nex_quick_capture_root)
+        val accent = NexWidgetAppearance.iconAccent(context)
+        for (mode in modes) {
+            val button = RemoteViews(context.packageName, R.layout.widget_capture_shortcut)
+            button.setImageViewResource(R.id.nex_quick_capture_icon, mode.icon)
+            NexWidgetAppearance.applyTint(button, R.id.nex_quick_capture_icon, accent)
+            button.setTextViewText(R.id.nex_quick_capture_label, display.getString(mode.label))
+            button.setViewVisibility(R.id.nex_quick_capture_label,
+                if (height >= 46 && width >= modes.size * 52) View.VISIBLE else View.GONE)
+            button.setContentDescription(R.id.nex_quick_capture_button, display.getString(mode.description))
+            button.setOnClickPendingIntent(R.id.nex_quick_capture_button, NexWidgetActions.capture(context, mode.mode))
+            views.addView(R.id.nex_quick_capture_root, button)
+        }
+        return views
+    }
+
+    private fun singleTile(context: Context, display: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.capture_widget)
         val accent = NexWidgetAppearance.accent(context)
         NexWidgetAppearance.applyTint(views, R.id.nex_widget_capture_fill, accent)
         val foreground = accent?.let { NexWidgetAppearance.foreground(it) }
             ?: context.getColor(R.color.nex_widget_on_accent)
-        views.setTextColor(R.id.nex_widget_capture_label, foreground)
         NexWidgetAppearance.applyTint(views, R.id.nex_widget_capture_plus, foreground)
-        views.setInt(R.id.nex_widget_capture_root, "setLayoutDirection", displayContext.resources.configuration.layoutDirection)
-        views.setTextViewText(
-            R.id.nex_widget_capture_label,
-            displayContext.getString(R.string.widget_capture_label),
-        )
-        views.setViewVisibility(
-            R.id.nex_widget_capture_label,
-            if (wide) View.VISIBLE else View.GONE,
-        )
-        views.setOnClickPendingIntent(
-            R.id.nex_widget_capture_root,
-            NexWidgetActions.textCapture(context),
-        )
-        views.setContentDescription(
-            R.id.nex_widget_capture_root,
-            displayContext.getString(R.string.widget_a11y_capture),
-        )
+        views.setContentDescription(R.id.nex_widget_capture_root, display.getString(R.string.widget_a11y_capture_note))
+        views.setOnClickPendingIntent(R.id.nex_widget_capture_root, NexWidgetActions.textCapture(context))
         return views
     }
 
+    private data class Shortcut(val mode: String, val label: Int, val description: Int, val icon: Int)
+
     private companion object {
-        /** From here up the tile shows its label (two cells on any grid). */
-        const val WIDE_AT_DP = 100
+        val MODES = listOf(
+            Shortcut(NexQuickCapture.MODE_TEXT, R.string.widget_type_text, R.string.widget_a11y_capture_note, R.drawable.nex_widget_ic_type_text),
+            Shortcut(NexQuickCapture.MODE_VOICE, R.string.widget_type_voice, R.string.widget_a11y_capture_voice, R.drawable.nex_widget_ic_type_voice),
+            Shortcut(NexQuickCapture.MODE_PHOTO, R.string.widget_type_photo, R.string.widget_a11y_capture_camera, R.drawable.nex_widget_ic_camera),
+            Shortcut(NexQuickCapture.MODE_CHECKLIST, R.string.widget_type_checklist, R.string.widget_a11y_capture_checklist, R.drawable.nex_widget_ic_type_checklist),
+        )
     }
 }

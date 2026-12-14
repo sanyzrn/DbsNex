@@ -42,6 +42,9 @@ enum PendingOsRequestKind {
   /// A tap on one of the Cycle widgets: open «Cycle», behind the app lock
   /// like everything else.
   openCycle,
+
+  /// The Plan widget header or one of today's rows.
+  openPlan,
 }
 
 /// Which capture a quick-capture notification button asked for (W5.2).
@@ -72,13 +75,18 @@ enum OsCaptureMode {
 
 /// One of those requests, with whatever it carries.
 class PendingOsRequest {
-  const PendingOsRequest.capture([this.captureMode])
-    : kind = PendingOsRequestKind.capture,
-      noteId = null;
+  const PendingOsRequest._(
+    this.kind, {
+    this.noteId,
+    this.captureMode,
+    this.planEntryId,
+  });
 
-  const PendingOsRequest.openNote(String this.noteId)
-    : kind = PendingOsRequestKind.openNote,
-      captureMode = null;
+  const PendingOsRequest.capture([OsCaptureMode? mode])
+    : this._(PendingOsRequestKind.capture, captureMode: mode);
+
+  const PendingOsRequest.openNote(String id)
+    : this._(PendingOsRequestKind.openNote, noteId: id);
 
   /// The Recap widget's refresh button, which is a request to open the app.
   ///
@@ -90,25 +98,23 @@ class PendingOsRequest {
   /// re-asks the way its own refresh button does, and the new brief lands on
   /// the home screen through the snapshot a moment later.
   const PendingOsRequest.refreshRecap()
-    : kind = PendingOsRequestKind.refreshRecap,
-      noteId = null,
-      captureMode = null;
+    : this._(PendingOsRequestKind.refreshRecap);
 
   const PendingOsRequest.openTimeline()
-    : kind = PendingOsRequestKind.openTimeline,
-      noteId = null,
-      captureMode = null;
+    : this._(PendingOsRequestKind.openTimeline);
 
-  const PendingOsRequest.openCycle()
-    : kind = PendingOsRequestKind.openCycle,
-      noteId = null,
-      captureMode = null;
+  const PendingOsRequest.openCycle() : this._(PendingOsRequestKind.openCycle);
+
+  const PendingOsRequest.openPlan([String? entryId])
+    : this._(PendingOsRequestKind.openPlan, planEntryId: entryId);
 
   final PendingOsRequestKind kind;
 
   /// The note to open. Non-null exactly when [kind] is
   /// [PendingOsRequestKind.openNote].
   final String? noteId;
+
+  final String? planEntryId;
 
   /// For a capture: the kind a notification button named, or null for the
   /// capture sheet.

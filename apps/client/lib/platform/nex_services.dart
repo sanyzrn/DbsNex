@@ -224,6 +224,9 @@ class NexServices {
   /// Fires after anything in «Cycle» is written — what the Cycle widgets
   /// redraw on. Its own stream: a period is not a note, and the timeline's
   /// listeners have no business waking for one.
+  final _planController = StreamController<void>.broadcast();
+  Stream<void> get planChanges => _planController.stream;
+
   final _cycleController = StreamController<void>.broadcast();
   Stream<void> get cycleChanges => _cycleController.stream;
 
@@ -776,6 +779,7 @@ class NexServices {
     _scheduledTimer?.cancel();
     await _timelineController.close();
     await _cycleController.close();
+    await _planController.close();
     await _moduleController.close();
     await _moduleDraftController.close();
     await _closeOnce();
