@@ -36,7 +36,8 @@ class PlanAgendaTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final persian = l10n.localeName == 'fa';
-    final minimal = context.nexVisualStyle.minimal;
+    final minimal =
+        context.nexVisualStyle.minimal && !MediaQuery.highContrastOf(context);
     final style = nexPlanKindStyle(context, entry.kind);
     final accent = entry.isOverdue ? scheme.error : style.color;
     final muted = entry.isOptional || entry.isAdvanceAlert || entry.isDone;
@@ -61,161 +62,158 @@ class PlanAgendaTile extends StatelessWidget {
                   ),
           );
 
+    const clockWidth = NexSpacing.xl * 2;
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-      child: Material(
+      child: NexSurface(
         key: ValueKey('plan-entry-${entry.id}'),
         color: background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NexRadius.lg),
-          side: borderSide,
-        ),
-        clipBehavior: Clip.antiAlias,
+        border: borderSide,
         child: InkWell(
           onTap: onTap,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Leading accent strip distinguishes due items from softer
-                // advance heads-ups and optional Daily Nudge markers.
-                Container(
-                  width: entry.isOptional || entry.isAdvanceAlert ? 3 : 4,
-                  color: accent.withValues(
-                    alpha: entry.isOptional
-                        ? 0.4
-                        : entry.isAdvanceAlert
-                        ? 0.5
-                        : 0.85,
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      NexSpacing.sm + 2,
-                      NexSpacing.sm + 2,
-                      NexSpacing.sm,
-                      NexSpacing.sm + 2,
+          child: Stack(
+            children: [
+              // Keeps the day readable as a column of times even when
+              // details cause individual rows to grow.
+              PositionedDirectional(
+                start: NexSpacing.sm + clockWidth,
+                top: 0,
+                bottom: 0,
+                width: NexSpacing.sm,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    VerticalDivider(
+                      width: NexSpacing.sm,
+                      thickness: 1,
+                      color: accent.withValues(alpha: 0.32),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Leading clock + glyph column for rapid vertical scan.
-                        SizedBox(
-                          width: 60,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Text(
-                                  clock,
-                                  maxLines: 1,
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: muted
-                                        ? scheme.onSurfaceVariant
-                                        : entry.isOverdue
-                                        ? scheme.error
-                                        : scheme.onSurface,
-                                    fontWeight: muted
-                                        ? FontWeight.w500
-                                        : FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: NexSpacing.xs),
-                              Icon(
-                                entry.isAdvanceAlert
-                                    ? Icons.notifications_none_outlined
-                                    : style.icon,
-                                size: 16,
-                                color: accent.withValues(
-                                  alpha: muted ? 0.75 : 1,
-                                ),
-                              ),
-                            ],
-                          ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: muted ? background : accent,
+                        border: muted ? Border.all(color: accent) : null,
+                      ),
+                      child: const SizedBox.square(dimension: NexSpacing.sm),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(NexSpacing.sm),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: clockWidth,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: NexSpacing.sm,
                         ),
-                        const SizedBox(width: NexSpacing.xs + 2),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: NexSpacing.xs,
-                                runSpacing: NexSpacing.xs,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  _Pill(
-                                    label: style.label,
-                                    color: accent,
-                                    outlined:
-                                        entry.isOptional ||
-                                        entry.isAdvanceAlert,
-                                  ),
-                                  ?statusBadge,
-                                ],
-                              ),
-                              const SizedBox(height: NexSpacing.xs),
-                              Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                textDirection: nexDirectionOf(title),
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: entry.isOptional
-                                      ? FontWeight.w500
-                                      : FontWeight.w600,
-                                  color: entry.isDone
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                clock,
+                                maxLines: 1,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: muted
                                       ? scheme.onSurfaceVariant
+                                      : entry.isOverdue
+                                      ? scheme.error
                                       : scheme.onSurface,
-                                  decoration: entry.isDone
-                                      ? TextDecoration.lineThrough
-                                      : null,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              if (detail != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  detail,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: entry.isOverdue
-                                        ? scheme.error
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                            ),
+                            const SizedBox(height: NexSpacing.xs),
+                            Icon(
+                              entry.isAdvanceAlert
+                                  ? Icons.notifications_none_outlined
+                                  : style.icon,
+                              size: 16,
+                              color: accent,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textDirection: nexDirectionOf(title),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: entry.isOptional
+                                  ? FontWeight.w500
+                                  : FontWeight.w600,
+                              color: entry.isDone
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.onSurface,
+                              decoration: entry.isDone
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(height: NexSpacing.xs),
+                          Wrap(
+                            spacing: NexSpacing.xs,
+                            runSpacing: NexSpacing.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _Pill(
+                                label: style.label,
+                                color: accent,
+                                outlined:
+                                    entry.isOptional || entry.isAdvanceAlert,
+                              ),
+                              ?statusBadge,
                             ],
                           ),
-                        ),
-                        if (onMoveOrSnooze != null)
-                          IconButton(
-                            tooltip: l10n.planMoveOrSnooze,
-                            icon: const Icon(Icons.more_time),
-                            onPressed: onMoveOrSnooze,
-                          )
-                        else if (onTap != null)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: NexSpacing.xs,
+                          if (detail != null) ...[
+                            const SizedBox(height: NexSpacing.xs),
+                            Text(
+                              detail,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: entry.isOverdue
+                                    ? scheme.error
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.navigate_next,
-                              size: 20,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
+                    if (onMoveOrSnooze != null)
+                      IconButton(
+                        tooltip: l10n.planMoveOrSnooze,
+                        icon: const Icon(Icons.more_time),
+                        onPressed: onMoveOrSnooze,
+                      )
+                    else if (onTap != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: NexSpacing.xs,
+                        ),
+                        child: Icon(
+                          Icons.navigate_next,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

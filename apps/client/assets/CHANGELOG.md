@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Move through Plan at a glance.** The calendar gives the period and selected day more space, with directional transitions as you move between dates.
 - **Open Private vault from your profile menu.** Find passwords, bank cards and private saved messages together behind the lock.
 - **Keep Plan on the calendar.** Open the bottom menu to add a recurring item or go to the Recurring or Scheduled pages.
 - **See your active Home layout at a glance.** The profile menu highlights the current choices and opens the full layout controls from Screen layout.
