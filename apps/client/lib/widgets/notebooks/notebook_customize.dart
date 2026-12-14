@@ -48,6 +48,7 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
   Completer<void>? _persistIdle;
 
   bool get _personal => widget.base == null;
+  bool get _scopedBook => widget.store is NotebookFamilyScopedStore;
 
   /// A field the record's own rules lean on: the title, the date, the state
   /// — the keys a page is filed under. Hiding it changes what a record *is*,
@@ -522,12 +523,15 @@ class _NotebookTemplateSheetState extends State<_NotebookTemplateSheet> {
                       onPressed: _busy ? null : _reset,
                       child: Text(words(context, 'resetForm')),
                     ),
-                  TextButton.icon(
-                    key: const ValueKey('notebook-save-personal'),
-                    onPressed: _busy ? null : () => unawaited(_savePersonal()),
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    label: Text(words(context, 'savePersonal')),
-                  ),
+                  if (!_scopedBook)
+                    TextButton.icon(
+                      key: const ValueKey('notebook-save-personal'),
+                      onPressed: _busy
+                          ? null
+                          : () => unawaited(_savePersonal()),
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(words(context, 'savePersonal')),
+                    ),
                 ],
                 const SizedBox(height: NexSpacing.xs),
                 // Done, because every change is already saved: the button

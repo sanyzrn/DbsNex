@@ -27,18 +27,46 @@ const _notebookAfterKeys = ['resultPhoto', 'photo', 'after'];
       : (before: before, after: after);
 }
 
-/// The before-and-after gallery of a family of notebooks (2.9.18): every
-/// record that holds a photo reference, shown as the pair a comparison
-/// reads — «قبل» beside «بعد», in the reading direction — with the person
-/// and the day it belongs to. A reference that names no picture this
-/// library has stays in its record and says so here, rather than being
-/// dropped: the gallery is a way of reading the photos the records already
-/// keep, never a second copy of them.
+typedef _GalleryItem = ({
+  String? before,
+  String? after,
+  List<({NotebookField field, String reference})> extras,
+});
+
+_GalleryItem? _notebookGalleryItem(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+) {
+  final pair = _notebookPhotoPair(template, body);
+  final usedKeys = <String>{
+    if (pair?.before != null) ..._notebookBeforeKeys,
+    if (pair?.after != null) ..._notebookAfterKeys,
+  };
+  final extras = <({NotebookField field, String reference})>[];
+  for (final field in template.fields) {
+    if (field.hidden || field.input != NotebookInput.photo) continue;
+    if (usedKeys.contains(field.key)) continue;
+    final text = notebookText(body[field.key]);
+    if (text.isNotEmpty) extras.add((field: field, reference: text));
+  }
+  if (pair == null && extras.isEmpty) return null;
+  return (before: pair?.before, after: pair?.after, extras: extras);
+}
+
+/// The photo gallery of a notebook or family (2.9.18+): every record that
+/// holds a photo reference, shown as a before/after pair where applicable and
+/// with its field label for all other photo fields. A reference that names no
+/// picture this library has stays in its record and says so here.
 class _NotebookPhotoGallery extends StatefulWidget {
-  const _NotebookPhotoGallery({required this.store, required this.templates});
+  const _NotebookPhotoGallery({
+    required this.store,
+    required this.templates,
+    this.onOpenRecord,
+  });
 
   final NexModuleStore store;
   final List<NotebookTemplate> templates;
+  final ValueChanged<ModuleRecord>? onOpenRecord;
 
   @override
   State<_NotebookPhotoGallery> createState() => _NotebookPhotoGalleryState();
@@ -78,9 +106,9 @@ class _NotebookPhotoGalleryState extends State<_NotebookPhotoGallery> {
                 for (final page in pages)
                   if (page.body['archived'] != true)
                     if (byKey[page.body['template']] case final template?)
-                      if (_notebookPhotoPair(template, page.body)
-                          case final pair?)
-                        (record: page, template: template, pair: pair),
+                      if (_notebookGalleryItem(template, page.body)
+                          case final item?)
+                        (record: page, template: template, item: item),
               ]..sort((a, b) {
                 final left =
                     notebookDay(a.record.body[a.template.dateKey]) ??
@@ -106,10 +134,13 @@ class _NotebookPhotoGalleryState extends State<_NotebookPhotoGallery> {
             ),
             itemCount: entries.length,
             itemBuilder: (context, index) {
-              final (:record, :template, :pair) = entries[index];
+              final (:record, :template, :item) = entries[index];
               final day = notebookDay(record.body[template.dateKey]);
+              final title = template.title(record.body);
+              final person = notebookText(record.body['person']);
+              final label = title.isNotEmpty ? title : person;
               final heading = [
-                notebookText(record.body['person']),
+                if (label.isNotEmpty) label,
                 if (day != null) nexModuleDateLabel(context, day),
               ].join(' · ');
               return Column(
@@ -125,38 +156,81 @@ class _NotebookPhotoGalleryState extends State<_NotebookPhotoGallery> {
                       padding: const EdgeInsetsDirectional.only(
                         bottom: NexSpacing.xs,
                       ),
-                      child: Text(
-                        heading,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      child: InkWell(
+                        onTap: widget.onOpenRecord == null
+                            ? null
+                            : () => widget.onOpenRecord!(record),
+                        borderRadius: BorderRadius.circular(NexRadius.sm),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                heading,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
+                            if (widget.onOpenRecord != null)
+                              Icon(
+                                Icons.open_in_new,
+                                size: 14,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (pair.before != null)
-                        Expanded(
-                          child: _NotebookGalleryPhoto(
-                            store: widget.store,
-                            reference: pair.before!,
-                            label: words(context, 'photoBefore'),
+                  if (item.before != null || item.after != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (item.before != null)
+                          Expanded(
+                            child: _NotebookGalleryPhoto(
+                              store: widget.store,
+                              reference: item.before!,
+                              label: words(context, 'photoBefore'),
+                            ),
                           ),
-                        ),
-                      if (pair.before != null && pair.after != null)
-                        const SizedBox(width: NexSpacing.sm),
-                      if (pair.after != null)
-                        Expanded(
-                          child: _NotebookGalleryPhoto(
-                            store: widget.store,
-                            reference: pair.after!,
-                            label: words(context, 'photoAfter'),
+                        if (item.before != null && item.after != null)
+                          const SizedBox(width: NexSpacing.sm),
+                        if (item.after != null)
+                          Expanded(
+                            child: _NotebookGalleryPhoto(
+                              store: widget.store,
+                              reference: item.after!,
+                              label: words(context, 'photoAfter'),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  if (item.extras.isNotEmpty) ...[
+                    if (item.before != null || item.after != null)
+                      const SizedBox(height: NexSpacing.sm),
+                    Wrap(
+                      spacing: NexSpacing.sm,
+                      runSpacing: NexSpacing.sm,
+                      children: [
+                        for (final extra in item.extras)
+                          SizedBox(
+                            width: 156,
+                            child: _NotebookGalleryPhoto(
+                              store: widget.store,
+                              reference: extra.reference,
+                              label: extra.field.label.inContext(context),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               );
             },

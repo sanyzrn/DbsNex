@@ -32,6 +32,30 @@ NotebookGroup? homeCareRoomGroup(
   );
 }
 
+/// Location reading for the plant-care notebook: groups plants by their place
+/// (`location`) alphabetically, leaving unplaced plants in the "no date/place"
+/// corner rather than dropping them.
+const homeCareLocationView = NotebookViewSpec(
+  'locations',
+  'By location',
+  'به محل',
+  grouper: homeCareLocationGroup,
+  icon: Icons.place_outlined,
+);
+
+NotebookGroup? homeCareLocationGroup(
+  NotebookTemplate template,
+  Map<String, Object?> body,
+) {
+  final location = notebookText(body['location']).trim();
+  if (location.isEmpty) return null;
+  return NotebookGroup(
+    key: 'location:${notebookNameSortKey(location)}',
+    order: _ReversedKey(notebookNameSortKey(location)),
+    label: (context) => location,
+  );
+}
+
 /// The order of a band that reads last-in-first: whatever key it holds,
 /// it sorts against its own kind by that key reversed. Comparable rather
 /// than an inverted string, so surrogate pairs and joined letters keep

@@ -759,6 +759,43 @@ ModuleSummary? summarizeNotebook(
   return null;
 }
 
+/// Whether [body] is finished by either [NotebookTemplate.complete] or a
+/// checklist-driven delivery step (`tailoring` `deliver`, `confectionery`
+/// `delivered`).
+bool notebookRecordDone(NotebookTemplate template, Map<String, Object?> body) {
+  if (template.complete(body)) return true;
+  if (template.key == 'tailoring') {
+    final stages = body['stages'];
+    return stages is List && stages.contains('deliver');
+  }
+  if (template.key == 'confectionery') {
+    final steps = body['steps'];
+    return steps is List && steps.contains('delivered');
+  }
+  return false;
+}
+
+/// Whether [fieldKey]'s due obligation has already been fulfilled via
+/// checklist/step completion on [body], even when the record itself does not
+/// have a single terminal `statusKey`.
+bool notebookDueFieldDone(
+  NotebookTemplate template,
+  String fieldKey,
+  Map<String, Object?> body,
+) {
+  if (notebookRecordDone(template, body)) return true;
+  if (template.key == 'tailoring') {
+    final stages = body['stages'];
+    return stages is List && fieldKey == 'fitting' && stages.contains('fit');
+  }
+  if (template.key == 'updo' && fieldKey == 'trialDate') {
+    final steps = body['steps'];
+    return steps is List &&
+        (steps.contains('trial') || steps.contains('finished'));
+  }
+  return false;
+}
+
 List<ModuleDue> notebookDues(
   List<ModuleRecord> records,
   List<NotebookTemplate> templates,

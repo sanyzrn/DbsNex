@@ -134,6 +134,8 @@ List<NotebookReminderTarget> notebookReminderTargets(
     timed: timed,
   );
 
+  if (notebookRecordDone(template, body)) return const [];
+
   final dueFields = notebookReminderDueFields(template);
   final selectedDue = respectSelection && dueFields.length > 1
       ? notebookSelectedReminderFields(template, body)
@@ -144,7 +146,10 @@ List<NotebookReminderTarget> notebookReminderTargets(
   final upcomingDues = <NotebookReminderTarget>[];
   final allDues = <NotebookReminderTarget>[];
   for (final field in dueFields) {
-    if (!selectedDue.contains(field.key)) continue;
+    if (!selectedDue.contains(field.key) ||
+        notebookDueFieldDone(template, field.key, body)) {
+      continue;
+    }
     final day = notebookDay(body[field.key]);
     if (day == null) continue;
     final target = makeTarget(day, fieldKey: field.key, label: field.label);
@@ -197,7 +202,7 @@ List<NotebookReminderScheduled> notebookReminderSchedule(
 }) {
   final clock = now ?? DateTime.now();
   if (body['remind'] != true || body['archived'] == true) return const [];
-  if (template.complete(body)) return const [];
+  if (notebookRecordDone(template, body)) return const [];
   final lead =
       NotebookReminderLead.byKey(notebookText(body['reminderLead'])) ??
       NotebookReminderLead.at;
@@ -341,6 +346,11 @@ Future<bool> armNotebookReminders(
       ): item,
   };
   final persian = l10n.localeName.startsWith('fa');
+  final templateTitle = persian ? template.fa : template.en;
+  final customBookName = store.notebookBookName?.trim();
+  final notificationTitle = customBookName != null && customBookName.isNotEmpty
+      ? customBookName
+      : templateTitle;
   // Try new keys before touching any existing alarms. Until every target is
   // armed, keep the manual alarm and older automatic plan intact.
   final attempted = <String>[];
@@ -359,7 +369,7 @@ Future<bool> armNotebookReminders(
         sourceKind: kind,
         sourceId: record.id,
         at: planned.at,
-        title: persian ? template.fa : template.en,
+        title: notificationTitle,
         body: notebookReminderText(
           template,
           record.body,

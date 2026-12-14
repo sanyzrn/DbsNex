@@ -52,17 +52,80 @@ class NotebooksModule extends NexStoredModule {
         }),
       );
     }
-    var pages = 0;
+    final day = DateTime(now.year, now.month, now.day);
+    final overdueFrom = day.subtract(const Duration(days: 90));
+    final yesterday = day.subtract(const Duration(days: 1));
+    var pagesCount = 0;
+    var dueToday = 0;
+    var overdue = 0;
     for (final book in books) {
-      pages += await notebookBookPageCount(store, book);
+      final entry = catalog.entryFor(book.familyId, book.templateKey);
+      if (entry == null) {
+        pagesCount += await notebookBookPageCount(store, book);
+        continue;
+      }
+      final bookStore = NotebookBookStore(
+        store,
+        bookId: book.id,
+        familyId: book.familyId,
+        bookName: book.name,
+      );
+      final pages = await bookStore.list('page');
+      pagesCount += pages.where((page) => page.body['archived'] != true).length;
+      final effective = await notebookEffectiveTemplates([
+        entry.template,
+      ], bookStore);
+      final windowDues = duesBetween(pages, effective, overdueFrom, day);
+      for (final due in windowDues) {
+        if (due.at.isBefore(day)) {
+          if (!due.at.isAfter(yesterday)) overdue++;
+        } else if (DateUtils.isSameDay(due.at, day)) {
+          dueToday++;
+        }
+      }
     }
+    final detail = switch ((overdue > 0, dueToday > 0)) {
+      (true, true) => _strings.text(l10n, 'glanceOverdueAndToday', {
+        'overdue': nexDigits('$overdue', persian: persian),
+        'today': nexDigits('$dueToday', persian: persian),
+      }),
+      (true, false) => _strings.text(l10n, 'glanceOverdue', {
+        'count': nexDigits('$overdue', persian: persian),
+      }),
+      (false, true) => _strings.text(l10n, 'todayDueChip', {
+        'count': nexDigits('$dueToday', persian: persian),
+      }),
+      (false, false) => _strings.text(l10n, 'totalPagesCaption', {
+        'count': nexDigits('$pagesCount', persian: persian),
+      }),
+    };
     return ModuleGlance(
       headline: _strings.text(l10n, 'bookCount', {
         'count': nexDigits('${books.length}', persian: persian),
       }),
-      detail: _strings.text(l10n, 'totalPagesCaption', {
-        'count': nexDigits('$pages', persian: persian),
-      }),
+      detail: detail,
+      facts: [
+        ModuleGlanceFact(
+          _strings.text(l10n, 'glanceBooksLabel'),
+          nexDigits('${books.length}', persian: persian),
+        ),
+        ModuleGlanceFact(
+          _strings.text(l10n, 'glancePagesLabel'),
+          nexDigits('$pagesCount', persian: persian),
+        ),
+        if (dueToday > 0)
+          ModuleGlanceFact(
+            _strings.text(l10n, 'glanceTodayLabel'),
+            nexDigits('$dueToday', persian: persian),
+            strong: true,
+          ),
+        if (overdue > 0)
+          ModuleGlanceFact(
+            _strings.text(l10n, 'glanceOverdueLabel'),
+            nexDigits('$overdue', persian: persian),
+            strong: true,
+          ),
+      ],
     );
   }
 
@@ -76,6 +139,7 @@ class NotebooksModule extends NexStoredModule {
         store,
         bookId: book.id,
         familyId: book.familyId,
+        bookName: book.name,
       );
       await renewNotebookReminders(bookStore, [entry.template], l10n);
     }
@@ -96,6 +160,7 @@ class NotebooksModule extends NexStoredModule {
         store,
         bookId: book.id,
         familyId: book.familyId,
+        bookName: book.name,
       );
       final pages = await bookStore.list('page');
       final effective = await notebookEffectiveTemplates([
@@ -152,6 +217,13 @@ const _strings = NexModuleStrings(
     'totalPagesCaption': '{count} active pages across your notebooks',
     'templatesChip': '{count} templates in the catalogue',
     'todayDueChip': '{count} due today',
+    'overdueChip': '{count} overdue',
+    'glanceOverdue': '{count} overdue',
+    'glanceOverdueAndToday': '{overdue} overdue · {today} due today',
+    'glanceBooksLabel': 'Notebooks',
+    'glancePagesLabel': 'Active pages',
+    'glanceTodayLabel': 'Due today',
+    'glanceOverdueLabel': 'Overdue',
     'emptyMessage':
         'Pick any of the 36 templates to start. You can create '
         'multiple independent notebooks from the same template.',
@@ -177,6 +249,13 @@ const _strings = NexModuleStrings(
     'totalPagesCaption': '{count} برگهٔ فعال در دفترهای شما',
     'templatesChip': '{count} قالب در فهرست',
     'todayDueChip': '{count} موعد امروز',
+    'overdueChip': '{count} عقب‌افتاده',
+    'glanceOverdue': '{count} موعد عقب‌افتاده',
+    'glanceOverdueAndToday': '{overdue} عقب‌افتاده · {today} موعد امروز',
+    'glanceBooksLabel': 'دفترها',
+    'glancePagesLabel': 'برگهٔ فعال',
+    'glanceTodayLabel': 'موعد امروز',
+    'glanceOverdueLabel': 'عقب‌افتاده',
     'emptyMessage':
         'هر یک از ۳۶ قالب را انتخاب کنید و شروع کنید؛ از یک قالب '
         'می‌توانید چند دفتر کاملاً مستقل بسازید.',

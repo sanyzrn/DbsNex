@@ -173,6 +173,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
       ('measured', 'delivery'),
     ],
     orderAmounts: true,
+    views: [ordersChecklistView],
     noun: _noun,
     fields: [
       NotebookField(
@@ -267,6 +268,7 @@ const ordersProjectsTemplates = <NotebookTemplate>[
     titleKey: 'product',
     dateKey: 'delivery',
     orderAmounts: true,
+    views: [ordersChecklistView],
     noun: _noun,
     fields: [
       NotebookField('product', 'Product', 'محصول', required: true),

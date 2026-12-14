@@ -58,13 +58,14 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
     Map<String, Object?> args = const {},
   ]) => _strings(context, key, args);
 
-  Future<void> _openBooks([ModuleRecord? book]) =>
+  Future<void> _openBooks([ModuleRecord? book, String? initialStatus]) =>
       NotebookShelfModule.pushNotebookPage<void>(
         context,
         widget.module.pagesScreen(
           widget.store,
           template: 'books',
           record: book?.id,
+          initialStatus: initialStatus,
         ),
       );
 
@@ -144,7 +145,23 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
     final persian = NexModuleStrings.persian(context);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: NexAppBar(title: Text(_word(context, 'title'))),
+      appBar: NexAppBar(
+        title: Text(_word(context, 'title')),
+        actions: [
+          IconButton(
+            key: const ValueKey('library-appbar-quotes'),
+            tooltip: _word(context, 'allQuotes'),
+            onPressed: _openQuotes,
+            icon: const Icon(Icons.format_quote_outlined),
+          ),
+          IconButton(
+            key: const ValueKey('library-appbar-books'),
+            tooltip: _word(context, 'openBooks'),
+            onPressed: () => _openBooks(),
+            icon: const Icon(Icons.menu_book_outlined),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('notebook-new'),
         heroTag: null,
@@ -258,6 +275,7 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
                 wishlist: year.wishlist,
                 read: read,
                 onOpen: () => _openBooks(),
+                onSelectShelf: (status) => _openBooks(null, status),
               ),
               const SizedBox(height: NexSpacing.md),
               if (quotes.isNotEmpty) ...[
@@ -275,6 +293,7 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
                     book: book,
                     row: row,
                     page: page,
+                    onTap: () => _openBooks(book),
                   ),
                 TextButton.icon(
                   key: const ValueKey('library-all-quotes'),
@@ -594,6 +613,7 @@ class _MyLibraryShelfRow extends StatelessWidget {
     required this.wishlist,
     required this.read,
     required this.onOpen,
+    this.onSelectShelf,
   });
 
   final NexModuleStrings strings;
@@ -602,79 +622,95 @@ class _MyLibraryShelfRow extends StatelessWidget {
   final int wishlist;
   final int read;
   final VoidCallback onOpen;
+  final ValueChanged<String>? onSelectShelf;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return NexPanel(
-      child: InkWell(
-        key: const ValueKey('library-shelf'),
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        onTap: onOpen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    strings(context, 'shelfHeading'),
-                    style: theme.textTheme.titleSmall,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            key: const ValueKey('library-shelf'),
+            borderRadius: BorderRadius.circular(NexRadius.md),
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      strings(context, 'shelfHeading'),
+                      style: theme.textTheme.titleSmall,
+                    ),
                   ),
-                ),
-                Text(
-                  strings(context, 'openBooks'),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.primary,
+                  Text(
+                    strings(context, 'openBooks'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-              ],
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                ],
+              ),
             ),
-            const SizedBox(height: NexSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: _MyLibraryShelfMark(
-                    strings: strings,
-                    icon: Icons.auto_stories_outlined,
-                    count: reading,
-                    labelKey: 'shelfReading',
-                  ),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _MyLibraryShelfMark(
+                  strings: strings,
+                  icon: Icons.auto_stories_outlined,
+                  count: reading,
+                  labelKey: 'shelfReading',
+                  onTap: onSelectShelf == null
+                      ? onOpen
+                      : () => onSelectShelf!('reading'),
                 ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: _MyLibraryShelfMark(
-                    strings: strings,
-                    icon: Icons.bookmark_border,
-                    count: toRead,
-                    labelKey: 'shelfToRead',
-                  ),
+              ),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(
+                child: _MyLibraryShelfMark(
+                  strings: strings,
+                  icon: Icons.bookmark_border,
+                  count: toRead,
+                  labelKey: 'shelfToRead',
+                  onTap: onSelectShelf == null
+                      ? onOpen
+                      : () => onSelectShelf!('queued'),
                 ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: _MyLibraryShelfMark(
-                    strings: strings,
-                    icon: Icons.shopping_bag_outlined,
-                    count: wishlist,
-                    labelKey: 'shelfWishlist',
-                  ),
+              ),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(
+                child: _MyLibraryShelfMark(
+                  strings: strings,
+                  icon: Icons.shopping_bag_outlined,
+                  count: wishlist,
+                  labelKey: 'shelfWishlist',
+                  onTap: onSelectShelf == null
+                      ? onOpen
+                      : () => onSelectShelf!('wishlist'),
                 ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: _MyLibraryShelfMark(
-                    strings: strings,
-                    icon: Icons.task_alt_outlined,
-                    count: read,
-                    labelKey: 'shelfRead',
-                  ),
+              ),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(
+                child: _MyLibraryShelfMark(
+                  strings: strings,
+                  icon: Icons.task_alt_outlined,
+                  count: read,
+                  labelKey: 'shelfRead',
+                  onTap: onSelectShelf == null
+                      ? onOpen
+                      : () => onSelectShelf!('finished'),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -686,12 +722,14 @@ class _MyLibraryShelfMark extends StatelessWidget {
     required this.icon,
     required this.count,
     required this.labelKey,
+    this.onTap,
   });
 
   final NexModuleStrings strings;
   final IconData icon;
   final int count;
   final String labelKey;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -699,25 +737,32 @@ class _MyLibraryShelfMark extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Semantics(
       label: '${strings(context, labelKey)}: $count',
-      child: Column(
+      child: InkWell(
         key: ValueKey('library-shelf-$labelKey'),
-        children: [
-          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(height: 2),
-          Text(
-            strings(context, 'count', {'count': count}),
-            style: theme.textTheme.titleSmall,
+        borderRadius: BorderRadius.circular(NexRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
+          child: Column(
+            children: [
+              Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+              const SizedBox(height: 2),
+              Text(
+                strings(context, 'count', {'count': count}),
+                style: theme.textTheme.titleSmall,
+              ),
+              Text(
+                strings(context, labelKey),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          Text(
-            strings(context, labelKey),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -732,6 +777,7 @@ class _MyLibraryQuoteRow extends StatelessWidget {
     required this.book,
     required this.row,
     required this.page,
+    this.onTap,
   });
 
   final NexModuleStrings strings;
@@ -739,6 +785,7 @@ class _MyLibraryQuoteRow extends StatelessWidget {
   final ModuleRecord book;
   final Map<String, Object?> row;
   final int page;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -748,27 +795,34 @@ class _MyLibraryQuoteRow extends StatelessWidget {
     return Padding(
       key: ValueKey('library-quote-${book.id}-$page-${quote.hashCode}'),
       padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            quote,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(NexRadius.sm),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                quote,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+              ),
+              Text(
+                [
+                  notebookText(book.body['title']),
+                  if (page > 0) strings(context, 'fromPage', {'page': page}),
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          Text(
-            [
-              notebookText(book.body['title']),
-              if (page > 0) strings(context, 'fromPage', {'page': page}),
-            ].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

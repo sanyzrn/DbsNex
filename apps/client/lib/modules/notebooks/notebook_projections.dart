@@ -8,27 +8,24 @@ List<ModuleDue> duesBetween(
   DateTime to,
 ) {
   final byId = {for (final page in pages) page.id: page};
+  final byKey = {for (final template in templates) template.key: template};
   return [
     for (final due in notebookDues(pages, templates, from, to))
-      if (!_isDoneInStages(due, byId[due.recordId]?.body)) due,
+      if (!_isDueDone(due, byId[due.recordId]?.body, byKey)) due,
   ];
 }
 
-bool _isDoneInStages(ModuleDue due, Map<String, Object?>? body) {
-  if (due.kind.startsWith('tailoring.')) {
-    final stages = body?['stages'];
-    if (stages is! List) return false;
-    if (stages.contains('deliver')) return true;
-    return due.kind == 'tailoring.fitting' && stages.contains('fit');
-  }
-  if (due.kind == 'confectionery.delivery') {
-    final steps = body?['steps'];
-    return steps is List && steps.contains('delivered');
-  }
-  if (due.kind == 'updo.trialDate') {
-    final steps = body?['steps'];
-    return steps is List &&
-        (steps.contains('trial') || steps.contains('finished'));
-  }
-  return false;
+bool _isDueDone(
+  ModuleDue due,
+  Map<String, Object?>? body,
+  Map<String, NotebookTemplate> templates,
+) {
+  if (body == null) return false;
+  final dot = due.kind.indexOf('.');
+  if (dot <= 0 || dot + 1 >= due.kind.length) return false;
+  final templateKey = due.kind.substring(0, dot);
+  final fieldKey = due.kind.substring(dot + 1);
+  final template = templates[templateKey];
+  if (template == null) return false;
+  return notebookDueFieldDone(template, fieldKey, body);
 }

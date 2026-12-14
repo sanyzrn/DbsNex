@@ -172,6 +172,7 @@ class NexModuleStore {
 /// module while presenting a specific notebook family's experience.
 abstract interface class NotebookFamilyScopedStore {
   String get notebookFamilyModule;
+  String? get notebookBookName => null;
 }
 
 /// Keeps [NexModuleStore]'s interface unchanged for test doubles while
@@ -180,6 +181,11 @@ extension NexModuleNotebookFamily on NexModuleStore {
   String get notebookFamilyModule => switch (this) {
     final NotebookFamilyScopedStore scoped => scoped.notebookFamilyModule,
     _ => module,
+  };
+
+  String? get notebookBookName => switch (this) {
+    final NotebookFamilyScopedStore scoped => scoped.notebookBookName,
+    _ => null,
   };
 }
 

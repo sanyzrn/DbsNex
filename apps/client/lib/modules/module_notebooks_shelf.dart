@@ -39,6 +39,7 @@ abstract class NotebookShelfModule extends NexStoredModule {
     NexModuleStore store, {
     String? template,
     String? record,
+    String? initialStatus,
   }) => NotebookScreen(
     store: store,
     templates: templates,
@@ -48,6 +49,7 @@ abstract class NotebookShelfModule extends NexStoredModule {
     hue: hue,
     openTemplate: template,
     openRecord: record,
+    initialStatus: initialStatus,
   );
 
   /// Opens [page] the way the shared screens open their own: the calendar

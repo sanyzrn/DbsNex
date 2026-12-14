@@ -16,6 +16,7 @@ class NotebookBook {
     required this.templateKey,
     required this.createdAt,
     required this.updatedAt,
+    this.pinned = false,
   });
 
   final String id;
@@ -24,6 +25,7 @@ class NotebookBook {
   final String templateKey;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool pinned;
 
   static NotebookBook? fromRecord(ModuleRecord record) {
     final name = (record.body['name'] as String?)?.trim() ?? '';
@@ -40,6 +42,7 @@ class NotebookBook {
       templateKey: templateKey,
       createdAt: created,
       updatedAt: record.updatedAt,
+      pinned: record.body['pinned'] == true,
     );
   }
 
@@ -48,13 +51,23 @@ class NotebookBook {
     'familyId': familyId,
     'templateKey': templateKey,
     'createdAt': createdAt.toIso8601String(),
+    if (pinned) 'pinned': true,
   };
 }
 
-/// Lists all user-created notebooks in [store], most recently updated first.
+/// Lists all user-created notebooks in [store], pinned first then most recently
+/// updated.
 Future<List<NotebookBook>> listNotebookBooks(NexModuleStore store) async {
   final records = await store.list(notebookBookKind);
-  return [for (final record in records) ?NotebookBook.fromRecord(record)];
+  final books = [
+    for (final record in records) ?NotebookBook.fromRecord(record),
+  ];
+  return [
+    for (final book in books)
+      if (book.pinned) book,
+    for (final book in books)
+      if (!book.pinned) book,
+  ];
 }
 
 /// Creates a new independent notebook from [familyId] / [templateKey].
@@ -106,6 +119,27 @@ Future<NotebookBook> renameNotebookBook(
     templateKey: book.templateKey,
     createdAt: book.createdAt,
     updatedAt: DateTime.now(),
+    pinned: book.pinned,
+  );
+  await store.put(notebookBookKind, book.id, updated.toBody());
+  return updated;
+}
+
+/// Pins or unpins [book] on the Notebooks shelf.
+Future<NotebookBook> setNotebookBookPinned(
+  NexModuleStore store,
+  NotebookBook book,
+  bool pinned,
+) async {
+  if (book.pinned == pinned) return book;
+  final updated = NotebookBook(
+    id: book.id,
+    name: book.name,
+    familyId: book.familyId,
+    templateKey: book.templateKey,
+    createdAt: book.createdAt,
+    updatedAt: book.updatedAt,
+    pinned: pinned,
   );
   await store.put(notebookBookKind, book.id, updated.toBody());
   return updated;
@@ -118,9 +152,10 @@ Future<void> deleteNotebookBook(NexModuleStore store, NotebookBook book) async {
     store,
     bookId: book.id,
     familyId: book.familyId,
+    bookName: book.name,
   );
   final reminders = await bookStore.list('__reminder');
-  const scopedKinds = ['page', 'client', 'tpl', 'draft'];
+  const scopedKinds = ['page', 'client', 'tpl', 'draft', 'layout', 'operation'];
   final toDelete = <({String kind, String id})>[];
   for (final kind in scopedKinds) {
     final records = await bookStore.list(kind);
@@ -165,10 +200,12 @@ class NotebookBookStore extends NexModuleStore
     super.parent, {
     required this.bookId,
     required this.familyId,
+    this.bookName,
   }) : super.from();
 
   final String bookId;
   final String familyId;
+  final String? bookName;
 
   String get _prefix => 'b:$bookId:';
 
@@ -184,6 +221,9 @@ class NotebookBookStore extends NexModuleStore
 
   @override
   String get notebookFamilyModule => familyId;
+
+  @override
+  String? get notebookBookName => bookName;
 
   @override
   Future<List<ModuleRecord>> list(String kind) async {
@@ -327,6 +367,7 @@ Widget notebookBookScreen(
     rootStore,
     bookId: book.id,
     familyId: book.familyId,
+    bookName: book.name,
   );
   final shelf = _BookShelfModule(book: book, entry: entry);
   return entry.family.home?.call(shelf, bookStore) ?? shelf.screen(bookStore);
@@ -351,6 +392,7 @@ Widget notebookBookRecordScreen(
     rootStore,
     bookId: book.id,
     familyId: book.familyId,
+    bookName: book.name,
   );
   final shelf = _BookShelfModule(book: book, entry: entry);
   return shelf.pagesScreen(
@@ -385,6 +427,36 @@ class _BookShelfModule extends NotebookShelfModule {
 
   @override
   NexModuleStrings get strings => _strings;
+
+  @override
+  Widget screen(NexModuleStore store) => NotebookScreen(
+    key: ValueKey('notebook-book-screen-${book.id}'),
+    store: store,
+    templates: templates,
+    strings: strings,
+    icon: icon,
+    sharedClients: sharedClients,
+    hue: hue,
+  );
+
+  @override
+  NotebookScreen pagesScreen(
+    NexModuleStore store, {
+    String? template,
+    String? record,
+    String? initialStatus,
+  }) => NotebookScreen(
+    key: ValueKey('notebook-book-pages-${book.id}'),
+    store: store,
+    templates: templates,
+    strings: strings,
+    icon: icon,
+    sharedClients: sharedClients,
+    hue: hue,
+    openTemplate: template,
+    openRecord: record,
+    initialStatus: initialStatus,
+  );
 
   static NexModuleStrings _stringsFor(
     NotebookBook book,

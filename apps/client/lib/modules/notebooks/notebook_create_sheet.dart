@@ -11,27 +11,37 @@ typedef NotebookCreationSpec = ({
 });
 
 /// Opens the two-step "Create notebook" bottom sheet:
-/// 1. Browse all 36 templates, and pick an available template
-/// 2. Name the new notebook and jump straight into it.
+/// 1. Browse all 36 templates across 6 families, search by name or capability
+/// 2. Preview what's inside, name the new notebook, and jump straight into it.
 ///
 /// When [initialTemplate] is supplied (for example from a quick-start chip),
 /// the sheet starts directly on Step 2 with the option to go back and switch.
+/// When [initialFamilyId] is supplied, the template list starts filtered to
+/// that family.
 Future<NotebookCreationSpec?> showCreateNotebookSheet(
   BuildContext context, {
   required NotebookCatalog catalog,
   NotebookCatalogEntry? initialTemplate,
+  String? initialFamilyId,
 }) => nexShowSheet<NotebookCreationSpec>(
   context: context,
-  builder: (_) =>
-      _CreateNotebookSheet(catalog: catalog, initialTemplate: initialTemplate),
+  builder: (_) => _CreateNotebookSheet(
+    catalog: catalog,
+    initialTemplate: initialTemplate,
+    initialFamilyId: initialFamilyId,
+  ),
 );
 
 class _CreateNotebookSheet extends StatefulWidget {
-  const _CreateNotebookSheet({required this.catalog, this.initialTemplate});
+  const _CreateNotebookSheet({
+    required this.catalog,
+    this.initialTemplate,
+    this.initialFamilyId,
+  });
 
   final NotebookCatalog catalog;
-
   final NotebookCatalogEntry? initialTemplate;
+  final String? initialFamilyId;
 
   @override
   State<_CreateNotebookSheet> createState() => _CreateNotebookSheetState();
@@ -41,7 +51,7 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
   final _search = TextEditingController();
   final _name = TextEditingController();
   String _query = '';
-  String? _selectedFamilyId;
+  late String? _selectedFamilyId = widget.initialFamilyId;
   NotebookCatalogEntry? _picked;
   bool _nameError = false;
 
@@ -97,6 +107,28 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
     ));
   }
 
+  bool _matchesQuery(
+    NotebookCatalogFamily family,
+    NotebookTemplate tpl,
+    String foldedQuery,
+  ) {
+    bool has(String text) =>
+        nexSearchFold(text).toLowerCase().contains(foldedQuery);
+    if (has(tpl.en) ||
+        has(tpl.fa) ||
+        has(family.en) ||
+        has(family.fa) ||
+        has(family.taglineEn) ||
+        has(family.taglineFa)) {
+      return true;
+    }
+    for (final field in tpl.fields) {
+      if (field.hidden) continue;
+      if (has(field.en) || has(field.fa)) return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -107,7 +139,7 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
         top: false,
         child: picked == null
             ? SizedBox(
-                height: media.size.height * 0.84,
+                height: media.size.height * 0.86,
                 child: _buildTemplatePicker(context),
               )
             : _buildNameStep(context, picked),
@@ -118,18 +150,11 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
   Widget _buildTemplatePicker(BuildContext context) {
     final theme = Theme.of(context);
     final fa = _persian;
-    final q = _query.trim().toLowerCase();
+    final q = nexSearchFold(_query.trim()).toLowerCase();
     final totalCount = widget.catalog.templates.length;
-    final enabledCount = widget.catalog.templates
-        .where((entry) => entry.canCreateBook)
-        .length;
-    final subtitle = enabledCount == totalCount
-        ? (fa
-              ? '${nexDigits('$totalCount', persian: true)} قالب آماده در ${nexDigits('${widget.catalog.families.length}', persian: true)} خانواده برای ساخت دفتر مستقل'
-              : '$totalCount templates across ${widget.catalog.families.length} families, ready for independent notebooks.')
-        : (fa
-              ? '${nexDigits('$enabledCount', persian: true)} از ${nexDigits('$totalCount', persian: true)} قالب آمادهٔ ساخت دفتر مستقل است'
-              : '$enabledCount of $totalCount templates are ready for independent notebooks.');
+    final subtitle = fa
+        ? '${nexDigits('$totalCount', persian: true)} قالب آماده در ${nexDigits('${widget.catalog.families.length}', persian: true)} خانواده — هر کدام با برگه‌ها و ابزارهای تخصصی خود'
+        : '$totalCount ready templates across ${widget.catalog.families.length} families — each with dedicated views and tools.';
     final families = [
       for (final family in widget.catalog.families)
         if (_selectedFamilyId == null || family.id == _selectedFamilyId) family,
@@ -140,11 +165,7 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
             () {
               final items = [
                 for (final tpl in family.templates)
-                  if (q.isEmpty ||
-                      tpl.en.toLowerCase().contains(q) ||
-                      tpl.fa.toLowerCase().contains(q) ||
-                      family.en.toLowerCase().contains(q) ||
-                      family.fa.toLowerCase().contains(q))
+                  if (q.isEmpty || _matchesQuery(family, tpl, q))
                     NotebookCatalogEntry(family: family, template: tpl),
               ];
               return (family, items);
@@ -195,8 +216,8 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
             controller: _search,
             fieldKey: const ValueKey('notebook-template-search'),
             hintText: fa
-                ? 'جستجو در ۳۶ قالب (مثلاً خیاطی، ژورنال...)'
-                : 'Search 36 templates (e.g. tailoring, journal...)',
+                ? 'جستجو در ۳۶ قالب و فیلدها (مثلاً خیاطی، پرو، کتاب...)'
+                : 'Search 36 templates & fields (e.g. tailoring, fitting, book...)',
             onChanged: (value) => setState(() => _query = value),
           ),
         ),
@@ -213,8 +234,8 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
                   key: const ValueKey('notebook-family-all'),
                   label: Text(
                     fa
-                        ? 'همه (${nexDigits('${widget.catalog.templates.length}', persian: true)})'
-                        : 'All (${widget.catalog.templates.length})',
+                        ? 'همه (${nexDigits('$totalCount', persian: true)})'
+                        : 'All ($totalCount)',
                   ),
                   selected: _selectedFamilyId == null,
                   onSelected: (_) => setState(() => _selectedFamilyId = null),
@@ -284,11 +305,19 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            family.tagline(context),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                           const SizedBox(height: NexSpacing.xs),
                           for (final entry in entries)
                             _TemplateChoiceTile(
                               entry: entry,
                               accent: accent,
+                              persian: fa,
                               onTap: () => _selectTemplate(entry),
                             ),
                         ],
@@ -305,6 +334,13 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
     final theme = Theme.of(context);
     final fa = _persian;
     final accent = nexModuleAccent(context, entry.familyId);
+    final capabilities = _templateCapabilityTags(entry, fa);
+    final visibleFields = [
+      for (final field in entry.template.fields)
+        if (!field.hidden) field,
+    ];
+    final suggestions = _nameSuggestions(entry, fa);
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         NexSpacing.md,
@@ -348,38 +384,105 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
               borderRadius: BorderRadius.circular(NexRadius.md),
               border: Border.all(color: accent.withValues(alpha: 0.25)),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(NexRadius.sm),
-                  ),
-                  child: Icon(entry.template.icon, color: accent),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.label(context),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(NexRadius.sm),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        entry.family.label(context),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                      child: Icon(entry.template.icon, color: accent),
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.label(context),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.family.label(context),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+                if (capabilities.isNotEmpty || visibleFields.isNotEmpty) ...[
+                  const SizedBox(height: NexSpacing.sm),
+                  if (capabilities.isNotEmpty)
+                    Text(
+                      capabilities.join(' · '),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (visibleFields.isNotEmpty) ...[
+                    const SizedBox(height: NexSpacing.xs),
+                    Wrap(
+                      spacing: NexSpacing.xs,
+                      runSpacing: NexSpacing.xs,
+                      children: [
+                        for (final field in visibleFields.take(6))
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: NexSpacing.sm,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerLowest
+                                  .withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(
+                                NexRadius.pill,
+                              ),
+                            ),
+                            child: Text(
+                              field.label.inContext(context),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        if (visibleFields.length > 6)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: NexSpacing.sm,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerLowest
+                                  .withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(
+                                NexRadius.pill,
+                              ),
+                            ),
+                            child: Text(
+                              fa
+                                  ? '+${nexDigits('${visibleFields.length - 6}', persian: true)}'
+                                  : '+${visibleFields.length - 6}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
@@ -410,6 +513,25 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
             ),
           ),
           const SizedBox(height: NexSpacing.xs),
+          Wrap(
+            spacing: NexSpacing.xs,
+            runSpacing: NexSpacing.xs,
+            children: [
+              for (final suggestion in suggestions)
+                ChoiceChip(
+                  label: Text(suggestion),
+                  selected: _name.text.trim() == suggestion,
+                  onSelected: (_) => setState(() {
+                    _name.text = suggestion;
+                    _name.selection = TextSelection.collapsed(
+                      offset: suggestion.length,
+                    );
+                    _nameError = false;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: NexSpacing.xs),
           Text(
             fa
                 ? 'برگه‌ها، عکس‌ها و یادآورهای این دفتر کاملاً مستقل ذخیره می‌شوند.'
@@ -429,22 +551,66 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
       ),
     );
   }
+
+  List<String> _nameSuggestions(NotebookCatalogEntry entry, bool fa) {
+    final base = fa ? entry.template.fa : entry.template.en;
+    return fa
+        ? [base, '$base — شخصی', '$base — کار', '$base ۲']
+        : [base, '$base — Personal', '$base — Work', '$base 2'];
+  }
+}
+
+List<String> _templateCapabilityTags(NotebookCatalogEntry entry, bool fa) {
+  final tpl = entry.template;
+  final tags = <String>[];
+  if (entry.family.sharedClients) {
+    tags.add(fa ? 'فهرست مشتری‌ها' : 'Clients directory');
+  }
+  if (tpl.orderAmounts) {
+    tags.add(fa ? 'پرداخت و فاکتور' : 'Payments & invoices');
+  }
+  if (tpl.fields.any((f) => !f.hidden && f.input == NotebookInput.photo)) {
+    tags.add(fa ? 'عکس و گالری' : 'Photos & gallery');
+  }
+  if (tpl.rhythm != null) {
+    tags.add(fa ? 'ریتم تکرار' : 'Recurring rhythm');
+  } else if (tpl.cycle != null) {
+    tags.add(fa ? 'نوبت ترمیم خودکار' : 'Touch-up cycle');
+  }
+  final dueCount = tpl.fields.where((f) => f.due && !f.hidden).length;
+  if (dueCount > 1) {
+    tags.add(fa ? 'چند موعد و یادآور' : 'Multi-deadline alerts');
+  } else if (dueCount == 1) {
+    tags.add(fa ? 'موعد و یادآور' : 'Due & reminders');
+  }
+  if (tpl.views.isNotEmpty) {
+    tags.add(fa ? tpl.views.first.fa : tpl.views.first.en);
+  }
+  if (entry.familyId == 'personal_journals') {
+    tags.add(fa ? 'تقویم حال و مرور' : 'Mood grid & review');
+  } else if (entry.familyId == 'my_library') {
+    tags.add(fa ? 'پیشرفت و گزیده‌ها' : 'Progress & quotes');
+  }
+  return tags.take(3).toList();
 }
 
 class _TemplateChoiceTile extends StatelessWidget {
   const _TemplateChoiceTile({
     required this.entry,
     required this.accent,
+    required this.persian,
     required this.onTap,
   });
 
   final NotebookCatalogEntry entry;
   final Color accent;
+  final bool persian;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tags = _templateCapabilityTags(entry, persian);
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.xs),
       child: Material(
@@ -453,7 +619,7 @@ class _TemplateChoiceTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('pick-template-${entry.familyId}-${entry.templateKey}'),
-          onTap: entry.canCreateBook ? onTap : null,
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: NexSpacing.sm,
@@ -472,27 +638,36 @@ class _TemplateChoiceTile extends StatelessWidget {
                 ),
                 const SizedBox(width: NexSpacing.sm),
                 Expanded(
-                  child: Text(
-                    entry.label(context),
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.label(context),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (tags.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            tags.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (entry.canCreateBook)
-                  Icon(
-                    Icons.chevron_right,
-                    textDirection: Directionality.of(context),
-                    size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  )
-                else
-                  Text(
-                    Localizations.localeOf(context).languageCode == 'fa'
-                        ? 'به‌زودی'
-                        : 'Coming soon',
-                    style: theme.textTheme.labelSmall,
-                  ),
+                Icon(
+                  Icons.chevron_right,
+                  textDirection: Directionality.of(context),
+                  size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),

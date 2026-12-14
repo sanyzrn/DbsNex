@@ -452,7 +452,11 @@ NotebookRowNote? notebookRowDue(
   final today = DateTime(now.year, now.month, now.day);
   DateTime? nearest;
   for (final field in template.fields) {
-    if (!field.due) continue;
+    if (!field.due ||
+        field.hidden ||
+        notebookDueFieldDone(template, field.key, body)) {
+      continue;
+    }
     final day = notebookDay(body[field.key]);
     if (day == null) continue;
     if (nearest == null || day.isBefore(nearest)) nearest = day;
