@@ -4,13 +4,15 @@ import 'package:nex_client/widgets/nex_brand.dart';
 
 /// The wordmark moves when it is touched, and only then (2.6.26).
 void main() {
-  Widget app({bool calm = false}) => MaterialApp(
+  Widget app({bool calm = false, VoidCallback? onTap}) => MaterialApp(
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
     ),
     home: MediaQuery(
       data: MediaQueryData(disableAnimations: calm),
-      child: const Scaffold(body: Center(child: NexLivingLogotype(height: 16))),
+      child: Scaffold(
+        body: Center(child: NexLivingLogotype(height: 16, onTap: onTap)),
+      ),
     ),
   );
 
@@ -32,6 +34,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 30));
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'and not again');
+  });
+
+  testWidgets('the tappable wordmark has no touch or hover fill', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(app(onTap: () => taps++));
+    final logo = find.byType(NexLivingLogotype);
+    final ink = tester.widget<InkWell>(
+      find.descendant(of: logo, matching: find.byType(InkWell)),
+    );
+    expect(ink.hoverColor, Colors.transparent);
+    expect(ink.highlightColor, Colors.transparent);
+    expect(ink.splashFactory, NoSplash.splashFactory);
+    expect(ink.focusColor, isNull); // Retains the theme's focus cue.
+
+    await tester.tap(logo);
+    await tester.pump();
+    expect(taps, 1);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('never moves with animations turned off', (tester) async {
