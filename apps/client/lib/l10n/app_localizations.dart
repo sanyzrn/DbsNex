@@ -296,6 +296,12 @@ abstract class AppLocalizations {
   /// **'Tag row'**
   String get layoutTagRow;
 
+  /// No description provided for @layoutConsoleSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get layoutConsoleSections;
+
   /// No description provided for @layoutShowSection.
   ///
   /// In en, this message translates to:

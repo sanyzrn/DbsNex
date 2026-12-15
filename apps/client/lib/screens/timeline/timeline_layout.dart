@@ -14,7 +14,7 @@ extension _TimelineLayout on TimelineScreenState {
     final showSummary =
         !_searching && _briefAvailable && widget.preferences.showDaySummary;
     final otherFilters = _model.selectedType != null || _model.onlyReminders;
-    // The row over the notes: what narrows them, and how they are laid out.
+    // The row over the notes: what narrows them.
     // It is there for as long as it has something to say — tags to pick
     // from, or a filter that is on. With neither, a row holding just "All"
     // — always selected, narrowing nothing — was a whole band of the screen
@@ -179,9 +179,7 @@ extension _TimelineLayout on TimelineScreenState {
               // end a selection. The selection bar has the named action
               // for screen readers.
               excludeFromSemantics: true,
-              onTap: () {
-                if (!_guard.claim()) _endSelection();
-              },
+              onTapUp: _onSelectionBackgroundTap,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (notification) {
                   // Only the timeline's own scroll, not a nested one. The tag
@@ -445,7 +443,7 @@ extension _TimelineLayout on TimelineScreenState {
                                     child: NexTapGuarded(
                                       controller: _guard,
                                       child: _quietWhilePicking(
-                                        _notesToolbar(l10n, otherFilters),
+                                        _notesToolbar(l10n),
                                       ),
                                     ),
                                   ),

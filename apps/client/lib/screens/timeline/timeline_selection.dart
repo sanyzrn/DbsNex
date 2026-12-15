@@ -44,12 +44,51 @@ extension _TimelineSelection on TimelineScreenState {
   /// choice about several. Outside a selection, the card as it is.
   Widget _pickShield(Note note, Widget card) {
     if (!_selecting) return card;
-    return GestureDetector(
-      key: ValueKey('pick-shield-${note.id}'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _pickNote(note),
-      child: IgnorePointer(child: card),
+    return _PickedCardBounds(
+      selected: _selected.contains(note.id),
+      child: GestureDetector(
+        key: ValueKey('pick-shield-${note.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _pickNote(note),
+        child: IgnorePointer(child: card),
+      ),
     );
+  }
+
+  /// A small tolerance for a finger that lands just off a selected card.
+  /// Only background taps get here. Probe the painted hit tree so clipped or
+  /// scrolled-away cards cannot shield empty space, and tapping a real card
+  /// still wins its own gesture. Nothing changes the cards' layout or taps.
+  void _onSelectionBackgroundTap(TapUpDetails details) {
+    if (_guard.claim() || !_selecting) return;
+    const slop = 6.0; // logical pixels, on each edge
+    const probes = [
+      Offset(-slop, -slop),
+      Offset(0, -slop),
+      Offset(slop, -slop),
+      Offset(-slop, 0),
+      Offset(slop, 0),
+      Offset(-slop, slop),
+      Offset(0, slop),
+      Offset(slop, slop),
+    ];
+    final viewId = View.of(context).viewId;
+    for (final offset in probes) {
+      final result = rendering.BoxHitTestResult();
+      WidgetsBinding.instance.hitTestInView(
+        result,
+        details.globalPosition + offset,
+        viewId,
+      );
+      if (result.path.any(
+        (entry) =>
+            entry.target is _RenderPickedCardBounds &&
+            (entry.target as _RenderPickedCardBounds).selected,
+      )) {
+        return;
+      }
+    }
+    _endSelection();
   }
 
   /// Everything above the notes while notes are being picked (2.8.6): seen,
@@ -380,6 +419,31 @@ extension _TimelineSelection on TimelineScreenState {
       ],
     );
   }
+}
+
+/// A marker in the hit-test path, not an additional gesture recognizer.
+class _PickedCardBounds extends SingleChildRenderObjectWidget {
+  const _PickedCardBounds({required this.selected, required super.child});
+
+  final bool selected;
+
+  @override
+  _RenderPickedCardBounds createRenderObject(BuildContext context) =>
+      _RenderPickedCardBounds(selected);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPickedCardBounds renderObject,
+  ) {
+    renderObject.selected = selected;
+  }
+}
+
+class _RenderPickedCardBounds extends rendering.RenderProxyBox {
+  _RenderPickedCardBounds(this.selected);
+
+  bool selected;
 }
 
 /// The dock and the selection bar changing places.

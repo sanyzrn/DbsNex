@@ -1,16 +1,72 @@
 part of 'nex_markdown.dart';
 
-/// Keep the code's horizontal scrollbar independent of the RTL page scroll.
-class _NexFencedCode extends StatefulWidget {
-  const _NexFencedCode({
-    required this.code,
+/// Keep the package's block decoration and use its parsed language tag.
+class _NexFencedCodeBuilder extends MarkdownElementBuilder {
+  _NexFencedCodeBuilder({
     required this.style,
     required this.padding,
+    required this.documentDirection,
+    required this.onCopy,
   });
 
-  final String code;
+  final TextStyle? style;
+  final EdgeInsets? padding;
+  final TextDirection documentDirection;
+  final void Function(String)? onCopy;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final children = element.children;
+    final codeNode = children?.firstOrNull;
+    final language = codeNode is md.Element
+        ? codeNode.attributes['class']?.toLowerCase()
+        : null;
+    final plainText = const {
+      'language-text',
+      'language-plain',
+      'language-plaintext',
+    }.contains(language);
+    // Drop just the parser's terminal newline, not spaces, tabs or blank lines
+    // inside either kind of block. Copy exactly the same payload.
+    final content = element.textContent;
+    final text = content.endsWith('\n')
+        ? content.substring(0, content.length - 1)
+        : content;
+    return _NexFencedCode(
+      text: text,
+      style: style,
+      padding: padding ?? EdgeInsets.zero,
+      direction: plainText
+          ? nexDominantDirectionOf(text) ?? documentDirection
+          : TextDirection.ltr,
+      plainText: plainText,
+      onCopy: onCopy,
+    );
+  }
+}
+
+/// Let code scroll independently, with a copy button outside that scroll.
+class _NexFencedCode extends StatefulWidget {
+  const _NexFencedCode({
+    required this.text,
+    required this.style,
+    required this.padding,
+    required this.direction,
+    required this.plainText,
+    required this.onCopy,
+  });
+
+  final String text;
   final TextStyle? style;
   final EdgeInsets padding;
+  final TextDirection direction;
+  final bool plainText;
+  final void Function(String)? onCopy;
 
   @override
   State<_NexFencedCode> createState() => _NexFencedCodeState();
@@ -26,24 +82,54 @@ class _NexFencedCodeState extends State<_NexFencedCode> {
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Scrollbar(
-      controller: _scroll,
-      child: SingleChildScrollView(
-        controller: _scroll,
-        scrollDirection: Axis.horizontal,
-        padding: widget.padding,
-        child: Text(
-          widget.code,
-          style: widget.style,
-          textDirection: TextDirection.ltr,
-          textAlign: TextAlign.left,
-          softWrap: false,
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final direction = widget.direction;
+    final text = Text(
+      widget.text,
+      style: widget.style,
+      textDirection: direction,
+      textAlign: direction == TextDirection.rtl
+          ? TextAlign.right
+          : TextAlign.left,
+      softWrap: widget.plainText,
+    );
+    final body = widget.plainText
+        ? Padding(padding: widget.padding, child: text)
+        : Scrollbar(
+            controller: _scroll,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: widget.padding,
+              child: text,
+            ),
+          );
+    final onCopy = widget.onCopy;
+    return Directionality(
+      textDirection: direction,
+      child: onCopy == null || widget.text.isEmpty
+          ? body
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: body),
+                SelectionContainer.disabled(
+                  child: IconButton(
+                    tooltip: MaterialLocalizations.of(context).copyButtonLabel,
+                    icon: const Icon(Icons.content_copy_outlined),
+                    iconSize: 16,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(nexMinTapTarget),
+                      visualDensity: VisualDensity.standard,
+                    ),
+                    onPressed: () => onCopy(widget.text),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
 }
 
 class _NexMarkdownColumnWidth extends IntrinsicColumnWidth {

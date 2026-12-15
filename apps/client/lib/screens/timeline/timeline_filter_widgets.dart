@@ -229,36 +229,6 @@ class _FilterButton extends StatelessWidget {
   }
 }
 
-/// List or grid, one tap from the notes it lays out (2.8.0).
-///
-/// It shows the layout a tap would change to, the way the same switch does
-/// in every file manager, and is the tag pills' own shape so the row reads
-/// as one set of controls: what narrows the notes at its head, how they are
-/// laid out at its end. The glyph turns over as it changes, which is the
-/// whole confirmation — the notes below are already rearranging.
-class _ViewToggle extends StatelessWidget {
-  const _ViewToggle({required this.grid, required this.onChanged});
-
-  final bool grid;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final label = grid ? l10n.homeViewAsList : l10n.homeViewAsGrid;
-    return Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: NexTagFilterButton(
-        key: const ValueKey('home-view-toggle'),
-        label: label,
-        icon: grid ? Icons.view_agenda_outlined : Icons.grid_view_rounded,
-        onTap: () => onChanged(!grid),
-      ),
-    );
-  }
-}
-
 /// Shown when a filter matches nothing.
 ///
 /// Distinct from [EmptyTimeline], which promises the library keeps whatever you

@@ -116,6 +116,49 @@ void main() {
       expect(find.textContaining('# سرتیتر'), findsNothing);
     });
 
+    testWidgets('copies an entire Markdown block after expanding a preview', (
+      tester,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? clipboard;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final payload = [
+        'یک متن خام فارسی',
+        for (var i = 0; i < 13; i++) '    بند $i',
+        '',
+        '| این جدول نیست |',
+      ].join('\n');
+      await openFile(
+        tester,
+        'blocks.md',
+        text: '~~~text\n$payload\n~~~\n',
+        mimeType: 'text/markdown',
+      );
+      final buttons = find.descendant(
+        of: find.byType(NexMarkdown),
+        matching: find.byTooltip('Copy'),
+      );
+      expect(buttons, findsNothing);
+      final more = find.text('More');
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(buttons, findsOneWidget);
+      await tester.ensureVisible(buttons);
+      await tester.tap(buttons);
+      await tester.pumpAndSettle();
+      expect(clipboard, payload);
+      expect(find.text('Copied'), findsOneWidget);
+    });
+
     testWidgets(
       'HTML shows its opening before and after conversion to Markdown',
       (tester) async {

@@ -198,6 +198,53 @@ void main() {
       expect(copied, isEmpty);
     });
 
+    testWidgets('explicit plain text follows its language; code remains LTR', (
+      tester,
+    ) async {
+      const persian = 'Nex متن فارسی با نشانه‌ها\n    **خام** | ۱۲۳';
+      const english = 'A plain English line';
+      const code = '# توضیح فارسی در کد\n    print("سلام")';
+      const anonymous = 'این حصار زبان مشخصی ندارد';
+      const indent = 'این هم یک بلوک تورفته است';
+      final copied = <String>[];
+      await pump(
+        tester,
+        '~~~text\n$persian\n~~~\n\n'
+        '```plaintext\n$english\n```\n\n'
+        '```python\n$code\n```\n\n'
+        '~~~\n$anonymous\n~~~\n\n'
+        '    $indent\n',
+        onCopyCode: copied.add,
+      );
+
+      final buttons = find.byTooltip('Copy');
+      expect(buttons, findsNWidgets(5));
+      for (final (i, body) in [
+        persian,
+        english,
+        code,
+        anonymous,
+        indent,
+      ].indexed) {
+        final finder = find.text(body);
+        expect(finder, findsOneWidget);
+        final widget = tester.widget<Text>(finder);
+        final rtl = i == 0;
+        expect(
+          widget.textDirection,
+          rtl ? TextDirection.rtl : TextDirection.ltr,
+        );
+        expect(widget.textAlign, rtl ? TextAlign.right : TextAlign.left);
+        final button = buttons.at(i);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(copied.last, body);
+      }
+      expect(copied, [persian, english, code, anonymous, indent]);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a link in the same arrangement is tappable too', (
       tester,
     ) async {

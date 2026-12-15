@@ -218,10 +218,14 @@ void main() {
     phone(tester);
     await open(tester);
     await tester.pumpAndSettle();
-    final toggle = find.byKey(const ValueKey('home-view-toggle'));
     final position = tester
         .state<ScrollableState>(
-          find.ancestor(of: toggle, matching: find.byType(Scrollable)).first,
+          find
+              .ancestor(
+                of: find.byType(TagFilterRow),
+                matching: find.byType(Scrollable),
+              )
+              .first,
         )
         .position;
     position.jumpTo(6200);
@@ -238,7 +242,7 @@ void main() {
           builds++;
         }
       };
-      await tester.tap(toggle);
+      await harness.preferences.setTimelineGrid(pass.isEven);
       await tester.pump();
       initialBuilds = max(initialBuilds, builds);
       debugPrint('Layout pass $pass: $builds builds');

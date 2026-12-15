@@ -33,7 +33,8 @@ part 'nex_markdown_blocks.dart';
 /// is laid out in the direction its own words are mostly written in
 /// ([nexDominantDirectionOf]) — so a Persian paragraph that opens with an
 /// English product name stays right to left, while an English paragraph in the
-/// same document stays left to right. Fenced code is always left to right.
+/// same document stays left to right. Code stays LTR; a fence explicitly marked
+/// as plain text reads in the direction of its own words.
 ///
 /// The document still has one direction of its own, used for the things that
 /// are layout rather than text — a list's bullet column, a blockquote's rule —
@@ -60,6 +61,7 @@ class NexMarkdown extends StatefulWidget {
     this.onTapLink,
     this.onHoldLink,
     this.onCopyCode,
+    this.allowBlockCopy = true,
     this.selectable = true,
     this.preserveLineBreaks = false,
     this.useFirstStrongDirection = false,
@@ -94,16 +96,13 @@ class NexMarkdown extends StatefulWidget {
   /// Link-specific actions, without selecting the surrounding text.
   final NexLinkHold? onHoldLink;
 
-  /// Called with the contents of an inline `code` span when one is tapped.
-  ///
-  /// Null leaves code spans inert, which is the right default for a package
-  /// with no clipboard and no words of its own to say afterwards — copying
-  /// silently is indistinguishable from a tap that missed. A caller that can
-  /// say something passes a handler.
-  ///
-  /// Inline spans only. A fenced block already scrolls, and turning one into a
-  /// single tap target would take that away.
+  /// Copy an inline code span on tap, or a block through its copy icon.
+  /// Null leaves both inert; the caller owns clipboard writes and feedback.
   final void Function(String code)? onCopyCode;
+
+  /// Hide block copy for a clipped excerpt whose last block may be incomplete.
+  /// Inline spans still use [onCopyCode].
+  final bool allowBlockCopy;
 
   /// Whether this block brings its own selection.
   ///
@@ -241,11 +240,11 @@ class _NexMarkdownState extends State<NexMarkdown> {
           selectable: false,
           fitContent: false,
           builders: {
-            // Code fences always use LTR, independently of the document.
-            // All prose, list and inline-code directions stay untouched.
             'pre': _NexFencedCodeBuilder(
               style: sheet.code,
               padding: sheet.codeblockPadding,
+              documentDirection: direction,
+              onCopy: widget.allowBlockCopy ? widget.onCopyCode : null,
             ),
             // Registered for their `visitElementBefore` only, which wraps
             // each block's inline runs in [_textTag] before the renderer
@@ -351,33 +350,6 @@ class _NexMarkdownState extends State<NexMarkdown> {
         vertical: NexSpacing.xs,
       ),
       checkbox: base.copyWith(color: scheme.primary),
-    );
-  }
-}
-
-/// Fenced and indented code must be left-to-right even in a Persian document.
-/// Only the pre block is overridden; the Markdown package retains its outer
-/// code-block decoration, and text outside the block keeps its direction.
-class _NexFencedCodeBuilder extends MarkdownElementBuilder {
-  _NexFencedCodeBuilder({required this.style, required this.padding});
-
-  final TextStyle? style;
-  final EdgeInsets? padding;
-
-  @override
-  Widget? visitElementAfterWithContext(
-    BuildContext context,
-    md.Element element,
-    TextStyle? preferredStyle,
-    TextStyle? parentStyle,
-  ) {
-    // Match the package's formatter: remove the terminal fence newline,
-    // never indentation, intentional blank lines or internal whitespace.
-    final code = element.textContent.replaceFirst(RegExp(r'\n$'), '');
-    return _NexFencedCode(
-      code: code,
-      style: style,
-      padding: padding ?? EdgeInsets.zero,
     );
   }
 }
