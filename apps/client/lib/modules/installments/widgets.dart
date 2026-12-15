@@ -5,6 +5,7 @@ import 'dues.dart';
 import 'irr_unit.dart';
 import 'model.dart';
 import 'money_format.dart';
+import 'plans.dart';
 import 'privacy.dart';
 import 'strings.dart';
 
@@ -35,6 +36,18 @@ String instalmentProviderText(InstalmentRecord record, AppLocalizations l10n) {
           _ => 'providerOther',
         })
       : own;
+}
+
+/// How far a due date is, in the words a person says: today, tomorrow, one
+/// day late, or a count. A single day never reads «1 days».
+String instalmentDueLabel(BuildContext context, DateTime today, DateTime due) {
+  final delta = instalmentDaysBetween(today, due);
+  if (delta == 0) return installmentsStrings(context, 'dueToday');
+  if (delta == 1) return installmentsStrings(context, 'tomorrow');
+  if (delta == -1) return installmentsStrings(context, 'oneDayLate');
+  return installmentsStrings(context, delta < 0 ? 'late' : 'days', {
+    'n': delta.abs(),
+  });
 }
 
 String instalmentStatusName(BuildContext context, RowStanding standing) {
@@ -78,6 +91,33 @@ Color instalmentStatusColor(BuildContext context, RowStanding standing) {
     'paid' => scheme.primary,
     _ => scheme.onSurfaceVariant,
   };
+}
+
+/// A quiet bar for how much of a plan is cleared. It is drawn from the same
+/// remaining figure the rows below it add up to.
+class InstalmentProgressBar extends StatelessWidget {
+  const InstalmentProgressBar({
+    super.key,
+    required this.value,
+    this.height = 6,
+  });
+  final double value;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(NexRadius.xl),
+      child: LinearProgressIndicator(
+        value: value.clamp(0, 1),
+        minHeight: height,
+        backgroundColor: scheme.surfaceContainerHighest,
+        color: scheme.primary,
+        semanticsLabel: installmentsStrings(context, 'progressLabel'),
+      ),
+    );
+  }
 }
 
 class InstallmentChoices extends StatelessWidget {
@@ -147,18 +187,21 @@ class InstalmentLineTile extends StatelessWidget {
     required this.line,
     required this.today,
     required this.onTap,
+    this.onPay,
   });
 
   final InstallmentLine line;
   final DateTime today;
   final VoidCallback onTap;
 
+  /// Records a payment for this row without opening the record first.
+  final VoidCallback? onPay;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = installmentsStrings;
     final standing = line.standing;
-    final delta = instalmentDaysBetween(today, standing.due);
     final money = instalmentMoney(
       context,
       standing.remaining,
@@ -233,11 +276,7 @@ class InstalmentLineTile extends StatelessWidget {
                   ),
                 const SizedBox(height: 2),
                 Text(
-                  '${nexModuleDateLabel(context, standing.due)} · ${installmentsStrings(context, delta == 0
-                      ? 'dueToday'
-                      : delta < 0
-                      ? 'late'
-                      : 'days', {'n': delta.abs()})}',
+                  '${nexModuleDateLabel(context, standing.due)} · ${instalmentDueLabel(context, today, standing.due)}',
                   style: theme.textTheme.bodySmall,
                 ),
                 if (standing.deadline != null)
@@ -266,6 +305,18 @@ class InstalmentLineTile extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                         ),
                     ],
+                  ),
+                if (onPay != null &&
+                    standing.remaining > BigInt.zero &&
+                    !standing.cancelled)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      key: ValueKey('installments-line-pay-${standing.row.id}'),
+                      onPressed: onPay,
+                      icon: const Icon(Icons.payments_outlined, size: 18),
+                      label: Text(s(context, 'quickPay')),
+                    ),
                   ),
                 if (line.record.archived)
                   Text(
@@ -425,6 +476,200 @@ class InstalmentDayHeading extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A purchase read as a plan: its progress, what is left, which instalment
+/// comes first and the one action that settles it. The dashboard's purchase
+/// view and nothing else draws it, so the schedule rows stay the place for
+/// row-by-row work.
+class InstallmentPlanCard extends StatelessWidget {
+  const InstallmentPlanCard({
+    super.key,
+    required this.plan,
+    required this.onTap,
+    this.onPay,
+  });
+
+  final InstallmentPlan plan;
+  final VoidCallback onTap;
+  final VoidCallback? onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = installmentsStrings;
+    final record = plan.record;
+    final next = plan.next;
+    final overdue = plan.overdueCount > 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+      child: NexPanel(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(NexRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      record.isStatement
+                          ? Icons.receipt_long_outlined
+                          : Icons.shopping_bag_outlined,
+                      size: 20,
+                      color: overdue
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: NexTextDirection(
+                        text: record.title.trim().isEmpty
+                            ? instalmentProviderLabel(context, record)
+                            : record.title,
+                        child: Text(
+                          record.title.trim().isEmpty
+                              ? instalmentProviderLabel(context, record)
+                              : record.title,
+                          style: theme.textTheme.titleSmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (record.archived)
+                      Text(
+                        s(context, 'archivedBadge'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
+                      )
+                    else if (overdue)
+                      InstalmentStatusChip(
+                        standing: plan.standings.firstWhere(
+                          (row) => row.isOverdue,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  instalmentProviderLabel(context, record),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                Wrap(
+                  spacing: NexSpacing.sm,
+                  runSpacing: NexSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Builder(
+                      builder: (context) {
+                        final text = instalmentMoney(
+                          context,
+                          plan.remaining,
+                          record.unit,
+                        );
+                        return Text(
+                          text,
+                          semanticsLabel: instalmentMoneySemantics(
+                            context,
+                            text,
+                          ),
+                          style: theme.textTheme.titleMedium,
+                        );
+                      },
+                    ),
+                    Text(
+                      s(context, 'planProgress', {
+                        'paid': instalmentMoney(
+                          context,
+                          plan.paidTotal,
+                          record.unit,
+                        ),
+                        'total': instalmentMoney(
+                          context,
+                          plan.agreedTotal,
+                          record.unit,
+                        ),
+                      }),
+                      semanticsLabel: instalmentMoneySemantics(
+                        context,
+                        s(context, 'planProgress', {
+                          'paid': instalmentMoney(
+                            context,
+                            plan.paidTotal,
+                            record.unit,
+                          ),
+                          'total': instalmentMoney(
+                            context,
+                            plan.agreedTotal,
+                            record.unit,
+                          ),
+                        }),
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NexSpacing.xs),
+                InstalmentProgressBar(value: plan.progress),
+                const SizedBox(height: NexSpacing.xs),
+                Text(
+                  s(context, 'planCounts', {
+                    'done': plan.doneCount,
+                    'count': plan.totalCount,
+                  }),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (next != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      '${s(context, 'nextDue')}: ${nexModuleDateLabel(context, next.due)} · ${instalmentDueLabel(context, plan.today, next.due)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: next.isOverdue ? theme.colorScheme.error : null,
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      s(context, 'planSettled'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                if (onPay != null && next != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      key: ValueKey('installments-plan-pay-${next.row.id}'),
+                      onPressed: onPay,
+                      icon: const Icon(Icons.payments_outlined, size: 18),
+                      label: Text(s(context, 'quickPay')),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
