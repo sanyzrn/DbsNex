@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Home layout opens to fit its controls.** On short screens, scroll inside the panel to reach the remaining options.
+- **A smaller Home layout panel.** Five shortcuts show your current choices and open only the controls you need. Changes appear on Home as you make them.
 - **The tag row is just for filtering.** Switch between list and grid from the Home profile menu.
 - **Markdown footnotes stay readable.** Expanding a note or Markdown file with footnotes no longer blanks the preview.
 - **A subtler Smart Recap refresh.** The Android widget uses a smaller refresh icon opposite the Nex logo.

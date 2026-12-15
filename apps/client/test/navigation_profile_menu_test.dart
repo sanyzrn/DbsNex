@@ -196,36 +196,6 @@ void main() {
     });
   }
 
-  for (final height in [500.0, 1200.0]) {
-    testWidgets('Home layout fits its options or scrolls at height $height', (
-      tester,
-    ) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = Size(400, height);
-      addTearDown(tester.view.reset);
-      await pumpNexApp(tester);
-      await openFullHomeLayout(tester);
-      final sheet = find.byType(HomeLayoutSheet);
-      final lastSize = find.byKey(const ValueKey('layout-scale-3'));
-      final content = find.descendant(
-        of: sheet,
-        matching: find.byType(Scrollable),
-      );
-      final scroll = tester.state<ScrollableState>(content).position;
-      expect(tester.getSize(sheet).height, lessThan(height));
-      if (height > 1000) {
-        expect(scroll.maxScrollExtent, 0);
-        expect(lastSize.hitTestable(), findsOneWidget);
-      } else {
-        expect(scroll.maxScrollExtent, greaterThan(0));
-        await tester.ensureVisible(lastSize);
-        await tester.pumpAndSettle();
-        expect(lastSize.hitTestable(), findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
-
   testWidgets('dock and profile menu open their destinations', (tester) async {
     final harness = await NexTestHarness.create(
       onboarded: true,

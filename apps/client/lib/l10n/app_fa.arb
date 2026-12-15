@@ -33,6 +33,7 @@
   "layoutDaySummary": "مرور",
   "layoutSearchField": "جعبهٔ جست‌وجو",
   "layoutTagRow": "نوار برچسب‌ها",
+  "layoutConsoleSections": "اجزا",
   "layoutShowSection": "روی صفحه‌ی اصلی",
   "layoutLookSection": "نما",
   "chatAboutGroup": "دربارهٔ {label} · {count} یادداشت",

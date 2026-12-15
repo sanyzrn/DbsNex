@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
+import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/timeline_shelves.dart';
+import 'package:nex_client/screens/home_layout_sheet.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+import 'support/home_menu_flows.dart';
+import 'support/nex_harness.dart';
+
+Finder _key(String group) => find.byKey(ValueKey('layout-console-$group'));
+Finder _option(String value) => find.byKey(ValueKey('layout-$value'));
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  expect(finder.hitTestable(), findsOneWidget);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final locale in ['fa', 'en']) {
+    testWidgets('Home Layout console is compact and live in $locale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final harness = await pumpNexApp(
+        tester,
+        preferences: {'appearance.locale': locale},
+      );
+      final p = harness.preferences;
+      final wasGreeting = p.showGreeting;
+      final note = (await harness.services.captureText('Console sample'))!;
+      await harness.services.refreshTimeline();
+      await tester.pumpAndSettle();
+      final gridTile = find.byKey(ValueKey('grid-${note.id}'));
+      expect(gridTile, findsNothing);
+      await openFullHomeLayout(tester);
+      final sheet = find.byType(HomeLayoutSheet);
+      final context = tester.element(sheet);
+      final l = AppLocalizations.of(context);
+      expect(l.localeName, locale);
+      expect(find.text(l.layoutConsoleSections), findsOneWidget);
+      final compact = tester.getSize(sheet).height;
+      expect(compact, lessThan(844 * 0.30));
+      expect(_option('greeting'), findsNothing);
+      expect(_option('view-grid'), findsNothing);
+      for (final name in ['sections', 'view', 'arrange', 'density', 'scale']) {
+        final key = _key(name);
+        expect(key.hitTestable(), findsOneWidget);
+        expect(
+          tester.getSize(key).height,
+          greaterThanOrEqualTo(nexMinTapTarget),
+        );
+      }
+      final x = tester.getCenter(_key('sections')).dx;
+      final last = tester.getCenter(_key('scale')).dx;
+      expect(x, locale == 'fa' ? greaterThan(last) : lessThan(last));
+
+      final y = tester.getCenter(_key('sections')).dy;
+      await _tap(tester, _key('sections'));
+      final opened = tester.getSize(sheet).height;
+      expect(opened, greaterThan(compact));
+      expect(opened, lessThan(844 * 0.46));
+      expect(tester.getCenter(_key('sections')).dy, closeTo(y, 1));
+      for (final key in [
+        'greeting',
+        'summary',
+        'search',
+        'tags',
+        'tips',
+        'tool_dates',
+      ]) {
+        expect(_option(key).hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomLeft(_option(key)).dy,
+          lessThan(tester.getTopLeft(_key('sections')).dy),
+        );
+      }
+      await _tap(tester, _option('greeting'));
+      expect(p.showGreeting, !wasGreeting);
+
+      await _tap(tester, _key('view'));
+      expect(_option('greeting'), findsNothing);
+      await _tap(tester, _option('view-grid'));
+      expect(p.timelineGrid, isTrue);
+      expect(gridTile, findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('view'),
+          matching: find.byIcon(Icons.grid_view_rounded),
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, _key('arrange'));
+      expect(_option('view-grid'), findsNothing);
+      await _tap(tester, _option('arrange-tag'));
+      expect(p.timelineArrangement, NexTimelineArrangement.tag);
+      await _tap(tester, _key('density'));
+      await _tap(tester, _option('density-compact'));
+      expect(p.cardDensity, NexCardDensity.compact);
+      await _tap(tester, _key('scale'));
+      await _tap(tester, _option('scale-3'));
+      expect(p.uiScale, 1.3);
+      await _tap(tester, _key('scale'));
+      expect(_option('scale-3'), findsNothing);
+      await _tap(
+        tester,
+        find.descendant(of: sheet, matching: find.byTooltip(l.closeLabel)),
+      );
+      expect(sheet, findsNothing);
+
+      final saved = await NexPreferences.load();
+      expect(saved.showGreeting, !wasGreeting);
+      expect(saved.timelineGrid, isTrue);
+      expect(saved.timelineArrangement, NexTimelineArrangement.tag);
+      expect(saved.cardDensity, NexCardDensity.compact);
+      expect(saved.uiScale, 1.3);
+      await openFullHomeLayout(tester);
+      expect(
+        find.descendant(
+          of: _key('view'),
+          matching: find.byIcon(Icons.grid_view_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(_option('scale-3'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Expanded controls fit a short phone with large text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 530);
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final harness = await pumpNexApp(
+      tester,
+      preferences: {'appearance.locale': 'fa', 'appearance.theme': 'dark'},
+    );
+    await harness.services.captureText('Console sample');
+    await harness.services.refreshTimeline();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    await openFullHomeLayout(tester);
+    await _tap(tester, _key('sections'));
+    final last = _option('tool_dates');
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

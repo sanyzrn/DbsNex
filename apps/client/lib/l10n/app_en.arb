@@ -38,6 +38,7 @@
   "layoutDaySummary": "Recap",
   "layoutSearchField": "Search box",
   "layoutTagRow": "Tag row",
+  "layoutConsoleSections": "Sections",
   "layoutShowSection": "On the home screen",
   "layoutLookSection": "Look",
   "chatAboutGroup": "About {label} · {count} notes",

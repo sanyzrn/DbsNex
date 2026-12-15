@@ -159,6 +159,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutTagRow => 'Tag row';
 
   @override
+  String get layoutConsoleSections => 'Sections';
+
+  @override
   String get layoutShowSection => 'On the home screen';
 
   @override

@@ -156,6 +156,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get layoutTagRow => 'نوار برچسب‌ها';
 
   @override
+  String get layoutConsoleSections => 'اجزا';
+
+  @override
   String get layoutShowSection => 'روی صفحه‌ی اصلی';
 
   @override
