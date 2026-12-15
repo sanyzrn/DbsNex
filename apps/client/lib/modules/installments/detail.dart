@@ -11,7 +11,7 @@ import 'dues.dart';
 import 'editor.dart';
 import 'editor_widgets.dart';
 import 'model.dart';
-import 'payment_sheet.dart';
+import 'payment_flow.dart';
 import 'privacy.dart';
 import 'repository.dart';
 import 'statement_editor.dart';
@@ -60,6 +60,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
   late DateTime _today;
   late final InstalmentDayClock? _dayClock;
   InstalmentRecord? _record;
+  List<InstalmentRecord> _linked = const [];
   bool _loading = true, _failed = false;
   StreamSubscription<void>? _changes;
   int _loadSeq = 0;
@@ -135,9 +136,26 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
             ])
           : InstallmentDues([record]);
       final ownsDebt = debts.counted.contains(record);
+      // A counted statement keeps its purchases as details. They are one tap
+      // away from the statement that includes them.
+      final linkIds = record.isStatement
+          ? record.linkedPurchaseIds
+          : const <String>[];
+      List<InstalmentRecord> linked = const [];
+      if (linkIds.isNotEmpty) {
+        final purchases = {
+          for (final row in await widget.store.list('purchase'))
+            row.id: InstalmentRecord.fromRecord(row),
+        };
+        linked = [
+          for (final id in linkIds)
+            if (purchases[id] != null) purchases[id]!,
+        ];
+      }
       if (!mounted || seq != _loadSeq) return;
       setState(() {
         _record = record;
+        _linked = linked;
         _ownsDebt = ownsDebt;
         _showReminderValues();
         _loading = false;
@@ -184,43 +202,31 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
   Future<void> _pay(String rowId) async {
     final record = _record;
     if (record == null) return;
-    final standing = record.standing(rowId, _today);
-    final draft = await showPaymentSheet(
+    final updated = await recordInstalmentPayment(
       context,
-      remaining: standing.remaining,
-      available: standing.remaining - standing.pending,
-      unit: record.unit,
+      store: widget.store,
+      record: record,
+      rowId: rowId,
       today: _today,
     );
-    if (draft == null || !mounted) return;
-    try {
-      final updated = await _repo.addEvent(
-        record,
-        InstalmentEvent(
-          id: widget.store.newId(),
-          rowId: rowId,
-          kind: draft.unmatched ? 'unmatchedPayment' : 'payment',
-          day: draft.day,
-          amountRial: draft.amountRial,
-          pending: draft.pending || draft.unmatched,
-          note: draft.note,
-          receiptRef: draft.receiptRef,
-        ),
-        l10n: _l10n,
-      );
-      await _afterWrite(
-        updated,
-        draft.unmatched ? 'unmatchedSaved' : 'paymentSaved',
-      );
-    } catch (_) {
-      if (mounted) {
-        nexShowBanner(
-          context,
-          message: installmentsStrings(context, 'paymentFailed'),
-          kind: NexBannerKind.failed,
-        );
-      }
-    }
+    if (!mounted || updated == null) return;
+    setState(() => _record = updated);
+  }
+
+  /// Fixes a confirmed payment: the old entry is reversed and the corrected
+  /// one is added beside it, in one write, so the history stays complete.
+  Future<void> _correctPayment(InstalmentEvent event) async {
+    final record = _record;
+    if (record == null) return;
+    final updated = await correctInstalmentPayment(
+      context,
+      store: widget.store,
+      record: record,
+      event: event,
+      today: _today,
+    );
+    if (!mounted || updated == null) return;
+    setState(() => _record = updated);
   }
 
   Future<void> _adjust(String rowId) async {
@@ -436,6 +442,22 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
     }
   }
 
+  Future<void> _openLinked(InstalmentRecord purchase) =>
+      Navigator.of(context).push<void>(
+        NexPageRoute(
+          builder: (_) => instalmentPrivateRoute(
+            context,
+            InstallmentDetailPage(
+              store: widget.store,
+              kind: 'purchase',
+              id: purchase.id,
+              now: widget.now,
+              clock: widget.clock,
+            ),
+          ),
+        ),
+      );
+
   Future<void> _edit() async {
     final record = _record;
     if (record == null) return;
@@ -643,6 +665,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
           DetailSummaryPanel(
             record: record,
             remaining: remaining,
+            today: _today,
             ownsDebt: _ownsDebt,
           ),
           const SizedBox(height: NexSpacing.md),
@@ -664,6 +687,28 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
                 ),
               ],
             ),
+          if (_linked.isNotEmpty) ...[
+            const SizedBox(height: NexSpacing.md),
+            NexShelfHeading(
+              icon: Icons.link_outlined,
+              title: s(context, 'linkedDetails'),
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            Text(
+              s(context, 'linkedDetailsHint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: NexSpacing.sm),
+            for (final purchase in _linked)
+              InstallmentRecordTile(
+                key: ValueKey('installments-linked-${purchase.id}'),
+                record: purchase,
+                today: _today,
+                onTap: () => _openLinked(purchase),
+              ),
+          ],
           const SizedBox(height: NexSpacing.md),
           NexShelfHeading(
             icon: Icons.view_list_outlined,
@@ -712,6 +757,9 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
               record: record,
               event: event,
               onReverse: () => _reverse(event.id),
+              onCorrect: event.kind == 'payment' && event.confirmed
+                  ? () => _correctPayment(event)
+                  : null,
             ),
         ],
       ),

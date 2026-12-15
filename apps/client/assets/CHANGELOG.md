@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Follow installments by purchase.** See each purchase’s progress and record an installment from the list. Undo a payment entry or correct it without losing its history, and open the purchases linked to a statement.
+
 ## v2.12.2
 
 - **Create independent notebooks.** Create separate notebooks from any of 36 templates in Modules → Notebooks, pin favourites, search across entries, and jump from Today’s Desk (today, overdue, and upcoming) or reminder notifications straight into the exact entry.

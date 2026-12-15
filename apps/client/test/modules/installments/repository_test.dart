@@ -415,4 +415,103 @@ void main() {
       expect(record.remainingOn(today), BigInt.from(110000));
     },
   );
+
+  test('a payment is corrected without losing the old entry', () async {
+    var record = await savedPurchase();
+    record = await repo.addEvent(
+      record,
+      InstalmentEvent(
+        id: 'e1',
+        rowId: 'r1',
+        kind: 'payment',
+        day: DateTime(2026, 1, 10),
+        amountRial: BigInt.from(80000),
+        note: 'mistyped',
+      ),
+      l10n: l10n,
+    );
+    record = await repo.correctPayment(
+      record,
+      'e1',
+      amountRial: BigInt.from(50000),
+      day: DateTime(2026, 1, 11),
+      note: 'corrected',
+      receiptRef: 'receipt 9',
+      l10n: l10n,
+    );
+    expect(record.standing('r1', today).remaining, BigInt.from(50000));
+    final old = record.events.firstWhere((event) => event.id == 'e1');
+    expect(old.voided, isTrue);
+    expect(old.amountRial, BigInt.from(80000));
+    expect(old.note, 'mistyped');
+    final reversal = record.events.lastWhere(
+      (event) => event.kind == 'reversal',
+    );
+    expect(reversal.targetId, 'e1');
+    final corrected = record.events.lastWhere(
+      (event) => event.kind == 'payment' && !event.voided,
+    );
+    expect(corrected.amountRial, BigInt.from(50000));
+    expect(corrected.day, DateTime(2026, 1, 11));
+    expect(corrected.note, 'corrected');
+    expect(corrected.receiptRef, 'receipt 9');
+  });
+
+  test('an impossible correction changes nothing', () async {
+    var record = await savedPurchase();
+    record = await repo.addEvent(
+      record,
+      InstalmentEvent(
+        id: 'e1',
+        rowId: 'r1',
+        kind: 'payment',
+        day: DateTime(2026, 1, 10),
+        amountRial: BigInt.from(80000),
+      ),
+      l10n: l10n,
+    );
+    await expectLater(
+      repo.correctPayment(
+        record,
+        'e1',
+        amountRial: BigInt.from(120000),
+        day: DateTime(2026, 1, 11),
+        l10n: l10n,
+      ),
+      throwsA(
+        isA<InstallmentFailure>().having((e) => e.code, 'code', 'overpay'),
+      ),
+    );
+    final stored = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(stored.events.single.voided, isFalse);
+    expect(stored.standing('r1', today).remaining, BigInt.from(20000));
+  });
+
+  test('only a recorded payment can be corrected', () async {
+    var record = await savedPurchase();
+    record = await repo.addEvent(
+      record,
+      InstalmentEvent(
+        id: 'unmatched',
+        rowId: 'r1',
+        kind: 'unmatchedPayment',
+        day: DateTime(2026, 1, 10),
+        amountRial: BigInt.from(30000),
+        pending: true,
+      ),
+      l10n: l10n,
+    );
+    await expectLater(
+      repo.correctPayment(
+        record,
+        'unmatched',
+        amountRial: BigInt.from(20000),
+        day: DateTime(2026, 1, 11),
+        l10n: l10n,
+      ),
+      throwsA(isA<InstallmentFailure>()),
+    );
+  });
 }

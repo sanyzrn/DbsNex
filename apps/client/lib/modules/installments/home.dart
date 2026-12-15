@@ -7,7 +7,10 @@ import 'day_clock.dart';
 import 'detail.dart';
 import 'dues.dart';
 import 'editor.dart';
+import 'home_summary.dart';
 import 'model.dart';
+import 'payment_flow.dart';
+import 'plans.dart';
 import 'privacy.dart';
 import 'settings.dart';
 import 'settings_sheet.dart';
@@ -52,7 +55,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
   InstalmentSettings _settings = const InstalmentSettings();
   bool _loading = true, _failed = false;
   int _generation = 0;
-  String _provider = 'any', _status = 'all';
+  String _provider = 'any', _status = 'all', _view = 'timeline';
   NexModuleMonth? _month;
   StreamSubscription<void>? _changes;
 
@@ -333,6 +336,49 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
 
   Future<void> _open(InstallmentLine line) => _openRecord(line.record);
 
+  /// Records a payment for a row straight from the dashboard. The notice
+  /// offers Undo, so the trip is safe.
+  Future<void> _pay(InstallmentLine line) async {
+    final updated = await recordInstalmentPayment(
+      context,
+      store: widget.store,
+      record: line.record,
+      rowId: line.standing.row.id,
+      today: _today,
+    );
+    if (!mounted || updated == null) return;
+    unawaited(_load());
+  }
+
+  Future<void> _payPlan(InstallmentPlan plan) async {
+    final next = plan.next;
+    if (next == null) return;
+    final updated = await recordInstalmentPayment(
+      context,
+      store: widget.store,
+      record: plan.record,
+      rowId: next.row.id,
+      today: _today,
+    );
+    if (!mounted || updated == null) return;
+    unawaited(_load());
+  }
+
+  bool _matchesPlan(InstallmentPlan plan) {
+    if (!_matchesProvider(plan.record)) return false;
+    final month = _month;
+    if (month != null &&
+        !plan.hasDueIn(month, solar: widget.store.solarCalendar)) {
+      return false;
+    }
+    return plan.matchesStatus(_status);
+  }
+
+  List<InstallmentPlan> _visiblePlans(List<InstallmentPlan> plans) => [
+    for (final plan in plans)
+      if (_matchesPlan(plan)) plan,
+  ];
+
   Future<void> _openRecord(InstalmentRecord record) =>
       Navigator.of(context).push<void>(
         NexPageRoute(
@@ -399,15 +445,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       next.record.unit,
     );
     final chips = [
-      installmentsStrings(
-        context,
-        delta == 0
-            ? 'dueToday'
-            : delta < 0
-            ? 'late'
-            : 'days',
-        {'n': delta.abs()},
-      ),
+      instalmentDueLabel(context, _today, next.due),
       if (next.standing.deadline != null)
         installmentsStrings(context, 'deadlineAt', {
           'date': nexModuleDateLabel(context, next.standing.deadline!),
@@ -415,105 +453,60 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       if (overdue > BigInt.zero)
         '${s(context, 'overdue')}: ${instalmentMoney(context, overdue, _settings.irrUnit.key)}',
     ];
+    final detailAction = TextButton.icon(
+      key: const ValueKey('installments-next'),
+      onPressed: () => _open(next),
+      icon: const Icon(Icons.arrow_forward),
+      label: Text(s(context, 'detail')),
+    );
     return NexModuleHero(
       moduleId: 'installments',
       icon: Icons.calendar_view_month_outlined,
-      eyebrow: s(context, 'nextPayment'),
+      eyebrow: s(context, delta < 0 ? 'oldestUnpaid' : 'nextPayment'),
       headline: heroAmount,
       caption:
           '${next.title} · ${instalmentProviderLabel(context, next.record)}',
       chips: chips,
       semanticsLabel:
-          '${s(context, 'nextPayment')}: ${instalmentMoneySemantics(context, heroAmount) ?? heroAmount}',
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          key: const ValueKey('installments-next'),
-          onPressed: () => _open(next),
-          icon: const Icon(Icons.arrow_forward),
-          label: Text(s(context, 'detail')),
-        ),
-      ),
+          '${s(context, delta < 0 ? 'oldestUnpaid' : 'nextPayment')}: ${instalmentMoneySemantics(context, heroAmount) ?? heroAmount}',
+      child: delta < 0
+          ? Wrap(
+              spacing: NexSpacing.sm,
+              runSpacing: NexSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                detailAction,
+                FilledButton.tonalIcon(
+                  key: const ValueKey('installments-overdue-pay'),
+                  onPressed: () => _pay(next),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: Text(s(context, 'payOldest')),
+                ),
+              ],
+            )
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: detailAction,
+            ),
     );
   }
 
-  /// The one summary: total remaining, how many payments that is, and — only
-  /// when there is overdue money — what is overdue. No second card repeats
-  /// it.
-  Widget _summary(InstallmentTotals totals, String unit) {
-    final s = installmentsStrings;
-    final theme = Theme.of(context);
-    final totalText = instalmentMoney(context, totals.total, unit);
-    final summaryDetail = [
-      s(context, 'nextOf', {'n': totals.lines.length}),
-      if (totals.overdue > BigInt.zero)
-        '${s(context, 'overdue')}: ${instalmentMoney(context, totals.overdue, unit)}',
-    ].join(' · ');
-    return NexPanel(
-      child: Padding(
-        padding: const EdgeInsets.all(NexSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    s(context, 'totalRemaining'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                // Large text scales the total down rather than pushing it
-                // off a narrow phone: the number is the point, and money is
-                // never ellipsized away.
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Text(
-                      totalText,
-                      semanticsLabel: instalmentMoneySemantics(
-                        context,
-                        totalText,
-                      ),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: NexSpacing.xs),
-            Text(
-              summaryDetail,
-              semanticsLabel: instalmentMoneySemantics(context, summaryDetail),
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  /// Two ways to read the same records: the schedule by date, or the
+  /// purchases by how far each has come. The toggle sits with the filters,
+  /// so the first payment stays on the first screen. Both views honor the
+  /// same provider, status and month choices.
+  void _toggleView() =>
+      setState(() => _view = _view == 'timeline' ? 'plans' : 'timeline');
 
   /// The shelf keeps references and linked purchases reachable with the same
   /// row filters as the dashboard. Unreadable records can still be opened.
-  List<InstalmentRecord> _otherRecords(List<InstallmentLine> shown) {
-    final lineRecords = {
-      for (final line in shown) (line.record.kind, line.record.id),
-    };
-    return [
-      for (final record in _records)
-        if (!lineRecords.contains((record.kind, record.id)) &&
-            _matchesProvider(record) &&
-            (!record.valid || record.standings(_today).any(_matchesRow)))
-          record,
-    ];
-  }
+  List<InstalmentRecord> _otherRecords(Set<(String, String)> shown) => [
+    for (final record in _records)
+      if (!shown.contains((record.kind, record.id)) &&
+          _matchesProvider(record) &&
+          (!record.valid || record.standings(_today).any(_matchesRow)))
+        record,
+  ];
 
   List<Widget> _grouped(List<InstallmentLine> lines) {
     final result = <Widget>[];
@@ -598,6 +591,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
               line: line,
               today: _today,
               onTap: () => _open(line),
+              onPay: () => _pay(line),
             ),
           );
         }
@@ -619,8 +613,16 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       solar: widget.store.solarCalendar,
       month: NexModuleMonth.of(_today, solar: widget.store.solarCalendar),
     );
-    final visible = _visible();
-    final others = _otherRecords(visible);
+    final visible = _view == 'timeline'
+        ? _visible()
+        : const <InstallmentLine>[];
+    final visiblePlans = _view == 'plans'
+        ? _visiblePlans(instalmentPlans(_dues))
+        : const <InstallmentPlan>[];
+    final shown = _view == 'timeline'
+        ? {for (final line in visible) (line.record.kind, line.record.id)}
+        : {for (final plan in visiblePlans) (plan.record.kind, plan.record.id)};
+    final others = _otherRecords(shown);
     return Scaffold(
       appBar: NexAppBar(
         title: Text(s(context, 'title')),
@@ -679,13 +681,33 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
                   children: [
                     _hero(totals.next, totals.overdue),
                     const SizedBox(height: NexSpacing.md),
-                    _summary(totals, _settings.irrUnit.key),
+                    instalmentHomeSummary(
+                      context,
+                      totals,
+                      _settings.irrUnit.key,
+                    ),
                     const SizedBox(height: NexSpacing.md),
                     _filterRow(s, solar),
                     const SizedBox(height: NexSpacing.md),
-                    if (visible.isEmpty && others.isEmpty)
-                      Text(s(context, 'noMatches')),
-                    ..._grouped(visible),
+                    if (_view == 'timeline') ...[
+                      if (visible.isEmpty && others.isEmpty)
+                        Text(s(context, 'noMatches')),
+                      ..._grouped(visible),
+                    ] else ...[
+                      if (visiblePlans.isEmpty && others.isEmpty)
+                        Text(s(context, 'noMatches')),
+                      for (final plan in visiblePlans)
+                        InstallmentPlanCard(
+                          key: ValueKey(
+                            'installments-plan-${plan.record.kind}-${plan.record.id}',
+                          ),
+                          plan: plan,
+                          onTap: () => _openRecord(plan.record),
+                          onPay: plan.next == null
+                              ? null
+                              : () => _payPlan(plan),
+                        ),
+                    ],
                     if (others.isNotEmpty) ...[
                       const SizedBox(height: NexSpacing.md),
                       NexShelfHeading(
@@ -737,6 +759,18 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
       runSpacing: NexSpacing.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        TextButton.icon(
+          key: const ValueKey('installments-view'),
+          onPressed: _toggleView,
+          icon: Icon(
+            _view == 'timeline'
+                ? Icons.shopping_bag_outlined
+                : Icons.view_agenda_outlined,
+          ),
+          label: Text(
+            s(context, _view == 'timeline' ? 'viewPlans' : 'viewTimeline'),
+          ),
+        ),
         TextButton.icon(
           key: const ValueKey('installments-filters'),
           onPressed: _openFilters,

@@ -15,11 +15,16 @@ class DetailSummaryPanel extends StatelessWidget {
     super.key,
     required this.record,
     required this.remaining,
+    required this.today,
     required this.ownsDebt,
   });
 
   final InstalmentRecord record;
   final BigInt remaining;
+
+  /// The day the page shows facts for; a row settled by a payment is done
+  /// whatever the calendar says.
+  final DateTime today;
 
   /// Whether this purchase owns its debt; one a statement already carries is
   /// shown but not counted twice.
@@ -73,6 +78,46 @@ class DetailSummaryPanel extends StatelessWidget {
                   text,
                   semanticsLabel: instalmentMoneySemantics(context, text),
                   style: theme.textTheme.headlineSmall,
+                );
+              },
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            Builder(
+              builder: (context) {
+                final total = record.total ?? BigInt.zero;
+                final cleared = total - remaining;
+                final value = total <= BigInt.zero
+                    ? 0.0
+                    : (cleared <= BigInt.zero
+                          ? 0.0
+                          : cleared >= total
+                          ? 1.0
+                          : cleared.toDouble() / total.toDouble());
+                final rows = record.rows;
+                final done = rows
+                    .where(
+                      (row) =>
+                          !record.isCancelled(row.id) &&
+                          record.standing(row.id, today).remaining ==
+                              BigInt.zero,
+                    )
+                    .length;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: InstalmentProgressBar(value: value, height: 4),
+                    ),
+                    const SizedBox(width: NexSpacing.xs),
+                    Text(
+                      s(context, 'progressCount', {
+                        'done': done,
+                        'count': rows.length,
+                      }),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -335,10 +380,15 @@ class DetailEventTile extends StatelessWidget {
     required this.record,
     required this.event,
     required this.onReverse,
+    this.onCorrect,
   });
   final InstalmentRecord record;
   final InstalmentEvent event;
   final VoidCallback onReverse;
+
+  /// Opens a corrected payment for a confirmed entry. The old entry stays
+  /// in the history and is reversed beside the new one.
+  final VoidCallback? onCorrect;
 
   @override
   Widget build(BuildContext context) {
@@ -434,6 +484,16 @@ class DetailEventTile extends StatelessWidget {
               ],
             ),
           ),
+          if (!event.voided &&
+              event.kind == 'payment' &&
+              !event.pending &&
+              onCorrect != null)
+            IconButton(
+              key: ValueKey('installments-correct-${event.id}'),
+              tooltip: s(context, 'correctPayment'),
+              onPressed: onCorrect,
+              icon: const Icon(Icons.edit_outlined),
+            ),
           if (!event.voided && event.kind != 'reversal')
             IconButton(
               key: ValueKey('installments-reverse-${event.id}'),
