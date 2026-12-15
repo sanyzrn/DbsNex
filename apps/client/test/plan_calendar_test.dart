@@ -294,6 +294,20 @@ void main() {
     });
   });
 
+  // Select a future fixture day even if it falls in the next month.
+  Future<void> selectPlanDay(
+    WidgetTester tester,
+    DateTime day,
+    int markerCount,
+  ) async {
+    if (day.month != DateTime.now().month) {
+      await tester.tap(find.byTooltip('Next'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.bySemanticsLabel('${day.day}, $markerCount'));
+    await tester.pumpAndSettle();
+  }
+
   group('Plan screen widget & live data changes', () {
     testWidgets('Plan from the dock shows reminders beyond the old cap', (
       tester,
@@ -368,48 +382,51 @@ void main() {
         try {
           final now = DateTime.now();
           final today = DateUtils.dateOnly(now);
-          final laterToday = DateTime(
+          // A same-day deadline can already be past when CI runs at night.
+          final agendaTime = DateTime(
             today.year,
             today.month,
-            today.day,
-            23,
-            30,
+            today.day + 1,
+            14,
           );
 
-          // 1. Recurring item due today.
+          // 1. Recurring item due on the selected day.
           await harness.services.worker.saveCommitment(
             NexCommitment(
               id: 'plan-rec',
               title: 'Evening stretch',
               cadence: NexCadence.days,
               every: 1,
-              dueAt: laterToday,
+              dueAt: agendaTime,
               lead: Duration.zero,
               createdAt: now,
               updatedAt: now,
             ),
           );
-          // 2. Scheduled note arriving later today.
+          // 2. Scheduled note arriving on the selected day.
           final schedSource = await harness.services.captureText(
             'Publish release notes',
           );
-          await harness.services.scheduleNote(
-            schedSource!.id,
-            laterToday.subtract(const Duration(minutes: 20)).toUtc(),
+          expect(
+            await harness.services.scheduleNote(
+              schedSource!.id,
+              agendaTime.subtract(const Duration(minutes: 20)).toUtc(),
+            ),
+            isNotNull,
           );
-          // 3. Note reminder later today.
+          // 3. Note reminder on the selected day.
           final reminderNote = await harness.services.captureText('Call Sam');
           await harness.services.setDueAt(
             reminderNote!.id,
-            laterToday.subtract(const Duration(minutes: 10)).toUtc(),
+            agendaTime.subtract(const Duration(minutes: 10)).toUtc(),
           );
-          // 4. Archived note returning later today.
+          // 4. Archived note returning on the selected day.
           final archivedNote = await harness.services.captureText(
             'Draft invoice',
           );
           await harness.services.setAside(
             archivedNote!.id,
-            until: laterToday.subtract(const Duration(minutes: 5)).toUtc(),
+            until: agendaTime.subtract(const Duration(minutes: 5)).toUtc(),
           );
           // 5. Daily nudge enabled.
           await harness.preferences.setDailyNudge(true);
@@ -424,7 +441,9 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // All five items appear together on today's unified agenda.
+          await selectPlanDay(tester, agendaTime, 4);
+
+          // All five items appear together on the selected day's agenda.
           expect(find.text('Evening stretch'), findsOneWidget);
           expect(find.text('Publish release notes'), findsOneWidget);
           expect(find.text('Call Sam'), findsOneWidget);
@@ -443,7 +462,7 @@ void main() {
           expect(find.byType(CommitmentEditor), findsOneWidget);
           expect(
             (await harness.services.commitments()).single.dueAt,
-            laterToday,
+            agendaTime,
           );
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
@@ -525,11 +544,14 @@ void main() {
       try {
         final now = DateTime.now();
         final today = DateUtils.dateOnly(now);
-        final dayA = DateTime(today.year, today.month, today.day, 23, 15);
-        final dayB = DateTime(today.year, today.month, today.day + 1, 14, 0);
+        final dayA = DateTime(today.year, today.month, today.day + 1, 14);
+        final dayB = DateTime(today.year, today.month, today.day + 2, 14);
 
         final schedNote = await harness.services.captureText('Moveable note');
-        await harness.services.scheduleNote(schedNote!.id, dayA.toUtc());
+        expect(
+          await harness.services.scheduleNote(schedNote!.id, dayA.toUtc()),
+          isNotNull,
+        );
         final remNote = await harness.services.captureText(
           'Cancellable reminder',
         );
@@ -548,11 +570,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await selectPlanDay(tester, dayA, 3);
         expect(find.text('Moveable note'), findsOneWidget);
         expect(find.text('Cancellable reminder'), findsOneWidget);
         expect(find.text('Archive return note'), findsOneWidget);
 
-        // Reschedule scheduled note to tomorrow, clear reminder, bring back archive.
+        // Reschedule scheduled note to the following day, clear reminder, bring back archive.
         await harness.services.rescheduleNote(schedNote.id, dayB.toUtc());
         await harness.services.setDueAt(remNote.id, null);
         await harness.services.bringBack(archNote.id);
@@ -567,14 +590,13 @@ void main() {
         expect(find.text('Cancellable reminder'), findsNothing);
         expect(find.text('Archive return note'), findsNothing);
 
-        // Tapping tomorrow (or stepping if month rolled over) shows the moved note.
-        if (dayB.month != today.month) {
+        // Selecting the following day shows the moved note.
+        if (dayB.month != dayA.month) {
           await tester.tap(find.byTooltip('Next'));
           await tester.pumpAndSettle();
-        } else {
-          await tester.tap(find.bySemanticsLabel('${dayB.day}, 1'));
-          await tester.pumpAndSettle();
         }
+        await tester.tap(find.bySemanticsLabel('${dayB.day}, 1'));
+        await tester.pumpAndSettle();
         expect(find.text('Moveable note'), findsOneWidget);
       } finally {
         await harness.dispose();
