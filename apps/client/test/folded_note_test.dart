@@ -77,8 +77,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(NexMarkdown), findsOneWidget);
+      expect(find.textContaining('[^$id]:'), findsNothing);
       expect(find.textContaining('نمونهٔ پانوشت'), findsWidgets);
       expect(find.textContaining('متن فارسی پانوشت.'), findsWidgets);
+    });
+  }
+
+  for (final direction in TextDirection.values) {
+    testWidgets('expanded long Markdown file keeps $direction across slices', (
+      tester,
+    ) async {
+      final rtl = direction == TextDirection.rtl;
+      final body = [
+        rtl ? '# Nex راهنمای فارسی' : '# راهنما for readers',
+        for (var i = 0; i < 100; i++)
+          rtl
+              ? 'پاراگراف فارسی شماره $i برای رسیدن به اندازهٔ برش صفحه در فایل بلند.'
+              : 'English paragraph $i gives this document enough text to reach a second slice.',
+        '~~~text\n1404/09/25\n~~~',
+      ].join('\n\n');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: rtl ? TextDirection.ltr : TextDirection.rtl,
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: FoldedNote(text: body, markdown: true),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('More'));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NexMarkdown), findsAtLeastNWidgets(2));
+      final neutralBlock = find.text('1404/09/25');
+      expect(neutralBlock, findsOneWidget);
+      expect(tester.widget<Text>(neutralBlock).textDirection, direction);
     });
   }
 

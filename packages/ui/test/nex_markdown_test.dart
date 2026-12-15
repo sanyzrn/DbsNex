@@ -245,6 +245,67 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    for (final language in ['txt', 'plain-text']) {
+      testWidgets(
+        '$language fence keeps RTL direction and copies exact whitespace and blank lines',
+        (tester) async {
+          const payload = '  خط اول فارسی  \n\tخط دوم با تب\n\nخط چهارم\n';
+          final copied = <String>[];
+          await pump(
+            tester,
+            '~~~$language\n$payload\n~~~\n',
+            onCopyCode: copied.add,
+          );
+
+          final finder = find.text(payload);
+          expect(finder, findsOneWidget);
+          final widget = tester.widget<Text>(finder);
+          expect(widget.textDirection, TextDirection.rtl);
+          expect(widget.textAlign, TextAlign.right);
+          expect(widget.softWrap, isTrue);
+
+          final button = find.byTooltip('Copy');
+          expect(button, findsOneWidget);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(copied, [payload]);
+        },
+      );
+    }
+
+    testWidgets(
+      'footnote ending in a code block copies exact code without backref',
+      (tester) async {
+        const snippet = '  final x = 1;\n\n  print(x);';
+        final copied = <String>[];
+        await pump(
+          tester,
+          'توضیح اول[^1] و دوم[^1].\n\n'
+          '[^1]:\n'
+          '    ```dart\n'
+          '      final x = 1;\n'
+          '\n'
+          '      print(x);\n'
+          '    ```\n',
+          onCopyCode: copied.add,
+        );
+
+        expect(tester.takeException(), isNull);
+        final finder = find.text(snippet);
+        expect(finder, findsOneWidget);
+        final widget = tester.widget<Text>(finder);
+        expect(widget.textDirection, TextDirection.ltr);
+        expect(widget.textAlign, TextAlign.left);
+
+        final button = find.byTooltip('Copy');
+        expect(button, findsOneWidget);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(copied, [snippet]);
+      },
+    );
+
     testWidgets('a link in the same arrangement is tappable too', (
       tester,
     ) async {

@@ -101,6 +101,7 @@ class RecapWidgetProvider : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.nex_recap_refresh, NexWidgetActions.refreshRecap(context))
         val canRefresh = snapshot != null && !snapshot.appLock && snapshot.recap.isNotBlank()
         views.setViewVisibility(R.id.nex_recap_refresh, if (canRefresh) View.VISIBLE else View.GONE)
+        NexWidgetAppearance.applyTint(views, R.id.nex_recap_refresh_icon, null)
         // Keep the weighted header slot so refresh stays opposite the wordmark.
         views.setViewVisibility(R.id.nex_recap_previous, View.INVISIBLE)
         when {
