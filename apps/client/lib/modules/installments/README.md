@@ -6,7 +6,9 @@ A local, offline dashboard for Iranian **credit purchases** and the
 **purchase statements** they produce: SnappPay, DigiPay, TorobPay and manual
 providers. One screen says what is overdue, what is left this month and what
 is owed in total; the next payment, its provider and its due date are one tap
-away. A purchase can carry an editable schedule or be entered as a statement
+away. The same records read two ways: **by date** as one schedule of payments,
+and **by purchase** as plans with their own progress, paid amount, next row
+and last payment date. Both views share the provider, status and month filters. A purchase can carry an editable schedule or be entered as a statement
 alone, without reconstructing the original price or the instalments already
 paid.
 
@@ -81,7 +83,12 @@ and `voided` flags, a `note` and a `receiptRef`:
   the latest confirmed change wins; reversing it restores the previous date.
 - `reversal`: `targetId`; keeps the reversed entry and marks it `voided`.
 
-Nothing is silently rewritten. A reversal is a new dated event.
+Nothing is silently rewritten. A reversal is a new dated event. A **corrected
+payment** is exactly this pair written together: the old `payment` is reversed
+and a new dated `payment` carries the corrected amount, date, note or receipt,
+so a typo never erases what was recorded first and the balance never sees a
+half-applied correction. Only a `payment` may be corrected; a payment that
+needs matching is matched or discarded.
 
 ## 3. Dates and money
 
@@ -176,10 +183,14 @@ EN: Record a credit purchase with its provider, title and amount; edit the
 suggested rows before saving. A separate upfront payment is not the same
 as the first instalment being paid; the form keeps the two apart. Keep the
 due date and the payment deadline separate. Record full or partial
-payments; a pending payment does not close the instalment. Refunds, amount
-reductions, cancellations and reschedules are dated and reversible. A monthly
-statement can be entered on its own, and you decide whether it is the debt or
-only for matching. Reminders use Nex's own calendar and reminder scheduler.
+payments; a pending payment does not close the instalment. Switch to «By
+purchase» to see each plan's progress and pay its next row, or pay any row
+from the schedule. Correct a recorded payment when the amount or date was
+wrong; its old entry stays in the history. The notice after a payment offers
+Undo. Refunds, amount reductions, cancellations and reschedules are dated and
+reversible. A monthly statement can be entered on its own, and you decide
+whether it is the debt or only for matching; its detail purchases open from
+the statement. Reminders use Nex's own calendar and reminder scheduler.
 An open balance prevents archiving. A previously archived record that becomes
 counted debt again is restored automatically, along with its reminder settings.
 Nex does not sign in to any provider and never pays anything.
@@ -191,17 +202,34 @@ FA: اقساط من: داشبورد یکپارچهٔ خریدهای اعتبار
 تعدیل برگشت‌پذیر، صورتحساب ماهانه، تقویم و یادآور مشترک؛ بدون ورود به
 سرویس یا انجام پرداخت.
 
+FA (به‌روزرسانی): نمای «بر اساس خرید» پیشرفت هر خرید، مبلغ پرداخت‌شده و
+تاریخ آخرین قسط را نشان می‌دهد و قسط بعدی را همان‌جا ثبت می‌کند. هر ردیف
+دکمهٔ پرداخت دارد و قدیمی‌ترین قسط عقب‌افتاده از بالای صفحه در دسترس است.
+پرداخت ثبت‌شده بدون پاک‌شدن سابقه اصلاح می‌شود، اعلان پرداخت «برگردان» دارد
+و خریدهای داخل هر صورتحساب از همان صفحه باز می‌شوند.
+
 EN: My Installments: one dashboard for SnappPay, DigiPay, TorobPay and other
 credit purchases; editable schedules, separate due dates and payment
 deadlines, full and partial payments, reversible adjustments, monthly
 statements, and the shared calendar and reminders; no provider sign-in or
 payment.
 
+EN (upgrade): The dashboard opens on the next payment and can switch to the
+purchases themselves: each plan shows how far it has come, what was paid, the
+next due date and the last one, and pays its next row in place. Every row also
+has its own payment action, and the oldest late payment sits in the hero.
+A recorded payment can be corrected without losing the old entry, a payment
+notice offers Undo, and a statement lists the purchases it includes so their
+details stay reachable.
+
 ## 8. Verification
 
 The module ships with unit and widget tests under
-`apps/client/test/modules/installments/` (model, schedule, dues, repository,
-reminders, backup and the home/editor/detail widget flows), run on the pinned
-Flutter toolchain with `flutter analyze --fatal-infos` clean. The baseline SHA
+`apps/client/test/modules/installments/` (model, schedule, dues, plans, totals,
+repository, reminders, backup and the home/editor/detail widget flows), run on
+the pinned Flutter toolchain with `flutter analyze --fatal-infos` clean. The
+upgrade adds `plans_test.dart` for the purchase read model and
+`upgrade_test.dart` for the purchase view, a dashboard payment, a corrected
+payment and a statement's linked purchases. The baseline SHA
 and the exact commands live in the 2.9.14 audit report that accompanies the
 patch, not in this repository. This README does not claim a device test.

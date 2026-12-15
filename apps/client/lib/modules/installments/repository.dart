@@ -329,6 +329,81 @@ class InstallmentRepository {
     required AppLocalizations l10n,
   }) => voidEvent(record, eventId, l10n: l10n, note: 'discarded');
 
+  /// Replaces a recorded payment with a corrected amount, date or note. The
+  /// old entry is kept and reversed and the corrected one is added in the
+  /// same write, so the history stays complete and the balance never shows
+  /// a correction that was only half applied.
+  Future<InstalmentRecord> correctPayment(
+    InstalmentRecord record,
+    String eventId, {
+    required BigInt amountRial,
+    required DateTime day,
+    String note = '',
+    String receiptRef = '',
+    bool pending = false,
+    required AppLocalizations l10n,
+  }) => serializeInstallments(() async {
+    await _fresh(record, record.raw);
+    final target = record.events.where((e) => e.id == eventId).firstOrNull;
+    if (target == null ||
+        target.voided ||
+        target.kind != 'payment' ||
+        target.day == null) {
+      throw const InstallmentFailure('validation');
+    }
+    if (amountRial <= BigInt.zero) {
+      throw const InstallmentFailure('amount');
+    }
+    // Reverse the old entry first, then check the new amount against the
+    // balance the row really has without it.
+    final reversed = _withEvents(record, [
+      for (final event in record.events)
+        if (event.id == eventId)
+          InstalmentEvent(
+            id: event.id,
+            rowId: event.rowId,
+            kind: event.kind,
+            day: event.day!,
+            amountRial: event.amountRial,
+            pending: event.pending,
+            voided: true,
+            note: event.note,
+            receiptRef: event.receiptRef,
+            targetId: event.targetId,
+            newDue: event.newDue,
+            newDeadline: event.newDeadline,
+          ).toBody()
+        else
+          event.toBody(),
+      InstalmentEvent(
+        id: store.newId(),
+        rowId: target.rowId,
+        kind: 'reversal',
+        day: DateTime.now(),
+        note: 'corrected',
+        targetId: eventId,
+      ).toBody(),
+    ]);
+    if (!reversed.valid) throw const InstallmentFailure('validation');
+    final corrected = InstalmentEvent(
+      id: store.newId(),
+      rowId: target.rowId,
+      kind: 'payment',
+      day: day,
+      amountRial: amountRial,
+      pending: pending,
+      note: note,
+      receiptRef: receiptRef,
+    );
+    _checkEvent(reversed, corrected);
+    final updated = _withEvents(reversed, [
+      ...reversed.events.map((e) => e.toBody()),
+      corrected.toBody(),
+    ]);
+    if (!updated.valid) throw const InstallmentFailure('validation');
+    return _put(updated, l10n);
+  });
+
   Future<InstalmentRecord> archive(
     InstalmentRecord record,
     bool archived, {
