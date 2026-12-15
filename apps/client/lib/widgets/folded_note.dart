@@ -383,6 +383,8 @@ class _FoldedNoteState extends State<FoldedNote> {
               onTapLink: widget.onTapLink,
               onHoldLink: widget.onHoldLink,
               onCopyCode: widget.onCopyCode,
+              // A folded excerpt can cut a block in half. Copy from More.
+              allowBlockCopy: !_long,
               style: style,
             )
           : NexLinkText(

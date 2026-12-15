@@ -89,6 +89,8 @@ Tags group related notes and can carry any colour. **Library → Tags** shows ea
 
 ## Read, edit and share
 
+**Markdown blocks.** Mark a raw text fence as `text` so it follows its own reading direction; code stays left to right. Tap the copy icon beside a block to copy its contents, including indentation and line breaks. Expand **More** first if the document is folded.
+
 **Edit with AI:** Auto style corrects writing and organises the note with Markdown. Fix writing only corrects mistakes; Formal and Friendly adjust tone; Shorter removes repetition while keeping key information; Plain simplifies language. Changes stay in the editor until **Save**. **Undo** restores the previous text. Very long notes may need shorter input.
 
 **Undo** and **Redo** in the note editor step back through your edits and restore them. With a hardware keyboard, use Ctrl+Z and Ctrl+Y (Cmd+Z and Cmd+Shift+Z on Mac). Ctrl+A selects all, including on Persian layouts. Ctrl+Arrow (Alt+Arrow on Mac) moves one word in the direction of the arrow.
