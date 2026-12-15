@@ -219,6 +219,48 @@ void main() {
     expect(selectedOf(tester, 'beta note'), isNull);
   });
 
+  for (final grid in [false, true]) {
+    testWidgets('a near miss keeps the selection, grid=$grid', (tester) async {
+      await harness.preferences.setTimelineGrid(grid);
+      await open(tester);
+
+      final cards = grid ? find.byType(NexNoteGridCard) : find.byType(NoteCard);
+      final last = cards.last;
+      final id = grid
+          ? tester.widget<NexNoteGridCard>(last).note.id
+          : tester.widget<NoteCard>(last).note.id;
+      await tester.tap(find.byKey(ValueKey('note-pick-$id')));
+      await tester.pumpAndSettle();
+      expect(count('1 selected'), findsOneWidget);
+
+      final rect = tester.getRect(last);
+      // The final grid row has one card, so its neighbouring slot is empty.
+      // Under the final list card there is room for both touch positions.
+      final near = grid
+          ? Offset(rect.right + 3, rect.center.dy)
+          : Offset(rect.center.dx, rect.bottom + 3);
+      final far = grid
+          ? Offset(rect.right + 12, rect.center.dy)
+          : Offset(rect.center.dx, rect.bottom + 12);
+      expect(rect.contains(near), isFalse);
+      await tester.tapAt(near);
+      await tester.pumpAndSettle();
+      expect(count('1 selected'), findsOneWidget);
+
+      final first = cards.first;
+      final otherId = grid
+          ? tester.widget<NexNoteGridCard>(first).note.id
+          : tester.widget<NoteCard>(first).note.id;
+      await tester.tap(find.byKey(ValueKey('pick-shield-$otherId')));
+      await tester.pumpAndSettle();
+      expect(count('2 selected'), findsOneWidget);
+
+      await tester.tapAt(far);
+      await tester.pumpAndSettle();
+      expect(bar(), findsNothing);
+    });
+  }
+
   testWidgets('copy puts every picked note on the clipboard', (tester) async {
     await open(tester);
     await select(tester, 'alpha note');

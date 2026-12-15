@@ -179,9 +179,7 @@ extension _TimelineLayout on TimelineScreenState {
               // end a selection. The selection bar has the named action
               // for screen readers.
               excludeFromSemantics: true,
-              onTap: () {
-                if (!_guard.claim()) _endSelection();
-              },
+              onTapUp: _onSelectionBackgroundTap,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (notification) {
                   // Only the timeline's own scroll, not a nested one. The tag

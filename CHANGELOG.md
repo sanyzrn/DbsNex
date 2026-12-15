@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Selection is harder to clear by accident.** Taps just outside a selected card no longer clear your selection.
 - **Copy a Markdown block in one tap.** The copy icon keeps line breaks and indentation. Plain-text blocks follow their own language; code stays left to right.
 - **A smaller Home layout panel.** Five shortcuts show your current choices and open only the controls you need. Open it from your profile menu; the separate shortcut rows are gone. Changes appear on Home as you make them.
 - **The tag row is just for filtering.** Switch between list and grid from the Home profile menu.
