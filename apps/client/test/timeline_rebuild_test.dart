@@ -1477,8 +1477,9 @@ void main() {
     expect(find.text('a note'), findsWidgets);
   });
 
-  testWidgets('with tags the filter heads their row and the view switch '
-      'ends it', (tester) async {
+  testWidgets('tag row only filters; the profile menu switches layout', (
+    tester,
+  ) async {
     final note = (await services.captureText('a tagged note'))!;
     await services.addTag(noteId: note.id, name: 'work');
     await services.refreshTimeline();
@@ -1496,16 +1497,16 @@ void main() {
       findsOneWidget,
     );
 
-    // List or grid, one tap from the notes it lays out.
-    final toggle = find.byKey(const ValueKey('home-view-toggle'));
-    expect(toggle, findsOneWidget);
+    expect(find.byKey(const ValueKey('home-view-toggle')), findsNothing);
     expect(preferences.timelineGrid, isFalse);
     expect(find.byType(NexNoteGridCard), findsNothing);
-    await tester.tap(toggle);
+    await tester.tap(homeProfileMenu(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-menu-view-grid')));
     await tester.pumpAndSettle();
     expect(preferences.timelineGrid, isTrue);
     expect(find.byType(NexNoteGridCard), findsOneWidget);
-    await tester.tap(toggle);
+    await tester.tap(find.byKey(const ValueKey('home-menu-view-list')));
     await tester.pumpAndSettle();
     expect(preferences.timelineGrid, isFalse);
     expect(find.byType(NoteCard), findsOneWidget);

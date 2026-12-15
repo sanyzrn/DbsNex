@@ -211,88 +211,44 @@ extension _TimelineHomeChrome on TimelineScreenState {
     if (mounted && layout() != before) _rebuild(() {});
   }
 
-  /// The row over the notes: what narrows them at its head, the tags along
-  /// it, and how the notes are laid out at its end.
-  ///
-  /// The view switch stands still while the tags scroll under its edge:
-  /// list or grid is asked for while looking at the notes, and it used to
-  /// be two taps and a sheet away.
-  Widget _notesToolbar(AppLocalizations l10n, bool otherFilters) => Row(
-    children: [
-      Expanded(
-        // The pills thin out as they reach the switch instead of being cut
-        // off against it. A mask over the row's own alpha, so it is right on
-        // any background the reader has chosen, where a fade painted in the
-        // page colour was a smudge across a patterned one.
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: AlignmentDirectional.centerStart,
-            end: AlignmentDirectional.centerEnd,
-            colors: const [Colors.white, Colors.white, Colors.transparent],
-            stops: [
-              0,
-              1 - NexSpacing.lg / math.max(bounds.width, NexSpacing.lg),
-              1,
-            ],
-          ).createShader(bounds, textDirection: Directionality.of(context)),
-          // The row listens to the model itself, so a tags-only change —
-          // the filter row refreshing after a delivery — repaints the pills
-          // without rebuilding every card on the screen with them.
-          child: ListenableBuilder(
-            listenable: _model,
-            builder: (context, _) => TagFilterRow(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                NexSpacing.md,
-                NexSpacing.sm,
-                NexSpacing.md,
-                NexSpacing.sm,
-              ),
-              tags: _model.filterTags,
-              tagCounts: _model.filterTagCounts,
-              hasOtherFilters:
-                  _model.selectedType != null || _model.onlyReminders,
-              activeFilterLabel: [
-                if (_model.selectedType != null)
-                  _model.onlyCode
-                      ? l10n.code
-                      : nexNoteTypeFilterLabel(
-                          l10n,
-                          _model.selectedType!.wireName,
-                        ),
-                if (_model.onlyReminders) l10n.filterHasReminder,
-              ].join(' · '),
-              onOpenActiveFilter: () => unawaited(_pickFilters()),
-              onClearAll: () => unawaited(_clearFilters()),
-              selectedTagIds: _model.selectedTagIds,
-              allLabel: l10n.all,
-              untaggedLabel: _model.hasUntagged ? l10n.filterUntagged : null,
-              untaggedSelected: _model.onlyUntagged,
-              onUntagged: () {
-                _tick();
-                unawaited(_model.selectUntagged(!_model.onlyUntagged));
-              },
-              tagLabel: (tag) => nexTagLabel(tag, l10n),
-              leading: _FilterButton(
-                active: _model.selectedType != null || _model.onlyReminders,
-                onPressed: () => unawaited(_pickFilters()),
-              ),
-              onSelected: (value) => unawaited(_selectTags(value)),
-            ),
-          ),
-        ),
+  /// The tag row listens to the model so a tags-only change can repaint
+  /// the pills without rebuilding the timeline cards.
+  Widget _notesToolbar(AppLocalizations l10n) => ListenableBuilder(
+    listenable: _model,
+    builder: (context, _) => TagFilterRow(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        NexSpacing.md,
+        NexSpacing.sm,
+        NexSpacing.md,
+        NexSpacing.sm,
       ),
-      Padding(
-        padding: const EdgeInsetsDirectional.only(end: NexSpacing.md),
-        child: _ViewToggle(
-          grid: widget.preferences.timelineGrid,
-          onChanged: (grid) {
-            _tick();
-            unawaited(widget.preferences.setTimelineGrid(grid));
-          },
-        ),
+      tags: _model.filterTags,
+      tagCounts: _model.filterTagCounts,
+      hasOtherFilters: _model.selectedType != null || _model.onlyReminders,
+      activeFilterLabel: [
+        if (_model.selectedType != null)
+          _model.onlyCode
+              ? l10n.code
+              : nexNoteTypeFilterLabel(l10n, _model.selectedType!.wireName),
+        if (_model.onlyReminders) l10n.filterHasReminder,
+      ].join(' · '),
+      onOpenActiveFilter: () => unawaited(_pickFilters()),
+      onClearAll: () => unawaited(_clearFilters()),
+      selectedTagIds: _model.selectedTagIds,
+      allLabel: l10n.all,
+      untaggedLabel: _model.hasUntagged ? l10n.filterUntagged : null,
+      untaggedSelected: _model.onlyUntagged,
+      onUntagged: () {
+        _tick();
+        unawaited(_model.selectUntagged(!_model.onlyUntagged));
+      },
+      tagLabel: (tag) => nexTagLabel(tag, l10n),
+      leading: _FilterButton(
+        active: _model.selectedType != null || _model.onlyReminders,
+        onPressed: () => unawaited(_pickFilters()),
       ),
-    ],
+      onSelected: (value) => unawaited(_selectTags(value)),
+    ),
   );
 
   /// The brief, under the greeting it follows on from.

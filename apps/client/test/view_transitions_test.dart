@@ -60,18 +60,16 @@ void main() {
       )
       .first;
 
-  final toggle = find.byKey(const ValueKey('home-view-toggle'));
-
   for (final density in NexCardDensity.values) {
     testWidgets(
-      'toolbar moves the second card into its column and back at $density',
+      'changing the layout moves the second card into its column and back at $density',
       (tester) async {
         await harness.preferences.setCardDensity(density);
         await open(tester);
         final id = ids[4];
         for (final grid in [true, false]) {
           final before = tester.getRect(face(id));
-          await tester.tap(toggle);
+          await harness.preferences.setTimelineGrid(grid);
           await tester.pump();
           expect(tester.getRect(face(id)), rectMoreOrLessEquals(before));
           await tester.pump(const Duration(milliseconds: 145));
@@ -181,7 +179,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       final current = tester.getRect(card);
       final point = tester.getCenter(mark);
-      await tester.tap(toggle);
+      await harness.preferences.setTimelineGrid(i.isEven);
       await tester.pump();
       expect(mark, findsOneWidget);
       expect(tester.getRect(card), rectMoreOrLessEquals(current));
@@ -244,20 +242,21 @@ void main() {
       }
       await harness.services.refreshTimeline();
       await open(tester);
+      final tagRow = find.byType(TagFilterRow);
       final scroll = tester
           .state<ScrollableState>(
-            find.ancestor(of: toggle, matching: find.byType(Scrollable)).first,
+            find.ancestor(of: tagRow, matching: find.byType(Scrollable)).first,
           )
           .position;
       scroll.jumpTo(2180);
       await tester.pumpAndSettle();
-      final line = tester.getBottomLeft(toggle).dy;
+      final line = tester.getBottomLeft(tagRow).dy;
       final row = tester
           .widgetList<NoteCard>(find.byType(NoteCard))
           .firstWhere((w) => tester.getTopLeft(face(w.note.id)).dy > line + 8);
       final card = face(row.note.id);
       final top = tester.getTopLeft(card).dy;
-      await tester.tap(toggle);
+      await harness.preferences.setTimelineGrid(true);
       await tester.pump();
       final first = tester.getRect(card);
       await tester.pumpAndSettle();
@@ -311,7 +310,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-view-toggle')));
+    await harness.preferences.setTimelineGrid(true);
     await tester.pump();
     expect(dissolve, findsNothing);
     await tester.pumpAndSettle();

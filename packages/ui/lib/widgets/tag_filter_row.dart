@@ -5,6 +5,7 @@ import '../tokens/nex_appearance.dart';
 import '../tokens/nex_contrast.dart';
 import '../tokens/nex_text_direction.dart';
 import '../tokens/nex_tokens.dart';
+import 'nex_icon_turn.dart';
 import 'nex_tappable.dart';
 
 /// Horizontally scrolling tag filter pills (mockup `.filter-row` / FR-4).
@@ -151,8 +152,7 @@ class TagFilterRow extends StatelessWidget {
 }
 
 /// An icon-only pill using the tag pills' exact surface and interaction
-/// style: the filter at the head of their row and, since 2.8.0, the
-/// list-or-grid switch at its end. A changed [icon] turns over into place.
+/// style. A changed [icon] turns over into place.
 class NexTagFilterButton extends StatelessWidget {
   const NexTagFilterButton({
     super.key,
@@ -263,33 +263,7 @@ class _Pill extends StatelessWidget {
                         MediaQuery.textScalerOf(context)
                             .scale(theme.textTheme.labelLarge?.fontSize ?? 14) *
                         (theme.textTheme.labelLarge?.height ?? 1.43),
-                    // A glyph that changes — list to grid — turns over
-                    // into place rather than being swapped on a frame.
-                    child: AnimatedSwitcher(
-                      duration: NexMotion.of(context, NexMotion.pop),
-                      switchInCurve: NexMotion.popCurve,
-                      switchOutCurve: NexMotion.exitCurve,
-                      transitionBuilder: (child, animation) =>
-                          RotationTransition(
-                            turns: Tween(
-                              begin: 0.75,
-                              end: 1.0,
-                            ).animate(animation),
-                            child: ScaleTransition(
-                              scale: animation,
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: child,
-                              ),
-                            ),
-                          ),
-                      child: Icon(
-                        icon,
-                        key: ValueKey(icon),
-                        size: 18,
-                        color: fg,
-                      ),
-                    ),
+                    child: NexIconTurn(icon: icon!, size: 18, color: fg),
                   )
                 else
                   Text(
