@@ -9,11 +9,9 @@
   does not necessarily want the other, and a home screen is where that
   choice belongs.
 
-  Header — the Nex logotype, as on the Timeline widget, and nothing else:
-  the "Smart summary" title and its glyph named what the widget plainly
-  is, and the refresh button sent you into the app anyway. A tap on the
-  empty prompt asks for a new brief; a tap anywhere else opens the app,
-  which brings the brief up to date as it opens.
+  The logo and a quiet refresh glyph sit on opposite logical edges of the
+  header. The previous-summary label keeps the space between them even when
+  it is hidden, so the corner positions do not change with the recap state.
 
   The brief is a list, one row per line, rather than one TextView. The
   widget is resizable and the launcher decides how tall it is; a TextView
@@ -37,7 +35,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingEnd="8dp">
+        android:paddingEnd="2dp">
 
         <ImageView
             android:id="@+id/nex_recap_glyph"
@@ -61,12 +59,11 @@
             android:id="@+id/nex_recap_refresh"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/nex_widget_bg_action"
             android:visibility="gone">
             <ImageView
                 android:id="@+id/nex_recap_refresh_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/nex_widget_ic_refresh" />
