@@ -30,10 +30,15 @@ class _NexFencedCodeBuilder extends MarkdownElementBuilder {
       'language-text',
       'language-plain',
       'language-plaintext',
+      'language-txt',
     }.contains(language);
+    // Read the `code` child when present so footnote backrefs appended to
+    // `<pre>` by the parser never leak into the displayed or copied block.
     // Drop just the parser's terminal newline, not spaces, tabs or blank lines
     // inside either kind of block. Copy exactly the same payload.
-    final content = element.textContent;
+    final content = codeNode is md.Element && codeNode.tag == 'code'
+        ? codeNode.textContent
+        : element.textContent;
     final text = content.endsWith('\n')
         ? content.substring(0, content.length - 1)
         : content;

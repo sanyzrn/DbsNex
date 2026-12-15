@@ -195,7 +195,11 @@ class _FoldedNoteState extends State<FoldedNote> {
     _sliceWidgets.clear();
     _sliceMarkdown =
         !_literalHtml && (widget.markdown ?? nexLooksLikeMarkdown(text));
-    _sliceDirection = _literalHtml ? null : nexDirectionOf(text);
+    _sliceDirection = _literalHtml
+        ? null
+        : (widget.markdown == true
+              ? nexDominantDirectionOf(text)
+              : nexDirectionOf(text));
     // An edit that arrived while the page was open shows in full at once:
     // this page grew by hand once already.
     _revealed = expanded ? _sliceTexts.length : 0;

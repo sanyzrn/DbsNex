@@ -77,10 +77,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(NexMarkdown), findsOneWidget);
+      expect(find.textContaining('[^$id]:'), findsNothing);
       expect(find.textContaining('نمونهٔ پانوشت'), findsWidgets);
       expect(find.textContaining('متن فارسی پانوشت.'), findsWidgets);
     });
   }
+
+  testWidgets(
+    'expanded long Markdown file keeps dominant RTL direction across slices',
+    (tester) async {
+      final body = [
+        '# Nex راهنمای فارسی',
+        for (var i = 0; i < 80; i++)
+          'پاراگراف فارسی شماره $i برای رسیدن به اندازهٔ برش صفحه در فایل بلند.',
+        '~~~text\n1404/09/25\n~~~',
+      ].join('\n\n');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FoldedNote(text: body, markdown: true),
+            ),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('More'));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+
+      final neutralBlock = find.text('1404/09/25');
+      expect(neutralBlock, findsOneWidget);
+      expect(
+        tester.widget<Text>(neutralBlock).textDirection,
+        TextDirection.rtl,
+      );
+    },
+  );
 
   testWidgets('long pasted HTML copies exactly across paragraphs', (
     tester,
