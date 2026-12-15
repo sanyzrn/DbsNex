@@ -4727,6 +4727,84 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap a module for details. Add only what you need.';
 
   @override
+  String get modulesWorkspace => 'Nex workspace';
+
+  @override
+  String get modulesTagline =>
+      'Keep what you use close. Find the rest when you need it.';
+
+  @override
+  String get modulesMine => 'My modules';
+
+  @override
+  String get modulesExplore => 'Explore';
+
+  @override
+  String get modulesShelfTitle => 'Your shelf';
+
+  @override
+  String get modulesDetailMode => 'My details';
+
+  @override
+  String get modulesCompactMode => 'Compact';
+
+  @override
+  String get modulesDetailIntro => 'A snapshot of what’s in your modules.';
+
+  @override
+  String get modulesShelfHint => 'Tap a module to open its preview.';
+
+  @override
+  String get modulesLocalFacts => 'These details come from your device.';
+
+  @override
+  String get modulesMoreTools => 'Find more tools';
+
+  @override
+  String get modulesBrowse => 'Browse the collection';
+
+  @override
+  String get modulesDiscover => 'Discover modules';
+
+  @override
+  String get modulesDiscoverHint =>
+      'Add only the tools you want in your workspace.';
+
+  @override
+  String get modulesResults => 'Search results';
+
+  @override
+  String get modulesSettingsIntro =>
+      'Manage your shelf and the shortcuts above your notes.';
+
+  @override
+  String get modulesSettingsLabel => 'Module settings';
+
+  @override
+  String get modulesArrangePin => 'Arrange & pin';
+
+  @override
+  String get modulesNoPins => 'No pinned module shortcuts yet.';
+
+  @override
+  String modulesRecordLabel(String module) {
+    String _temp0 = intl.Intl.selectLogic(module, {
+      'parking': 'Parking sessions',
+      'maintenance': 'Assets tracked',
+      'occasions': 'Saved occasions',
+      'warranty': 'Saved warranties',
+      'expenses': 'Transactions recorded',
+      'cycle': 'Periods recorded',
+      'other': 'Saved records',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get modulesGripHelp =>
+      'Drag by the grip. With a keyboard, use the up and down arrow keys.';
+
+  @override
   String get modulesAdded => 'Added';
 
   @override
@@ -7072,7 +7150,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'money': 'Money',
       'health': 'Health and habits',
       'everyday': 'Everyday',
-      'work': 'Security and work',
+      'work': 'Writing & work',
+      'security': 'Security',
       'other': 'All',
     });
     return '$_temp0';
