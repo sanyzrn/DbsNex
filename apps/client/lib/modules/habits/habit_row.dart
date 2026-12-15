@@ -7,6 +7,13 @@ import 'habit_pause.dart';
 import 'habit_visuals.dart';
 import 'module.dart';
 
+/// One active habit with today's standing and its logged amounts.
+typedef HabitRow = ({
+  Habit habit,
+  HabitStanding standing,
+  Map<DateTime, int> logged,
+});
+
 /// How a habit's plan reads in a line: «Every day», «Sat · Mon · Wed»,
 /// «3 times a week», «Every 2 days».
 String habitPlanLine(BuildContext context, Habit habit, int firstDay) {
@@ -42,6 +49,7 @@ class HabitTile extends StatelessWidget {
     required this.onMark,
     required this.onAmount,
     required this.onOpen,
+    this.hasTodayNote = false,
   });
 
   final Habit habit;
@@ -56,6 +64,9 @@ class HabitTile extends StatelessWidget {
   /// A long press on the mark: the amount sheet.
   final VoidCallback onAmount;
   final VoidCallback onOpen;
+
+  /// Whether today has a note or photo on this habit's page.
+  final bool hasTodayNote;
 
   @override
   Widget build(BuildContext context) {
@@ -126,18 +137,47 @@ class HabitTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          decoration: done && !habit.counted
-                              ? TextDecoration.lineThrough
-                              : null,
-                          decorationColor: color,
-                          decorationThickness: 2,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (habit.pinned) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.push_pin_rounded,
+                                size: 14,
+                                color: color,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                decoration: done && !habit.counted
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                decorationColor: color,
+                                decorationThickness: 2,
+                              ),
+                            ),
+                          ),
+                          if (hasTodayNote) ...[
+                            const SizedBox(width: 4),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Icon(
+                                Icons.sticky_note_2_outlined,
+                                size: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -173,6 +213,48 @@ class HabitTile extends StatelessWidget {
                             ),
                           ),
                         ),
+                      if (habit.tags.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: [
+                            for (final tag in habit.tags.take(2))
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(
+                                    NexRadius.xs,
+                                  ),
+                                ),
+                                child: Text(
+                                  tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontSize: 10,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            if (habit.tags.length > 2)
+                              Text(
+                                nexDigits(
+                                  '+${habit.tags.length - 2}',
+                                  persian: persian,
+                                ),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: NexSpacing.xs),
                       HabitChain(habit: habit, logged: logged, color: color),
                     ],

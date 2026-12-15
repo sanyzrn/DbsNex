@@ -36,6 +36,7 @@ export 'module_dates.dart';
 export 'module_form.dart';
 export 'module_hero.dart';
 export 'module_reminder_control.dart';
+export 'module_photo.dart';
 export 'module_draft.dart';
 export 'module_checked_draft.dart';
 export 'module_segments.dart';

@@ -23,9 +23,18 @@ void main() {
     }
   });
 
-  for (final photo in [
-    'module-1796660000000000.png',
-    'module-beauty_services-01234567-89ab-7cde-8123-456789abcdef.png',
+  for (final (module, kind, photo) in [
+    ('beauty_services', 'page', 'module-1796660000000000.png'),
+    (
+      'beauty_services',
+      'page',
+      'module-beauty_services-01234567-89ab-7cde-8123-456789abcdef.png',
+    ),
+    (
+      'habits',
+      'dayNote',
+      'module-habits-01234567-89ab-7cde-8123-456789abcdef.png',
+    ),
   ]) {
     test('backup restores $photo to another library', () {
       // A library on the first phone, with a notebook page and its photo.
@@ -36,12 +45,20 @@ void main() {
       final png = List<int>.filled(64, 7);
       File(p.join(media.path, photo)).writeAsBytesSync(png);
       final records = SqliteModuleRecordRepository(db);
-      records.put('beauty_services', 'page', 'p1', {
-        'template': 'nails',
+      final id = module == 'habits' ? 'h1:2026-12-05' : 'p1';
+      final body = <String, Object?>{
         'photo': photo,
-        'person': {'id': 'sara', 'name': 'Sara'},
-        'visitDate': '2026-12-05',
-      });
+        if (module == 'habits') ...{
+          'habit': 'h1',
+          'date': '2026-12-05',
+          'note': 'یادداشت روزانه',
+        } else ...{
+          'template': 'nails',
+          'person': {'id': 'sara', 'name': 'Sara'},
+          'visitDate': '2026-12-05',
+        },
+      };
+      records.put(module, kind, id, body);
 
       final backups = Directory(p.join(first.path, 'backups'))
         ..createSync(recursive: true);
@@ -74,8 +91,8 @@ void main() {
       // And the record still names it, by the same relative reference, so
       // the restored library resolves it under its own sandbox paths.
       final restoredRecords = SqliteModuleRecordRepository(fresh);
-      final page = restoredRecords.get('beauty_services', 'page', 'p1');
-      expect(page!.body['photo'], photo);
+      final page = restoredRecords.get(module, kind, id);
+      expect(page!.body, body);
       expect(
         p.canonicalize(p.join(freshMedia.path, page.body['photo'] as String)),
         p.canonicalize(restored.path),
