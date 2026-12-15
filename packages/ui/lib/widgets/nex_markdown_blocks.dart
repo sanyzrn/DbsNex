@@ -30,6 +30,7 @@ class _NexFencedCodeBuilder extends MarkdownElementBuilder {
       'language-text',
       'language-plain',
       'language-plaintext',
+      'language-plain-text',
       'language-txt',
     }.contains(language);
     // Read the `code` child when present so footnote backrefs appended to

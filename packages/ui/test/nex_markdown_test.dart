@@ -245,27 +245,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'txt fence keeps RTL direction and copies exact whitespace and blank lines',
-      (tester) async {
-        const payload = '  خط اول فارسی  \n\tخط دوم با تب\n\nخط چهارم\n';
-        final copied = <String>[];
-        await pump(tester, '```txt\n$payload\n```\n', onCopyCode: copied.add);
+    for (final language in ['txt', 'plain-text']) {
+      testWidgets(
+        '$language fence keeps RTL direction and copies exact whitespace and blank lines',
+        (tester) async {
+          const payload = '  خط اول فارسی  \n\tخط دوم با تب\n\nخط چهارم\n';
+          final copied = <String>[];
+          await pump(
+            tester,
+            '~~~$language\n$payload\n~~~\n',
+            onCopyCode: copied.add,
+          );
 
-        final finder = find.text(payload);
-        expect(finder, findsOneWidget);
-        final widget = tester.widget<Text>(finder);
-        expect(widget.textDirection, TextDirection.rtl);
-        expect(widget.textAlign, TextAlign.right);
-        expect(widget.softWrap, isTrue);
+          final finder = find.text(payload);
+          expect(finder, findsOneWidget);
+          final widget = tester.widget<Text>(finder);
+          expect(widget.textDirection, TextDirection.rtl);
+          expect(widget.textAlign, TextAlign.right);
+          expect(widget.softWrap, isTrue);
 
-        final button = find.byTooltip('Copy');
-        expect(button, findsOneWidget);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        expect(copied, [payload]);
-      },
-    );
+          final button = find.byTooltip('Copy');
+          expect(button, findsOneWidget);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(copied, [payload]);
+        },
+      );
+    }
 
     testWidgets(
       'footnote ending in a code block copies exact code without backref',
