@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Markdown footnotes stay readable.** Expanding a note or Markdown file with Persian footnote labels no longer blanks the preview.
+
 ## v2.12.2
 
 - **Create independent notebooks.** Create separate notebooks from any of 36 templates in Modules → Notebooks, pin favourites, search across entries, and jump from Today’s Desk (today, overdue, and upcoming) or reminder notifications straight into the exact entry.
