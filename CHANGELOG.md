@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **The one-cell Capture widget stays visible.** Its plus is readable again on the Android home screen.
+
 ## v2.12.2
 
 - **Create independent notebooks.** Create separate notebooks from any of 36 templates in Modules → Notebooks, pin favourites, search across entries, and jump from Today’s Desk (today, overdue, and upcoming) or reminder notifications straight into the exact entry.
