@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
-import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
-import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/screens/home_layout_menu.dart';
 import 'package:nex_client/screens/home_layout_sheet.dart';
 import 'package:nex_client/screens/library_screen.dart';
@@ -25,9 +23,7 @@ import 'support/text_input.dart';
 
 void main() {
   for (final language in ['en', 'fa']) {
-    testWidgets('live avatar layout choices and Back in $language', (
-      tester,
-    ) async {
+    testWidgets('compact profile menu and Back in $language', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -74,44 +70,9 @@ void main() {
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
 
-      final menu = find.byType(HomeLayoutMenu);
-      expect(
-        find.descendant(of: menu, matching: find.byType(Text)),
-        findsNothing,
-      );
-      expect(find.text('Primary note'), findsOneWidget);
-      final viewRow = find.byKey(const ValueKey('home-menu-indicator-view'));
-      final view = find.byKey(const ValueKey('home-menu-view-list'));
-      final grid = find.byKey(const ValueKey('home-menu-view-grid'));
-      final densityRow = find.byKey(
-        const ValueKey('home-menu-indicator-density'),
-      );
-      final arrangeRow = find.byKey(
-        const ValueKey('home-menu-indicator-arrange'),
-      );
-      expect(
-        tester.getSize(view).height,
-        greaterThanOrEqualTo(nexMinTapTarget),
-      );
-      expect(
-        tester.getCenter(view).dx,
-        language == 'fa'
-            ? greaterThan(tester.getCenter(grid).dx)
-            : lessThan(tester.getCenter(grid).dx),
-      );
-      expect(
-        tester.getTopLeft(densityRow).dy - tester.getBottomLeft(viewRow).dy,
-        NexSpacing.xs,
-      );
-      expect(
-        tester.getTopLeft(arrangeRow).dy - tester.getBottomLeft(densityRow).dy,
-        NexSpacing.xs,
-      );
-      expect(tester.widget<IconButton>(view).isSelected, isTrue);
-      expect(
-        find.descendant(of: menu, matching: find.byType(IconButton)),
-        findsNWidgets(8),
-      );
+      final actions = find.byType(PopupMenuItem<HomeMenuAction>);
+      expect(actions, findsNWidgets(3));
+      expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(2));
       final order = [l.profileTitle, l.toolsTitle, l.homeMenuLayout];
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -123,64 +84,15 @@ void main() {
         find.widgetWithText(PopupMenuItem<HomeMenuAction>, l.settings),
         findsNothing,
       );
-      final layout = find.text(l.homeMenuLayout);
-      expect(layout.hitTestable(), findsOneWidget);
-      expect(
-        tester.getBottomLeft(layout).dy,
-        lessThan(tester.getTopLeft(viewRow).dy),
-      );
-
-      final choices = [
-        ('view-grid', l.timelineViewGrid),
-        ('density-readable', l.cardDensityReadable),
-        ('arrange-type', l.timelineArrangeType),
-        ('view-list', l.timelineViewList),
-      ];
-      for (final (key, label) in choices) {
-        final control = find.byKey(ValueKey('home-menu-$key'));
-        expect(find.byTooltip(label).hitTestable(), findsOneWidget);
-        final before = tester.widget<CustomPaint>(viewRow).painter!;
-        await tester.tap(control);
-        if (key == 'view-grid') {
-          await tester.pump();
-          final start = tester.widget<CustomPaint>(viewRow).painter!;
-          expect(start.shouldRepaint(before), language == 'fa');
-          await tester.pump(NexMotion.standard ~/ 2);
-          final middle = tester.widget<CustomPaint>(viewRow).painter!;
-          expect(middle.shouldRepaint(start), language == 'en');
-        }
-        await tester.pumpAndSettle();
-        final selected = tester.widget<IconButton>(control);
-        expect(selected.isSelected, isTrue);
-        expect(
-          selected.color,
-          Theme.of(tester.element(control)).colorScheme.primary,
-        );
-        expect(menu, findsOneWidget);
-        if (key == 'view-grid') {
-          expect(harness.preferences.timelineGrid, isTrue);
-        }
-      }
-      expect(harness.preferences.timelineGrid, isFalse);
-      expect(harness.preferences.cardDensity, NexCardDensity.readable);
-      expect(
-        harness.preferences.timelineArrangement,
-        NexTimelineArrangement.type,
-      );
-      expect(
-        (await NexPreferences.load()).cardDensity,
-        NexCardDensity.readable,
-      );
+      expect(find.byType(HomeLayoutSheet), findsNothing);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(menu, findsNothing);
-      await tester.tap(homeProfileMenu(tester));
-      await tester.pumpAndSettle();
-      await tester.tap(layout);
-      await tester.pumpAndSettle();
-      expect(menu, findsNothing);
+      expect(actions, findsNothing);
+      await openFullHomeLayout(tester);
+      expect(actions, findsNothing);
       expect(find.byType(HomeLayoutSheet), findsOneWidget);
+      expect(find.byKey(const ValueKey('layout-console-view')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(homeProfileMenu(tester));

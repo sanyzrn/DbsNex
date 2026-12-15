@@ -35,10 +35,6 @@ extension _TimelineHomeChrome on TimelineScreenState {
             icon: Icons.dashboard_customize_outlined,
             label: l10n.homeMenuLayout,
           ),
-          NexMenuControls<HomeMenuAction>(
-            height: HomeLayoutMenu.height,
-            child: HomeLayoutMenu(preferences: prefs),
-          ),
         ],
         child: SizedBox.square(
           dimension: nexMinTapTarget,

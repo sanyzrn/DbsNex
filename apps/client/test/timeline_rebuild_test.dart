@@ -1477,7 +1477,7 @@ void main() {
     expect(find.text('a note'), findsWidgets);
   });
 
-  testWidgets('tag row only filters; the profile menu switches layout', (
+  testWidgets('tag row only filters; the console switches layout', (
     tester,
   ) async {
     final note = (await services.captureText('a tagged note'))!;
@@ -1500,13 +1500,14 @@ void main() {
     expect(find.byKey(const ValueKey('home-view-toggle')), findsNothing);
     expect(preferences.timelineGrid, isFalse);
     expect(find.byType(NexNoteGridCard), findsNothing);
-    await tester.tap(homeProfileMenu(tester));
+    await openFullHomeLayout(tester);
+    await tester.tap(find.byKey(const ValueKey('layout-console-view')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-menu-view-grid')));
+    await tester.tap(find.byKey(const ValueKey('layout-view-grid')));
     await tester.pumpAndSettle();
     expect(preferences.timelineGrid, isTrue);
     expect(find.byType(NexNoteGridCard), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-menu-view-list')));
+    await tester.tap(find.byKey(const ValueKey('layout-view-list')));
     await tester.pumpAndSettle();
     expect(preferences.timelineGrid, isFalse);
     expect(find.byType(NoteCard), findsOneWidget);
@@ -1747,8 +1748,9 @@ void main() {
       expect(find.text('All'), findsOneWidget);
 
       await openFullHomeLayout(tester);
+      await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tag row'));
+      await tester.tap(find.byKey(const ValueKey('layout-tags')));
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
@@ -1770,8 +1772,9 @@ void main() {
       expect(find.byTooltip('Search'), findsNothing);
 
       await openFullHomeLayout(tester);
+      await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Search box'));
+      await tester.tap(find.byKey(const ValueKey('layout-search')));
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();

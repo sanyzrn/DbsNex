@@ -89,21 +89,32 @@ void main() {
     );
   }
 
-  Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(homeProfileMenu(tester));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
+  Future<void> openControl(
+    WidgetTester tester,
+    String key, {
+    bool settle = true,
+  }) async {
+    final choice = find.byKey(ValueKey('layout-$key'));
+    if (choice.evaluate().isNotEmpty) return;
+    final group = key.split('-').first;
+    await tester.tap(find.byKey(ValueKey('layout-console-$group')));
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(NexMotion.standard);
+    }
+    expect(choice.hitTestable(), findsOneWidget);
   }
 
   Future<void> choose(WidgetTester tester, String key) async {
-    final choice = find.byKey(ValueKey('home-menu-$key'));
-    await tester.ensureVisible(choice);
-    await tester.pumpAndSettle();
-    await tester.tap(choice);
+    await openControl(tester, key);
+    await tester.tap(find.byKey(ValueKey('layout-$key')));
     await tester.pump();
   }
 
   Future<void> checkMotion(WidgetTester tester, String key, Finder card) async {
+    await openControl(tester, key);
     final before = tester.getRect(card);
     await choose(tester, key);
     expect(tester.getRect(card), rectMoreOrLessEquals(before), reason: key);
@@ -124,7 +135,7 @@ void main() {
       (tester) async {
         await harness.preferences.setTimelineGrid(grid);
         await open(tester);
-        await openMenu(tester);
+        await openFullHomeLayout(tester);
         for (final size in ['compact', 'standard', 'readable', 'compact']) {
           await checkMotion(tester, 'density-$size', face(ids.last));
         }
@@ -148,7 +159,7 @@ void main() {
       await harness.preferences.setShowDaySummary(false);
       await harness.preferences.setShowTips(false);
       await open(tester);
-      await openMenu(tester);
+      await openFullHomeLayout(tester);
       final card = face(link.id);
       await checkMotion(tester, 'arrange-type', card);
       final start = tester.getRect(card);
@@ -201,7 +212,7 @@ void main() {
     await harness.preferences.setShowDaySummary(false);
     await harness.preferences.setShowTips(false);
     await open(tester);
-    await openMenu(tester);
+    await openFullHomeLayout(tester);
     final id = ids[4];
     final card = face(id);
     final initial = tester.getRect(card);
@@ -213,9 +224,8 @@ void main() {
       'arrange-time',
       'view-list',
     ]) {
-      final choice = find.byKey(ValueKey('home-menu-$key'));
-      await tester.ensureVisible(choice);
-      await tester.pump();
+      await openControl(tester, key, settle: false);
+      final choice = find.byKey(ValueKey('layout-$key'));
       final last = tester.getRect(card);
       await tester.tap(choice);
       await tester.pump();
@@ -263,7 +273,7 @@ void main() {
       expect(scroll.pixels, greaterThan(1000));
       expect(tester.getTopLeft(card).dy, closeTo(top, 1));
       if (reduce) expect(first, tester.getRect(card));
-      await openMenu(tester);
+      await openFullHomeLayout(tester);
       for (final change in [
         'density-compact',
         'view-list',
