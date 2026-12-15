@@ -3,6 +3,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'habit_math.dart';
 import 'habit_model.dart';
+import 'habit_notes.dart';
 import 'habit_row.dart';
 import 'habit_visuals.dart';
 import 'module.dart';
@@ -487,25 +488,56 @@ class HabitHistory extends StatelessWidget {
     required this.habit,
     required this.checks,
     required this.color,
+    this.notes = const {},
+    this.store,
+    this.onEditNote,
   });
 
   final Habit habit;
   final List<HabitCheck> checks;
   final Color color;
+  final Map<String, HabitDayNote> notes;
+  final NexModuleStore? store;
+  final ValueChanged<String>? onEditNote;
 
   @override
   Widget build(BuildContext context) {
     final strings = habitsStrings;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final checks = this.checks
+    final todayKey = dateKeyOf(DateTime.now());
+    final valid = checks
         .where(
           (c) =>
               tryParseDateKey(c.dateKey) != null &&
-              daysBetweenKeys(c.dateKey, dateKeyOf(DateTime.now())) >= 0,
+              daysBetweenKeys(c.dateKey, todayKey) >= 0,
         )
         .toList();
-    if (checks.isEmpty) {
+    final entries =
+        <({String day, HabitCheck? check, HabitDayNote? note, int order})>[
+          for (final (i, check) in valid.indexed)
+            (
+              day: check.dateKey,
+              check: check,
+              note: notes[check.dateKey],
+              order: i,
+            ),
+          for (final (i, entry) in notes.entries.indexed)
+            if (!valid.any((c) => c.dateKey == entry.key) &&
+                tryParseDateKey(entry.key) != null &&
+                daysBetweenKeys(entry.key, todayKey) >= 0 &&
+                !entry.value.isEmpty)
+              (
+                day: entry.key,
+                check: null,
+                note: entry.value,
+                order: valid.length + i,
+              ),
+        ]..sort((a, b) {
+          final byDay = b.day.compareTo(a.day);
+          return byDay != 0 ? byDay : a.order.compareTo(b.order);
+        });
+    if (entries.isEmpty) {
       return Padding(
         padding: const EdgeInsetsDirectional.all(NexSpacing.md),
         child: Text(
@@ -516,35 +548,81 @@ class HabitHistory extends StatelessWidget {
         ),
       );
     }
-    final visible = checks.take(20).toList();
+    final visible = entries.take(20).toList();
     return Column(
       children: [
-        for (final (index, check) in visible.indexed)
+        for (final (index, entry) in visible.indexed)
           NexGroupedRow(
             index: index,
             count: visible.length,
             child: ListTile(
               dense: true,
-              leading: HabitDayMark(
-                size: 16,
-                color: color,
-                state: check.progressFor(habit.goal) >= habit.goal
-                    ? HabitDayState.done
-                    : HabitDayState.partial,
-              ),
-              title: Text(_relative(check.dateKey, strings, context)),
-              subtitle: habit.counted
-                  ? Text(
-                      strings(context, 'amountProgress', {
-                        'done': check.progressFor(habit.goal),
-                        'goal': habit.goal,
-                        'unit': habit.unit.isEmpty
-                            ? strings(context, 'unitTimes')
-                            : habit.unit,
-                      }),
+              onTap: onEditNote == null ? null : () => onEditNote!(entry.day),
+              leading: entry.check != null
+                  ? HabitDayMark(
+                      size: 16,
+                      color: color,
+                      state: entry.check!.progressFor(habit.goal) >= habit.goal
+                          ? HabitDayState.done
+                          : HabitDayState.partial,
                     )
-                  : null,
-              trailing: _trailing(context, checks, check),
+                  : Icon(Icons.sticky_note_2_outlined, size: 18, color: color),
+              title: Text(_relative(entry.day, strings, context)),
+              subtitle: _subtitle(context, entry.check, entry.note),
+              trailing: _trailing(context, valid, entry.check, entry.day),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget? _subtitle(
+    BuildContext context,
+    HabitCheck? check,
+    HabitDayNote? note,
+  ) {
+    final strings = habitsStrings;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final noteText = note?.note.trim() ?? '';
+    final hasNoteText = noteText.isNotEmpty;
+    final hasPhoto = note != null && note.photo.isNotEmpty;
+    if (check == null && !hasNoteText && !hasPhoto) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (check != null && habit.counted)
+          Text(
+            strings(context, 'amountProgress', {
+              'done': check.progressFor(habit.goal),
+              'goal': habit.goal,
+              'unit': habit.unit.isEmpty
+                  ? strings(context, 'unitTimes')
+                  : habit.unit,
+            }),
+          ),
+        if (hasNoteText)
+          Padding(
+            padding: EdgeInsets.only(
+              top: check != null && habit.counted ? 2 : 0,
+            ),
+            child: Text(
+              noteText,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        if (hasPhoto && store != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: NexModulePhotoThumb(
+              store: store!,
+              reference: note.photo,
+              size: 40,
+              radius: NexRadius.sm,
             ),
           ),
       ],
@@ -557,14 +635,17 @@ class HabitHistory extends StatelessWidget {
   Widget _trailing(
     BuildContext context,
     List<HabitCheck> checks,
-    HabitCheck check,
+    HabitCheck? check,
+    String day,
   ) {
     final strings = habitsStrings;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final civil = civilOfKey(check.dateKey);
+    final civil = civilOfKey(day);
     if (civil == null) return const SizedBox.shrink();
-    final onDay = checks.where((c) => c.dateKey == check.dateKey).length;
+    final onDay = check == null
+        ? 0
+        : checks.where((c) => c.dateKey == day).length;
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,

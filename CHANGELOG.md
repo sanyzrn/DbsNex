@@ -6,6 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Markdown footnotes stay readable.** Expanding a note or Markdown file with footnotes no longer blanks the preview.
 - **A subtler Smart Recap refresh.** The Android widget uses a smaller refresh icon opposite the Nex logo.
+- **Habits becomes a complete little app.** Habits now has three tabs — Today, Insights, and Manage. Search, filter by tags, pin, sort, or arrange habits by hand; add a daily note and photo; see your two-week rhythm, consistency, and badges; celebrate a full day; share a summary or export check-ins as CSV or JSON; and set up to three reminder times with your own message.
 - **Follow installments by purchase.** See each purchase’s progress and record an installment from the list. Undo a payment entry or correct it without losing its history, and open the purchases linked to a statement.
 - **The one-cell Capture widget stays visible.** Its plus is readable again on the Android home screen.
 

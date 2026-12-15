@@ -9,6 +9,8 @@ import 'habit_visuals.dart';
 import 'habit_edit_sheet.dart';
 import 'habit_math.dart';
 import 'habit_model.dart';
+import 'habit_notes.dart';
+import 'habit_notes_sheet.dart';
 import 'habit_pause.dart';
 import 'habit_reminder.dart';
 import 'habit_stats.dart';
@@ -41,6 +43,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
   Habit? _habit;
   List<HabitCheck> _checks = const [];
   Map<String, String> _paperMarks = const {};
+  Map<String, HabitDayNote> _notes = const {};
   StreamSubscription<void>? _changes;
   int _loadToken = 0;
   int _firstDay = DateTime.saturday;
@@ -76,6 +79,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
     final checks = await widget.store.list('check');
     final settings = await widget.store.get('settings', 'week');
     final paperMarks = await widget.store.list('paperDay');
+    final noteRecords = await widget.store.list(habitDayNoteKind);
     if (!mounted || token != _loadToken) return;
     if (body == null) {
       if (_writing) return;
@@ -100,6 +104,9 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
               .where((c) => c.habitId == widget.habitId)
               .toList()
             ..sort(newestCheckFirst);
+      _notes = habitDayNotesOf(widget.habitId, [
+        for (final record in noteRecords) HabitDayNote.fromRecord(record),
+      ]);
     });
     if (widget.startLogAmount &&
         !_initialProgressShown &&
@@ -223,10 +230,41 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
 
   Future<void> _clearReminder(String id) async {
     try {
-      await widget.store.clearReminder('habit:$id');
+      await habitClearReminderKeys(widget.store, id);
     } catch (_) {
       // Rings once at most: the restore on launch drops it for a missing
       // or archived habit.
+    }
+  }
+
+  Future<void> _openNote(String day) async {
+    final habit = _habit;
+    if (habit == null) return;
+    await showHabitDayNoteSheet(
+      context,
+      store: widget.store,
+      habit: habit,
+      day: day,
+      note: _notes[day],
+    );
+  }
+
+  Future<void> _togglePin() async {
+    final habit = _habit;
+    if (habit == null || _writing) return;
+    setState(() => _writing = true);
+    try {
+      final body = await widget.store.get('habit', habit.id);
+      if (body == null) return;
+      final next = Habit.fromBody(
+        habit.id,
+        body,
+      ).withFields(pinned: !habit.pinned);
+      await widget.store.put('habit', habit.id, next.toJson());
+    } catch (_) {
+      writeError();
+    } finally {
+      if (mounted) setState(() => _writing = false);
     }
   }
 
@@ -347,6 +385,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
             tooltip: strings(context, 'more'),
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
+              if (value == 'pin' || value == 'unpin') unawaited(_togglePin());
               if (value == 'archive') unawaited(_setArchived(true));
               if (value == 'unarchive') unawaited(_setArchived(false));
               if (value == 'pause') {
@@ -358,6 +397,16 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
               if (value == 'delete') unawaited(_delete());
             },
             itemBuilder: (context) => [
+              nexMenuItem(
+                value: habit.pinned ? 'unpin' : 'pin',
+                icon: habit.pinned
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined,
+                label: strings(
+                  context,
+                  habit.pinned ? 'unpinHabit' : 'pinHabit',
+                ),
+              ),
               if (!habit.archived)
                 nexMenuItem(
                   value: 'archive',
@@ -460,6 +509,13 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
               ),
             ],
             const SizedBox(height: NexSpacing.md),
+            HabitTodayNoteCard(
+              note: _notes[dateKeyOf(DateTime.now())],
+              store: widget.store,
+              color: color,
+              onTap: () => unawaited(_openNote(dateKeyOf(DateTime.now()))),
+            ),
+            const SizedBox(height: NexSpacing.md),
             HabitStatTiles(
               habit: habit,
               standing: standing,
@@ -517,11 +573,124 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
               note: habitStartedLine(context, habit),
             ),
             const SizedBox(height: NexSpacing.sm),
-            HabitHistory(habit: habit, checks: _checks, color: color),
+            HabitHistory(
+              habit: habit,
+              checks: _checks,
+              color: color,
+              notes: _notes,
+              store: widget.store,
+              onEditNote: (day) => unawaited(_openNote(day)),
+            ),
             const SizedBox(height: NexSpacing.xl),
           ],
         ),
         () => unawaited(_load()),
+      ),
+    );
+  }
+}
+
+/// Today's note and photo on the habit page. Shows the day's words and a
+/// small picture when there is one; otherwise a quiet invitation to write.
+/// The title never reads exactly «Today», so the history's Today row stays
+/// the only one on the page.
+class HabitTodayNoteCard extends StatelessWidget {
+  const HabitTodayNoteCard({
+    super.key,
+    required this.note,
+    required this.store,
+    required this.color,
+    required this.onTap,
+  });
+
+  final HabitDayNote? note;
+  final NexModuleStore store;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = habitsStrings;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final current = note;
+    final has = current != null && !current.isEmpty;
+    final text = current?.note.trim() ?? '';
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        side: BorderSide(color: color.withValues(alpha: 0.18)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('habit-note-today'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.sm,
+            NexSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                has
+                    ? Icons.sticky_note_2_rounded
+                    : Icons.sticky_note_2_outlined,
+                color: color,
+              ),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      strings(context, 'noteTodayTitle'),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      has
+                          ? (text.isEmpty
+                                ? strings(context, 'photoLabel')
+                                : text)
+                          : strings(context, 'noteTodayAdd'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: has ? scheme.onSurface : color,
+                        fontWeight: has ? null : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (has && current.photo.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: NexSpacing.xs,
+                  ),
+                  child: NexModulePhotoThumb(
+                    store: store,
+                    reference: current.photo,
+                    size: 40,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: NexSpacing.xs),
+                child: Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,4 +1,4 @@
-# Habits 2.4.1
+# Habits 2.13
 
 Available from Tools → Add modules. Existing habits and check-ins are preserved.
 
@@ -16,7 +16,9 @@ Reminder preferences live in `remind/<habit-id>`. Legacy daily alarms migrate
 before replacement. Reminders are one-shot alarms for the next due unfinished
 day; app start/resume, logging and edits rearm them. They do not guarantee
 recurrence while the app remains unopened. Archiving cancels the alarm but
-keeps the preference. Delete and Undo preserve history, drafts and settings.
+keeps the preference. Delete and Undo preserve history, drafts, day notes,
+badges and settings. Since 2.13 a habit may have up to three reminder times
+and a personal message; see “The app upgrade” below.
 
 The optional module brief hook calculates remaining habits locally. The
 presentation widget joins it to the daily brief only at display time; no
@@ -146,6 +148,60 @@ the last 7, 30 and 90 days (12 finished weeks for a weekly target), and a day
 with many habits draws every arc of its ring instead of folding the gaps
 inside out.
 
+## The app upgrade (2.13)
+
+The module keeps its own folder and uses only `module_api.dart`. The one
+shared addition is `module_photo.dart` — `NexModulePhotoField` and
+`NexModulePhotoThumb`, exported through the module API — so a module photo
+goes through the platform camera sheet, media store and viewer without a
+module touching `dart:io` or the camera itself.
+
+Habits now opens on three inner tabs in the same screen: **Today**,
+**Insights** and **Manage**.
+
+- **Tags, pinning and arrangement.** A habit can carry `tags` (array of
+  strings: trimmed, ≤ 30 characters each, at most 8, no case/spacing
+  duplicates) and `pinned` (boolean). Both are optional and unknown fields
+  still round-trip. Presentation choices live in kind `settings`, id `ui`:
+  `{v: 1, sort: 'newest'|'name'|'streak'|'manual', order: [habit ids]}`.
+  Pinned habits always lead; Today and Manage share search, tag filters and
+  sort. Search folds Persian spelling and Latin case over name, note, unit
+  and tags.
+- **Day notes and photos.** Kind `dayNote`, deterministic id
+  `<habit-id>:<YYYY-MM-DD>`, body `{habit, date, note, photo?, at}`. It is a
+  separate record from the check-in, so ticking, amount logging and their
+  Undo never touch it. An empty note and photo removes the record; a photo is
+  only a media reference from `NexModulePhotoField` (paths and web addresses
+  are dropped). Deleting gives Undo with the exact body restored. The detail
+  page shows today’s note card and includes notes and photo thumbnails in the
+  history.
+- **Badges.** Kind `badge`, id `<habit-id>:<key>` or `all:<key>`, body
+  `{key, habit?, at}`. Earned from the same honest standings the screens
+  show: per habit `first`, `streak3`, `streak7`, `streak30`, `century`
+  (streak targets adapt for weekly habits: 2/4/12) and app-wide `allToday`,
+  `checks10`, `checks50`, `checks100`, `checks365`. An unlocked badge stays
+  earned with the day it opened. Badge writes are isolated in try/catch so a
+  failed write never blocks a check-in. The first full day after opening
+  shows a small, timer-free celebration card; a fresh badge shows a card
+  that can be dismissed.
+- **Insights and export.** Everything is computed locally from the same
+  standings: today’s progress, days kept, average consistency, best weekday,
+  14-day bar rhythm, per-habit consistency, most-consistent and needs-a-nudge
+  callouts. Summary text uses `nexModuleShareText`/`nexModuleCopyText`. The
+  export sheet offers the summary, check-ins CSV (UTF-8 BOM, escaped cells)
+  and complete JSON (habits, checks, dayNotes, badges; no reminder alarms).
+- **Advanced reminders.** `remind/<habit-id>` is
+  `{v: 2, on, minutes, times, message}` with up to three sorted distinct
+  times and an optional personal message (140 characters). `minutes` stays
+  the first time for older readers; a record without `times` reads as its
+  one `minutes` time. Platform keys are `habit:<id>`, `habit:<id>:1` and
+  `habit:<id>:2`. Arming, keep-up, archiving, deleting and turning the switch
+  off clear every slot. A personal message replaces the default alert body;
+  otherwise the existing named/progress wording is used.
+- **Deletion.** `captureHabitBundle` now also captures the habit’s `dayNote`
+  and `badge` records beside checks, draft and reminder preference, so Undo
+  restores everything. Daily-note delete in its sheet offers its own Undo.
+
 ## 4. Guide
 
 **English:** Add one small habit, daily or with a weekly target, then check it
@@ -154,7 +210,12 @@ missed day or week, clearly labelled. Choose your week start in the module's
 settings. Take a rest for a day or a chosen stretch — travel, illness, a hard
 week — and those days neither count nor break a streak, and the reminder
 waits. Archive to take a break without losing history. Delete has Undo;
-leaving an unfinished editor keeps a local draft.
+leaving an unfinished editor keeps a local draft. Habits now has three tabs —
+Today, Insights and Manage. Search, filter by tags, pin, sort or arrange habits
+by hand; add a note and photo to any day on its page; set up to three reminder
+times with a personal message; see your two-week rhythm, consistency, badges
+and a shareable summary in Insights; and export check-ins as CSV or JSON from
+Manage.
 
 **فارسی:** یک عادت کوچک با برنامهٔ روزانه یا هدف هفتگی بسازید و با یک لمس
 انجامش را ثبت کنید. آمار تداوم فقط کارهای انجام‌شده را می‌شمارد و برای یک
@@ -163,6 +224,11 @@ leaving an unfinished editor keeps a local draft.
 استراحت بگذارید؛ آن روزها نه در تداوم شمرده می‌شوند نه آن را می‌شکنند و
 یادآور هم تا پایان استراحت ساکت می‌ماند. بایگانی، تاریخچه را نگه می‌دارد؛
 حذف با بازگردانی همراه است و ورودیِ فرم ناتمام به‌صورت پیش‌نویس محلی می‌ماند.
+عادت‌ها حالا سه زبانه دارد — امروز، بینش‌ها و مدیریت. با جست‌وجو، برچسب،
+سنجاق و مرتب‌سازی سریع عادت را پیدا کنید؛ در صفحهٔ هر عادت برای هر روز
+یادداشت و عکس بگذارید؛ تا سه ساعت یادآور و پیام شخصی تنظیم کنید؛ و در
+بینش‌ها ریتم دو هفته، پیوستگی، نشان‌ها و خلاصه‌ای برای هم‌رسانی را ببینید یا
+در مدیریت ترتیب را بچینید و خروجی CSV یا JSON بگیرید.
 
 ## 5. Changelog
 
@@ -185,6 +251,14 @@ leaving an unfinished editor keeps a local draft.
 - FA: عادت‌ها ۲٫۸٫۱۴: روزهای استراحت (امروز، چند روز یا تا روزی مشخص) که نه در
   تداوم شمرده می‌شوند نه آن را می‌شکنند، ایده‌های نماز و قرآن و صدقه، درصد
   هفت‌روزه و ماهانه و سه‌ماهه، و حلقه‌ای که همهٔ عادت‌ها را می‌کشد.
+- EN: Habits 2.13: three tabs (Today, Insights, Manage), search, tags, pinning,
+  manual arrangement, daily notes and photos, badges and a full-day
+  celebration, insights with a 14-day chart and consistency, shareable summary,
+  CSV/JSON export and up to three reminder times with a personal message.
+- FA: عادت‌ها ۲٫۱۳: سه زبانهٔ امروز، بینش‌ها و مدیریت، جست‌وجو، برچسب،
+  سنجاق‌کردن و چیدمان دستی، یادداشت روزانه و عکس، نشان‌ها و جشن روز کامل،
+  بینش‌ها با نمودار ۱۴ روز و پیوستگی، خلاصهٔ قابل‌هم‌رسانی، خروجی CSV/JSON و
+  تا سه ساعت یادآور با پیام شخصی.
 
 ## 6. Platform requests
 

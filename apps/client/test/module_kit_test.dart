@@ -179,6 +179,7 @@ part of '../../platform/nex_services.dart';
           'module_plans.dart',
           'module_registry.dart',
           'module_reminder_control.dart',
+          'module_photo.dart',
           'module_rollout.dart',
           'nex_module.dart',
           'nex_module_store.dart',
@@ -232,6 +233,7 @@ part of '../../platform/nex_services.dart';
           'money_entry.dart',
           'module_hero.dart',
           'module_reminder_control.dart',
+          'module_photo.dart',
         });
       },
     );

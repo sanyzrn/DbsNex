@@ -52,7 +52,26 @@ const _knownHabitKeys = {
   'archived',
   'createdAt',
   'pauses',
+  'tags',
+  'pinned',
 };
+
+/// Tags read defensively: trimmed, non-empty, at most 30 characters, no
+/// case/spacing duplicates, and at most eight on one habit.
+List<String> readHabitTags(Object? raw) {
+  if (raw is! List) return const [];
+  final seen = <String>{};
+  final out = <String>[];
+  for (final entry in raw) {
+    if (entry is! String) continue;
+    final tag = entry.trim();
+    if (tag.isEmpty || tag.length > 30) continue;
+    if (!seen.add(nexSearchFold(tag).toLowerCase())) continue;
+    out.add(tag);
+    if (out.length >= 8) break;
+  }
+  return List.unmodifiable(out);
+}
 
 /// How many rest stretches a habit keeps; older ones are folded away so a
 /// record cannot grow without bound.
@@ -97,6 +116,8 @@ class Habit {
     this.icon = '',
     this.hue = 0,
     this.pauses = const [],
+    this.tags = const [],
+    this.pinned = false,
     this.extra = const {},
   });
 
@@ -146,6 +167,8 @@ class Habit {
       icon: rawIcon is String ? rawIcon : '',
       hue: whole(body['hue'], 0).clamp(0, 7),
       pauses: _readPauses(body['pauses']),
+      tags: readHabitTags(body['tags']),
+      pinned: body['pinned'] == true,
       extra: {
         for (final entry in body.entries)
           if (!_knownHabitKeys.contains(entry.key)) entry.key: entry.value,
@@ -238,6 +261,13 @@ class Habit {
   /// missed, so a rest leaves every streak and rate untouched.
   final List<HabitPause> pauses;
 
+  /// Labels the person put on this habit — «health», «morning» — for
+  /// filtering and grouping. Kept in the record in the person's own words.
+  final List<String> tags;
+
+  /// A pinned habit sits above the others on Today and in Manage.
+  final bool pinned;
+
   /// Fields this version does not know, kept so editing, archiving or
   /// pausing never drops a later version's data.
   final Map<String, Object?> extra;
@@ -305,6 +335,8 @@ class Habit {
     'createdAt': createdAt.toIso8601String(),
     if (pauses.isNotEmpty)
       'pauses': [for (final pause in pauses) pause.toJson()],
+    if (tags.isNotEmpty) 'tags': tags,
+    if (pinned) 'pinned': true,
   };
 
   Habit withFields({
@@ -320,6 +352,8 @@ class Habit {
     String? icon,
     int? hue,
     List<HabitPause>? pauses,
+    List<String>? tags,
+    bool? pinned,
     Map<String, Object?>? extra,
   }) {
     final nextPlan =
@@ -346,6 +380,8 @@ class Habit {
       icon: icon ?? this.icon,
       hue: (hue ?? this.hue).clamp(0, 7),
       pauses: pauses ?? this.pauses,
+      tags: tags == null ? this.tags : List.unmodifiable(tags),
+      pinned: pinned ?? this.pinned,
       extra: extra ?? this.extra,
     );
   }

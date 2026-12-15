@@ -57,6 +57,10 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
   late int _goal;
   late String _icon;
   late int _hue;
+  late List<String> _tags;
+  late bool _pinned;
+  late final TextEditingController _tagInput;
+  String? _tagError;
   bool _saving = false;
   late final FormDraft _draft;
   bool _restoring = true;
@@ -81,6 +85,9 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     _goal = habit?.counted == true ? habit!.goal : 8;
     _icon = habit?.icon.isNotEmpty == true ? habit!.icon : 'spark';
     _hue = habit?.hue ?? 0;
+    _tags = [...?habit?.tags];
+    _pinned = habit?.pinned ?? false;
+    _tagInput = TextEditingController();
     _draft = FormDraft(
       widget.store,
       'habit:${widget.habit?.id ?? 'new'}',
@@ -97,6 +104,8 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
         'goal': _goal,
         'icon': _icon,
         'hue': _hue,
+        'tags': _tags,
+        'pinned': _pinned,
       },
     );
     unawaited(_restoreDraft());
@@ -131,6 +140,9 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
       if (icon is String && habitIcons.containsKey(icon)) _icon = icon;
       final hue = body['hue'];
       if (hue is int) _hue = hue.clamp(0, habitHues.length - 1);
+      final tags = body['tags'];
+      if (tags is List) _tags = readHabitTags(tags).toList();
+      if (body['pinned'] is bool) _pinned = body['pinned'] as bool;
     }
     _draft.start();
     setState(() => _restoring = false);
@@ -142,7 +154,36 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     _name.dispose();
     _note.dispose();
     _unit.dispose();
+    _tagInput.dispose();
     super.dispose();
+  }
+
+  void _addTag() {
+    final strings = habitsStrings;
+    final value = _tagInput.text.trim();
+    if (value.isEmpty) return;
+    if (value.length > 30) {
+      setState(() => _tagError = strings(context, 'tagTooLong'));
+      return;
+    }
+    if (_tags.length >= 8) {
+      setState(() => _tagError = strings(context, 'tagTooMany'));
+      return;
+    }
+    if (_tags.any(
+      (tag) =>
+          nexSearchFold(tag).toLowerCase() ==
+          nexSearchFold(value).toLowerCase(),
+    )) {
+      _tagInput.clear();
+      setState(() => _tagError = null);
+      return;
+    }
+    setState(() {
+      _tags.add(value);
+      _tagError = null;
+      _tagInput.clear();
+    });
   }
 
   void _useTemplate(HabitTemplate template) {
@@ -178,6 +219,19 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
       setState(() => _daysError = strings(context, 'daysRequired'));
       return;
     }
+    final pendingTag = _tagInput.text.trim();
+    if (pendingTag.length > 30) {
+      setState(() => _tagError = strings(context, 'tagTooLong'));
+      return;
+    }
+    final tags = readHabitTags([
+      ..._tags,
+      if (pendingTag.isNotEmpty) pendingTag,
+    ]);
+    if (tags.length > 8) {
+      setState(() => _tagError = strings(context, 'tagTooMany'));
+      return;
+    }
     if (_saving) return;
     setState(() => _saving = true);
     final l10n = AppLocalizations.of(context);
@@ -202,6 +256,8 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
       // An edit never drops a rest already taken, nor a field a later
       // version put in the record.
       pauses: old?.pauses ?? const [],
+      tags: tags,
+      pinned: _pinned,
       extra: old?.extra ?? const {},
     );
     final saved = await storeWrite(context, () async {
@@ -609,7 +665,70 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
                     ),
                   ),
                 ],
-                const SizedBox(height: NexSpacing.lg),
+                section('tagsSection'),
+                if (_tags.isNotEmpty) ...[
+                  Wrap(
+                    spacing: NexSpacing.xs,
+                    runSpacing: NexSpacing.xs,
+                    children: [
+                      for (final tag in _tags)
+                        InputChip(
+                          key: ValueKey('habit-tag-$tag'),
+                          label: Text(tag),
+                          onDeleted: _saving
+                              ? null
+                              : () => setState(() {
+                                  _tags.remove(tag);
+                                  _tagError = null;
+                                }),
+                          deleteButtonTooltipMessage: strings(
+                            context,
+                            'tagRemove',
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: NexSpacing.xs),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: NexAutoDirection(
+                        controller: _tagInput,
+                        builder: (context, _) => TextField(
+                          key: const ValueKey('habit-field-tag'),
+                          controller: _tagInput,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _addTag(),
+                          decoration: InputDecoration(
+                            labelText: strings(context, 'tagsLabel'),
+                            hintText: strings(context, 'tagsHint'),
+                            errorText: _tagError,
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('habit-tag-add'),
+                      tooltip: strings(context, 'tagAdd'),
+                      onPressed: _saving ? null : _addTag,
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NexSpacing.xs),
+                SwitchListTile(
+                  key: const ValueKey('habit-field-pinned'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.push_pin_outlined),
+                  title: Text(strings(context, 'pinnedLabel')),
+                  value: _pinned,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _pinned = value),
+                ),
+                const SizedBox(height: NexSpacing.sm),
                 NexTextField(
                   key: const ValueKey('habit-field-note'),
                   controller: _note,
