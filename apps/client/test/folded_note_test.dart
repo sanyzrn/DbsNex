@@ -57,6 +57,31 @@ void main() {
     await tester.pump();
     expect(find.textContaining('END OF NOTE'), findsNothing);
   });
+  for (final id in ['یادداشت', '1']) {
+    testWidgets('More renders a long note with footnote ID $id', (
+      tester,
+    ) async {
+      final source =
+          '${'متن پیش‌نمایش.\n\n' * 15}'
+          'نمونهٔ پانوشت[^$id].\n\n[^$id]: متن فارسی پانوشت.';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: FoldedNote(text: source)),
+          ),
+        ),
+      );
+      expect(find.textContaining('متن فارسی پانوشت.'), findsNothing);
+      await tester.ensureVisible(find.text('More'));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('نمونهٔ پانوشت'), findsWidgets);
+      expect(find.textContaining('متن فارسی پانوشت.'), findsWidgets);
+    });
+  }
+
   testWidgets('long pasted HTML copies exactly across paragraphs', (
     tester,
   ) async {
