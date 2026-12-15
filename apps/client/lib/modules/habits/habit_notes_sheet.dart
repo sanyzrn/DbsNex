@@ -150,18 +150,15 @@ class _DayNoteSheetState extends State<_DayNoteSheet> {
             ),
           ),
           const SizedBox(height: NexSpacing.md),
-          NexAutoDirection(
+          NexTextField(
+            key: const ValueKey('habit-note-field'),
             controller: _note,
-            builder: (context, _) => TextField(
-              key: const ValueKey('habit-note-field'),
-              controller: _note,
-              minLines: 3,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: strings(context, 'noteFieldLabel'),
-                hintText: strings(context, 'noteFieldHint'),
-              ),
+            minLines: 3,
+            maxLines: 6,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: strings(context, 'noteFieldLabel'),
+              hintText: strings(context, 'noteFieldHint'),
             ),
           ),
           const SizedBox(height: NexSpacing.md),

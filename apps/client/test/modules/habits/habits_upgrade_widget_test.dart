@@ -7,6 +7,7 @@ import 'package:nex_client/modules/habits/habit_model.dart';
 import 'package:nex_client/modules/habits/habit_notes.dart';
 
 import '../../support/nex_harness.dart';
+import '../../support/text_input.dart';
 import 'habits_test_tools.dart';
 
 void main() {
@@ -189,7 +190,8 @@ void main() {
       find.byKey(const ValueKey('habit-note-today')),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(
+    await enterNexText(
+      tester,
       find.byKey(const ValueKey('habit-note-field')),
       'Felt calm',
     );
