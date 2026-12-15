@@ -5,6 +5,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 ## Unreleased
 
 - **Follow installments by purchase.** See each purchase’s progress and record an installment from the list. Undo a payment entry or correct it without losing its history, and open the purchases linked to a statement.
+- **The one-cell Capture widget stays visible.** Its plus is readable again on the Android home screen.
 
 ## v2.12.2
 
