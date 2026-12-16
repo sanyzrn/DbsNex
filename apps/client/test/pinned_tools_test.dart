@@ -253,6 +253,35 @@ void main() {
     },
   );
 
+  for (final (locale, hint) in [
+    ('en', 'Touch and hold a card to add a shortcut to the Nex home screen.'),
+    (
+      'fa',
+      'برای افزودن میان‌بر به صفحهٔ اصلی نکس، یکی از کارت‌ها را لمس کنید و نگه دارید.',
+    ),
+  ]) {
+    testWidgets('the vault explains shortcuts in $locale only when pinnable', (
+      tester,
+    ) async {
+      await tall(tester);
+      await tester.pumpWidget(
+        host(ToolsScreen(preferences: harness.preferences), locale: locale),
+      );
+      await tester.pumpAndSettle();
+      final message = find.text(hint);
+      expect(message, findsOneWidget);
+      final lastCard = find.byKey(const ValueKey('tool-vault.message'));
+      expect(
+        tester.getTopLeft(message).dy,
+        greaterThan(tester.getBottomLeft(lastCard).dy),
+      );
+
+      await tester.pumpWidget(host(const ToolsScreen(), locale: locale));
+      await tester.pumpAndSettle();
+      expect(message, findsNothing);
+    });
+  }
+
   testWidgets('a hold on the Tools page pins and unpins, with a way back', (
     tester,
   ) async {

@@ -5351,6 +5351,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'For a transferable copy, select Include vault in Complete app backup and keep its recovery code separately.';
 
   @override
+  String get vaultPinShortcutHint =>
+      'Touch and hold a card to add a shortcut to the Nex home screen.';
+
+  @override
   String get vaultPrivacyHint =>
       'Vaults are encrypted on this device. One unlock opens every private tool; they lock after 2 minutes without activity, even while you are in another app. Leaving the app always hides their contents.';
 

@@ -74,6 +74,15 @@ class ToolsScreen extends StatelessWidget {
               ))
                 tile(tool),
             ]),
+            if (preferences != null) ...[
+              const SizedBox(height: NexSpacing.md),
+              Text(
+                l.vaultPinShortcutHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: NexSpacing.lg),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
