@@ -45,6 +45,8 @@ class RecurringCalendar extends StatefulWidget {
     this.onOpenReminderNote,
     this.onOpenArchiveNote,
     this.onOpenDailyNudge,
+    this.loanDues = const [],
+    this.onOpenLoanDue,
   });
 
   final List<NexCommitment> commitments;
@@ -76,6 +78,8 @@ class RecurringCalendar extends StatefulWidget {
   final ValueChanged<Note>? onOpenReminderNote;
   final ValueChanged<Note>? onOpenArchiveNote;
   final VoidCallback? onOpenDailyNudge;
+  final List<PlanLoanDue> loanDues;
+  final ValueChanged<PlanLoanDue>? onOpenLoanDue;
 
   @override
   State<RecurringCalendar> createState() => _RecurringCalendarState();
@@ -234,12 +238,14 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     bool failed = false,
   }) {
     final activeFilter =
-        (_filter == PlanEntryKind.dailyNudge && !widget.dailyNudgeEnabled)
+        (_filter == PlanEntryKind.dailyNudge && !widget.dailyNudgeEnabled ||
+            _filter == PlanEntryKind.loanDue && widget.onOpenLoanDue == null)
         ? null
         : _filter;
 
     final data = PlanCalendarData(
       commitments: widget.commitments,
+      loanDues: widget.loanDues,
       scheduledNotes: widget.scheduledNotes,
       reminderNotes: notes ?? widget.reminderNotes,
       archiveReturns: notes ?? widget.archiveReturns,
@@ -471,6 +477,10 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
       if (note != null) widget.onOpenArchiveNote?.call(note);
     },
     PlanEntryKind.dailyNudge => widget.onOpenDailyNudge,
+    PlanEntryKind.loanDue =>
+      widget.onOpenLoanDue == null
+          ? null
+          : () => widget.onOpenLoanDue!(entry.loanDue!),
   };
 
   Widget _filterStrip(
@@ -485,6 +495,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
       PlanEntryKind.noteReminder,
       PlanEntryKind.archiveReturn,
       if (widget.dailyNudgeEnabled) PlanEntryKind.dailyNudge,
+      if (widget.onOpenLoanDue != null) PlanEntryKind.loanDue,
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

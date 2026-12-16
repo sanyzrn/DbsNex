@@ -14,6 +14,7 @@ import 'loan_summary_card.dart';
 import 'module.dart';
 import 'money_format.dart';
 import 'person_message.dart';
+import 'person_loan_actions.dart';
 import 'store_state.dart';
 import 'upgrade_strings.dart';
 
@@ -39,6 +40,8 @@ class _PersonScreenState extends State<PersonScreen>
   List<Loan> _loans = const [];
   List<LoanReturn> _returns = const [];
   StreamSubscription<void>? _changes;
+  bool _actionOpen = false;
+  int _loadVersion = 0;
   late IrrUnit _unit = widget.unit ?? IrrUnit.toman;
 
   @override
@@ -55,10 +58,11 @@ class _PersonScreenState extends State<PersonScreen>
   }
 
   Future<void> _load() => readRecords(() async {
+    final version = ++_loadVersion;
     final settings = await readLoanSettings(widget.store);
     final loans = await widget.store.list('loan');
     final returns = await widget.store.list('return');
-    if (!mounted) return;
+    if (!mounted || version != _loadVersion) return;
     setState(() {
       _unit = settings.irrUnit;
       _loans = [
@@ -69,6 +73,34 @@ class _PersonScreenState extends State<PersonScreen>
     });
   });
 
+  Future<void> _openAction(Future<void> Function() open) async {
+    if (_actionOpen) return;
+    _actionOpen = true;
+    try {
+      await open();
+    } finally {
+      _actionOpen = false;
+    }
+  }
+
+  List<Loan> _ordered(
+    Iterable<Loan> loans,
+    Map<String, LoanStanding> standings,
+  ) {
+    final ordered = loans.indexed.toList()
+      ..sort((a, b) {
+        final left = standings[a.$2.id]!;
+        final right = standings[b.$2.id]!;
+        if (left.settled != right.settled) return left.settled ? 1 : -1;
+        if (!left.settled) {
+          final date = (a.$2.due ?? '~').compareTo(b.$2.due ?? '~');
+          if (date != 0) return date;
+        }
+        return a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, loan) in ordered) loan];
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = lentStrings;
@@ -77,6 +109,7 @@ class _PersonScreenState extends State<PersonScreen>
     final borrowed = _loans.where((l) => l.direction == LoanDirection.borrowed);
     final owedToMe = LoanSummary.of(lent, _returns);
     final iOwe = LoanSummary.of(borrowed, _returns);
+    final history = LoanMath.returnsByLoan(_returns);
     // One pass for every row on the page, as the list body already does.
     final standings = LoanMath.standingsOf(_loans, _returns);
     return Scaffold(
@@ -138,12 +171,12 @@ class _PersonScreenState extends State<PersonScreen>
               (
                 Icons.north_east_outlined,
                 strings(context, 'tabLent'),
-                lent.toList(),
+                _ordered(lent, standings),
               ),
               (
                 Icons.south_west_outlined,
                 strings(context, 'tabBorrowed'),
-                borrowed.toList(),
+                _ordered(borrowed, standings),
               ),
             ])
               if (group.isNotEmpty) ...[
@@ -158,6 +191,14 @@ class _PersonScreenState extends State<PersonScreen>
                     store: widget.store,
                     unit: _unit,
                     showPerson: false,
+                    personActions: PersonLoanActions(
+                      store: widget.store,
+                      loan: loan,
+                      standing: standings[loan.id]!,
+                      returns: history[loan.id] ?? const [],
+                      unit: _unit,
+                      openAction: _openAction,
+                    ),
                   ),
                 const SizedBox(height: NexSpacing.md),
               ],

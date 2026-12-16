@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import 'irr_unit.dart';
+import 'loan_date_entry.dart';
 import 'loan_detail_screen.dart';
 import 'loan_math.dart';
 import 'loan_model.dart';
@@ -24,6 +25,7 @@ class LoanRow extends StatelessWidget {
     required this.store,
     required this.unit,
     this.showPerson = true,
+    this.personActions,
   });
 
   final int index;
@@ -36,6 +38,7 @@ class LoanRow extends StatelessWidget {
   /// False on a person's own page, where every row is that person: the
   /// title then says what the record is instead of repeating the name.
   final bool showPerson;
+  final Widget? personActions;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +91,41 @@ class LoanRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall,
         ),
-        subtitle: settled
+        subtitle: personActions != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(line, style: theme.textTheme.bodyMedium),
+                  if (loan.note.trim().isNotEmpty)
+                    NexTextDirection(
+                      text: loan.note.trim(),
+                      child: Text(
+                        loan.note.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    )
+                  else if (loan.kind == LoanKind.money)
+                    Text(
+                      strings(context, 'issuedOn', {
+                        'date': loanDateLabel(context, loan.issued),
+                      }),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  if (!settled)
+                    Text(
+                      loan.due == null
+                          ? dueWording(context, standing.due)
+                          : '${dueWording(context, standing.due)} · ${loanDateLabel(context, loan.due!)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: _dueColor(standing.due.status, scheme),
+                      ),
+                    ),
+                  personActions!,
+                ],
+              )
+            : settled
             ? Text(
                 line,
                 maxLines: 3,

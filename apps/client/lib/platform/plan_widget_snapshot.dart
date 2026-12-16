@@ -23,8 +23,7 @@ abstract final class PlanWidgetSnapshot {
     required DateTime from,
     required DateTime until,
   }) async {
-    // The same core reads as Plan. The separately stored Private vault and
-    // module records never enter a PlanCalendarData.
+    // The same core reads as Plan, excluding vault and module records.
     final (commitments, scheduled, notes) = await (
       services.commitments(),
       services.scheduledNotes(),
@@ -81,7 +80,7 @@ abstract final class PlanWidgetSnapshot {
     'fa': nexReadableDate(date, solar: solar, persian: true),
     'rows': [
       for (final entry in entries)
-        if (!entry.isDone)
+        if (!entry.isDone && entry.loanDue == null)
           {
             'id': entry.id,
             'at': entry.at.millisecondsSinceEpoch,

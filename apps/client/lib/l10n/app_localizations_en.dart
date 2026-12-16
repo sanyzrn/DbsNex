@@ -490,6 +490,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planNextPeriod => 'Next';
 
   @override
+  String get planLoanDue => 'Loan due';
+
+  @override
+  String get planLoanDues => 'Lent & borrowed';
+
+  @override
+  String get planLoanDuesRetry => 'Retry loading loan due dates';
+
+  @override
+  String get planDateOnly => 'Date only';
+
+  @override
+  String get planLoanReceivable => 'Receivable due';
+
+  @override
+  String get planLoanPayable => 'Payment due';
+
+  @override
   String get planWeek => 'Week';
 
   @override

@@ -7,12 +7,17 @@ enum PlanEntryKind {
   noteReminder,
   archiveReturn,
   dailyNudge,
+  loanDue,
 }
+
+/// Date-only loan metadata. No names or amounts enter the Plan model.
+typedef PlanLoanDue = ({String id, DateTime day, bool lent});
 
 /// Raw core Nex records fed into [buildPlanCalendarEntries].
 class PlanCalendarData {
   const PlanCalendarData({
     this.commitments = const [],
+    this.loanDues = const [],
     this.scheduledNotes = const [],
     this.reminderNotes = const [],
     this.archiveReturns = const [],
@@ -22,6 +27,7 @@ class PlanCalendarData {
   });
 
   final List<NexCommitment> commitments;
+  final List<PlanLoanDue> loanDues;
   final List<ScheduledNote> scheduledNotes;
   final List<Note> reminderNotes;
   final List<Note> archiveReturns;
@@ -38,6 +44,7 @@ class PlanAgendaEntry {
     required this.at,
     required this.title,
     this.commitment,
+    this.loanDue,
     this.note,
     this.scheduledNote,
     this.isNextOccurrence = false,
@@ -63,6 +70,7 @@ class PlanAgendaEntry {
   final String title;
 
   final NexCommitment? commitment;
+  final PlanLoanDue? loanDue;
   final Note? note;
   final ScheduledNote? scheduledNote;
 
@@ -358,6 +366,19 @@ Map<DateTime, List<PlanAgendaEntry>> buildPlanCalendarEntries(
         ),
       );
     }
+  }
+
+  for (final due in data.loanDues) {
+    add(
+      PlanAgendaEntry(
+        id: 'loan-due:${due.id}',
+        kind: PlanEntryKind.loanDue,
+        at: due.day,
+        title: '',
+        loanDue: due,
+        isOverdue: due.day.isBefore(today),
+      ),
+    );
   }
 
   for (final list in byDay.values) {

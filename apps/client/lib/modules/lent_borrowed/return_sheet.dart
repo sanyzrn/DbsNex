@@ -14,6 +14,7 @@ import 'loan_model.dart';
 import 'module.dart';
 import 'money_format.dart';
 import 'number_input.dart';
+import 'reminder_section.dart';
 import 'store_state.dart';
 
 /// Records one return: how much came back (never more than is
@@ -151,6 +152,9 @@ class _ReturnSheetState extends State<_ReturnSheet> {
     if (_saving) return;
     setState(() => _saving = true);
     final written = date!;
+    var fullySettled = false;
+    Loan? updatedLoan;
+    LoanStanding? updatedStanding;
     final saved = await storeWrite(context, () async {
       final body = await widget.store.get('loan', widget.loan.id);
       if (body == null) throw StateError('Missing loan');
@@ -176,16 +180,51 @@ class _ReturnSheetState extends State<_ReturnSheet> {
         'date': written,
         'amount': amount,
       });
+      updatedLoan = fresh;
+      updatedStanding = LoanMath.standing(fresh, [
+        ...history,
+        LoanReturn(
+          id: _recordId,
+          loanId: fresh.id,
+          date: written,
+          amount: amount,
+        ),
+      ]);
+      fullySettled = updatedStanding!.settled;
     });
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (!saved) return;
+    if (!saved) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+    // This sheet can also be opened from a person's ledger, without mounting
+    // the detail page that otherwise withdraws a fully settled loan's alarm.
+    if (fullySettled) {
+      try {
+        await widget.store.clearReminder('loan:${widget.loan.id}');
+      } catch (_) {
+        // The saved return is authoritative even if alarm cleanup fails.
+      }
+    } else if (mounted && updatedLoan?.reminderDetail == true) {
+      try {
+        await rescheduleLoanReminder(
+          widget.store,
+          updatedLoan!,
+          updatedStanding!,
+          context,
+          widget.unit,
+        );
+      } catch (_) {
+        // Refreshing optional notification text does not undo a payment.
+      }
+    }
     try {
       await _draft.clear();
     } catch (_) {
       /* The saved return is authoritative. */
     }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    setState(() => _saving = false);
+    Navigator.of(context).pop();
   }
 
   Future<void> _cancel() async {
