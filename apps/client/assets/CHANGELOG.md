@@ -8,7 +8,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **More room for large text on small screens.** Home layout and the note toolbar give labels more room, and Home keeps the date readable.
 - **Keep your place on Home.** Note groups update at midnight, changing grouping preserves the note you were reading even under its second tag, and a pinch leaves selected cards in view.
 - **Search and menus fit smaller screens.** The Home search field adapts to the available space, and menus can open in the direction with more room.
-- **Tidier note actions and Vault shortcuts.** Caption, tag and attachment buttons stay close together, and Vault shortcut icons match in Light mode, and the small lock shows whether the vault is open. The pin symbol in Module Settings and Private Vault is smaller, without shrinking its tap area.
+- **Tidier note actions and Vault shortcuts.** Caption, tag and attachment buttons stay close together, while the Home Vault shortcuts share one compact capsule with a single lock indicator. The pin symbol in Module Settings and Private Vault is smaller, without shrinking its tap area.
 
 ## v2.12.5
 

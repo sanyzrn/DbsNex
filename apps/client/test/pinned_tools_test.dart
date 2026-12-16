@@ -16,7 +16,7 @@ import 'package:nex_client/screens/tools_screen.dart';
 import 'package:nex_client/screens/vault_screen.dart';
 import 'package:nex_client/widgets/module_peek.dart';
 import 'package:nex_client/widgets/nex_shelf.dart';
-import 'package:nex_ui/nex_ui.dart' show nexContrast;
+import 'package:nex_ui/nex_ui.dart' show NexSpacing, nexMinTapTarget;
 
 import 'support/home_menu_flows.dart';
 
@@ -361,7 +361,7 @@ void main() {
     ('fa', Brightness.dark),
   ]) {
     testWidgets(
-      'vault pins are solid color squares with live badges ($locale)',
+      'vault capsule fits zero to three shortcuts and has one live lock ($locale)',
       (tester) async {
         tester.view.physicalSize = const Size(320, 900);
         tester.view.devicePixelRatio = 1;
@@ -370,13 +370,10 @@ void main() {
         session.close();
         addTearDown(session.close);
         const tiles = [
-          ('vault.message', Icons.chat_bubble_outline, NexHue.violet),
-          ('vault.password', Icons.key_rounded, NexHue.amber),
-          ('vault.card', Icons.credit_card_rounded, NexHue.teal),
+          ('vault.message', Icons.chat_bubble_outline),
+          ('vault.password', Icons.key_rounded),
+          ('vault.card', Icons.credit_card_rounded),
         ];
-        await harness.preferences.setPinnedTools([
-          for (final (id, _, _) in tiles) id,
-        ]);
         await tester.pumpWidget(
           MaterialApp(
             locale: Locale(locale),
@@ -398,47 +395,66 @@ void main() {
           appL10n.vaultPasswords,
           appL10n.vaultCards,
         ];
-        for (final (i, (id, icon, hue)) in tiles.indexed) {
-          final tile = pinned(id);
-          Finder byIcon(IconData glyph) =>
-              find.descendant(of: tile, matching: find.byIcon(glyph));
-          expect(tester.getSize(tile), const Size.square(56));
-          expect(tile.hitTestable(), findsOneWidget);
-          final face = tester.widget<Material>(
-            find.descendant(of: tile, matching: find.byType(Material)),
+        final capsule = find.byKey(const ValueKey('vault-shortcut-capsule'));
+        final lockBadge = find.byIcon(Icons.lock_rounded);
+        for (final count in [0, 1, 2, 3]) {
+          await harness.preferences.setPinnedTools([
+            for (final (id, _) in tiles.take(count)) id,
+          ]);
+          await tester.pumpAndSettle();
+          expect(capsule, count == 0 ? findsNothing : findsOneWidget);
+          expect(lockBadge, count == 0 ? findsNothing : findsOneWidget);
+          if (count == 0) continue;
+          expect(
+            tester.getSize(capsule).width,
+            2 * NexSpacing.xs + count * nexMinTapTarget + count - 1,
           );
-          expect(face.color, hue.of(brightness));
-          expect(byIcon(icon), findsOneWidget);
-          expect(byIcon(Icons.favorite_border_rounded), findsNothing);
-          expect(byIcon(Icons.lock_rounded), findsOneWidget);
-          final foreground =
-              brightness == Brightness.light ||
-                  nexContrast(Colors.white, face.color!) >= 4.5
-              ? Colors.white
-              : Colors.black;
-          expect(nexContrast(foreground, face.color!), greaterThanOrEqualTo(3));
-          for (final glyph in [icon, Icons.lock_rounded]) {
-            expect(tester.widget<Icon>(byIcon(glyph)).color, foreground);
+          for (var n = 1; n <= 2; n++) {
+            expect(
+              find.byKey(ValueKey('vault-shortcut-divider-$n')),
+              n < count ? findsOneWidget : findsNothing,
+            );
           }
-          expect(find.byTooltip(names[i]), findsOneWidget);
-          expect(find.text(names[i]), findsNothing);
-          final lockCenter = tester.getCenter(byIcon(Icons.lock_rounded));
+          final face = tester.widget<Material>(
+            find.descendant(of: capsule, matching: find.byType(Material)),
+          );
+          final scheme = Theme.of(tester.element(capsule)).colorScheme;
+          expect(face.color, scheme.surfaceContainerLow);
+          final lockCenter = tester.getCenter(lockBadge);
           expect(
             lockCenter.dx,
             locale == 'fa'
-                ? lessThan(tester.getCenter(tile).dx)
-                : greaterThan(tester.getCenter(tile).dx),
+                ? lessThan(tester.getCenter(capsule).dx)
+                : greaterThan(tester.getCenter(capsule).dx),
           );
-          expect(lockCenter.dy, lessThan(tester.getCenter(tile).dy));
-          expect(byIcon(Icons.lock_open_rounded), findsNothing);
         }
+        for (final (i, (id, icon)) in tiles.indexed) {
+          final tile = pinned(id);
+          expect(tester.getSize(tile), const Size(nexMinTapTarget, 56));
+          expect(tile.hitTestable(), findsOneWidget);
+          expect(
+            find.descendant(of: tile, matching: find.byIcon(icon)),
+            findsOneWidget,
+          );
+          expect(find.byTooltip(names[i]), findsOneWidget);
+          expect(find.text(names[i]), findsNothing);
+          if (i > 0) {
+            final previous = tester.getCenter(pinned(tiles[i - 1].$1)).dx;
+            expect(
+              tester.getCenter(tile).dx,
+              locale == 'fa' ? lessThan(previous) : greaterThan(previous),
+            );
+          }
+        }
+        expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
+        expect(find.byIcon(Icons.lock_open_rounded), findsNothing);
         session.open();
         await tester.pump();
-        expect(find.byIcon(Icons.lock_open_rounded), findsNWidgets(3));
-        expect(find.byIcon(Icons.lock_rounded), findsNothing);
+        expect(find.byIcon(Icons.lock_open_rounded), findsOneWidget);
+        expect(lockBadge, findsNothing);
         session.close();
         await tester.pump();
-        expect(find.byIcon(Icons.lock_rounded), findsNWidgets(3));
+        expect(lockBadge, findsOneWidget);
         await tester.tap(pinned('vault.message'));
         await tester.pumpAndSettle();
         expect(find.byType(VaultScreen), findsOneWidget);
