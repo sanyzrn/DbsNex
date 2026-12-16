@@ -75,9 +75,11 @@ extension _DetailFrame on _NoteDetailSheetState {
         !archived &&
         _canAttach(note) &&
         (note.caption?.trim().isEmpty ?? true) &&
-        note.tags.isEmpty;
+        (note.tags.isEmpty || _attachments.isEmpty);
     final attachAction = _attachChip(note, l10n);
-    final compactEmptyDetails = showCaptionAction && attachAction != null;
+    final showActionsBelowTags = showCaptionAction && note.tags.isNotEmpty;
+    final compactEmptyDetails =
+        showCaptionAction && !showActionsBelowTags && attachAction != null;
     final captionAction = showCaptionAction
         ? ActionChip(
             key: const ValueKey('detail-caption-add'),
@@ -102,7 +104,7 @@ extension _DetailFrame on _NoteDetailSheetState {
             _EmptyDetailActions(
               children: [captionAction!, tagAction, attachAction],
             )
-          else
+          else if (!showActionsBelowTags)
             ?captionAction,
           for (final tag in note.tags)
             TagChip(
@@ -113,7 +115,7 @@ extension _DetailFrame on _NoteDetailSheetState {
                   : () => unawaited(_removeTag(note, tag)),
             ),
           if (!archived && !compactEmptyDetails) tagAction,
-          if (!compactEmptyDetails) ?attachAction,
+          if (!compactEmptyDetails && !showActionsBelowTags) ?attachAction,
           // Threads sit with the tags: both say what a note
           // belongs with, and neither moves it anywhere.
           for (final thread in _threads)
@@ -124,6 +126,10 @@ extension _DetailFrame on _NoteDetailSheetState {
             ),
         ],
       ),
+      if (showActionsBelowTags) ...[
+        const SizedBox(height: NexSpacing.xs),
+        Wrap(spacing: NexSpacing.xs, children: [captionAction!, attachAction!]),
+      ],
       // Nothing to ask of a note put away (2.3.3): the AI
       // workspace comes back with the note.
       if (!archived) _aiPanel(note, l10n),

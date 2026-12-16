@@ -170,13 +170,12 @@ void main() {
     await tester.runAsync(h.dispose);
   });
 
-  testWidgets('a tagged note keeps the original caption column', (
+  testWidgets('existing tags stay above the caption and attachment actions', (
     tester,
   ) async {
-    // The caption block is a text column: its label, its value and the
-    // action under them. The action's label sits on the same left edge the
-    // rest of the column is on — the button's own padding is zero, so the
-    // theme's leading inset cannot put it on a fourth edge of its own.
+    tester.view.physicalSize = const Size(356, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     for (final language in ['en', 'fa']) {
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
@@ -201,29 +200,31 @@ void main() {
       final l = AppLocalizations.of(
         tester.element(find.byType(NoteDetailSheet)),
       );
-      expect(find.byKey(const ValueKey('detail-caption-add')), findsNothing);
-      await tester.ensureVisible(find.text(l.addCaption));
-      // The start edge the column is written from: the left in English,
-      // the right in Persian — where the column itself starts.
-      final rtl = language == 'fa';
-      double at(Finder f) =>
-          rtl ? tester.getTopRight(f).dx : tester.getTopLeft(f).dx;
+      final caption = find.byKey(const ValueKey('detail-caption-add'));
+      final attachment = find.byKey(const ValueKey('attachment-add'));
+      final tagAction = find.widgetWithText(ActionChip, l.tag);
+      final existing = find.text('Existing tag');
+      expect(find.text(l.noCaption), findsNothing);
+      expect(existing, findsOneWidget);
+      expect(find.text(l.attachmentsTitle), findsNothing);
+      expect(tester.widget<ActionChip>(caption).tooltip, l.addCaption);
+      expect(tester.widget<ActionChip>(attachment).tooltip, l.attachAdd);
+      expect(tester.getCenter(caption).dy, tester.getCenter(attachment).dy);
       expect(
-        at(find.text(l.addCaption)),
-        at(find.text(l.noCaption)),
-        reason: '$language: the action is on the value\'s edge',
-      );
-      final button = tester.widget<TextButton>(
-        find.ancestor(
-          of: find.text(l.addCaption),
-          matching: find.byType(TextButton),
-        ),
+        tester.getBottomLeft(existing).dy,
+        lessThan(tester.getTopLeft(caption).dy),
       );
       expect(
-        button.style?.padding?.resolve(const {}),
-        EdgeInsets.zero,
-        reason: '$language: no theme inset between column and label',
+        tester.getBottomLeft(tagAction).dy,
+        lessThan(tester.getTopLeft(caption).dy),
       );
+      expect(
+        tester.getCenter(caption).dx,
+        language == 'fa'
+            ? greaterThan(tester.getCenter(attachment).dx)
+            : lessThan(tester.getCenter(attachment).dx),
+      );
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await tester.runAsync(h.dispose);
