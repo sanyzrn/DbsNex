@@ -69,12 +69,40 @@ extension _DetailFrame on _NoteDetailSheetState {
         _ArchivedStrip(note: note, solar: widget.services.solarCalendar),
       const SizedBox(height: NexSpacing.md),
     ];
+    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final compactEmptyDetails =
+        snippet == null &&
+        !archived &&
+        _canAttach(note) &&
+        (note.caption?.trim().isEmpty ?? true) &&
+        note.tags.isEmpty &&
+        _attachments.isEmpty;
+    final tagAction = ActionChip(
+      avatar: const Icon(Icons.add, size: 16),
+      label: Text(l10n.tag),
+      onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
+    );
+    final attachAction = _attachChip(note, l10n);
     final footer = <Widget>[
       ..._attachmentStrip(context, note, l10n),
       const SizedBox(height: NexSpacing.md),
       Wrap(
         spacing: NexSpacing.xs,
         children: [
+          if (compactEmptyDetails)
+            _EmptyDetailActions(
+              children: [
+                ActionChip(
+                  key: const ValueKey('detail-caption-add'),
+                  avatar: const Icon(Icons.notes_rounded, size: 16),
+                  label: Text(l10n.caption),
+                  tooltip: l10n.addCaption,
+                  onPressed: _editCaption,
+                ),
+                tagAction,
+                attachAction!,
+              ],
+            ),
           for (final tag in note.tags)
             TagChip(
               tag: tag,
@@ -83,13 +111,8 @@ extension _DetailFrame on _NoteDetailSheetState {
                   ? null
                   : () => unawaited(_removeTag(note, tag)),
             ),
-          if (!archived)
-            ActionChip(
-              avatar: const Icon(Icons.add, size: 16),
-              label: Text(l10n.tag),
-              onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
-            ),
-          ?_attachChip(note, l10n),
+          if (!archived && !compactEmptyDetails) tagAction,
+          if (!compactEmptyDetails) ?attachAction,
           // Threads sit with the tags: both say what a note
           // belongs with, and neither moves it anywhere.
           for (final thread in _threads)
@@ -104,7 +127,6 @@ extension _DetailFrame on _NoteDetailSheetState {
       // workspace comes back with the note.
       if (!archived) _aiPanel(note, l10n),
     ];
-    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
     return snippet == null
         ? SingleChildScrollView(
             padding: contentPadding,
@@ -112,7 +134,12 @@ extension _DetailFrame on _NoteDetailSheetState {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ...header,
-                ..._typeBody(context, note, l10n),
+                ..._typeBody(
+                  context,
+                  note,
+                  l10n,
+                  showCaption: !compactEmptyDetails,
+                ),
                 ...footer,
               ],
             ),
@@ -126,6 +153,35 @@ extension _DetailFrame on _NoteDetailSheetState {
             header,
             footer,
           );
+  }
+}
+
+/// Keep the three empty-state actions aligned without imposing a fixed
+/// layout on populated notes, or clipping labels at large text sizes.
+class _EmptyDetailActions extends StatelessWidget {
+  const _EmptyDetailActions({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    if (scale > 1.3) {
+      return Wrap(spacing: NexSpacing.xs, children: children);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        maxWidth: 6 * nexMinTapTarget + NexSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const SizedBox(width: NexSpacing.xs),
+            Expanded(child: child),
+          ],
+        ],
+      ),
+    );
   }
 }
 

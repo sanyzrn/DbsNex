@@ -24,8 +24,9 @@ extension _DetailTypeBody on _NoteDetailSheetState {
   List<Widget> _typeBody(
     BuildContext context,
     Note note,
-    AppLocalizations l10n,
-  ) => [
+    AppLocalizations l10n, {
+    required bool showCaption,
+  }) => [
     if (note.type == NoteType.checklist)
       // The one place a checklist is interactive. On the card it
       // is a picture of a list; here it is the list.
@@ -183,7 +184,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           onOpen: _openExternally,
         ),
     ],
-    ...[
+    if (showCaption) ...[
       const SizedBox(height: NexSpacing.md),
       Text(l10n.caption, style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: NexSpacing.xs),

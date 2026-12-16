@@ -14,6 +14,9 @@ void main() {
     testWidgets('$language text caption and urgency are independent actions', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(356, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
       final note = (await h.services.captureText(
@@ -38,8 +41,27 @@ void main() {
       final l = AppLocalizations.of(
         tester.element(find.byType(NoteDetailSheet)),
       );
-      await tester.ensureVisible(find.text(l.addCaption));
-      await tester.tap(find.text(l.addCaption));
+      final addCaption = find.byKey(const ValueKey('detail-caption-add'));
+      final addTag = find.widgetWithText(ActionChip, l.tag);
+      final addAttachment = find.byKey(const ValueKey('attachment-add'));
+      await tester.ensureVisible(addCaption);
+      expect(find.text(l.noCaption), findsNothing);
+      expect(tester.widget<ActionChip>(addCaption).tooltip, l.addCaption);
+      final positions = [
+        tester.getCenter(addCaption),
+        tester.getCenter(addTag),
+        tester.getCenter(addAttachment),
+      ];
+      expect(positions.map((point) => point.dy).toSet(), hasLength(1));
+      for (var i = 1; i < positions.length; i++) {
+        expect(
+          positions[i].dx,
+          language == 'fa'
+              ? lessThan(positions[i - 1].dx)
+              : greaterThan(positions[i - 1].dx),
+        );
+      }
+      await tester.tap(addCaption);
       await tester.pumpAndSettle();
       final field = find.descendant(
         of: find.byType(NoteEditorSheet),
@@ -60,6 +82,7 @@ void main() {
       expect(saved.caption, 'Separate caption needle260.');
       expect(saved.content, note.content);
       expect(find.text(l.editCaption), findsOneWidget);
+      expect(addCaption, findsNothing);
       await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pumpAndSettle();
       expect(find.text(l.markUrgent), findsOneWidget);
@@ -83,7 +106,7 @@ void main() {
     });
   }
 
-  testWidgets('the add-caption action shares the caption column edge', (
+  testWidgets('a tagged note keeps the original caption column', (
     tester,
   ) async {
     // The caption block is a text column: its label, its value and the
@@ -94,6 +117,7 @@ void main() {
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
       final note = (await h.services.captureText('Body words.'))!;
+      await h.services.addTag(noteId: note.id, name: 'Existing tag');
       await tester.pumpWidget(
         MaterialApp(
           locale: Locale(language),
@@ -113,6 +137,7 @@ void main() {
       final l = AppLocalizations.of(
         tester.element(find.byType(NoteDetailSheet)),
       );
+      expect(find.byKey(const ValueKey('detail-caption-add')), findsNothing);
       await tester.ensureVisible(find.text(l.addCaption));
       // The start edge the column is written from: the left in English,
       // the right in Persian — where the column itself starts.
