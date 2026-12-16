@@ -242,18 +242,32 @@ class _ActionRow extends StatelessWidget {
         );
     final visible = [for (final each in ranked.take(3)) each.action];
     final remaining = all.where((action) => !visible.contains(action)).toList();
-    return Row(
-      children: [
-        for (final action in visible.take(3)) Expanded(child: action),
-        if (remaining.isNotEmpty)
-          Expanded(
-            child: _DetailAction(
-              icon: Icons.more_horiz,
-              label: AppLocalizations.of(context).moreActions,
-              onPressed: () => _showMore(context, remaining),
-            ),
+    final actions = <Widget>[
+      ...visible,
+      if (remaining.isNotEmpty)
+        Builder(
+          builder: (anchor) => _DetailAction(
+            icon: Icons.more_horiz,
+            label: AppLocalizations.of(context).moreActions,
+            onPressed: () => _showMore(anchor, remaining),
           ),
-      ],
+        ),
+    ];
+    final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (largeText && actions.length > 2 && constraints.maxWidth < 400) {
+          return Wrap(
+            children: [
+              for (final action in actions)
+                SizedBox(width: constraints.maxWidth / 2, child: action),
+            ],
+          );
+        }
+        return Row(
+          children: [for (final action in actions) Expanded(child: action)],
+        );
+      },
     );
   }
 
@@ -327,6 +341,7 @@ class _DetailAction extends StatelessWidget {
         ? theme.colorScheme.error
         : theme.colorScheme.onSurfaceVariant;
     final labelColor = color;
+    final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
     return Tooltip(
       message: label,
       child: NexPress(
@@ -352,7 +367,8 @@ class _DetailAction extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     label,
-                    maxLines: 1,
+                    textAlign: largeText ? TextAlign.center : null,
+                    maxLines: largeText ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: labelColor,

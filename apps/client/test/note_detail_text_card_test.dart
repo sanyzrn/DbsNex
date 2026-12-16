@@ -12,6 +12,44 @@ import 'package:nex_ui/nex_ui.dart';
 import 'support/nex_harness.dart';
 
 void main() {
+  testWidgets('large toolbar labels get room and More opens by its trigger', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 550);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final note = (await h.services.captureText('A short note'))!;
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: nexSoftLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: NoteDetailSheet(
+            services: h.services,
+            preferences: h.preferences,
+            noteId: note.id,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final save = find.byTooltip(l10n.saveToDevice);
+    final more = find.byTooltip(l10n.moreActions);
+    expect(tester.getSize(save).width, greaterThan(135));
+    final trigger = tester.getRect(more);
+    expect(trigger.top, greaterThan(tester.getRect(save).top));
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    final menu = tester.getRect(find.byType(NexMenuPanel));
+    expect(trigger.top - menu.bottom, closeTo(NexSpacing.xs, 1));
+  });
+
   for (final (language, dark) in [('fa', false), ('en', true)]) {
     testWidgets('main text has its own soft reading surface ($language)', (
       tester,

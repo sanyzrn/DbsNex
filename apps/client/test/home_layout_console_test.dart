@@ -179,6 +179,12 @@ void main() {
     await tester.pumpAndSettle();
     await openFullHomeLayout(tester);
     await _tap(tester, _key('sections'));
+    final first = _option('greeting');
+    expect(
+      tester.getTopLeft(first).dy,
+      greaterThan(tester.getBottomLeft(_key('sections')).dy),
+    );
+    expect(tester.getSize(first).width, greaterThan(250));
     final last = _option('tool_dates');
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();

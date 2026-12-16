@@ -277,6 +277,47 @@ void main() {
     expect(focus.hasFocus, isTrue);
   });
 
+  testWidgets('a narrow pill with large text keeps a named search target', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    final controller = TextEditingController();
+    addTearDown(focus.dispose);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 120,
+              child: NexSearchPill(
+                controller: controller,
+                focusNode: focus,
+                searching: false,
+                onTap: focus.requestFocus,
+                onChanged: (_) {},
+                onClear: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration?.hintText, isNull);
+    expect(find.bySemanticsLabel('Search'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+  });
+
   for (final (typed, keyboard, leaves) in [
     ('', true, true),
     ('boiler', true, false),

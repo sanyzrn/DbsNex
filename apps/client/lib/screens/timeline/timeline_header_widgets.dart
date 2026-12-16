@@ -166,9 +166,10 @@ class _GreetingLine extends StatelessWidget {
 /// not. The dot is the accent's, the same mark the onboarding's miniature
 /// timeline puts beside "Today".
 class _TodayLine extends StatelessWidget {
-  const _TodayLine({required this.solar});
+  const _TodayLine({required this.solar, required this.now});
 
   final bool solar;
+  final DateTime now;
 
   static const _faDays = [
     'دوشنبه',
@@ -194,10 +195,15 @@ class _TodayLine extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final persian = Localizations.localeOf(context).languageCode == 'fa';
-    final now = DateTime.now();
+    final local = now.toLocal();
+    final date = nexReadableDate(local, solar: solar, persian: persian);
     final text = persian
-        ? '${_faDays[now.weekday - 1]}، ${nexReadableDate(now, solar: solar, persian: true)}'
-        : '${_enDays[now.weekday - 1]}, ${nexReadableDate(now, solar: solar, persian: false)}';
+        ? '${_faDays[local.weekday - 1]}، $date'
+        : '${_enDays[local.weekday - 1]}, $date';
+    final style = theme.textTheme.labelLarge?.copyWith(
+      color: scheme.onSurfaceVariant,
+      letterSpacing: 0.2,
+    );
     return Row(
       children: [
         Container(
@@ -210,14 +216,23 @@ class _TodayLine extends StatelessWidget {
         ),
         const SizedBox(width: NexSpacing.sm),
         Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 0.2,
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                locale: Localizations.localeOf(context),
+                maxLines: 1,
+              )..layout(maxWidth: constraints.maxWidth);
+              final fits = !painter.didExceedMaxLines;
+              painter.dispose();
+              return Text(
+                fits ? text : date,
+                style: style,
+                semanticsLabel: text,
+              );
+            },
           ),
         ),
       ],

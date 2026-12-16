@@ -247,7 +247,10 @@ extension _TimelineBody on TimelineScreenState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _TodayLine(solar: widget.services.solarCalendar),
+                    _TodayLine(
+                      solar: widget.services.solarCalendar,
+                      now: widget.clock(),
+                    ),
                     const SizedBox(height: NexSpacing.xs),
                     _GreetingLine(
                       text: greeting ?? '',

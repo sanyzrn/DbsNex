@@ -184,12 +184,15 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
       final theme = Theme.of(context);
       final open = _open;
       final options = {for (final k in _LayoutKey.values) k: _choices(k, l)};
+      final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
 
       final duration = NexMotion.of(context, NexMotion.standard);
       final well = open == null
           ? const SizedBox(width: double.infinity)
           : Padding(
-              padding: const EdgeInsets.only(bottom: NexSpacing.xs),
+              padding: largeText
+                  ? const EdgeInsets.only(top: NexSpacing.xs)
+                  : const EdgeInsets.only(bottom: NexSpacing.xs),
               child: _ChoiceWell(
                 key: ValueKey(open),
                 title: _fullCaption(open, l),
@@ -201,6 +204,16 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                 sections: open == _LayoutKey.sections,
                 choices: options[open]!,
               ),
+            );
+      final panel = duration == Duration.zero
+          ? well
+          : AnimatedSize(
+              alignment: largeText
+                  ? Alignment.topCenter
+                  : Alignment.bottomCenter,
+              duration: duration,
+              curve: NexMotion.curve,
+              child: well,
             );
 
       return SingleChildScrollView(
@@ -217,7 +230,12 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text(l.layoutTitle, style: theme.textTheme.titleLarge),
+                  child: Text(
+                    l.layoutTitle,
+                    style: largeText
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.titleLarge,
+                  ),
                 ),
                 IconButton(
                   tooltip: l.closeLabel,
@@ -226,15 +244,7 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                 ),
               ],
             ),
-            if (duration == Duration.zero)
-              well
-            else
-              AnimatedSize(
-                alignment: Alignment.bottomCenter,
-                duration: duration,
-                curve: NexMotion.curve,
-                child: well,
-              ),
+            if (!largeText) panel,
             DecoratedBox(
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest.withValues(
@@ -251,7 +261,13 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                     final wide =
                         width >= (nexMinTapTarget + gap) * 5 - gap &&
                         MediaQuery.textScalerOf(context).scale(12) < 21;
-                    final columns = wide ? 5 : 3;
+                    final columns = wide
+                        ? 5
+                        : width < (nexMinTapTarget + gap) * 2 - gap
+                        ? 1
+                        : largeText
+                        ? 2
+                        : 3;
                     final tileWidth = (width - gap * (columns - 1)) / columns;
                     return Wrap(
                       spacing: gap,
@@ -259,8 +275,16 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                       children: [
                         for (final key in _LayoutKey.values)
                           SizedBox(
-                            width: tileWidth,
-                            child: _readout(context, key, l, options[key]!),
+                            width: largeText && key == _LayoutKey.scale
+                                ? width
+                                : tileWidth,
+                            child: _readout(
+                              context,
+                              key,
+                              l,
+                              options[key]!,
+                              inline: largeText && key == _LayoutKey.scale,
+                            ),
                           ),
                       ],
                     );
@@ -268,6 +292,7 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                 ),
               ),
             ),
+            if (largeText) panel,
           ],
         ),
       );
@@ -278,8 +303,9 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
     BuildContext context,
     _LayoutKey key,
     AppLocalizations l,
-    List<_Choice> choices,
-  ) {
+    List<_Choice> choices, {
+    required bool inline,
+  }) {
     final selected = choices.where((choice) => choice.active);
     final active = selected.firstOrNull;
     final value = key == _LayoutKey.sections
@@ -287,28 +313,39 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
         : active?.label ??
               NumberFormat.percentPattern(l.localeName)
                   .format(widget.preferences.uiScale);
+    final face = switch (key) {
+      _LayoutKey.view => NexIconTurn(
+        icon: widget.preferences.timelineGrid
+            ? Icons.grid_view_rounded
+            : Icons.view_agenda_outlined,
+        size: 20,
+      ),
+      _LayoutKey.sections => _ScaleMark(value),
+      _ => active?.face ?? _ScaleMark(value),
+    };
+    final label = _ConsoleLabel(_caption(key, l), centered: true);
     return _ConsoleButton(
       key: ValueKey('layout-console-${key.name}'),
       label: '${_fullCaption(key, l)}: $value',
       expanded: _open == key,
       onTap: () => setState(() => _open = _open == key ? null : key),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (key == _LayoutKey.view)
-            NexIconTurn(
-              icon: widget.preferences.timelineGrid
-                  ? Icons.grid_view_rounded
-                  : Icons.view_agenda_outlined,
-              size: 20,
+      child: inline
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                face,
+                const SizedBox(width: NexSpacing.sm),
+                Flexible(child: label),
+              ],
             )
-          else if (key != _LayoutKey.sections && active != null)
-            active.face,
-          if (key == _LayoutKey.sections || active == null) _ScaleMark(value),
-          const SizedBox(height: NexSpacing.xs),
-          _ConsoleLabel(_caption(key, l), centered: true),
-        ],
-      ),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                face,
+                const SizedBox(height: NexSpacing.xs),
+                label,
+              ],
+            ),
     );
   }
 }
@@ -384,7 +421,7 @@ class _ChoiceWell extends StatelessWidget {
                 if (singleRow) {
                   return _SlidingChoices(choices: choices);
                 }
-                final columns = width < 160
+                final columns = width < 160 || (sections && largeText)
                     ? 1
                     : sections && width >= 270 && !largeText
                     ? 3
