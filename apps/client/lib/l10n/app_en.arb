@@ -446,6 +446,8 @@
   "@timelineGroupToday": {"description": "Timeline section for today"},
   "timelineGroupYesterday": "Yesterday",
   "@timelineGroupYesterday": {"description": "Timeline section for yesterday"},
+  "timelineGroupRecentDays": "Last 7 days",
+  "@timelineGroupRecentDays": {"description": "Timeline section for the last seven calendar days, excluding today and yesterday which have their own sections"},
   "timelineGroupWeek": "Last week",
   "@timelineGroupWeek": {"description": "Timeline section for the past seven days"},
   "timelineGroupMonth": "Last month",

@@ -1640,6 +1640,12 @@ abstract class AppLocalizations {
   /// **'Yesterday'**
   String get timelineGroupYesterday;
 
+  /// Timeline section for the last seven calendar days, excluding today and yesterday which have their own sections
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get timelineGroupRecentDays;
+
   /// Timeline section for the past seven days
   ///
   /// In en, this message translates to:

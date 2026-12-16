@@ -979,6 +979,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get timelineGroupYesterday => 'دیروز';
 
   @override
+  String get timelineGroupRecentDays => '۷ روز اخیر';
+
+  @override
   String get timelineGroupWeek => 'هفتهٔ گذشته';
 
   @override

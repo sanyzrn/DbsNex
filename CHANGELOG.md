@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Find older notes by month.** After Today, Yesterday and Last 7 days, the home timeline groups notes by month in your chosen Persian or Gregorian calendar.
 - **Log expenses faster and spot repeat entries.** Pick a recent category when adding a payment. The monthly breakdown highlights the biggest spending increase and shows what is left in each category budget.
 - **Manage loans from each person’s account.** Record payments and receipts, see what has already come back, and set reminders there. Open dated balances appear privately in Plan.
 - **See your next six months of instalments.** Check what is still due each month and spot the month with the most to pay.

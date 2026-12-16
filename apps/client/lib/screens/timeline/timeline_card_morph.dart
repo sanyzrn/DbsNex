@@ -250,7 +250,10 @@ class _ReadingList extends SliverAnimatedList {
     required super.itemBuilder,
     required super.initialItemCount,
     required super.findChildIndexCallback,
+    required this.fixedPrefix,
   });
+
+  final int Function(NexCardDensity) fixedPrefix;
 
   @override
   SliverAnimatedListState createState() => _ReadingListState();
@@ -260,20 +263,40 @@ class _ReadingListState extends SliverAnimatedListState {
   @override
   Widget build(BuildContext context) {
     final list = super.build(context);
-    return list is SliverList ? _SeededList(delegate: list.delegate) : list;
+    return list is SliverList
+        ? _SeededList(
+            delegate: list.delegate,
+            fixedPrefix: (widget as _ReadingList).fixedPrefix,
+          )
+        : list;
   }
 }
 
 class _SeededList extends SliverList {
-  const _SeededList({required super.delegate});
+  const _SeededList({required super.delegate, required this.fixedPrefix});
+
+  final int Function(NexCardDensity) fixedPrefix;
 
   @override
   rendering.RenderSliverList createRenderObject(BuildContext context) =>
-      _RenderSeededList(childManager: context as SliverMultiBoxAdaptorElement);
+      _RenderSeededList(
+        childManager: context as SliverMultiBoxAdaptorElement,
+        fixedPrefix: fixedPrefix,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSeededList renderObject,
+  ) {
+    renderObject.fixedPrefix = fixedPrefix;
+  }
 }
 
 class _RenderSeededList extends rendering.RenderSliverList {
-  _RenderSeededList({required super.childManager});
+  _RenderSeededList({required super.childManager, required this.fixedPrefix});
+
+  int Function(NexCardDensity) fixedPrefix;
   (int, double)? _first;
   bool _fresh = true;
 
@@ -284,6 +307,7 @@ class _RenderSeededList extends rendering.RenderSliverList {
       _fresh = false;
       final motion = body.morph;
       final reading = motion.anchor;
+      final density = motion._layout?.$2;
       if (reading != null && reading.group == body.group) {
         final y = motion._rowHeight * reading.index;
         _first = (reading.index, y);
@@ -295,6 +319,21 @@ class _RenderSeededList extends rendering.RenderSliverList {
         if (correction.abs() > 0.5) {
           geometry = SliverGeometry(scrollOffsetCorrection: correction);
           return;
+        }
+      } else if (reading != null && density != null && motion._rowHeight > 0) {
+        // The layout pass can reach an entire month above the reading
+        // anchor. Skip its known-height rows above the cache instead of
+        // building each just to discard it. Variable rows are still measured.
+        final cacheStart = constraints.scrollOffset + constraints.cacheOrigin;
+        if (cacheStart >= motion._rowHeight) {
+          final index = math.min(
+            fixedPrefix(density),
+            cacheStart ~/ motion._rowHeight,
+          );
+          if (index > 0) {
+            final start = math.min(index, childManager.childCount - 1);
+            if (start > 0) _first = (start, start * motion._rowHeight);
+          }
         }
       }
     }

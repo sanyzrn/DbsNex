@@ -568,6 +568,7 @@ extension _TimelineBody on TimelineScreenState {
       context,
       notes: _model.notes,
       l10n: l10n,
+      solar: widget.preferences.solarCalendar,
       arrange: _arrangeNow(),
     );
 
@@ -614,6 +615,7 @@ extension _TimelineBody on TimelineScreenState {
     NexCardStrings cardStrings,
   ) => _TimelineList(
     rows: group.rows,
+    fixedPrefix: (density) => _fixedListPrefix(group, density),
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
       return _listCard(row.note!, cardStrings, interactive: false);

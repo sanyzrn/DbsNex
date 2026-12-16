@@ -267,6 +267,14 @@ void main() {
     expect(position.pixels, closeTo(initial, 1));
     expect(peak, inInclusiveRange(1, 40));
     expect(initialBuilds, inInclusiveRange(1, 40));
+
+    // The earlier month was skipped above the cache, not removed.
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widgetList<NoteCard>(find.byType(NoteCard)).first.note.id,
+      'note-${notes - 1}',
+    );
   });
 
   testWidgets('filtering a window keeps animation work bounded', (
