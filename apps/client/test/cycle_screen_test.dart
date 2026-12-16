@@ -21,6 +21,8 @@ Future<void> reopen(WidgetTester tester) async {
   }
   await tester.tap(find.byKey(const ValueKey('module-cycle-go')));
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('module-cycle-open')));
+  await tester.pumpAndSettle();
   expect(find.byType(CycleScreen), findsOneWidget);
 }
 
