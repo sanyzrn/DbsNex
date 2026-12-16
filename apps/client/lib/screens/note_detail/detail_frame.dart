@@ -112,7 +112,7 @@ extension _DetailFrame on _NoteDetailSheetState {
         ?attachAction,
       ],
     ];
-    final footer = <Widget>[
+    final metadata = <Widget>[
       ..._attachmentStrip(context, note, l10n),
       const SizedBox(height: NexSpacing.md),
       if (filledTagRow.isNotEmpty)
@@ -127,6 +127,18 @@ extension _DetailFrame on _NoteDetailSheetState {
         else
           Wrap(spacing: NexSpacing.xs, children: emptyActions),
       ],
+    ];
+    final footer = <Widget>[
+      if (snippet == null && note.type == NoteType.text)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: _noteBodyInset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: metadata,
+          ),
+        )
+      else
+        ...metadata,
       // Nothing to ask of a note put away (2.3.3): the AI
       // workspace comes back with the note.
       if (!archived) _aiPanel(note, l10n),

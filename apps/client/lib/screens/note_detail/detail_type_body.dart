@@ -1,5 +1,8 @@
 part of '../note_detail_sheet.dart';
 
+// Text and populated metadata share the same directional reading edge.
+const _noteBodyInset = NexSpacing.sm + NexSpacing.xs;
+
 /// What the sheet shows for the note's own type — the list, the link, the
 /// text, the player, the picture or the file — and, for anything but text,
 /// its caption. Split out of the sheet's build (REL-10).
@@ -42,12 +45,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
         onRead: _readLink,
       )
     else if (note.type == NoteType.text)
-      FoldedNote(
-        text: note.content ?? '',
-        onTapLink: _openHref,
-        onHoldLink: (href, at) => unawaited(_showLinkMenu(context, href, at)),
-        onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
-      )
+      _noteTextCard(context, note)
     else if (note.type == NoteType.voice) ...[
       const SizedBox(height: NexSpacing.sm),
       // There with the rest of the note, not a moment after it: the player
@@ -187,7 +185,12 @@ extension _DetailTypeBody on _NoteDetailSheetState {
     if (showCaption)
       if (note.caption case final caption? when caption.trim().isNotEmpty) ...[
         const SizedBox(height: NexSpacing.sm),
-        _filledCaption(context, note, l10n, caption),
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: note.type == NoteType.text ? _noteBodyInset : 0,
+          ),
+          child: _filledCaption(context, note, l10n, caption),
+        ),
       ] else ...[
         const SizedBox(height: NexSpacing.md),
         Text(l10n.caption, style: Theme.of(context).textTheme.bodySmall),
@@ -214,6 +217,59 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           ),
       ],
   ];
+
+  Widget _noteTextCard(BuildContext context, Note note) {
+    final theme = Theme.of(context);
+    final textStyle = theme.textTheme.bodyLarge;
+    final scheme = theme.colorScheme;
+    final visual = context.nexVisualStyle;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final sheetColor = visual.liquidGlass
+        ? Color.alphaBlend(visual.glassOpaque, visual.baseColor)
+        : scheme.surfaceContainerLowest;
+    final fill = Color.alphaBlend(
+      Colors.white.withValues(
+        alpha: theme.brightness == Brightness.light ? 0.60 : 0.06,
+      ),
+      sheetColor,
+    );
+    final radius = NexDesktopScope.isDesktop(context)
+        ? NexRadius.lg
+        : NexRadius.xl;
+    return DecoratedBox(
+      key: const ValueKey('detail-note-text-card'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        color: fill,
+        border: highContrast
+            ? Border.all(color: scheme.outline)
+            : (fill == sheetColor
+                  ? Border.all(color: scheme.outlineVariant)
+                  : null),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(_noteBodyInset),
+        // Scope the extra point here so folded and expanded text share it,
+        // without changing typography anywhere else FoldedNote is used.
+        child: Theme(
+          data: theme.copyWith(
+            textTheme: theme.textTheme.copyWith(
+              bodyLarge: textStyle?.copyWith(
+                fontSize: (textStyle.fontSize ?? 15) + 1,
+              ),
+            ),
+          ),
+          child: FoldedNote(
+            text: note.content ?? '',
+            onTapLink: _openHref,
+            onHoldLink: (href, at) =>
+                unawaited(_showLinkMenu(context, href, at)),
+            onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _filledCaption(
     BuildContext context,
