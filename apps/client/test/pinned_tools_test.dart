@@ -13,6 +13,7 @@ import 'package:nex_client/platform/vault_session.dart';
 import 'package:nex_client/platform/vault_store.dart';
 import 'package:nex_client/screens/tools/pinned_tools.dart';
 import 'package:nex_client/screens/tools_screen.dart';
+import 'package:nex_client/screens/vault_screen.dart';
 import 'package:nex_client/widgets/module_peek.dart';
 import 'package:nex_client/widgets/nex_shelf.dart';
 
@@ -354,74 +355,88 @@ void main() {
     });
   }
 
-  testWidgets('one or two tiles share the row; from three on it scrolls '
-      'sideways with the next one showing', (tester) async {
-    tester.view.physicalSize = const Size(412, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    Finder tile(String id) => find.byKey(ValueKey('pinned-tool-$id'));
-    final rail = find.byKey(const ValueKey('glance-rail'));
-    Future<void> show() async {
-      await tester.pumpWidget(
-        host(
-          PinnedTools(
-            services: harness.services,
-            preferences: harness.preferences,
+  for (final (locale, brightness) in [
+    ('en', Brightness.light),
+    ('fa', Brightness.dark),
+  ]) {
+    testWidgets(
+      'vault pins are solid color squares with live badges ($locale)',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final session = VaultSession.instance;
+        session.close();
+        addTearDown(session.close);
+        const tiles = [
+          ('vault.message', Icons.chat_bubble_outline, NexHue.violet),
+          ('vault.password', Icons.key_rounded, NexHue.amber),
+          ('vault.card', Icons.credit_card_rounded, NexHue.teal),
+        ];
+        await harness.preferences.setPinnedTools([
+          for (final (id, _, _) in tiles) id,
+        ]);
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(locale),
+            theme: ThemeData(brightness: brightness),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: PinnedTools(
+                services: harness.services,
+                preferences: harness.preferences,
+              ),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    await harness.preferences.togglePinnedTool('vault.message');
-    await harness.preferences.togglePinnedTool('vault.card');
-    await show();
-    // Two: side by side, edge to edge of the page's own gutters, level.
-    final first = tester.getRect(tile('vault.message'));
-    final second = tester.getRect(tile('vault.card'));
-    expect(first.top, second.top);
-    expect(first.width, closeTo(second.width, 0.5));
-    expect(first.left, closeTo(16, 0.5));
-    expect(second.right, closeTo(412 - 16, 0.5));
-    final scroll = tester.widget<SingleChildScrollView>(rail);
-    expect(scroll.scrollDirection, Axis.horizontal);
-    expect(
-      tester
-          .state<ScrollableState>(
-            find.descendant(of: rail, matching: find.byType(Scrollable)),
-          )
-          .position
-          .maxScrollExtent,
-      0,
-      reason: 'two tiles fit: nothing to scroll',
+        );
+        await tester.pumpAndSettle();
+        final appL10n = lookupAppLocalizations(Locale(locale));
+        final names = [
+          appL10n.toolsMessages,
+          appL10n.vaultPasswords,
+          appL10n.vaultCards,
+        ];
+        for (final (i, (id, icon, hue)) in tiles.indexed) {
+          final tile = pinned(id);
+          Finder byIcon(IconData glyph) =>
+              find.descendant(of: tile, matching: find.byIcon(glyph));
+          expect(tester.getSize(tile), const Size.square(56));
+          expect(tile.hitTestable(), findsOneWidget);
+          final face = tester.widget<Material>(
+            find.descendant(of: tile, matching: find.byType(Material)),
+          );
+          expect(face.color, hue.of(brightness));
+          expect(byIcon(icon), findsOneWidget);
+          expect(byIcon(Icons.favorite_border_rounded), findsOneWidget);
+          expect(byIcon(Icons.lock_rounded), findsOneWidget);
+          expect(find.byTooltip(names[i]), findsOneWidget);
+          expect(find.text(names[i]), findsNothing);
+          final lockCenter = tester.getCenter(byIcon(Icons.lock_rounded));
+          expect(
+            lockCenter.dx,
+            locale == 'fa'
+                ? lessThan(tester.getCenter(tile).dx)
+                : greaterThan(tester.getCenter(tile).dx),
+          );
+          expect(lockCenter.dy, lessThan(tester.getCenter(tile).dy));
+          expect(byIcon(Icons.lock_open_rounded), findsNothing);
+        }
+        session.open();
+        await tester.pump();
+        expect(find.byIcon(Icons.lock_open_rounded), findsNWidgets(3));
+        expect(find.byIcon(Icons.lock_rounded), findsNothing);
+        session.close();
+        await tester.pump();
+        expect(find.byIcon(Icons.lock_rounded), findsNWidgets(3));
+        await tester.tap(pinned('vault.message'));
+        await tester.pumpAndSettle();
+        expect(find.byType(VaultScreen), findsOneWidget);
+        expect(find.text(appL10n.vaultUnlock), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
     );
-
-    // Three: still one row — it used to be two rows, the odd one out alone
-    // on the second — and the third shows its edge at the side.
-    await harness.preferences.togglePinnedTool('vault.password');
-    await show();
-    final rects = [
-      for (final id in ['vault.message', 'vault.card', 'vault.password'])
-        tester.getRect(tile(id)),
-    ];
-    expect({for (final rect in rects) rect.top}, hasLength(1));
-    expect(rects[1].right, lessThan(412));
-    expect(rects[2].left, lessThan(412), reason: 'the next one peeks in');
-    expect(rects[2].right, greaterThan(412));
-    final position = tester
-        .state<ScrollableState>(
-          find.descendant(of: rail, matching: find.byType(Scrollable)),
-        )
-        .position;
-    expect(position.maxScrollExtent, greaterThan(0));
-    await tester.drag(rail, const Offset(-300, 0));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getRect(tile('vault.password')).right,
-      closeTo(412 - 16, 0.5),
-    );
-    expect(tester.takeException(), isNull);
-  });
+  }
 
   testWidgets('a module that counts toward something draws it as a ring', (
     tester,
@@ -466,22 +481,13 @@ void main() {
     );
     // One habit of two done today: half the ring, a real count.
     expect(ring('module.habits').progress, 0.5);
-    // A tool that counts nothing keeps the ring's room and draws none, so
-    // the marks along the row stay level.
-    expect(ring('vault.message').progress, isNull);
+    // The compact private shortcut shows no data or progress ring.
     expect(
-      tester.getSize(
-        find.descendant(
-          of: find.byKey(const ValueKey('pinned-tool-module.habits')),
-          matching: find.byType(NexProgressRing),
-        ),
+      find.descendant(
+        of: pinned('vault.message'),
+        matching: find.byType(NexProgressRing),
       ),
-      tester.getSize(
-        find.descendant(
-          of: find.byKey(const ValueKey('pinned-tool-vault.message')),
-          matching: find.byType(NexProgressRing),
-        ),
-      ),
+      findsNothing,
     );
   });
 

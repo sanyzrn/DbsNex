@@ -192,15 +192,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l.pinHabitsProgress(0, 1)), findsOneWidget);
         final module = find.byKey(const ValueKey('pinned-tool-module.habits'));
-        final generator = find.byKey(
-          const ValueKey('pinned-tool-vault.message'),
-        );
+        final vault = find.byKey(const ValueKey('pinned-tool-vault.message'));
         Finder tile(Finder parent) =>
             find.descendant(of: parent, matching: find.byType(NexShelfTile));
-        expect(
-          tester.getSize(tile(module)).height,
-          tester.getSize(tile(generator)).height,
-        );
+        expect(tester.getCenter(tile(module)).dy, tester.getCenter(vault).dy);
+        expect(tester.getSize(vault), const Size.square(56));
         await store.put('check', HabitCheck.idFor('walk', dateKeyOf(today)), {
           'habit': 'walk',
           'date': dateKeyOf(today),

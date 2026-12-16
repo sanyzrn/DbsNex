@@ -5,6 +5,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 ## Unreleased
 
 - **Remove a module from its preview.** Tap an installed module and choose Remove without going into Module settings. In Explore, add with + or remove with the red −.
+- **Smaller Private Vault shortcuts.** Pinned vault tools use square icons on Home, with a lock that reflects the vault’s state.
 
 ## v2.12.4
 

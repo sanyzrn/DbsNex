@@ -19,8 +19,8 @@ import 'tool_catalog.dart';
 /// The tools pinned to the home screen, as one row of small live tiles —
 /// see [NexGlanceRail].
 ///
-/// Private tools lead with their name and lock. Module cards pair their name
-/// with local facts and show progress when the module can measure it.
+/// Private tools use square shortcuts with a lock badge. Module cards pair
+/// their name with local facts and show progress when they can measure it.
 class PinnedTools extends StatefulWidget {
   const PinnedTools({
     super.key,
@@ -220,23 +220,19 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
               preferences: widget.preferences,
             );
       final l = AppLocalizations.of(context);
-      Widget tile(NexTool tool, {IconData? badge, NexPinnedSummary? facts}) =>
-          NexShelfTile(
-            compact: true,
-            title: tool.title,
-            subtitle: '',
-            icon: tool.icon,
-            hue: tool.hue,
-            progress: facts?.progress,
-            compactContent: facts == null
-                ? null
-                : _PinnedFacts(title: tool.title, facts: facts),
-            badge: badge,
-            onTap: () => unawaited(_tap(context, tool)),
-            onLongPress: () =>
-                unawaited(nexToggleToolPin(context, widget.preferences, tool)),
-            longPressLabel: l.unpinFromHome,
-          );
+      Widget tile(NexTool tool, NexPinnedSummary facts) => NexShelfTile(
+        compact: true,
+        title: tool.title,
+        subtitle: '',
+        icon: tool.icon,
+        hue: tool.hue,
+        progress: facts.progress,
+        compactContent: _PinnedFacts(title: tool.title, facts: facts),
+        onTap: () => unawaited(_tap(context, tool)),
+        onLongPress: () =>
+            unawaited(nexToggleToolPin(context, widget.preferences, tool)),
+        longPressLabel: l.unpinFromHome,
+      );
       return NexAnimatedSize(
         duration: NexMotion.standard,
         reverseDuration: NexMotion.standard,
@@ -250,22 +246,33 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
                 child: NexGlanceRail(
                   tiles: [
                     for (final tool in tools)
-                      if (tool.locked)
-                        VaultOpenBuilder(
-                          key: ValueKey('pinned-tool-${tool.id}'),
-                          builder: (context, open) =>
-                              tile(tool, badge: nexLockBadge(open: open)),
-                        )
-                      else
-                        KeyedSubtree(
-                          key: ValueKey('pinned-tool-${tool.id}'),
-                          child: tile(
-                            tool,
-                            facts:
-                                _facts[tool.id.substring('module.'.length)] ??
-                                NexPinnedSummary(l.pinModuleLoading),
-                          ),
-                        ),
+                      (
+                        square: tool.locked,
+                        child: tool.locked
+                            ? VaultOpenBuilder(
+                                key: ValueKey('pinned-tool-${tool.id}'),
+                                builder: (context, open) => _VaultShortcut(
+                                  tool: tool,
+                                  open: open,
+                                  onTap: () => unawaited(_tap(context, tool)),
+                                  onLongPress: () => unawaited(
+                                    nexToggleToolPin(
+                                      context,
+                                      widget.preferences,
+                                      tool,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : KeyedSubtree(
+                                key: ValueKey('pinned-tool-${tool.id}'),
+                                child: tile(
+                                  tool,
+                                  _facts[tool.id.substring('module.'.length)] ??
+                                      NexPinnedSummary(l.pinModuleLoading),
+                                ),
+                              ),
+                      ),
                   ],
                 ),
               ),
@@ -279,13 +286,12 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
 ///
 /// They used to be a grid two to a row, which gave three modules two rows of
 /// the first screen — and a whole row to whichever was the odd one out — on
-/// a screen whose subject is the notes below. One or two tiles share the
-/// width between them; from three on, two and the edge of the next show, so
-/// the row says for itself that there is more to the side.
+/// a screen whose subject is the notes below. Modules retain their readable
+/// card widths while private shortcuts occupy only a square.
 class NexGlanceRail extends StatelessWidget {
   const NexGlanceRail({super.key, required this.tiles});
 
-  final List<Widget> tiles;
+  final List<({Widget child, bool square})> tiles;
 
   /// The room between two tiles.
   static const _gap = NexSpacing.sm + NexSpacing.xs;
@@ -320,7 +326,15 @@ class NexGlanceRail extends StatelessWidget {
             children: [
               for (final (i, tile) in tiles.indexed) ...[
                 if (i > 0) const SizedBox(width: _gap),
-                SizedBox(width: math.max(0, width), child: tile),
+                if (tile.square)
+                  Center(
+                    child: SizedBox.square(
+                      dimension: _vaultShortcutSide,
+                      child: tile.child,
+                    ),
+                  )
+                else
+                  SizedBox(width: math.max(0, width), child: tile.child),
               ],
             ],
           ),
@@ -328,6 +342,77 @@ class NexGlanceRail extends StatelessWidget {
       );
     },
   );
+}
+
+const _vaultShortcutSide = nexMinTapTarget + NexSpacing.sm;
+
+class _VaultShortcut extends StatelessWidget {
+  const _VaultShortcut({
+    required this.tool,
+    required this.open,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final NexTool tool;
+  final bool open;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final hue = tool.hue.on(context);
+    final foreground = nexContrast(Colors.white, hue) >= 4.5
+        ? Colors.white
+        : Colors.black;
+    return Semantics(
+      button: true,
+      label: tool.title,
+      value: open ? null : l10n.vaultLocked,
+      onLongPressHint: l10n.unpinFromHome,
+      child: Tooltip(
+        message: tool.title,
+        excludeFromSemantics: true,
+        child: Material(
+          color: hue,
+          borderRadius: BorderRadius.circular(NexRadius.md),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            focusColor: foreground.withValues(alpha: 0.22),
+            hoverColor: foreground.withValues(alpha: 0.10),
+            splashColor: foreground.withValues(alpha: 0.18),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Icon(tool.icon, color: foreground, size: 24),
+                PositionedDirectional(
+                  top: NexSpacing.xs,
+                  end: NexSpacing.xs,
+                  child: Icon(
+                    nexLockBadge(open: open),
+                    size: 13,
+                    color: foreground,
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: NexSpacing.xs,
+                  start: NexSpacing.xs,
+                  child: Icon(
+                    Icons.favorite_border_rounded,
+                    size: 10,
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _PinnedFacts extends StatelessWidget {

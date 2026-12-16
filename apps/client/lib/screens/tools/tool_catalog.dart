@@ -30,7 +30,7 @@ class NexTool {
   final NexHue hue;
 
   /// Behind the fingerprint. Its screen asks for it, wherever it is opened
-  /// from, and its pinned card shows only its name.
+  /// from, and its pinned shortcut never shows private contents.
   final bool locked;
 
   final WidgetBuilder open;
