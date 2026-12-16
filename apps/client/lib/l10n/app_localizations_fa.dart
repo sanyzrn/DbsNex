@@ -7339,6 +7339,33 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
+  String get toolsPinSettings => 'میان‌برهای صندوق خصوصی';
+
+  @override
+  String get toolsUnpinned => 'ابزارهای خصوصی دیگر';
+
+  @override
+  String get peekFacts => 'جزئیات';
+
+  @override
+  String get peekFewerFacts => 'جزئیات کمتر';
+
+  @override
+  String peekPrivateDates(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString موعد خصوصی',
+      one: 'یک موعد خصوصی',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get peekNothing => 'هنوز چیزی اینجا نیست؛ برای شروع بازش کنید.';
 
   @override

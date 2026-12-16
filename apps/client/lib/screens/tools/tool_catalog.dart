@@ -107,9 +107,14 @@ List<NexTool> nexModuleTools(
   ];
 }
 
-/// The tools pinned to the home screen, in the order they were pinned. A pin
-/// whose tool is gone — a module removed — is left out rather than drawn as
-/// a card that leads nowhere.
+/// Tools selected from saved pins, in the order within that group.
+List<NexTool> nexToolsInPinOrder(List<NexTool> tools, List<String> pins) {
+  final byId = {for (final tool in tools) tool.id: tool};
+  return [for (final id in pins.toSet()) ?byId[id]];
+}
+
+/// Private tool shortcuts lead the rail, with modules following in their own
+/// saved pin order. Missing or retired shortcuts are skipped on display.
 List<NexTool> nexPinnedTools(
   BuildContext context, {
   required NexServices services,
@@ -117,15 +122,15 @@ List<NexTool> nexPinnedTools(
 }) {
   final pins = preferences.pinnedTools;
   if (pins.isEmpty) return const [];
-  final all = {
-    for (final tool in [
-      ...nexPrivateTools(
-        context,
-        biometricOnly: preferences.appLockBiometricOnly,
+  return [
+    ...nexToolsInPinOrder(
+      nexPrivateTools(context, biometricOnly: preferences.appLockBiometricOnly),
+      pins,
+    ),
+    if (pins.any((id) => id.startsWith('module.')))
+      ...nexToolsInPinOrder(
+        nexModuleTools(context, services: services, preferences: preferences),
+        pins,
       ),
-      ...nexModuleTools(context, services: services, preferences: preferences),
-    ])
-      tool.id: tool,
-  };
-  return [for (final id in pins) ?all[id]];
+  ];
 }

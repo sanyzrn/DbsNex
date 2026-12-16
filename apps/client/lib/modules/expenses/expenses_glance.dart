@@ -5,10 +5,8 @@ import 'logic.dart';
 import 'models.dart';
 import 'strings.dart';
 
-/// The pinned tile and quick view of Expenses (2.8.5): the month's spending
-/// on the tile — unless amounts are hidden in the module, when it says only
-/// how many payments there were — and the month in figures in the quick
-/// view, with the largest category and a recurring payment waiting today.
+/// Home shows this month's transaction count. The tap-opened view can show
+/// amounts under the same hide-amounts preference as the module itself.
 Future<ModuleGlance?> expensesGlance(
   NexModuleStore store,
   AppLocalizations l10n,
@@ -51,12 +49,10 @@ Future<ModuleGlance?> expensesGlance(
   }
 
   return ModuleGlance(
-    headline: hidden
-        ? t('glanceCount', {'n': inMonth.length})
-        : t('glanceSpent', {'amount': money(totals.expense)}),
-    detail: offered.isNotEmpty
-        ? t('glanceOffer', {'what': offered.first.title})
+    headline: inMonth.length == 1
+        ? t('glanceOnePayment')
         : t('glanceCount', {'n': inMonth.length}),
+    detail: offered.isEmpty ? null : t('glancePending', {'n': offered.length}),
     facts: [
       ModuleGlanceFact(
         t('glanceSpentLabel'),

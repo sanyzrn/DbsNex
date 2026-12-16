@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Private tools and modules on Home.** Pin and arrange Vault shortcuts from Private Vault. Their cards lead your pinned row, and module previews put local details and upcoming actions one tap away.
 - **Keep your selections near card corners.** A wider touch buffer keeps taps just outside a selected card from clearing your selection in both List and Grid.
 - **A compact module shelf.** Open My details for local counts and progress. Arrange your shelf and Home shortcuts independently in Module settings.
 

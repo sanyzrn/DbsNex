@@ -11426,6 +11426,36 @@ abstract class AppLocalizations {
   /// **'{title} · {what}'**
   String toolDatesWhat(String title, String what);
 
+  /// No description provided for @toolsPinSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Private tool shortcuts'**
+  String get toolsPinSettings;
+
+  /// No description provided for @toolsUnpinned.
+  ///
+  /// In en, this message translates to:
+  /// **'More private tools'**
+  String get toolsUnpinned;
+
+  /// No description provided for @peekFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get peekFacts;
+
+  /// No description provided for @peekFewerFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer details'**
+  String get peekFewerFacts;
+
+  /// No description provided for @peekPrivateDates.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 private date} other{{count} private dates}}'**
+  String peekPrivateDates(int count);
+
   /// No description provided for @peekNothing.
   ///
   /// In en, this message translates to:

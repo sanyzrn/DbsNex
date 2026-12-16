@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/habits/habit_model.dart';
 import 'package:nex_client/modules/nex_module_store.dart';
+import 'package:nex_client/modules/parking/parking_detail.dart';
+import 'package:nex_client/modules/parking/parking_models.dart';
+import 'package:nex_client/modules/parking/parking_screen.dart';
+import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/pause/pause_screen.dart';
 import 'package:nex_client/platform/vault_session.dart';
+import 'package:nex_client/platform/vault_store.dart';
 import 'package:nex_client/screens/tools/pinned_tools.dart';
 import 'package:nex_client/screens/tools_screen.dart';
+import 'package:nex_client/widgets/module_peek.dart';
 import 'package:nex_client/widgets/nex_shelf.dart';
+
+import 'support/home_menu_flows.dart';
 
 import 'support/nex_harness.dart';
 
@@ -32,6 +42,216 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
+
+  Finder pinned(String id) => find.byKey(ValueKey('pinned-tool-$id'));
+
+  for (final (locale, grid) in [('en', false), ('fa', true)]) {
+    testWidgets(
+      'Home and Vault keep independent pin groups ($locale, grid=$grid)',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final p = harness.preferences;
+        final l = await AppLocalizations.delegate.load(Locale(locale));
+        await p.setLocale(locale);
+        await p.setThemeMode(grid ? ThemeMode.dark : ThemeMode.light);
+        await p.setTimelineGrid(grid);
+        await p.setShowToolDates(false);
+        await p.setModuleOn('pause', true);
+        await p.setModuleOn('parking', true);
+        const mixed = [
+          'module.pause',
+          'vault.card',
+          'module.gone',
+          'module.parking',
+          'vault.message',
+        ];
+        await p.setPinnedTools(mixed);
+        FlutterSecureStorage.setMockInitialValues({});
+        await VaultStore().save(
+          VaultEntry(
+            id: 'private-test-card',
+            kind: VaultKind.card,
+            fields: {
+              'title': 'Private test card',
+              'number': '1234567890123456',
+            },
+            updatedAt: DateTime.now(),
+          ),
+        );
+        VaultSession.instance.open();
+        addTearDown(VaultSession.instance.close);
+
+        await harness.services.captureText('A note on Home');
+        await tester.pumpWidget(harness.app());
+        await tester.pumpAndSettle();
+
+        final rail = find.byKey(const ValueKey('glance-rail'));
+        void expectOrder(List<String> ids) {
+          for (var i = 1; i < ids.length; i++) {
+            final before = tester.getCenter(pinned(ids[i - 1])).dx;
+            final after = tester.getCenter(pinned(ids[i])).dx;
+            expect(
+              after,
+              locale == 'fa' ? lessThan(before) : greaterThan(before),
+            );
+          }
+        }
+
+        expectOrder([
+          'vault.card',
+          'vault.message',
+          'module.pause',
+          'module.parking',
+        ]);
+        expect(p.pinnedTools, mixed);
+        expect(find.byIcon(Icons.lock_open_rounded), findsWidgets);
+        expect(find.text('Private test card'), findsNothing);
+        expect(find.textContaining('3456'), findsNothing);
+        expect(find.text('A note on Home'), findsOneWidget);
+        expect(pinned('module.gone'), findsNothing);
+
+        // The same horizontal gesture reaches the last shortcut in either
+        // direction and does not open the tile while dragging it.
+        await tester.drag(rail, Offset(locale == 'fa' ? 500 : -500, 0));
+        await tester.pumpAndSettle();
+        expect(pinned('module.parking').hitTestable(), findsOneWidget);
+        expect(find.byType(ModulePeek), findsNothing);
+
+        await tester.tap(homeProfileMenu(tester));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.toolsTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(l.toolsPinSettings));
+        await tester.pumpAndSettle();
+        expect(find.text('Private test card'), findsNothing);
+        expect(find.textContaining('3456'), findsNothing);
+        final message = find.byKey(
+          const ValueKey('arrange-private-vault.message'),
+        );
+        final grip = find.descendant(
+          of: message,
+          matching: find.byIcon(Icons.drag_indicator),
+        );
+        final drag = await tester.startGesture(tester.getCenter(grip));
+        await tester.pump();
+        await drag.moveBy(const Offset(0, -120));
+        await tester.pump();
+        await drag.up();
+        await tester.pumpAndSettle();
+
+        expect(p.pinnedTools, [
+          'module.pause',
+          'vault.message',
+          'module.gone',
+          'module.parking',
+          'vault.card',
+        ]);
+        await tester.tap(
+          find.descendant(
+            of: message,
+            matching: find.byTooltip(l.unpinFromHome),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(p.isToolPinned('vault.message'), isFalse);
+        final password = find.byKey(
+          const ValueKey('pin-private-vault.password'),
+        );
+        final pin = find.descendant(
+          of: password,
+          matching: find.byTooltip(l.pinToHome),
+        );
+        await tester.ensureVisible(pin);
+        await tester.tap(pin);
+        await tester.pumpAndSettle();
+        expect(p.pinnedTools, [
+          'module.pause',
+          'module.gone',
+          'module.parking',
+          'vault.card',
+          'vault.password',
+        ]);
+        await tester.tap(find.byType(BackButton).hitTestable());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(BackButton).hitTestable());
+        await tester.pumpAndSettle();
+        expectOrder([
+          'vault.card',
+          'vault.password',
+          'module.pause',
+          'module.parking',
+        ]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'Home opens a due record from Peek and still opens full modules',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 680);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final p = harness.preferences;
+      await p.setShowToolDates(false);
+      await p.setModuleOn('parking', true);
+      await p.setModuleOn('pause', true);
+      await p.setPinnedTools(['module.parking', 'module.pause']);
+      final now = DateTime.now();
+      await NexModuleStore(harness.services, 'parking').put(
+        ParkingModels.session,
+        'parking-session',
+        ParkingModels.sessionBody(
+          vehicle: 'Car',
+          place: 'Office garage',
+          floor: '',
+          spot: '',
+          landmark: '',
+          startedAt: now.subtract(const Duration(minutes: 5)),
+          expiresAt: now.add(const Duration(hours: 2)),
+        ),
+      );
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+
+      final parking = pinned('module.parking');
+      await tester.ensureVisible(parking);
+      expect(
+        find.descendant(of: parking, matching: find.text('Office garage')),
+        findsOneWidget,
+      );
+      await tester.tap(parking);
+      await tester.pumpAndSettle();
+      final peek = find.byType(ModulePeek);
+      expect(peek, findsOneWidget);
+      final nextDate = find.descendant(
+        of: peek,
+        matching: find.widgetWithText(InkWell, 'Office garage'),
+      );
+      await tester.ensureVisible(nextDate);
+      await tester.tap(nextDate);
+      await tester.pumpAndSettle();
+      expect(find.byType(ParkingDetailPage), findsOneWidget);
+      expect(peek, findsNothing);
+      Navigator.of(tester.element(find.byType(ParkingDetailPage))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(parking);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('peek-open')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ParkingScreen), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ParkingScreen))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(pinned('module.pause'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PauseScreen), findsOneWidget);
+      expect(peek, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a hold on the Tools page pins and unpins, with a way back', (
     tester,
