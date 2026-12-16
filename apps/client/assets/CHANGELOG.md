@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Clearer Daily Nudge notifications.** See the actual reminders and times first, with a useful fresh recap alongside them when available.
+
 ## v2.12.3
 
 - **Selection is harder to clear by accident.** Taps just outside a selected card no longer clear your selection.

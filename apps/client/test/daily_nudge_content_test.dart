@@ -476,4 +476,125 @@ void main() {
       expect((today['localBodies'] as List), NexDailyNudgeContent.emptyFa);
     },
   );
+  group('notification copy keeps local facts independent of the recap', () {
+    Map<String, Object?> day(
+      List<Note> notes,
+      String recap, {
+      bool fa = false,
+      bool sourceMatches = true,
+      DateTime? summaryAt,
+      DateTime? validUntil,
+      List<Note> memories = const [],
+    }) {
+      final plan = NexDailyNudgeContent.plan(
+        source: NexNudgeSnapshot(
+          notes: notes,
+          commitments: const [],
+          hasData: true,
+          memories: memories,
+        ),
+        now: now,
+        minutes: 8 * 60 + 30,
+        persian: fa,
+        title: 'Nex',
+        aiEnabled: true,
+        summaryEnabled: true,
+        sourceMatches: sourceMatches,
+        summary: recap,
+        summaryAt: summaryAt ?? now,
+        summaryValidUntil: validUntil,
+        secret: false,
+      );
+      return (plan['days'] as Map<String, Object?>)['2026-11-03']
+          as Map<String, Object?>;
+    }
+
+    test('a useful recap can appear even on a day without any reminders', () {
+      final notice = day(
+        [],
+        'Your day looks clear—no urgent notes or reminders waiting right now. '
+        'Set aside a quiet stretch for your sketchbook.',
+      );
+      expect(notice['ai'], isTrue);
+      expect(notice['bodies'], [
+        'Set aside a quiet stretch for your sketchbook.',
+      ]);
+      expect(notice['localBodies'], isEmpty);
+    });
+
+    test('an all-clear recap leaves silence or the enabled memory', () {
+      final empty = day([], 'Good morning! Nothing is due today.');
+      expect(empty['ai'], isFalse);
+      expect(empty['bodies'], isEmpty);
+
+      final memory = Note(
+        id: 'memory',
+        type: NoteType.text,
+        content: 'I planted a fig tree.',
+        createdAt: DateTime(2025, 11, 3),
+        updatedAt: DateTime(2025, 11, 3),
+        deviceId: 'test',
+        rev: 1,
+        syncState: SyncState.pending,
+      );
+      final persian = day(
+        [],
+        'صبح بخیر! امروز کاری نداری.',
+        fa: true,
+        memories: [memory],
+      );
+      expect(persian['ai'], isFalse);
+      expect(
+        (persian['bodies'] as List).single,
+        contains('I planted a fig tree'),
+      );
+    });
+
+    test('one reminder leads with its exact time and deduplicates recap', () {
+      final notes = [
+        note('bank', body: 'Call the bank', due: DateTime(2026, 11, 3, 10)),
+      ];
+      final single = day(notes, 'Remember to call the bank.');
+      expect(single['title'], 'Today at 10:00');
+      expect(single['ai'], isFalse);
+      expect(single['bodies'], single['localBodies']);
+      expect((single['bodies'] as List).single, contains('Call the bank'));
+
+      final useful = day(
+        notes,
+        'Remember to call the bank. Leave the afternoon open for the draft.',
+      );
+      expect(useful['ai'], isTrue);
+      final facts = (useful['localBodies'] as List).single;
+      final body = (useful['bodies'] as List).single as String;
+      expect(body, '$facts\n\nRecap: Leave the afternoon open for the draft.');
+      expect('Call the bank'.allMatches(body), hasLength(1));
+    });
+
+    test('Persian list keeps all local lines and uses fallback when stale', () {
+      final notes = [
+        note('bank', body: 'تماس با بانک', due: DateTime(2026, 11, 3, 10)),
+        note(
+          'mail',
+          body: 'فرستادن پرونده',
+          due: DateTime(2026, 11, 3, 11, 30),
+        ),
+      ];
+      const recap = 'بعدازظهر یک بازه برای مرور پیش‌نویس کنار بگذار.';
+      final notice = day(notes, recap, fa: true);
+      expect(notice['ai'], isTrue);
+      final facts = (notice['localBodies'] as List).single as String;
+      expect(facts, contains('۱۰:۰۰'));
+      expect(facts, contains('۱۱:۳۰'));
+      expect(notice['bodies'], ['$facts\n\nخلاصه: $recap']);
+      for (final stale in [
+        day(notes, recap, fa: true, sourceMatches: false),
+        day(notes, recap, fa: true, summaryAt: DateTime(2026, 11, 3, 7)),
+        day(notes, recap, fa: true, validUntil: DateTime(2026, 11, 3, 8, 30)),
+      ]) {
+        expect(stale['ai'], isFalse);
+        expect(stale['bodies'], [facts]);
+      }
+    });
+  });
 }

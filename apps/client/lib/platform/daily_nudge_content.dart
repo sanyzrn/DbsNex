@@ -79,8 +79,21 @@ abstract final class NexDailyNudgeContent {
     final commitmentsById = {
       for (final item in source.commitments) item.id: item,
     };
-    void add(int rank, _Kind kind, DateTime when, String id, String text) =>
-        facts.add((rank: rank, kind: kind, when: when, id: id, text: text));
+    void add(
+      int rank,
+      _Kind kind,
+      DateTime when,
+      String id,
+      String text, {
+      String? heading,
+    }) => facts.add((
+      rank: rank,
+      kind: kind,
+      when: when,
+      id: id,
+      text: text,
+      heading: heading,
+    ));
     // The note's own words are isolated (FSI … PDI): a Persian title inside
     // an English line, or the reverse, used to pull the quotation marks and
     // the ellipsis to the wrong end of the line.
@@ -202,6 +215,7 @@ abstract final class NexDailyNudgeContent {
             due,
             note.id,
             persian ? '$word ساعت $clock · $title' : '$word at $clock · $title',
+            heading: persian ? '$word ساعت $clock' : '$word at $clock',
           );
         }
       }
@@ -263,8 +277,21 @@ abstract final class NexDailyNudgeContent {
     required bool persian,
     bool solarCalendar = false,
     Map<String, List<ChecklistItem>>? itemsById,
+  }) => _localFromFacts(
+    _facts(source, at, persian: persian, itemsById: itemsById),
+    source,
+    at,
+    persian: persian,
+    solarCalendar: solarCalendar,
+  );
+
+  static List<String> _localFromFacts(
+    List<_Fact> facts,
+    NexNudgeSnapshot source,
+    DateTime at, {
+    required bool persian,
+    required bool solarCalendar,
   }) {
-    final facts = _facts(source, at, persian: persian, itemsById: itemsById);
     if (facts.isEmpty) {
       // A day with nothing due is the day for something old: a line the
       // person wrote on this date, in place of a line anyone could be sent.
@@ -303,10 +330,18 @@ abstract final class NexDailyNudgeContent {
     DateTime at, {
     required bool persian,
     Map<String, List<ChecklistItem>>? itemsById,
-  }) {
-    final facts = _facts(source, at, persian: persian, itemsById: itemsById);
-    if (facts.isEmpty) return null;
-    int count(_Kind kind) => facts.where((f) => f.kind == kind).length;
+  }) => _headline(
+    _facts(source, at, persian: persian, itemsById: itemsById),
+    persian: persian,
+  );
+
+  static String? _headline(List<_Fact> facts, {required bool persian}) {
+    final actionable = facts.where((f) => f.kind != _Kind.idea).toList();
+    if (actionable.isEmpty) return null;
+    if (actionable.length == 1 && actionable.single.heading != null) {
+      return actionable.single.heading;
+    }
+    int count(_Kind kind) => actionable.where((f) => f.kind == kind).length;
     String n(int value) => nexDigits('$value', persian: persian);
     final urgent = count(_Kind.urgent);
     final overdue = count(_Kind.overdue);
@@ -403,6 +438,61 @@ abstract final class NexDailyNudgeContent {
       // "not known" — a cache written before 2.9.0 keeps the behaviour it had.
       (validUntil == null || deliveryAt.isBefore(validUntil));
 
+  // The cache can start with app-written fact lines in the Planner and Blended
+  // styles. Drop repeated facts and obvious all-clear filler, not the whole
+  // recap: an actionable sentence can follow a quiet opening on the same day.
+  static final _recapBreak = RegExp(r'(?<=[.!?؟])\s+|\n+|\s*—\s*');
+  static final _copyMarks = RegExp(r'[\u200e\u200f\u2066-\u2069]');
+  static final _copyPunctuation = RegExp(r'[.,،:؛;!?؟·«»“”"()\-–—]+');
+  static final _copySpaces = RegExp(r'\s+');
+  static final _quotedFact = RegExp(r'[«“]\u2068(.+?)\u2069[»”]');
+  static final _quietRecap = RegExp(
+    r"^(?:good morning|good evening|your (?:day|schedule) (?:looks|is) (?:clear|quiet|open)(?: today)?|"
+    r"nothing (?:is )?(?:due|overdue|scheduled|pending)(?: today| right now)?|"
+    r"no (?:urgent notes|reminders|tasks|items|deadlines)(?: or (?:urgent notes|reminders|tasks|items|deadlines))?"
+    r"(?: (?:are )?(?:due|waiting|scheduled|pending|overdue))?(?: today| right now)?|"
+    r'صبح بخیر|عصر بخیر|امروز (?:کاری|کار فوری|یادآوری|یادآور|موعدی|کار عقب افتاده‌ای) نداری(?:د)?|'
+    r'هیچ (?:کاری|یادآوری|یادآور|موعدی|کار فوری) (?:برای امروز )?(?:نداری(?:د)?|نیست)|'
+    r'برنامه(?:ٔ|‌ی)? امروز(?:ت|تان)? خالی (?:است|هست))$',
+  );
+
+  static String _copyKey(String value) => value
+      .toLowerCase()
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll(_copyMarks, '')
+      .replaceAll(_copyPunctuation, ' ')
+      .replaceAll(_copySpaces, ' ')
+      .trim();
+
+  static String? _recapLine(String summary, List<_Fact> facts) {
+    final repeats = <String>{};
+    for (final fact in facts) {
+      repeats.add(_copyKey(fact.text));
+      final subject = _quotedFact.firstMatch(fact.text)?.group(1);
+      if (subject != null) {
+        repeats.add(_copyKey(subject));
+      }
+    }
+    for (final part in summary.split(_recapBreak)) {
+      final line = short(part, 211);
+      final key = _copyKey(line);
+      if (key.isEmpty || _quietRecap.hasMatch(key)) continue;
+      if (repeats.any(
+        (fact) =>
+            fact.isNotEmpty &&
+            (key == fact ||
+                (fact.runes.length >= 8 && ' $key '.contains(' $fact '))),
+      )) {
+        continue;
+      }
+      final limit = facts.isEmpty ? 210 : 120;
+      if (line.runes.length <= limit) return line;
+      if (facts.isEmpty) return short(line, limit);
+    }
+    return null;
+  }
+
   static Map<String, Object?> plan({
     required NexNudgeSnapshot source,
     required DateTime now,
@@ -432,7 +522,7 @@ abstract final class NexDailyNudgeContent {
         minutes % 60,
       );
       if (!at.isAfter(now)) continue;
-      final ai = canUseSummary(
+      final eligibleRecap = canUseSummary(
         aiEnabled: aiEnabled,
         summaryEnabled: summaryEnabled,
         sourceMatches: sourceMatches,
@@ -441,13 +531,16 @@ abstract final class NexDailyNudgeContent {
         text: summary,
         validUntil: summaryValidUntil,
       );
-      final alternatives = local(
+      final facts = _facts(source, at, persian: persian, itemsById: parsed);
+      final alternatives = _localFromFacts(
+        facts,
         source,
         at,
         persian: persian,
         solarCalendar: solarCalendar,
-        itemsById: parsed,
       );
+      final recap = eligibleRecap ? _recapLine(summary!, facts) : null;
+      final ai = recap != null;
       // Local bodies describe the day they were planned for — "tomorrow at
       // 09:00", "3 unfinished items" — so they stay true until that day ends.
       // They used to expire one hour after the slot, and an alarm Android
@@ -469,10 +562,18 @@ abstract final class NexDailyNudgeContent {
             }()
           : localExpires;
       days[dayKey(at)] = {
-        'title': ?headline(source, at, persian: persian, itemsById: parsed),
+        'title': ?_headline(facts, persian: persian),
         'ai': ai,
         'zone': at.timeZoneOffset.inMinutes,
-        'bodies': ai ? [short(summary!, 210)] : alternatives,
+        // Put exact local text first, including its times and line breaks.
+        // On expiry or revoked consent Android still uses unmodified localBodies.
+        'bodies': recap == null
+            ? alternatives
+            : [
+                facts.isEmpty
+                    ? recap
+                    : '${alternatives.single}\n\n${persian ? 'خلاصه' : 'Recap'}: $recap',
+              ],
         'localBodies': alternatives,
         'expires': aiExpires < localExpires ? aiExpires : localExpires,
         'localExpires': localExpires,
@@ -537,4 +638,11 @@ Future<Map<String, Object?>> nexComputeDailyNudgePlan(
 
 enum _Kind { urgent, overdue, today, soon, unfinished, idea }
 
-typedef _Fact = ({int rank, _Kind kind, DateTime when, String id, String text});
+typedef _Fact = ({
+  int rank,
+  _Kind kind,
+  DateTime when,
+  String id,
+  String text,
+  String? heading,
+});
