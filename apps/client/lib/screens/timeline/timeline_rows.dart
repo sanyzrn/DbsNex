@@ -44,6 +44,7 @@ class _TimelineRowsCache {
   List<Note>? _notes;
   String? _locale;
   String? _dayKey;
+  bool? _solar;
   List<_NoteGroup>? _groups;
   _Arrange? _arrange;
 
@@ -62,23 +63,28 @@ class _TimelineRowsCache {
     BuildContext context, {
     required List<Note> notes,
     required AppLocalizations l10n,
+    required bool solar,
     _Arrange? arrange,
   }) {
     final locale = Localizations.maybeLocaleOf(context)?.toString();
-    final dayKey = nexDayKey(DateTime.now());
+    final now = DateTime.now();
+    final dayKey = nexDayKey(now);
+    final calendar = arrange == null && solar;
     if (identical(_notes, notes) &&
         _locale == locale &&
         _dayKey == dayKey &&
+        _solar == calendar &&
         _arrange == arrange) {
       return _groups!;
     }
     _notes = notes;
     _locale = locale;
     _dayKey = dayKey;
+    _solar = calendar;
     _arrange = arrange;
     builds++;
     return _groups = arrange == null
-        ? _groupNotes(notes, l10n)
+        ? _groupNotes(notes, NexTimelineDateGroups(now, l10n, solar: solar))
         : _shelveNotes(notes, arrange, l10n);
   }
 
@@ -132,14 +138,15 @@ class _TimelineRowsCache {
   /// simply ends where the bucket changes, which only works because the list
   /// arrives ordered, and which is why the pin gets its own group instead of
   /// interrupting whichever day it belongs to.
-  List<_NoteGroup> _groupNotes(List<Note> source, AppLocalizations l10n) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+  List<_NoteGroup> _groupNotes(
+    List<Note> source,
+    NexTimelineDateGroups buckets,
+  ) {
     final groups = <_NoteGroup>[];
     grows = true;
 
     for (final note in source) {
-      final (key, label) = _bucketFor(note, today, l10n);
+      final (key, label) = buckets.bucketFor(note);
       if (groups.isEmpty || groups.last.key != key) {
         groups.add(_NoteGroup(key: key, label: label, notes: [note]));
       } else {
@@ -147,40 +154,6 @@ class _TimelineRowsCache {
       }
     }
     return groups;
-  }
-
-  (String, String) _bucketFor(
-    Note note,
-    DateTime today,
-    AppLocalizations l10n,
-  ) => _dayBucket(note, today, l10n);
-
-  /// The stable key and the label of the date run a note belongs to.
-  ///
-  /// Static, because the reveal path (`_revealSpotlight`) asks for a single
-  /// note's bucket without assembling the whole list — and because the
-  /// grouping that walks the notes is the same rule, kept here so the two
-  /// can never drift apart.
-  static (String, String) _dayBucket(
-    Note note,
-    DateTime today,
-    AppLocalizations l10n,
-  ) {
-    // Pinned before dated: a pinned note is held at the top on purpose, and
-    // filing it under "Today" would put a heading over one row that then
-    // repeats itself two rows later.
-    if (note.pinnedAt != null) return ('pinned', l10n.timelineGroupPinned);
-
-    // The same timestamp the list is ordered by. Grouping by createdAt while
-    // sorting by updatedAt would scatter a group across the whole list.
-    final at = note.updatedAt.toLocal();
-    final day = DateTime(at.year, at.month, at.day);
-    final days = today.difference(day).inDays;
-    if (days <= 0) return ('today', l10n.timelineGroupToday);
-    if (days == 1) return ('yesterday', l10n.timelineGroupYesterday);
-    if (days <= 7) return ('week', l10n.timelineGroupWeek);
-    if (days <= 31) return ('month', l10n.timelineGroupMonth);
-    return ('older', l10n.timelineGroupOlder);
   }
 }
 
@@ -274,13 +247,6 @@ class _RowWidgetCache {
 
 /// Working the flattened rows out of the notes the stream delivered.
 extension _TimelineRows on TimelineScreenState {
-  /// The date run a note belongs to — see `_TimelineRowsCache._dayBucket`.
-  (String, String) _bucketFor(
-    Note note,
-    DateTime today,
-    AppLocalizations l10n,
-  ) => _TimelineRowsCache._dayBucket(note, today, l10n);
-
   /// What the model's last notification does to the screen.
   ///
   /// Only notes and folds move the cards. A tags or commitments change is the

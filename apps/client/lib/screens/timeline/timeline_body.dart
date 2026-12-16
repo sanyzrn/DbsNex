@@ -568,6 +568,7 @@ extension _TimelineBody on TimelineScreenState {
       context,
       notes: _model.notes,
       l10n: l10n,
+      solar: widget.preferences.solarCalendar,
       arrange: _arrangeNow(),
     );
 
