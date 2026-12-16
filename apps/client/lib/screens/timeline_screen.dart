@@ -653,11 +653,8 @@ class TimelineScreenState extends State<TimelineScreen>
     super.didChangeDependencies();
     final locale = Localizations.localeOf(context);
     if (_briefLocale == null) {
-      // The first resolution is where the locale becomes known, not a
-      // change to it. Seeding the key here keeps "learning the locale"
-      // from reading as "the settings moved" — which would force a fresh
-      // brief on every cold launch the moment the signature started to
-      // name the locale.
+      // Seed the initial locale without treating it as a settings change.
+      // Otherwise each cold launch would force a fresh brief.
       _briefLocale = locale;
       _briefSettingsKey = _briefSettingsSignature();
     } else if (_briefLocale != locale) {
