@@ -409,7 +409,7 @@ void main() {
           );
           expect(face.color, hue.of(brightness));
           expect(byIcon(icon), findsOneWidget);
-          expect(byIcon(Icons.favorite_border_rounded), findsOneWidget);
+          expect(byIcon(Icons.favorite_border_rounded), findsNothing);
           expect(byIcon(Icons.lock_rounded), findsOneWidget);
           final foreground =
               brightness == Brightness.light ||
@@ -417,11 +417,7 @@ void main() {
               ? Colors.white
               : Colors.black;
           expect(nexContrast(foreground, face.color!), greaterThanOrEqualTo(3));
-          for (final glyph in [
-            icon,
-            Icons.favorite_border_rounded,
-            Icons.lock_rounded,
-          ]) {
+          for (final glyph in [icon, Icons.lock_rounded]) {
             expect(tester.widget<Icon>(byIcon(glyph)).color, foreground);
           }
           expect(find.byTooltip(names[i]), findsOneWidget);

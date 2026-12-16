@@ -401,15 +401,6 @@ class _VaultShortcut extends StatelessWidget {
                     color: foreground,
                   ),
                 ),
-                PositionedDirectional(
-                  bottom: NexSpacing.xs,
-                  start: NexSpacing.xs,
-                  child: Icon(
-                    Icons.favorite_border_rounded,
-                    size: 10,
-                    color: foreground,
-                  ),
-                ),
               ],
             ),
           ),
