@@ -36,6 +36,9 @@ Future<void> nexKeepModulesUp(
   NexPreferences preferences,
 ) async {
   await services.applyHabitActions();
+  // Consuming notification actions already reloads the SharedPreferences cache.
+  // Publish any changes from another window without a second disk reload.
+  preferences.publishReloadedHomeAppearance();
   final l10n = _localizations(preferences);
   for (final module in nexModulesOn(preferences)) {
     if (module is! NexStoredModule) continue;

@@ -1,5 +1,22 @@
 part of '../nex_preferences.dart';
 
+List<Object?> _homeAppearance(SharedPreferences prefs) => [
+  for (final key in const [
+    'appearance.locale',
+    'appearance.timeline_grid',
+    'appearance.card_density',
+    'appearance.timeline_arrange',
+    'appearance.ui_scale',
+    'home.greeting',
+    'home.day_summary',
+    'home.search',
+    'home.tags',
+    'home.tips',
+    'home.tool_dates',
+  ])
+    prefs.get(key),
+];
+
 /// How the app looks and reads: theme, palette, language, calendar, scale.
 mixin _AppearancePreferences on _PreferencesStore {
   /// The version whose opening sequence has been played in full. Any other

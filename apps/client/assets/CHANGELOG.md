@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Language and Home layout stay in sync.** Settings changed after opening a file from another Android app now appear when you return to Nex.
 - **Private tools and modules on Home.** Pin and arrange Vault shortcuts from Private Vault. Their cards lead your pinned row, and module previews put local details and upcoming actions one tap away.
 - **Clearer Daily Nudge notifications.** See the actual reminders and times first, with a useful fresh recap alongside them when available.
 - **Keep your selections near card corners.** A wider touch buffer keeps taps just outside a selected card from clearing your selection in both List and Grid.

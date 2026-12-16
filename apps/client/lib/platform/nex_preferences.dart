@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, defaultTargetPlatform, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nex_core/nex_core.dart';
@@ -117,10 +117,27 @@ enum NexBackupFolderFailure {
 /// mixin per domain under `preferences/` (W4.2), each on this base.
 abstract class _PreferencesStore extends ChangeNotifier
     with _TypingNotifyPreferences {
-  _PreferencesStore(this._prefs, this._secureStorage);
+  _PreferencesStore(this._prefs, this._secureStorage)
+    : _publishedHomeAppearance = _homeAppearance(_prefs);
 
   final SharedPreferences _prefs;
   final FlutterSecureStorage _secureStorage;
+  List<Object?> _publishedHomeAppearance;
+
+  @override
+  void notifyListeners() {
+    _publishedHomeAppearance = _homeAppearance(_prefs);
+    super.notifyListeners();
+  }
+
+  /// Tell the UI if a cache reload revealed an edit from another Nex window.
+  /// Compare with the last published values, not with the already reloaded cache.
+  void publishReloadedHomeAppearance() {
+    if (hasListeners &&
+        !listEquals(_publishedHomeAppearance, _homeAppearance(_prefs))) {
+      _notifyNow();
+    }
+  }
 
   EditorDrafts? editorDrafts;
 
