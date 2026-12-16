@@ -2,7 +2,7 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
-## Unreleased
+## v2.12.4
 
 - **Find older notes by month.** After Today, Yesterday and Last 7 days, the home timeline groups notes by month in your chosen Persian or Gregorian calendar.
 - **Log expenses faster and spot repeat entries.** Pick a recent category when adding a payment. The monthly breakdown highlights the biggest spending increase and shows what is left in each category budget.
@@ -11,7 +11,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Language and Home layout stay in sync.** Settings changed after opening a file from another Android app now appear when you return to Nex.
 - **Private tools and modules on Home.** Pin and arrange Vault shortcuts from Private Vault. Their cards lead your pinned row, and module previews put local details and upcoming actions one tap away.
 - **Clearer Daily Nudge notifications.** See the actual reminders and times first, with a useful fresh recap alongside them when available.
-- **Keep your selections near card corners.** A wider touch buffer keeps taps just outside a selected card from clearing your selection in both List and Grid.
+- **Keep your selections near card corners.** A wider touch buffer keeps taps just outside a selected card from clearing your selection in both List and Grid. The Home layout panel no longer flashes gray when you tap an option.
 - **A compact module shelf.** Open My details for local counts and progress. Arrange your shelf and Home shortcuts independently in Module settings.
 
 ## v2.12.3
