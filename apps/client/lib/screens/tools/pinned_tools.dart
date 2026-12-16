@@ -12,16 +12,15 @@ import '../../modules/nex_stored_module.dart';
 import '../../widgets/module_peek.dart';
 import '../../widgets/nex_shelf.dart';
 import '../../widgets/vault_open_builder.dart';
-import '../tools_screen.dart' show nexToggleToolPin;
+import 'tool_pin_rows.dart';
 import 'pinned_module_summary.dart';
 import 'tool_catalog.dart';
 
 /// The tools pinned to the home screen, as one row of small live tiles —
 /// see [NexGlanceRail].
 ///
-/// Pinned modules show two small local facts in the title's existing space,
-/// and a ring round their mark when the module counts toward something.
-/// Private tools keep their name and lock; no vault records are read here.
+/// Private tools lead with their name and lock. Module cards pair their name
+/// with local facts and show progress when the module can measure it.
 class PinnedTools extends StatefulWidget {
   const PinnedTools({
     super.key,
@@ -50,8 +49,12 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
 
   String get _currentSignature {
     final p = widget.preferences;
-    return '${p.pinnedTools.join(',')}|'
-        '${nexModulesOn(p).map((m) => m.id).join(',')}|'
+    final pinnedModules = p.pinnedTools.where((id) {
+      const prefix = 'module.';
+      return id.startsWith(prefix) &&
+          nexModuleActive(id.substring(prefix.length), p);
+    }).toList()..sort();
+    return '${pinnedModules.join(',')}|${p.solarCalendar}|'
         '${p.pauseMode}|${p.pauseLength}|'
         '${p.cycleSetUp}|${p.cycleMode}|${p.cycleTypicalLength}|'
         '${p.cycleTypicalPeriod}|${p.cyclePregnancyStart}';
@@ -217,6 +220,23 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
               preferences: widget.preferences,
             );
       final l = AppLocalizations.of(context);
+      Widget tile(NexTool tool, {IconData? badge, NexPinnedSummary? facts}) =>
+          NexShelfTile(
+            compact: true,
+            title: tool.title,
+            subtitle: '',
+            icon: tool.icon,
+            hue: tool.hue,
+            progress: facts?.progress,
+            compactContent: facts == null
+                ? null
+                : _PinnedFacts(title: tool.title, facts: facts),
+            badge: badge,
+            onTap: () => unawaited(_tap(context, tool)),
+            onLongPress: () =>
+                unawaited(nexToggleToolPin(context, widget.preferences, tool)),
+            longPressLabel: l.unpinFromHome,
+          );
       return NexAnimatedSize(
         duration: NexMotion.standard,
         reverseDuration: NexMotion.standard,
@@ -230,40 +250,22 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
                 child: NexGlanceRail(
                   tiles: [
                     for (final tool in tools)
-                      VaultOpenBuilder(
-                        key: ValueKey('pinned-tool-${tool.id}'),
-                        builder: (context, open) {
-                          final facts = tool.id.startsWith('module.')
-                              ? _facts[tool.id.substring('module.'.length)] ??
-                                    NexPinnedSummary(l.pinModuleLoading)
-                              : null;
-                          return NexShelfTile(
-                            compact: true,
-                            title: tool.title,
-                            subtitle: tool.subtitle,
-                            icon: tool.icon,
-                            hue: tool.hue,
-                            progress: facts?.progress,
-                            compactContent: facts == null
-                                ? null
-                                : _PinnedFacts(facts: facts),
-                            badge: tool.locked
-                                ? nexLockBadge(open: open)
-                                : null,
-                            // A folder module opens its quick view first
-                            // (2.8.5); the module is one button further.
-                            onTap: () => unawaited(_tap(context, tool)),
-                            onLongPress: () => unawaited(
-                              nexToggleToolPin(
-                                context,
-                                widget.preferences,
-                                tool,
-                              ),
-                            ),
-                            longPressLabel: l.unpinFromHome,
-                          );
-                        },
-                      ),
+                      if (tool.locked)
+                        VaultOpenBuilder(
+                          key: ValueKey('pinned-tool-${tool.id}'),
+                          builder: (context, open) =>
+                              tile(tool, badge: nexLockBadge(open: open)),
+                        )
+                      else
+                        KeyedSubtree(
+                          key: ValueKey('pinned-tool-${tool.id}'),
+                          child: tile(
+                            tool,
+                            facts:
+                                _facts[tool.id.substring('module.'.length)] ??
+                                NexPinnedSummary(l.pinModuleLoading),
+                          ),
+                        ),
                   ],
                 ),
               ),
@@ -329,7 +331,9 @@ class NexGlanceRail extends StatelessWidget {
 }
 
 class _PinnedFacts extends StatelessWidget {
-  const _PinnedFacts({required this.facts});
+  const _PinnedFacts({required this.title, required this.facts});
+
+  final String title;
   final NexPinnedSummary facts;
 
   @override
@@ -339,6 +343,18 @@ class _PinnedFacts extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        ExcludeSemantics(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              height: 1.15,
+            ),
+          ),
+        ),
+        const SizedBox(height: NexSpacing.xs),
         Text(
           facts.primary,
           // With nothing under it the first fact has both rows: "Add your

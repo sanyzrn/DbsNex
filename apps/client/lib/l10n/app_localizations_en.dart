@@ -7452,6 +7452,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get toolsPinSettings => 'Private tool shortcuts';
+
+  @override
+  String get toolsUnpinned => 'More private tools';
+
+  @override
+  String get peekFacts => 'Details';
+
+  @override
+  String get peekFewerFacts => 'Show fewer details';
+
+  @override
+  String peekPrivateDates(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString private dates',
+      one: '1 private date',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get peekNothing => 'Nothing here yet. Open it to begin.';
 
   @override

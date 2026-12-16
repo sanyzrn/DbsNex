@@ -28,7 +28,7 @@ Future<NexPinnedSummary?> nexPinnedModuleSummary({
   required AppLocalizations l10n,
   DateTime? now,
 }) async {
-  if (!nexModulesOn(preferences).any((module) => module.id == id)) return null;
+  if (!nexModuleActive(id, preferences)) return null;
   final at = now ?? DateTime.now();
   final store = NexModuleStore(services, id);
   // The module's own words first (2.8.5); the cases below are for the ones

@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
-import '../widgets/nex_banner.dart';
 import '../widgets/nex_shelf.dart';
 import '../widgets/vault_open_builder.dart';
 import 'tools/tool_catalog.dart';
+import 'tools/tool_pin_rows.dart';
+import 'tools/tools_settings_screen.dart';
 
 class ToolsScreen extends StatelessWidget {
   const ToolsScreen({super.key, this.preferences});
@@ -34,7 +34,21 @@ class ToolsScreen extends StatelessWidget {
             ),
           );
     return Scaffold(
-      appBar: NexAppBar(title: Text(l.toolsTitle)),
+      appBar: NexAppBar(
+        title: Text(l.toolsTitle),
+        actions: [
+          if (preferences != null)
+            IconButton(
+              tooltip: l.toolsPinSettings,
+              icon: const Icon(Icons.tune),
+              onPressed: () => Navigator.of(context).push(
+                NexPageRoute<void>(
+                  builder: (_) => ToolsSettingsScreen(preferences: preferences),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -123,23 +137,4 @@ class _ToolTile extends StatelessWidget {
       builder: (context, open) => tile(badge: nexLockBadge(open: open)),
     );
   }
-}
-
-/// Pins [tool] to the home screen or takes it off, and says which, with a
-/// way back.
-Future<void> nexToggleToolPin(
-  BuildContext context,
-  NexPreferences preferences,
-  NexTool tool,
-) async {
-  final l = AppLocalizations.of(context);
-  unawaited(HapticFeedback.selectionClick());
-  final pinned = await preferences.togglePinnedTool(tool.id);
-  if (!context.mounted) return;
-  nexShowBanner(
-    context,
-    message: pinned ? l.toolPinned : l.toolUnpinned,
-    actionLabel: l.undo,
-    onAction: () => unawaited(preferences.togglePinnedTool(tool.id)),
-  );
 }

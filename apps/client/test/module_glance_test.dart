@@ -7,8 +7,11 @@ import 'package:nex_client/modules/module_shared.dart';
 import 'package:nex_client/modules/nex_module_store.dart';
 import 'package:nex_client/modules/nex_stored_module.dart';
 import 'package:nex_client/modules/parking/parking_models.dart';
+import 'package:nex_client/modules/words/words_models.dart';
+import 'package:nex_client/modules/words/words_review_page.dart';
 import 'package:nex_client/widgets/module_peek.dart';
 
+import 'modules/installments/fixtures.dart';
 import 'support/nex_harness.dart';
 
 /// 2.8.5: every module says what it holds at a glance, and a tap on its
@@ -58,6 +61,38 @@ void main() {
     expect(glance.facts, isEmpty);
     expect(glance.headline, 'Your book is covered');
   });
+
+  test(
+    'Expenses keeps amounts in Peek and honors the hide-amounts preference',
+    () async {
+      final now = DateTime.now();
+      final expenses = store('expenses');
+      await expenses.put('tx', 'private-payment', {
+        'type': 'expense',
+        'amountRial': 125000,
+        'date': now.toIso8601String(),
+        'note': 'Private purchase',
+      });
+      Future<ModuleGlance> load() async =>
+          (await module('expenses').glance(expenses, l10n, now))!;
+      final visibleAmounts = await load();
+      expect(visibleAmounts.headline, '1 payment this month');
+      expect(visibleAmounts.detail, isNull);
+      expect(
+        visibleAmounts.facts.map((fact) => fact.value),
+        contains('12,500 toman'),
+      );
+
+      await expenses.put('settings', 'main', {'hideAmounts': true});
+      final hiddenAmounts = await load();
+      expect(hiddenAmounts.headline, visibleAmounts.headline);
+      expect(
+        hiddenAmounts.facts.map((fact) => fact.value),
+        isNot(contains('12,500 toman')),
+      );
+      expect(hiddenAmounts.facts.first.value, '••••');
+    },
+  );
 
   test('habits left today are one line on the dates card, said in the '
       'page\'s language', () async {
@@ -137,6 +172,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ModulePeek), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a review due in Peek opens the review session', (tester) async {
+    await h.preferences.setModuleOn('words', true);
+    await store('words').put(
+      'card',
+      'word',
+      const WordCard(
+        id: 'word',
+        headword: 'tree',
+        language: 'en',
+        createdAtIso: '2026-01-01',
+        reps: 1,
+        due: '2026-01-02',
+      ).toRecord(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => nexShowModulePeek(
+              context,
+              module: module('words'),
+              services: h.services,
+              preferences: h.preferences,
+            ),
+            child: const Text('Open preview'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open preview'));
+    await tester.pumpAndSettle();
+    final action = find.descendant(
+      of: find.byType(ModulePeek),
+      matching: find.widgetWithIcon(InkWell, Icons.school_outlined),
+    );
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(find.byType(WordsReviewPage), findsOneWidget);
+  });
+
+  testWidgets('Peek groups private dates without revealing the purchase', (
+    tester,
+  ) async {
+    await h.preferences.setModuleOn('installments', true);
+    await store('installments').put(
+      'purchase',
+      'private-installment',
+      purchaseBody(
+        title: 'Private purchase',
+        rows: [rowBody('due', 723450, due: '2026-02-15')],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ModulePeek(
+            module: module('installments'),
+            services: h.services,
+            preferences: h.preferences,
+            clock: () => DateTime(2026, 2, 13),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 private date'), findsOneWidget);
+    expect(find.textContaining('Private purchase'), findsNothing);
+    expect(find.textContaining('72,345'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('peek-open')).hitTestable(),
+      findsOneWidget,
+    );
   });
 
   test('a dose not taken before today is not left to do', () async {

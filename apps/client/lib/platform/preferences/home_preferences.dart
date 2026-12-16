@@ -150,6 +150,22 @@ mixin _HomePreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  /// Reorders only the supplied group, retaining other saved pins in place.
+  /// An item unpinned while a drag was underway is left out.
+  Future<void> reorderPinnedTools(List<String> ordered) {
+    final stored = pinnedTools;
+    final existing = stored.toSet();
+    final group = ordered.where(existing.contains).toSet();
+    final remaining = group.iterator;
+    return setPinnedTools([
+      for (final id in stored)
+        if (!group.contains(id))
+          id
+        else if (remaining.moveNext())
+          remaining.current,
+    ]);
+  }
+
   Future<void> _setHomePart(String key, bool value) async {
     await _prefs.setBool('home.$key', value);
     _notifyNow();
