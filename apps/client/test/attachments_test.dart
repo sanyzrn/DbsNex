@@ -110,26 +110,26 @@ void main() {
         await settleHold(tester);
         expect(find.byKey(const ValueKey('attachment-edit')), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('attachment-edit')));
+        final crop = find.byType(PhotoCropScreen);
+        // The editor reads the real file before pushing its route. Frame
+        // settling can finish while that I/O is still waiting on a busy runner.
+        final readTime = Stopwatch()..start();
         await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 150));
-        });
-        await tester.pumpAndSettle();
-        for (
-          var i = 0;
-          i < 12 && find.byType(PhotoCropScreen).evaluate().isEmpty;
-          i++
-        ) {
+        while (!tester.any(crop) &&
+            readTime.elapsed < const Duration(seconds: 8)) {
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
           );
           await tester.pumpAndSettle();
         }
-        expect(find.byType(PhotoCropScreen), findsOneWidget);
+        expect(
+          crop,
+          findsOneWidget,
+          reason: 'Opening the attached image should reach the real editor.',
+        );
         // PhotoCropScreen's crop/annotation processing has its own pixel tests;
         // here exercise its real returned bytes through the attachment save path.
-        Navigator.of(tester.element(find.byType(PhotoCropScreen)))
-            .pop<Uint8List>(save ? edited : null);
+        Navigator.of(tester.element(crop)).pop<Uint8List>(save ? edited : null);
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
           await Future<void>.delayed(const Duration(milliseconds: 150));
