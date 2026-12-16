@@ -10,6 +10,10 @@ import '../../widgets/nex_banner.dart';
 import '../../widgets/nex_shelf.dart';
 import 'tool_catalog.dart';
 
+const _rowActionIconSize = 24.0;
+// Match the original drag frame (icon plus padding), not its touch target.
+const _rowActionFrameSize = _rowActionIconSize + 2 * NexSpacing.xs;
+
 /// Tools in an order the person sets by dragging.
 class NexToolPinRows extends StatelessWidget {
   const NexToolPinRows({
@@ -66,7 +70,7 @@ class NexToolPinRows extends StatelessWidget {
                         child: Tooltip(
                           message: '${l.moduleDragTip} · ${tool.title}',
                           child: SizedBox.square(
-                            dimension: 48,
+                            dimension: nexMinTapTarget,
                             child: Center(
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
@@ -82,9 +86,12 @@ class NexToolPinRows extends StatelessWidget {
                                         .outlineVariant,
                                   ),
                                 ),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(NexSpacing.xs),
-                                  child: Icon(Icons.drag_indicator),
+                                child: const SizedBox.square(
+                                  dimension: _rowActionFrameSize,
+                                  child: Icon(
+                                    Icons.drag_indicator,
+                                    size: _rowActionIconSize,
+                                  ),
                                 ),
                               ),
                             ),
@@ -176,6 +183,13 @@ class NexToolPinButton extends StatelessWidget {
     return IconButton(
       tooltip: pinned ? l.unpinFromHome : l.pinToHome,
       style: IconButton.styleFrom(
+        minimumSize: const Size.square(_rowActionFrameSize),
+        fixedSize: const Size.square(_rowActionFrameSize),
+        maximumSize: const Size.square(_rowActionFrameSize),
+        iconSize: _rowActionIconSize,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
         backgroundColor: pinned
             ? scheme.primaryContainer
             : scheme.surfaceContainerLow,
