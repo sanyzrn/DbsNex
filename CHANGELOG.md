@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **See your next six months of instalments.** Check what is still due each month and spot the month with the most to pay.
 - **Private tools and modules on Home.** Pin and arrange Vault shortcuts from Private Vault. Their cards lead your pinned row, and module previews put local details and upcoming actions one tap away.
 - **Clearer Daily Nudge notifications.** See the actual reminders and times first, with a useful fresh recap alongside them when available.
 - **Keep your selections near card corners.** A wider touch buffer keeps taps just outside a selected card from clearing your selection in both List and Grid.
