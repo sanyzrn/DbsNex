@@ -325,7 +325,11 @@ class _RenderAnimatedScale extends RenderProxyBox {
   }
 }
 
-/// A full-sized destination in the home dock, with a short visible caption.
+/// A full-sized destination in the home dock, with a fixed place for a badge.
+///
+/// Under a finger its glyph gives a little and springs back on the way up:
+/// the dock's four places have no labels, so the press itself is what says
+/// "this one" before the page it leads to arrives.
 class NexDockAction extends StatefulWidget {
   const NexDockAction({
     super.key,
@@ -348,60 +352,39 @@ class _NexDockActionState extends State<NexDockAction> {
   bool _pressed = false;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final showCaption = MediaQuery.textScalerOf(context).scale(11) <= 14;
-    return Tooltip(
-      message: widget.tooltip,
-      excludeFromSemantics: true,
-      child: InkResponse(
-        onTap: widget.onPressed,
-        onHighlightChanged: (down) {
-          if (down != _pressed) setState(() => _pressed = down);
-        },
-        radius: nexMinTapTarget / 2,
-        containedInkWell: true,
-        customBorder: const CircleBorder(),
-        child: Semantics(
-          button: true,
-          label: widget.tooltip,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedScale(
-                      scale: _pressed ? 0.86 : 1,
-                      duration: NexMotion.of(
-                        context,
-                        _pressed ? NexMotion.fast : NexMotion.pop,
-                      ),
-                      curve: _pressed ? NexMotion.curve : NexMotion.popCurve,
-                      child: Icon(widget.icon, size: 22),
-                    ),
-                    if (showCaption)
-                      ExcludeSemantics(
-                        child: Text(
-                          widget.tooltip,
-                          style: style,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
+  Widget build(BuildContext context) => Tooltip(
+    message: widget.tooltip,
+    excludeFromSemantics: true,
+    child: InkResponse(
+      onTap: widget.onPressed,
+      onHighlightChanged: (down) {
+        if (down != _pressed) setState(() => _pressed = down);
+      },
+      radius: nexMinTapTarget / 2,
+      containedInkWell: true,
+      customBorder: const CircleBorder(),
+      child: Semantics(
+        button: true,
+        label: widget.tooltip,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: AnimatedScale(
+                scale: _pressed ? 0.86 : 1,
+                duration: NexMotion.of(
+                  context,
+                  _pressed ? NexMotion.fast : NexMotion.pop,
                 ),
+                curve: _pressed ? NexMotion.curve : NexMotion.popCurve,
+                child: Icon(widget.icon, size: 22),
               ),
-              if (widget.badge case final mark?)
-                PositionedDirectional(top: 5, end: NexSpacing.xs, child: mark),
-            ],
-          ),
+            ),
+            if (widget.badge case final mark?)
+              PositionedDirectional(top: 9, end: 9, child: mark),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

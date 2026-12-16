@@ -55,8 +55,9 @@ void main() {
       for (final label in dockLabels.where((label) => label != l.capture)) {
         expect(
           find.descendant(of: dock, matching: find.text(label)),
-          findsOneWidget,
+          findsNothing,
         );
+        expect(shortcut(label), findsOneWidget);
         expect(
           tester.getSize(shortcut(label)).width,
           greaterThanOrEqualTo(nexMinTapTarget),
