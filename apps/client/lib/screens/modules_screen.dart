@@ -20,6 +20,7 @@ import 'module_shelf_sheet.dart';
 import 'modules_shelf_details.dart';
 
 part 'modules_plan_card.dart';
+part 'modules_catalog_card.dart';
 
 /// Modules: every optional feature Nex ships, and the one place to
 /// add or remove each — see `docs/17-modules.md`.
@@ -64,8 +65,8 @@ class _ModulesScreenState extends State<ModulesScreen>
       .replaceAll('ك', 'ک')
       .replaceAll(_arabicMarks, '');
 
-  /// The module being put together by [ModuleInstallGlyph].
   String? _installing;
+  String? _removing;
   late final _run = AnimationController(vsync: this);
 
   @override
@@ -122,7 +123,8 @@ class _ModulesScreenState extends State<ModulesScreen>
     });
   }
 
-  Future<void> _preview(NexModule module) async {
+  Future<void> _preview(NexModule module, {bool animateCatalog = false}) async {
+    if (_busy != null) return;
     final action = await showModuleShelfSheet(
       context,
       module,
@@ -131,6 +133,34 @@ class _ModulesScreenState extends State<ModulesScreen>
     if (!mounted) return;
     if (action == ModuleShelfAction.open) _open(module);
     if (action == ModuleShelfAction.add) await _add(module);
+    if (action == ModuleShelfAction.remove) {
+      await _remove(module, animateCatalog: animateCatalog);
+    }
+  }
+
+  Future<void> _remove(NexModule module, {bool animateCatalog = false}) async {
+    if (_busy != null || !module.isOn(widget.preferences)) return;
+    setState(() => _busy = module.id);
+    try {
+      final removed = await module.turnOff(
+        context,
+        services: widget.services,
+        preferences: widget.preferences,
+      );
+      if (!mounted || !removed) return;
+      if (animateCatalog) {
+        setState(() => _removing = module.id);
+        await _play(moduleRemoveTime);
+        if (!mounted) return;
+      }
+      final l10n = AppLocalizations.of(context);
+      nexShowBanner(
+        context,
+        message: l10n.moduleRemovedBanner(module.title(l10n)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = _removing = null);
+    }
   }
 
   void _open(NexModule module) {
@@ -433,42 +463,25 @@ class _ModulesScreenState extends State<ModulesScreen>
                 for (final m in visible)
                   Padding(
                     padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-                    child: NexSurface(
+                    child: _CatalogCard(
                       key: ValueKey('module-${m.id}'),
-                      color: scheme.surfaceContainerLow,
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: ModuleInstallGlyph(
-                              icon: m.icon,
-                              color: m.hue.of(theme.brightness),
-                              phase: m.id == _installing
-                                  ? ModuleInstallPhase.installing
-                                  : ModuleInstallPhase.idle,
-                              progress: _run,
-                            ),
-                            title: Text(m.title(l10n)),
-                            subtitle: Text(m.tagline(l10n)),
-                            onTap: _busy == null ? () => _preview(m) : null,
-                            trailing: shownOn(m)
-                                ? Chip(label: Text(l10n.modulesAdded))
-                                : IconButton(
-                                    key: ValueKey('module-${m.id}-quick-add'),
-                                    tooltip: l10n.moduleAdd,
-                                    icon: const Icon(Icons.add),
-                                    onPressed: _busy == null
-                                        ? () => _add(m)
-                                        : null,
-                                  ),
-                          ),
-                          if (m.id == _installing)
-                            ModuleInstallProgress(
-                              color: m.hue.of(theme.brightness),
-                              phase: ModuleInstallPhase.installing,
-                              progress: _run,
-                            ),
-                        ],
-                      ),
+                      module: m,
+                      installed: shownOn(m),
+                      phase: m.id == _installing
+                          ? ModuleInstallPhase.installing
+                          : m.id == _removing
+                          ? ModuleInstallPhase.removing
+                          : ModuleInstallPhase.idle,
+                      progress: _run,
+                      pending: m.id == _busy,
+                      onPreview: _busy == null
+                          ? () => _preview(m, animateCatalog: true)
+                          : null,
+                      onToggle: _busy != null
+                          ? null
+                          : shownOn(m)
+                          ? () => _remove(m, animateCatalog: true)
+                          : () => _add(m),
                     ),
                   ),
                 if (plans.isNotEmpty) ...[

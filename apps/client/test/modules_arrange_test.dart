@@ -125,6 +125,57 @@ void main() {
     });
   }
 
+  testWidgets('installed preview can remove; keeping or deleting is explicit', (
+    tester,
+  ) async {
+    final prefs = harness.preferences;
+    final records = NexModuleStore(harness.services, 'habits');
+    await prefs.setModuleOn('habits', true);
+    await records.put('habit', 'one', {'name': 'Water'});
+    await show(
+      tester,
+      ModulesScreen(services: harness.services, preferences: prefs),
+    );
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    Finder key(String value) => find.byKey(ValueKey(value));
+    Future<void> openRemoval() async {
+      final card = key('module-habits-go');
+      await tester.ensureVisible(card);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(key('module-habits-open'), findsOneWidget);
+      await tester.tap(key('module-habits-remove'));
+      await tester.pumpAndSettle();
+      expect(key('module-habits-off-keep'), findsOneWidget);
+      expect(key('module-habits-off-delete'), findsOneWidget);
+      expect(prefs.isModuleOn('habits'), isTrue);
+      expect(await records.get('habit', 'one'), isNotNull);
+    }
+
+    await openRemoval();
+    await tester.tap(find.text(l10n.cancel));
+    await tester.pumpAndSettle();
+    expect(prefs.isModuleOn('habits'), isTrue);
+    expect(await records.get('habit', 'one'), isNotNull);
+
+    await openRemoval();
+    await tester.tap(key('module-habits-off-keep'));
+    await tester.pumpAndSettle();
+    expect(prefs.isModuleOn('habits'), isFalse);
+    expect(await records.get('habit', 'one'), isNotNull);
+    expect(key('module-habits-go'), findsNothing);
+
+    await prefs.setModuleOn('habits', true);
+    await tester.pumpAndSettle();
+    await openRemoval();
+    await tester.tap(key('module-habits-off-delete'));
+    await tester.pumpAndSettle();
+    expect(prefs.isModuleOn('habits'), isFalse);
+    expect(await records.get('habit', 'one'), isNull);
+    expect(key('module-habits-go'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Tools has Arrange; a pin there is one tap, and what is on '
       'home is listed first', (tester) async {
     final prefs = harness.preferences;
@@ -239,6 +290,22 @@ void main() {
     expect(nexModuleCategory('gold'), 'money');
     expect(nexModuleCategory('somebody_elses'), 'everyday');
 
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('module-gold')),
+        matching: find.text(
+          nexModules
+              .firstWhere((module) => module.id == 'gold')
+              .title(lookupAppLocalizations(const Locale('en'))),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('module-gold-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('module-gold-remove')), findsNothing);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const ValueKey('module-gold-quick-add')));
     await tester.pump();
     await tester.pump();
@@ -248,6 +315,89 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
   });
+
+  for (final locale in ['fa', 'en']) {
+    testWidgets('Explore can remove an added module in its row ($locale)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final prefs = harness.preferences;
+      final records = NexModuleStore(harness.services, 'habits');
+      await prefs.setLocale(locale);
+      await prefs.setModuleOn('habits', true);
+      await records.put('habit', 'one', {'name': 'Water'});
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.6),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: ModulesScreen(services: harness.services, preferences: prefs),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(Locale(locale));
+      Finder key(String value) => find.byKey(ValueKey(value));
+      final explore = find.descendant(
+        of: find.byType(SegmentedButton<bool>),
+        matching: find.textContaining(l10n.modulesExplore),
+      );
+      await tester.ensureVisible(explore);
+      await tester.tap(explore);
+      await tester.pumpAndSettle();
+      final row = key('module-habits');
+      final action = key('module-habits-quick-remove');
+      final add = key('module-habits-quick-add');
+      final vertical = find
+          .descendant(
+            of: find.byType(ModulesScreen),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      await tester.scrollUntilVisible(action, 100, scrollable: vertical);
+      await Scrollable.ensureVisible(tester.element(action), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(action.hitTestable(), findsOneWidget);
+      final before = tester.getSize(row);
+      final actionX = tester.getCenter(action).dx;
+      final button = tester.widget<IconButton>(action);
+      expect((button.icon as Icon).icon, Icons.remove_rounded);
+      expect(button.tooltip, l10n.moduleRemove);
+      expect(button.color, Theme.of(tester.element(action)).colorScheme.error);
+      expect(tester.getSize(action), const Size.square(48));
+      expect(
+        find.descendant(of: row, matching: find.text(l10n.modulesAdded)),
+        findsNothing,
+      );
+      expect(tester.getSize(key('module-cycle')).height, before.height);
+
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(key('module-habits-off-keep'), findsOneWidget);
+      expect(prefs.isModuleOn('habits'), isTrue);
+      await tester.tap(key('module-habits-off-keep'));
+      await tester.pumpAndSettle();
+      expect(prefs.isModuleOn('habits'), isFalse);
+      expect(await records.get('habit', 'one'), isNotNull);
+      expect(action, findsNothing);
+      expect(add, findsOneWidget);
+      expect(tester.getSize(row), before);
+      expect(tester.getCenter(add).dx, actionX);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a module still to come can be wanted, and said so', (
     tester,

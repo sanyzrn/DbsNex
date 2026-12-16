@@ -64,7 +64,7 @@ Future<ModuleShelfAction?> showModuleShelfSheet(
                   : l.moduleAdd,
             ),
           ),
-          if (pinned != null)
+          if (installed)
             TextButton(
               key: ValueKey('module-${module.id}-remove'),
               onPressed: () => Navigator.pop(context, ModuleShelfAction.remove),

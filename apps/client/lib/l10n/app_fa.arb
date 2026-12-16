@@ -1796,6 +1796,8 @@
   "planParkingAbout": "با یک لمس جای ماشین ذخیره می‌شود: نقطه روی نقشه، طبقه و ستون، یک عکس و یک توضیح. پیش از تمام شدن زمان پارک هم یادآوری می‌کند.",
   "@planParkingAbout": {"description": "Planned module: parking spot"},
   "planTelegramTitle": "پل تلگرام",
+  "planDeviceInfoTitle": "دستگاه من",
+  "planDeviceInfoAbout": "مدل گوشی، نسخهٔ اندروید، وضعیت باتری و فضای خالی دستگاه را یک‌جا ببینید.",
   "planExerciseAbout": "حرکت‌های سبک پشت میز برای کارمندان، مثل کشش ملایم شانه و مچ، همراه با قدم‌زدن‌های کوتاه.",
   "planExerciseTitle": "ورزش",
   "planMeditationAbout": "جلسه‌های کوتاه مدیتیشن برای چند دقیقه مکث یا تمرکز دوباره.",

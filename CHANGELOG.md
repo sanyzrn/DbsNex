@@ -2,6 +2,16 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## v2.12.5
+
+- **A clearer reading card for notes.** The main text is slightly larger and sits on a softly contrasting card with corners that match the details panel.
+- **Caption, tags and attachments stay in order.** Filled sections each get their own row; buttons for empty sections sit together underneath.
+- **A quieter caption.** Existing captions have a subtle side rule and a small edit icon instead of a heading and an extra text button.
+- **Remove a module where you find it.** Remove installed modules from their preview or use the red − in Explore. Add with +; the card keeps its height and fills with the module’s color while it works.
+- **Pin and arrange without losing your place.** Pin controls are more compact in Module Settings and Private Vault. Pinning or unpinning in Module Settings no longer makes the list jump.
+- **Private Vault shortcuts at a glance.** Home shortcuts are colored squares with a small heart and a lock that shows whether the vault is open.
+- **Coming soon: My Device.** Preview the planned module for phone model, Android version, battery level and storage information.
+
 ## v2.12.4
 
 - **Find older notes by month.** After Today, Yesterday and Last 7 days, the home timeline groups notes by month in your chosen Persian or Gregorian calendar.

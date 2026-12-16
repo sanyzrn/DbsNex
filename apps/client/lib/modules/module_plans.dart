@@ -40,6 +40,7 @@ class NexModulePlan {
         'telegram' => l10n.planTelegramTitle,
         'meditation' => l10n.planMeditationTitle,
         'exercise' => l10n.planExerciseTitle,
+        'device-info' => l10n.planDeviceInfoTitle,
         'prompt-studio' => l10n.planPromptStudioTitle,
         'cheque-manager' => l10n.planChequeManagerTitle,
         'language-learning' => l10n.planLanguageLearningTitle,
@@ -62,6 +63,7 @@ class NexModulePlan {
         'telegram' => l10n.planTelegramAbout,
         'meditation' => l10n.planMeditationAbout,
         'exercise' => l10n.planExerciseAbout,
+        'device-info' => l10n.planDeviceInfoAbout,
         'prompt-studio' => l10n.planPromptStudioAbout,
         'cheque-manager' => l10n.planChequeManagerAbout,
         'language-learning' => l10n.planLanguageLearningAbout,
@@ -105,5 +107,11 @@ const List<NexModulePlan> nexModulePlans = [
     Icons.directions_walk_outlined,
     NexHue.teal,
     NexModuleStage.soon,
+  ),
+  NexModulePlan(
+    'device-info',
+    Icons.phone_android_outlined,
+    NexHue.sky,
+    NexModuleStage.planned,
   ),
 ];

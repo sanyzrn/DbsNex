@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -66,71 +68,154 @@ class ModuleSettingsScreen extends StatelessWidget {
             onPressed: () =>
                 unawaited(nexToggleToolPin(context, preferences, tool)),
           );
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.lg + nexBottomInset(context),
-            ),
-            children: [
-              Text(l.modulesArrangePin, style: theme.textTheme.headlineMedium),
-              Text(l.modulesSettingsIntro, style: quiet),
-              const SizedBox(height: NexSpacing.lg),
-              NexShelfHeading(
-                icon: Icons.push_pin_outlined,
-                title: l.moduleSettingsHome,
-                note: pinned.isEmpty ? null : l.moduleSettingsHomeHint,
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              if (pinned.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: NexSpacing.md),
-                  child: Text(l.modulesNoPins, style: quiet),
-                )
-              else
-                NexToolPinRows(
-                  listKey: 'arrange-home',
-                  tools: pinned,
-                  trailing: pin,
-                  onManage: manage,
-                  onReorder: (ids) =>
-                      unawaited(preferences.reorderPinnedTools(ids)),
-                ),
-              const SizedBox(height: NexSpacing.lg),
-              NexShelfHeading(
-                icon: Icons.extension_outlined,
-                title: l.moduleSettingsYours,
-                note: modules.length < 2 ? null : l.moduleSettingsYoursHint,
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              if (modules.isEmpty)
-                Text(l.moduleSettingsNoModules, style: quiet)
-              else
-                NexToolPinRows(
-                  listKey: 'arrange-modules',
-                  tools: modules,
-                  trailing: pin,
-                  onManage: manage,
-                  onReorder: (ids) => unawaited(
-                    preferences.setModuleOrder(
-                      _reordered(preferences.moduleOrder, [
-                        for (final id in ids) id.substring('module.'.length),
-                      ]),
-                    ),
+          return CustomScrollView(
+            slivers: [
+              _PinnedSection(
+                pinCount: pinned.length,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l.modulesArrangePin,
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      Text(l.modulesSettingsIntro, style: quiet),
+                      const SizedBox(height: NexSpacing.lg),
+                      NexShelfHeading(
+                        icon: Icons.push_pin_outlined,
+                        title: l.moduleSettingsHome,
+                        note: pinned.isEmpty ? null : l.moduleSettingsHomeHint,
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      if (pinned.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                          child: Text(l.modulesNoPins, style: quiet),
+                        )
+                      else
+                        NexToolPinRows(
+                          listKey: 'arrange-home',
+                          tools: pinned,
+                          trailing: pin,
+                          onManage: manage,
+                          onReorder: (ids) =>
+                              unawaited(preferences.reorderPinnedTools(ids)),
+                        ),
+                      const SizedBox(height: NexSpacing.lg),
+                    ],
                   ),
                 ),
-              const SizedBox(height: NexSpacing.lg),
-              Text(
-                l.modulesGripHelp,
-                textAlign: TextAlign.center,
-                style: quiet,
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  0,
+                  NexSpacing.md,
+                  NexSpacing.lg + nexBottomInset(context),
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    NexShelfHeading(
+                      icon: Icons.extension_outlined,
+                      title: l.moduleSettingsYours,
+                      note: modules.length < 2
+                          ? null
+                          : l.moduleSettingsYoursHint,
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    if (modules.isEmpty)
+                      Text(l.moduleSettingsNoModules, style: quiet)
+                    else
+                      NexToolPinRows(
+                        listKey: 'arrange-modules',
+                        tools: modules,
+                        trailing: pin,
+                        onManage: manage,
+                        onReorder: (ids) => unawaited(
+                          preferences.setModuleOrder(
+                            _reordered(preferences.moduleOrder, [
+                              for (final id in ids)
+                                id.substring('module.'.length),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: NexSpacing.lg),
+                    Text(
+                      l.modulesGripHelp,
+                      textAlign: TextAlign.center,
+                      style: quiet,
+                    ),
+                  ],
+                ),
               ),
             ],
           );
         },
       ),
     );
+  }
+}
+
+/// Keep the section below this one at the same screen coordinate while the
+/// pinned group grows or shrinks. The correction is applied during layout,
+/// so no displaced frame is painted and no synthetic scroll is dispatched.
+class _PinnedSection extends SliverToBoxAdapter {
+  const _PinnedSection({required this.pinCount, required super.child});
+
+  final int pinCount;
+
+  @override
+  _RenderPinnedSection createRenderObject(BuildContext context) =>
+      _RenderPinnedSection(pinCount);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPinnedSection renderObject,
+  ) => renderObject.pinCount = pinCount;
+}
+
+class _RenderPinnedSection extends RenderSliverToBoxAdapter {
+  _RenderPinnedSection(this._pinCount);
+
+  int _pinCount;
+  int? _laidOutPinCount;
+  double? _previousExtent;
+
+  set pinCount(int value) {
+    if (value == _pinCount) return;
+    _pinCount = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final oldExtent = _previousExtent;
+    final newExtent = geometry!.scrollExtent;
+    final pinsChanged = _laidOutPinCount != _pinCount;
+    _previousExtent = newExtent;
+    _laidOutPinCount = _pinCount;
+
+    // If only the pinned section is visible, leave it alone. When the lower
+    // list is in view, compensate by the actual height of the changed prefix.
+    if (!pinsChanged || oldExtent == null) return;
+    final offset = constraints.scrollOffset;
+    if (oldExtent - offset >= constraints.remainingPaintExtent) {
+      return;
+    }
+    final correction = (newExtent - oldExtent).clamp(-offset, double.infinity);
+    if (correction.abs() > precisionErrorTolerance) {
+      geometry = SliverGeometry(scrollOffsetCorrection: correction);
+    }
   }
 }
 

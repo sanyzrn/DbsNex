@@ -7856,6 +7856,18 @@ abstract class AppLocalizations {
   /// **'Telegram bridge'**
   String get planTelegramTitle;
 
+  /// No description provided for @planDeviceInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Device'**
+  String get planDeviceInfoTitle;
+
+  /// No description provided for @planDeviceInfoAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'See your phone’s model, Android version, battery level, and available storage in one place.'**
+  String get planDeviceInfoAbout;
+
   /// No description provided for @planExerciseAbout.
   ///
   /// In en, this message translates to:

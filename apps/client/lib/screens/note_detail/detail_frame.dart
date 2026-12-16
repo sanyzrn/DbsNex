@@ -69,42 +69,80 @@ extension _DetailFrame on _NoteDetailSheetState {
         _ArchivedStrip(note: note, solar: widget.services.solarCalendar),
       const SizedBox(height: NexSpacing.md),
     ];
-    final footer = <Widget>[
+    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final groupEmptyActions = snippet == null && !archived && _canAttach(note);
+    final showCaptionAction =
+        groupEmptyActions && (note.caption?.trim().isEmpty ?? true);
+    final attachAction = _attachChip(note, l10n);
+    final captionAction = showCaptionAction
+        ? ActionChip(
+            key: const ValueKey('detail-caption-add'),
+            avatar: const Icon(Icons.notes_rounded, size: 16),
+            label: Text(l10n.caption),
+            tooltip: l10n.addCaption,
+            onPressed: _editCaption,
+          )
+        : null;
+    final tagAction = ActionChip(
+      avatar: const Icon(Icons.add, size: 16),
+      label: Text(l10n.tag),
+      onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
+    );
+    final filledTagRow = <Widget>[
+      for (final tag in note.tags)
+        TagChip(
+          tag: tag,
+          strings: nexCardStrings(context),
+          onRemove: archived ? null : () => unawaited(_removeTag(note, tag)),
+        ),
+      if (!archived && (!groupEmptyActions || note.tags.isNotEmpty)) tagAction,
+      if (!groupEmptyActions) ?attachAction,
+      // Threads stay with the tags, never in the empty-actions row.
+      for (final thread in _threads)
+        ActionChip(
+          avatar: const Icon(Icons.timeline_outlined, size: 16),
+          label: Text(thread.name),
+          onPressed: () => unawaited(_openThread(thread)),
+        ),
+    ];
+    final emptyActions = <Widget>[
+      if (groupEmptyActions) ...[
+        ?captionAction,
+        if (note.tags.isEmpty) tagAction,
+        ?attachAction,
+      ],
+    ];
+    final metadata = <Widget>[
       ..._attachmentStrip(context, note, l10n),
       const SizedBox(height: NexSpacing.md),
-      Wrap(
-        spacing: NexSpacing.xs,
-        children: [
-          for (final tag in note.tags)
-            TagChip(
-              tag: tag,
-              strings: nexCardStrings(context),
-              onRemove: archived
-                  ? null
-                  : () => unawaited(_removeTag(note, tag)),
-            ),
-          if (!archived)
-            ActionChip(
-              avatar: const Icon(Icons.add, size: 16),
-              label: Text(l10n.tag),
-              onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
-            ),
-          ?_attachChip(note, l10n),
-          // Threads sit with the tags: both say what a note
-          // belongs with, and neither moves it anywhere.
-          for (final thread in _threads)
-            ActionChip(
-              avatar: const Icon(Icons.timeline_outlined, size: 16),
-              label: Text(thread.name),
-              onPressed: () => unawaited(_openThread(thread)),
-            ),
-        ],
-      ),
+      if (filledTagRow.isNotEmpty)
+        Wrap(spacing: NexSpacing.xs, children: filledTagRow),
+      if (emptyActions.isNotEmpty) ...[
+        if (filledTagRow.isNotEmpty) const SizedBox(height: NexSpacing.xs),
+        if (emptyActions.length == 3)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _EmptyDetailActions(children: emptyActions),
+          )
+        else
+          Wrap(spacing: NexSpacing.xs, children: emptyActions),
+      ],
+    ];
+    final footer = <Widget>[
+      if (snippet == null && note.type == NoteType.text)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: _noteBodyInset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: metadata,
+          ),
+        )
+      else
+        ...metadata,
       // Nothing to ask of a note put away (2.3.3): the AI
       // workspace comes back with the note.
       if (!archived) _aiPanel(note, l10n),
     ];
-    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
     return snippet == null
         ? SingleChildScrollView(
             padding: contentPadding,
@@ -112,7 +150,12 @@ extension _DetailFrame on _NoteDetailSheetState {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ...header,
-                ..._typeBody(context, note, l10n),
+                ..._typeBody(
+                  context,
+                  note,
+                  l10n,
+                  showCaption: !showCaptionAction,
+                ),
                 ...footer,
               ],
             ),
@@ -126,6 +169,48 @@ extension _DetailFrame on _NoteDetailSheetState {
             header,
             footer,
           );
+  }
+}
+
+/// Keep the three empty-state actions aligned without imposing a fixed
+/// layout on populated notes, or clipping labels at large text sizes.
+class _EmptyDetailActions extends StatelessWidget {
+  const _EmptyDetailActions({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    if (scale > 1.3) {
+      return Wrap(spacing: NexSpacing.xs, children: children);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 5 * nexMinTapTarget + NexSpacing.sm) {
+          return Wrap(spacing: NexSpacing.xs, children: children);
+        }
+        // The default avatar reserves a full chip-height slot for a 16dp
+        // icon, which clips the English label in equal-width cells.
+        return ChipTheme(
+          data: ChipTheme.of(context).copyWith(
+            avatarBoxConstraints: const BoxConstraints.tightFor(width: 16),
+            labelPadding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 7 * nexMinTapTarget),
+            child: Row(
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index > 0) const SizedBox(width: NexSpacing.xs),
+                  Expanded(child: child),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

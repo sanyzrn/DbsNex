@@ -1,5 +1,8 @@
 part of '../note_detail_sheet.dart';
 
+// Text and populated metadata share the same directional reading edge.
+const _noteBodyInset = NexSpacing.sm + NexSpacing.xs;
+
 /// What the sheet shows for the note's own type — the list, the link, the
 /// text, the player, the picture or the file — and, for anything but text,
 /// its caption. Split out of the sheet's build (REL-10).
@@ -24,8 +27,9 @@ extension _DetailTypeBody on _NoteDetailSheetState {
   List<Widget> _typeBody(
     BuildContext context,
     Note note,
-    AppLocalizations l10n,
-  ) => [
+    AppLocalizations l10n, {
+    required bool showCaption,
+  }) => [
     if (note.type == NoteType.checklist)
       // The one place a checklist is interactive. On the card it
       // is a picture of a list; here it is the list.
@@ -41,12 +45,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
         onRead: _readLink,
       )
     else if (note.type == NoteType.text)
-      FoldedNote(
-        text: note.content ?? '',
-        onTapLink: _openHref,
-        onHoldLink: (href, at) => unawaited(_showLinkMenu(context, href, at)),
-        onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
-      )
+      _noteTextCard(context, note)
     else if (note.type == NoteType.voice) ...[
       const SizedBox(height: NexSpacing.sm),
       // There with the rest of the note, not a moment after it: the player
@@ -183,64 +182,163 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           onOpen: _openExternally,
         ),
     ],
-    ...[
-      const SizedBox(height: NexSpacing.md),
-      Text(l10n.caption, style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: NexSpacing.xs),
-      if (note.caption != null && note.caption!.trim().isNotEmpty)
-        // The caption editor offers the same bold, italic and
-        // link actions as a text note's, so a caption that
-        // used them is drawn the way a text note's body is.
-        nexLooksLikeMarkdown(note.caption!)
-            ? NexSelectionArea(
-                child: NexMarkdown(
-                  note.caption!,
-                  selectable: false,
-                  onTapLink: _openHref,
-                  onHoldLink: (href, at) =>
-                      unawaited(_showLinkMenu(context, href, at)),
-                  onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              )
-            : NexLinkText(
-                note.caption!,
-                onTapLink: _openHref,
-                onHoldLink: (href, at) =>
-                    unawaited(_showLinkMenu(context, href, at)),
-                style: Theme.of(context).textTheme.bodyLarge,
-                selectable: true,
-              )
-      else
+    if (showCaption)
+      if (note.caption case final caption? when caption.trim().isNotEmpty) ...[
+        const SizedBox(height: NexSpacing.sm),
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: note.type == NoteType.text ? _noteBodyInset : 0,
+          ),
+          child: _filledCaption(context, note, l10n, caption),
+        ),
+      ] else ...[
+        const SizedBox(height: NexSpacing.md),
+        Text(l10n.caption, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: NexSpacing.xs),
         Text(
           l10n.noCaption,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.secondary),
         ),
-      if (!note.isSetAside())
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: _editCaption,
-            style: TextButton.styleFrom(
-              foregroundColor: nexReadableOn(
-                Theme.of(context).colorScheme.primary,
-                Theme.of(context).colorScheme.surface,
+        if (!note.isSetAside())
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _editCaption,
+              style: TextButton.styleFrom(
+                foregroundColor: nexReadableOn(
+                  Theme.of(context).colorScheme.primary,
+                  Theme.of(context).colorScheme.surface,
+                ),
+                padding: EdgeInsets.zero,
               ),
-              // The button's label is the column's next line, not a control
-              // beside it: the theme's 16dp of leading padding put "Add
-              // caption" on its own left edge, off the one the caption
-              // label and value are on. The tap target is the row's height
-              // and the label's own width either way.
-              padding: EdgeInsets.zero,
+              child: Text(l10n.addCaption),
             ),
-            child: Text(
-              note.caption == null || note.caption!.trim().isEmpty
-                  ? l10n.addCaption
-                  : l10n.editCaption,
+          ),
+      ],
+  ];
+
+  Widget _noteTextCard(BuildContext context, Note note) {
+    final theme = Theme.of(context);
+    final textStyle = theme.textTheme.bodyLarge;
+    final scheme = theme.colorScheme;
+    final visual = context.nexVisualStyle;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final sheetColor = visual.liquidGlass
+        ? Color.alphaBlend(visual.glassOpaque, visual.baseColor)
+        : scheme.surfaceContainerLowest;
+    final fill = Color.alphaBlend(
+      Colors.white.withValues(
+        alpha: theme.brightness == Brightness.light ? 0.60 : 0.06,
+      ),
+      sheetColor,
+    );
+    final radius = NexDesktopScope.isDesktop(context)
+        ? NexRadius.lg
+        : NexRadius.xl;
+    return DecoratedBox(
+      key: const ValueKey('detail-note-text-card'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        color: fill,
+        border: highContrast
+            ? Border.all(color: scheme.outline)
+            : (fill == sheetColor
+                  ? Border.all(color: scheme.outlineVariant)
+                  : null),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(_noteBodyInset),
+        // Scope the extra point here so folded and expanded text share it,
+        // without changing typography anywhere else FoldedNote is used.
+        child: Theme(
+          data: theme.copyWith(
+            textTheme: theme.textTheme.copyWith(
+              bodyLarge: textStyle?.copyWith(
+                fontSize: (textStyle.fontSize ?? 15) + 1,
+              ),
+            ),
+          ),
+          child: FoldedNote(
+            text: note.content ?? '',
+            onTapLink: _openHref,
+            onHoldLink: (href, at) =>
+                unawaited(_showLinkMenu(context, href, at)),
+            onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filledCaption(
+    BuildContext context,
+    Note note,
+    AppLocalizations l10n,
+    String caption,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ink = nexReadableOn(scheme.onSurfaceVariant, scheme.surface);
+    final style = theme.textTheme.bodyLarge?.copyWith(color: ink);
+    // Keep caption formatting, link actions and selection identical to the
+    // old block. The rail and edit affordance are purely presentation.
+    final content = nexLooksLikeMarkdown(caption)
+        ? NexSelectionArea(
+            child: NexMarkdown(
+              caption,
+              selectable: false,
+              onTapLink: _openHref,
+              onHoldLink: (href, at) =>
+                  unawaited(_showLinkMenu(context, href, at)),
+              onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
+              style: style,
+            ),
+          )
+        : NexLinkText(
+            caption,
+            onTapLink: _openHref,
+            onHoldLink: (href, at) =>
+                unawaited(_showLinkMenu(context, href, at)),
+            style: style,
+            selectable: true,
+          );
+    return Row(
+      key: const ValueKey('detail-filled-caption'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: BorderDirectional(
+                start: BorderSide(
+                  color: scheme.primary.withValues(alpha: 0.25),
+                  width: 2,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.sm + NexSpacing.xs,
+                NexSpacing.sm + NexSpacing.xs,
+                0,
+                NexSpacing.sm,
+              ),
+              child: Semantics(label: l10n.caption, child: content),
             ),
           ),
         ),
-    ],
-  ];
+        if (!note.isSetAside())
+          SizedBox.square(
+            dimension: nexMinTapTarget,
+            child: IconButton(
+              tooltip: l10n.editCaption,
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              color: ink,
+              onPressed: _editCaption,
+            ),
+          ),
+      ],
+    );
+  }
 }
