@@ -11,7 +11,7 @@ extension _ExpensesTxActions on _ExpensesTxEditorSheetState {
   /// missing date must be chosen explicitly.
   String _initialDateText() {
     final existing = widget.existing;
-    if (existing == null) return expensesDateEntryText(DateTime.now());
+    if (existing == null) return expensesDateEntryText(_date);
     if (existing.source == null ||
         LocalValues.stamp(existing.source!['date']) != null) {
       return expensesDateEntryText(existing.date);
@@ -85,11 +85,25 @@ extension _ExpensesTxActions on _ExpensesTxEditorSheetState {
     );
     try {
       if (!await _draft.finish()) throw StateError('Draft flush failed');
-      await widget.controller.saveTx(
-        tx,
-        existing: widget.existing,
-        draftId: _draft.draftId,
-      );
+      try {
+        await widget.controller.saveTx(
+          tx,
+          existing: widget.existing,
+          draftId: _draft.draftId,
+          warnIfDuplicate: widget.existing == null,
+        );
+      } on PossibleExpenseDuplicate catch (warning) {
+        if (!mounted) return;
+        _paint(() => _confirmingDuplicate = true);
+        final confirmed = await _confirmPossibleDuplicate(warning.match);
+        if (!confirmed) {
+          _draft.resume();
+          return;
+        }
+        if (!mounted) return;
+        _paint(() => _confirmingDuplicate = false);
+        await widget.controller.saveTx(tx, draftId: _draft.draftId);
+      }
       try {
         await widget.controller.rememberUnit(_unit);
       } catch (_) {
@@ -101,8 +115,46 @@ extension _ExpensesTxActions on _ExpensesTxEditorSheetState {
       _draft.writeFailed = true;
       if (mounted) expenseWriteFailure(context);
     } finally {
-      if (mounted) _paint(() => _saving = false);
+      if (mounted) {
+        _paint(() {
+          _confirmingDuplicate = false;
+          _saving = false;
+        });
+      }
     }
+  }
+
+  Future<bool> _confirmPossibleDuplicate(ExpenseTx match) async {
+    final s = expenseStrings;
+    final date = nexReadableDate(
+      match.date,
+      solar: NexModuleCalendar.solarOf(context),
+      persian: NexModuleStrings.persian(context),
+      time: true,
+    );
+    return await nexShowDialog<bool>(
+          context: context,
+          builder: (dialogContext) => NexAlertDialog(
+            title: Text(s(dialogContext, 'possibleDuplicateTitle')),
+            content: NexDialogBody(
+              child: Text(
+                s(dialogContext, 'possibleDuplicateBody', {'date': date}),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(s(dialogContext, 'cancel')),
+              ),
+              FilledButton(
+                key: const ValueKey('expenses-save-anyway'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(s(dialogContext, 'saveAnyway')),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   /// Writes the payment in the form again, today — «same again» for the

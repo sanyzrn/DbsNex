@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'expense_capture.dart';
 import 'expenses_summary.dart';
 import 'local_writes.dart';
 import 'models.dart';
@@ -89,6 +90,10 @@ class ExpensesController extends ChangeNotifier {
         lastWriteError = null;
         await load();
         return result;
+      } on PossibleExpenseDuplicate {
+        rethrow;
+      } on ExpenseOccurrenceAlreadyLogged {
+        rethrow;
       } catch (_) {
         lastWriteError = 'write';
         _notify();
@@ -132,6 +137,8 @@ class ExpensesController extends ChangeNotifier {
     ExpenseTx tx, {
     ExpenseTx? existing,
     String? draftId,
+    bool warnIfDuplicate = false,
+    bool uniqueOccurrence = false,
   }) => _mutate(
     () => LocalWrites.serial(store, () async {
       final proposed = tx.toBody();
@@ -142,6 +149,25 @@ class ExpensesController extends ChangeNotifier {
       final raw = await store.get('tx', tx.id);
       if (existing != null && raw == null) {
         throw StateError('Transaction no longer exists');
+      }
+      if ((warnIfDuplicate && raw == null && existing == null) ||
+          uniqueOccurrence) {
+        final records = await store.list('tx');
+        if (uniqueOccurrence &&
+            records.any(
+              (r) =>
+                  r.body['templateId'] == tx.templateId &&
+                  r.body['period'] == tx.period,
+            )) {
+          throw const ExpenseOccurrenceAlreadyLogged();
+        }
+        if (warnIfDuplicate && raw == null && existing == null) {
+          final match = possibleExpenseDuplicate(
+            tx,
+            records.map((r) => ExpenseTx.fromBody(r.id, r.body)),
+          );
+          if (match != null) throw PossibleExpenseDuplicate(match);
+        }
       }
       final body = {...?raw};
       final old = existing?.valid == true ? existing!.toBody() : null;
@@ -362,8 +388,12 @@ class ExpensesController extends ChangeNotifier {
       templateId: template.id,
       period: period,
     );
-    await saveTx(tx);
-    return tx.id;
+    try {
+      await saveTx(tx, uniqueOccurrence: true);
+      return tx.id;
+    } on ExpenseOccurrenceAlreadyLogged {
+      return null;
+    }
   }
 
   /// The settings a person chose: the unit amounts are said in, and whether

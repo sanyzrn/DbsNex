@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Log expenses faster and spot repeat entries.** Pick a recent category when adding a payment. The monthly breakdown highlights the biggest spending increase and shows what is left in each category budget.
 - **Manage loans from each person’s account.** Record payments and receipts, see what has already come back, and set reminders there. Open dated balances appear privately in Plan.
 - **See your next six months of instalments.** Check what is still due each month and spot the month with the most to pay.
 - **Language and Home layout stay in sync.** Settings changed after opening a file from another Android app now appear when you return to Nex.

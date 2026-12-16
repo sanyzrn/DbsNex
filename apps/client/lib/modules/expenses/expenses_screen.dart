@@ -6,6 +6,7 @@ import 'package:nex_client/modules/module_api.dart';
 import 'controller.dart';
 import 'editor_draft.dart';
 import 'expenses_app_bar.dart';
+import 'expenses_breakdown.dart';
 import 'expenses_budget.dart';
 import 'expenses_editors.dart';
 import 'expenses_menu.dart';
@@ -145,7 +146,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
   }
 
-  Future<void> _add() => showExpensesTxEditor(context, controller: controller);
+  Future<void> _add() =>
+      showExpensesTxEditor(context, controller: controller, now: widget.now);
 
   Future<void> _edit(ExpenseTx tx) =>
       showExpensesTxEditor(context, controller: controller, existing: tx);
@@ -232,7 +234,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         : dueOffersFor(controller, month, now: _openedAt);
     final slices = _allTime
         ? const <ExpenseCategorySlice>[]
-        : expenseCategoryBreakdown(scope, month: month, solar: solar);
+        : expenseCategoryBreakdown(controller.txs, month: month, solar: solar);
     // A budget is setup a person did, even before the first payment: the
     // home must show it, not «nothing written down yet» above a month that
     // has limits but no records.
@@ -417,6 +419,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     if (slices.isNotEmpty) ...[
                       ExpensesBreakdownPanel(
                         slices: slices,
+                        budgets: budgets,
+                        canCompare: change != null,
                         expenseTotal: totals.expense,
                         unit: unit,
                         hidden: hidden,

@@ -123,7 +123,10 @@ String _ascii(String text) => text
 /// Groups a whole number: `1250000` -> `1,250,000` (en) or
 /// `۱٬۲۵۰٬۰۰۰` (fa). Purely textual, so both locales behave identically
 /// under test — no `NumberFormat`.
-String groupDigits(int value, {required bool persian}) {
+String groupDigits(int value, {required bool persian}) =>
+    _groupExact(BigInt.from(value), persian: persian);
+
+String _groupExact(BigInt value, {required bool persian}) {
   final digits = value.abs().toString();
   final grouped = StringBuffer();
   for (var i = 0; i < digits.length; i++) {
@@ -133,7 +136,7 @@ String groupDigits(int value, {required bool persian}) {
     grouped.write(digits[i]);
   }
   final text = grouped.toString();
-  final signed = value < 0 ? '−$text' : text;
+  final signed = value.isNegative ? '−$text' : text;
   return persian ? persianDigits(signed) : signed;
 }
 
@@ -159,15 +162,23 @@ String formatExpenseNumber(
   ExpenseUnit unit, {
   required bool persian,
   bool signed = false,
+}) => _formatExact(BigInt.from(rials), unit, persian: persian, signed: signed);
+
+String _formatExact(
+  BigInt exact,
+  ExpenseUnit unit, {
+  required bool persian,
+  bool signed = false,
 }) {
-  final value = rials.abs();
-  final whole = value ~/ unit.rialsPerUnit;
-  final rest = value % unit.rialsPerUnit;
-  final number = groupDigits(whole, persian: persian);
-  final fraction = rest == 0
+  final value = exact.abs();
+  final factor = BigInt.from(unit.rialsPerUnit);
+  final whole = value ~/ factor;
+  final rest = value % factor;
+  final number = _groupExact(whole, persian: persian);
+  final fraction = rest == BigInt.zero
       ? ''
       : '${persian ? '٫' : '.'}${persian ? persianDigits('$rest') : rest}';
-  final sign = rials < 0 ? '−' : (signed ? '+' : '');
+  final sign = exact.isNegative ? '−' : (signed ? '+' : '');
   return '$sign$number$fraction';
 }
 
@@ -180,6 +191,15 @@ String formatExpenseAmount(
   bool signed = false,
 }) =>
     '${formatExpenseNumber(rials, unit, persian: persian, signed: signed)} '
+    '${expenseUnitWord(unit, persian: persian)}';
+
+/// Formats aggregate rials without narrowing them to a machine integer.
+String formatExpenseTotalAmount(
+  BigInt rials,
+  ExpenseUnit unit, {
+  required bool persian,
+}) =>
+    '${_formatExact(rials, unit, persian: persian)} '
     '${expenseUnitWord(unit, persian: persian)}';
 
 /// The text an amount field shows for [rials] in [unit]: plain, without

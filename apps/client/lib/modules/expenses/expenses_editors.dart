@@ -5,6 +5,8 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'controller.dart';
 import 'editor_draft.dart';
+import 'expense_capture.dart';
+import 'expense_recent_categories.dart';
 import 'expenses_fields.dart';
 import 'expenses_form.dart';
 import 'expenses_undo.dart';
@@ -30,6 +32,7 @@ Future<void> showExpensesTxEditor(
   required ExpensesController controller,
   ExpenseTx? existing,
   ExpenseTemplate? template,
+  DateTime? now,
 }) => nexShowSheet(
   context: context,
   dismissible: false,
@@ -38,6 +41,7 @@ Future<void> showExpensesTxEditor(
     controller: controller,
     existing: existing,
     template: template,
+    now: now,
   ),
 );
 
@@ -47,11 +51,13 @@ class ExpensesTxEditorSheet extends StatefulWidget {
     required this.controller,
     this.existing,
     this.template,
+    this.now,
   });
 
   final ExpensesController controller;
   final ExpenseTx? existing;
   final ExpenseTemplate? template;
+  final DateTime? now;
 
   @override
   State<ExpensesTxEditorSheet> createState() => _ExpensesTxEditorSheetState();
@@ -65,7 +71,7 @@ class _ExpensesTxEditorSheetState extends State<ExpensesTxEditorSheet> {
   /// The day+time the record will take. A new payment starts now, so the day
   /// is today unless the person says otherwise; the day follows the typed
   /// text (see `_dateChanged`), the clock the time button.
-  late DateTime _date = widget.existing?.date ?? DateTime.now();
+  late DateTime _date = widget.existing?.date ?? widget.now ?? DateTime.now();
   late final TextEditingController _dateText = TextEditingController(
     text: _initialDateText(),
   );
@@ -92,6 +98,18 @@ class _ExpensesTxEditorSheetState extends State<ExpensesTxEditorSheet> {
   bool get _hasDetails =>
       (widget.template?.note?.isNotEmpty ?? false) ||
       (widget.template?.merchant?.isNotEmpty ?? false);
+
+  late final _recentCategories = <String, List<String>>{
+    for (final type in ['expense', 'income'])
+      type: recentExpenseCategoryIds(
+        widget.controller.txs,
+        type: type,
+        knownCategories: [
+          ...defaultExpenseCategoryIds,
+          ...widget.controller.customCategories.map((c) => c.id),
+        ],
+      ),
+  };
 
   late final ExpenseEditorDraft _draft;
   @override
@@ -141,6 +159,7 @@ class _ExpensesTxEditorSheetState extends State<ExpensesTxEditorSheet> {
 
   void _paint(VoidCallback fn) => setState(fn);
   bool _saving = false;
+  bool _confirmingDuplicate = false;
   bool _dirty = false;
   bool _showErrors = false;
 
@@ -268,6 +287,16 @@ class _ExpensesTxEditorSheetState extends State<ExpensesTxEditorSheet> {
                           _markDirty();
                         },
                       ),
+                      if (isNew && widget.template == null)
+                        ExpenseRecentCategories(
+                          categories: _recentCategories[_type] ?? const [],
+                          customCategories: widget.controller.customCategories,
+                          selected: _categoryId,
+                          onSelect: (id) {
+                            _categoryId = id;
+                            _markDirty();
+                          },
+                        ),
                       const SizedBox(height: NexSpacing.md),
                       NexMoreDetails(
                         open: _more,
@@ -342,7 +371,7 @@ class _ExpensesTxEditorSheetState extends State<ExpensesTxEditorSheet> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
-                child: _saving
+                child: _saving && !_confirmingDuplicate
                     ? const SizedBox(
                         width: 20,
                         height: 20,
