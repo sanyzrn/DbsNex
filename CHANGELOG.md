@@ -2,11 +2,14 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
-## v2.12.5
+## Unreleased
 
 - **Find your way around Home.** The bottom dock names its destinations, and the Home layout panel names each choice and highlights the one in use.
 - **More room for large text on small screens.** Home layout and the note toolbar give labels more room, and Home keeps the date readable.
 - **Keep your place on Home.** Note groups update at midnight, changing grouping preserves the note you were reading even under its second tag, and a pinch leaves selected cards in view.
+
+## v2.12.5
+
 - **A clearer reading card for notes.** The main text is slightly larger and sits on a softly contrasting card with corners that match the details panel.
 - **Caption, tags and attachments stay in order.** Filled sections each get their own row; buttons for empty sections sit together underneath.
 - **A quieter caption.** Existing captions have a subtle side rule and a small edit icon instead of a heading and an extra text button.
