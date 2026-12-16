@@ -8456,6 +8456,12 @@ abstract class AppLocalizations {
   /// **'For a transferable copy, select Include vault in Complete app backup and keep its recovery code separately.'**
   String get vaultBackupHint;
 
+  /// Hint under the cards on the Private Vault screen for pinning private tool shortcuts to Nex Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch and hold a card to add a shortcut to the Nex home screen.'**
+  String get vaultPinShortcutHint;
+
   /// No description provided for @vaultPrivacyHint.
   ///
   /// In en, this message translates to:

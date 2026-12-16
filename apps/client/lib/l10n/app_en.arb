@@ -3211,6 +3211,8 @@
   "vaultDeleteHint": "This removes the item from this vault.",
   "vaultDeleteConfirm": "Delete permanently",
   "vaultBackupHint": "For a transferable copy, select Include vault in Complete app backup and keep its recovery code separately.",
+  "vaultPinShortcutHint": "Touch and hold a card to add a shortcut to the Nex home screen.",
+  "@vaultPinShortcutHint": {"description": "Hint under the cards on the Private Vault screen for pinning private tool shortcuts to Nex Home."},
   "vaultPrivacyHint": "Vaults are encrypted on this device. One unlock opens every private tool; they lock after 2 minutes without activity, even while you are in another app. Leaving the app always hides their contents.",
   "vaultEditHint": "Unfinished edits are kept as an encrypted draft.",
   "backupIncludeVault": "Include private vault (requires device authentication)",
