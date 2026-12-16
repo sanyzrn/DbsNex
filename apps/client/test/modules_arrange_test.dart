@@ -312,6 +312,86 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  for (final locale in ['fa', 'en']) {
+    testWidgets('Explore can remove an added module in its row ($locale)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final prefs = harness.preferences;
+      final records = NexModuleStore(harness.services, 'habits');
+      await prefs.setLocale(locale);
+      await prefs.setModuleOn('habits', true);
+      await records.put('habit', 'one', {'name': 'Water'});
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.6),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: ModulesScreen(services: harness.services, preferences: prefs),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(Locale(locale));
+      Finder key(String value) => find.byKey(ValueKey(value));
+      final explore = find.descendant(
+        of: find.byType(SegmentedButton<bool>),
+        matching: find.textContaining(l10n.modulesExplore),
+      );
+      await tester.ensureVisible(explore);
+      await tester.tap(explore);
+      await tester.pumpAndSettle();
+      final row = key('module-habits');
+      final action = key('module-habits-quick-remove');
+      final state = find.descendant(
+        of: row,
+        matching: find.text(l10n.modulesAdded),
+      );
+      final vertical = find
+          .descendant(
+            of: find.byType(ModulesScreen),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      await tester.scrollUntilVisible(action, 100, scrollable: vertical);
+      await Scrollable.ensureVisible(tester.element(action), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(action.hitTestable(), findsOneWidget);
+      expect(state, findsOneWidget);
+      expect(
+        tester.getCenter(action).dx,
+        locale == 'fa'
+            ? lessThan(tester.getCenter(state).dx)
+            : greaterThan(tester.getCenter(state).dx),
+      );
+      expect(tester.getSize(action).width, greaterThanOrEqualTo(48));
+
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(key('module-habits-off-keep'), findsOneWidget);
+      expect(prefs.isModuleOn('habits'), isTrue);
+      await tester.tap(key('module-habits-off-keep'));
+      await tester.pumpAndSettle();
+      expect(prefs.isModuleOn('habits'), isFalse);
+      expect(await records.get('habit', 'one'), isNotNull);
+      expect(action, findsNothing);
+      expect(key('module-habits-quick-add'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a module still to come can be wanted, and said so', (
     tester,
   ) async {

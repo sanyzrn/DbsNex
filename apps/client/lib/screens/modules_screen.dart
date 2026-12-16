@@ -473,7 +473,43 @@ class _ModulesScreenState extends State<ModulesScreen>
                             subtitle: Text(m.tagline(l10n)),
                             onTap: _busy == null ? () => _preview(m) : null,
                             trailing: shownOn(m)
-                                ? Chip(label: Text(l10n.modulesAdded))
+                                ? ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth:
+                                          (MediaQuery.sizeOf(context).width *
+                                                  0.43)
+                                              .clamp(0.0, 154.0)
+                                              .toDouble(),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Chip(
+                                            label: Text(
+                                              l10n.modulesAdded,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          key: ValueKey(
+                                            'module-${m.id}-quick-remove',
+                                          ),
+                                          tooltip: l10n.moduleRemove,
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 20,
+                                          ),
+                                          color: scheme.error,
+                                          onPressed: _busy == null
+                                              ? () => _remove(m)
+                                              : null,
+                                        ),
+                                      ],
+                                    ),
+                                  )
                                 : IconButton(
                                     key: ValueKey('module-${m.id}-quick-add'),
                                     tooltip: l10n.moduleAdd,
