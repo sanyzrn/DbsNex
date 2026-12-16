@@ -2,12 +2,13 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
-## Unreleased
+## v2.12.6
 
 - **Clearer Home layout choices.** The Home layout panel names each choice and highlights the one in use.
 - **More room for large text on small screens.** Home layout and the note toolbar give labels more room, and Home keeps the date readable.
 - **Keep your place on Home.** Note groups update at midnight, changing grouping preserves the note you were reading even under its second tag, and a pinch leaves selected cards in view.
-- **Tidier note actions and Vault shortcuts.** Caption, tag and attachment buttons stay close together, and Vault shortcut icons match in Light mode.
+- **Search and menus fit smaller screens.** The Home search field adapts to the available space, and menus can open in the direction with more room.
+- **Tidier note actions and Vault shortcuts.** Caption, tag and attachment buttons stay close together, and Vault shortcut icons match in Light mode. The pin symbol in Module Settings and Private Vault is smaller, without shrinking its tap area.
 
 ## v2.12.5
 
