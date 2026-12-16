@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
@@ -5,6 +7,7 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/note_editor_sheet.dart';
+import 'package:nex_core/nex_core.dart' show AttachmentKind;
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -105,6 +108,67 @@ void main() {
       await tester.runAsync(h.dispose);
     });
   }
+
+  testWidgets('the attachment strip stays above caption and tag actions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(356, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final (note, attachment) = (await tester.runAsync(() async {
+      final note = (await h.services.captureText('نمونهٔ پیوست'))!;
+      final attachment = (await h.services.attachBytes(
+        note.id,
+        Uint8List.fromList([110, 101, 120]),
+        kind: AttachmentKind.file,
+        extension: '.txt',
+      ))!;
+      return (note, attachment);
+    }))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fa'),
+        theme: nexLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: NoteDetailSheet(
+            services: h.services,
+            preferences: h.preferences,
+            noteId: note.id,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l = lookupAppLocalizations(const Locale('fa'));
+    final caption = find.byKey(const ValueKey('detail-caption-add'));
+    final tag = find.widgetWithText(ActionChip, l.tag);
+    final file = find.byKey(ValueKey('attachment-${attachment.id}'));
+    final addAnother = find.byKey(const ValueKey('attachment-add'));
+    expect(find.text(l.noCaption), findsNothing);
+    expect(find.text(l.attachmentsTitle), findsOneWidget);
+    expect(find.byKey(const ValueKey('attachments-summary')), findsOneWidget);
+    expect(file, findsOneWidget);
+    expect(addAnother, findsOneWidget);
+    expect(tester.widget(addAnother), isA<InkWell>());
+    expect(
+      tester.getBottomLeft(file).dy,
+      lessThan(tester.getTopLeft(caption).dy),
+    );
+    expect(tester.getCenter(caption).dy, tester.getCenter(tag).dy);
+    expect(tester.getCenter(caption).dx, greaterThan(tester.getCenter(tag).dx));
+    await tester.ensureVisible(caption);
+    await tester.tap(caption);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteEditorSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.runAsync(h.dispose);
+  });
 
   testWidgets('a tagged note keeps the original caption column', (
     tester,

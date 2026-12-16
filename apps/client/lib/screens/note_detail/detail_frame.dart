@@ -70,19 +70,28 @@ extension _DetailFrame on _NoteDetailSheetState {
       const SizedBox(height: NexSpacing.md),
     ];
     final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
-    final compactEmptyDetails =
+    final showCaptionAction =
         snippet == null &&
         !archived &&
         _canAttach(note) &&
         (note.caption?.trim().isEmpty ?? true) &&
-        note.tags.isEmpty &&
-        _attachments.isEmpty;
+        note.tags.isEmpty;
+    final attachAction = _attachChip(note, l10n);
+    final compactEmptyDetails = showCaptionAction && attachAction != null;
+    final captionAction = showCaptionAction
+        ? ActionChip(
+            key: const ValueKey('detail-caption-add'),
+            avatar: const Icon(Icons.notes_rounded, size: 16),
+            label: Text(l10n.caption),
+            tooltip: l10n.addCaption,
+            onPressed: _editCaption,
+          )
+        : null;
     final tagAction = ActionChip(
       avatar: const Icon(Icons.add, size: 16),
       label: Text(l10n.tag),
       onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
     );
-    final attachAction = _attachChip(note, l10n);
     final footer = <Widget>[
       ..._attachmentStrip(context, note, l10n),
       const SizedBox(height: NexSpacing.md),
@@ -91,18 +100,10 @@ extension _DetailFrame on _NoteDetailSheetState {
         children: [
           if (compactEmptyDetails)
             _EmptyDetailActions(
-              children: [
-                ActionChip(
-                  key: const ValueKey('detail-caption-add'),
-                  avatar: const Icon(Icons.notes_rounded, size: 16),
-                  label: Text(l10n.caption),
-                  tooltip: l10n.addCaption,
-                  onPressed: _editCaption,
-                ),
-                tagAction,
-                attachAction!,
-              ],
-            ),
+              children: [captionAction!, tagAction, attachAction],
+            )
+          else
+            ?captionAction,
           for (final tag in note.tags)
             TagChip(
               tag: tag,
@@ -138,7 +139,7 @@ extension _DetailFrame on _NoteDetailSheetState {
                   context,
                   note,
                   l10n,
-                  showCaption: !compactEmptyDetails,
+                  showCaption: !showCaptionAction,
                 ),
                 ...footer,
               ],
