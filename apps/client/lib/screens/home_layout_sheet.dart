@@ -482,6 +482,9 @@ class _ConsoleButton extends StatelessWidget {
             type: MaterialType.transparency,
             child: InkWell(
               borderRadius: radius,
+              // The animated selection already gives visual feedback on tap.
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: Colors.transparent,
               excludeFromSemantics: true,
               onTap: onTap,
               child: ConstrainedBox(
