@@ -127,6 +127,13 @@ void main() {
     testWidgets(
       'Modules screen shows only one Notebooks entry and hides legacy tiles',
       (tester) async {
+        final legacyIds = nexModules.whereType<NotebookShelfModule>().map(
+          (module) => module.id,
+        );
+        for (final id in legacyIds) {
+          await harness.preferences.setModuleOn(id, true);
+        }
+
         await tester.pumpWidget(
           _host(
             ModulesScreen(
@@ -137,16 +144,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('slot-notebooks')), findsOneWidget);
-        for (final legacyId in const [
-          'beauty_services',
-          'orders_projects',
-          'sessions_learning',
-          'home_care',
-          'personal_journals',
-          'my_library',
-        ]) {
-          expect(find.byKey(ValueKey('slot-$legacyId')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('module-notebooks-go')),
+          findsOneWidget,
+        );
+        for (final id in legacyIds) {
+          expect(find.byKey(ValueKey('module-$id-go')), findsNothing);
         }
       },
     );

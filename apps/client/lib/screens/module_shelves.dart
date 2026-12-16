@@ -5,7 +5,7 @@
 /// groups modules, not something a module says about itself, so a module
 /// written outside the repository never has to know about it. One missing
 /// from the map sits on "everyday".
-const nexModuleCategories = ['money', 'health', 'everyday', 'work'];
+const nexModuleCategories = ['money', 'health', 'everyday', 'work', 'security'];
 
 const _shelves = <String, String>{
   'gold': 'money',
@@ -14,6 +14,7 @@ const _shelves = <String, String>{
   'price_lens': 'money',
   'cheque-manager': 'money',
   'cheques': 'money',
+  'installments': 'money',
   'family_fund': 'money',
   'assets': 'money',
   'cycle': 'health',
@@ -24,7 +25,9 @@ const _shelves = <String, String>{
   'habits': 'health',
   'medicine': 'health',
   'prompt_studio': 'work',
-  'security_tools': 'work',
+  'notebooks': 'work',
+  'words': 'work',
+  'security_tools': 'security',
   'telegram': 'work',
 };
 

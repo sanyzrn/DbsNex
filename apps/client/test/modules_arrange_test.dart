@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/module_plans.dart';
 import 'package:nex_client/modules/module_registry.dart';
+import 'package:nex_client/modules/nex_module_store.dart';
 import 'package:nex_client/screens/module_settings_screen.dart';
 import 'package:nex_client/screens/module_shelves.dart';
 import 'package:nex_client/screens/modules_screen.dart';
@@ -38,6 +39,50 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final locale in ['en', 'fa']) {
+    testWidgets('Home dock opens compact shelf and local details ($locale)', (
+      tester,
+    ) async {
+      final prefs = harness.preferences;
+      await prefs.setLocale(locale);
+      await prefs.setModuleOn('habits', true);
+      await NexModuleStore(harness.services, 'habits').put('habit', 'daily', {
+        'name': 'Private habit name',
+        'schedule': 'daily',
+        'goal': 1,
+        'createdAt': DateTime.now()
+            .subtract(const Duration(days: 2))
+            .toIso8601String(),
+      });
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      final l = lookupAppLocalizations(Locale(locale));
+      await tester.tap(find.byTooltip(l.modulesTitle));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('module-habits-go')), findsOneWidget);
+      expect(find.text(l.pinHabitsProgress(0, 1)), findsNothing);
+      await tester.tap(find.text(l.modulesDetailMode));
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('details-habits'));
+      expect(
+        Directionality.of(tester.element(card)),
+        locale == 'fa' ? TextDirection.rtl : TextDirection.ltr,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text(l.pinHabitsProgress(0, 1)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Private habit name'), findsNothing);
+      await tester.tap(find.text(l.modulesCompactMode));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('Tools has Arrange; a pin there is one tap, and what is on '
       'home is listed first', (tester) async {
     final prefs = harness.preferences;
@@ -50,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ModuleSettingsScreen), findsOneWidget);
     expect(find.text('On your home screen'), findsOneWidget);
-    expect(find.textContaining('Nothing is pinned yet'), findsOneWidget);
+    expect(find.text('No pinned module shortcuts yet.'), findsOneWidget);
 
     // Gold, from "Your modules", onto the home screen.
     final gold = find.byKey(const ValueKey('arrange-modules-module.gold'));
@@ -73,12 +118,25 @@ void main() {
     for (final id in ['gold', 'words', 'habits']) {
       await prefs.setModuleOn(id, true);
     }
-    await prefs.setPinnedTools(['module.gold', 'module.words']);
-    expect(prefs.pinnedTools, ['module.gold', 'module.words']);
+    const vault = ['vault.password', 'vault.card', 'vault.message'];
+    await prefs.setPinnedTools([
+      vault[0],
+      'module.gold',
+      vault[1],
+      'module.words',
+      vault[2],
+    ]);
+    await prefs.setModuleOrder(['habits', 'gold', 'words']);
     await show(
       tester,
-      ModuleSettingsScreen(services: harness.services, preferences: prefs),
+      ModulesScreen(services: harness.services, preferences: prefs),
     );
+    await tester.tap(find.byKey(const ValueKey('modules-arrange')));
+    await tester.pumpAndSettle();
+    for (final id in vault) {
+      expect(find.byKey(ValueKey('arrange-home-$id')), findsNothing);
+      expect(find.byKey(ValueKey('arrange-private-$id')), findsNothing);
+    }
     final handle = find.descendant(
       of: find.byKey(const ValueKey('arrange-home-module.words')),
       matching: find.byIcon(Icons.drag_indicator),
@@ -89,14 +147,33 @@ void main() {
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(prefs.pinnedTools, ['module.words', 'module.gold']);
+    expect(prefs.pinnedTools, [
+      vault[0],
+      'module.words',
+      vault[1],
+      'module.gold',
+      vault[2],
+    ]);
+    expect(prefs.moduleOrder, ['habits', 'gold', 'words']);
 
-    // The modules' order is kept by id and followed everywhere.
-    await prefs.setModuleOrder(['habits', 'gold']);
-    final ordered = [
-      for (final m in nexModulesInOrder(nexModulesOn(prefs), prefs)) m.id,
-    ];
-    expect(ordered, ['habits', 'gold', 'words']);
+    final shelf = find.byKey(const ValueKey('arrange-modules-module.gold'));
+    final grip = find.descendant(
+      of: shelf,
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    final shelfDrag = await tester.startGesture(tester.getCenter(grip));
+    await tester.pump(const Duration(milliseconds: 100));
+    await shelfDrag.moveBy(const Offset(0, -120));
+    await tester.pump();
+    await shelfDrag.up();
+    await tester.pumpAndSettle();
+    expect(prefs.moduleOrder, ['gold', 'habits', 'words']);
+    await tester.tap(
+      find.descendant(of: shelf, matching: find.byTooltip('Unpin from home')),
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.pinnedTools, [vault[0], 'module.words', vault[1], vault[2]]);
+    expect(prefs.moduleOrder, ['gold', 'habits', 'words']);
   });
 
   testWidgets('Modules: a count, shelves that narrow it, and Add on the '
@@ -109,7 +186,9 @@ void main() {
     final available = nexModules
         .where((m) => m.available && m.listedInModules)
         .length;
-    expect(find.text('None added · $available to add'), findsOneWidget);
+    expect(find.text('Explore  $available'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('modules-explore')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('modules-shelf-money')));
     await tester.pumpAndSettle();
@@ -123,7 +202,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect(prefs.isModuleOn('gold'), isTrue);
-    expect(find.byKey(const ValueKey('module-gold-go')), findsOneWidget);
+    expect(find.byKey(const ValueKey('module-gold-quick-add')), findsNothing);
     await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
   });
@@ -137,6 +216,8 @@ void main() {
       tester,
       ModulesScreen(services: harness.services, preferences: prefs),
     );
+    await tester.tap(find.byKey(const ValueKey('modules-explore')));
+    await tester.pumpAndSettle();
     final want = find.byKey(ValueKey('plan-${plan.id}-want'));
     await tester.scrollUntilVisible(
       want,
