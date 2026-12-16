@@ -62,10 +62,11 @@ void main() {
       final captionAction = find.byKey(const ValueKey('detail-caption-add'));
       final tagAction = find.widgetWithText(ActionChip, l.tag);
       final attachmentAction = find.byKey(const ValueKey('attachment-add'));
-      final captionTitle = find.text(l.caption);
+      final filledCaption = find.byKey(const ValueKey('detail-filled-caption'));
       final filledTag = find.text(tagName);
       final attachmentStrip = find.byKey(const ValueKey('attachments-summary'));
-      expect(captionTitle, findsOneWidget);
+      expect(filledCaption, hasCaption ? findsOneWidget : findsNothing);
+      expect(find.text(l.caption), hasCaption ? findsNothing : findsOneWidget);
       expect(captionAction, hasCaption ? findsNothing : findsOneWidget);
       expect(find.text(l.noCaption), findsNothing);
       expect(tagAction, findsOneWidget);
@@ -77,7 +78,7 @@ void main() {
         hasAttachment ? isA<InkWell>() : isA<ActionChip>(),
       );
       final filled = [
-        if (hasCaption) captionTitle,
+        if (hasCaption) filledCaption,
         if (hasAttachment) attachmentStrip,
         if (hasTag) filledTag,
       ];

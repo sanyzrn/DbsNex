@@ -84,8 +84,40 @@ void main() {
       var saved = (await h.services.getById(note.id))!;
       expect(saved.caption, 'Separate caption needle260.');
       expect(saved.content, note.content);
-      expect(find.text(l.editCaption), findsOneWidget);
+      final filled = find.byKey(const ValueKey('detail-filled-caption'));
+      final edit = find.byTooltip(l.editCaption);
+      expect(find.text(l.editCaption), findsNothing);
+      expect(find.text(l.caption), findsNothing);
+      expect(edit, findsOneWidget);
+      expect(tester.getSize(edit), const Size.square(nexMinTapTarget));
+      final line = find.descendant(
+        of: filled,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).border is BorderDirectional,
+        ),
+      );
+      expect(line, findsOneWidget);
+      final border =
+          (tester.widget<DecoratedBox>(line).decoration as BoxDecoration).border
+              as BorderDirectional;
+      expect(border.start.width, 2);
+      expect(border.end, BorderSide.none);
+      expect(
+        tester.getCenter(edit).dx,
+        language == 'fa'
+            ? lessThan(tester.getCenter(line).dx)
+            : greaterThan(tester.getCenter(line).dx),
+      );
       expect(addCaption, findsNothing);
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(tester.widget<NexParagraphEditor>(field).controller.text, caption);
+      Navigator.of(tester.element(find.byType(NoteEditorSheet))).pop();
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pumpAndSettle();
       expect(find.text(l.markUrgent), findsOneWidget);
