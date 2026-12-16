@@ -293,7 +293,11 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('module-gold')),
-        matching: find.byType(ListTile),
+        matching: find.text(
+          nexModules
+              .firstWhere((module) => module.id == 'gold')
+              .title(lookupAppLocalizations(const Locale('en'))),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -351,10 +355,7 @@ void main() {
       await tester.pumpAndSettle();
       final row = key('module-habits');
       final action = key('module-habits-quick-remove');
-      final state = find.descendant(
-        of: row,
-        matching: find.text(l10n.modulesAdded),
-      );
+      final add = key('module-habits-quick-add');
       final vertical = find
           .descendant(
             of: find.byType(ModulesScreen),
@@ -369,14 +370,18 @@ void main() {
       await Scrollable.ensureVisible(tester.element(action), alignment: 0.5);
       await tester.pumpAndSettle();
       expect(action.hitTestable(), findsOneWidget);
-      expect(state, findsOneWidget);
+      final before = tester.getSize(row);
+      final actionX = tester.getCenter(action).dx;
+      final button = tester.widget<IconButton>(action);
+      expect((button.icon as Icon).icon, Icons.remove_rounded);
+      expect(button.tooltip, l10n.moduleRemove);
+      expect(button.color, Theme.of(tester.element(action)).colorScheme.error);
+      expect(tester.getSize(action), const Size.square(48));
       expect(
-        tester.getCenter(action).dx,
-        locale == 'fa'
-            ? lessThan(tester.getCenter(state).dx)
-            : greaterThan(tester.getCenter(state).dx),
+        find.descendant(of: row, matching: find.text(l10n.modulesAdded)),
+        findsNothing,
       );
-      expect(tester.getSize(action).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(key('module-cycle')).height, before.height);
 
       await tester.tap(action);
       await tester.pumpAndSettle();
@@ -387,7 +392,9 @@ void main() {
       expect(prefs.isModuleOn('habits'), isFalse);
       expect(await records.get('habit', 'one'), isNotNull);
       expect(action, findsNothing);
-      expect(key('module-habits-quick-add'), findsOneWidget);
+      expect(add, findsOneWidget);
+      expect(tester.getSize(row), before);
+      expect(tester.getCenter(add).dx, actionX);
       expect(tester.takeException(), isNull);
     });
   }

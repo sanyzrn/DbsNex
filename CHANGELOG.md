@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Remove a module from its preview.** Tap an installed module and choose Remove without going into Module settings.
+- **Remove a module from its preview.** Tap an installed module and choose Remove without going into Module settings. In Explore, add with + or remove with the red −.
 
 ## v2.12.4
 

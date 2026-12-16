@@ -195,6 +195,7 @@ void main() {
     )) {
       expect(find.byKey(ValueKey('module-${module.id}')), findsNothing);
     }
+    double? catalogHeight;
     for (final module in nexModules.where((module) => module.listedInModules)) {
       // Available and Soon cards occupy separate sections. Registry order
       // crosses those sections, so each lookup starts at the top of the list.
@@ -213,6 +214,11 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(card, findsOneWidget);
+      if (module.available) {
+        final height = tester.getSize(card).height;
+        catalogHeight ??= height;
+        expect(height, catalogHeight, reason: module.id);
+      }
       expect(find.byKey(ValueKey('module-${module.id}-add')), findsNothing);
     }
     tester
@@ -227,7 +233,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('module-cycle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('module-cycle-open')), findsOneWidget);
-    expect(find.byKey(const ValueKey('module-cycle-remove')), findsNothing);
+    expect(find.byKey(const ValueKey('module-cycle-remove')), findsOneWidget);
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
 
@@ -291,32 +297,47 @@ void main() {
       final prefs = harness.preferences;
       await tester.tap(find.byKey(const ValueKey('modules-explore')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('module-cycle-quick-add')));
+      Finder key(String value) => find.byKey(ValueKey(value));
+      final row = key('module-cycle');
+      final add = key('module-cycle-quick-add');
+      final remove = key('module-cycle-quick-remove');
+      final fill = key('module-cycle-fill');
+      final size = tester.getSize(row);
+      await tester.tap(add);
       await tester.pump();
       await tester.pump(moduleInstallTime ~/ 2);
-      expect(find.byType(ModuleInstallProgress), findsOneWidget);
+      expect(fill, findsOneWidget);
+      expect(tester.getSize(fill), size);
+      expect(tester.getSize(row), size);
+      expect(find.byType(ModuleInstallProgress), findsNothing);
+      expect(add, findsNothing);
+      expect(remove, findsNothing);
       expect(prefs.cycleEnabled, isFalse);
       await tester.pumpAndSettle();
       expect(prefs.cycleEnabled, isTrue);
-      expect(find.byType(ModuleInstallProgress), findsNothing);
+      expect(fill, findsNothing);
+      expect(remove, findsOneWidget);
+      expect(tester.getSize(row), size);
       expect(find.text('Cycle is in Modules now'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('modules-arrange')));
+      await tester.tap(remove);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cycle'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('module-cycle-remove')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cycle-off-keep')));
+      await tester.tap(key('cycle-off-keep'));
+      // Close the dialog, then sample the reverse fill before it settles.
+      await tester.pump();
+      for (var i = 0; i < 10 && !tester.any(fill); i++) {
+        await tester.pump(moduleRemoveTime ~/ 12);
+      }
+      expect(fill, findsOneWidget);
+      expect(tester.getSize(row), size);
+      expect(add, findsNothing);
+      expect(remove, findsNothing);
       await tester.pumpAndSettle();
       expect(prefs.cycleEnabled, isFalse);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('module-cycle-quick-add')),
-        findsOneWidget,
-      );
+      expect(add, findsOneWidget);
+      expect(fill, findsNothing);
+      expect(tester.getSize(row), size);
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
     },
