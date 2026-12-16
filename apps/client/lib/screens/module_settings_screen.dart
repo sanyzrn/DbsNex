@@ -1,21 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../modules/module_registry.dart';
 import '../platform/nex_preferences.dart';
+import 'module_shelf_sheet.dart';
 import '../platform/nex_services.dart';
 import '../widgets/nex_shelf.dart';
 import 'tools/tool_catalog.dart';
 import 'tools_screen.dart' show nexToggleToolPin;
 
-/// Arranging tools and modules, in one place (2.8.3).
-///
-/// Pinning used to be a hold on a tile, which most people never found, and
-/// the pins and the modules kept the order they happened to be added in.
-/// Here every tool has its pin in plain sight, what is on the home screen is
-/// put in order by dragging, and so are the installed modules.
+/// Independent orders for the module shelf and its Home shortcuts.
 class ModuleSettingsScreen extends StatelessWidget {
   const ModuleSettingsScreen({
     super.key,
@@ -31,24 +29,37 @@ class ModuleSettingsScreen extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: NexAppBar(title: Text(l.moduleSettingsTitle)),
+      appBar: NexAppBar(title: Text(l.modulesSettingsLabel)),
       body: ListenableBuilder(
         listenable: preferences,
         builder: (context, _) {
-          final private = nexPrivateTools(
-            context,
-            biometricOnly: preferences.appLockBiometricOnly,
-          );
           final modules = nexModuleTools(
             context,
             services: services,
             preferences: preferences,
           );
-          final pinned = nexPinnedTools(
-            context,
-            services: services,
-            preferences: preferences,
-          );
+          final byId = {for (final tool in modules) tool.id: tool};
+          final pinned = [for (final id in preferences.pinnedTools) ?byId[id]];
+          Future<void> manage(NexTool tool) async {
+            final module = nexModulesById[tool.id.substring('module.'.length)]!;
+            final action = await showModuleShelfSheet(
+              context,
+              module,
+              installed: true,
+              pinned: preferences.isToolPinned(tool.id),
+            );
+            if (!context.mounted) return;
+            if (action == ModuleShelfAction.pin) {
+              await nexToggleToolPin(context, preferences, tool);
+            } else if (action == ModuleShelfAction.remove) {
+              await module.turnOff(
+                context,
+                services: services,
+                preferences: preferences,
+              );
+            }
+          }
+
           final quiet = theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           );
@@ -65,6 +76,9 @@ class ModuleSettingsScreen extends StatelessWidget {
               NexSpacing.lg + nexBottomInset(context),
             ),
             children: [
+              Text(l.modulesArrangePin, style: theme.textTheme.headlineMedium),
+              Text(l.modulesSettingsIntro, style: quiet),
+              const SizedBox(height: NexSpacing.lg),
               NexShelfHeading(
                 icon: Icons.push_pin_outlined,
                 title: l.moduleSettingsHome,
@@ -74,15 +88,19 @@ class ModuleSettingsScreen extends StatelessWidget {
               if (pinned.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: NexSpacing.md),
-                  child: Text(l.moduleSettingsHomeEmpty, style: quiet),
+                  child: Text(l.modulesNoPins, style: quiet),
                 )
               else
                 _Arranged(
                   listKey: 'arrange-home',
                   tools: pinned,
                   trailing: pin,
-                  onReorder: (ids) =>
-                      unawaited(preferences.setPinnedTools(ids)),
+                  onManage: manage,
+                  onReorder: (ids) => unawaited(
+                    preferences.setPinnedTools(
+                      _reordered(preferences.pinnedTools, ids),
+                    ),
+                  ),
                 ),
               const SizedBox(height: NexSpacing.lg),
               NexShelfHeading(
@@ -98,25 +116,21 @@ class ModuleSettingsScreen extends StatelessWidget {
                   listKey: 'arrange-modules',
                   tools: modules,
                   trailing: pin,
+                  onManage: manage,
                   onReorder: (ids) => unawaited(
-                    preferences.setModuleOrder([
-                      for (final id in ids) id.replaceFirst('module.', ''),
-                    ]),
+                    preferences.setModuleOrder(
+                      _reordered(preferences.moduleOrder, [
+                        for (final id in ids) id.substring('module.'.length),
+                      ]),
+                    ),
                   ),
                 ),
               const SizedBox(height: NexSpacing.lg),
-              NexShelfHeading(
-                icon: Icons.lock_outline,
-                title: l.toolsSectionPrivate,
+              Text(
+                l.modulesGripHelp,
+                textAlign: TextAlign.center,
+                style: quiet,
               ),
-              const SizedBox(height: NexSpacing.sm),
-              for (final (i, tool) in private.indexed)
-                NexGroupedRow(
-                  key: ValueKey('arrange-private-${tool.id}'),
-                  index: i,
-                  count: private.length,
-                  child: _ToolRow(tool: tool, trailing: pin(tool)),
-                ),
             ],
           );
         },
@@ -125,12 +139,23 @@ class ModuleSettingsScreen extends StatelessWidget {
   }
 }
 
+// Hidden pins and past installation choices keep their stored slots.
+List<String> _reordered(List<String> stored, List<String> visible) {
+  final slots = visible.toSet();
+  var next = 0;
+  return [
+    for (final id in stored) slots.contains(id) ? visible[next++] : id,
+    ...visible.skip(next),
+  ];
+}
+
 /// Tools in an order the person sets by dragging.
 class _Arranged extends StatelessWidget {
   const _Arranged({
     required this.listKey,
     required this.tools,
     required this.trailing,
+    required this.onManage,
     required this.onReorder,
   });
 
@@ -138,10 +163,18 @@ class _Arranged extends StatelessWidget {
   final List<NexTool> tools;
   final Widget Function(NexTool tool) trailing;
   final ValueChanged<List<String>> onReorder;
+  final ValueChanged<NexTool> onManage;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    void move(int from, int to) {
+      if (to < 0 || to >= tools.length || to == from) return;
+      final ids = [for (final tool in tools) tool.id];
+      ids.insert(to, ids.removeAt(from));
+      onReorder(ids);
+    }
+
     return ReorderableListView(
       key: ValueKey(listKey),
       shrinkWrap: true,
@@ -154,11 +187,7 @@ class _Arranged extends StatelessWidget {
           child: child,
         ),
       ),
-      onReorderItem: (from, to) {
-        final ids = [for (final t in tools) t.id];
-        ids.insert(to, ids.removeAt(from));
-        onReorder(ids);
-      },
+      onReorderItem: move,
       children: [
         for (final (i, tool) in tools.indexed)
           NexGroupedRow(
@@ -167,18 +196,50 @@ class _Arranged extends StatelessWidget {
             count: tools.length,
             child: _ToolRow(
               tool: tool,
+              onTap: () => onManage(tool),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   trailing(tool),
                   ReorderableDragStartListener(
                     index: i,
-                    child: Tooltip(
-                      message: l.moduleDragTip,
-                      child: const SizedBox(
-                        width: 44,
-                        height: 48,
-                        child: Icon(Icons.drag_indicator),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                            move(i, i - 1),
+                        const SingleActivator(
+                          LogicalKeyboardKey.arrowDown,
+                        ): () =>
+                            move(i, i + 1),
+                      },
+                      child: Focus(
+                        child: Tooltip(
+                          message: '${l.moduleDragTip} · ${tool.title}',
+                          child: SizedBox.square(
+                            dimension: 48,
+                            child: Center(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(
+                                    NexRadius.md,
+                                  ),
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                  ),
+                                ),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(NexSpacing.xs),
+                                  child: Icon(Icons.drag_indicator),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -192,16 +253,21 @@ class _Arranged extends StatelessWidget {
 }
 
 class _ToolRow extends StatelessWidget {
-  const _ToolRow({required this.tool, required this.trailing});
+  const _ToolRow({
+    required this.tool,
+    required this.onTap,
+    required this.trailing,
+  });
 
   final NexTool tool;
+  final VoidCallback onTap;
   final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return InkWell(
-      onTap: () => unawaited(tool.push(context)),
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
           start: NexSpacing.md,
@@ -240,6 +306,17 @@ class _PinButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
       tooltip: pinned ? l.unpinFromHome : l.pinToHome,
+      style: IconButton.styleFrom(
+        backgroundColor: pinned
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerLow,
+        side: BorderSide(
+          color: pinned ? scheme.primary : scheme.outlineVariant,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NexRadius.md),
+        ),
+      ),
       isSelected: pinned,
       onPressed: onPressed,
       icon: Icon(Icons.push_pin_outlined, color: scheme.onSurfaceVariant),

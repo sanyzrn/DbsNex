@@ -283,12 +283,19 @@ void main() {
           preferences: harness.preferences,
         ),
       );
+      final explore = find.textContaining('Explore');
+      await tester.ensureVisible(explore);
+      await tester.tap(explore);
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('module-pause'));
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('module-pause')),
+        card,
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.byKey(const ValueKey('module-pause')));
+      await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('module-pause-add')));
       await tester.pumpAndSettle();

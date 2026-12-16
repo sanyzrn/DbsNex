@@ -61,7 +61,7 @@ extension _TimelineSelection on TimelineScreenState {
   /// still wins its own gesture. Nothing changes the cards' layout or taps.
   void _onSelectionBackgroundTap(TapUpDetails details) {
     if (_guard.claim() || !_selecting) return;
-    const slop = 6.0; // logical pixels, on each edge
+    const slop = 12.0; // logical pixels, on each edge
     const probes = [
       Offset(-slop, -slop),
       Offset(0, -slop),

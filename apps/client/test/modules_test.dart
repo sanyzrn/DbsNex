@@ -93,15 +93,34 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final explore = find.textContaining(l10n.modulesExplore);
+        await tester.scrollUntilVisible(
+          explore,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(explore);
+        await tester.tap(explore);
+        await tester.pumpAndSettle();
         final card = find.byKey(const ValueKey('module-cycle'));
-        final compactHeight = tester.getSize(card).height;
         expect(find.text(cycle.about(l10n)), findsNothing);
+        await tester.scrollUntilVisible(
+          card,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await Scrollable.ensureVisible(tester.element(card), alignment: 0.45);
+        await tester.pumpAndSettle();
         await tester.tap(card);
         await tester.pumpAndSettle();
-        expect(tester.getSize(card).height, greaterThan(compactHeight));
         expect(find.text(cycle.about(l10n)), findsOneWidget);
         expect(harness.preferences.cycleEnabled, isFalse);
-        await tester.tap(find.text(cycle.title(l10n)));
+        await tester.tap(find.byType(CloseButton));
+        await tester.pumpAndSettle();
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(0);
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const ValueKey('modules-search')),
@@ -169,6 +188,8 @@ void main() {
 
     await show();
     expect(find.text('Nothing added yet'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('modules-explore')));
+    await tester.pumpAndSettle();
     for (final module in nexModules.where(
       (module) => !module.listedInModules,
     )) {
@@ -206,14 +227,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('module-cycle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('module-cycle-open')), findsOneWidget);
-    expect(find.byKey(const ValueKey('module-cycle-remove')), findsOneWidget);
-    // Added above Available.
-    expect(
-      tester.getTopLeft(find.text('Added')).dy,
-      lessThan(
-        tester.getTopLeft(find.byKey(const ValueKey('module-cycle'))).dy,
-      ),
-    );
+    expect(find.byKey(const ValueKey('module-cycle-remove')), findsNothing);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
 
     // What is coming is listed under it, with a badge and no button.
     await tester.scrollUntilVisible(
@@ -273,50 +289,34 @@ void main() {
       );
       await tester.pumpAndSettle();
       final prefs = harness.preferences;
-
-      await tester.tap(find.byKey(const ValueKey('module-cycle')));
+      await tester.tap(find.byKey(const ValueKey('modules-explore')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('module-cycle-add')));
+      await tester.tap(find.byKey(const ValueKey('module-cycle-quick-add')));
       await tester.pump();
       await tester.pump(moduleInstallTime ~/ 2);
-      // Mid-way: the bar and its step stand where the button was, and the
-      // module is not part of the app until the run is over.
       expect(find.byType(ModuleInstallProgress), findsOneWidget);
-      expect(find.text('Setting up'), findsOneWidget);
-      expect(find.byKey(const ValueKey('module-cycle-add')), findsNothing);
       expect(prefs.cycleEnabled, isFalse);
-
       await tester.pumpAndSettle();
       expect(prefs.cycleEnabled, isTrue);
       expect(find.byType(ModuleInstallProgress), findsNothing);
-      expect(find.byKey(const ValueKey('module-cycle-open')), findsOneWidget);
       expect(find.text('Cycle is in Modules now'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
-
+      await tester.tap(find.byKey(const ValueKey('modules-arrange')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cycle'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('module-cycle-remove')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('cycle-off-keep')));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(moduleRemoveTime ~/ 4);
-      // Taken apart where it stood, among the added, before it moves.
-      expect(prefs.cycleEnabled, isFalse);
-      expect(find.text('Removing from Modules'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('Added')).dy,
-        lessThan(
-          tester.getTopLeft(find.byKey(const ValueKey('module-cycle'))).dy,
-        ),
-      );
-
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('module-cycle-add')), findsOneWidget);
+      expect(prefs.cycleEnabled, isFalse);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byKey(const ValueKey('module-cycle'))).dy,
-        greaterThan(tester.getTopLeft(find.text('Available')).dy),
+        find.byKey(const ValueKey('module-cycle-quick-add')),
+        findsOneWidget,
       );
-      expect(find.text('Cycle removed'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
     },
@@ -342,9 +342,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('module-cycle')));
+    await tester.tap(find.byKey(const ValueKey('modules-explore')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('module-cycle-add')));
+    await tester.tap(find.byKey(const ValueKey('module-cycle-quick-add')));
     await tester.pump();
     await tester.pump();
     await tester.pump();

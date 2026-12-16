@@ -5,6 +5,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 ## Unreleased
 
 - **Clearer Daily Nudge notifications.** See the actual reminders and times first, with a useful fresh recap alongside them when available.
+- **Keep your selections near card corners.** A wider touch buffer keeps taps just outside a selected card from clearing your selection in both List and Grid.
+- **A compact module shelf.** Open My details for local counts and progress. Arrange your shelf and Home shortcuts independently in Module settings.
 
 ## v2.12.3
 

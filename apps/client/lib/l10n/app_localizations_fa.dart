@@ -4666,6 +4666,83 @@ class AppLocalizationsFa extends AppLocalizations {
       'برای جزئیات، کارت ماژول را لمس کنید. فقط آنچه نیاز دارید اضافه کنید.';
 
   @override
+  String get modulesWorkspace => 'فضای کاری نکس';
+
+  @override
+  String get modulesTagline =>
+      'چیزهایی که هر روز استفاده می‌کنی، دم دستت باشند.';
+
+  @override
+  String get modulesMine => 'ماژول‌های من';
+
+  @override
+  String get modulesExplore => 'کشف ماژول‌ها';
+
+  @override
+  String get modulesShelfTitle => 'قفسهٔ من';
+
+  @override
+  String get modulesDetailMode => 'جزئیات من';
+
+  @override
+  String get modulesCompactMode => 'جمع‌وجور';
+
+  @override
+  String get modulesDetailIntro => 'چیزی که توی ماژول‌ها داری، در یک نگاه.';
+
+  @override
+  String get modulesShelfHint => 'برای دیدن پیش‌نمایش، روی ماژول بزن.';
+
+  @override
+  String get modulesLocalFacts => 'این جزئیات از داده‌های روی دستگاهت می‌آیند.';
+
+  @override
+  String get modulesMoreTools => 'ماژول‌های بیشتر';
+
+  @override
+  String get modulesBrowse => 'مرور مجموعه';
+
+  @override
+  String get modulesDiscover => 'ابزار تازه پیدا کن';
+
+  @override
+  String get modulesDiscoverHint => 'فقط ماژول‌هایی که نیاز داری را اضافه کن.';
+
+  @override
+  String get modulesResults => 'نتیجهٔ جست‌وجو';
+
+  @override
+  String get modulesSettingsIntro =>
+      'ترتیب قفسه و میان‌برهای بالای یادداشت‌ها را تنظیم کن.';
+
+  @override
+  String get modulesSettingsLabel => 'تنظیمات ماژول‌ها';
+
+  @override
+  String get modulesArrangePin => 'چیدمان و پین‌ها';
+
+  @override
+  String get modulesNoPins => 'هنوز هیچ ماژولی روی صفحهٔ اصلی پین نشده است.';
+
+  @override
+  String modulesRecordLabel(String module) {
+    String _temp0 = intl.Intl.selectLogic(module, {
+      'parking': 'دفعات ثبت پارک',
+      'maintenance': 'دارایی‌های ثبت‌شده',
+      'occasions': 'مناسبت‌های ثبت‌شده',
+      'warranty': 'ضمانت‌نامه‌های ثبت‌شده',
+      'expenses': 'تراکنش‌های ثبت‌شده',
+      'cycle': 'دوره‌های ثبت‌شده',
+      'other': 'موارد ثبت‌شده',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get modulesGripHelp =>
+      'از دستگیره بکش؛ با کیبورد از کلیدهای بالا و پایین استفاده کن.';
+
+  @override
   String get modulesAdded => 'اضافه‌شده';
 
   @override
@@ -5205,6 +5282,10 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get vaultBackupHint =>
       'برای نسخهٔ قابل انتقال، در پشتیبان کامل برنامه «خزانه هم ذخیره شود» را انتخاب کنید و کد بازیابی را جدا نگه دارید.';
+
+  @override
+  String get vaultPinShortcutHint =>
+      'برای افزودن میان‌بر به صفحهٔ اصلی نکس، یکی از کارت‌ها را لمس کنید و نگه دارید.';
 
   @override
   String get vaultPrivacyHint =>
@@ -6967,7 +7048,8 @@ class AppLocalizationsFa extends AppLocalizations {
       'money': 'پول',
       'health': 'سلامت و عادت',
       'everyday': 'روزمره',
-      'work': 'امنیت و کار',
+      'work': 'نوشتن و کار',
+      'security': 'امنیت',
       'other': 'همه',
     });
     return '$_temp0';

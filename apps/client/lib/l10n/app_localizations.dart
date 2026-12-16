@@ -7436,6 +7436,132 @@ abstract class AppLocalizations {
   /// **'Tap a module for details. Add only what you need.'**
   String get modulesIntro;
 
+  /// No description provided for @modulesWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Nex workspace'**
+  String get modulesWorkspace;
+
+  /// No description provided for @modulesTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep what you use close. Find the rest when you need it.'**
+  String get modulesTagline;
+
+  /// No description provided for @modulesMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My modules'**
+  String get modulesMine;
+
+  /// No description provided for @modulesExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get modulesExplore;
+
+  /// No description provided for @modulesShelfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shelf'**
+  String get modulesShelfTitle;
+
+  /// No description provided for @modulesDetailMode.
+  ///
+  /// In en, this message translates to:
+  /// **'My details'**
+  String get modulesDetailMode;
+
+  /// No description provided for @modulesCompactMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get modulesCompactMode;
+
+  /// No description provided for @modulesDetailIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A snapshot of what’s in your modules.'**
+  String get modulesDetailIntro;
+
+  /// No description provided for @modulesShelfHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a module to open its preview.'**
+  String get modulesShelfHint;
+
+  /// No description provided for @modulesLocalFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'These details come from your device.'**
+  String get modulesLocalFacts;
+
+  /// No description provided for @modulesMoreTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Find more tools'**
+  String get modulesMoreTools;
+
+  /// No description provided for @modulesBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse the collection'**
+  String get modulesBrowse;
+
+  /// No description provided for @modulesDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover modules'**
+  String get modulesDiscover;
+
+  /// No description provided for @modulesDiscoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add only the tools you want in your workspace.'**
+  String get modulesDiscoverHint;
+
+  /// No description provided for @modulesResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results'**
+  String get modulesResults;
+
+  /// No description provided for @modulesSettingsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your shelf and the shortcuts above your notes.'**
+  String get modulesSettingsIntro;
+
+  /// No description provided for @modulesSettingsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Module settings'**
+  String get modulesSettingsLabel;
+
+  /// No description provided for @modulesArrangePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange & pin'**
+  String get modulesArrangePin;
+
+  /// No description provided for @modulesNoPins.
+  ///
+  /// In en, this message translates to:
+  /// **'No pinned module shortcuts yet.'**
+  String get modulesNoPins;
+
+  /// No description provided for @modulesRecordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{module, select, parking{Parking sessions} maintenance{Assets tracked} occasions{Saved occasions} warranty{Saved warranties} expenses{Transactions recorded} cycle{Periods recorded} other{Saved records}}'**
+  String modulesRecordLabel(String module);
+
+  /// No description provided for @modulesGripHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag by the grip. With a keyboard, use the up and down arrow keys.'**
+  String get modulesGripHelp;
+
   /// Section of modules that are on
   ///
   /// In en, this message translates to:
@@ -8329,6 +8455,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For a transferable copy, select Include vault in Complete app backup and keep its recovery code separately.'**
   String get vaultBackupHint;
+
+  /// Hint under the cards on the Private Vault screen for pinning private tool shortcuts to Nex Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch and hold a card to add a shortcut to the Nex home screen.'**
+  String get vaultPinShortcutHint;
 
   /// No description provided for @vaultPrivacyHint.
   ///
@@ -10883,7 +11015,7 @@ abstract class AppLocalizations {
   /// Filter chips on the Modules page (2.8.3)
   ///
   /// In en, this message translates to:
-  /// **'{kind, select, money{Money} health{Health and habits} everyday{Everyday} work{Security and work} other{All}}'**
+  /// **'{kind, select, money{Money} health{Health and habits} everyday{Everyday} work{Writing & work} security{Security} other{All}}'**
   String moduleCategory(String kind);
 
   /// On a module that is still to come: marks it as wanted (2.8.3)
