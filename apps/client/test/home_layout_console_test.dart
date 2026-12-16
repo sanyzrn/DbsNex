@@ -13,6 +13,14 @@ import 'support/nex_harness.dart';
 Finder _key(String group) => find.byKey(ValueKey('layout-console-$group'));
 Finder _option(String value) => find.byKey(ValueKey('layout-$value'));
 
+void _expectNoTouchInk(WidgetTester tester, Finder control) {
+  final ink = tester.widget<InkWell>(
+    find.descendant(of: control, matching: find.byType(InkWell)),
+  );
+  expect(ink.splashFactory, NoSplash.splashFactory);
+  expect(ink.highlightColor, Colors.transparent);
+}
+
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   expect(finder.hitTestable(), findsOneWidget);
   await tester.tap(finder);
@@ -51,6 +59,7 @@ void main() {
       for (final name in ['sections', 'view', 'arrange', 'density', 'scale']) {
         final key = _key(name);
         expect(key.hitTestable(), findsOneWidget);
+        _expectNoTouchInk(tester, key);
         expect(
           tester.getSize(key).height,
           greaterThanOrEqualTo(nexMinTapTarget),
@@ -75,6 +84,7 @@ void main() {
         'tool_dates',
       ]) {
         expect(_option(key).hitTestable(), findsOneWidget);
+        _expectNoTouchInk(tester, _option(key));
         expect(
           tester.getBottomLeft(_option(key)).dy,
           lessThan(tester.getTopLeft(_key('sections')).dy),
