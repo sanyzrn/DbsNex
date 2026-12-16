@@ -123,6 +123,7 @@ class _ModulesScreenState extends State<ModulesScreen>
   }
 
   Future<void> _preview(NexModule module) async {
+    if (_busy != null) return;
     final action = await showModuleShelfSheet(
       context,
       module,
@@ -131,6 +132,27 @@ class _ModulesScreenState extends State<ModulesScreen>
     if (!mounted) return;
     if (action == ModuleShelfAction.open) _open(module);
     if (action == ModuleShelfAction.add) await _add(module);
+    if (action == ModuleShelfAction.remove) await _remove(module);
+  }
+
+  Future<void> _remove(NexModule module) async {
+    if (_busy != null || !module.isOn(widget.preferences)) return;
+    setState(() => _busy = module.id);
+    try {
+      final removed = await module.turnOff(
+        context,
+        services: widget.services,
+        preferences: widget.preferences,
+      );
+      if (!mounted || !removed) return;
+      final l10n = AppLocalizations.of(context);
+      nexShowBanner(
+        context,
+        message: l10n.moduleRemovedBanner(module.title(l10n)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
   }
 
   void _open(NexModule module) {

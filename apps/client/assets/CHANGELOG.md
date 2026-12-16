@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Remove a module from its preview.** Tap an installed module and choose Remove without going into Module settings.
+
 ## v2.12.4
 
 - **Find older notes by month.** After Today, Yesterday and Last 7 days, the home timeline groups notes by month in your chosen Persian or Gregorian calendar.

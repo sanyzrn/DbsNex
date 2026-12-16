@@ -125,6 +125,57 @@ void main() {
     });
   }
 
+  testWidgets('installed preview can remove; keeping or deleting is explicit', (
+    tester,
+  ) async {
+    final prefs = harness.preferences;
+    final records = NexModuleStore(harness.services, 'habits');
+    await prefs.setModuleOn('habits', true);
+    await records.put('habit', 'one', {'name': 'Water'});
+    await show(
+      tester,
+      ModulesScreen(services: harness.services, preferences: prefs),
+    );
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    Finder key(String value) => find.byKey(ValueKey(value));
+    Future<void> openRemoval() async {
+      final card = key('module-habits-go');
+      await tester.ensureVisible(card);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(key('module-habits-open'), findsOneWidget);
+      await tester.tap(key('module-habits-remove'));
+      await tester.pumpAndSettle();
+      expect(key('module-habits-off-keep'), findsOneWidget);
+      expect(key('module-habits-off-delete'), findsOneWidget);
+      expect(prefs.isModuleOn('habits'), isTrue);
+      expect(await records.get('habit', 'one'), isNotNull);
+    }
+
+    await openRemoval();
+    await tester.tap(find.text(l10n.cancel));
+    await tester.pumpAndSettle();
+    expect(prefs.isModuleOn('habits'), isTrue);
+    expect(await records.get('habit', 'one'), isNotNull);
+
+    await openRemoval();
+    await tester.tap(key('module-habits-off-keep'));
+    await tester.pumpAndSettle();
+    expect(prefs.isModuleOn('habits'), isFalse);
+    expect(await records.get('habit', 'one'), isNotNull);
+    expect(key('module-habits-go'), findsNothing);
+
+    await prefs.setModuleOn('habits', true);
+    await tester.pumpAndSettle();
+    await openRemoval();
+    await tester.tap(key('module-habits-off-delete'));
+    await tester.pumpAndSettle();
+    expect(prefs.isModuleOn('habits'), isFalse);
+    expect(await records.get('habit', 'one'), isNull);
+    expect(key('module-habits-go'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Tools has Arrange; a pin there is one tap, and what is on '
       'home is listed first', (tester) async {
     final prefs = harness.preferences;
@@ -238,6 +289,18 @@ void main() {
     expect(find.byKey(const ValueKey('module-words')), findsNothing);
     expect(nexModuleCategory('gold'), 'money');
     expect(nexModuleCategory('somebody_elses'), 'everyday');
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('module-gold')),
+        matching: find.byType(ListTile),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('module-gold-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('module-gold-remove')), findsNothing);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('module-gold-quick-add')));
     await tester.pump();
