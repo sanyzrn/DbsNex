@@ -18,6 +18,7 @@ import '../../support/text_input.dart';
 /// the states a failed read leaves.
 part 'screen_flows.dart';
 part 'screen_states.dart';
+part 'screen_capture_review.dart';
 
 late NexTestHarness harness;
 late NexModuleStore store;
@@ -104,4 +105,5 @@ void main() {
 
   _flows();
   _states();
+  _captureReview();
 }

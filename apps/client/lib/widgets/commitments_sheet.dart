@@ -1,6 +1,7 @@
 import 'feature_label.dart';
 import '../platform/plan_widget_snapshot.dart';
 import 'plan_calendar_model.dart';
+import 'plan_loan_dues.dart';
 import 'plan_calendar_sheets.dart';
 import 'recurring_attachments.dart';
 import 'recurring_calendar.dart';

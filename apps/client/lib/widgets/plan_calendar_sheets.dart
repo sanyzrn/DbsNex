@@ -62,6 +62,12 @@ nexPlanKindStyle(BuildContext context, PlanEntryKind kind) {
       icon: Icons.unarchive_outlined,
       color: NexHue.amber.on(context),
     ),
+    PlanEntryKind.loanDue => (
+      label: l10n.planLoanDue,
+      shortLabel: l10n.planLoanDues,
+      icon: Icons.swap_horiz_outlined,
+      color: NexHue.slate.on(context),
+    ),
     PlanEntryKind.dailyNudge => (
       label: l10n.nudgeTitle,
       shortLabel: l10n.nudgeTitle,

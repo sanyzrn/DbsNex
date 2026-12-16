@@ -800,6 +800,42 @@ abstract class AppLocalizations {
   /// **'Next'**
   String get planNextPeriod;
 
+  /// No description provided for @planLoanDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Loan due'**
+  String get planLoanDue;
+
+  /// No description provided for @planLoanDues.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent & borrowed'**
+  String get planLoanDues;
+
+  /// No description provided for @planLoanDuesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry loading loan due dates'**
+  String get planLoanDuesRetry;
+
+  /// No description provided for @planDateOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Date only'**
+  String get planDateOnly;
+
+  /// No description provided for @planLoanReceivable.
+  ///
+  /// In en, this message translates to:
+  /// **'Receivable due'**
+  String get planLoanReceivable;
+
+  /// No description provided for @planLoanPayable.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment due'**
+  String get planLoanPayable;
+
   /// No description provided for @planWeek.
   ///
   /// In en, this message translates to:

@@ -587,6 +587,8 @@ extension _CommitmentList on _RecurringScreenState {
         await _openPlanNote(entry.note!);
       case PlanEntryKind.dailyNudge:
         await _openPlanNudge();
+      case PlanEntryKind.loanDue:
+        break; // Loans are never included in the widget snapshot.
     }
   }
 
@@ -610,21 +612,26 @@ extension _CommitmentList on _RecurringScreenState {
     preferences: widget.services.preferences,
   );
 
-  Widget _buildPlanCalendar(List<NexCommitment> shown) => RecurringCalendar(
-    commitments: shown,
-    scheduledNotes: _scheduledNotes,
-    loadNotes: widget.services.planNotes,
-    notesRevision: _planNotesRevision,
-    dailyNudgeEnabled: widget.services.preferences.dailyNudge,
-    dailyNudgeMinutes: widget.services.preferences.dailyNudgeMinutes,
-    dailyNudgeMemories: widget.services.preferences.dailyNudgeMemories,
-    solar: widget.services.solarCalendar,
-    onActions: (c) => unawaited(_actions(c)),
-    onOpenCommitment: (c) => unawaited(_edit(c)),
-    onOpenScheduledNote: (note) => unawaited(_openPlanScheduled(note)),
-    onOpenReminderNote: (note) => unawaited(_openPlanNote(note)),
-    onOpenArchiveNote: (note) => unawaited(_openPlanNote(note)),
-    onOpenDailyNudge: () => unawaited(_openPlanNudge()),
+  Widget _buildPlanCalendar(List<NexCommitment> shown) => PlanLoanDues(
+    services: widget.services,
+    builder: (context, dues, open) => RecurringCalendar(
+      loanDues: dues,
+      onOpenLoanDue: open,
+      commitments: shown,
+      scheduledNotes: _scheduledNotes,
+      loadNotes: widget.services.planNotes,
+      notesRevision: _planNotesRevision,
+      dailyNudgeEnabled: widget.services.preferences.dailyNudge,
+      dailyNudgeMinutes: widget.services.preferences.dailyNudgeMinutes,
+      dailyNudgeMemories: widget.services.preferences.dailyNudgeMemories,
+      solar: widget.services.solarCalendar,
+      onActions: (c) => unawaited(_actions(c)),
+      onOpenCommitment: (c) => unawaited(_edit(c)),
+      onOpenScheduledNote: (note) => unawaited(_openPlanScheduled(note)),
+      onOpenReminderNote: (note) => unawaited(_openPlanNote(note)),
+      onOpenArchiveNote: (note) => unawaited(_openPlanNote(note)),
+      onOpenDailyNudge: () => unawaited(_openPlanNudge()),
+    ),
   );
 
   List<Widget> _grouped(

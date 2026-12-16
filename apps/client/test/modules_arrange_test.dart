@@ -43,6 +43,9 @@ void main() {
     testWidgets('Home dock opens compact shelf and local details ($locale)', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(390, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final prefs = harness.preferences;
       await prefs.setLocale(locale);
       await prefs.setModuleOn('habits', true);
@@ -59,11 +62,37 @@ void main() {
       final l = lookupAppLocalizations(Locale(locale));
       await tester.tap(find.byTooltip(l.modulesTitle));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('module-habits-go')), findsOneWidget);
+      final shelfScroll = find
+          .descendant(
+            of: find.byType(ModulesScreen),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      final compactCard = find.byKey(const ValueKey('module-habits-go'));
+      await tester.scrollUntilVisible(
+        compactCard,
+        100,
+        scrollable: shelfScroll,
+      );
+      expect(compactCard, findsOneWidget);
       expect(find.text(l.pinHabitsProgress(0, 1)), findsNothing);
-      await tester.tap(find.text(l.modulesDetailMode));
+      final modeButton = find.byKey(const ValueKey('modules-details'));
+      await tester.ensureVisible(modeButton);
       await tester.pumpAndSettle();
+      expect(find.text(l.modulesDetailMode), findsOneWidget);
+      await tester.tap(modeButton.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text(l.modulesCompactMode), findsOneWidget);
       final card = find.byKey(const ValueKey('details-habits'));
+      // Details insert a privacy row above the lazy cards. The card may
+      // not be built yet at this viewport height, especially in Persian.
+      await tester.scrollUntilVisible(card, 100, scrollable: shelfScroll);
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
       expect(
         Directionality.of(tester.element(card)),
         locale == 'fa' ? TextDirection.rtl : TextDirection.ltr,
@@ -76,8 +105,21 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Private habit name'), findsNothing);
-      await tester.tap(find.text(l.modulesCompactMode));
+      await tester.scrollUntilVisible(
+        modeButton,
+        -100,
+        scrollable: shelfScroll,
+      );
       await tester.pumpAndSettle();
+      await tester.tap(modeButton.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text(l.modulesDetailMode), findsOneWidget);
+      await tester.scrollUntilVisible(
+        compactCard,
+        100,
+        scrollable: shelfScroll,
+      );
+      expect(compactCard, findsOneWidget);
       expect(card, findsNothing);
       expect(tester.takeException(), isNull);
     });

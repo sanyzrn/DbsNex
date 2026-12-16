@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'home_outlook.dart';
 import 'strings.dart';
 import 'totals.dart';
 import 'widgets.dart';
@@ -66,6 +67,7 @@ Widget instalmentHomeSummary(
             semanticsLabel: instalmentMoneySemantics(context, summaryDetail),
             style: theme.textTheme.bodySmall,
           ),
+          InstallmentHomeOutlook(totals: totals, unit: unit),
         ],
       ),
     ),

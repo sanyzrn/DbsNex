@@ -482,6 +482,24 @@ class AppLocalizationsFa extends AppLocalizations {
   String get planNextPeriod => 'بعدی';
 
   @override
+  String get planLoanDue => 'موعد قرض یا طلب';
+
+  @override
+  String get planLoanDues => 'قرض و طلب';
+
+  @override
+  String get planLoanDuesRetry => 'تلاش دوباره برای بارگیری موعدهای قرض و طلب';
+
+  @override
+  String get planDateOnly => 'بدون ساعت';
+
+  @override
+  String get planLoanReceivable => 'موعد دریافت طلب';
+
+  @override
+  String get planLoanPayable => 'موعد پرداخت بدهی';
+
+  @override
   String get planWeek => 'هفته';
 
   @override
