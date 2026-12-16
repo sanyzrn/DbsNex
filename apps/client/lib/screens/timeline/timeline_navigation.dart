@@ -452,7 +452,11 @@ extension _TimelineNavigation on TimelineScreenState {
     final key = note == null
         ? null
         : shelf ??
-              _bucketFor(note, DateTime(now.year, now.month, now.day), l10n).$1;
+              NexTimelineDateGroups(
+                now,
+                l10n,
+                solar: widget.preferences.solarCalendar,
+              ).bucketFor(note).$1;
     if (key != null && _model.collapsedGroups.contains(key)) {
       await _toggleGroup(key);
     }

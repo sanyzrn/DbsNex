@@ -38,6 +38,15 @@ const _enGregorianMonths = [
   'December',
 ];
 
+/// A month name in the chosen calendar and UI language.
+String nexCalendarMonthName(
+  int month, {
+  required bool solar,
+  required bool persian,
+}) => (solar
+    ? (persian ? nexPersianMonthNames : nexPersianMonthNamesLatin)
+    : (persian ? _faGregorianMonths : _enGregorianMonths))[month - 1];
+
 /// "20 Mehr 1405" or "12 October 2026" — the month in words, which reads at
 /// a glance where "1405/07/20" has to be worked out. With [time], the hour
 /// and minute follow, and never the seconds: they are for the Details list,
@@ -49,19 +58,11 @@ String nexReadableDate(
   bool time = false,
 }) {
   final local = value.toLocal();
-  final String date;
-  if (solar) {
-    final d = nexPersianDate(local);
-    final month = persian
-        ? nexPersianMonthNames[d.month - 1]
-        : nexPersianMonthNamesLatin[d.month - 1];
-    date = '${d.day} $month ${d.year}';
-  } else {
-    final month = persian
-        ? _faGregorianMonths[local.month - 1]
-        : _enGregorianMonths[local.month - 1];
-    date = '${local.day} $month ${local.year}';
-  }
+  final d = solar
+      ? nexPersianDate(local)
+      : (year: local.year, month: local.month, day: local.day);
+  final month = nexCalendarMonthName(d.month, solar: solar, persian: persian);
+  final date = '${d.day} $month ${d.year}';
   final clock =
       '${local.hour.toString().padLeft(2, '0')}:'
       '${local.minute.toString().padLeft(2, '0')}';

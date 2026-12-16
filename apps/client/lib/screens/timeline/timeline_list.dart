@@ -31,11 +31,13 @@ class _ArrivingRow {
 class _TimelineList extends StatefulWidget {
   const _TimelineList({
     required this.rows,
+    required this.fixedPrefix,
     required this.builder,
     required this.removedBuilder,
   });
 
   final List<_TimelineRow> rows;
+  final int Function(NexCardDensity) fixedPrefix;
   final Widget Function(BuildContext, _TimelineRow) builder;
   final Widget Function(BuildContext, _TimelineRow) removedBuilder;
 
@@ -381,6 +383,7 @@ class _TimelineListState extends State<_TimelineList> {
   Widget build(BuildContext context) => _ReadingList(
     key: _list,
     initialItemCount: _rows.length,
+    fixedPrefix: widget.fixedPrefix,
     findChildIndexCallback: (key) =>
         key is ValueKey<String> ? _indices[key.value] : null,
     itemBuilder: (context, index, animation) {

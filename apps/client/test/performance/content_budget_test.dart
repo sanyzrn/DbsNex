@@ -358,7 +358,7 @@ void main() {
     // own heading is on screen to be tapped. The heading's text is the
     // finder: it is what the row says, and it is stable where its widget
     // types are an implementation detail.
-    final header = find.text('Last week');
+    final header = find.text('Last 7 days');
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(CustomScrollView)),
     );

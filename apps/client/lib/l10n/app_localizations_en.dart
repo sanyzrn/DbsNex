@@ -1000,6 +1000,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineGroupYesterday => 'Yesterday';
 
   @override
+  String get timelineGroupRecentDays => 'Last 7 days';
+
+  @override
   String get timelineGroupWeek => 'Last week';
 
   @override

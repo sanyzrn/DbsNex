@@ -65,6 +65,20 @@ extension _TimelineListCards on TimelineScreenState {
       NexCardDensity.of(context) == NexCardDensity.readable &&
       (!widget.preferences.isNoteExpanded(note.id) || _wideTileOnly(note));
 
+  // The portion whose extent is guaranteed by NoteCard's tight layout.
+  // Readable tiles, expanded previews and standard captions can grow.
+  int _fixedListPrefix(_NoteGroup group, NexCardDensity density) {
+    if (density == NexCardDensity.readable) return 0;
+    final prefs = widget.preferences;
+    final firstVariable = group.notes.indexWhere(
+      (note) =>
+          prefs.isNoteExpanded(note.id) ||
+          (density == NexCardDensity.standard &&
+              note.caption?.trim().isNotEmpty == true),
+    );
+    return firstVariable < 0 ? group.notes.length : firstVariable;
+  }
+
   double _listOffsetEstimate(int index) {
     final insets = nexCardInsetsFor(context).vertical;
     final listRow = nexCardHeightFor(context, timelinePreview: true) + insets;
