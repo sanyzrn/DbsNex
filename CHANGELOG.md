@@ -7,6 +7,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **Clearer Home layout choices.** The Home layout panel names each choice and highlights the one in use.
 - **More room for large text on small screens.** Home layout and the note toolbar give labels more room, and Home keeps the date readable.
 - **Keep your place on Home.** Note groups update at midnight, changing grouping preserves the note you were reading even under its second tag, and a pinch leaves selected cards in view.
+- **Tidier note actions and Vault shortcuts.** Caption, tag and attachment buttons stay close together, and Vault shortcut icons match in Light mode.
 
 ## v2.12.5
 

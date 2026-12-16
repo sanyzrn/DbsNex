@@ -105,6 +105,9 @@ void main() {
           tester.getCenter(empty[i]).dx,
           lessThan(tester.getCenter(empty[i - 1]).dx),
         );
+        final leading = tester.getRect(empty[i - 1]);
+        final trailing = tester.getRect(empty[i]);
+        expect(leading.left - trailing.right, closeTo(NexSpacing.xs, 0.1));
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

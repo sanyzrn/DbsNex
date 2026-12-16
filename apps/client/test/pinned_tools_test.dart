@@ -16,6 +16,7 @@ import 'package:nex_client/screens/tools_screen.dart';
 import 'package:nex_client/screens/vault_screen.dart';
 import 'package:nex_client/widgets/module_peek.dart';
 import 'package:nex_client/widgets/nex_shelf.dart';
+import 'package:nex_ui/nex_ui.dart' show nexContrast;
 
 import 'support/home_menu_flows.dart';
 
@@ -410,6 +411,19 @@ void main() {
           expect(byIcon(icon), findsOneWidget);
           expect(byIcon(Icons.favorite_border_rounded), findsOneWidget);
           expect(byIcon(Icons.lock_rounded), findsOneWidget);
+          final foreground =
+              brightness == Brightness.light ||
+                  nexContrast(Colors.white, face.color!) >= 4.5
+              ? Colors.white
+              : Colors.black;
+          expect(nexContrast(foreground, face.color!), greaterThanOrEqualTo(3));
+          for (final glyph in [
+            icon,
+            Icons.favorite_border_rounded,
+            Icons.lock_rounded,
+          ]) {
+            expect(tester.widget<Icon>(byIcon(glyph)).color, foreground);
+          }
           expect(find.byTooltip(names[i]), findsOneWidget);
           expect(find.text(names[i]), findsNothing);
           final lockCenter = tester.getCenter(byIcon(Icons.lock_rounded));

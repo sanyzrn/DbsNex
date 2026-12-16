@@ -363,7 +363,11 @@ class _VaultShortcut extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final hue = tool.hue.on(context);
-    final foreground = nexContrast(Colors.white, hue) >= 4.5
+    // Light-theme tiles use white pictograms, not body text. The tool hues
+    // have enough contrast for these icons without changing the tile colors.
+    final foreground =
+        Theme.of(context).brightness == Brightness.light ||
+            nexContrast(Colors.white, hue) >= 4.5
         ? Colors.white
         : Colors.black;
     return Semantics(

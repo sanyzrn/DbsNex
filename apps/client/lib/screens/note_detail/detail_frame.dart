@@ -172,8 +172,8 @@ extension _DetailFrame on _NoteDetailSheetState {
   }
 }
 
-/// Keep the three empty-state actions aligned without imposing a fixed
-/// layout on populated notes, or clipping labels at large text sizes.
+/// Keep the three empty-state actions close together. Give each a ceiling,
+/// not a fixed width, so short labels don't leave gaps between their chips.
 class _EmptyDetailActions extends StatelessWidget {
   const _EmptyDetailActions({required this.children});
 
@@ -200,10 +200,11 @@ class _EmptyDetailActions extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 7 * nexMinTapTarget),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 for (final (index, child) in children.indexed) ...[
                   if (index > 0) const SizedBox(width: NexSpacing.xs),
-                  Expanded(child: child),
+                  Flexible(child: child),
                 ],
               ],
             ),
