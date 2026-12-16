@@ -237,11 +237,11 @@ void main() {
       // The final grid row has one card, so its neighbouring slot is empty.
       // Under the final list card there is room for both touch positions.
       final near = grid
-          ? Offset(rect.right + 3, rect.center.dy)
-          : Offset(rect.center.dx, rect.bottom + 3);
+          ? Offset(rect.right + 9, rect.center.dy)
+          : Offset(rect.center.dx, rect.bottom + 9);
       final far = grid
-          ? Offset(rect.right + 12, rect.center.dy)
-          : Offset(rect.center.dx, rect.bottom + 12);
+          ? Offset(rect.right + 24, rect.center.dy)
+          : Offset(rect.center.dx, rect.bottom + 24);
       expect(rect.contains(near), isFalse);
       await tester.tapAt(near);
       await tester.pumpAndSettle();
@@ -260,6 +260,43 @@ void main() {
       expect(bar(), findsNothing);
     });
   }
+
+  testWidgets('a tap between four grid cards keeps the selection', (
+    tester,
+  ) async {
+    await harness.services.captureText('delta note');
+    await harness.services.refreshTimeline();
+    await harness.preferences.setTimelineGrid(true);
+    await open(tester);
+
+    final cards = find.byType(NexNoteGridCard);
+    expect(cards, findsNWidgets(4));
+    final upper = [tester.getRect(cards.at(0)), tester.getRect(cards.at(1))]
+      ..sort((a, b) => a.left.compareTo(b.left));
+    final lower = [tester.getRect(cards.at(2)), tester.getRect(cards.at(3))]
+      ..sort((a, b) => a.left.compareTo(b.left));
+    final gap = Offset(
+      (upper.first.right + upper.last.left) / 2,
+      (upper.first.bottom + lower.first.top) / 2,
+    );
+    expect([...upper, ...lower].any((rect) => rect.contains(gap)), isFalse);
+
+    final ids = tester
+        .widgetList<NexNoteGridCard>(cards)
+        .map((card) => card.note.id)
+        .toList();
+    for (final id in ids) {
+      await tester.tap(find.byKey(ValueKey('note-pick-$id')));
+      await tester.pumpAndSettle();
+      expect(count('1 selected'), findsOneWidget);
+      await tester.tapAt(gap);
+      await tester.pumpAndSettle();
+      expect(count('1 selected'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('pick-shield-$id')));
+      await tester.pumpAndSettle();
+      expect(bar(), findsNothing);
+    }
+  });
 
   testWidgets('copy puts every picked note on the clipboard', (tester) async {
     await open(tester);

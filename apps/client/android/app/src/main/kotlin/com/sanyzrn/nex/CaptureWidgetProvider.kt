@@ -67,9 +67,7 @@ class CaptureWidgetProvider : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.capture_widget)
         val accent = NexWidgetAppearance.accent(context)
         NexWidgetAppearance.applyTint(views, R.id.nex_widget_capture_fill, accent)
-        val foreground = accent?.let { NexWidgetAppearance.foreground(it) }
-            ?: context.getColor(R.color.nex_widget_on_accent)
-        NexWidgetAppearance.applyTint(views, R.id.nex_widget_capture_plus, foreground)
+        NexWidgetAppearance.applyTint(views, R.id.nex_widget_capture_plus, accent?.let(NexWidgetAppearance::foreground))
         views.setContentDescription(R.id.nex_widget_capture_root, display.getString(R.string.widget_a11y_capture_note))
         views.setOnClickPendingIntent(R.id.nex_widget_capture_root, NexWidgetActions.textCapture(context))
         return views

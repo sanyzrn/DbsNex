@@ -323,6 +323,11 @@ void main() {
       expect(nexLooksLikeMarkdown('| a | b |\n|---|---|'), isTrue);
       expect(nexLooksLikeMarkdown('see [the docs](https://x.dev)'), isTrue);
       expect(nexLooksLikeMarkdown('- مورد اول\n- مورد دوم'), isTrue);
+      expect(nexLooksLikeMarkdown('~~~text\nمتن خام فارسی\n~~~'), isTrue);
+      expect(
+        nexLooksLikeMarkdown('متن[^یادداشت].\n\n[^یادداشت]: توضیح پانوشت.'),
+        isTrue,
+      );
     });
 
     test('says no to ordinary prose', () {
