@@ -185,18 +185,31 @@ class _EmptyDetailActions extends StatelessWidget {
     if (scale > 1.3) {
       return Wrap(spacing: NexSpacing.xs, children: children);
     }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        maxWidth: 6 * nexMinTapTarget + NexSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          for (final (index, child) in children.indexed) ...[
-            if (index > 0) const SizedBox(width: NexSpacing.xs),
-            Expanded(child: child),
-          ],
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 5 * nexMinTapTarget + NexSpacing.sm) {
+          return Wrap(spacing: NexSpacing.xs, children: children);
+        }
+        // The default avatar reserves a full chip-height slot for a 16dp
+        // icon, which clips the English label in equal-width cells.
+        return ChipTheme(
+          data: ChipTheme.of(context).copyWith(
+            avatarBoxConstraints: const BoxConstraints.tightFor(width: 16),
+            labelPadding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 7 * nexMinTapTarget),
+            child: Row(
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index > 0) const SizedBox(width: NexSpacing.xs),
+                  Expanded(child: child),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

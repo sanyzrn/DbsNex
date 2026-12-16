@@ -557,8 +557,22 @@ const template = `sample`;
         await tester.tapAt(point);
         await tester.pumpAndSettle();
         expect(transform.value.getMaxScaleOnAxis(), 1);
+
+        // Aligning the zoom control can leave the compact sheet at its lower
+        // scroll limit. Give the sheet room to move before testing the handoff.
+        const scrollRoom = 48.0;
+        expect(
+          sheetScroll.maxScrollExtent - sheetScroll.minScrollExtent,
+          greaterThanOrEqualTo(scrollRoom),
+        );
+        if (sheetScroll.extentAfter < scrollRoom) {
+          sheetScroll.jumpTo(sheetScroll.maxScrollExtent - scrollRoom);
+          await tester.pumpAndSettle();
+        }
+        expect(viewport.hitTestable(), findsOneWidget);
+        final beforeUnzoomedDrag = sheetScroll.pixels;
         await dragPage(const Offset(0, -8), 14);
-        expect(sheetScroll.pixels, greaterThan(offset));
+        expect(sheetScroll.pixels, greaterThan(beforeUnzoomedDrag));
       },
     );
 
