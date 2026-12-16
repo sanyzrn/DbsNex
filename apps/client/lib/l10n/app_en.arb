@@ -3058,6 +3058,8 @@
   "planParkingAbout": "One tap saves where the car is: the spot on a map, the floor and pillar, a photo and a note. A reminder before the parking time runs out.",
   "@planParkingAbout": {"description": "Planned module: parking spot"},
   "planTelegramTitle": "Telegram bridge",
+  "planDeviceInfoTitle": "My Device",
+  "planDeviceInfoAbout": "See your phone’s model, Android version, battery level, and available storage in one place.",
   "planExerciseAbout": "Desk movement breaks for long workdays, with gentle shoulder and wrist stretches and short walks.",
   "planExerciseTitle": "Exercise",
   "planMeditationAbout": "Short guided sessions for taking a quiet break or resetting your focus.",

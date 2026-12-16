@@ -61,6 +61,13 @@ void main() {
     }
   });
 
+  test('My Device is a planned entry, not an available module', () {
+    final plan = nexModulePlans.singleWhere((plan) => plan.id == 'device-info');
+    expect(plan.stage, NexModuleStage.planned);
+    expect(nexModulesById.containsKey(plan.id), isFalse);
+    expect(nexModuleActive(plan.id, harness.preferences), isFalse);
+  });
+
   test('all modules start off in a fresh install', () {
     expect(nexModulesOn(harness.preferences), isEmpty);
   });
@@ -158,6 +165,24 @@ void main() {
             of: calendar,
             matching: find.byType(ButtonStyleButton),
           ),
+          findsNothing,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('modules-search')),
+          l10n.planDeviceInfoTitle,
+        );
+        await tester.pumpAndSettle();
+        final device = find.byKey(const ValueKey('plan-device-info'));
+        expect(device, findsOneWidget);
+        expect(
+          find.descendant(
+            of: device,
+            matching: find.text(l10n.moduleStagePlanned),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('module-device-info-quick-add')),
           findsNothing,
         );
         expect(tester.takeException(), isNull);

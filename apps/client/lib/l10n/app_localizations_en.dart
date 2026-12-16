@@ -4967,6 +4967,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planTelegramTitle => 'Telegram bridge';
 
   @override
+  String get planDeviceInfoTitle => 'My Device';
+
+  @override
+  String get planDeviceInfoAbout =>
+      'See your phone’s model, Android version, battery level, and available storage in one place.';
+
+  @override
   String get planExerciseAbout =>
       'Desk movement breaks for long workdays, with gentle shoulder and wrist stretches and short walks.';
 

@@ -4905,6 +4905,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get planTelegramTitle => 'پل تلگرام';
 
   @override
+  String get planDeviceInfoTitle => 'دستگاه من';
+
+  @override
+  String get planDeviceInfoAbout =>
+      'مدل گوشی، نسخهٔ اندروید، وضعیت باتری و فضای خالی دستگاه را یک‌جا ببینید.';
+
+  @override
   String get planExerciseAbout =>
       'حرکت‌های سبک پشت میز برای کارمندان، مثل کشش ملایم شانه و مچ، همراه با قدم‌زدن‌های کوتاه.';
 
