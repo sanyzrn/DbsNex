@@ -70,16 +70,10 @@ extension _DetailFrame on _NoteDetailSheetState {
       const SizedBox(height: NexSpacing.md),
     ];
     final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final groupEmptyActions = snippet == null && !archived && _canAttach(note);
     final showCaptionAction =
-        snippet == null &&
-        !archived &&
-        _canAttach(note) &&
-        (note.caption?.trim().isEmpty ?? true) &&
-        (note.tags.isEmpty || _attachments.isEmpty);
+        groupEmptyActions && (note.caption?.trim().isEmpty ?? true);
     final attachAction = _attachChip(note, l10n);
-    final showActionsBelowTags = showCaptionAction && note.tags.isNotEmpty;
-    final compactEmptyDetails =
-        showCaptionAction && !showActionsBelowTags && attachAction != null;
     final captionAction = showCaptionAction
         ? ActionChip(
             key: const ValueKey('detail-caption-add'),
@@ -94,41 +88,44 @@ extension _DetailFrame on _NoteDetailSheetState {
       label: Text(l10n.tag),
       onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
     );
+    final filledTagRow = <Widget>[
+      for (final tag in note.tags)
+        TagChip(
+          tag: tag,
+          strings: nexCardStrings(context),
+          onRemove: archived ? null : () => unawaited(_removeTag(note, tag)),
+        ),
+      if (!archived && (!groupEmptyActions || note.tags.isNotEmpty)) tagAction,
+      if (!groupEmptyActions) ?attachAction,
+      // Threads stay with the tags, never in the empty-actions row.
+      for (final thread in _threads)
+        ActionChip(
+          avatar: const Icon(Icons.timeline_outlined, size: 16),
+          label: Text(thread.name),
+          onPressed: () => unawaited(_openThread(thread)),
+        ),
+    ];
+    final emptyActions = <Widget>[
+      if (groupEmptyActions) ...[
+        ?captionAction,
+        if (note.tags.isEmpty) tagAction,
+        ?attachAction,
+      ],
+    ];
     final footer = <Widget>[
       ..._attachmentStrip(context, note, l10n),
       const SizedBox(height: NexSpacing.md),
-      Wrap(
-        spacing: NexSpacing.xs,
-        children: [
-          if (compactEmptyDetails)
-            _EmptyDetailActions(
-              children: [captionAction!, tagAction, attachAction],
-            )
-          else if (!showActionsBelowTags)
-            ?captionAction,
-          for (final tag in note.tags)
-            TagChip(
-              tag: tag,
-              strings: nexCardStrings(context),
-              onRemove: archived
-                  ? null
-                  : () => unawaited(_removeTag(note, tag)),
-            ),
-          if (!archived && !compactEmptyDetails) tagAction,
-          if (!compactEmptyDetails && !showActionsBelowTags) ?attachAction,
-          // Threads sit with the tags: both say what a note
-          // belongs with, and neither moves it anywhere.
-          for (final thread in _threads)
-            ActionChip(
-              avatar: const Icon(Icons.timeline_outlined, size: 16),
-              label: Text(thread.name),
-              onPressed: () => unawaited(_openThread(thread)),
-            ),
-        ],
-      ),
-      if (showActionsBelowTags) ...[
-        const SizedBox(height: NexSpacing.xs),
-        Wrap(spacing: NexSpacing.xs, children: [captionAction!, attachAction!]),
+      if (filledTagRow.isNotEmpty)
+        Wrap(spacing: NexSpacing.xs, children: filledTagRow),
+      if (emptyActions.isNotEmpty) ...[
+        if (filledTagRow.isNotEmpty) const SizedBox(height: NexSpacing.xs),
+        if (emptyActions.length == 3)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _EmptyDetailActions(children: emptyActions),
+          )
+        else
+          Wrap(spacing: NexSpacing.xs, children: emptyActions),
       ],
       // Nothing to ask of a note put away (2.3.3): the AI
       // workspace comes back with the note.
