@@ -219,6 +219,28 @@ void main() {
     expect(selectedOf(tester, 'beta note'), isNull);
   });
 
+  testWidgets('a pinch cannot fold away a selected card', (tester) async {
+    await open(tester);
+    await select(tester, 'gamma note');
+    final center = tester.getCenter(card('gamma note'));
+    final left = await tester.startGesture(
+      center - const Offset(80, 0),
+      pointer: 1,
+    );
+    final right = await tester.startGesture(
+      center + const Offset(80, 0),
+      pointer: 2,
+    );
+    await left.moveBy(const Offset(38, 0));
+    await right.moveBy(const Offset(-38, 0));
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+    expect(harness.preferences.collapsedTimelineGroups, isEmpty);
+    expect(selectedOf(tester, 'gamma note'), isTrue);
+    expect(bar(), findsOneWidget);
+  });
+
   for (final grid in [false, true]) {
     testWidgets('a near miss keeps the selection, grid=$grid', (tester) async {
       await harness.preferences.setTimelineGrid(grid);
@@ -513,7 +535,12 @@ void main() {
     tester,
   ) async {
     await open(tester);
+    final searchFocus = tester
+        .widget<TextField>(find.byType(TextField))
+        .focusNode!;
+    expect(searchFocus.canRequestFocus, isTrue);
     await select(tester, 'alpha note');
+    expect(searchFocus.canRequestFocus, isFalse);
     expect(selectedOf(tester, 'beta note'), isFalse);
     // No menu of one note's actions in the middle of a choice (2.8.6).
     await tester.longPress(card('beta note'));

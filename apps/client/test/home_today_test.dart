@@ -97,6 +97,26 @@ void main() {
     expect(top(tags), lessThan(top(card)));
   });
 
+  testWidgets('showing the recap in Home layout refreshes it on dismissal', (
+    tester,
+  ) async {
+    await h.preferences.setShowDaySummary(false);
+    await h.preferences.setBriefStyle(NexBriefStyle.report);
+    await h.services.captureText('A thought for the recap');
+    await open(tester);
+    final home = tester.state<TimelineScreenState>(find.byType(TimelineScreen));
+    final passes = home.debugBriefPasses;
+    await openFullHomeLayout(tester);
+    await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('layout-summary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('timeline-recap')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(home.debugBriefPasses, greaterThan(passes));
+  });
+
   testWidgets('the wordmark gives the bar to the field while searching', (
     tester,
   ) async {
@@ -208,5 +228,10 @@ void main() {
       find.descendant(of: find.byType(TimelineStickyDay), matching: header),
       findsOneWidget,
     );
+    await tester.tap(find.byType(NexLivingLogotype));
+    await tester.pumpAndSettle();
+    final view = tester.widget<CustomScrollView>(list);
+    expect(view.controller!.offset, view.controller!.position.minScrollExtent);
+    expect(chip(), isNull);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -167,12 +168,11 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
     _LayoutKey.view => l.timelineView,
     _LayoutKey.arrange => l.timelineArrange,
     _LayoutKey.density => l.cardDensity,
-    _LayoutKey.scale => l.readerTextSize,
+    _LayoutKey.scale => l.uiScale,
   };
 
   String _fullCaption(_LayoutKey key, AppLocalizations l) => switch (key) {
     _LayoutKey.sections => l.layoutShowSection,
-    _LayoutKey.scale => l.uiScale,
     _ => _caption(key, l),
   };
 
@@ -280,36 +280,33 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
     AppLocalizations l,
     List<_Choice> choices,
   ) {
-    final count = choices.where((choice) => choice.active).length;
-    final active = choices.firstWhere(
-      (choice) => choice.active,
-      orElse: () => choices[1],
-    );
-    final digits = nexDigits('$count', persian: l.localeName == 'fa');
-    final caption = _caption(key, l);
-    final description =
-        '${_fullCaption(key, l)}: ${key == _LayoutKey.sections ? digits : active.label}';
+    final selected = choices.where((choice) => choice.active);
+    final active = selected.firstOrNull;
+    final value = key == _LayoutKey.sections
+        ? nexDigits('${selected.length}', persian: l.localeName == 'fa')
+        : active?.label ??
+              NumberFormat.percentPattern(l.localeName)
+                  .format(widget.preferences.uiScale);
     return _ConsoleButton(
       key: ValueKey('layout-console-${key.name}'),
-      label: description,
+      label: '${_fullCaption(key, l)}: $value',
       expanded: _open == key,
       onTap: () => setState(() => _open = _open == key ? null : key),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (key == _LayoutKey.sections)
-            _ScaleMark(digits)
-          else if (key == _LayoutKey.view)
+          if (key == _LayoutKey.view)
             NexIconTurn(
               icon: widget.preferences.timelineGrid
                   ? Icons.grid_view_rounded
                   : Icons.view_agenda_outlined,
               size: 20,
             )
-          else
+          else if (key != _LayoutKey.sections && active != null)
             active.face,
+          if (key == _LayoutKey.sections || active == null) _ScaleMark(value),
           const SizedBox(height: NexSpacing.xs),
-          _ConsoleLabel(caption, centered: true),
+          _ConsoleLabel(_caption(key, l), centered: true),
         ],
       ),
     );
@@ -380,12 +377,18 @@ class _ChoiceWell extends StatelessWidget {
               builder: (context, constraints) {
                 const gap = NexSpacing.xs;
                 final width = constraints.maxWidth;
-                final columns = sections
-                    ? (width >= 270 &&
-                              MediaQuery.textScalerOf(context).scale(12) < 19
-                          ? 3
-                          : 2)
-                    : choices.length;
+                final largeText =
+                    MediaQuery.textScalerOf(context).scale(12) >= 19;
+                final singleRow =
+                    !sections && !largeText && width >= choices.length * 64;
+                if (singleRow) {
+                  return _SlidingChoices(choices: choices);
+                }
+                final columns = width < 160
+                    ? 1
+                    : sections && width >= 270 && !largeText
+                    ? 3
+                    : 2;
                 final tileWidth = (width - gap * (columns - 1)) / columns;
                 return Wrap(
                   spacing: gap,
@@ -394,26 +397,7 @@ class _ChoiceWell extends StatelessWidget {
                     for (final choice in choices)
                       SizedBox(
                         width: tileWidth,
-                        child: _ConsoleButton(
-                          key: ValueKey('layout-${choice.key}'),
-                          label: choice.label,
-                          active: choice.active,
-                          toggle: sections,
-                          onTap: choice.select,
-                          child: sections
-                              ? Row(
-                                  children: [
-                                    choice.face,
-                                    const SizedBox(width: NexSpacing.xs),
-                                    Expanded(
-                                      child: _ConsoleLabel(choice.label),
-                                    ),
-                                    if (choice.active)
-                                      const Icon(Icons.check_rounded, size: 13),
-                                  ],
-                                )
-                              : choice.face,
-                        ),
+                        child: _ChoiceTile(choice: choice, toggle: sections),
                       ),
                   ],
                 );
@@ -430,6 +414,109 @@ class _ChoiceWell extends StatelessWidget {
   }
 }
 
+/// A single highlight follows the selected choice on a row. At larger text
+/// sizes the choices wrap and each paints its own highlight.
+class _SlidingChoices extends StatelessWidget {
+  const _SlidingChoices({required this.choices});
+
+  final List<_Choice> choices;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = NexSpacing.xs;
+      final selected = choices.indexWhere((choice) => choice.active);
+      final tileWidth =
+          (constraints.maxWidth - gap * (choices.length - 1)) / choices.length;
+      return Stack(
+        children: [
+          if (selected >= 0)
+            AnimatedPositionedDirectional(
+              start: selected * (tileWidth + gap),
+              width: tileWidth,
+              top: 0,
+              bottom: 0,
+              duration: NexMotion.of(context, NexMotion.standard),
+              curve: NexMotion.moveCurve,
+              child: DecoratedBox(decoration: _choiceFill(context, true)),
+            ),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, choice) in choices.indexed) ...[
+                  if (index > 0) const SizedBox(width: gap),
+                  Expanded(child: _ChoiceTile(choice: choice, sliding: true)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    required this.choice,
+    this.toggle = false,
+    this.sliding = false,
+  });
+
+  final _Choice choice;
+  final bool toggle;
+  final bool sliding;
+
+  @override
+  Widget build(BuildContext context) => _ConsoleButton(
+    key: ValueKey('layout-${choice.key}'),
+    label: choice.label,
+    active: choice.active,
+    toggle: toggle,
+    sliding: sliding,
+    onTap: choice.select,
+    child: toggle
+        ? Row(
+            children: [
+              choice.face,
+              const SizedBox(width: NexSpacing.xs),
+              Expanded(child: _ConsoleLabel(choice.label)),
+              // Reserve the mark's space so toggling cannot rewrap the label.
+              Opacity(
+                opacity: choice.active ? 1 : 0,
+                child: const Icon(Icons.check_rounded, size: 13),
+              ),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              choice.face,
+              const SizedBox(height: NexSpacing.xs),
+              _ConsoleLabel(choice.label, centered: true),
+            ],
+          ),
+  );
+}
+
+BoxDecoration _choiceFill(
+  BuildContext context,
+  bool selected, {
+  bool option = false,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return BoxDecoration(
+    color: selected
+        ? scheme.primaryContainer
+        : option
+        ? scheme.surfaceContainerHighest.withValues(alpha: 0.62)
+        : Colors.transparent,
+    borderRadius: BorderRadius.circular(NexRadius.md),
+    border: Border.all(color: selected ? scheme.primary : Colors.transparent),
+  );
+}
+
 class _ConsoleButton extends StatelessWidget {
   const _ConsoleButton({
     super.key,
@@ -439,6 +526,7 @@ class _ConsoleButton extends StatelessWidget {
     this.expanded,
     this.active = false,
     this.toggle = false,
+    this.sliding = false,
   });
 
   final String label;
@@ -447,6 +535,7 @@ class _ConsoleButton extends StatelessWidget {
   final bool? expanded;
   final bool active;
   final bool toggle;
+  final bool sliding;
 
   @override
   Widget build(BuildContext context) {
@@ -467,17 +556,9 @@ class _ConsoleButton extends StatelessWidget {
         child: AnimatedContainer(
           duration: NexMotion.of(context, NexMotion.fast),
           curve: NexMotion.curve,
-          decoration: BoxDecoration(
-            color: selected
-                ? scheme.primaryContainer
-                : expanded == null
-                ? scheme.surfaceContainerHighest.withValues(alpha: 0.62)
-                : Colors.transparent,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected ? scheme.primary : Colors.transparent,
-            ),
-          ),
+          decoration: sliding
+              ? null
+              : _choiceFill(context, selected, option: expanded == null),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

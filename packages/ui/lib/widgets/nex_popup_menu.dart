@@ -338,9 +338,10 @@ Future<T?> _showDirectionalMenu<T>(
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final anchor = context.findRenderObject()! as RenderBox;
   final direction = Directionality.of(context);
-  final anchorPoint = anchor.localToGlobal(
-    AlignmentDirectional.centerEnd.resolve(direction).alongSize(anchor.size),
-  );
+  final initialAnchor = anchor.localToGlobal(Offset.zero) & anchor.size;
+  final anchorPoint =
+      initialAnchor.topLeft +
+      AlignmentDirectional.centerEnd.resolve(direction).alongSize(anchor.size);
   final localizations = MaterialLocalizations.of(context);
   return navigator.push(
     _NexDirectionalMenuRoute<T>(
@@ -363,44 +364,56 @@ Future<T?> _showDirectionalMenu<T>(
           orElse: () => regions.first,
         );
         return themes.wrap(
-          CustomSingleChildLayout(
-            delegate: _DirectionalMenuLayout(
-              above: above,
-              anchor: (anchor.localToGlobal(Offset.zero) & anchor.size).shift(
-                -region.topLeft,
-              ),
-              insets: EdgeInsets.fromLTRB(
-                media.padding.left + NexSpacing.sm,
-                math.max(media.padding.top, media.viewPadding.top) +
-                    NexSpacing.sm,
-                media.padding.right + NexSpacing.sm,
-                math.max(media.padding.bottom, media.viewInsets.bottom) +
-                    NexSpacing.sm,
-              ),
-              direction: direction,
-            ),
-            child: AnimatedBuilder(
-              animation: animation,
-              builder: (context, child) {
-                final progress = NexMotion.curve.transform(animation.value);
-                return FadeTransition(
-                  opacity: AlwaysStoppedAnimation(progress),
-                  child: ClipRect(
-                    clipBehavior: progress == 1 ? Clip.none : Clip.hardEdge,
-                    clipper: NexMenuRevealClipper(above, progress),
-                    child: child,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // The opener can be replaced while the popup is still up, for
+              // example when a narrow layout becomes a wide one.
+              final currentAnchor = anchor.attached && anchor.hasSize
+                  ? anchor.localToGlobal(Offset.zero) & anchor.size
+                  : initialAnchor;
+              final bounds = Offset.zero & constraints.biggest;
+              final insets = EdgeInsets.fromLTRB(
+                math.max(media.padding.left, media.viewInsets.left),
+                math.max(media.viewPadding.top, media.viewInsets.top),
+                math.max(media.padding.right, media.viewInsets.right),
+                math.max(media.viewPadding.bottom, media.viewInsets.bottom),
+              );
+              final safeBounds = insets.deflateRect(bounds);
+              final safe = (safeBounds.isEmpty ? bounds : safeBounds).deflate(
+                NexSpacing.sm,
+              );
+              final layout = _DirectionalMenuLayout.fit(
+                preferredAbove: above,
+                anchor: currentAnchor.shift(-region.topLeft),
+                safe: safe,
+                direction: direction,
+              );
+              return CustomSingleChildLayout(
+                delegate: layout,
+                child: AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, child) {
+                    final progress = NexMotion.curve.transform(animation.value);
+                    return FadeTransition(
+                      opacity: AlwaysStoppedAnimation(progress),
+                      child: ClipRect(
+                        clipBehavior: progress == 1 ? Clip.none : Clip.hardEdge,
+                        clipper: NexMenuRevealClipper(layout.above, progress),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    namesRoute: true,
+                    label: localizations.popupMenuLabel,
+                    role: SemanticsRole.menu,
+                    child: NexMenuPanel(children: items),
                   ),
-                );
-              },
-              child: Semantics(
-                container: true,
-                explicitChildNodes: true,
-                namesRoute: true,
-                label: localizations.popupMenuLabel,
-                role: SemanticsRole.menu,
-                child: NexMenuPanel(children: items),
-              ),
-            ),
+                ),
+              );
+            },
           ),
         );
       },
@@ -428,35 +441,45 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   const _DirectionalMenuLayout({
     required this.above,
     required this.anchor,
-    required this.insets,
+    required this.available,
     required this.direction,
   });
 
+  factory _DirectionalMenuLayout.fit({
+    required bool preferredAbove,
+    required Rect anchor,
+    required Rect safe,
+    required TextDirection direction,
+  }) {
+    final top = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
+    final bottom = (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
+    final above = Rect.fromLTRB(safe.left, safe.top, safe.right, top);
+    final below = Rect.fromLTRB(safe.left, bottom, safe.right, safe.bottom);
+    final preferred = preferredAbove ? above : below;
+    final opposite = preferredAbove ? below : above;
+    const minRoom = nexMinTapTarget + 2 * NexSpacing.sm;
+    final flip =
+        preferred.height < minRoom && opposite.height > preferred.height;
+    final available = flip ? opposite : preferred;
+    return _DirectionalMenuLayout(
+      above: flip ? !preferredAbove : preferredAbove,
+      anchor: anchor,
+      available: available.height < minRoom ? safe : available,
+      direction: direction,
+    );
+  }
+
   final bool above;
   final Rect anchor;
-  final EdgeInsets insets;
+  final Rect available;
   final TextDirection direction;
-
-  Rect _available(Size size) {
-    final safe = insets.deflateRect(Offset.zero & size);
-    final top = above
-        ? safe.top
-        : (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
-    final bottom = above
-        ? (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom)
-        : safe.bottom;
-    return Rect.fromLTRB(safe.left, top, safe.right, bottom);
-  }
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      nexMenuConstraints.enforce(
-        BoxConstraints.loose(_available(constraints.biggest).size),
-      );
+      nexMenuConstraints.enforce(BoxConstraints.loose(available.size));
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final available = _available(size);
     final maxX = math.max(available.left, available.right - childSize.width);
     final idealX = direction == TextDirection.ltr
         ? anchor.right - childSize.width
@@ -471,7 +494,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_DirectionalMenuLayout oldDelegate) =>
       above != oldDelegate.above ||
       anchor != oldDelegate.anchor ||
-      insets != oldDelegate.insets ||
+      available != oldDelegate.available ||
       direction != oldDelegate.direction;
 }
 

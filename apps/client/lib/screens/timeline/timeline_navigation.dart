@@ -446,14 +446,13 @@ extension _TimelineNavigation on TimelineScreenState {
     await _model.clearFilters();
     if (!current() || !await _model.ensureLoaded(noteId) || !current()) return;
     final note = _model.byId(noteId);
-    final now = DateTime.now();
     final shelf = note == null ? null : await _revealShelf(note);
     if (!current()) return;
     final key = note == null
         ? null
         : shelf ??
               NexTimelineDateGroups(
-                now,
+                widget.clock(),
                 l10n,
                 solar: widget.preferences.solarCalendar,
               ).bucketFor(note).$1;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -290,6 +291,73 @@ void main() {
       }
     });
   }
+
+  testWidgets('regrouping keeps the note visible from its second tag shelf', (
+    tester,
+  ) async {
+    await harness.preferences.setTimelineArrangement(
+      NexTimelineArrangement.tag,
+    );
+    for (var i = 0; i < 10; i++) {
+      await harness.services.captureText('Older note $i');
+    }
+    late String noteId;
+    late String firstTagId;
+    late String secondTagId;
+    for (var i = 0; i < 6; i++) {
+      final note = (await harness.services.captureText('Two tags $i'))!;
+      noteId = note.id;
+      final firstTag = await harness.services.addTag(
+        noteId: noteId,
+        name: 'first shelf',
+      );
+      final secondTag = await harness.services.addTag(
+        noteId: noteId,
+        name: 'second shelf',
+      );
+      firstTagId = firstTag.id;
+      secondTagId = secondTag.id;
+    }
+    for (var i = 0; i < 10; i++) {
+      await harness.services.captureText('Newer note $i');
+    }
+    await harness.preferences.setTimelineShelfOrder(
+      NexTimelineArrangement.tag,
+      ['tag:$firstTagId', 'tag:$secondTagId'],
+    );
+    await harness.services.refreshTimeline();
+    await open(tester);
+
+    final duplicate = find.descendant(
+      of: find.byKey(ValueKey('group-body-tag:$secondTagId')),
+      matching: find.byWidgetPredicate(
+        (w) => w is NoteCard && w.note.id == noteId,
+      ),
+    );
+    final tags = find.byType(TagFilterRow);
+    final list = find
+        .ancestor(of: tags, matching: find.byType(Scrollable))
+        .first;
+    final scroll = tester.state<ScrollableState>(list).position;
+    await tester.scrollUntilVisible(duplicate, 240, scrollable: list);
+    await tester.pumpAndSettle();
+    final duplicateFace = find
+        .descendant(of: duplicate, matching: find.byType(Material))
+        .first;
+    final edge = tester.getBottomLeft(tags).dy;
+    scroll.jumpTo(
+      scroll.pixels + tester.getTopLeft(duplicateFace).dy - edge - 24,
+    );
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(duplicateFace).dy;
+    expect(before, closeTo(edge + 24, 1));
+
+    await harness.preferences.setTimelineArrangement(
+      NexTimelineArrangement.time,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(face(noteId)).dy, closeTo(before, 5));
+  });
 
   testWidgets('a tag: a crossfade, onto the notes it narrows to', (
     tester,

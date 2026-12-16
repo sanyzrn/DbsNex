@@ -224,8 +224,10 @@ extension _TimelineAiHeader on TimelineScreenState {
     });
   }
 
-  NexGreetingMoment get _greetingMoment =>
-      nexGreetingMomentAt(DateTime.now(), language: _headlineLanguage.wireName);
+  NexGreetingMoment get _greetingMoment => nexGreetingMomentAt(
+    widget.clock().toLocal(),
+    language: _headlineLanguage.wireName,
+  );
 
   /// The model's phrase for the current moment, or null when the cached and
   /// in-memory phrases belong to another one.
@@ -259,7 +261,7 @@ extension _TimelineAiHeader on TimelineScreenState {
   /// greeting is worth.
   void _scheduleGreetingRollover() {
     _greetingRollover?.cancel();
-    final now = DateTime.now();
+    final now = widget.clock().toLocal();
     final next = nexGreetingBoundaries(now).firstWhere(
       (at) => at.isAfter(now),
       orElse: () => now.add(const Duration(hours: 1)),
@@ -275,11 +277,18 @@ extension _TimelineAiHeader on TimelineScreenState {
   /// phrasing holds the line, and a phrase for the new moment is asked for.
   void _onGreetingMomentChanged() {
     final moment = _greetingMoment;
-    if (_aiHeadlineMoment != null && _aiHeadlineMoment != moment.key) {
+    final lastDay = _rowsCache._dayKey;
+    final dayChanged = lastDay != null && lastDay != moment.dateKey;
+    final stalePhrase =
+        _aiHeadlineMoment != null && _aiHeadlineMoment != moment.key;
+    if (dayChanged || stalePhrase) {
       _rebuild(() {
-        _aiHeadlineText = null;
-        _aiHeadlineMoment = null;
+        if (stalePhrase) {
+          _aiHeadlineText = null;
+          _aiHeadlineMoment = null;
+        }
       });
+      if (dayChanged) _queueStickyDay();
     }
     unawaited(_loadAiHeadline());
   }

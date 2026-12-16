@@ -284,6 +284,7 @@ extension _TimelineBody on TimelineScreenState {
     _pinchPointers[event.pointer] = event.localPosition;
     if (_pinchPointers.length != 2 ||
         _pinchApplied ||
+        _selecting ||
         _searching ||
         _model.notes.isEmpty ||
         !_pinchNotePointers.containsAll(_pinchPointers.keys)) {
@@ -569,6 +570,7 @@ extension _TimelineBody on TimelineScreenState {
       notes: _model.notes,
       l10n: l10n,
       solar: widget.preferences.solarCalendar,
+      now: widget.clock().toLocal(),
       arrange: _arrangeNow(),
     );
 

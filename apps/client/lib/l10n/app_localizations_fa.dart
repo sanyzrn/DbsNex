@@ -1224,7 +1224,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get swipeListViewHint =>
-      'فقط در نمای فهرستی: یادداشت را به چپ یا راست بکشید تا میان‌برش اجرا شود.';
+      'در نمای فهرستی، کارت را به چپ یا راست بکشید تا میان‌بر آن سمت را ببینید.';
 
   @override
   String get transcription => 'تبدیل گفتار به متن';
@@ -6910,7 +6910,7 @@ class AppLocalizationsFa extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(by, {
       'type': 'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
       'tag': 'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
-      'other': 'یادداشت‌ها زیر روزها، تازه‌ترین بالا.',
+      'other': 'جدیدترین‌ها بالا هستند. یادداشت‌های قدیمی‌تر بر اساس ماه دسته‌بندی می‌شوند.',
     });
     return '$_temp0';
   }

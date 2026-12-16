@@ -166,10 +166,12 @@ class TimelineScreen extends StatefulWidget {
     this.onLock,
     this.widgets,
     this.locked = false,
+    this.clock = DateTime.now,
   });
   final NexServices services;
   final NexPreferences preferences;
   final OsCaptureBridge? osCapture;
+  final DateTime Function() clock;
 
   /// Feeds the home-screen widgets, so a fresh recap reaches them.
   ///
@@ -685,7 +687,8 @@ class TimelineScreenState extends State<TimelineScreen>
     // Back on the home screen: its destinations are where they are expected.
     _setDockAway(false);
     // Avoid re-rendering all cards on an unchanged route return.
-    if (_briefSettingsKey != _briefSettingsSignature()) {
+    if (_briefSettingsKey != _briefSettingsSignature() ||
+        _daySummaryShown != widget.preferences.showDaySummary) {
       _onBriefPreferencesChanged();
     }
   }
