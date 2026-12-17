@@ -14,19 +14,31 @@ class HabitsBrief {
   final List<({Habit habit, HabitStanding standing})> rows;
 
   static Future<HabitsBrief> read(NexModuleStore store, DateTime now) async {
+    final habits = await store.list('habit');
+    if (habits.isEmpty) return empty;
+    return fromRecords(
+      habits,
+      await store.list('check'),
+      firstDay: readFirstDay(await store.get('settings', 'week')),
+      now: now,
+    );
+  }
+
+  static HabitsBrief fromRecords(
+    List<ModuleRecord> habitRecords,
+    List<ModuleRecord> checkRecords, {
+    required int firstDay,
+    required DateTime now,
+  }) {
     final habits =
-        (await store.list('habit'))
-            .map(Habit.fromRecord)
-            .where((h) => !h.archived)
-            .toList()
+        habitRecords.map(Habit.fromRecord).where((h) => !h.archived).toList()
           ..sort((a, b) => a.id.compareTo(b.id));
     if (habits.isEmpty) return empty;
     final byHabit = <String, List<HabitCheck>>{};
-    for (final record in await store.list('check')) {
+    for (final record in checkRecords) {
       final check = HabitCheck.fromRecord(record);
       (byHabit[check.habitId] ??= []).add(check);
     }
-    final firstDay = readFirstDay(await store.get('settings', 'week'));
     final rows = <({Habit habit, HabitStanding standing})>[];
     for (final habit in habits) {
       final standing = HabitMath.fromChecks(

@@ -18,16 +18,9 @@ import android.widget.RemoteViews
  * anything. The Timeline widget answers a different one ("what did I write"),
  * which is why this is a second widget rather than a band across that one.
  *
- * Everything it shows comes from the snapshot file Dart writes
- * ([NexWidgetSnapshot]); nothing here reads the database, and nothing here
- * can generate a brief. **That last part is the whole design of the refresh
- * button.** Writing a brief means asking a model, and a widget provider is a
- * broadcast receiver with about ten seconds to live and no Flutter engine
- * behind it — so the button sends [NexWidgetActions.ACTION_REFRESH_RECAP],
- * which opens Nex, and the timeline forces its own recap refresh exactly as
- * its own refresh button does. The new brief reaches the home screen a moment
- * later through the snapshot. The button's content description says so, so a
- * screen reader announces the app opening rather than being surprised by it.
+ * Reads the app's snapshot or a newer recap from the launcher refresh job.
+ * The launcher starts that job without opening the app; tapping the header
+ * or a recap line still opens Nex.
  *
  * Three states, checked in this order, mirroring [TimelineWidgetProvider]:
  *
@@ -80,7 +73,7 @@ class RecapWidgetProvider : AppWidgetProvider() {
         val displayContext = NexWidgetAppearance.localized(context)
         val views = RemoteViews(context.packageName, R.layout.widget_recap)
         views.setInt(R.id.nex_recap_root, "setLayoutDirection", displayContext.resources.configuration.layoutDirection)
-        val snapshot = NexWidgetSnapshot.read(context)
+        val snapshot = NexRecapWidgetCache.read(context)
         NexWidgetAppearance.applyTint(views, R.id.nex_recap_glyph, null)
 
         // The header is the logotype alone, common to every state; it opens

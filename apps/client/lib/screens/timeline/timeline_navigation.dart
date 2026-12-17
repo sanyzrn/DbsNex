@@ -663,16 +663,7 @@ extension _TimelineNavigation on TimelineScreenState {
     unawaited(_openNoteById(noteId));
   }
 
-  /// The Recap widget's refresh button, landing where it was always going to
-  /// land: this screen's own refresh, forced past the cache exactly as the
-  /// recap card's button forces it.
-  ///
-  /// The app comes to the front to do it, and that is the feature rather
-  /// than a compromise. A brief is a model call, the home screen has no
-  /// engine to make one with, and a button that silently opened an app would
-  /// be worse than one that visibly does — so the tap lands on the timeline,
-  /// the card spins where the reader can see it, and the new brief reaches
-  /// the widget through the snapshot a moment later.
+  /// Compatibility with a launcher PendingIntent saved by an older Nex.
   void _refreshRecapFromOs() {
     if (!mounted) return;
     // The card that is about to spin has to be the card in front of you.

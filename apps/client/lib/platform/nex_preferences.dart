@@ -34,6 +34,7 @@ part 'preferences/ai_preferences.dart';
 part 'preferences/appearance_preferences.dart';
 part 'preferences/app_lock_timing_preferences.dart';
 part 'preferences/backup_folder_preferences.dart';
+part 'preferences/widget_recap_preferences.dart';
 part 'preferences/brief_preferences.dart';
 part 'preferences/cycle_preferences.dart';
 part 'preferences/home_preferences.dart';

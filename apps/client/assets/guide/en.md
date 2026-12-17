@@ -302,7 +302,7 @@ Confirmations and warnings arrive from the top. Tap a notice or swipe it upward 
 
 ## Home-screen widgets
 
-Add **Nex Capture**, **Nex Timeline**, **Smart summary**, or **Today in Plan** from the Android widget picker. Compact Capture starts a text note or a second shortcut of your choice. Widen it to see text, voice, camera, and checklist together. Timeline also offers Gallery from its top row. Smart summary scrolls through your latest recap and has a refresh button that opens Nex to write a new one.
+Add **Nex Capture**, **Nex Timeline**, **Smart summary**, or **Today in Plan** from the Android widget picker. Compact Capture starts a text note or a second shortcut of your choice. Widen it to see text, voice, camera, and checklist together. Timeline also offers Gallery from its top row. Smart summary scrolls through your latest recap and can refresh from the home screen without opening Nex. If a refresh fails, the previous recap stays visible.
 
 **Today in Plan** shows the date and up to three upcoming items, depending on the widget’s height. Tap the header to open Plan for today or tap an item to open it in Nex. The widget starts with times and item types. Enable **Show titles in Today in Plan** under **Settings → Home screen widgets** if you want titles on the launcher. This is also where you pick the compact Capture shortcut and choose how Timeline filters and orders notes. Widgets follow Nex’s language and respect its app lock.
 

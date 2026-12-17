@@ -133,13 +133,8 @@ class NexWidgetSnapshot {
   /// The assistant's brief, as the lines it was written in, or empty when
   /// there is none to show.
   ///
-  /// A copy of what the timeline's recap card is showing, not a second
-  /// generation of it. Nothing on the home screen can ask a model anything:
-  /// a widget provider is a broadcast receiver with about ten seconds to
-  /// live and no Flutter engine behind it, so the only brief it can render
-  /// is one the app has already written down. That is why the Recap widget's
-  /// refresh button opens Nex instead of refreshing in place — see
-  /// [PendingOsRequest.refreshRecap].
+  /// The timeline's last recap. A launcher refresh may temporarily supply a
+  /// newer recap-only projection, without opening Nex.
   ///
   /// Hidden with the notes and by the same rule: a brief is made of what the
   /// notes say, so a locked library must not leave one on the home screen.

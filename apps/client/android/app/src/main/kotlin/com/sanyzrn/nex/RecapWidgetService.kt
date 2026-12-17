@@ -33,7 +33,7 @@ class RecapWidgetService : RemoteViewsService() {
 
         override fun onDataSetChanged() {
             direction = NexWidgetAppearance.localized(context).resources.configuration.layoutDirection
-            val snapshot = NexWidgetSnapshot.read(context)
+            val snapshot = NexRecapWidgetCache.read(context)
             lines = if (snapshot == null || snapshot.appLock) {
                 emptyList()
             } else {
