@@ -437,4 +437,59 @@ void main() {
     await tester.pump();
     expect(submitted, 1);
   });
+
+  testWidgets(
+    'a pill squeezed narrow gives ground in order and never overflows',
+    (tester) async {
+      for (final width in [152.0, 140.0, 132.0, 112.0, 92.0, 72.0, 60.0]) {
+        final controller = TextEditingController();
+        final focus = FocusNode();
+        final resting = IconButton(
+          tooltip: 'Resting filter',
+          onPressed: () {},
+          icon: const Icon(Icons.filter_list),
+        );
+        Future<void> pump({required bool searching}) => tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: width,
+                  child: NexSearchPill(
+                    controller: controller,
+                    focusNode: focus,
+                    searching: searching,
+                    onTap: focus.requestFocus,
+                    onChanged: (_) {},
+                    onClear: () {},
+                    onShowFilters: () {},
+                    resting: resting,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await pump(searching: false);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'idle at $width');
+
+        await pump(searching: true);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'searching at $width');
+        expect(
+          find.byTooltip('Close'),
+          findsOneWidget,
+          reason: 'search keeps its way out at $width',
+        );
+
+        await tester.pumpWidget(const SizedBox());
+        controller.dispose();
+        focus.dispose();
+      }
+    },
+  );
 }

@@ -261,4 +261,54 @@ void main() {
     expect(view.controller!.offset, view.controller!.position.minScrollExtent);
     expect(chip(), isNull);
   });
+
+  testWidgets('a narrow home keeps the bar whole and search usable', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await h.services.captureText('a note to search under a narrow bar');
+    await h.services.refreshTimeline();
+
+    Future<void> pumpAt(double width) async {
+      tester.view.physicalSize = Size(width, 700);
+      await tester.pumpWidget(h.app());
+      await tester.pumpAndSettle();
+    }
+
+    final bar = find.byType(AppBar);
+    final mark = find.descendant(
+      of: bar,
+      matching: find.byType(NexLivingLogotype),
+    );
+    final pill = find.byType(NexSearchPill);
+
+    // Ordinary phones keep the wordmark beside a field with room to type.
+    for (final width in [412.0, 360.0]) {
+      await pumpAt(width);
+      expect(mark, findsOneWidget, reason: 'the mark stays at $width');
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width');
+    }
+
+    // On a 320dp phone the mark steps aside so the field is not left with a
+    // handful of pixels, and every narrower bar still lays out whole.
+    for (final width in [320.0, 280.0, 260.0, 240.0, 200.0]) {
+      await pumpAt(width);
+      expect(mark, findsNothing, reason: 'the mark steps aside at $width');
+      expect(pill, findsOneWidget);
+      final pillRect = tester.getRect(pill);
+      expect(pillRect.left, greaterThanOrEqualTo(0));
+      expect(pillRect.right, lessThanOrEqualTo(width));
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width');
+
+      // Search opens, still has its way out, and comes back cleanly.
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'searching at $width');
+      expect(find.byTooltip('Close'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'closed at $width');
+    }
+  });
 }

@@ -122,6 +122,42 @@ void main() {
     expect(find.text('August'), findsOneWidget);
   });
 
+  testWidgets('an empty home still turns its date and greeting at midnight', (
+    tester,
+  ) async {
+    final harness = await NexTestHarness.create(
+      preferences: {
+        'appearance.solar_calendar': false,
+        'home.day_summary': false,
+      },
+    );
+    addTearDown(harness.dispose);
+    final start = tester.binding.clock.now();
+    final beforeMidnight = DateTime(2026, 9, 1, 23, 59, 45);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TimelineScreen(
+          services: harness.services,
+          preferences: harness.preferences,
+          clock: () =>
+              beforeMidnight.add(tester.binding.clock.now().difference(start)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tuesday, 1 September 2026'), findsOneWidget);
+
+    // Nothing is written at midnight; the date line and greeting still move
+    // on because the screen armed its own boundary timer rather than waiting
+    // for a note to arrive first.
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pumpAndSettle();
+    expect(find.text('Tuesday, 1 September 2026'), findsNothing);
+    expect(find.text('Wednesday, 2 September 2026'), findsOneWidget);
+  });
+
   for (final grid in [false, true]) {
     testWidgets('a live calendar switch regroups home (grid=$grid)', (
       tester,
