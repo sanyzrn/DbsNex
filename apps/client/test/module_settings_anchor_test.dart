@@ -113,4 +113,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Undo puts an unpinned row back in its old place', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final l = lookupAppLocalizations(const Locale('en'));
+    final prefs = harness.preferences;
+    for (final id in ['gold', 'pause', 'parking']) {
+      await prefs.setModuleOn(id, true);
+    }
+    await prefs.setPinnedTools([
+      'module.pause',
+      'module.gold',
+      'module.parking',
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ModuleSettingsScreen(
+          services: harness.services,
+          preferences: prefs,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('arrange-home-module.gold'));
+    await tester.tap(
+      find.descendant(of: row, matching: find.byTooltip(l.unpinFromHome)),
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.pinnedTools, ['module.pause', 'module.parking']);
+    await tester.tap(find.text(l.undo).hitTestable());
+    await tester.pumpAndSettle();
+    expect(prefs.pinnedTools, [
+      'module.pause',
+      'module.gold',
+      'module.parking',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
 }

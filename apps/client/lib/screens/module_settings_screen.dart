@@ -10,6 +10,7 @@ import '../modules/module_registry.dart';
 import '../platform/nex_preferences.dart';
 import 'module_shelf_sheet.dart';
 import '../platform/nex_services.dart';
+import '../widgets/nex_banner.dart';
 import '../widgets/nex_shelf.dart';
 import 'tools/tool_catalog.dart';
 import 'tools/tool_pin_rows.dart';
@@ -52,11 +53,17 @@ class ModuleSettingsScreen extends StatelessWidget {
             if (action == ModuleShelfAction.pin) {
               await nexToggleToolPin(context, preferences, tool);
             } else if (action == ModuleShelfAction.remove) {
-              await module.turnOff(
+              final removed = await module.turnOff(
                 context,
                 services: services,
                 preferences: preferences,
               );
+              if (removed && context.mounted) {
+                nexShowBanner(
+                  context,
+                  message: l.moduleRemovedBanner(module.title(l)),
+                );
+              }
             }
           }
 
@@ -105,8 +112,11 @@ class ModuleSettingsScreen extends StatelessWidget {
                           tools: pinned,
                           trailing: pin,
                           onManage: manage,
-                          onReorder: (ids) =>
-                              unawaited(preferences.reorderPinnedTools(ids)),
+                          onReorder: pinned.length < 2
+                              ? null
+                              : (ids) => unawaited(
+                                  preferences.reorderPinnedTools(ids),
+                                ),
                         ),
                       const SizedBox(height: NexSpacing.lg),
                     ],
@@ -138,21 +148,25 @@ class ModuleSettingsScreen extends StatelessWidget {
                         tools: modules,
                         trailing: pin,
                         onManage: manage,
-                        onReorder: (ids) => unawaited(
-                          preferences.setModuleOrder(
-                            _reordered(preferences.moduleOrder, [
-                              for (final id in ids)
-                                id.substring('module.'.length),
-                            ]),
-                          ),
-                        ),
+                        onReorder: modules.length < 2
+                            ? null
+                            : (ids) => unawaited(
+                                preferences.setModuleOrder(
+                                  _reordered(preferences.moduleOrder, [
+                                    for (final id in ids)
+                                      id.substring('module.'.length),
+                                  ]),
+                                ),
+                              ),
                       ),
-                    const SizedBox(height: NexSpacing.lg),
-                    Text(
-                      l.modulesGripHelp,
-                      textAlign: TextAlign.center,
-                      style: quiet,
-                    ),
+                    if (modules.length > 1 || pinned.length > 1) ...[
+                      const SizedBox(height: NexSpacing.lg),
+                      Text(
+                        l.modulesGripHelp,
+                        textAlign: TextAlign.center,
+                        style: quiet,
+                      ),
+                    ],
                   ],
                 ),
               ),

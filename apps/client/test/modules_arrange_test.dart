@@ -433,6 +433,8 @@ void main() {
     await tester.tap(want);
     await tester.pumpAndSettle();
     expect(prefs.wantedModules, isEmpty);
+    // Taking the mark back takes the invitation to tell the developer too.
+    expect(find.text('Tell them'), findsNothing);
     await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
   });

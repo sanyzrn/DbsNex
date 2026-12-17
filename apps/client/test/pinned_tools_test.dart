@@ -158,6 +158,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(p.isToolPinned('vault.message'), isFalse);
+        // Let the unpin banner leave so the pin banner is the one on show.
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
         final password = find.byKey(
           const ValueKey('pin-private-vault.password'),
         );
@@ -175,6 +178,11 @@ void main() {
           'vault.card',
           'vault.password',
         ]);
+        // The pin says it worked and offers Undo, like every other pin.
+        expect(find.text(l.toolPinned), findsOneWidget);
+        // Let the banner leave before using the app bar above it.
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(BackButton).hitTestable());
         await tester.pumpAndSettle();
         await tester.tap(find.byType(BackButton).hitTestable());

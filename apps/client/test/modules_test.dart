@@ -5,6 +5,7 @@ import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/module_plans.dart';
 import 'package:nex_client/modules/module_registry.dart';
 import 'package:nex_client/screens/modules_screen.dart';
+import 'package:nex_client/screens/pause/pause_screen.dart';
 import 'package:nex_client/widgets/module_install.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -389,6 +390,90 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('an add finishes and its banner opens after leaving Modules', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final prefs = harness.preferences;
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  NexPageRoute<void>(
+                    builder: (_) => ModulesScreen(
+                      services: harness.services,
+                      preferences: prefs,
+                    ),
+                  ),
+                ),
+                child: const Text('open modules'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> openExplore() async {
+      await tester.tap(find.text('open modules'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('modules-explore')));
+      await tester.pumpAndSettle();
+    }
+
+    // Leaving mid-installation still adds the module that was asked for.
+    await openExplore();
+    final habitsAdd = find.byKey(
+      const ValueKey('module-habits-quick-add'),
+    );
+    await tester.scrollUntilVisible(
+      habitsAdd,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(habitsAdd);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    Navigator.of(tester.element(find.byType(ModulesScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ModulesScreen), findsNothing);
+    expect(prefs.isModuleOn('habits'), isTrue);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+
+    // The added banner outlives the page, and its Open still opens.
+    await openExplore();
+    final pauseAdd = find.byKey(const ValueKey('module-pause-quick-add'));
+    await tester.scrollUntilVisible(
+      pauseAdd,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(pauseAdd);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.moduleAddedBanner(l10n.pauseTitle)),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.byType(ModulesScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ModulesScreen), findsNothing);
+    await tester.tap(find.text(l10n.moduleOpen));
+    await tester.pumpAndSettle();
+    expect(find.byType(PauseScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('with animations removed, adding is immediate', (tester) async {
     tester.view.physicalSize = const Size(800, 2000);

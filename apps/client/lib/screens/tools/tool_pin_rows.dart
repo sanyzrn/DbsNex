@@ -226,12 +226,31 @@ Future<void> nexToggleToolPin(
 ) async {
   final l = AppLocalizations.of(context);
   unawaited(HapticFeedback.selectionClick());
+  final slot = preferences.pinnedTools.indexOf(tool.id);
   final pinned = await preferences.togglePinnedTool(tool.id);
   if (!context.mounted) return;
   nexShowBanner(
     context,
     message: pinned ? l.toolPinned : l.toolUnpinned,
     actionLabel: l.undo,
-    onAction: () => unawaited(preferences.togglePinnedTool(tool.id)),
+    onAction: () =>
+        unawaited(_undoPin(preferences, tool.id, pinned: pinned, slot: slot)),
   );
+}
+
+/// Undo puts the tool back in its old place instead of at the end, and leaves
+/// pins made since then alone.
+Future<void> _undoPin(
+  NexPreferences preferences,
+  String id, {
+  required bool pinned,
+  required int slot,
+}) {
+  final pins = [...preferences.pinnedTools];
+  if (pinned) {
+    pins.remove(id);
+  } else if (!pins.contains(id)) {
+    pins.insert(slot < 0 ? pins.length : slot.clamp(0, pins.length), id);
+  }
+  return preferences.setPinnedTools(pins);
 }
