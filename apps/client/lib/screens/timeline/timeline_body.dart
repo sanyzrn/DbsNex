@@ -591,7 +591,10 @@ extension _TimelineBody on TimelineScreenState {
 
     final desktop = NexDesktopScope.isDesktop(context);
     _cardMorph.prepare(groups, desktop: desktop);
-    final cardStrings = nexCardStrings(context);
+    final cardStrings = nexCardStrings(
+      context,
+      solarCalendar: widget.preferences.solarCalendar,
+    );
     return [
       if (desktop)
         ..._desktopSlivers(groups, l10n)

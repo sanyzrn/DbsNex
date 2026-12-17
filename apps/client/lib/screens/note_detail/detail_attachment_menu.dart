@@ -27,7 +27,10 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
     final archived = note.isSetAside();
     final file = File(attachment.mediaUri);
     final exists = file.existsSync();
-    final validImage = exists && _looksLikeImageFile(attachment.mediaUri);
+    final validImage =
+        exists &&
+        !_failedAttachments.contains(attachment.mediaUri) &&
+        _looksLikeImageFile(attachment.mediaUri);
     final size = exists ? file.lengthSync() : 0;
     final title =
         attachment.name ??
@@ -229,11 +232,12 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
           noteId: attachment.noteId,
         );
         if (caption == null) return;
-        preferences.editorDrafts?.clear('caption-${attachment.id}');
-        if (caption == (attachment.caption ?? '')) return;
+        if (caption == (attachment.caption ?? '')) {
+          preferences.editorDrafts?.clear('caption-${attachment.id}');
+          return;
+        }
         try {
           await services.setAttachmentCaption(attachment.id, caption);
-          await _reloadAttachments();
         } catch (error) {
           unawaited(NexCrashLog.handled('detail.attachmentCaption', error));
           if (mounted) {
@@ -243,7 +247,10 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
               kind: NexBannerKind.failed,
             );
           }
+          return;
         }
+        preferences.editorDrafts?.clear('caption-${attachment.id}');
+        await _reloadAttachments();
       case 'share':
         if (!await nexShareAttachment(attachment) && mounted) {
           _toast(l10n.mediaUnavailable);

@@ -199,6 +199,7 @@ Future<bool> nexShowScheduledNoteSheet(
       final when = await nexPickScheduleTime(
         context: context,
         services: services,
+        initial: note.releaseAt.toLocal(),
       );
       if (when == null) return false;
       await services.rescheduleNote(note.id, when.toUtc());

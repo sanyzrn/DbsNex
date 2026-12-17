@@ -558,6 +558,112 @@ String nexCadenceLabel(AppLocalizations l10n, NexCadence cadence, int every) =>
     };
 
 extension _CommitmentList on _RecurringScreenState {
+  Future<void> _actions(NexCommitment c) async {
+    final choice = await nexShowSheet<String>(
+      context: context,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (id, en, fa, icon) in [
+              ('hour', 'In one hour', 'یک ساعت دیگر', Icons.snooze),
+              (
+                'tomorrow',
+                'Tomorrow, same time',
+                'فردا همین ساعت',
+                Icons.event,
+              ),
+              ('custom', 'Choose a time', 'زمان دلخواه', Icons.schedule),
+              ('skip', 'Skip this occurrence', 'رد این نوبت', Icons.skip_next),
+              ('history', 'Completion history', 'سابقهٔ انجام', Icons.history),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(nexLabel(ctx, en, fa)),
+                onTap: () => Navigator.pop(ctx, id),
+              ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+              title: Text(
+                AppLocalizations.of(ctx).delete,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'history') {
+      await _history(c);
+      return;
+    }
+    if (choice == 'delete') {
+      await _delete(c);
+      return;
+    }
+    final now = DateTime.now();
+    if (choice == 'skip') {
+      await _applyOccurrence(c, c.skipped(now));
+      return;
+    }
+    DateTime? date;
+    if (choice == 'hour') date = now.add(const Duration(hours: 1));
+    if (choice == 'tomorrow') {
+      date = DateTime(
+        now.year,
+        now.month,
+        now.day + 1,
+        c.dueAt.hour,
+        c.dueAt.minute,
+      );
+    }
+    if (choice == 'custom') {
+      final d = await nexPickDate(
+        context,
+        solar: widget.services.solarCalendar,
+        initial: c.dueAt.isAfter(now) ? c.dueAt : now,
+        first: now,
+        last: DateTime(2100),
+      );
+      if (!mounted || d == null) return;
+      final defaultTime = c.dueAt.isAfter(now)
+          ? c.dueAt
+          : now.add(const Duration(hours: 1));
+      final t = await nexPickTime(
+        context,
+        initial: TimeOfDay.fromDateTime(defaultTime),
+      );
+      if (!mounted || t == null) return;
+      date = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+    }
+    if (date == null) return;
+    if (!date.isAfter(DateTime.now())) {
+      nexShowBanner(
+        context,
+        message: AppLocalizations.of(context).remindPast,
+        kind: NexBannerKind.failed,
+      );
+      return;
+    }
+    await _applyOccurrence(
+      c,
+      c.copyWith(
+        dueAt: date,
+        details: {
+          ...c.details,
+          'scheduledDue': c.scheduledDue.toIso8601String(),
+        },
+        updatedAt: now,
+      ),
+    );
+  }
+
   Future<void> _openInitialPlanEntry() async {
     final id = widget.initialPlanEntryId;
     if (!mounted || id == null || !widget.asPlan) return;

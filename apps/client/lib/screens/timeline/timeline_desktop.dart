@@ -8,7 +8,10 @@ const _desktopGutter = 28.0;
 /// phone's single column of rows.
 extension _TimelineDesktop on TimelineScreenState {
   List<Widget> _desktopSlivers(List<_NoteGroup> groups, AppLocalizations l10n) {
-    final strings = nexCardStrings(context);
+    final strings = nexCardStrings(
+      context,
+      solarCalendar: widget.preferences.solarCalendar,
+    );
     return [
       for (final group in groups)
         SliverPadding(

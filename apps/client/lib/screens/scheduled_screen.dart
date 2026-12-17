@@ -74,6 +74,7 @@ class _ScheduledScreenState extends State<ScheduledScreen>
     final when = await nexPickScheduleTime(
       context: context,
       services: widget.services,
+      initial: note.releaseAt.toLocal(),
     );
     if (when == null) return;
     await widget.services.rescheduleNote(note.id, when.toUtc());
@@ -158,10 +159,16 @@ class _ScheduledScreenState extends State<ScheduledScreen>
         icon: Icons.schedule_send_outlined,
         color: hue,
       ),
-      title: Text(
-        NexMarkdownText.preview(note.content),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
+      title: Builder(
+        builder: (context) {
+          final preview = NexMarkdownText.preview(note.content);
+          return Text(
+            preview,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            textDirection: nexDirectionOf(preview),
+          );
+        },
       ),
       accent: hue,
       progress: total <= 0 ? 1 : (gone / total).clamp(0.0, 1.0),

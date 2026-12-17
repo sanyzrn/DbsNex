@@ -103,6 +103,26 @@ bool _looksLikeImageFile(String path) {
   }
 }
 
+/// Decodes a single tiny frame (16px) of [path] to catch files with a valid
+/// header but truncated or corrupt image data, without allocating a full-size
+/// bitmap or probing sibling photos in the gallery.
+Future<bool> _canDecodeImageFile(String path) async {
+  if (!_looksLikeImageFile(path)) return false;
+  ui.Codec? codec;
+  ui.FrameInfo? frame;
+  try {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+    codec = await ui.instantiateImageCodecFromBuffer(buffer, targetWidth: 16);
+    frame = await codec.getNextFrame();
+    return frame.image.width > 0 && frame.image.height > 0;
+  } catch (_) {
+    return false;
+  } finally {
+    frame?.image.dispose();
+    codec?.dispose();
+  }
+}
+
 class _ImageFileBody extends StatefulWidget {
   const _ImageFileBody({required this.path, this.onTap});
 

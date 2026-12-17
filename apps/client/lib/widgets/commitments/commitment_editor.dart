@@ -470,7 +470,17 @@ class _CommitmentEditorState extends State<CommitmentEditor>
                 style: Theme.of(context).textTheme.bodyLarge,
                 items: [
                   for (final n in const [1, 2, 3, 4, 6, 8, 12])
-                    DropdownMenuItem(value: n, child: Text('$n')),
+                    DropdownMenuItem(
+                      value: n,
+                      child: Text(
+                        nexDigits(
+                          '$n',
+                          persian:
+                              Localizations.localeOf(context).languageCode ==
+                              'fa',
+                        ),
+                      ),
+                    ),
                 ],
                 onChanged: (value) {
                   if (value != null) setState(() => _every = value);

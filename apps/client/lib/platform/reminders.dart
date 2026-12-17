@@ -476,10 +476,18 @@ class NexReminders {
       lastError = 'launch details: $error';
     }
     _ready = true;
-    // Initialisation can finish after the timeline has attached its listener.
+    // Initialisation can finish after the timeline has attached its listeners.
     if (_launchModule != null && onOpenModule != null) {
-      final target = takeLaunchModule()!;
-      onOpenModule!(target);
+      onOpenModule!(takeLaunchModule()!);
+    }
+    if (_launchNoteId != null && onOpenNote != null) {
+      onOpenNote!(takeLaunchNoteId()!);
+    }
+    if (_launchedFromRecurring && onOpenRecurring != null) {
+      if (takeLaunchedFromRecurring()) onOpenRecurring!();
+    }
+    if (_launchedFromUpdate && onOpenUpdate != null) {
+      if (takeLaunchedFromUpdate()) onOpenUpdate!();
     }
   }
 

@@ -78,6 +78,8 @@ extension _DetailAttachments on _NoteDetailSheetState {
         onOpen: (attachment) => unawaited(_openAttachment(attachment)),
         onHold: (attachment) => unawaited(_attachmentMenu(attachment)),
         onReorder: (order) => unawaited(_reorderAttachments(note, order)),
+        onDecodeError: (attachment) =>
+            _failedAttachments.add(attachment.mediaUri),
       ),
       if (preview != null) ...[
         const SizedBox(height: NexSpacing.sm),
@@ -387,10 +389,16 @@ extension _DetailAttachments on _NoteDetailSheetState {
     // photo by an older build must not be handed to the photo gallery, and a
     // video stored the same way must open its player.
     final look = AttachmentTile.lookOf(attachment);
-    if (look == AttachmentLook.photo &&
-        !_looksLikeImageFile(attachment.mediaUri)) {
-      _toast(l10n.mediaUnavailable);
-      return;
+    if (look == AttachmentLook.photo) {
+      final broken =
+          _failedAttachments.contains(attachment.mediaUri) ||
+          !await _canDecodeImageFile(attachment.mediaUri);
+      if (!mounted) return;
+      if (broken) {
+        _failedAttachments.add(attachment.mediaUri);
+        _toast(l10n.mediaUnavailable);
+        return;
+      }
     }
     switch (look) {
       case AttachmentLook.photo:
@@ -428,6 +436,7 @@ extension _DetailAttachments on _NoteDetailSheetState {
         NexGalleryPhoto(own, caption: note.caption),
       for (final attachment in _attachments)
         if (AttachmentTile.lookOf(attachment) == AttachmentLook.photo &&
+            !_failedAttachments.contains(attachment.mediaUri) &&
             _looksLikeImageFile(attachment.mediaUri))
           NexGalleryPhoto(attachment.mediaUri, caption: attachment.caption),
     ];
@@ -461,6 +470,7 @@ class _AttachmentStrip extends StatefulWidget {
     required this.onOpen,
     required this.onHold,
     required this.onReorder,
+    this.onDecodeError,
   });
 
   final List<NoteAttachment> attachments;
@@ -469,6 +479,7 @@ class _AttachmentStrip extends StatefulWidget {
   final VoidCallback onAdd;
   final ValueChanged<NoteAttachment> onOpen;
   final ValueChanged<NoteAttachment> onHold;
+  final ValueChanged<NoteAttachment>? onDecodeError;
 
   /// The attachments in their new order.
   final ValueChanged<List<NoteAttachment>> onReorder;
@@ -519,6 +530,9 @@ class _AttachmentStripState extends State<_AttachmentStrip> {
                 side: side,
                 onTap: () => widget.onOpen(attachment),
                 onLongPress: () => widget.onHold(attachment),
+                onDecodeError: widget.onDecodeError == null
+                    ? null
+                    : () => widget.onDecodeError!(attachment),
               ),
             );
           },
@@ -580,6 +594,9 @@ class _AttachmentStripState extends State<_AttachmentStrip> {
                 attachment: attachment,
                 side: side,
                 onTap: () => widget.onOpen(attachment),
+                onDecodeError: widget.onDecodeError == null
+                    ? null
+                    : () => widget.onDecodeError!(attachment),
               ),
             ),
           );

@@ -78,8 +78,6 @@ class _PersianDatePickerState extends State<PersianDatePicker> {
   /// and the nearest allowed day at the ends of the range — so the title
   /// and OK always say the month that is on screen.
   void show(int y, int m) => setState(() {
-    year = y;
-    month = m;
     final want = nexPersianDate(selected).day;
     final day = want.clamp(1, nexPersianMonthDays(y, m));
     var date = nexGregorianDate(y, m, day);
@@ -87,6 +85,9 @@ class _PersianDatePickerState extends State<PersianDatePicker> {
     final last = DateUtils.dateOnly(widget.last);
     if (date.isBefore(first)) date = first;
     if (date.isAfter(last)) date = last;
+    final clamped = nexPersianDate(date);
+    year = clamped.year;
+    month = clamped.month;
     selected = date;
   });
   @override
@@ -199,16 +200,28 @@ class _PersianDatePickerState extends State<PersianDatePicker> {
     if (day < 1 || day > count) return const SizedBox(height: 48);
     final date = nexGregorianDate(year, month, day);
     final active = DateUtils.isSameDay(selected, date);
+    final today = DateUtils.isSameDay(DateTime.now(), date);
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       selected: active,
       label: nexDisplayDate(date, solar: true, persian: fa),
       child: TextButton(
         style: TextButton.styleFrom(
-          minimumSize: const Size(40, 48),
+          minimumSize: const Size(0, 48),
           padding: EdgeInsets.zero,
-          backgroundColor: active ? scheme.primary : null,
-          foregroundColor: active ? scheme.onPrimary : null,
+          backgroundColor: active
+              ? scheme.primary
+              : today
+              ? scheme.primaryContainer
+              : null,
+          foregroundColor: active
+              ? scheme.onPrimary
+              : today
+              ? scheme.onPrimaryContainer
+              : null,
+          side: today && !active
+              ? BorderSide(color: scheme.primary.withValues(alpha: 0.5))
+              : null,
         ),
         onPressed: allowed(date) ? () => setState(() => selected = date) : null,
         child: Text(digits(day)),

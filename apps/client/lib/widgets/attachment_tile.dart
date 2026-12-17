@@ -25,12 +25,14 @@ class AttachmentTile extends StatelessWidget {
     required this.side,
     required this.onTap,
     this.onLongPress,
+    this.onDecodeError,
   });
 
   final NoteAttachment attachment;
   final double side;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final VoidCallback? onDecodeError;
 
   /// What a file is, from its row's kind, its MIME type and its extension.
   ///
@@ -110,8 +112,14 @@ class AttachmentTile extends StatelessWidget {
                     fit: BoxFit.cover,
                     cacheWidth: (side * MediaQuery.devicePixelRatioOf(context))
                         .round(),
-                    errorBuilder: (_, _, _) =>
-                        _Kind(look: look, label: name, extension: ''),
+                    errorBuilder: (_, _, _) {
+                      if (onDecodeError case final report?) {
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => report(),
+                        );
+                      }
+                      return _Kind(look: look, label: name, extension: '');
+                    },
                   ),
                   AttachmentLook.pdf || AttachmentLook.video => _Rendered(
                     attachment: attachment,

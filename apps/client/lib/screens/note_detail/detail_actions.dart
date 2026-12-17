@@ -672,12 +672,12 @@ extension _DetailActions on _NoteDetailSheetState {
       noteId: note.id,
     );
     if (value == null) return;
-    preferences.editorDrafts?.clear('caption-${note.id}');
-    if (value == (note.caption ?? '')) return;
+    if (value == (note.caption ?? '')) {
+      preferences.editorDrafts?.clear('caption-${note.id}');
+      return;
+    }
     try {
       await widget.services.setCaption(widget.noteId, value);
-      await widget.services.refreshTimeline();
-      await _reload();
     } catch (error) {
       unawaited(NexCrashLog.handled('detail.editCaption', error));
       if (mounted) {
@@ -687,6 +687,10 @@ extension _DetailActions on _NoteDetailSheetState {
           kind: NexBannerKind.failed,
         );
       }
+      return;
     }
+    preferences.editorDrafts?.clear('caption-${note.id}');
+    await widget.services.refreshTimeline();
+    await _reload();
   }
 }
