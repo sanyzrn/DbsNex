@@ -26,6 +26,13 @@ extension _CaptureModes on _CaptureSheetState {
           ? row.size.height
           : null;
       _kind = kind;
+      if (kind == CaptureKind.code &&
+          _codeLanguage == NexCodeLanguage.plainText &&
+          controller.text.trim().isNotEmpty) {
+        if (nexSuggestCodeLanguage(controller.text) case final language?) {
+          _codeLanguage = language;
+        }
+      }
       controller.language = kind == CaptureKind.code
           ? _codeLanguage
           : NexCodeLanguage.plainText;
@@ -262,7 +269,11 @@ extension _CaptureModes on _CaptureSheetState {
     var pasted = _kind == CaptureKind.link
         ? data?.text?.trim() ?? ''
         : data?.text ?? '';
-    if (pasted.isEmpty) {
+    if (pasted.trim().isEmpty) {
+      _set(() {
+        _clipboardHasText = false;
+        _clipboardIsLink = false;
+      });
       nexShowBanner(
         context,
         message: AppLocalizations.of(context).captureClipboardEmpty,
@@ -364,36 +375,42 @@ extension _CaptureModes on _CaptureSheetState {
     // given a height constraint from its parent scrolls its own overflow
     // internally instead of demanding more space, so capping the height
     // here is the whole fix — the tool row stays put.
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.35;
-    final lockedHeight = _inputHeightOnSwitch?.clamp(0.0, maxHeight);
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: lockedHeight ?? 0,
-        maxHeight: lockedHeight ?? maxHeight,
-      ),
-      child: Focus(
-        onKeyEvent: (node, event) {
-          if (code &&
-              !_closing &&
-              event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.tab &&
-              !_hardwareCodeModifier) {
-            nexIndentCode(
-              controller,
-              remove: HardwareKeyboard.instance.isShiftPressed,
-            );
-            changed(controller.text);
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: NexTextField(
-          controller: controller,
-          focusNode: _fieldFocus,
-          autofocus: true,
-          minLines: 3,
-          readOnly: _closing,
-          formatting: kind == CaptureKind.note,
+    final baseMax = MediaQuery.sizeOf(context).height * 0.35;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxHeight = math.max(
+          0.0,
+          math.min(baseMax, constraints.maxHeight),
+        );
+        final lockedHeight = _inputHeightOnSwitch?.clamp(0.0, maxHeight);
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: lockedHeight ?? 0,
+            maxHeight: lockedHeight ?? maxHeight,
+          ),
+          child: Focus(
+            onKeyEvent: (node, event) {
+              if (code &&
+                  !_closing &&
+                  event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.tab &&
+                  !_hardwareCodeModifier) {
+                nexIndentCode(
+                  controller,
+                  remove: HardwareKeyboard.instance.isShiftPressed,
+                );
+                changed(controller.text);
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: NexTextField(
+              controller: controller,
+              focusNode: _fieldFocus,
+              autofocus: true,
+              minLines: maxHeight < 80 ? 1 : 3,
+              readOnly: _closing,
+              formatting: kind == CaptureKind.note,
           // Code is always left to right and fixed-width, even in a Persian
           // interface and even with Persian comments in it. Markdown stays
           // out of a code box: a fence is what the note is stored in, not
@@ -436,8 +453,10 @@ extension _CaptureModes on _CaptureSheetState {
           onSubmitted: action == TextInputAction.newline
               ? null
               : (_) => _submit(),
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

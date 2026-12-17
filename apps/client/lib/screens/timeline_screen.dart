@@ -245,6 +245,7 @@ class TimelineScreenState extends State<TimelineScreen>
   /// Lets group slivers react to folds without rebuilding the timeline.
   final _groupFoldPulse = ValueNotifier<int>(0);
   String? landedId;
+  bool _capturing = false;
   final _lastViewed = _LastViewed();
 
   /// The note a tapped reminder is about, until its border has finished

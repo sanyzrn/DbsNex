@@ -8114,4 +8114,14 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get captureDailyPlanTemplate => 'Daily plan template';
+
+  @override
+  String get captureSavedHiddenByFilter =>
+      'Saved — hidden by your active filter';
+
+  @override
+  String get captureShowInTimeline => 'Show';
 }

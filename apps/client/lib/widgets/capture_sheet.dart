@@ -1,6 +1,7 @@
 import '../platform/crash_reporter.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,6 @@ import 'package:nex_core/nex_core.dart'
         NexCodeSnippet,
         Note,
         newUuidV7,
-        normaliseUrl,
         parseChecklist,
         pastedLinkAddress,
         urlHost,
@@ -130,7 +130,9 @@ class _CaptureSheetState extends State<CaptureSheet>
 
   bool _allowClose = false;
   bool _closing = false;
+  bool _savedOnClose = false;
   bool _scheduling = false;
+  bool _reminding = false;
   bool _hintCounted = false;
 
   /// Whether this sheet has already said the journal write failed (see
@@ -175,7 +177,7 @@ class _CaptureSheetState extends State<CaptureSheet>
       try {
         final data = await Clipboard.getData(Clipboard.kTextPlain);
         final text = (data?.text ?? '').trim();
-        isLink = text.isNotEmpty && normaliseUrl(text) != null;
+        isLink = text.isNotEmpty && writtenLink(text) != null;
       } catch (_) {}
       if (!mounted || check != _clipboardCheck) return;
     }
@@ -330,6 +332,10 @@ class _CaptureSheetState extends State<CaptureSheet>
     final resizeInput = _inputHeightOnSwitch != null && value != _latestText;
     if (resizeInput) _inputHeightOnSwitch = null;
     _latestText = value;
+    if (value.trim().isEmpty && _codeLanguage != NexCodeLanguage.plainText) {
+      _codeLanguage = NexCodeLanguage.plainText;
+      controller.language = NexCodeLanguage.plainText;
+    }
     if (_kind == CaptureKind.link) {
       if (value.trim().isEmpty) {
         widget.preferences.editorDrafts?.clear(_linkDraftKey);
@@ -448,7 +454,11 @@ class _CaptureSheetState extends State<CaptureSheet>
           draft = null;
           persisted = '';
           _persistedWire = '';
-          hasReminder = false;
+          if (hasReminder && mounted && !_disposed) {
+            setState(() => hasReminder = false);
+          } else {
+            hasReminder = false;
+          }
           widget.services.captureJournal.complete(_draftId);
           _draftId = newUuidV7();
           if (_latestText.trim().isNotEmpty) {
@@ -538,7 +548,11 @@ class _CaptureSheetState extends State<CaptureSheet>
   Future<void> close() async {
     if (_closing) return;
     _promoteComposingLinkBeforeClose();
-    setState(() => _closing = true);
+    final saving = _voiceOn || controller.text.trim().isNotEmpty;
+    setState(() {
+      _closing = true;
+      _savedOnClose = saving;
+    });
     if (_voiceOn) await _stopVoice(keep: true);
     final settled = await _settle();
     if (!mounted) return;
@@ -546,7 +560,10 @@ class _CaptureSheetState extends State<CaptureSheet>
       // Kept open over words that are not saved yet, so they can be tried
       // again rather than closed over.
       _settling = null;
-      setState(() => _closing = false);
+      setState(() {
+        _closing = false;
+        _savedOnClose = false;
+      });
       return;
     }
     setState(() => _allowClose = true);
@@ -633,6 +650,107 @@ class _CaptureSheetState extends State<CaptureSheet>
       unawaited(widget.preferences.countScheduleHint());
     }
     final tools = !_voiceOn;
+    const minOneRowWidth =
+        4 * nexMinTapTarget + NexSpacing.sm + nexMinTapTarget + NexSpacing.xs + 60;
+    final composerBox = _ComposerBox(
+      kind: shown,
+      child: _voiceOn
+          ? _ComposerRecorder(
+              key: const ValueKey('capture-recorder'),
+              recorder: _voice == _Voice.on ? _recorder : null,
+              watch: _recordWatch,
+              color: nexNoteTypeTint(
+                'voice',
+                Theme.of(context).colorScheme,
+              ),
+            )
+          : KeyedSubtree(
+              key: const ValueKey('capture-field'),
+              child: TextFieldTapRegion(
+                child: Row(
+                  key: _inputRowKey,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [Expanded(child: _field(context, l10n))],
+                ),
+              ),
+            ),
+    );
+    final mediaTools = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Tool(
+          icon: Icons.mic_none,
+          label: l10n.voice,
+          type: 'voice',
+          selected: _voiceOn,
+          onTap: tools ? () => _select(CaptureKind.voice) : null,
+        ),
+        _Tool(
+          icon: Icons.photo_camera_outlined,
+          label: l10n.camera,
+          type: 'photo',
+          onTap: tools
+              ? () => unawaited(_leaveFor(widget.onCamera))
+              : null,
+        ),
+        _Tool(
+          icon: Icons.photo_library_outlined,
+          label: l10n.noteType('media'),
+          type: 'photo',
+          onTap: tools
+              ? () => unawaited(_leaveFor(widget.onGallery))
+              : null,
+        ),
+        _Tool(
+          icon: Icons.insert_drive_file_outlined,
+          label: l10n.file,
+          type: 'file',
+          onTap: tools
+              ? () => unawaited(_leaveFor(widget.onFile))
+              : null,
+        ),
+      ],
+    );
+    final rightCluster = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SideAction(
+          recording: _voiceOn,
+          canRemind: typed,
+          hasReminder: hasReminder,
+          onDailyPlan: shown == CaptureKind.checklist && !typed && !_voiceOn
+              ? _insertDailyPlan
+              : null,
+          onRemind: () => unawaited(_remind()),
+          onDiscard: _closing
+              ? null
+              : () => unawaited(_discardRecording()),
+        ),
+        const SizedBox(width: NexSpacing.xs),
+        _SendButton(
+          kind: shown,
+          showSaved: _savedOnClose,
+          ready: typed || _voiceOn || _canPaste || _savedOnClose,
+          keepingAsNote: _keepingAsNote,
+          paste: _canPaste,
+          onPaste: _canPaste ? () => unawaited(_paste()) : null,
+          onSend: switch (shown) {
+            CaptureKind.voice =>
+              _voice == _Voice.on
+                  ? () => unawaited(_keepRecording())
+                  : null,
+            // Including a link box whose words are not an
+            // address: close settles them into the note
+            // they already are, and says so — see
+            // [_keepingAsNote].
+            _ => () => unawaited(close()),
+          },
+          onSchedule: shown == CaptureKind.note && typed
+              ? () => unawaited(_schedule())
+              : null,
+        ),
+      ],
+    );
     return PopScope(
       canPop: _allowClose,
       onPopInvokedWithResult: (didPop, _) {
@@ -645,146 +763,61 @@ class _CaptureSheetState extends State<CaptureSheet>
           NexSpacing.md,
           MediaQuery.viewInsetsOf(context).bottom + NexSpacing.md,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _KindBar(
-              shown: _kind,
-              // Closing no longer dims the chips: the words are settled and
-              // the sheet is on its way out — a sheet that greys itself at
-              // the moment of success looks like one that failed. Taps are
-              // simply ignored ([_select] guards on [_closing]).
-              recording: _voiceOn,
-              onSelect: _select,
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            _ComposerBox(
-              kind: shown,
-              child: _voiceOn
-                  ? _ComposerRecorder(
-                      key: const ValueKey('capture-recorder'),
-                      recorder: _voice == _Voice.on ? _recorder : null,
-                      watch: _recordWatch,
-                      color: nexNoteTypeTint(
-                        'voice',
-                        Theme.of(context).colorScheme,
-                      ),
-                    )
-                  : KeyedSubtree(
-                      key: const ValueKey('capture-field'),
-                      child: TextFieldTapRegion(
-                        child: Row(
-                          key: _inputRowKey,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [Expanded(child: _field(context, l10n))],
-                        ),
-                      ),
-                    ),
-            ),
-            _ComposerFootnote(
-              kind: shown,
-              controller: controller,
-              scheduleHint: showScheduleHint,
-            ),
-            const SizedBox(height: NexSpacing.xs),
-            // Everything below stays fully drawn while closing — the tools
-            // keep their colour and the buttons their shape; the pointers are
-            // simply ignored, rather than the sheet greying itself out.
-            IgnorePointer(
-              ignoring: _closing,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: NexSpacing.sm,
-                runSpacing: NexSpacing.xs,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _Tool(
-                        icon: Icons.mic_none,
-                        label: l10n.voice,
-                        type: 'voice',
-                        selected: _voiceOn,
-                        onTap: tools ? () => _select(CaptureKind.voice) : null,
-                      ),
-                      _Tool(
-                        icon: Icons.photo_camera_outlined,
-                        label: l10n.camera,
-                        type: 'photo',
-                        onTap: tools
-                            ? () => unawaited(_leaveFor(widget.onCamera))
-                            : null,
-                      ),
-                      _Tool(
-                        icon: Icons.photo_library_outlined,
-                        label: l10n.noteType('media'),
-                        type: 'photo',
-                        onTap: tools
-                            ? () => unawaited(_leaveFor(widget.onGallery))
-                            : null,
-                      ),
-                      _Tool(
-                        icon: Icons.insert_drive_file_outlined,
-                        label: l10n.file,
-                        type: 'file',
-                        onTap: tools
-                            ? () => unawaited(_leaveFor(widget.onFile))
-                            : null,
-                      ),
-                      if (shown == CaptureKind.checklist && !typed)
-                        _Tool(
-                          key: const ValueKey('capture-daily-plan'),
-                          icon: Icons.today_outlined,
-                          label: l10n.localeName.startsWith('fa')
-                              ? 'الگوی برنامهٔ روزانه'
-                              : 'Daily plan template',
-                          type: 'checklist',
-                          onTap: _insertDailyPlan,
-                        ),
-                    ],
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _SideAction(
-                        recording: _voiceOn,
-                        canRemind: controller.text.isNotEmpty,
-                        hasReminder: hasReminder,
-                        onRemind: () => unawaited(_remind()),
-                        onDiscard: _closing
-                            ? null
-                            : () => unawaited(_discardRecording()),
-                      ),
-                      const SizedBox(width: NexSpacing.xs),
-                      _SendButton(
-                        kind: shown,
-                        closing: _closing,
-                        keepingAsNote: _keepingAsNote,
-                        paste: _canPaste,
-                        onPaste: _canPaste ? () => unawaited(_paste()) : null,
-                        onSend: switch (shown) {
-                          CaptureKind.voice =>
-                            _voice == _Voice.on
-                                ? () => unawaited(_keepRecording())
-                                : null,
-                          // Including a link box whose words are not an
-                          // address: close settles them into the note
-                          // they already are, and says so — see
-                          // [_keepingAsNote].
-                          _ => () => unawaited(close()),
-                        },
-                        onSchedule: shown == CaptureKind.note && typed
-                            ? () => unawaited(_schedule())
-                            : null,
-                      ),
-                    ],
-                  ),
-                ],
+        child: LayoutBuilder(
+          builder: (context, sheetConstraints) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _KindBar(
+                shown: _kind,
+                // Closing no longer dims the chips: the words are settled and
+                // the sheet is on its way out — a sheet that greys itself at
+                // the moment of success looks like one that failed. Taps are
+                // simply ignored ([_select] guards on [_closing]).
+                recording: _voiceOn,
+                onSelect: _select,
               ),
-            ),
-          ],
+              const SizedBox(height: NexSpacing.sm),
+              if (sheetConstraints.hasBoundedHeight)
+                Flexible(fit: FlexFit.loose, child: composerBox)
+              else
+                composerBox,
+              _ComposerFootnote(
+                kind: shown,
+                controller: controller,
+                scheduleHint: showScheduleHint,
+              ),
+              const SizedBox(height: NexSpacing.xs),
+              // Everything below stays fully drawn while closing — the tools
+              // keep their colour and the buttons their shape; the pointers are
+              // simply ignored, rather than the sheet greying itself out.
+              IgnorePointer(
+                ignoring: _closing,
+                child: LayoutBuilder(
+                  builder: (context, barConstraints) =>
+                      barConstraints.maxWidth >= minOneRowWidth
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [mediaTools, rightCluster],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: mediaTools,
+                            ),
+                            const SizedBox(height: NexSpacing.xs),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: rightCluster,
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

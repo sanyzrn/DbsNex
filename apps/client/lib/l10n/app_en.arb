@@ -4125,5 +4125,8 @@
   "followingAlreadyFollowing": "Already following {name}",
   "@followingAlreadyFollowing": {"placeholders": {"name": {"type": "String"}}},
   "libraryFollowingCount": "{count, plural, =0{Articles from feeds you follow} =1{1 feed} other{{count} feeds}}",
-  "@libraryFollowingCount": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}}
+  "@libraryFollowingCount": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
+  "captureDailyPlanTemplate": "Daily plan template",
+  "captureSavedHiddenByFilter": "Saved — hidden by your active filter",
+  "captureShowInTimeline": "Show"
 }

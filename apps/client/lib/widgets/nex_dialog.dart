@@ -129,29 +129,39 @@ Future<T?> nexShowPanel<T>({
   context: context,
   barrierDismissible: dismissible || swipeToClose,
   builder: (context) {
-    final size = MediaQuery.sizeOf(context);
-    // A panel with a field in it has to fit above the keyboard too: the dialog
-    // route already lifts it by the inset, and a height measured against the
-    // whole window would put its lower rows back under it.
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    // DialogRoute does not lift by viewInsets on its own, so lift the panel
+    // once here and zero viewInsets for children (matching nexShowSheet).
+    final keyboard = media.viewInsets.bottom;
     final width = math.min(nexPanelWidth, size.width - 2 * NexSpacing.lg);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(NexSpacing.lg),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: math.max(160, (size.height - keyboard) * 0.88),
-            minWidth: width,
-            maxWidth: width,
-          ),
-          child: NexGlassSurface(
-            borderRadius: const BorderRadius.all(Radius.circular(NexRadius.lg)),
-            fallbackColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [Flexible(child: Builder(builder: builder))],
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: MediaQuery(
+        data: media.copyWith(viewInsets: EdgeInsets.zero),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.lg),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(160, (size.height - keyboard) * 0.88),
+                minWidth: width,
+                maxWidth: width,
+              ),
+              child: NexGlassSurface(
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(NexRadius.lg),
+                ),
+                fallbackColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [Flexible(child: Builder(builder: builder))],
+                  ),
+                ),
               ),
             ),
           ),

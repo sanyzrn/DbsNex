@@ -139,6 +139,11 @@ class OsCaptureBridge {
   bool get handledLaunchShare => _handledLaunchShare;
   bool _handledLaunchShare = false;
 
+  /// The note committed or attached to by the most recent [handle] call,
+  /// cleared at the start of the next [handle].
+  String? get lastCapturedNoteId => _lastCapturedNoteId;
+  String? _lastCapturedNoteId;
+
   /// The refusal that happened before anything was listening, once.
   RejectedShare? takeRejection() {
     final value = _rejection;
@@ -338,6 +343,7 @@ class OsCaptureBridge {
       type == 'shared_text' || type == 'shared_photo' || type == 'shared_file';
 
   Future<bool> handle(Map<Object?, Object?> payload) async {
+    _lastCapturedNoteId = null;
     final type = payload['type'] as String?;
     switch (type) {
       case 'text_capture':
@@ -373,6 +379,7 @@ class OsCaptureBridge {
           'type': type!,
           'text': text,
         });
+        _lastCapturedNoteId = note?.id;
         // Read like a note typed in (AI-11): a shared note was found by
         // meaning only after the next launch's backfill. Never a reason for
         // a committed share to report failure.
@@ -409,6 +416,7 @@ class OsCaptureBridge {
           // along with the file; they become its caption.
           if (caption.isNotEmpty) 'caption': caption,
         });
+        _lastCapturedNoteId = note?.id;
         // Committed. Nothing below may turn a saved share into a failed one.
         try {
           if (note?.mediaUri != dest) await File(dest).delete();
@@ -466,6 +474,7 @@ class OsCaptureBridge {
       if (!already.any((attachment) => attachment.mediaUri == dest)) {
         await File(dest).delete();
       }
+      _lastCapturedNoteId = host.id;
       return true;
     }
     final attached = await services.attachStored(
@@ -480,6 +489,7 @@ class OsCaptureBridge {
       // the last one did not have.
       refresh: false,
     );
+    if (attached != null) _lastCapturedNoteId = host.id;
     return attached != null;
   }
 
@@ -505,13 +515,16 @@ class OsCaptureBridge {
       onDuplicateLink?.call();
       return false;
     }
-    if (result.note case final Note note when result.created) {
-      if (!silentShareWindow || !nexDeferCapturedLink(services, note)) {
-        unawaited(nexEnrichCapturedLink(services, note));
+    if (result.note case final Note note) {
+      _lastCapturedNoteId = note.id;
+      if (result.created) {
+        if (!silentShareWindow || !nexDeferCapturedLink(services, note)) {
+          unawaited(nexEnrichCapturedLink(services, note));
+        }
+        try {
+          services.scheduleEnrichment(note.id);
+        } catch (_) {}
       }
-      try {
-        services.scheduleEnrichment(note.id);
-      } catch (_) {}
     }
     try {
       await services.refreshTimeline();
