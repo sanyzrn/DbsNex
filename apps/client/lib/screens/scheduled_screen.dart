@@ -28,13 +28,33 @@ class ScheduledScreen extends StatefulWidget {
   State<ScheduledScreen> createState() => _ScheduledScreenState();
 }
 
-class _ScheduledScreenState extends State<ScheduledScreen> {
+class _ScheduledScreenState extends State<ScheduledScreen>
+    with WidgetsBindingObserver {
   List<ScheduledNote>? _notes;
+  StreamSubscription<void>? _planChanges;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // A note that arrives while this page is open leaves the waiting list:
+    // without this the row stayed under "Arrives…" until the page reopened.
+    _planChanges = widget.services.planChanges.listen(
+      (_) => unawaited(_reload()),
+    );
     unawaited(_reload());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_reload());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_planChanges?.cancel());
+    super.dispose();
   }
 
   Future<void> _reload() async {
@@ -85,7 +105,7 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
     if (ok != true) return;
     await widget.services.discardScheduled(note.id);
     if (mounted) {
-      nexShowBanner(context, message: l10n.scheduledDiscard);
+      nexShowBanner(context, message: l10n.noteDeleted);
     }
     await _reload();
   }

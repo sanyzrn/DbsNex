@@ -15,8 +15,12 @@ extension NexScheduledServices on NexServices {
   Future<ScheduledNote?> scheduleNote(String noteId, DateTime releaseAt) async {
     final scheduled = await worker.scheduleNote(noteId, releaseAt);
     if (scheduled == null) return null;
+    // Arrival is announced by a notification, which the system only posts
+    // once permission has been asked for — the same ask a reminder makes.
+    if (NexReminders.supported) await reminders.requestPermission();
     await reminders.cancel(noteId);
     await reminders.scheduleArrival(scheduled);
+    _planController.add(null);
     await refreshTimeline();
     await _armScheduledTimer();
     return scheduled;
@@ -66,6 +70,7 @@ extension NexScheduledServices on NexServices {
       await reminders.cancelArrivalAlarm(note.id);
       scheduleEnrichment(note.id);
     }
+    _planController.add(null);
     await _afterNudgeWrite(refreshTimeline());
   }
 
@@ -73,6 +78,7 @@ extension NexScheduledServices on NexServices {
     final moved = await worker.rescheduleNote(id, releaseAt);
     if (moved) {
       _planController.add(null);
+      if (NexReminders.supported) await reminders.requestPermission();
       for (final note in await worker.scheduledNotes()) {
         if (note.id == id) await reminders.scheduleArrival(note);
       }

@@ -236,7 +236,7 @@ Future<bool> nexShowScheduledNoteSheet(
       if (ok != true) return false;
       await services.discardScheduled(note.id);
       if (context.mounted) {
-        nexShowBanner(context, message: l10n.scheduledDiscard);
+        nexShowBanner(context, message: l10n.noteDeleted);
       }
       return true;
     default:
