@@ -228,7 +228,10 @@ extension _TimelineNoteActions on TimelineScreenState {
             menuContext,
             note,
             cardWidth: width,
-            strings: nexCardStrings(menuContext),
+            strings: nexCardStrings(
+              menuContext,
+              solarCalendar: widget.preferences.solarCalendar,
+            ),
             timelinePreview: !desktop,
           );
     }

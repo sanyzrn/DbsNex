@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -429,6 +430,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   /// `AlertDialog` with three lines in it, which is the shape a question has
   /// rather than the shape of somebody's writing.
   bool _convertingMarkdown = false;
+  final Set<String> _failedAttachments = {};
   String? _parsedSnippetSource;
   NexCodeSnippet? _parsedSnippet;
 

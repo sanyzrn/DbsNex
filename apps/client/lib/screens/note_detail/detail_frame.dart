@@ -60,7 +60,7 @@ extension _DetailFrame on _NoteDetailSheetState {
                   Expanded(
                     child: Text(
                       '${l10n.detailsReminder}: '
-                      '${nexDueCardDescription(context, due, note.dueRepeat)}'
+                      '${nexDueCardDescription(context, due, note.dueRepeat, solarCalendar: widget.services.solarCalendar)}'
                       '${note.dueClears ? ' · ${l10n.remindClearsOnCard}' : ''}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,

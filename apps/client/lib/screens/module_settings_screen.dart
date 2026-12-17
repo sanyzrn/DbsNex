@@ -16,7 +16,7 @@ import 'tools/tool_catalog.dart';
 import 'tools/tool_pin_rows.dart';
 
 /// Independent orders for the module shelf and its Home shortcuts.
-class ModuleSettingsScreen extends StatelessWidget {
+class ModuleSettingsScreen extends StatefulWidget {
   const ModuleSettingsScreen({
     super.key,
     required this.services,
@@ -27,9 +27,61 @@ class ModuleSettingsScreen extends StatelessWidget {
   final NexPreferences preferences;
 
   @override
+  State<ModuleSettingsScreen> createState() => _ModuleSettingsScreenState();
+}
+
+class _ModuleSettingsScreenState extends State<ModuleSettingsScreen> {
+  bool _managing = false;
+
+  Future<void> _manage(NexTool tool) async {
+    if (_managing) return;
+    final module = nexModulesById[tool.id.substring('module.'.length)];
+    if (module == null) return;
+    _managing = true;
+    try {
+      final action = await showModuleShelfSheet(
+        context,
+        module,
+        installed: true,
+        pinned: widget.preferences.isToolPinned(tool.id),
+      );
+      if (!mounted) return;
+      final l = AppLocalizations.of(context);
+      if (action == ModuleShelfAction.pin) {
+        await nexToggleToolPin(context, widget.preferences, tool);
+      } else if (action == ModuleShelfAction.open) {
+        if (!module.available || !module.isOn(widget.preferences)) return;
+        await Navigator.of(context).push(
+          NexPageRoute<void>(
+            builder: (_) => module.open(
+              services: widget.services,
+              preferences: widget.preferences,
+            ),
+          ),
+        );
+      } else if (action == ModuleShelfAction.remove) {
+        final removed = await module.turnOff(
+          context,
+          services: widget.services,
+          preferences: widget.preferences,
+        );
+        if (removed && mounted) {
+          nexShowBanner(
+            context,
+            message: l.moduleRemovedBanner(module.title(l)),
+          );
+        }
+      }
+    } finally {
+      _managing = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final preferences = widget.preferences;
     return Scaffold(
       appBar: NexAppBar(title: Text(l.modulesSettingsLabel)),
       body: ListenableBuilder(
@@ -37,35 +89,10 @@ class ModuleSettingsScreen extends StatelessWidget {
         builder: (context, _) {
           final modules = nexModuleTools(
             context,
-            services: services,
+            services: widget.services,
             preferences: preferences,
           );
           final pinned = nexToolsInPinOrder(modules, preferences.pinnedTools);
-          Future<void> manage(NexTool tool) async {
-            final module = nexModulesById[tool.id.substring('module.'.length)]!;
-            final action = await showModuleShelfSheet(
-              context,
-              module,
-              installed: true,
-              pinned: preferences.isToolPinned(tool.id),
-            );
-            if (!context.mounted) return;
-            if (action == ModuleShelfAction.pin) {
-              await nexToggleToolPin(context, preferences, tool);
-            } else if (action == ModuleShelfAction.remove) {
-              final removed = await module.turnOff(
-                context,
-                services: services,
-                preferences: preferences,
-              );
-              if (removed && context.mounted) {
-                nexShowBanner(
-                  context,
-                  message: l.moduleRemovedBanner(module.title(l)),
-                );
-              }
-            }
-          }
 
           final quiet = theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -98,20 +125,19 @@ class ModuleSettingsScreen extends StatelessWidget {
                       NexShelfHeading(
                         icon: Icons.push_pin_outlined,
                         title: l.moduleSettingsHome,
-                        note: pinned.isEmpty ? null : l.moduleSettingsHomeHint,
+                        note: pinned.length < 2
+                            ? null
+                            : l.moduleSettingsHomeHint,
                       ),
                       const SizedBox(height: NexSpacing.sm),
                       if (pinned.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: NexSpacing.md),
-                          child: Text(l.modulesNoPins, style: quiet),
-                        )
+                        Text(l.modulesNoPins, style: quiet)
                       else
                         NexToolPinRows(
                           listKey: 'arrange-home',
                           tools: pinned,
                           trailing: pin,
-                          onManage: manage,
+                          onManage: _manage,
                           onReorder: pinned.length < 2
                               ? null
                               : (ids) => unawaited(
@@ -147,7 +173,7 @@ class ModuleSettingsScreen extends StatelessWidget {
                         listKey: 'arrange-modules',
                         tools: modules,
                         trailing: pin,
-                        onManage: manage,
+                        onManage: _manage,
                         onReorder: modules.length < 2
                             ? null
                             : (ids) => unawaited(

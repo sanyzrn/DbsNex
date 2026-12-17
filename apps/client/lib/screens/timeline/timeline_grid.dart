@@ -33,7 +33,10 @@ extension _TimelineGrid on TimelineScreenState {
   }
 
   List<Widget> _gridSlivers(List<_NoteGroup> groups, AppLocalizations l10n) {
-    final strings = nexCardStrings(context);
+    final strings = nexCardStrings(
+      context,
+      solarCalendar: widget.preferences.solarCalendar,
+    );
     final metrics = NexGridMetrics.of(context);
     final height = metrics.heightFor(context);
     final sizing = metrics.hasAdaptiveRows

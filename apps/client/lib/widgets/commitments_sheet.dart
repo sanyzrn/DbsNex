@@ -72,12 +72,16 @@ class _RecurringScreenState extends State<RecurringScreen>
   late String _view = widget.asPlan ? 'calendar' : 'all';
   bool _working = false;
   Timer? _clock;
+  StreamSubscription<void>? _planChanges;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.services.preferences.addListener(_onPrefs);
+    _planChanges = widget.services.planChanges.listen(
+      (_) => unawaited(_load()),
+    );
     _startClock();
     unawaited(_load().then((_) => _openInitialPlanEntry()));
   }
@@ -108,6 +112,7 @@ class _RecurringScreenState extends State<RecurringScreen>
   void dispose() {
     widget.services.preferences.removeListener(_onPrefs);
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_planChanges?.cancel());
     _clock?.cancel();
     super.dispose();
   }
@@ -365,106 +370,6 @@ class _RecurringScreenState extends State<RecurringScreen>
     } finally {
       _working = false;
     }
-  }
-
-  Future<void> _actions(NexCommitment c) async {
-    // The app's own sheet (2.1.6): the handle, the glass and the swipe to
-    // close that every other sheet has, and the safe area it supplies.
-    final choice = await nexShowSheet<String>(
-      context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (id, en, fa, icon) in [
-              ('hour', 'In one hour', 'یک ساعت دیگر', Icons.snooze),
-              (
-                'tomorrow',
-                'Tomorrow, same time',
-                'فردا همین ساعت',
-                Icons.event,
-              ),
-              ('custom', 'Choose a time', 'زمان دلخواه', Icons.schedule),
-              ('skip', 'Skip this occurrence', 'رد این نوبت', Icons.skip_next),
-              ('history', 'Completion history', 'سابقهٔ انجام', Icons.history),
-            ])
-              ListTile(
-                leading: Icon(icon),
-                title: Text(nexLabel(ctx, en, fa)),
-                onTap: () => Navigator.pop(ctx, id),
-              ),
-            ListTile(
-              leading: Icon(
-                Icons.delete_outline,
-                color: Theme.of(ctx).colorScheme.error,
-              ),
-              title: Text(
-                AppLocalizations.of(ctx).delete,
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-              ),
-              onTap: () => Navigator.pop(ctx, 'delete'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'history') {
-      await _history(c);
-      return;
-    }
-    if (choice == 'delete') {
-      await _delete(c);
-      return;
-    }
-    final now = DateTime.now();
-    if (choice == 'skip') {
-      // Past the occurrence being skipped, not merely past the tap: skipping
-      // the day before a weekly item is due must land on the *following*
-      // week, or the skip does nothing and the item stays where it was.
-      await _applyOccurrence(c, c.skipped(now));
-      return;
-    }
-    DateTime? date;
-    if (choice == 'hour') date = now.add(const Duration(hours: 1));
-    if (choice == 'tomorrow') {
-      date = DateTime(
-        now.year,
-        now.month,
-        now.day + 1,
-        c.dueAt.hour,
-        c.dueAt.minute,
-      );
-    }
-    if (choice == 'custom') {
-      final d = await nexPickDate(
-        context,
-        solar: widget.services.solarCalendar,
-        initial: now,
-        first: now,
-        last: DateTime(2100),
-      );
-      if (!mounted || d == null) return;
-      final t = await nexPickTime(
-        context,
-        initial: TimeOfDay.fromDateTime(now),
-      );
-      if (!mounted || t == null) return;
-      date = DateTime(d.year, d.month, d.day, t.hour, t.minute);
-    }
-    if (date == null || !date.isAfter(now)) return;
-    await _applyOccurrence(
-      c,
-      c.copyWith(
-        dueAt: date,
-        details: {
-          ...c.details,
-          'scheduledDue': c.scheduledDue.toIso8601String(),
-        },
-        updatedAt: now,
-      ),
-    );
   }
 
   Future<void> _history(NexCommitment c) async {
@@ -732,11 +637,17 @@ class _RecurringScreenState extends State<RecurringScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (shown == null)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
                             vertical: NexSpacing.xl,
                           ),
-                          child: Center(child: CircularProgressIndicator()),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              value: MediaQuery.disableAnimationsOf(context)
+                                  ? 0.5
+                                  : null,
+                            ),
+                          ),
                         )
                       else if (calendar)
                         _buildPlanCalendar(shown)

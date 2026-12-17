@@ -174,6 +174,7 @@ extension _TimelineNavigation on TimelineScreenState {
       _recurringArrivalHeld = true;
       return;
     }
+    _surfaceTimeline();
     await RecurringScreen.show(context, services: widget.services);
     await _model.loadCommitments();
   }

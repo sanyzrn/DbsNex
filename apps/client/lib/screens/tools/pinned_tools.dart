@@ -175,8 +175,10 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
       },
     );
     if (_foreground) {
+      final after = DateTime.now();
       _day = Timer(
-        DateTime(now.year, now.month, now.day + 1).difference(DateTime.now()),
+        DateTime(after.year, after.month, after.day + 1).difference(after) +
+            const Duration(seconds: 1),
         _queueLoad,
       );
     }
@@ -246,6 +248,7 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
                 ),
                 child: NexGlanceRail(
                   itemCount: tools.length,
+                  vaultCount: vault.length,
                   vault: vault.isEmpty
                       ? null
                       : VaultOpenBuilder(
@@ -301,13 +304,14 @@ class NexGlanceRail extends StatelessWidget {
     required this.modules,
     required this.itemCount,
     this.vault,
+    this.vaultCount = 0,
   });
 
   final List<Widget> modules;
   final Widget? vault;
+  final int vaultCount;
 
-  /// Keep the module width calculation based on the number of shortcuts,
-  /// even when the private ones share a surface.
+  /// Total pinned shortcuts (private + modules).
   final int itemCount;
 
   /// The room between two tiles.
@@ -323,16 +327,25 @@ class NexGlanceRail extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final inner = constraints.maxWidth - NexSpacing.md * 2;
-      final count = itemCount;
       // Larger text gets wider tiles rather than cut-off facts: the row
       // scrolls, so a tile can afford the room its words need.
       final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
-      final width = count <= 2
-          ? math.min(_widest * scale, (inner - _gap * (count - 1)) / count)
-          : ((inner - _gap * 2) / 2.3).clamp(
-              _narrowest * scale,
-              _widest * scale,
-            );
+      final minWidth = _narrowest * scale;
+      final maxWidth = _widest * scale;
+      final vaultWidth = vault != null && vaultCount > 0
+          ? 2 * NexSpacing.xs + vaultCount * nexMinTapTarget + (vaultCount - 1)
+          : 0.0;
+      final available = vault != null && vaultCount > 0
+          ? inner - vaultWidth - _gap
+          : inner;
+      final double width;
+      if (modules.length <= 1) {
+        width = available.clamp(minWidth, maxWidth);
+      } else if (modules.length == 2) {
+        width = ((available - _gap) / 2).clamp(minWidth, maxWidth);
+      } else {
+        width = ((inner - _gap * 2) / 2.3).clamp(minWidth, maxWidth);
+      }
       return SingleChildScrollView(
         key: const ValueKey('glance-rail'),
         scrollDirection: Axis.horizontal,

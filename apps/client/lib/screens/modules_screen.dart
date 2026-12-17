@@ -18,6 +18,8 @@ import '../widgets/nex_shelf.dart';
 import 'module_settings_screen.dart';
 import 'module_shelf_sheet.dart';
 import 'modules_shelf_details.dart';
+import 'tools/tool_catalog.dart';
+import 'tools/tool_pin_rows.dart';
 
 part 'modules_plan_card.dart';
 part 'modules_catalog_card.dart';
@@ -139,8 +141,9 @@ class _ModulesScreenState extends State<ModulesScreen>
   }
 
   void _selectTab(bool explore) {
+    FocusManager.instance.primaryFocus?.unfocus();
     _search.clear();
-    _scroll.jumpTo(0);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
       _query = '';
       _category = null;
@@ -148,15 +151,38 @@ class _ModulesScreenState extends State<ModulesScreen>
     });
   }
 
+  NexTool _toolFor(NexModule module, AppLocalizations l10n) => NexTool(
+    id: 'module.${module.id}',
+    title: module.title(l10n),
+    subtitle: module.tagline(l10n),
+    icon: module.icon,
+    hue: module.hue,
+    open: (_) =>
+        module.open(services: widget.services, preferences: widget.preferences),
+  );
+
+  Future<void> _togglePin(NexModule module) => nexToggleToolPin(
+    context,
+    widget.preferences,
+    _toolFor(module, AppLocalizations.of(context)),
+  );
+
   Future<void> _preview(NexModule module, {bool animateCatalog = false}) async {
     if (_busy != null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final installed = module.isOn(widget.preferences);
     final action = await showModuleShelfSheet(
       context,
       module,
-      installed: module.isOn(widget.preferences),
+      installed: installed,
+      pinned: installed
+          ? widget.preferences.isToolPinned('module.${module.id}')
+          : null,
+      pinPrimary: false,
     );
     if (!mounted) return;
     if (action == ModuleShelfAction.open) _open(module);
+    if (action == ModuleShelfAction.pin) await _togglePin(module);
     if (action == ModuleShelfAction.add) await _add(module);
     if (action == ModuleShelfAction.remove) {
       await _remove(module, animateCatalog: animateCatalog);
@@ -330,6 +356,7 @@ class _ModulesScreenState extends State<ModulesScreen>
           );
           return ListView(
             controller: _scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(
               NexSpacing.md,
               NexSpacing.sm,
@@ -408,28 +435,42 @@ class _ModulesScreenState extends State<ModulesScreen>
                 NexShelfHeading(
                   title: l10n.modulesShelfTitle,
                   icon: Icons.grid_view,
-                  note: _details
+                  note: added.isNotEmpty && _details
                       ? l10n.modulesDetailIntro
                       : l10n.modulesShelfHint,
-                  trailing: TextButton.icon(
-                    key: const ValueKey('modules-details'),
-                    onPressed: () => setState(() => _details = !_details),
-                    icon: Icon(_details ? Icons.grid_view : Icons.bar_chart),
-                    label: Text(
-                      _details
-                          ? l10n.modulesCompactMode
-                          : l10n.modulesDetailMode,
-                    ),
-                  ),
+                  trailing: added.isEmpty
+                      ? null
+                      : TextButton.icon(
+                          key: const ValueKey('modules-details'),
+                          onPressed: () => setState(() => _details = !_details),
+                          icon: Icon(
+                            _details ? Icons.grid_view : Icons.bar_chart,
+                          ),
+                          label: Text(
+                            _details
+                                ? l10n.modulesCompactMode
+                                : l10n.modulesDetailMode,
+                          ),
+                        ),
                 ),
                 const SizedBox(height: NexSpacing.sm),
-                if (_details)
+                if (added.isNotEmpty && _details)
                   ListTile(
                     leading: const Icon(Icons.lock_outline),
                     title: Text(l10n.modulesLocalFacts),
                   ),
-                if (added.isEmpty) Text(l10n.modulesEmpty),
-                if (_details)
+                if (added.isEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                    child: Text(
+                      l10n.modulesEmpty,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  browseTile,
+                ] else if (_details)
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final cards = [
@@ -439,7 +480,17 @@ class _ModulesScreenState extends State<ModulesScreen>
                             module: m,
                             services: widget.services,
                             preferences: widget.preferences,
+                            pinned: widget.preferences.isToolPinned(
+                              'module.${m.id}',
+                            ),
                             onTap: () => _preview(m),
+                            onLongPress: () => unawaited(_togglePin(m)),
+                            longPressLabel:
+                                widget.preferences.isToolPinned(
+                                  'module.${m.id}',
+                                )
+                                ? l10n.unpinFromHome
+                                : l10n.pinToHome,
                           ),
                         browseTile,
                       ];
@@ -463,8 +514,16 @@ class _ModulesScreenState extends State<ModulesScreen>
                         subtitle: m.tagline(l10n),
                         icon: m.icon,
                         hue: m.hue,
+                        pinned: widget.preferences.isToolPinned(
+                          'module.${m.id}',
+                        ),
                         badge: Icons.arrow_forward,
                         onTap: () => _preview(m),
+                        onLongPress: () => unawaited(_togglePin(m)),
+                        longPressLabel:
+                            widget.preferences.isToolPinned('module.${m.id}')
+                            ? l10n.unpinFromHome
+                            : l10n.pinToHome,
                       ),
                     browseTile,
                   ]),
@@ -490,8 +549,14 @@ class _ModulesScreenState extends State<ModulesScreen>
                               label: Text(l10n.moduleCategory(kind ?? 'all')),
                               selected: _category == kind,
                               onSelected: (_) {
+                                FocusManager.instance.primaryFocus?.unfocus();
                                 nexTick();
-                                setState(() => _category = kind);
+                                setState(
+                                  () => _category =
+                                      kind != null && _category == kind
+                                      ? null
+                                      : kind,
+                                );
                               },
                             ),
                           ),
@@ -500,7 +565,31 @@ class _ModulesScreenState extends State<ModulesScreen>
                   ),
                 const SizedBox(height: NexSpacing.md),
                 if (visible.isEmpty && plans.isEmpty)
-                  Text(l10n.modulesSearchEmpty),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.modulesSearchEmpty,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (searching) ...[
+                          const SizedBox(height: NexSpacing.xs),
+                          TextButton(
+                            key: const ValueKey('modules-search-clear'),
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _query = '');
+                            },
+                            child: Text(l10n.clear),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 for (final m in visible)
                   Padding(
                     padding: const EdgeInsets.only(bottom: NexSpacing.sm),

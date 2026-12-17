@@ -37,6 +37,7 @@ class NexToolPinRows extends StatelessWidget {
     final l = AppLocalizations.of(context);
     void move(int from, int to) {
       if (to < 0 || to >= tools.length || to == from) return;
+      unawaited(HapticFeedback.selectionClick());
       final ids = [for (final tool in tools) tool.id];
       ids.insert(to, ids.removeAt(from));
       onReorder?.call(ids);
@@ -112,6 +113,8 @@ class NexToolPinRows extends StatelessWidget {
         child: Column(children: rows),
       );
     }
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final scheme = Theme.of(context).colorScheme;
     return NexViewportCard(
       radius: NexRadius.lg,
       child: ReorderableListView(
@@ -119,13 +122,22 @@ class NexToolPinRows extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         buildDefaultDragHandles: false,
-        proxyDecorator: (child, index, animation) => Material(
-          type: MaterialType.transparency,
-          child: ScaleTransition(
-            scale: animation.drive(Tween(begin: 1, end: 1.02)),
+        onReorderStart: (_) => unawaited(HapticFeedback.selectionClick()),
+        proxyDecorator: (child, index, animation) {
+          final lifted = Material(
+            elevation: 4,
+            shadowColor: scheme.shadow.withValues(alpha: 0.24),
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(NexRadius.lg),
+            clipBehavior: Clip.antiAlias,
             child: child,
-          ),
-        ),
+          );
+          if (reduced) return lifted;
+          return ScaleTransition(
+            scale: animation.drive(Tween(begin: 1, end: 1.02)),
+            child: lifted,
+          );
+        },
         onReorderItem: move,
         children: rows,
       ),

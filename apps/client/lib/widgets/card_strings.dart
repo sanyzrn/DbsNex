@@ -13,7 +13,10 @@ import 'tag_label.dart';
 /// that binds the two together. Without it a Persian user running TalkBack
 /// heard "text note. Tags: کار": the structure in English, the content in
 /// Persian.
-NexCardStrings nexCardStrings(BuildContext context) {
+NexCardStrings nexCardStrings(
+  BuildContext context, {
+  bool solarCalendar = false,
+}) {
   final l10n = AppLocalizations.of(context);
   return NexCardStrings(
     urgentLabel: l10n.urgent,
@@ -48,8 +51,12 @@ NexCardStrings nexCardStrings(BuildContext context) {
       NexRelativeUnit.years => l10n.timeYearsAgo(time.count),
     },
     dueLabel: (due, repeat) => nexDueCardLabel(context, due, repeat),
-    dueDescription: (due, repeat) =>
-        nexDueCardDescription(context, due, repeat),
+    dueDescription: (due, repeat) => nexDueCardDescription(
+      context,
+      due,
+      repeat,
+      solarCalendar: solarCalendar,
+    ),
     dueCompactLabel: (due, repeat) =>
         repeat == NoteRepeat.once ? null : nexDueClock(context, due),
   );

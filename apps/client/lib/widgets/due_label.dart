@@ -116,10 +116,13 @@ String nexDueCardLabel(BuildContext context, DateTime due, NoteRepeat repeat) {
 String nexDueCardDescription(
   BuildContext context,
   DateTime due,
-  NoteRepeat repeat,
-) {
+  NoteRepeat repeat, {
+  bool solarCalendar = false,
+}) {
   final l10n = AppLocalizations.of(context);
-  if (repeat == NoteRepeat.once) return nexDueExact(context, due);
+  if (repeat == NoteRepeat.once) {
+    return nexDueExact(context, due, solarCalendar: solarCalendar);
+  }
   final day = repeat == NoteRepeat.weekly
       ? ' · ${DateFormat.EEEE(l10n.localeName).format(due.toLocal())}'
       : '';

@@ -299,15 +299,20 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
               ),
               const SizedBox(height: NexSpacing.md),
               if (loading)
-                const Center(child: CircularProgressIndicator())
-              else if (failed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                  child: LinearProgressIndicator(
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
+                ),
+              if (failed)
                 Center(
                   child: TextButton(
                     onPressed: () => setState(() => _requestedRange = null),
                     child: Text(AppLocalizations.of(context).planNotesRetry),
                   ),
-                )
-              else if (selectedEntries.isEmpty)
+                ),
+              if (selectedEntries.isEmpty && !loading && !failed)
                 _emptyDay(
                   context,
                   activeFilter: activeFilter,

@@ -108,6 +108,9 @@ extension NexScheduledServices on NexServices {
     } catch (_) {
       return;
     }
+    if (_planController.isClosed) return;
+    _scheduledTimer?.cancel();
+    _scheduledTimer = null;
     if (pending.isEmpty) return;
     final wait = pending.first.releaseAt.difference(DateTime.now().toUtc());
     _scheduledTimer = Timer(

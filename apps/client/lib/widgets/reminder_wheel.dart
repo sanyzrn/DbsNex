@@ -34,6 +34,7 @@ class ReminderWheel extends StatefulWidget {
     this.onClear,
     this.onClearsChanged,
     this.schedule = false,
+    this.initial,
   });
 
   /// The note whose reminder this edits. Null when [schedule]: the note
@@ -45,6 +46,9 @@ class ReminderWheel extends StatefulWidget {
   /// (a month, a year), two years of days, no repeat, and "Arrives…" on the
   /// button. The same wheels, so the two never feel like different tools.
   final bool schedule;
+
+  /// Optional initial local time when editing an existing scheduled arrival.
+  final DateTime? initial;
 
   /// Passed in rather than read here so the sheet's idea of "today" cannot
   /// drift from the caller's between building the shortcuts and reading them.
@@ -105,7 +109,7 @@ class _ReminderWheelState extends State<ReminderWheel> {
     // A repeating reminder whose start has passed is the normal state after
     // its first firing, so it opens on its next occurrence: changing only the
     // repeat must not quietly move its time of day to an hour from now.
-    final existing = widget.note?.dueAt?.toLocal();
+    final existing = widget.note?.dueAt?.toLocal() ?? widget.initial?.toLocal();
     final repeat = widget.note?.dueRepeat ?? NoteRepeat.once;
     final nextRepeat =
         existing != null && repeat != NoteRepeat.once && !existing.isAfter(now)
@@ -162,7 +166,7 @@ class _ReminderWheelState extends State<ReminderWheel> {
   /// already ticked (F-10).
   Timer? _programmatic;
   void _goTo(DateTime when) {
-    final day = _dayOffset(when);
+    final day = _dayOffset(when).clamp(0, widget._dayCount - 1);
     _programmatic?.cancel();
     _programmatic = Timer(
       NexMotion.standard + const Duration(milliseconds: 50),
@@ -315,12 +319,20 @@ class _ReminderWheelState extends State<ReminderWheel> {
                           context,
                           due,
                           solarCalendar: widget.solarCalendar,
+                          now: now,
                         )
                       : l10n.remindRepeatingAt(
                           nexDueExact(
                             context,
-                            due,
+                            !due.toLocal().isAfter(now)
+                                ? NexReminders.computeNextOccurrence(
+                                    due,
+                                    widget.note!.dueRepeat,
+                                    now,
+                                  )
+                                : due,
                             solarCalendar: widget.solarCalendar,
+                            now: now,
                           ),
                           nexRepeatLabel(l10n, widget.note!.dueRepeat),
                         ),

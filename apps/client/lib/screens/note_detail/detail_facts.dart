@@ -57,7 +57,12 @@ extension _DetailFacts on _NoteDetailSheetState {
         _Fact(
           icon: Icons.notifications_none,
           label: l10n.detailsReminder,
-          value: nexDueCardDescription(context, due, note.dueRepeat),
+          value: nexDueCardDescription(
+            context,
+            due,
+            note.dueRepeat,
+            solarCalendar: widget.services.solarCalendar,
+          ),
         ),
       if (note.tags.isNotEmpty)
         _Fact(
