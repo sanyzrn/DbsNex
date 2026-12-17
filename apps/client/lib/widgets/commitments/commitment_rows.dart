@@ -122,7 +122,7 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Semantics(
+    final card = Semantics(
       button: true,
       selected: selected,
       child: Material(
@@ -177,6 +177,7 @@ class _Stat extends StatelessWidget {
         ),
       ),
     );
+    return NexViewportCard(radius: NexRadius.lg, child: card);
   }
 }
 
@@ -190,7 +191,7 @@ class _Payments extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(NexSpacing.md),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
@@ -228,6 +229,7 @@ class _Payments extends StatelessWidget {
         ],
       ),
     );
+    return NexViewportCard(radius: NexRadius.lg, child: card);
   }
 }
 
@@ -324,7 +326,7 @@ class _CommitmentRow extends StatelessWidget {
     final attached =
         RecurringAttachments.noteIdsOf(commitment.details).isNotEmpty ||
         RecurringAttachments.vaultCardOf(commitment.details) != null;
-    return Material(
+    final card = Material(
       key: ValueKey('recurring-card-${commitment.id}'),
       color: scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
@@ -520,6 +522,7 @@ class _CommitmentRow extends StatelessWidget {
         ),
       ),
     );
+    return NexViewportCard(radius: NexRadius.lg, child: card);
   }
 }
 

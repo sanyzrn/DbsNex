@@ -187,7 +187,7 @@ class _ProfileCard extends StatelessWidget {
     final summary = headline.isNotEmpty
         ? headline
         : portrait?.portrait.trim() ?? '';
-    return _SettingsViewportCard(
+    return NexViewportCard(
       radius: NexRadius.xl,
       padding: const EdgeInsets.only(bottom: NexSpacing.md),
       child: NexSurface(

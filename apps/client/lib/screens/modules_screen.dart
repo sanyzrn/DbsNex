@@ -284,6 +284,7 @@ class _ModulesScreenState extends State<ModulesScreen>
               nexDigits('$n', persian: l10n.localeName == 'fa');
           final scheme = theme.colorScheme;
           final browseTile = NexShelfTile(
+            roundAtScrollEdge: true,
             key: const ValueKey('modules-explore'),
             title: l10n.modulesMoreTools,
             subtitle: l10n.modulesBrowse,
@@ -300,39 +301,42 @@ class _ModulesScreenState extends State<ModulesScreen>
               NexSpacing.lg + nexBottomInset(context),
             ),
             children: [
-              NexSurface(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(NexRadius.xl),
-                child: Padding(
-                  padding: const EdgeInsets.all(NexSpacing.lg),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.modulesWorkspace,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                            Text(
-                              l10n.modulesTitle,
-                              style: theme.textTheme.headlineLarge,
-                            ),
-                            const SizedBox(height: NexSpacing.xs),
-                            Text(l10n.modulesTagline),
-                          ],
+              NexViewportCard(
+                radius: NexRadius.xl,
+                child: NexSurface(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(NexRadius.xl),
+                  child: Padding(
+                    padding: const EdgeInsets.all(NexSpacing.lg),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.modulesWorkspace,
+                                style: theme.textTheme.labelMedium,
+                              ),
+                              Text(
+                                l10n.modulesTitle,
+                                style: theme.textTheme.headlineLarge,
+                              ),
+                              const SizedBox(height: NexSpacing.xs),
+                              Text(l10n.modulesTagline),
+                            ],
+                          ),
                         ),
-                      ),
-                      Flexible(
-                        child: Image.asset(
-                          'assets/branding/modules_shelf.png',
-                          matchTextDirection: true,
-                          excludeFromSemantics: true,
+                        Flexible(
+                          child: Image.asset(
+                            'assets/branding/modules_shelf.png',
+                            matchTextDirection: true,
+                            excludeFromSemantics: true,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -417,6 +421,7 @@ class _ModulesScreenState extends State<ModulesScreen>
                   nexShelfPairs([
                     for (final m in added)
                       NexShelfTile(
+                        roundAtScrollEdge: true,
                         key: ValueKey('module-${m.id}-go'),
                         title: m.title(l10n),
                         subtitle: m.tagline(l10n),
@@ -524,27 +529,30 @@ class _SuggestRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return NexSurface(
-      color: scheme.primary.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(NexRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('modules-suggest'),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(NexSpacing.md),
-          child: Row(
-            children: [
-              Icon(Icons.lightbulb_outline, color: scheme.primary),
-              const SizedBox(width: NexSpacing.md),
-              Expanded(
-                child: Text(
-                  l10n.modulesSuggest,
-                  style: theme.textTheme.titleSmall,
+    return NexViewportCard(
+      radius: NexRadius.lg,
+      child: NexSurface(
+        color: scheme.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('modules-suggest'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.md),
+            child: Row(
+              children: [
+                Icon(Icons.lightbulb_outline, color: scheme.primary),
+                const SizedBox(width: NexSpacing.md),
+                Expanded(
+                  child: Text(
+                    l10n.modulesSuggest,
+                    style: theme.textTheme.titleSmall,
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-            ],
+                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              ],
+            ),
           ),
         ),
       ),

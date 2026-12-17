@@ -268,13 +268,12 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         _today.isBefore(from) ||
         _today.isAfter(to);
 
-    final period = (from, to);
     final calendar = _PlanPeriodSwipe(
       onStep: _step,
       child: _periodCard(
         context,
         title: _title(from),
-        period: period,
+        period: (from, to),
         showTodayJump: showTodayJump,
         grid: _grid(context, from, to, byDay, activeFilter),
       ),
@@ -333,7 +332,6 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         ),
       ],
     );
-
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 760) {
@@ -367,7 +365,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
   }) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    return NexSurface(
+    final card = NexSurface(
       color: scheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(NexRadius.xl),
       border: BorderSide(color: scheme.outlineVariant),
@@ -452,6 +450,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         ],
       ),
     );
+    return NexViewportCard(radius: NexRadius.xl, child: card);
   }
 
   VoidCallback? _tapHandlerFor(PlanAgendaEntry entry) => switch (entry.kind) {
@@ -543,7 +542,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     final message = activeFilter == null
         ? l10n.planNothingScheduled
         : l10n.planNoEntriesOfType;
-    return NexSurface(
+    final card = NexSurface(
       color: scheme.surfaceContainerLow,
       padding: const EdgeInsets.symmetric(
         horizontal: NexSpacing.md,
@@ -569,6 +568,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         ],
       ),
     );
+    return NexViewportCard(radius: NexRadius.lg, child: card);
   }
 
   Widget _grid(

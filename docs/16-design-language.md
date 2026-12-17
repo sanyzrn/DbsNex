@@ -51,8 +51,17 @@ form that is not a whole page.
 - A plain `AppBar` with the page's name as its title and its actions as icon
   buttons with a tooltip. A page has **one primary action**; everything else is
   secondary (an icon, a text button, a menu).
-- Content in a `ListView` with `NexSpacing.md` side padding, so it scrolls on a
-  small phone and with large text.
+- Use the common `NexAppBar` for standard page chrome. Keep intentional
+  controls fixed and out of the system insets; don't add a bar or search field
+  to a page that doesn't need one.
+- Use `NexSpacing.md` side gutters and the existing `NexRadius` for cards.
+  Keep them consistent even on a short page that fits without scrolling.
+- On vertical scrolling pages with rounded card surfaces, wrap each existing
+  card (or intact grouped surface) in `NexViewportCard`, with the same radius.
+  A partially visible card rounds only its new cut edge at the top or bottom
+  of the viewport. Keep existing layout, spacing, gesture targets and fixed
+  bars; do not round the whole viewport or create scrolling just for this
+  effect. Settings home is the reference (`settings_viewport_edges_test.dart`).
 
 ## 3. Dialogs
 

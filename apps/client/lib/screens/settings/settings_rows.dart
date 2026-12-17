@@ -209,7 +209,7 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _SettingsViewportCard(
+    return NexViewportCard(
       radius: NexRadius.lg,
       enabled: roundViewportEdges,
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),

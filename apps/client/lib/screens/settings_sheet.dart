@@ -5,7 +5,6 @@ import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart'
     show
@@ -68,7 +67,6 @@ import '../widgets/timeline_view_choice.dart';
 part 'settings/settings_search.dart';
 part 'settings/settings_rows.dart';
 part 'settings/settings_profile.dart';
-part 'settings/settings_viewport_card.dart';
 part 'settings/settings_data.dart';
 part 'settings/settings_gestures.dart';
 part 'settings/settings_appearance.dart';

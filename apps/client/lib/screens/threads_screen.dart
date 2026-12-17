@@ -109,6 +109,7 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
               ),
               children: [
                 NexCollectionHero(
+                  roundViewportEdge: true,
                   icon: Icons.timeline_outlined,
                   color: NexHue.teal.on(context),
                   count: threads.length,
@@ -127,6 +128,7 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
     final beads = thread.noteCount.clamp(0, 12);
     final last = thread.lastActivityAt;
     return NexCollectionTile(
+      roundViewportEdge: true,
       key: ValueKey('thread-${thread.id}'),
       accent: NexHue.teal.on(context),
       leading: NexCollectionSquare(
@@ -323,10 +325,13 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: NoteCard(
-                        note: note,
-                        strings: cardStrings,
-                        onTap: () => unawaited(_open(note)),
+                      child: NexViewportCard(
+                        radius: NexRadius.lg,
+                        child: NoteCard(
+                          note: note,
+                          strings: cardStrings,
+                          onTap: () => unawaited(_open(note)),
+                        ),
                       ),
                     ),
                     IconButton(

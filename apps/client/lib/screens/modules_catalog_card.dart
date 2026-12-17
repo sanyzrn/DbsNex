@@ -39,106 +39,109 @@ class _CatalogCard extends StatelessWidget {
             .ceilToDouble();
     final animating = phase != ModuleInstallPhase.idle;
     final removing = phase == ModuleInstallPhase.removing;
-    return NexSurface(
-      color: scheme.surfaceContainerLow,
-      child: Stack(
-        alignment: AlignmentDirectional.centerStart,
-        children: [
-          if (animating)
-            Positioned.fill(
-              child: Semantics(
-                liveRegion: true,
-                label: removing
-                    ? l10n.moduleStepRemoveFromTools
-                    : l10n.moduleStepAddToTools,
-                child: _CatalogFill(
-                  key: ValueKey('module-${module.id}-fill'),
-                  hue: hue,
-                  progress: progress,
-                  removing: removing,
+    return NexViewportCard(
+      radius: NexRadius.lg,
+      child: NexSurface(
+        color: scheme.surfaceContainerLow,
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            if (animating)
+              Positioned.fill(
+                child: Semantics(
+                  liveRegion: true,
+                  label: removing
+                      ? l10n.moduleStepRemoveFromTools
+                      : l10n.moduleStepAddToTools,
+                  child: _CatalogFill(
+                    key: ValueKey('module-${module.id}-fill'),
+                    hue: hue,
+                    progress: progress,
+                    removing: removing,
+                  ),
                 ),
               ),
-            ),
-          // A transparent material over the effect keeps ink and focus visible.
-          Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onPreview,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NexSpacing.md,
-                  vertical: NexSpacing.md,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: textHeight.clamp(
-                      nexMinTapTarget,
-                      double.infinity,
+            // A transparent material over the effect keeps ink and focus visible.
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onPreview,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.md,
+                    vertical: NexSpacing.md,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: textHeight.clamp(
+                        nexMinTapTarget,
+                        double.infinity,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        ModuleInstallGlyph(
+                          icon: module.icon,
+                          color: hue,
+                          phase: phase,
+                          progress: animating
+                              ? progress
+                              : kAlwaysDismissedAnimation,
+                          effectOutset: NexSpacing.md,
+                        ),
+                        const SizedBox(width: NexSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                module.title(l10n),
+                                style: title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                module.tagline(l10n),
+                                style: subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: NexSpacing.sm),
+                        SizedBox.square(
+                          dimension: nexMinTapTarget,
+                          child: pending
+                              ? null
+                              : IconButton(
+                                  key: ValueKey(
+                                    'module-${module.id}-quick-${installed ? 'remove' : 'add'}',
+                                  ),
+                                  tooltip: installed
+                                      ? l10n.moduleRemove
+                                      : l10n.moduleAdd,
+                                  color: installed
+                                      ? scheme.error
+                                      : scheme.onSurfaceVariant,
+                                  icon: Icon(
+                                    installed
+                                        ? Icons.remove_rounded
+                                        : Icons.add_rounded,
+                                    size: 24,
+                                  ),
+                                  onPressed: onToggle,
+                                ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      ModuleInstallGlyph(
-                        icon: module.icon,
-                        color: hue,
-                        phase: phase,
-                        progress: animating
-                            ? progress
-                            : kAlwaysDismissedAnimation,
-                        effectOutset: NexSpacing.md,
-                      ),
-                      const SizedBox(width: NexSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              module.title(l10n),
-                              style: title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              module.tagline(l10n),
-                              style: subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: NexSpacing.sm),
-                      SizedBox.square(
-                        dimension: nexMinTapTarget,
-                        child: pending
-                            ? null
-                            : IconButton(
-                                key: ValueKey(
-                                  'module-${module.id}-quick-${installed ? 'remove' : 'add'}',
-                                ),
-                                tooltip: installed
-                                    ? l10n.moduleRemove
-                                    : l10n.moduleAdd,
-                                color: installed
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant,
-                                icon: Icon(
-                                  installed
-                                      ? Icons.remove_rounded
-                                      : Icons.add_rounded,
-                                  size: 24,
-                                ),
-                                onPressed: onToggle,
-                              ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

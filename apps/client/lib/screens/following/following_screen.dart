@@ -455,6 +455,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
     final published = item.publishedAt;
     final theme = Theme.of(context);
     return NexCollectionTile(
+      roundViewportEdge: true,
       key: ValueKey((source.id, item.url)),
       leading: const NexNoteKindSquare(type: NoteType.link),
       accent: NexHue.slate.on(context),

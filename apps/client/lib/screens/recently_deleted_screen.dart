@@ -264,6 +264,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
               ),
               children: [
                 NexCollectionHero(
+                  roundViewportEdge: true,
                   icon: Icons.delete_outline,
                   color: NexHue.rose.on(context),
                   count: loaded.length,
@@ -286,6 +287,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
         ? _keep
         : (_keep + nexDaysUntil(deleted)).clamp(0, _keep);
     return NexCollectionTile(
+      roundViewportEdge: true,
       key: ValueKey('trash-${note.id}'),
       leading: NexNoteKindSquare(type: note.type),
       title: Text(nexNoteHeadline(note, l10n)),
