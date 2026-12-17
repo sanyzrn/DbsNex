@@ -128,39 +128,53 @@ extension _TimelineSelection on TimelineScreenState {
     );
     if (choices == null || choices.isEmpty || !mounted) return;
     if (widget.preferences.haptics) unawaited(HapticFeedback.lightImpact());
-    // The picker now hands back as many tags as were ticked; the per-note
-    // rules below are the ones one choice always ran under — a tag a note
-    // already carries is skipped, and a note already at the cap is left
-    // alone rather than quietly over it.
-    var changed = 0;
+    // The picker hands back every chosen tag; apply per note while tracking
+    // each note's live tag count so selecting several tags never exceeds the
+    // 3-tag cap and the banner counts notes updated, not (note, tag) pairs.
+    var taggedNotes = 0;
+    var limitBlocked = false;
     for (final note in notes) {
+      final existing = {for (final tag in note.tags) tag.name.toLowerCase()};
+      var count = note.tags.length;
+      var noteChanged = false;
       for (final choice in choices) {
         final chosenName = choice.tag?.name ?? choice.name!;
-        if (note.tags.any(
-          (tag) => tag.name.toLowerCase() == chosenName.toLowerCase(),
-        )) {
+        final key = chosenName.toLowerCase();
+        if (existing.contains(key)) continue;
+        if (count >= nexMaxTagsPerNote) {
+          limitBlocked = true;
           continue;
         }
-        if (note.tags.length >= nexMaxTagsPerNote) continue;
-        await widget.services.addTag(
-          noteId: note.id,
-          name: chosenName,
-          color: choice.color,
-        );
-        changed++;
+        try {
+          await widget.services.addTag(
+            noteId: note.id,
+            name: chosenName,
+            color: choice.color,
+          );
+        } on StateError {
+          limitBlocked = true;
+          continue;
+        }
+        existing.add(key);
+        count++;
+        noteChanged = true;
       }
+      if (noteChanged) taggedNotes++;
     }
-    if (changed > 0) {
+    if (taggedNotes > 0) {
       await widget.services.refreshTimeline();
       await _model.loadFilterTags();
     }
     if (!mounted) return;
-    nexShowBanner(
-      context,
-      message: changed == 0
-          ? TagPickerSheet.limitMessage(context)
-          : AppLocalizations.of(context).selectionTagged(changed),
-    );
+    if (taggedNotes > 0) _endSelection();
+    if (taggedNotes > 0 || limitBlocked) {
+      nexShowBanner(
+        context,
+        message: taggedNotes == 0
+            ? TagPickerSheet.limitMessage(context)
+            : AppLocalizations.of(context).selectionTagged(taggedNotes),
+      );
+    }
   }
 
   Future<void> _threadSelected() async {
@@ -303,6 +317,10 @@ extension _TimelineSelection on TimelineScreenState {
       onPressed: () => unawaited(run()),
       icon: Icon(icon),
     );
+    final selectedNotes = _selectedNotes;
+    final allPinned =
+        selectedNotes.isNotEmpty &&
+        selectedNotes.every((n) => n.pinnedAt != null);
     var beat = 1;
     Widget staggered(Widget child) => _StaggerIn(index: beat++, child: child);
     return Column(
@@ -312,43 +330,57 @@ extension _TimelineSelection on TimelineScreenState {
           index: 0,
           // The count is also how selecting ends: it carries the ✕ the bar
           // no longer has room for beside seven other buttons.
-          child: Tooltip(
-            message: l10n.selectionClose,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _endSelection,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: nexMinTapTarget),
-                child: Container(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: NexSpacing.xs),
+            child: Semantics(
+              button: true,
+              label: l10n.selectionClose,
+              child: Tooltip(
+                message: l10n.selectionClose,
+                child: Material(
                   key: const ValueKey('selection-count'),
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    NexSpacing.md,
-                    NexSpacing.xs + 2,
-                    NexSpacing.sm,
-                    NexSpacing.xs + 2,
-                  ),
-                  margin: const EdgeInsets.only(bottom: NexSpacing.xs),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(NexRadius.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        nexDigits(
-                          l10n.selectionCount(_selected.length),
-                          persian:
-                              Localizations.localeOf(context).languageCode ==
-                              'fa',
+                  color: scheme.primary,
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _endSelection,
+                    customBorder: const StadiumBorder(),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: nexMinTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          NexSpacing.md,
+                          NexSpacing.xs + 2,
+                          NexSpacing.sm,
+                          NexSpacing.xs + 2,
                         ),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.onPrimary,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              nexDigits(
+                                l10n.selectionCount(_selected.length),
+                                persian:
+                                    Localizations.localeOf(context)
+                                        .languageCode ==
+                                    'fa',
+                              ),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: NexSpacing.xs),
+                            Icon(
+                              Icons.close,
+                              size: 16,
+                              color: scheme.onPrimary,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: NexSpacing.xs),
-                      Icon(Icons.close, size: 16, color: scheme.onPrimary),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -389,12 +421,8 @@ extension _TimelineSelection on TimelineScreenState {
                         _threadSelected,
                       ),
                       action(
-                        _selectedNotes.every((n) => n.pinnedAt != null)
-                            ? Icons.push_pin
-                            : Icons.push_pin_outlined,
-                        _selectedNotes.every((n) => n.pinnedAt != null)
-                            ? l10n.unpin
-                            : l10n.pin,
+                        allPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                        allPinned ? l10n.unpin : l10n.pin,
                         _pinSelected,
                       ),
                       action(

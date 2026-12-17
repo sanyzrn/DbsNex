@@ -69,6 +69,9 @@ extension _DetailFacts on _NoteDetailSheetState {
       context: context,
       builder: (dialog) => NexAlertDialog(
         title: Text(l10n.details),
+        // A long list of facts on a short screen or at large text scrolls
+        // instead of running past the dialog's edge.
+        scrollable: true,
         content: NexDialogBody(
           child: Column(
             mainAxisSize: MainAxisSize.min,

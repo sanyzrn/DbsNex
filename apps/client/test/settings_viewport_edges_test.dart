@@ -105,4 +105,46 @@ void main() {
     });
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a category page clears the system strip and clips its card', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 520);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.reset);
+    final h = await NexTestHarness.create(onboarded: false);
+    addTearDown(h.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: nexLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSheet(services: h.services, preferences: h.preferences),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final language = find.byKey(const ValueKey('settings-category-language'));
+    await tester.scrollUntilVisible(
+      language,
+      120,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('settings-home')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(language);
+    await tester.pumpAndSettle();
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final padding = list.padding! as EdgeInsets;
+    expect(padding.bottom, greaterThanOrEqualTo(NexSpacing.lg + 24));
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is ClipRRect && widget.clipper != null,
+      ),
+      findsWidgets,
+    );
+  });
 }

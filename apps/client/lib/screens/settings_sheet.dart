@@ -163,6 +163,29 @@ class SettingsSheet extends StatelessWidget {
     );
   }
 
+  /// The quick-capture notification needs the same permission as the nudge.
+  /// Leaving the switch on after a refusal would promise a silent row in the
+  /// shade that the phone will never post.
+  Future<void> _setQuickCapture(BuildContext context, bool value) async {
+    if (value && NexReminders.supported) {
+      final allowed = await services.reminders.requestPermission();
+      if (!context.mounted) return;
+      if (!allowed) {
+        final failure = services.reminders.lastError;
+        nexShowBanner(
+          context,
+          message: failure == null
+              ? AppLocalizations.of(context).remindDenied
+              : '${AppLocalizations.of(context).remindDenied} ($failure)',
+          kind: NexBannerKind.failed,
+        );
+        return;
+      }
+    }
+    await preferences.setQuickCaptureNotification(value);
+    await QuickCaptureNotification.setEnabled(value);
+  }
+
   Future<void> _pickNudgeTime(BuildContext context) async {
     final minutes = preferences.dailyNudgeMinutes;
     final picked = await nexPickTime(
@@ -352,11 +375,7 @@ class SettingsSheet extends StatelessWidget {
                   'هم می‌توانید در تنظیمات سریع اضافه کنید.',
             ),
             value: preferences.quickCaptureNotification,
-            onChanged: (value) => unawaited(() async {
-              if (value) await services.reminders.requestPermission();
-              await preferences.setQuickCaptureNotification(value);
-              await QuickCaptureNotification.setEnabled(value);
-            }()),
+            onChanged: (value) => unawaited(_setQuickCapture(context, value)),
           ),
       ],
     ),
@@ -449,29 +468,33 @@ class SettingsSheet extends StatelessWidget {
         ],
       ],
     ),
-    _Section(
-      id: 'widgets',
-      icon: Icons.widgets_outlined,
-      title: l10n.widgetSettingsTitle,
-      summary: _widgetFilterSummary(l10n, preferences),
-      children: [
-        _Row(
-          icon: Icons.widgets_outlined,
-          title: l10n.widgetSettingsTitle,
-          keywords: 'home screen widget ویجت صفحه اصلی',
-          value: _widgetFilterSummary(l10n, preferences),
-          onTap: () => Navigator.push(
-            context,
-            NexPageRoute<void>(
-              builder: (_) => WidgetSettingsScreen(
-                preferences: preferences,
-                services: services,
+    // Home-screen widgets exist on Android alone, so the page that filters
+    // them is offered there alone rather than as settings with no widgets to
+    // change.
+    if (defaultTargetPlatform == TargetPlatform.android)
+      _Section(
+        id: 'widgets',
+        icon: Icons.widgets_outlined,
+        title: l10n.widgetSettingsTitle,
+        summary: _widgetFilterSummary(l10n, preferences),
+        children: [
+          _Row(
+            icon: Icons.widgets_outlined,
+            title: l10n.widgetSettingsTitle,
+            keywords: 'home screen widget ویجت صفحه اصلی',
+            value: _widgetFilterSummary(l10n, preferences),
+            onTap: () => Navigator.push(
+              context,
+              NexPageRoute<void>(
+                builder: (_) => WidgetSettingsScreen(
+                  preferences: preferences,
+                  services: services,
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
+        ],
+      ),
     _Section(
       id: 'intelligence',
       icon: Icons.auto_awesome_outlined,

@@ -44,8 +44,9 @@ class NexSwipeActionSpec {
 ///
 /// An edge with no action does not move at all, so a user who only wants one
 /// gesture is not given a second one they will trigger by accident.
-typedef NexSwipeActionResolver =
-    NexSwipeActionSpec? Function({required bool isLeading});
+typedef NexSwipeActionResolver = NexSwipeActionSpec? Function({
+  required bool isLeading,
+});
 
 /// Keeps at most one card open across a list.
 ///
@@ -55,24 +56,32 @@ typedef NexSwipeActionResolver =
 /// outside any card.
 class NexSwipeController extends ChangeNotifier {
   Object? _open;
+  bool _disposed = false;
 
   Object? get openCard => _open;
 
+  @override
+  void dispose() {
+    _disposed = true;
+    _open = null;
+    super.dispose();
+  }
+
   void opened(Object card) {
-    if (identical(_open, card)) return;
+    if (_disposed || identical(_open, card)) return;
     _open = card;
     notifyListeners();
   }
 
   void closed(Object card) {
-    if (!identical(_open, card)) return;
+    if (_disposed || !identical(_open, card)) return;
     _open = null;
     notifyListeners();
   }
 
   /// Closes whatever is open. Safe to call when nothing is.
   void closeAll() {
-    if (_open == null) return;
+    if (_disposed || _open == null) return;
     _open = null;
     notifyListeners();
   }
@@ -326,7 +335,13 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
 
   @override
   void dispose() {
-    widget.controller?.removeListener(_onControllerChanged);
+    final controller = widget.controller;
+    controller?.removeListener(_onControllerChanged);
+    if (controller != null && identical(controller.openCard, this)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        controller.closed(this);
+      });
+    }
     _offset.dispose();
     super.dispose();
   }
@@ -632,26 +647,37 @@ class _ActionPanel extends StatelessWidget {
                 opacity: showGlyph ? 1 : 0,
                 duration: NexMotion.of(context, NexMotion.standard),
                 curve: NexMotion.curve,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    NexSwipeActionGlyph(
-                      action: spec.action,
-                      progress: showGlyph ? progress : 0,
-                      armed: committed,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.xs,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        NexSwipeActionGlyph(
+                          action: spec.action,
+                          icon: spec.action == NexSwipeAction.pin
+                              ? spec.icon
+                              : null,
+                          progress: showGlyph ? progress : 0,
+                          armed: committed,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          spec.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          softWrap: false,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      spec.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      softWrap: false,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

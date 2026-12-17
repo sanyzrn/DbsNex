@@ -10,12 +10,14 @@ class NexSwipeActionGlyph extends StatefulWidget {
     required this.progress,
     required this.armed,
     this.color = Colors.white,
+    this.icon,
   });
 
   final NexSwipeAction action;
   final double progress;
   final bool armed;
   final Color color;
+  final IconData? icon;
 
   @override
   State<NexSwipeActionGlyph> createState() => _NexSwipeActionGlyphState();
@@ -90,14 +92,15 @@ class _NexSwipeActionGlyphState extends State<NexSwipeActionGlyph>
             ),
           ),
           child: Icon(
-            switch (widget.action) {
-              NexSwipeAction.delete => Icons.delete_outline,
-              NexSwipeAction.addTag => Icons.sell_outlined,
-              NexSwipeAction.pin => Icons.push_pin_outlined,
-              NexSwipeAction.remind => Icons.notifications_outlined,
-              NexSwipeAction.share => Icons.ios_share,
-              NexSwipeAction.ask => Icons.auto_awesome_outlined,
-            },
+            widget.icon ??
+                switch (widget.action) {
+                  NexSwipeAction.delete => Icons.delete_outline,
+                  NexSwipeAction.addTag => Icons.sell_outlined,
+                  NexSwipeAction.pin => Icons.push_pin_outlined,
+                  NexSwipeAction.remind => Icons.notifications_outlined,
+                  NexSwipeAction.share => Icons.ios_share,
+                  NexSwipeAction.ask => Icons.auto_awesome_outlined,
+                },
             color: widget.color,
             size: 24,
           ),

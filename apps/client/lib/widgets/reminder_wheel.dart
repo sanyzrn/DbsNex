@@ -6,6 +6,7 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/reminders.dart';
 import 'due_label.dart';
 import 'nex_time_picker.dart';
 
@@ -100,9 +101,20 @@ class _ReminderWheelState extends State<ReminderWheel> {
     // gone off: an overdue reminder would open this sheet with its own button
     // dead, and "in an hour" is what someone reaching for an overdue reminder
     // almost always wants next.
+    //
+    // A repeating reminder whose start has passed is the normal state after
+    // its first firing, so it opens on its next occurrence: changing only the
+    // repeat must not quietly move its time of day to an hour from now.
     final existing = widget.note?.dueAt?.toLocal();
+    final repeat = widget.note?.dueRepeat ?? NoteRepeat.once;
+    final nextRepeat =
+        existing != null && repeat != NoteRepeat.once && !existing.isAfter(now)
+        ? NexReminders.computeNextOccurrence(existing, repeat, now).toLocal()
+        : null;
     final start = existing != null && existing.isAfter(now)
         ? existing
+        : nextRepeat != null && nextRepeat.isAfter(now)
+        ? nextRepeat
         // Scheduling opens on tomorrow morning: "later today" is what a
         // reminder is for, and a note sent ahead is rarely meant for it.
         : widget.schedule

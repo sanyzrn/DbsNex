@@ -725,7 +725,20 @@ extension _DetailAiPanel on _NoteDetailSheetState {
   }
 
   Future<void> _acceptSuggestion(Note note, TagSuggestion suggestion) async {
-    await widget.services.addTag(noteId: note.id, name: suggestion.name);
+    try {
+      await widget.services.addTag(noteId: note.id, name: suggestion.name);
+    } on StateError {
+      // The note already wears the full set of tags. The suggestion could
+      // not be added; say why rather than letting the tap die silently.
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: TagPickerSheet.limitMessage(context),
+          haptics: false,
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     _rebuild(
       () => _suggestions = _suggestions

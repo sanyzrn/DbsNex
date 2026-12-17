@@ -261,7 +261,18 @@ class _CommitmentEditorState extends State<CommitmentEditor>
       if (widget.existing?.dueAt != _dueAt) 'scheduledDue': null,
     };
     if (early == null) _details.remove('earlyWindowMinutes');
+    // Mark the save as running before the permission ask. The system dialog
+    // can stay up for seconds; without this a second tap on Save while it is
+    // open starts a second save and creates the same item twice.
     setState(() => _saving = true);
+    // A standing reminder is announced by a notification, so saving one with
+    // notifications on asks for permission the way setting a note reminder
+    // does. Refusing still saves the item; the banner says why it is quiet.
+    var allowed = true;
+    if (_notify && NexReminders.supported) {
+      allowed = await widget.services.reminders.requestPermission();
+      if (!mounted) return;
+    }
     final now = DateTime.now();
     final existing = widget.existing;
     final commitment = existing == null
@@ -296,7 +307,26 @@ class _CommitmentEditorState extends State<CommitmentEditor>
     try {
       await widget.services.saveCommitment(commitment);
       discardDraft();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        if (!allowed) {
+          final l10n = AppLocalizations.of(context);
+          final failure = widget.services.reminders.lastError;
+          nexShowBanner(
+            context,
+            message: failure == null
+                ? l10n.remindDenied
+                : '${l10n.remindNotScheduled} ($failure)',
+            kind: NexBannerKind.failed,
+            actionLabel: NexNotificationSettings.supported
+                ? l10n.openSettings
+                : null,
+            onAction: NexNotificationSettings.supported
+                ? () => unawaited(openCaptureSettings())
+                : null,
+          );
+        }
+        Navigator.pop(context, true);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);

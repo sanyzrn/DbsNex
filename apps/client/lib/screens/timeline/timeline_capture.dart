@@ -426,6 +426,9 @@ extension _TimelineCapture on TimelineScreenState {
   }
 
   Future<void> _revealCapturedNote(String noteId) async {
+    // The captured note is the destination: clear the filter to the top,
+    // not back to wherever the reader happened to be before filtering.
+    if (_model.filtering) _homeOffsetBeforeFilter = 0;
     await _model.clearFilters();
     if (!mounted) return;
     final note = _model.byId(noteId);

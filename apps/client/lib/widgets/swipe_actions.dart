@@ -15,46 +15,49 @@ import '../platform/nex_preferences.dart';
 ///
 /// Returns null for [SwipeAction.none] — an edge bound to nothing does not
 /// move at all, which is the card's own rule.
-NexSwipeActionSpec? nexSwipeSpec(AppLocalizations l10n, SwipeAction action) =>
-    switch (action) {
-      SwipeAction.none => null,
-      SwipeAction.delete => NexSwipeActionSpec(
-        action: NexSwipeAction.delete,
-        label: l10n.delete,
-        icon: Icons.delete_outline,
-        color: NexColors.swipeDelete,
-      ),
-      SwipeAction.addTag => NexSwipeActionSpec(
-        action: NexSwipeAction.addTag,
-        label: l10n.addTag,
-        icon: Icons.label_outline,
-        color: NexColors.swipeAddTag,
-      ),
-      SwipeAction.pin => NexSwipeActionSpec(
-        action: NexSwipeAction.pin,
-        label: l10n.pin,
-        icon: Icons.push_pin_outlined,
-        color: NexColors.swipePin,
-      ),
-      SwipeAction.remind => NexSwipeActionSpec(
-        action: NexSwipeAction.remind,
-        label: l10n.remind,
-        icon: Icons.notifications_none,
-        color: NexColors.swipeRemind,
-      ),
-      SwipeAction.share => NexSwipeActionSpec(
-        action: NexSwipeAction.share,
-        label: l10n.share,
-        icon: Icons.ios_share,
-        color: NexColors.swipeShare,
-      ),
-      SwipeAction.ask => NexSwipeActionSpec(
-        action: NexSwipeAction.ask,
-        label: l10n.askAboutNote,
-        icon: Icons.auto_awesome,
-        color: NexColors.swipeAsk,
-      ),
-    };
+NexSwipeActionSpec? nexSwipeSpec(
+  AppLocalizations l10n,
+  SwipeAction action, {
+  bool pinned = false,
+}) => switch (action) {
+  SwipeAction.none => null,
+  SwipeAction.delete => NexSwipeActionSpec(
+    action: NexSwipeAction.delete,
+    label: l10n.delete,
+    icon: Icons.delete_outline,
+    color: NexColors.swipeDelete,
+  ),
+  SwipeAction.addTag => NexSwipeActionSpec(
+    action: NexSwipeAction.addTag,
+    label: l10n.addTag,
+    icon: Icons.label_outline,
+    color: NexColors.swipeAddTag,
+  ),
+  SwipeAction.pin => NexSwipeActionSpec(
+    action: NexSwipeAction.pin,
+    label: pinned ? l10n.unpin : l10n.pin,
+    icon: pinned ? Icons.push_pin : Icons.push_pin_outlined,
+    color: NexColors.swipePin,
+  ),
+  SwipeAction.remind => NexSwipeActionSpec(
+    action: NexSwipeAction.remind,
+    label: l10n.remind,
+    icon: Icons.notifications_none,
+    color: NexColors.swipeRemind,
+  ),
+  SwipeAction.share => NexSwipeActionSpec(
+    action: NexSwipeAction.share,
+    label: l10n.share,
+    icon: Icons.ios_share,
+    color: NexColors.swipeShare,
+  ),
+  SwipeAction.ask => NexSwipeActionSpec(
+    action: NexSwipeAction.ask,
+    label: l10n.askAboutNote,
+    icon: Icons.auto_awesome,
+    color: NexColors.swipeAsk,
+  ),
+};
 
 /// What the row in Settings says under the action's name.
 ///

@@ -623,4 +623,49 @@ void main() {
       expect(tapped, isTrue);
     });
   });
+
+  testWidgets('disposing a swiped-open card releases the controller', (
+    tester,
+  ) async {
+    final controller = NexSwipeController();
+    addTearDown(controller.dispose);
+    var show = true;
+    late StateSetter rebuild;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              if (!show) return const SizedBox.shrink();
+              return SizedBox(
+                width: 400,
+                child: SwipeableNoteCard(
+                  controller: controller,
+                  resolveAction: ({required bool isLeading}) =>
+                      isLeading ? _tagSpec : _deleteSpec,
+                  onAction: (_) {},
+                  child: const SizedBox(
+                    height: 80,
+                    width: double.infinity,
+                    child: Text('Swiped note'),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await _dragCard(tester, find.text('Swiped note'), -120);
+    await tester.pumpAndSettle();
+    expect(controller.openCard, isNotNull);
+
+    rebuild(() => show = false);
+    await tester.pumpAndSettle();
+    expect(controller.openCard, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

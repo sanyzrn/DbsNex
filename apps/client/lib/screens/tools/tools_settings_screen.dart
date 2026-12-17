@@ -32,10 +32,8 @@ class ToolsSettingsScreen extends StatelessWidget {
           ];
           Widget pin(NexTool tool) => NexToolPinButton(
             pinned: preferences.isToolPinned(tool.id),
-            onPressed: () {
-              nexTick();
-              unawaited(preferences.togglePinnedTool(tool.id));
-            },
+            onPressed: () =>
+                unawaited(nexToggleToolPin(context, preferences, tool)),
           );
           return ListView(
             padding: EdgeInsets.fromLTRB(

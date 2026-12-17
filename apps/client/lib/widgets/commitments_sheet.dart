@@ -19,7 +19,10 @@ import 'package:nex_ui/nex_ui.dart';
 import 'nex_shelf.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/relative_span.dart';
+import '../platform/capture_failure.dart' show openCaptureSettings;
 import '../platform/nex_services.dart';
+import '../platform/notification_settings.dart';
+import '../platform/reminders.dart';
 import '../screens/scheduled_screen.dart';
 import 'nex_dialog.dart';
 import 'nex_text_field.dart';
@@ -35,15 +38,9 @@ part 'commitments/commitment_rows.dart';
 enum _PlanAction { addRecurring, recurring, scheduled }
 
 /// The standing obligations: the insurance every year, the rent every month,
-/// the tablet every eight hours, the glass of water every two.
-///
-/// A screen of its own, and that is the point rather than an implementation
-/// detail. These deliberately do not appear on the timeline — a tablet three
-/// times a day is ninety rows a month in a stream whose whole claim is that
-/// it is worth scrolling. They surface where they are actually useful: in the
-/// daily brief, each one from its own lead time, and here when somebody wants
-/// to see the whole list.
-///
+/// the tablet every eight hours, the glass of water every two. They stay off
+/// the timeline and surface in the daily brief, from each item's own lead
+/// time, and here when somebody wants to see the whole list.
 class RecurringScreen extends StatefulWidget {
   const RecurringScreen({
     super.key,

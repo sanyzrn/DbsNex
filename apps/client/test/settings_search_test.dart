@@ -153,6 +153,23 @@ void main() {
     expect(find.text('No setting matches that.'), findsNothing);
   });
 
+  testWidgets('the backup count refreshes after returning from backups', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(searchField(), 'backup');
+    await tester.pumpAndSettle();
+    expect(find.text('No backups'), findsOneWidget);
+    await tester.tap(find.text('Backup & restore'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await services.backupNow();
+    });
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('1 backup'), findsOneWidget);
+  });
+
   testWidgets('Persian finds Persian, whichever keyboard typed it', (
     tester,
   ) async {

@@ -11,6 +11,7 @@ import '../platform/nex_services.dart';
 import '../platform/update_service.dart';
 import '../screens/timeline_screen.dart';
 import '../widgets/nex_brand.dart';
+import '../widgets/tag_label.dart';
 import 'desktop_nav.dart';
 
 /// The left rail (`docs/27-desktop.md`): where the phone has a dock.
@@ -67,7 +68,7 @@ class _NexSidebarState extends State<NexSidebar> {
 
   Future<void> _loadTags() async {
     try {
-      final usage = await widget.services.tagUsage();
+      final usage = await widget.services.tagUsage(timelineOnly: true);
       if (!mounted) return;
       final tags = [
         for (final u in usage)
@@ -215,7 +216,7 @@ class _NexSidebarState extends State<NexSidebar> {
                                 nexParseTagColor(usage.tag.color) ??
                                     scheme.outline,
                               ),
-                              label: usage.tag.name,
+                              label: nexTagLabel(usage.tag, l10n),
                               count: usage.count,
                               selected: home && tagIds.contains(usage.tag.id),
                               onTap: () => _tag(usage.tag.id),
@@ -357,6 +358,7 @@ class _RailItem extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
+                      textDirection: nexDirectionOf(label),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(

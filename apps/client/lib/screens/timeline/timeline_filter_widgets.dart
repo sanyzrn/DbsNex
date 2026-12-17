@@ -122,6 +122,10 @@ class _SavedViewChoice extends _FilterChoice {
   final SavedFilterView view;
 }
 
+class _ClearFiltersChoice extends _FilterChoice {
+  const _ClearFiltersChoice();
+}
+
 /// The mockup's leading icon button on the filter row.
 ///
 /// Carries its selected state whenever anything in the sheet behind it is
@@ -132,6 +136,8 @@ class _FilterButton extends StatelessWidget {
     required this.onPressed,
     this.round = false,
     this.inField = false,
+    this.buttonKey,
+    this.enabled = true,
   });
 
   /// A circle the search field's height, for its place beside the field;
@@ -150,16 +156,20 @@ class _FilterButton extends StatelessWidget {
 
   final VoidCallback onPressed;
 
+  final Key? buttonKey;
+
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     if (inField) {
       final scheme = Theme.of(context).colorScheme;
       return IconButton(
-        key: const ValueKey('home-filter-in-field'),
+        key: buttonKey ?? const ValueKey('home-filter-in-field'),
         tooltip: AppLocalizations.of(context).filters,
         iconSize: 20,
         isSelected: active,
-        onPressed: onPressed,
+        onPressed: enabled ? onPressed : null,
         icon: Icon(Icons.tune, color: scheme.onSurfaceVariant),
         selectedIcon: Stack(
           clipBehavior: Clip.none,

@@ -91,6 +91,11 @@
     <string name="widget_preview_recap1">📌 Two reminders are waiting on you</string>
     <string name="widget_preview_recap2">✅ Three of five habits done today</string>
     <string name="widget_preview_recap3">🎂 Mom\'s birthday tomorrow</string>
+    <string name="widget_preview_plan_date">Wednesday, 17 December</string>
+    <string name="widget_preview_plan_time1">09:30</string>
+    <string name="widget_preview_plan1">Dentist appointment</string>
+    <string name="widget_preview_plan_time2">18:00</string>
+    <string name="widget_preview_plan2">Call the bank about the card</string>
 
     <!-- Quick Settings tile and the optional quick-capture notification (W5.2). -->
     <string name="tile_capture_label">Nex capture</string>

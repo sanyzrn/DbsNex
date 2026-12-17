@@ -50,6 +50,11 @@ class _ModulesScreenState extends State<ModulesScreen>
   bool _details = false;
   String _query = '';
 
+  /// Each wanted module's own banner offering to tell the developer, so
+  /// taking one mark back removes only that module's offer and leaves any
+  /// other wanted module's banner standing.
+  final Map<String, NexBannerHandle> _wantBanners = {};
+
   /// The diacritics/ZWNJ strip, compiled once — it used to be re-compiled
   /// for every module and the query on every keystroke of the search box.
   static final RegExp _arabicMarks = RegExp(r'[\u064B-\u065F\u0670\u200C]');
@@ -71,6 +76,10 @@ class _ModulesScreenState extends State<ModulesScreen>
 
   @override
   void dispose() {
+    for (final banner in _wantBanners.values) {
+      banner.hide();
+    }
+    _wantBanners.clear();
     _scroll.dispose();
     _search.dispose();
     _run.dispose();
@@ -89,15 +98,29 @@ class _ModulesScreenState extends State<ModulesScreen>
   Future<void> _add(NexModule module) async {
     if (_busy != null || !module.available) return;
     final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final services = widget.services;
+    final preferences = widget.preferences;
     setState(() => _busy = _installing = module.id);
     try {
       nexTick();
       await _play(moduleInstallTime);
-      if (!mounted) return;
+      if (!mounted) {
+        // The page closed mid-animation; the add still happens. The
+        // navigator outlives this page and carries the app's localizations.
+        if (navigator.mounted) {
+          await module.turnOn(
+            navigator.context,
+            services: services,
+            preferences: preferences,
+          );
+        }
+        return;
+      }
       await module.turnOn(
         context,
-        services: widget.services,
-        preferences: widget.preferences,
+        services: services,
+        preferences: preferences,
       );
       if (!mounted) return;
       nexBump();
@@ -105,7 +128,9 @@ class _ModulesScreenState extends State<ModulesScreen>
         context,
         message: l10n.moduleAddedBanner(module.title(l10n)),
         actionLabel: l10n.moduleOpen,
-        onAction: () => _open(module),
+        // The banner outlives this page; Open uses the navigator captured
+        // before the wait so it still works after going back.
+        onAction: () => _open(module, navigator: navigator),
         haptics: false,
       );
     } finally {
@@ -163,16 +188,17 @@ class _ModulesScreenState extends State<ModulesScreen>
     }
   }
 
-  void _open(NexModule module) {
-    if (!module.available) return;
+  void _open(NexModule module, {NavigatorState? navigator}) {
+    if (!module.available || !module.isOn(widget.preferences)) return;
+    final nav = navigator ?? (mounted ? Navigator.of(context) : null);
+    if (nav == null || !nav.mounted) return;
+    final services = widget.services;
+    final preferences = widget.preferences;
     unawaited(
-      Navigator.push(
-        context,
+      nav.push(
         NexPageRoute<void>(
-          builder: (_) => module.open(
-            services: widget.services,
-            preferences: widget.preferences,
-          ),
+          builder: (_) =>
+              module.open(services: services, preferences: preferences),
         ),
       ),
     );
@@ -186,22 +212,32 @@ class _ModulesScreenState extends State<ModulesScreen>
     final wanted = !widget.preferences.wantedModules.contains(plan.id);
     nexTick();
     await widget.preferences.setModuleWanted(plan.id, wanted);
-    if (!wanted || !mounted) return;
-    nexShowBanner(
+    if (!mounted) return;
+    _wantBanners.remove(plan.id)?.hide();
+    if (!wanted) return;
+    final banner = nexShowBanner(
       context,
       message: l10n.moduleWantBanner,
       actionLabel: l10n.moduleWantTell,
-      onAction: () => unawaited(
-        _suggest(initialText: l10n.moduleWantIdea(plan.title(l10n))),
-      ),
+      // A banner can outlive the mark by an animation frame: never open the
+      // suggestion sheet for a module the person has already taken back.
+      onAction: () {
+        if (!mounted || !widget.preferences.wantedModules.contains(plan.id)) {
+          return;
+        }
+        _wantBanners.remove(plan.id)?.hide();
+        unawaited(_suggest(initialText: l10n.moduleWantIdea(plan.title(l10n))));
+      },
       haptics: false,
     );
+    if (banner != null) _wantBanners[plan.id] = banner;
   }
 
   /// An idea for a module goes the way any other word to the developer
   /// does, through the feedback service, in a sheet that only asks for the
   /// idea.
   Future<void> _suggest({String? initialText}) async {
+    if (!mounted) return;
     final service = FeedbackService(preferences: widget.preferences);
     await FeedbackSheet.show(
       context,

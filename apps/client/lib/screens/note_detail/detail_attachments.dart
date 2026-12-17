@@ -377,7 +377,13 @@ extension _DetailAttachments on _NoteDetailSheetState {
     // What the file is, not what its row was once labelled: a PDF stored as a
     // photo by an older build must not be handed to the photo gallery, and a
     // video stored the same way must open its player.
-    switch (AttachmentTile.lookOf(attachment)) {
+    final look = AttachmentTile.lookOf(attachment);
+    if (look == AttachmentLook.photo &&
+        !_looksLikeImageFile(attachment.mediaUri)) {
+      _toast(l10n.mediaUnavailable);
+      return;
+    }
+    switch (look) {
       case AttachmentLook.photo:
         final note = _note;
         if (note != null) await _openGallery(note, at: attachment.mediaUri);
@@ -406,14 +412,17 @@ extension _DetailAttachments on _NoteDetailSheetState {
   Future<void> _openGallery(Note note, {required String at}) async {
     final own = note.type == NoteType.photo ? note.mediaUri : null;
     final photos = [
-      if (own != null && File(own).existsSync())
+      if (own != null && _looksLikeImageFile(own))
         NexGalleryPhoto(own, caption: note.caption),
       for (final attachment in _attachments)
         if (AttachmentTile.lookOf(attachment) == AttachmentLook.photo &&
-            File(attachment.mediaUri).existsSync())
+            _looksLikeImageFile(attachment.mediaUri))
           NexGalleryPhoto(attachment.mediaUri, caption: attachment.caption),
     ];
-    if (photos.isEmpty) return;
+    if (photos.isEmpty) {
+      _toast(AppLocalizations.of(context).mediaUnavailable);
+      return;
+    }
     await Navigator.of(context).push(
       NexPageRoute<void>(
         builder: (_) => NexPhotoGallery(

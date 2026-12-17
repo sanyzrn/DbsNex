@@ -130,6 +130,21 @@ void main() {
     );
   });
 
+  testWidgets('a repeating reminder that has begun opens on its next turn', (
+    tester,
+  ) async {
+    // The stored start of a daily reminder is in the past after its first
+    // firing. Editing it must not reset its time of day to an hour from now.
+    await pump(
+      tester,
+      note(due: DateTime(2026, 9, 1, 9), repeat: NoteRepeat.daily),
+    );
+
+    expect(find.text('Remind tomorrow at 09:00'), findsOneWidget);
+    await tester.tap(find.byType(FilledButton));
+    expect(submitted, DateTime(2026, 9, 8, 9));
+  });
+
   testWidgets('clearing is offered only when there is something to clear', (
     tester,
   ) async {

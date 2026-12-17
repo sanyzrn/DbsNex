@@ -427,10 +427,10 @@ extension _TimelineNavigation on TimelineScreenState {
   void _spotlight(String noteId) {
     if (!mounted) return;
     // A tapped reminder is an OS surface like any other: it means "show me
-    // this note", and it cannot do that from underneath Settings.
-    _surfaceTimeline();
+    // this note", and it cannot do that from underneath Settings. Search
+    // closes without restoring home's old offset: the spotlight scrolls.
+    _surfaceTimeline(restoreSearchPosition: false);
     _rebuild(() {
-      if (_searching) _exitSearch();
       _spotlightId = noteId;
       _spotlightReady = false;
     });
@@ -443,6 +443,9 @@ extension _TimelineNavigation on TimelineScreenState {
     final generation = ++_revealGeneration;
     bool current() =>
         mounted && generation == _revealGeneration && _spotlightId == noteId;
+    // The spotlighted note is the destination: do not restore a pre-filter
+    // scroll offset when lifting filters to reveal it.
+    _homeOffsetBeforeFilter = null;
     await _model.clearFilters();
     if (!current() || !await _model.ensureLoaded(noteId) || !current()) return;
     final note = _model.byId(noteId);
@@ -556,10 +559,10 @@ extension _TimelineNavigation on TimelineScreenState {
   /// progress is already saved, and an editor that has not been saved is
   /// already thrown away by a back press. Nothing is dismissed when the
   /// timeline is already what is showing, which is the ordinary case.
-  void _surfaceTimeline() {
+  void _surfaceTimeline({bool restoreSearchPosition = true}) {
     final navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
-    if (_searching) _exitSearch();
+    if (_searching) _exitSearch(restorePosition: restoreSearchPosition);
     if (_selecting) _endSelection();
   }
 
