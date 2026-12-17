@@ -14,6 +14,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **A more compact Nex AI panel.** Before there’s a result, the AI icon and tools share a row with even spacing and no redundant text.
 - **Clearer haptic feedback setting.** The name now reflects that it controls feedback beyond capture; the setting works as before.
 - **More consistent page edges.** Cards keep their rounded corners at the scroll edges across Home, Settings, Modules, Library, and other lists. Plan uses the same fixed header and keeps the calendar clear of the status bar.
+- **Keep your place on Home.** Clearing filters or leaving search restores your previous scroll position. Search results update when you delete a note or undo the deletion.
+- **Read and edit item details more easily.** Checklist rows are easier to tap, the details dialog scrolls on small screens, and long notes and Markdown are easier to read. Unsaved caption edits stay available if saving fails.
+- **Clearer handling for media and shared files.** Missing or unreadable media shows a message instead of a blank viewer. Audio and video no longer play over each other, and shared files keep their names.
+- **More reliable reminders and scheduled notes.** Editing a scheduled note starts with its saved date and time, and editing a recurring reminder preserves its time. Plan shows the next occurrence for past repeats, and notifications reopen the intended item more reliably.
+- **Manage modules with fewer taps.** Hold an installed module to pin or unpin it. Its management panel lets you open, pin or remove it, and upcoming dates in Home shortcuts refresh when you return to Nex.
+- **Clearer backup counts and notification settings.** The backup count updates when you return to Settings. Capture from notifications stays off if you deny Android’s notification permission.
+- **Preview Plan’s Android widget.** The widget gallery now shows Today in Plan, and rapid filter changes keep the last selection.
 
 ## v2.12.6
 
