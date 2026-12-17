@@ -52,6 +52,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
+    final l10n = AppLocalizations.of(tester.element(searchField()));
     for (final query in ['accent', 'liquid glass']) {
       await tester.enterText(searchField(), query);
       await tester.pumpAndSettle();
@@ -59,9 +60,23 @@ void main() {
       // name finds nothing rather than a page without it.
       final offered = query == 'accent' || nexLiquidGlassAvailable;
       expect(find.text('Theme'), offered ? findsOneWidget : findsNothing);
-      expect(find.text('Capture haptics'), findsNothing);
+      expect(find.text(l10n.haptics), findsNothing);
     }
   });
+
+  for (final (locale, title) in [
+    ('en', 'Haptic feedback'),
+    ('fa', 'بازخورد لرزشی'),
+  ]) {
+    testWidgets('haptic feedback has its broader label in $locale', (
+      tester,
+    ) async {
+      await open(tester, locale: locale);
+      await tester.enterText(searchField(), title);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(NexSwitchTile, title), findsOneWidget);
+    });
+  }
 
   testWidgets('found rows stay above the keyboard', (tester) async {
     // The report: with a few results the sheet shrank to the bottom of the
