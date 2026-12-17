@@ -98,7 +98,8 @@ extension _DetailSnippet on _NoteDetailSheetState {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.preferences case final prefs?
-                        when AiChatSheet.availableFor(prefs))
+                        when !note.isSetAside() &&
+                            AiChatSheet.availableFor(prefs))
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: TextButton.icon(

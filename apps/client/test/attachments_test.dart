@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/sharing.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/card_strings.dart';
 import 'package:nex_core/nex_core.dart';
@@ -352,9 +353,18 @@ void main() {
 
     await tester.longPress(find.byKey(ValueKey('attachment-${file.id}')));
     await settleHold(tester);
-    for (final action in ['share', 'save', 'rename', 'detach']) {
+    for (final action in [
+      if (nexCanShare) 'share',
+      'save',
+      'rename',
+      'detach',
+    ]) {
       expect(find.byKey(ValueKey('attachment-$action')), findsOneWidget);
     }
+    expect(
+      find.byKey(const ValueKey('attachment-share')),
+      nexCanShare ? findsOneWidget : findsNothing,
+    );
     expect(
       find.byKey(const ValueKey('attachment-main')),
       findsNothing,

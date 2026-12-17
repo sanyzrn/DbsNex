@@ -524,6 +524,9 @@ extension _DetailAiPanel on _NoteDetailSheetState {
                           dimension: 14,
                           child: CircularProgressIndicator(
                             key: const ValueKey('note-ai-status'),
+                            value: MediaQuery.disableAnimationsOf(context)
+                                ? 0.5
+                                : null,
                             strokeWidth: 2,
                             semanticsLabel: l10n.aiProcessing,
                           ),
@@ -702,7 +705,12 @@ extension _DetailAiPanel on _NoteDetailSheetState {
                                     for (final suggestion in _suggestions)
                                       ActionChip(
                                         avatar: const Icon(Icons.add, size: 16),
-                                        label: Text(suggestion.name),
+                                        label: Text(
+                                          suggestion.name,
+                                          textDirection: nexDirectionOf(
+                                            suggestion.name,
+                                          ),
+                                        ),
                                         onPressed: () => unawaited(
                                           _acceptSuggestion(note, suggestion),
                                         ),
@@ -745,6 +753,7 @@ extension _DetailAiPanel on _NoteDetailSheetState {
           .where((s) => s.name != suggestion.name)
           .toList(),
     );
+    await widget.services.refreshTimeline();
     await _reload();
   }
 

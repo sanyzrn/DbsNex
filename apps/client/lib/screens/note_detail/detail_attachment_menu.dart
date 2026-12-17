@@ -24,8 +24,19 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
     final audio =
         attachment.kind == AttachmentKind.voice ||
         mediaKind == NexFileKind.audio;
+    final archived = note.isSetAside();
     final file = File(attachment.mediaUri);
-    final size = file.existsSync() ? file.lengthSync() : 0;
+    final exists = file.existsSync();
+    final validImage = exists && _looksLikeImageFile(attachment.mediaUri);
+    final size = exists ? file.lengthSync() : 0;
+    final title =
+        attachment.name ??
+        attachment.caption ??
+        switch (look) {
+          AttachmentLook.photo => l10n.photo,
+          AttachmentLook.voice => l10n.attachVoice,
+          _ => p.basename(attachment.mediaUri),
+        };
     final persian = l10n.localeName == 'fa';
     final canPromote =
         note.type == NoteType.photo &&
@@ -89,20 +100,20 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              attachment.name ??
-                                  attachment.caption ??
-                                  switch (look) {
-                                    AttachmentLook.photo => l10n.photo,
-                                    AttachmentLook.voice => l10n.attachVoice,
-                                    _ => p.basename(attachment.mediaUri),
-                                  },
+                              title,
+                              textDirection: nexDirectionOf(title),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleSmall,
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              nexDigits(nexFormatBytes(size), persian: persian),
+                              exists
+                                  ? nexDigits(
+                                      nexFormatBytes(size),
+                                      persian: persian,
+                                    )
+                                  : l10n.mediaUnavailable,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -114,10 +125,12 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
                   ),
                 ),
                 const Divider(height: 1),
-                action('open', Icons.open_in_new, l10n.attachOpen),
-                if (look == AttachmentLook.photo)
+                if (exists) action('open', Icons.open_in_new, l10n.attachOpen),
+                if (!archived && look == AttachmentLook.photo && validImage)
                   action('edit', Icons.edit_outlined, l10n.edit),
-                if (image &&
+                if (!archived &&
+                    image &&
+                    validImage &&
                     widget.services.imageReadingAvailable &&
                     !_readingAttachments.contains(attachment.id))
                   action(
@@ -126,7 +139,9 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
                     l10n.aiDescribeImage,
                     accent: true,
                   ),
-                if (audio &&
+                if (!archived &&
+                    audio &&
+                    exists &&
                     widget.services.audioTranscriptionAvailable &&
                     !_readingAttachments.contains(attachment.id))
                   action(
@@ -135,37 +150,42 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
                     l10n.aiTranscribeAudio,
                     accent: true,
                   ),
-                action(
-                  'caption',
-                  Icons.short_text,
-                  attachment.caption == null
-                      ? l10n.addCaption
-                      : l10n.editCaption,
-                ),
-                action('share', Icons.ios_share, l10n.share),
-                action('save', Icons.download_outlined, l10n.saveToDevice),
-                if (attachment.kind == AttachmentKind.file)
+                if (!archived && widget.preferences != null)
+                  action(
+                    'caption',
+                    Icons.short_text,
+                    attachment.caption == null
+                        ? l10n.addCaption
+                        : l10n.editCaption,
+                  ),
+                if (exists && nexCanShare)
+                  action('share', Icons.ios_share, l10n.share),
+                if (exists)
+                  action('save', Icons.download_outlined, l10n.saveToDevice),
+                if (!archived && attachment.kind == AttachmentKind.file)
                   action(
                     'rename',
                     Icons.drive_file_rename_outline,
                     l10n.rename,
                   ),
-                if (canPromote)
+                if (!archived && canPromote && validImage)
                   action('main', Icons.wallpaper_outlined, l10n.attachMakeMain),
                 // Dragging is the quick way; these are the way a screen
                 // reader has, and the way for anyone who did not know a tile
                 // moves.
-                if (index > 0)
+                if (!archived && index > 0)
                   action('earlier', Icons.arrow_back, l10n.attachMoveEarlier),
-                if (index >= 0 && index < _attachments.length - 1)
+                if (!archived && index >= 0 && index < _attachments.length - 1)
                   action('later', Icons.arrow_forward, l10n.attachMoveLater),
-                action('detach', Icons.call_split, l10n.attachDetach),
-                action(
-                  'remove',
-                  Icons.remove_circle_outline,
-                  l10n.attachRemove,
-                  danger: true,
-                ),
+                if (!archived)
+                  action('detach', Icons.call_split, l10n.attachDetach),
+                if (!archived)
+                  action(
+                    'remove',
+                    Icons.remove_circle_outline,
+                    l10n.attachRemove,
+                    danger: true,
+                  ),
                 const SizedBox(height: NexSpacing.sm),
               ],
             ),
@@ -209,9 +229,21 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
           noteId: attachment.noteId,
         );
         if (caption == null) return;
-        await services.setAttachmentCaption(attachment.id, caption);
         preferences.editorDrafts?.clear('caption-${attachment.id}');
-        await _reloadAttachments();
+        if (caption == (attachment.caption ?? '')) return;
+        try {
+          await services.setAttachmentCaption(attachment.id, caption);
+          await _reloadAttachments();
+        } catch (error) {
+          unawaited(NexCrashLog.handled('detail.attachmentCaption', error));
+          if (mounted) {
+            nexShowBanner(
+              context,
+              message: l10n.captureFailed,
+              kind: NexBannerKind.failed,
+            );
+          }
+        }
       case 'share':
         if (!await nexShareAttachment(attachment) && mounted) {
           _toast(l10n.mediaUnavailable);
@@ -246,11 +278,17 @@ extension _DetailAttachmentMenu on _NoteDetailSheetState {
         nexShowBanner(context, message: l10n.attachMadeMain);
       case 'detach':
         final made = await services.detachAttachment(attachment.id);
+        if (_previewAttachmentId == attachment.id) {
+          _rebuild(() => _previewAttachmentId = null);
+        }
         await _reloadAttachments();
         if (!mounted || made == null) return;
         nexShowBanner(context, message: l10n.attachDetached);
       case 'remove':
         await services.removeAttachment(attachment.id);
+        if (_previewAttachmentId == attachment.id) {
+          _rebuild(() => _previewAttachmentId = null);
+        }
         await _reloadAttachments();
         if (!mounted) return;
         nexShowBanner(

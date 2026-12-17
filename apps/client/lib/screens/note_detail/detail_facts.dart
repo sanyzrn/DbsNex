@@ -26,7 +26,9 @@ extension _DetailFacts on _NoteDetailSheetState {
     final facts = <_Fact>[
       _Fact(
         icon: Icons.category_outlined,
-        label: l10n.noteType(note.type.wireName),
+        label: _snippetFor(note) != null
+            ? l10n.code
+            : l10n.noteType(note.type.wireName),
       ),
       _Fact(
         icon: Icons.add_circle_outline,
@@ -55,13 +57,15 @@ extension _DetailFacts on _NoteDetailSheetState {
         _Fact(
           icon: Icons.notifications_none,
           label: l10n.detailsReminder,
-          value: _formatWhen(due),
+          value: nexDueCardDescription(context, due, note.dueRepeat),
         ),
       if (note.tags.isNotEmpty)
         _Fact(
           icon: Icons.sell_outlined,
           label: l10n.tags,
-          value: note.tags.map((t) => t.name).join(persian ? '، ' : ', '),
+          value: note.tags
+              .map((t) => nexTagLabel(t, l10n))
+              .join(persian ? '، ' : ', '),
         ),
     ];
 
@@ -132,6 +136,7 @@ extension _DetailFacts on _NoteDetailSheetState {
             icon: Icons.public,
             label: l10n.detailsAddress,
             value: host.startsWith('www.') ? host.substring(4) : host,
+            valueDirection: TextDirection.ltr,
           ),
         ];
       case NoteType.file:
@@ -149,6 +154,7 @@ extension _DetailFacts on _NoteDetailSheetState {
                 ? l10n.noteType(note.type.wireName)
                 : l10n.detailsFile,
             value: name,
+            valueDirection: nexDirectionOf(name),
           ),
         ];
       default:
@@ -212,6 +218,7 @@ class _Fact {
     required this.label,
     this.value,
     this.aside,
+    this.valueDirection,
   });
 
   final IconData icon;
@@ -220,6 +227,7 @@ class _Fact {
 
   /// A quieter second line: how long ago, how long to read.
   final String? aside;
+  final TextDirection? valueDirection;
 }
 
 class _FactRow extends StatelessWidget {
@@ -257,7 +265,11 @@ class _FactRow extends StatelessWidget {
                 ),
                 if (value != null) ...[
                   const SizedBox(height: 2),
-                  Text(value, style: theme.textTheme.bodyMedium),
+                  Text(
+                    value,
+                    textDirection: fact.valueDirection,
+                    style: theme.textTheme.bodyMedium,
+                  ),
                 ],
                 if (aside != null) ...[
                   const SizedBox(height: 2),

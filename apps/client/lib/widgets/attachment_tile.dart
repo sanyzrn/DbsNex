@@ -24,11 +24,13 @@ class AttachmentTile extends StatelessWidget {
     required this.attachment,
     required this.side,
     required this.onTap,
+    this.onLongPress,
   });
 
   final NoteAttachment attachment;
   final double side;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   /// What a file is, from its row's kind, its MIME type and its extension.
   ///
@@ -78,15 +80,16 @@ class AttachmentTile extends StatelessWidget {
         p.basename(attachment.mediaUri);
     final caption = attachment.caption?.trim() ?? '';
     final pictured = look == AttachmentLook.photo;
+    final baseLabel = switch (look) {
+      AttachmentLook.photo => l10n.photo,
+      AttachmentLook.voice => l10n.attachVoice,
+      _ => name,
+    };
     return Semantics(
       button: true,
       label: [
-        switch (look) {
-          AttachmentLook.photo => l10n.photo,
-          AttachmentLook.voice => l10n.attachVoice,
-          _ => name,
-        },
-        if (caption.isNotEmpty) caption,
+        baseLabel,
+        if (caption.isNotEmpty && caption != baseLabel) caption,
       ].join('. '),
       child: Material(
         color: scheme.surfaceContainerHighest,
@@ -94,6 +97,7 @@ class AttachmentTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: SizedBox(
             width: side,
             height: side,
@@ -271,6 +275,9 @@ class _Kind extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
+                    textDirection: voice
+                        ? TextDirection.ltr
+                        : nexDirectionOf(label),
                     maxLines: extension.isEmpty ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,

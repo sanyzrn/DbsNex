@@ -69,6 +69,7 @@ void main() {
     String locale = 'en',
     String? noteId,
     bool glass = false,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -89,7 +90,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump();
+    }
     return AppLocalizations.of(tester.element(find.byType(TranslateSheet)));
   }
 
@@ -308,10 +314,24 @@ void main() {
       addTearDown(h.dispose);
       final response = Completer<http.Response>();
       final provider = _Provider()..held = response;
-      await open(tester, h, provider, 'A pending source', noteId: 'note');
+      await open(
+        tester,
+        h,
+        provider,
+        'A pending source',
+        noteId: 'note',
+        settle: false,
+      );
       expect(provider.sources, hasLength(1));
       await tester.pumpWidget(const SizedBox());
-      await open(tester, h, provider, 'A pending source', noteId: 'note');
+      await open(
+        tester,
+        h,
+        provider,
+        'A pending source',
+        noteId: 'note',
+        settle: false,
+      );
       expect(provider.sources, hasLength(1));
       response.complete(provider.reply('Completed after reopening'));
       await tester.pump();
@@ -327,7 +347,7 @@ void main() {
     addTearDown(h.dispose);
     final response = Completer<http.Response>();
     final old = _Provider()..held = response;
-    await open(tester, h, old, 'Old source', noteId: 'note');
+    await open(tester, h, old, 'Old source', noteId: 'note', settle: false);
     final newer = _Provider();
     await open(tester, h, newer, 'New source', noteId: 'note');
     response.complete(old.reply('Stale output'));

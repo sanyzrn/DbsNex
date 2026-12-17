@@ -95,24 +95,42 @@ Future<bool> nexShareNote(
         NoteType.text || NoteType.link => _noteShareText(note),
         _ => note.caption?.trim(),
       };
+      final files = <XFile>[];
+      final names = <String>[];
+      if (uri != null && File(uri).existsSync()) {
+        final name = _noteShareFileName(note, uri);
+        files.add(
+          await _shareable(
+            uri,
+            photo:
+                note.type == NoteType.photo ||
+                _isImageForMetadataStrip(uri, note.mimeType),
+            mimeType: note.mimeType,
+            shareName: name,
+            staged: staged,
+          ),
+        );
+        names.add(name);
+      }
+      for (final a in extra) {
+        final name = _attachmentName(a);
+        files.add(
+          await _shareable(
+            a.mediaUri,
+            photo:
+                a.kind == AttachmentKind.photo ||
+                _isImageForMetadataStrip(a.mediaUri, a.mimeType),
+            mimeType: a.mimeType,
+            shareName: name,
+            staged: staged,
+          ),
+        );
+        names.add(name);
+      }
       await SharePlus.instance.share(
         ShareParams(
-          files: [
-            if (uri != null && File(uri).existsSync())
-              await _shareable(
-                uri,
-                photo: note.type == NoteType.photo,
-                mimeType: note.mimeType,
-                staged: staged,
-              ),
-            for (final a in extra)
-              await _shareable(
-                a.mediaUri,
-                photo: a.kind == AttachmentKind.photo,
-                mimeType: a.mimeType,
-                staged: staged,
-              ),
-          ],
+          files: files,
+          fileNameOverrides: names,
           text: words?.trim().isNotEmpty == true ? words : null,
         ),
       );
@@ -172,19 +190,25 @@ String _linkShareText(Note note) => [
 Future<bool> nexShareNotes(List<Note> notes) async {
   if (notes.length == 1) return nexShareNote(notes.single);
   final files = <XFile>[];
+  final names = <String>[];
   final words = <String>[];
   final staged = <Directory>[];
   for (final note in notes) {
     final uri = note.mediaUri;
     if (uri != null && File(uri).existsSync()) {
+      final name = _noteShareFileName(note, uri);
       files.add(
         await _shareable(
           uri,
-          photo: note.type == NoteType.photo,
+          photo:
+              note.type == NoteType.photo ||
+              _isImageForMetadataStrip(uri, note.mimeType),
           mimeType: note.mimeType,
+          shareName: name,
           staged: staged,
         ),
       );
+      names.add(name);
       final caption = note.caption?.trim() ?? '';
       if (caption.isNotEmpty) words.add(caption);
       continue;
@@ -197,6 +221,7 @@ Future<bool> nexShareNotes(List<Note> notes) async {
     await SharePlus.instance.share(
       ShareParams(
         files: files.isEmpty ? null : files,
+        fileNameOverrides: files.isEmpty ? null : names,
         text: words.isEmpty ? null : words.join('\n\n'),
       ),
     );
@@ -214,8 +239,21 @@ Future<bool> nexShareNotes(List<Note> notes) async {
 /// not a JPEG or cannot be read, goes out as it is stored.
 /// The name an attachment goes out under: the one it was given, or its
 /// file's own.
+String _noteShareFileName(Note note, String uri) {
+  final named = note.originalFilename?.trim();
+  if (named != null && named.isNotEmpty) return named;
+  return uri.split(RegExp(r'[/\\]')).last;
+}
+
+bool _isImageForMetadataStrip(String path, String? mimeType) {
+  final mime = mimeType?.toLowerCase() ?? '';
+  if (mime.startsWith('image/')) return true;
+  final lower = path.toLowerCase();
+  return lower.endsWith('.jpg') || lower.endsWith('.jpeg');
+}
+
 String _attachmentName(NoteAttachment attachment) =>
-    attachment.name ?? attachment.mediaUri.split(Platform.pathSeparator).last;
+    attachment.name ?? attachment.mediaUri.split(RegExp(r'[/\\]')).last;
 
 /// Shares one file a note carries, on its own — a photo without where and
 /// when it was taken, as everywhere else.
@@ -223,16 +261,20 @@ Future<bool> nexShareAttachment(NoteAttachment attachment) async {
   if (!File(attachment.mediaUri).existsSync()) return false;
   final staged = <Directory>[];
   try {
+    final name = _attachmentName(attachment);
     final file = await _shareable(
       attachment.mediaUri,
-      photo: attachment.kind == AttachmentKind.photo,
+      photo:
+          attachment.kind == AttachmentKind.photo ||
+          _isImageForMetadataStrip(attachment.mediaUri, attachment.mimeType),
       mimeType: attachment.mimeType,
+      shareName: name,
       staged: staged,
     );
     await SharePlus.instance.share(
       ShareParams(
         files: [file],
-        fileNameOverrides: [_attachmentName(attachment)],
+        fileNameOverrides: [name],
         text: attachment.caption,
       ),
     );
@@ -249,7 +291,9 @@ Future<SaveOutcome> nexSaveAttachmentToDevice(NoteAttachment attachment) async {
   try {
     final file = await _shareable(
       attachment.mediaUri,
-      photo: attachment.kind == AttachmentKind.photo,
+      photo:
+          attachment.kind == AttachmentKind.photo ||
+          _isImageForMetadataStrip(attachment.mediaUri, attachment.mimeType),
       mimeType: attachment.mimeType,
       staged: staged,
     );
@@ -266,30 +310,49 @@ Future<SaveOutcome> nexSaveAttachmentToDevice(NoteAttachment attachment) async {
   }
 }
 
+String? _safeShareName(String? raw) {
+  final cleaned = raw
+      ?.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F]+'), ' ')
+      .trim();
+  if (cleaned == null || cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
+    return null;
+  }
+  return cleaned;
+}
+
 Future<XFile> _shareable(
   String path, {
   required bool photo,
   required String? mimeType,
   required List<Directory> staged,
+  String? shareName,
 }) async {
   final original = XFile(path, mimeType: mimeType);
-  if (!photo) return original;
+  final baseName = path.split(RegExp(r'[/\\]')).last;
+  final desiredName = _safeShareName(shareName);
+  final needsRename = desiredName != null && desiredName != baseName;
   try {
-    final bytes = await File(path).readAsBytes();
-    // Off the UI isolate: the strip is a full-size copy of the photo's
-    // bytes, and a share of many photos made the UI isolate make every one
-    // of them between frames. `compute` cannot answer `identical`, so the
-    // sentinel is null for "nothing to strip" — the original goes out as it
-    // is, with no staged copy at all.
-    final clean = await compute(nexStrippedPhotoForShare, bytes);
-    if (clean == null) return original;
+    Uint8List? clean;
+    if (photo) {
+      final bytes = await File(path).readAsBytes();
+      // Off the UI isolate: the strip is a full-size copy of the photo's
+      // bytes, and a share of many photos made the UI isolate make every one
+      // of them between frames. `compute` cannot answer `identical`, so the
+      // sentinel is null for "nothing to strip" — the original goes out as it
+      // is, with no staged copy at all.
+      clean = await compute(nexStrippedPhotoForShare, bytes);
+    }
+    if (clean == null && !needsRename) return original;
     final folder = await nexStagingFolder('nex-share-');
     staged.add(folder);
     final copy = File(
-      '${folder.path}${Platform.pathSeparator}'
-      '${path.split(Platform.pathSeparator).last}',
+      '${folder.path}${Platform.pathSeparator}${desiredName ?? baseName}',
     );
-    await copy.writeAsBytes(clean, flush: true);
+    if (clean != null) {
+      await copy.writeAsBytes(clean, flush: true);
+    } else {
+      await File(path).copy(copy.path);
+    }
     return XFile(copy.path, mimeType: mimeType);
   } catch (_) {
     return original;

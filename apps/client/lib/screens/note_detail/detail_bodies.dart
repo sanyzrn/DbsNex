@@ -15,7 +15,7 @@ class _ChecklistBody extends StatefulWidget {
   const _ChecklistBody({required this.items, required this.onToggle});
 
   final List<ChecklistItem> items;
-  final ValueChanged<int> onToggle;
+  final ValueChanged<int>? onToggle;
 
   @override
   State<_ChecklistBody> createState() => _ChecklistBodyState();
@@ -105,7 +105,7 @@ class _ChecklistBodyState extends State<_ChecklistBody>
           ),
         for (var i = 0; i < items.length; i++)
           InkWell(
-            onTap: () => onToggle(i),
+            onTap: onToggle == null ? null : () => onToggle(i),
             borderRadius: BorderRadius.circular(NexRadius.sm),
             // A line is the tick target itself, so the row is at least a full
             // tap tall; the content stays centred in it, and a wrapped line
@@ -234,6 +234,11 @@ class _LinkBody extends StatelessWidget {
                             if (host != null)
                               Text(
                                 video == null ? host : l10n.openOnYouTube,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textDirection: video == null
+                                    ? TextDirection.ltr
+                                    : null,
                                 style: theme.textTheme.titleSmall,
                               ),
                             // The full address under the host, so it is possible to
@@ -242,6 +247,7 @@ class _LinkBody extends StatelessWidget {
                               url,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
+                              textDirection: TextDirection.ltr,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -504,6 +510,7 @@ class _FileTextBodyState extends State<_FileTextBody> {
   /// route opened, the text faded in — near half a second of empty sheet
   /// for a preview that was cheap to draw all along. A small text file never
   /// waited; a large one now does not either.
+  bool _missing = false;
   bool _deferred = false;
 
   /// Past this many bytes a table waits for the opening animation.
@@ -552,11 +559,15 @@ class _FileTextBodyState extends State<_FileTextBody> {
     _text = null;
     _error = null;
     _tooLarge = false;
+    _missing = false;
     _rows = const [];
     _omittedRows = 0;
     try {
       final file = File(widget.path);
-      if (!file.existsSync()) return;
+      if (!file.existsSync()) {
+        _missing = true;
+        return;
+      }
       if (file.lengthSync() > _FileTextBody.maxBytes) {
         _tooLarge = true;
         return;
@@ -595,6 +606,12 @@ class _FileTextBodyState extends State<_FileTextBody> {
       // The height the table will take, more or less: a big table fills
       // the sheet, so the sheet rises at the size it will stay.
       return SizedBox(height: MediaQuery.sizeOf(context).height);
+    }
+    if (_missing) {
+      return Padding(
+        padding: const EdgeInsets.only(top: NexSpacing.sm),
+        child: Text(l10n.mediaUnavailable, style: quiet),
+      );
     }
     if (_tooLarge) {
       return Padding(
@@ -664,7 +681,7 @@ class _FadeIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: NexMotion.standard,
+    duration: NexMotion.of(context, NexMotion.standard),
     curve: NexMotion.curve,
     builder: (context, value, child) => Opacity(opacity: value, child: child),
     child: child,

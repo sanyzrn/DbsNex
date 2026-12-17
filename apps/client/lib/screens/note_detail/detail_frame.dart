@@ -43,26 +43,33 @@ extension _DetailFrame on _NoteDetailSheetState {
         Padding(
           key: const ValueKey('detail-reminder-when'),
           padding: const EdgeInsets.only(top: NexSpacing.xs),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.notifications_none,
-                size: 15,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: NexSpacing.xs),
-              Expanded(
-                child: Text(
-                  '${l10n.detailsReminder}: '
-                  '${nexDueCardDescription(context, due, note.dueRepeat)}'
-                  '${note.dueClears ? ' · ${l10n.remindClearsOnCard}' : ''}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          child: InkWell(
+            onTap: NexReminders.supported ? _pickReminder : null,
+            borderRadius: BorderRadius.circular(NexRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.notifications_none,
+                    size: 15,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                ),
+                  const SizedBox(width: NexSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      '${l10n.detailsReminder}: '
+                      '${nexDueCardDescription(context, due, note.dueRepeat)}'
+                      '${note.dueClears ? ' · ${l10n.remindClearsOnCard}' : ''}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       if (archived)
@@ -104,13 +111,16 @@ extension _DetailFrame on _NoteDetailSheetState {
           strings: nexCardStrings(context),
           onRemove: archived ? null : () => unawaited(_removeTag(note, tag)),
         ),
-      if (!archived && (!groupEmptyActions || note.tags.isNotEmpty)) tagAction,
+      if (!archived &&
+          canAddTag &&
+          (!groupEmptyActions || note.tags.isNotEmpty))
+        tagAction,
       if (!groupEmptyActions) ?attachAction,
       // Threads stay with the tags, never in the empty-actions row.
       for (final thread in _threads)
         ActionChip(
           avatar: const Icon(Icons.timeline_outlined, size: 16),
-          label: Text(thread.name),
+          label: Text(thread.name, textDirection: nexDirectionOf(thread.name)),
           onPressed: () => unawaited(_openThread(thread)),
         ),
     ];

@@ -73,6 +73,7 @@ extension _DetailAttachments on _NoteDetailSheetState {
       _AttachmentStrip(
         attachments: _attachments,
         canAdd: _canAttach(note),
+        readOnly: note.isSetAside(),
         onAdd: () => unawaited(_addAttachment(note)),
         onOpen: (attachment) => unawaited(_openAttachment(attachment)),
         onHold: (attachment) => unawaited(_attachmentMenu(attachment)),
@@ -83,9 +84,17 @@ extension _DetailAttachments on _NoteDetailSheetState {
         Row(
           children: [
             Expanded(
-              child: Text(
-                preview.name ?? p.basename(preview.mediaUri),
-                style: theme.textTheme.labelLarge,
+              child: Builder(
+                builder: (context) {
+                  final title = preview.name ?? p.basename(preview.mediaUri);
+                  return Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: nexDirectionOf(title),
+                    style: theme.textTheme.labelLarge,
+                  );
+                },
               ),
             ),
             IconButton(
@@ -387,10 +396,13 @@ extension _DetailAttachments on _NoteDetailSheetState {
       case AttachmentLook.photo:
         final note = _note;
         if (note != null) await _openGallery(note, at: attachment.mediaUri);
-      case AttachmentLook.voice:
-        await VoiceClipSheet.show(context, attachment: attachment);
+      case AttachmentLook.voice || AttachmentLook.audio:
+        await _player?.pause();
+        await NexCardAudio.instance.stop();
+        if (mounted) await VoiceClipSheet.show(context, attachment: attachment);
       case AttachmentLook.video || AttachmentLook.pdf:
         await _player?.pause();
+        await NexCardAudio.instance.stop();
         if (mounted) _rebuild(() => _previewAttachmentId = attachment.id);
       default:
         await _openAttachmentExternally(attachment);
@@ -444,6 +456,7 @@ class _AttachmentStrip extends StatefulWidget {
   const _AttachmentStrip({
     required this.attachments,
     required this.canAdd,
+    required this.readOnly,
     required this.onAdd,
     required this.onOpen,
     required this.onHold,
@@ -452,6 +465,7 @@ class _AttachmentStrip extends StatefulWidget {
 
   final List<NoteAttachment> attachments;
   final bool canAdd;
+  final bool readOnly;
   final VoidCallback onAdd;
   final ValueChanged<NoteAttachment> onOpen;
   final ValueChanged<NoteAttachment> onHold;
@@ -489,6 +503,28 @@ class _AttachmentStripState extends State<_AttachmentStrip> {
     final scheme = Theme.of(context).colorScheme;
     final attachments = _moved ?? widget.attachments;
     const side = _AttachmentStrip._side;
+    if (widget.readOnly) {
+      return SizedBox(
+        height: side,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: attachments.length,
+          itemBuilder: (context, index) {
+            final attachment = attachments[index];
+            return Padding(
+              key: ValueKey('attachment-${attachment.id}'),
+              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
+              child: AttachmentTile(
+                attachment: attachment,
+                side: side,
+                onTap: () => widget.onOpen(attachment),
+                onLongPress: () => widget.onHold(attachment),
+              ),
+            );
+          },
+        ),
+      );
+    }
     return SizedBox(
       height: side,
       child: ReorderableListView.builder(

@@ -203,35 +203,45 @@ class _NexVoicePlayerState extends State<NexVoicePlayer>
                   // Times read left to right, as on every media bar.
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: Row(
-                      children: [
-                        Text(
-                          _clock(at, persian),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: tabular,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: NexSpacing.xs,
+                        children: [
+                          Text(
+                            _clock(at, persian),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: tabular,
+                            ),
                           ),
-                        ),
-                        const Spacer(),
-                        _SpeedChip(
-                          label: nexDigits(
-                            // 1.5 is «۱٫۵» in Persian, with the Persian
-                            // decimal mark rather than a full stop.
-                            '${_speedLabel(NexVoicePlayer._speeds[_speed], persian)}×',
-                            persian: persian,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _SpeedChip(
+                                label: nexDigits(
+                                  // 1.5 is «۱٫۵» in Persian, with the Persian
+                                  // decimal mark rather than a full stop.
+                                  '${_speedLabel(NexVoicePlayer._speeds[_speed], persian)}×',
+                                  persian: persian,
+                                ),
+                                onTap: ready ? _nextSpeed : null,
+                              ),
+                              const SizedBox(width: NexSpacing.sm),
+                              Text(
+                                _clock(total, persian),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontFeatures: tabular,
+                                ),
+                              ),
+                            ],
                           ),
-                          onTap: ready ? _nextSpeed : null,
-                        ),
-                        const SizedBox(width: NexSpacing.sm),
-                        Text(
-                          _clock(total, persian),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontFeatures: tabular,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
