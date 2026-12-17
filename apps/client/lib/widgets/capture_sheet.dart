@@ -649,9 +649,6 @@ class _CaptureSheetState extends State<CaptureSheet>
       _hintCounted = true;
       unawaited(widget.preferences.countScheduleHint());
     }
-    final tools = !_voiceOn;
-    const minOneRowWidth =
-        4 * nexMinTapTarget + NexSpacing.sm + nexMinTapTarget + NexSpacing.xs + 60;
     final composerBox = _ComposerBox(
       kind: shown,
       child: _voiceOn
@@ -659,10 +656,7 @@ class _CaptureSheetState extends State<CaptureSheet>
               key: const ValueKey('capture-recorder'),
               recorder: _voice == _Voice.on ? _recorder : null,
               watch: _recordWatch,
-              color: nexNoteTypeTint(
-                'voice',
-                Theme.of(context).colorScheme,
-              ),
+              color: nexNoteTypeTint('voice', Theme.of(context).colorScheme),
             )
           : KeyedSubtree(
               key: const ValueKey('capture-field'),
@@ -674,82 +668,6 @@ class _CaptureSheetState extends State<CaptureSheet>
                 ),
               ),
             ),
-    );
-    final mediaTools = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Tool(
-          icon: Icons.mic_none,
-          label: l10n.voice,
-          type: 'voice',
-          selected: _voiceOn,
-          onTap: tools ? () => _select(CaptureKind.voice) : null,
-        ),
-        _Tool(
-          icon: Icons.photo_camera_outlined,
-          label: l10n.camera,
-          type: 'photo',
-          onTap: tools
-              ? () => unawaited(_leaveFor(widget.onCamera))
-              : null,
-        ),
-        _Tool(
-          icon: Icons.photo_library_outlined,
-          label: l10n.noteType('media'),
-          type: 'photo',
-          onTap: tools
-              ? () => unawaited(_leaveFor(widget.onGallery))
-              : null,
-        ),
-        _Tool(
-          icon: Icons.insert_drive_file_outlined,
-          label: l10n.file,
-          type: 'file',
-          onTap: tools
-              ? () => unawaited(_leaveFor(widget.onFile))
-              : null,
-        ),
-      ],
-    );
-    final rightCluster = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _SideAction(
-          recording: _voiceOn,
-          canRemind: typed,
-          hasReminder: hasReminder,
-          onDailyPlan: shown == CaptureKind.checklist && !typed && !_voiceOn
-              ? _insertDailyPlan
-              : null,
-          onRemind: () => unawaited(_remind()),
-          onDiscard: _closing
-              ? null
-              : () => unawaited(_discardRecording()),
-        ),
-        const SizedBox(width: NexSpacing.xs),
-        _SendButton(
-          kind: shown,
-          showSaved: _savedOnClose,
-          ready: typed || _voiceOn || _canPaste || _savedOnClose,
-          keepingAsNote: _keepingAsNote,
-          paste: _canPaste,
-          onPaste: _canPaste ? () => unawaited(_paste()) : null,
-          onSend: switch (shown) {
-            CaptureKind.voice =>
-              _voice == _Voice.on
-                  ? () => unawaited(_keepRecording())
-                  : null,
-            // Including a link box whose words are not an
-            // address: close settles them into the note
-            // they already are, and says so — see
-            // [_keepingAsNote].
-            _ => () => unawaited(close()),
-          },
-          onSchedule: shown == CaptureKind.note && typed
-              ? () => unawaited(_schedule())
-              : null,
-        ),
-      ],
     );
     return PopScope(
       canPop: _allowClose,
@@ -788,34 +706,7 @@ class _CaptureSheetState extends State<CaptureSheet>
                 scheduleHint: showScheduleHint,
               ),
               const SizedBox(height: NexSpacing.xs),
-              // Everything below stays fully drawn while closing — the tools
-              // keep their colour and the buttons their shape; the pointers are
-              // simply ignored, rather than the sheet greying itself out.
-              IgnorePointer(
-                ignoring: _closing,
-                child: LayoutBuilder(
-                  builder: (context, barConstraints) =>
-                      barConstraints.maxWidth >= minOneRowWidth
-                      ? Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [mediaTools, rightCluster],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: mediaTools,
-                            ),
-                            const SizedBox(height: NexSpacing.xs),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: rightCluster,
-                            ),
-                          ],
-                        ),
-                ),
-              ),
+              _actionBar(context, l10n, shown: shown, typed: typed),
             ],
           ),
         ),

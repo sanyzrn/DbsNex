@@ -51,9 +51,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: Builder(
@@ -69,7 +68,9 @@ void main() {
                     onFile: () {},
                   );
                   if (widePanel) {
-                    unawaited(nexShowPanel<void>(context: context, builder: builder));
+                    unawaited(
+                      nexShowPanel<void>(context: context, builder: builder),
+                    );
                   } else {
                     unawaited(
                       nexShowSheet<void>(
@@ -278,7 +279,10 @@ void main() {
 
       await openSheet(tester, viewInsetBottom: 0);
       await tester.tap(
-        find.descendant(of: find.byType(CaptureSheet), matching: find.text('Code')),
+        find.descendant(
+          of: find.byType(CaptureSheet),
+          matching: find.text('Code'),
+        ),
       );
       await tester.pumpAndSettle();
       final codeField = nexInputs();
@@ -320,7 +324,9 @@ void main() {
       );
 
       await openSheet(tester, viewInsetBottom: 0);
-      final l10n = AppLocalizations.of(tester.element(find.byType(CaptureSheet)));
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CaptureSheet)),
+      );
       await tester.tap(find.text(l10n.link));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('paste')), findsOneWidget);
@@ -350,7 +356,8 @@ void main() {
       final panelRect = tester.getRect(find.byType(CaptureSheet));
       expect(panelRect.bottom, lessThanOrEqualTo(500));
       expect(
-        MediaQuery.viewInsetsOf(tester.element(find.byType(CaptureSheet))).bottom,
+        MediaQuery.viewInsetsOf(tester.element(find.byType(CaptureSheet)))
+            .bottom,
         0,
       );
       expect(tester.takeException(), isNull);
@@ -364,7 +371,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await harness.services.captureText('Reminder note',);
+      await harness.services.captureText('Reminder note');
       final reminderNote = (await harness.db.timeline()).single;
       await harness.services.setDueAt(
         reminderNote.id,
@@ -434,7 +441,10 @@ void main() {
 
       expect(find.text('Fresh capture'), findsOneWidget);
       expect(
-        tester.state<TimelineScreenState>(find.byType(TimelineScreen)).model.collapsedGroups,
+        tester
+            .state<TimelineScreenState>(find.byType(TimelineScreen))
+            .model
+            .collapsedGroups,
         isNot(contains('today')),
       );
     },

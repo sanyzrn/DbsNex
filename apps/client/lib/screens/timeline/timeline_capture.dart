@@ -389,7 +389,10 @@ extension _TimelineCapture on TimelineScreenState {
     await Future<void>.microtask(() {});
     if (!mounted) return;
     final note = _model.byId(noteId) ?? await widget.services.getById(noteId);
-    if (!mounted || note == null || note.deletedAt != null || note.isSetAside()) {
+    if (!mounted ||
+        note == null ||
+        note.deletedAt != null ||
+        note.isSetAside()) {
       return;
     }
     if (_model.filtering && !_model.notes.any((n) => n.id == noteId)) {

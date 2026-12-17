@@ -794,8 +794,6 @@ class TimelineScreenState extends State<TimelineScreen>
   /// More than one finger has touched the list since it was last empty of
   /// fingers. Pull-to-refresh ignores the list while this holds.
   bool _multiTouch = false;
-
   double? _pinchDistance;
-
   bool _pinchApplied = false;
 }

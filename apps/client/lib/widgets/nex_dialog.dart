@@ -152,9 +152,9 @@ Future<T?> nexShowPanel<T>({
                 borderRadius: const BorderRadius.all(
                   Radius.circular(NexRadius.lg),
                 ),
-                fallbackColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLowest,
+                fallbackColor: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerLowest,
                 child: Material(
                   type: MaterialType.transparency,
                   child: Column(
