@@ -5,6 +5,7 @@ import 'package:nex_ai/nex_ai.dart';
 
 import 'bootstrap_host.dart';
 import 'entry_bootstrap.dart';
+import 'platform/widget_recap_refresh.dart';
 import 'platform/local_ai_support.dart';
 import 'platform/local_embedder.dart';
 import 'platform/model_store.dart';
@@ -39,3 +40,17 @@ Future<void> main() async {
   );
   runApp(const NexBootstrapHost());
 }
+
+@pragma('vm:entry-point')
+Future<void> nexWidgetRecapMain() => runWidgetRecapJob(
+  bindLocalModel: () async {
+    final store = await NexModelStore.open();
+    final adapter = LiteRtChatAdapter.following(
+      () => store.fileFor(store.selected).path,
+      requestTimeout: const Duration(seconds: 70),
+    );
+    if (!adapter.available) return null;
+    ChatAdapterBinding.bind(adapter);
+    return adapter.close;
+  },
+);

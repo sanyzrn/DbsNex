@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Refresh Smart summary without opening Nex.** Tap refresh on the Android widget to update it on the home screen.
 - **Home fits narrow screens better.** Search keeps space to type, and the navigation bar fits without overflowing.
 - **An empty Home stays up to date.** The date and greeting refresh at midnight even when there are no notes.
 

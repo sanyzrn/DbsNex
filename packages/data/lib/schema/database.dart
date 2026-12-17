@@ -44,6 +44,23 @@ class NexDatabase {
     }
   }
 
+  /// An existing library for background projections. Never creates, migrates,
+  /// or recovers a library from a launcher tap.
+  static NexDatabase openReadOnly(String filePath) {
+    if (File('$filePath.restore-journal').existsSync()) {
+      throw StateError('Library recovery pending');
+    }
+    final db = sqlite3.open(filePath, mode: OpenMode.readOnly);
+    try {
+      final version = db.select('PRAGMA user_version').first.values.first;
+      if (version != schemaVersion) throw StateError('Library upgrade pending');
+      return NexDatabase._(db, filePath);
+    } catch (_) {
+      db.close();
+      rethrow;
+    }
+  }
+
   static NexDatabase openInMemory() {
     final db = sqlite3.openInMemory();
     final nex = NexDatabase._(db, ':memory:');

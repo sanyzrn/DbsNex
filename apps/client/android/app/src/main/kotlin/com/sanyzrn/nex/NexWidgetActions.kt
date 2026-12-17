@@ -13,12 +13,8 @@ import android.os.Build
  * Every way a tap on a widget reaches the app, and every way the app pushes
  * fresh views back out.
  *
- * Every one of these actions lands on [MainActivity] because that is where
- * the Dart bridge lives: the activity queues the request as a pending payload
- * and the running engine delivers it into the same path as the in-app
- * equivalent (FR-8.3 — OS surfaces are held to the same zero-decision rules).
- * Text capture and share-intent worked this way first; open-note and
- * refresh-recap joined them.
+ * Navigation goes through MainActivity and its app-lock gate. Recap refresh
+ * is a separate, non-exported broadcast and never brings that activity up.
  */
 object NexWidgetActions {
 
@@ -35,19 +31,6 @@ object NexWidgetActions {
     const val ACTION_OPEN_NOTE = MainActivity.ACTION_OPEN_NOTE
 
     const val EXTRA_NOTE_ID = MainActivity.EXTRA_NOTE_ID
-
-    /**
-     * Asks Dart for a fresh assistant brief — the Recap widget's refresh
-     * button.
-     *
-     * It opens the app, and there is no version of it that does not. Writing
-     * a brief means asking a model; a widget provider is a broadcast
-     * receiver with about ten seconds to live and no Flutter engine behind
-     * it, so nothing in this process can produce one. The button therefore
-     * does the honest thing — it brings the timeline up, which re-asks the
-     * way its own refresh button does and pushes the new snapshot back out.
-     */
-    const val ACTION_REFRESH_RECAP = MainActivity.ACTION_REFRESH_RECAP
 
     // Distinct request codes so the three PendingIntents can never collide:
     // PendingIntent matching is by request code and intent, and the open-note
@@ -157,14 +140,16 @@ object NexWidgetActions {
     fun openRecapRowTemplate(context: Context): PendingIntent =
         collectionTemplate(context, RC_RECAP_ROW, openAppIntent(context))
 
-    /** Opens the timeline and asks it for a new brief (FR-8 / ADR-027). */
-    fun refreshRecapIntent(context: Context): Intent =
-        Intent(context, MainActivity::class.java)
-            .setAction(ACTION_REFRESH_RECAP)
-            .addFlags(launchFlags)
+    fun refreshRecap(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        RC_REFRESH_RECAP,
+        Intent(context, NexRecapRefreshReceiver::class.java).setAction(NexRecapRefreshReceiver.ACTION),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
-    fun refreshRecap(context: Context): PendingIntent = activity(context, RC_REFRESH_RECAP) {
-        refreshRecapIntent(context)
+    fun redrawRecap(context: Context) {
+        val manager = AppWidgetManager.getInstance(context) ?: return
+        refresh(context, manager, RecapWidgetProvider::class.java)
     }
 
     /**
