@@ -300,22 +300,30 @@ void main() {
     final services = harness.services;
     late Note note;
     late List<NoteAttachment> made;
+    // Real pictures: a file that will not decode is reported, not opened
+    // into an empty gallery page.
+    final picture = Uint8List.fromList(
+      img.encodePng(img.Image(width: 20, height: 20)),
+    );
     await tester.runAsync(() async {
       note = (await services.captureText('three angles'))!;
       made = [
         for (var i = 0; i < 3; i++)
           (await services.attachBytes(
             note.id,
-            bytes,
+            picture,
             kind: AttachmentKind.photo,
-            extension: '.jpg',
+            extension: '.png',
           ))!,
       ];
     });
     await openNote(tester, note.id);
     expect(find.byKey(const ValueKey('attachments-summary')), findsOneWidget);
 
-    await tester.tap(find.byKey(ValueKey('attachment-${made[1].id}')));
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(ValueKey('attachment-${made[1].id}')));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    });
     await tester.pumpAndSettle();
     expect(find.byType(NexPhotoGallery), findsOneWidget);
     expect(find.text('2 / 3'), findsOneWidget);

@@ -107,9 +107,8 @@ class _ReminderWheelState extends State<ReminderWheel> {
     // repeat must not quietly move its time of day to an hour from now.
     final existing = widget.note?.dueAt?.toLocal();
     final repeat = widget.note?.dueRepeat ?? NoteRepeat.once;
-    final nextRepeat = existing != null &&
-            repeat != NoteRepeat.once &&
-            !existing.isAfter(now)
+    final nextRepeat =
+        existing != null && repeat != NoteRepeat.once && !existing.isAfter(now)
         ? NexReminders.computeNextOccurrence(existing, repeat, now).toLocal()
         : null;
     final start = existing != null && existing.isAfter(now)

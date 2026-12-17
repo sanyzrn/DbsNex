@@ -434,9 +434,7 @@ void main() {
 
     // Leaving mid-installation still adds the module that was asked for.
     await openExplore();
-    final habitsAdd = find.byKey(
-      const ValueKey('module-habits-quick-add'),
-    );
+    final habitsAdd = find.byKey(const ValueKey('module-habits-quick-add'));
     await tester.scrollUntilVisible(
       habitsAdd,
       200,
@@ -462,10 +460,7 @@ void main() {
     );
     await tester.tap(pauseAdd);
     await tester.pumpAndSettle();
-    expect(
-      find.text(l10n.moduleAddedBanner(l10n.pauseTitle)),
-      findsOneWidget,
-    );
+    expect(find.text(l10n.moduleAddedBanner(l10n.pauseTitle)), findsOneWidget);
     Navigator.of(tester.element(find.byType(ModulesScreen))).pop();
     await tester.pumpAndSettle();
     expect(find.byType(ModulesScreen), findsNothing);

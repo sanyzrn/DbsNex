@@ -261,6 +261,10 @@ class _CommitmentEditorState extends State<CommitmentEditor>
       if (widget.existing?.dueAt != _dueAt) 'scheduledDue': null,
     };
     if (early == null) _details.remove('earlyWindowMinutes');
+    // Mark the save as running before the permission ask. The system dialog
+    // can stay up for seconds; without this a second tap on Save while it is
+    // open starts a second save and creates the same item twice.
+    setState(() => _saving = true);
     // A standing reminder is announced by a notification, so saving one with
     // notifications on asks for permission the way setting a note reminder
     // does. Refusing still saves the item; the banner says why it is quiet.
@@ -269,7 +273,6 @@ class _CommitmentEditorState extends State<CommitmentEditor>
       allowed = await widget.services.reminders.requestPermission();
       if (!mounted) return;
     }
-    setState(() => _saving = true);
     final now = DateTime.now();
     final existing = widget.existing;
     final commitment = existing == null

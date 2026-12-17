@@ -50,9 +50,10 @@ class _ModulesScreenState extends State<ModulesScreen>
   bool _details = false;
   String _query = '';
 
-  /// The banner offering to tell the developer about a wanted module, so
-  /// taking the mark back takes the offer with it.
-  NexBannerHandle? _wantBanner;
+  /// Each wanted module's own banner offering to tell the developer, so
+  /// taking one mark back removes only that module's offer and leaves any
+  /// other wanted module's banner standing.
+  final Map<String, NexBannerHandle> _wantBanners = {};
 
   /// The diacritics/ZWNJ strip, compiled once — it used to be re-compiled
   /// for every module and the query on every keystroke of the search box.
@@ -75,7 +76,10 @@ class _ModulesScreenState extends State<ModulesScreen>
 
   @override
   void dispose() {
-    _wantBanner?.hide();
+    for (final banner in _wantBanners.values) {
+      banner.hide();
+    }
+    _wantBanners.clear();
     _scroll.dispose();
     _search.dispose();
     _run.dispose();
@@ -193,10 +197,8 @@ class _ModulesScreenState extends State<ModulesScreen>
     unawaited(
       nav.push(
         NexPageRoute<void>(
-          builder: (_) => module.open(
-            services: services,
-            preferences: preferences,
-          ),
+          builder: (_) =>
+              module.open(services: services, preferences: preferences),
         ),
       ),
     );
@@ -211,20 +213,24 @@ class _ModulesScreenState extends State<ModulesScreen>
     nexTick();
     await widget.preferences.setModuleWanted(plan.id, wanted);
     if (!mounted) return;
-    if (!wanted) {
-      _wantBanner?.hide();
-      _wantBanner = null;
-      return;
-    }
-    _wantBanner = nexShowBanner(
+    _wantBanners.remove(plan.id)?.hide();
+    if (!wanted) return;
+    final banner = nexShowBanner(
       context,
       message: l10n.moduleWantBanner,
       actionLabel: l10n.moduleWantTell,
-      onAction: () => unawaited(
-        _suggest(initialText: l10n.moduleWantIdea(plan.title(l10n))),
-      ),
+      // A banner can outlive the mark by an animation frame: never open the
+      // suggestion sheet for a module the person has already taken back.
+      onAction: () {
+        if (!mounted || !widget.preferences.wantedModules.contains(plan.id)) {
+          return;
+        }
+        _wantBanners.remove(plan.id)?.hide();
+        unawaited(_suggest(initialText: l10n.moduleWantIdea(plan.title(l10n))));
+      },
       haptics: false,
     );
+    if (banner != null) _wantBanners[plan.id] = banner;
   }
 
   /// An idea for a module goes the way any other word to the developer

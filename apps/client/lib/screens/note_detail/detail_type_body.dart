@@ -70,33 +70,13 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           style: Theme.of(context).textTheme.bodySmall,
         ),
     ] else if (note.type == NoteType.photo && _showsOwnPhoto(note)) ...[
-      GestureDetector(
+      // One picture body for the note's own photo and an attached image: it
+      // shows a message for a missing or undecodable file and never offers
+      // the zoom hint or the gallery for something that cannot be drawn.
+      _ImageFileBody(
+        path: note.mediaUri!,
         onTap: () => unawaited(_openGallery(note, at: note.mediaUri!)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(NexRadius.md),
-          child: Image.file(
-            File(note.mediaUri!),
-            semanticLabel: l10n.photo,
-            fit: BoxFit.contain,
-            height: 220,
-            width: double.infinity,
-            cacheWidth: _imageCacheWidth(context),
-            // A file that is there but will not decode says so, rather
-            // than leaving the 220 pixels blank.
-            errorBuilder: (_, _, _) => SizedBox(
-              height: 220,
-              child: Center(
-                child: Text(
-                  l10n.mediaUnavailable,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
-      const SizedBox(height: NexSpacing.sm),
-      Text(l10n.tapToExpand, style: Theme.of(context).textTheme.bodySmall),
     ] else if (note.type == NoteType.photo &&
         (note.mediaUri == null || !File(note.mediaUri!).existsSync())) ...[
       Text(l10n.mediaUnavailable, style: Theme.of(context).textTheme.bodyLarge),

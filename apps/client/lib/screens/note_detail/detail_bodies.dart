@@ -115,9 +115,7 @@ class _ChecklistBodyState extends State<_ChecklistBody>
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: NexSpacing.xs,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
                   child: Row(
                     // The line's own direction, so the checkbox sits at the
                     // start of the words it belongs to in mixed-language lists

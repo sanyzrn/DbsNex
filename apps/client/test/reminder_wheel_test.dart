@@ -137,10 +137,7 @@ void main() {
     // firing. Editing it must not reset its time of day to an hour from now.
     await pump(
       tester,
-      note(
-        due: DateTime(2026, 9, 1, 9),
-        repeat: NoteRepeat.daily,
-      ),
+      note(due: DateTime(2026, 9, 1, 9), repeat: NoteRepeat.daily),
     );
 
     expect(find.text('Remind tomorrow at 09:00'), findsOneWidget);

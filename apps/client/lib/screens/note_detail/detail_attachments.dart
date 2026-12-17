@@ -377,7 +377,14 @@ extension _DetailAttachments on _NoteDetailSheetState {
     // What the file is, not what its row was once labelled: a PDF stored as a
     // photo by an older build must not be handed to the photo gallery, and a
     // video stored the same way must open its player.
-    switch (AttachmentTile.lookOf(attachment)) {
+    final look = AttachmentTile.lookOf(attachment);
+    if (look == AttachmentLook.photo &&
+        !await _imageFileDecodes(attachment.mediaUri)) {
+      if (mounted) _toast(l10n.mediaUnavailable);
+      return;
+    }
+    if (!mounted) return;
+    switch (look) {
       case AttachmentLook.photo:
         final note = _note;
         if (note != null) await _openGallery(note, at: attachment.mediaUri);
@@ -405,7 +412,7 @@ extension _DetailAttachments on _NoteDetailSheetState {
   /// order — opened at [at].
   Future<void> _openGallery(Note note, {required String at}) async {
     final own = note.type == NoteType.photo ? note.mediaUri : null;
-    final photos = [
+    final candidates = [
       if (own != null && File(own).existsSync())
         NexGalleryPhoto(own, caption: note.caption),
       for (final attachment in _attachments)
@@ -413,7 +420,20 @@ extension _DetailAttachments on _NoteDetailSheetState {
             File(attachment.mediaUri).existsSync())
           NexGalleryPhoto(attachment.mediaUri, caption: attachment.caption),
     ];
-    if (photos.isEmpty) return;
+    // Drop a file that exists but will not decode before it can become an
+    // empty page beside real photos.
+    final readable = await Future.wait([
+      for (final photo in candidates) _imageFileDecodes(photo.path),
+    ]);
+    final photos = [
+      for (var i = 0; i < candidates.length; i++)
+        if (readable[i]) candidates[i],
+    ];
+    if (!mounted) return;
+    if (photos.isEmpty) {
+      _toast(AppLocalizations.of(context).mediaUnavailable);
+      return;
+    }
     await Navigator.of(context).push(
       NexPageRoute<void>(
         builder: (_) => NexPhotoGallery(

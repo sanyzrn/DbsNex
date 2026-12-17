@@ -7,6 +7,7 @@ import 'package:nex_client/modules/nex_module_store.dart';
 import 'package:nex_client/screens/module_settings_screen.dart';
 import 'package:nex_client/screens/module_shelves.dart';
 import 'package:nex_client/screens/modules_screen.dart';
+import 'package:nex_client/widgets/nex_text_field.dart';
 
 import 'support/nex_harness.dart';
 
@@ -438,4 +439,53 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+    'taking back one wanted module leaves the other module\'s banner and action',
+    (tester) async {
+      final prefs = harness.preferences;
+      final first = nexModulePlans[0];
+      final second = nexModulePlans[1];
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await show(
+        tester,
+        ModulesScreen(services: harness.services, preferences: prefs),
+      );
+      await tester.tap(find.byKey(const ValueKey('modules-explore')));
+      await tester.pumpAndSettle();
+
+      Future<void> want(NexModulePlan plan) async {
+        final button = find.byKey(ValueKey('plan-${plan.id}-want'));
+        await tester.scrollUntilVisible(
+          button,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await want(first);
+      await want(second);
+      expect(prefs.wantedModules, {first.id, second.id});
+
+      // Take the first mark back: only its banner goes. The second mark and
+      // its offer to tell the developer stay.
+      await want(first);
+      expect(prefs.wantedModules, {second.id});
+      expect(find.text(l10n.moduleWantBanner), findsOneWidget);
+
+      await tester.tap(find.text(l10n.moduleWantTell));
+      await tester.pumpAndSettle();
+      final idea = find.byKey(const ValueKey('module-idea-text'));
+      expect(idea, findsOneWidget);
+      final text = tester.widget<NexTextField>(idea).controller.text;
+      expect(text, contains(second.title(l10n)));
+      expect(text, isNot(contains(first.title(l10n))));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+    },
+  );
 }

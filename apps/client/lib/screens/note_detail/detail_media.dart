@@ -16,10 +16,31 @@ int? _imageCacheWidth(BuildContext context) {
   return pixels >= 1 ? pixels.round() : null;
 }
 
+/// Whether [path] really decodes as a picture. Used before opening a gallery:
+/// a file that exists but is not an image would otherwise open an empty
+/// viewer page or an empty frame beside real photos.
+Future<bool> _imageFileDecodes(String path) async {
+  try {
+    final bytes = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    frame.image.dispose();
+    codec.dispose();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 class _ImageFileBody extends StatefulWidget {
-  const _ImageFileBody({required this.path});
+  const _ImageFileBody({required this.path, this.onTap});
 
   final String path;
+
+  /// What tapping the picture does. By default it opens the single-photo
+  /// viewer; a note with a gallery passes its own opener here so a broken
+  /// picture can never reach it.
+  final VoidCallback? onTap;
 
   @override
   State<_ImageFileBody> createState() => _ImageFileBodyState();
@@ -45,21 +66,40 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
     });
   }
 
+  void _openViewer() {
+    final onTap = widget.onTap;
+    if (onTap != null) {
+      onTap();
+      return;
+    }
+    Navigator.of(context).push(
+      NexPageRoute<void>(
+        builder: (_) => NexPhotoViewer.file(widget.path),
+        swipeBackEnabled: false,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final path = widget.path;
-    if (!File(path).existsSync()) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    if (_failed) {
-      // A file named `.png` that is not one: named, not opened into a blank
-      // viewer. The row above still says everything the file itself knows.
+    if (!File(path).existsSync() || _failed) {
+      // A missing picture and a file named `.png` that is not one are said
+      // the same way: a plain message, with no zoom hint over nothing and no
+      // tap path into an empty viewer. The row above still names the file.
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
         child: SizedBox(
           height: 220,
           child: Center(
-            child: Text(l10n.mediaUnavailable, style: theme.textTheme.bodyMedium),
+            child: Text(
+              l10n.mediaUnavailable,
+              key: const ValueKey('image-file-unavailable'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
           ),
         ),
       );
@@ -70,12 +110,8 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           GestureDetector(
-            onTap: () => Navigator.of(context).push(
-              NexPageRoute<void>(
-                builder: (_) => NexPhotoViewer.file(path),
-                swipeBackEnabled: false,
-              ),
-            ),
+            key: const ValueKey('image-file-preview'),
+            onTap: _openViewer,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(NexRadius.md),
               child: Image.file(
@@ -95,7 +131,11 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
             ),
           ),
           const SizedBox(height: NexSpacing.sm),
-          Text(l10n.tapToExpand, style: theme.textTheme.bodySmall),
+          Text(
+            l10n.tapToExpand,
+            key: const ValueKey('image-file-hint'),
+            style: theme.textTheme.bodySmall,
+          ),
         ],
       ),
     );
