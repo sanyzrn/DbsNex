@@ -106,21 +106,29 @@ class NexToolPinRows extends StatelessWidget {
           ),
         ),
     ];
-    if (onReorder == null) return Column(children: rows);
-    return ReorderableListView(
-      key: ValueKey(listKey),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      proxyDecorator: (child, index, animation) => Material(
-        type: MaterialType.transparency,
-        child: ScaleTransition(
-          scale: animation.drive(Tween(begin: 1, end: 1.02)),
-          child: child,
+    if (onReorder == null) {
+      return NexViewportCard(
+        radius: NexRadius.lg,
+        child: Column(children: rows),
+      );
+    }
+    return NexViewportCard(
+      radius: NexRadius.lg,
+      child: ReorderableListView(
+        key: ValueKey(listKey),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        proxyDecorator: (child, index, animation) => Material(
+          type: MaterialType.transparency,
+          child: ScaleTransition(
+            scale: animation.drive(Tween(begin: 1, end: 1.02)),
+            child: child,
+          ),
         ),
+        onReorderItem: move,
+        children: rows,
       ),
-      onReorderItem: move,
-      children: rows,
     );
   }
 }

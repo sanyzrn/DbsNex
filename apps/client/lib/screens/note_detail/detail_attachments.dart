@@ -32,6 +32,10 @@ extension _DetailAttachments on _NoteDetailSheetState {
   ) {
     if (_attachments.isEmpty) return const [];
     final theme = Theme.of(context);
+    final persian = l10n.localeName == 'fa';
+    final summaryStyle = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final preview = _attachments
         .where((a) => a.id == _previewAttachmentId)
         .firstOrNull;
@@ -39,19 +43,29 @@ extension _DetailAttachments on _NoteDetailSheetState {
       const SizedBox(height: NexSpacing.md),
       Row(
         children: [
-          Text(l10n.attachmentsTitle, style: theme.textTheme.bodySmall),
-          const Spacer(),
-          // How many, and how much room they take: the two things anyone
-          // tidying a phone wants to know about a note's files.
+          Expanded(
+            child: Wrap(
+              spacing: NexSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.attachmentsTitle, style: theme.textTheme.bodySmall),
+                Text(
+                  nexDigits(
+                    '(${nexFormatBytes(_attachmentBytes())})',
+                    persian: persian,
+                  ),
+                  key: const ValueKey('attachments-size'),
+                  textDirection: TextDirection.ltr,
+                  style: summaryStyle,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: NexSpacing.xs),
           Text(
-            nexDigits(
-              '${_attachments.length} · ${nexFormatBytes(_attachmentBytes())}',
-              persian: l10n.localeName == 'fa',
-            ),
+            nexDigits('${_attachments.length}', persian: persian),
             key: const ValueKey('attachments-summary'),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: summaryStyle,
           ),
         ],
       ),

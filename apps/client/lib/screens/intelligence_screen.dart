@@ -5,7 +5,9 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+
 import 'package:nex_ai/cloud.dart';
+
 import '../platform/local_ai_support.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
@@ -388,10 +390,13 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
                     for (final ability in abilities)
                       SizedBox(
                         width: width,
-                        child: _AbilityTile(
-                          ability: ability,
-                          onChanged: (value) =>
-                              unawaited(_setCapabilities(ability.set(value))),
+                        child: NexViewportCard(
+                          radius: NexRadius.lg,
+                          child: _AbilityTile(
+                            ability: ability,
+                            onChanged: (value) =>
+                                unawaited(_setCapabilities(ability.set(value))),
+                          ),
                         ),
                       ),
                   ],
@@ -475,9 +480,8 @@ class _Heading extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
 }
@@ -500,15 +504,18 @@ class _Panel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: child,
     );
-    if (!glow) return card;
-    return AnimatedContainer(
-      duration: NexMotion.standard,
-      padding: const EdgeInsets.all(1.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(NexRadius.lg + 1.5),
-        gradient: const LinearGradient(colors: nexAssistantSpectrum),
+    if (!glow) return NexViewportCard(radius: NexRadius.lg, child: card);
+    return NexViewportCard(
+      radius: NexRadius.lg + 1.5,
+      child: AnimatedContainer(
+        duration: NexMotion.standard,
+        padding: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(NexRadius.lg + 1.5),
+          gradient: const LinearGradient(colors: nexAssistantSpectrum),
+        ),
+        child: card,
       ),
-      child: card,
     );
   }
 }
@@ -591,9 +598,8 @@ class _LinkRow extends StatelessWidget {
                 const SizedBox(height: NexSpacing.xs),
                 Text(
                   note!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: scheme.primary),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.primary),
                 ),
               ],
             ),

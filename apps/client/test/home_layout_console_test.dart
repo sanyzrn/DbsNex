@@ -134,10 +134,16 @@ void main() {
       expect(p.uiScale, 1.3);
       await _tap(tester, _key('scale'));
       expect(_option('scale-3'), findsNothing);
-      await _tap(
-        tester,
-        find.descendant(of: sheet, matching: find.byTooltip(l.closeLabel)),
+      expect(
+        find.descendant(of: sheet, matching: find.byIcon(Icons.close_rounded)),
+        findsNothing,
       );
+      if (locale == 'fa') {
+        await tester.tapAt(const Offset(20, 200));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
       expect(sheet, findsNothing);
 
       final saved = await NexPreferences.load();

@@ -89,6 +89,7 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
               padding: EdgeInsets.only(bottom: 88 + nexBottomInset(context)),
               children: [
                 NexCollectionHero(
+                  roundViewportEdge: true,
                   icon: Icons.sell_outlined,
                   color: NexHue.violet.on(context),
                   count: loaded.length,
@@ -108,6 +109,7 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
     final colour = nexParseTagColor(value.tag.color);
     final most = all.fold<int>(1, (m, t) => t.count > m ? t.count : m);
     return NexCollectionTile(
+      roundViewportEdge: true,
       key: ValueKey('tag-${value.tag.id}'),
       accent: colour ?? scheme.outline,
       leading: Container(

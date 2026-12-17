@@ -684,7 +684,18 @@ extension _TimelineBody on TimelineScreenState {
                     entriesBuilder: (menuContext, width) =>
                         _holdEntries(note, menuContext, width),
                     onHold: _selecting ? () => _pickNote(note) : null,
-                    child: _morphCard(group, note, _pickShield(note, viewed)),
+                    child: _morphCard(
+                      group,
+                      note,
+                      _pickShield(
+                        note,
+                        NexViewportCard(
+                          radius: wide ? NexRadius.xl : NexRadius.lg,
+                          paintInsets: nexCardInsetsFor(context),
+                          child: viewed,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -1727,7 +1727,7 @@ abstract class AppLocalizations {
   /// No description provided for @haptics.
   ///
   /// In en, this message translates to:
-  /// **'Capture haptics'**
+  /// **'Haptic feedback'**
   String get haptics;
 
   /// No description provided for @intelligence.

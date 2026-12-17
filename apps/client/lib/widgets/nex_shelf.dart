@@ -134,6 +134,7 @@ class NexShelfTile extends StatelessWidget {
     this.compact = false,
     this.compactContent,
     this.progress,
+    this.roundAtScrollEdge = false,
   });
 
   /// How far along today is, 0 to 1, drawn as a ring round the mark of a
@@ -141,6 +142,7 @@ class NexShelfTile extends StatelessWidget {
   /// words beside it already say the number; the ring is the same fact at a
   /// glance, and says nothing to a screen reader the words have not.
   final double? progress;
+  final bool roundAtScrollEdge;
   final String title, subtitle;
   final IconData icon;
   final NexHue hue;
@@ -203,90 +205,94 @@ class NexShelfTile extends StatelessWidget {
     return Semantics(
       onLongPressHint: longPressLabel,
       label: compactContent == null ? null : title,
-      child: NexSurface(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(compact ? NexRadius.lg : 22),
-        border: BorderSide(color: color.withValues(alpha: 0.35)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Ink(
-            // A wash of the tool's colour from its corner, fading out
-            // before it reaches the words.
-            decoration: BoxDecoration(
-              gradient: context.nexVisualStyle.minimal
-                  ? null
-                  : LinearGradient(
-                      begin: AlignmentDirectional.topStart,
-                      end: AlignmentDirectional.bottomEnd,
-                      colors: [
-                        color.withValues(alpha: 0.16),
-                        color.withValues(alpha: 0.02),
+      child: NexViewportCard(
+        radius: compact ? NexRadius.lg : 22,
+        enabled: roundAtScrollEdge,
+        child: NexSurface(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(compact ? NexRadius.lg : 22),
+          border: BorderSide(color: color.withValues(alpha: 0.35)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Ink(
+              // A wash of the tool's colour from its corner, fading out
+              // before it reaches the words.
+              decoration: BoxDecoration(
+                gradient: context.nexVisualStyle.minimal
+                    ? null
+                    : LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [
+                          color.withValues(alpha: 0.16),
+                          color.withValues(alpha: 0.02),
+                        ],
+                      ),
+              ),
+              padding: compact
+                  ? const EdgeInsetsDirectional.fromSTEB(
+                      NexSpacing.sm,
+                      NexSpacing.sm,
+                      NexSpacing.md - NexSpacing.xs,
+                      NexSpacing.sm,
+                    )
+                  : const EdgeInsets.all(14),
+              child: compact
+                  ? Row(
+                      children: [
+                        mark,
+                        const SizedBox(width: NexSpacing.sm),
+                        Expanded(
+                          child:
+                              compactContent ??
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                        ),
+                        for (final m in marks) ...[
+                          const SizedBox(width: NexSpacing.xs),
+                          m,
+                        ],
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            mark,
+                            const Spacer(),
+                            for (final m in marks) ...[
+                              const SizedBox(width: NexSpacing.xs),
+                              m,
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
             ),
-            padding: compact
-                ? const EdgeInsetsDirectional.fromSTEB(
-                    NexSpacing.sm,
-                    NexSpacing.sm,
-                    NexSpacing.md - NexSpacing.xs,
-                    NexSpacing.sm,
-                  )
-                : const EdgeInsets.all(14),
-            child: compact
-                ? Row(
-                    children: [
-                      mark,
-                      const SizedBox(width: NexSpacing.sm),
-                      Expanded(
-                        child:
-                            compactContent ??
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                      ),
-                      for (final m in marks) ...[
-                        const SizedBox(width: NexSpacing.xs),
-                        m,
-                      ],
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          mark,
-                          const Spacer(),
-                          for (final m in marks) ...[
-                            const SizedBox(width: NexSpacing.xs),
-                            m,
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
           ),
         ),
       ),

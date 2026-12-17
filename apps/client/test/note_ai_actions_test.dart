@@ -116,11 +116,30 @@ void main() {
             tester.element(find.byType(NoteDetailSheet)),
           );
           final workspace = find.byKey(const ValueKey('note-ai-workspace'));
+          Finder inWorkspace(Finder match) =>
+              find.descendant(of: workspace, matching: match);
+          final symbol = inWorkspace(find.byIcon(Icons.auto_awesome_outlined));
+          expect(symbol, findsOneWidget);
+          expect(tester.widget<Icon>(symbol).semanticLabel, l10n.aiSection);
+          expect(inWorkspace(find.text(l10n.aiSection)), findsNothing);
+          expect(inWorkspace(find.text(l10n.aiNoResult)), findsNothing);
           expect(
             tester.getTopLeft(workspace).dy,
             greaterThan(tester.getBottomLeft(find.byType(FoldedNote)).dy),
           );
           final tools = find.byKey(const ValueKey('note-ai-tools'));
+          final bounds = tester.getRect(workspace);
+          final toolBounds = tester.getRect(tools);
+          expect(toolBounds.top - bounds.top, closeTo(NexSpacing.sm, 0.1));
+          expect(
+            bounds.bottom - toolBounds.bottom,
+            closeTo(NexSpacing.sm, 0.1),
+          );
+          final firstAction = find.byTooltip(l10n.summarize);
+          expect(
+            tester.getCenter(symbol).dy,
+            closeTo(tester.getCenter(firstAction).dy, 0.1),
+          );
           for (final label in [
             l10n.summarize,
             l10n.translate,
