@@ -13,6 +13,8 @@ The first time you open Nex, four short pages show what it does, and a last one 
 
 Tap **+** at the centre of the bottom bar to write. The kinds sit at the top of the box — **Note**, **Checklist**, **Link** and **Code** — and switch in place: what you typed stays, so a note becomes a list line by line, and a pasted address (with a line about it if you like) becomes a link. **Voice** turns the box into a recorder: the square keeps the recording, the bin throws it away. Below the box, **Voice**, **Camera**, **Media** and **File** each have their own button. Nothing has a Save button: text is kept from the first letter, and a link stays in the draft until you finish capturing it; words that are not a link stay a note. **Media** opens the phone's own gallery picker for photos and videos, the way a chat app does. The first selection becomes the note and the rest are attached to it. It only takes photos and videos; for a PDF, a document or anything else, use **File**.
 
+If an active Home filter hides a note you just saved, tap **Show** in the confirmation to clear the filter and bring the note into view.
+
 Paste a web address into an empty Note from Nex, the keyboard or the edit menu to switch to Link. To keep it as text, choose Note. A link pasted into words you’ve already written stays part of the note.
 
 **Duplicate links.** If the same address is already in your active library, **Open existing** opens that note and **Save another copy** keeps your new caption with a separate note. **Later** keeps the link in the capture box or leaves the Android share pending for the next launch. In the capture box, choose **Discard draft** to close it and keep just the original note. Choose **Discard share** to clear the Android inbox item.
