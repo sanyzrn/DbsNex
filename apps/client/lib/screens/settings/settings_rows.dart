@@ -186,12 +186,12 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => header == null
-      ? _SettingsCard(children: children)
+      ? _SettingsCard(roundViewportEdges: true, children: children)
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header!,
-            _SettingsCard(children: children),
+            _SettingsCard(roundViewportEdges: true, children: children),
           ],
         );
 }
@@ -281,7 +281,12 @@ class _SettingsCategoryScreen extends StatelessWidget {
         return Scaffold(
           appBar: NexAppBar(title: Text(section.title)),
           body: ListView(
-            padding: const EdgeInsets.all(NexSpacing.md),
+            padding: EdgeInsets.fromLTRB(
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.lg + nexBottomInset(context),
+            ),
             children: [section],
           ),
         );

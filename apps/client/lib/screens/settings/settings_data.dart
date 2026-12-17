@@ -18,7 +18,30 @@ class _BackupCountRow extends StatefulWidget {
 }
 
 class _BackupCountRowState extends State<_BackupCountRow> {
-  late final Future<List<File>> _backups = widget.services.listBackups();
+  late Future<List<File>> _backups;
+
+  @override
+  void initState() {
+    super.initState();
+    _backups = widget.services.listBackups();
+  }
+
+  Future<void> _open() async {
+    await Navigator.push(
+      context,
+      NexPageRoute<void>(
+        builder: (_) => BackupScreen(
+          services: widget.services,
+          preferences: widget.preferences,
+        ),
+      ),
+    );
+    // A backup made or deleted on that page changes the count under this row.
+    if (!mounted) return;
+    setState(() {
+      _backups = widget.services.listBackups();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +52,7 @@ class _BackupCountRowState extends State<_BackupCountRow> {
         icon: Icons.import_export,
         title: l10n.exportTitle,
         value: l10n.backupCount(snapshot.data?.length ?? 0),
-        onTap: () => Navigator.push(
-          context,
-          NexPageRoute<void>(
-            builder: (_) => BackupScreen(
-              services: widget.services,
-              preferences: widget.preferences,
-            ),
-          ),
-        ),
+        onTap: () => unawaited(_open()),
       ),
     );
   }
