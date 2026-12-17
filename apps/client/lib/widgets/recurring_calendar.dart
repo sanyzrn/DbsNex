@@ -597,7 +597,6 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
     final firstIndex = widget.solar ? 6 : 1; // narrowWeekdays[0] is Sunday.
     final showRules =
         !context.nexVisualStyle.minimal || MediaQuery.highContrastOf(context);
-    final selectedWeek = _weekStart(_selected);
     return Column(
       children: [
         Row(
@@ -620,32 +619,19 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         for (var row = 0; row < days.length ~/ 7; row++) ...[
           if (showRules)
             Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
-          AnimatedContainer(
-            duration: NexMotion.of(context, NexMotion.standard),
-            curve: NexMotion.curve,
-            decoration: BoxDecoration(
-              color: _month && days[row * 7] == selectedWeek
-                  ? Color.alphaBlend(
-                      scheme.primaryContainer.withValues(alpha: 0.55),
-                      scheme.surfaceContainerLow,
-                    )
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(NexRadius.md),
-            ),
-            child: Row(
-              children: [
-                for (final day in days.skip(row * 7).take(7))
-                  Expanded(
-                    child: _cell(
-                      context,
-                      day,
-                      inRange: !day.isBefore(from) && !day.isAfter(to),
-                      entries: byDay[day] ?? const <PlanAgendaEntry>[],
-                      activeFilter: activeFilter,
-                    ),
+          Row(
+            children: [
+              for (final day in days.skip(row * 7).take(7))
+                Expanded(
+                  child: _cell(
+                    context,
+                    day,
+                    inRange: !day.isBefore(from) && !day.isAfter(to),
+                    entries: byDay[day] ?? const <PlanAgendaEntry>[],
+                    activeFilter: activeFilter,
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ],
       ],

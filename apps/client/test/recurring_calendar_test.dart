@@ -62,6 +62,42 @@ void main() {
     expect(find.bySemanticsLabel('3, 0'), findsOneWidget);
   });
 
+  testWidgets('month selection animates only day cells across weeks', (
+    tester,
+  ) async {
+    await tester.pumpWidget(calendar([weekly()]));
+    await tester.pumpAndSettle();
+    final calendarBody = find.byType(RecurringCalendar);
+    final oldDay = find.bySemanticsLabel('2, 1');
+    final newDay = find.bySemanticsLabel('9, 1');
+    final highlightedRows = find.descendant(
+      of: calendarBody,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is AnimatedContainer && widget.child is Row,
+      ),
+    );
+    Color? targetDayColor(Finder day) {
+      final cell = tester.widget<AnimatedContainer>(
+        find.descendant(of: day, matching: find.byType(AnimatedContainer)),
+      );
+      return (cell.decoration! as BoxDecoration).color;
+    }
+
+    final scheme = Theme.of(tester.element(calendarBody)).colorScheme;
+    expect(targetDayColor(oldDay), scheme.primary);
+
+    await tester.tap(newDay);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 45));
+    expect(highlightedRows, findsNothing);
+    expect(targetDayColor(newDay), scheme.primary);
+    expect(targetDayColor(oldDay), scheme.primaryContainer);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Gym'), findsOneWidget);
+    expect(newDay, findsOneWidget);
+  });
+
   testWidgets('only the next occurrence can be moved', (tester) async {
     NexCommitment? opened;
     await tester.pumpWidget(calendar([weekly()], onActions: (c) => opened = c));

@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## v2.12.7
 
+- **Steadier month calendar.** Selecting a date highlights the day without flashing the entire week.
 - **Refresh Smart summary without opening Nex.** Tap refresh on the Android widget to update it on the home screen.
 - **Home fits narrow screens better.** Search keeps space to type, the navigation bar fits without overflowing, and the Home layout panel no longer needs a separate close button.
 - **An empty Home stays up to date.** The date and greeting refresh at midnight even when there are no notes.
