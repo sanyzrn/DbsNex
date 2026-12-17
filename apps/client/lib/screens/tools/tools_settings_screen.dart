@@ -80,7 +80,13 @@ class ToolsSettingsScreen extends StatelessWidget {
               ],
               if (pinned.length > 1) ...[
                 const SizedBox(height: NexSpacing.lg),
-                Text(l.modulesGripHelp, style: theme.textTheme.bodySmall),
+                Text(
+                  l.modulesGripHelp,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ],
           );

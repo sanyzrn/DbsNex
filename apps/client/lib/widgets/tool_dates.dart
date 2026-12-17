@@ -135,7 +135,8 @@ class NexToolDates extends StatefulWidget {
   State<NexToolDates> createState() => _NexToolDatesState();
 }
 
-class _NexToolDatesState extends State<NexToolDates> {
+class _NexToolDatesState extends State<NexToolDates>
+    with WidgetsBindingObserver {
   Map<NexModule, List<ModuleDue>> _dues = const {};
   StreamSubscription<String>? _changes;
   String _modulesOn = '';
@@ -148,12 +149,15 @@ class _NexToolDatesState extends State<NexToolDates> {
   /// rather than a read of every one of them per write.
   final _pendingModules = <String>{};
   Timer? _reload;
+  Timer? _day;
+  bool _foreground = true;
 
   DateTime get _now => widget.clock?.call() ?? DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _changes = widget.services.moduleChanges.listen(_onModuleChange);
     widget.preferences.addListener(_onPreferences);
     _modulesOn = _onIds();
@@ -162,10 +166,39 @@ class _NexToolDatesState extends State<NexToolDates> {
 
   @override
   void dispose() {
+    _day?.cancel();
     _reload?.cancel();
     unawaited(_changes?.cancel());
     widget.preferences.removeListener(_onPreferences);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) {
+      unawaited(_load());
+    } else {
+      _day?.cancel();
+    }
+  }
+
+  void _armMidnightRefresh() {
+    _day?.cancel();
+    if (!_foreground ||
+        widget.clock != null ||
+        !widget.preferences.showToolDates) {
+      return;
+    }
+    final after = DateTime.now();
+    _day = Timer(
+      DateTime(after.year, after.month, after.day + 1).difference(after) +
+          const Duration(seconds: 1),
+      () {
+        if (mounted && _foreground) unawaited(_load());
+      },
+    );
   }
 
   String _onIds() => [
@@ -246,6 +279,7 @@ class _NexToolDatesState extends State<NexToolDates> {
     final result = await _readAll();
     if (!mounted || load != _loads) return;
     setState(() => _dues = result);
+    _armMidnightRefresh();
   }
 
   /// Re-reads only [ids]' dues and merges them into what is shown.
@@ -382,50 +416,54 @@ class _NexToolDatesState extends State<NexToolDates> {
     return Semantics(
       container: true,
       label: l10n.toolDatesTitle,
-      child: DecoratedBox(
+      child: NexSurface(
         key: const ValueKey('tool-dates'),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(NexRadius.lg),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        border: BorderSide(color: scheme.outlineVariant),
+        clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+          padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
                 key: const ValueKey('tool-dates-fold'),
                 onTap: folds ? _toggle : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: NexSpacing.md,
-                    vertical: NexSpacing.xs,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.event_note_outlined,
-                        size: 18,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: NexSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          l10n.toolDatesTitle,
-                          style: theme.textTheme.titleSmall,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: folds ? 40 : 0),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: NexSpacing.md,
+                      vertical: NexSpacing.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event_note_outlined,
+                          size: 18,
+                          color: scheme.primary,
                         ),
-                      ),
-                      if (folds)
-                        NexFoldPill(
-                          id: 'tool-dates',
-                          collapsed: !open,
-                          more: open
-                              ? null
-                              : l10n.toolDatesMore(lines.length - shown.length),
-                          style: theme.textTheme.labelMedium,
+                        const SizedBox(width: NexSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.toolDatesTitle,
+                            style: theme.textTheme.titleSmall,
+                          ),
                         ),
-                    ],
+                        if (folds)
+                          NexFoldPill(
+                            id: 'tool-dates',
+                            collapsed: !open,
+                            more: open
+                                ? null
+                                : l10n.toolDatesMore(
+                                    lines.length - shown.length,
+                                  ),
+                            style: theme.textTheme.labelMedium,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -460,37 +498,45 @@ class _NexToolDatesState extends State<NexToolDates> {
     final scheme = theme.colorScheme;
     final late = line.at.isBefore(today);
     final accent = nexModuleAccent(context, line.module.id);
+    final label = line.grouped || line.count > 1
+        ? l10n.toolDatesCount(line.title, line.count)
+        : line.title;
     return InkWell(
       key: ValueKey('tool-date-${line.id}'),
       onTap: () => _open(line.module),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: NexSpacing.md,
-          vertical: NexSpacing.xs + 2,
-        ),
-        child: Row(
-          children: [
-            Icon(line.module.icon, size: 18, color: accent),
-            const SizedBox(width: NexSpacing.sm),
-            Expanded(
-              child: Text(
-                line.grouped || line.count > 1
-                    ? l10n.toolDatesCount(line.title, line.count)
-                    : line.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NexSpacing.md,
+            vertical: NexSpacing.xs + 2,
+          ),
+          child: Row(
+            children: [
+              Icon(line.module.icon, size: 18, color: accent),
+              const SizedBox(width: NexSpacing.sm),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    label,
+                    textDirection: nexDirectionOf(label),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: NexSpacing.sm),
-            Text(
-              _when(l10n, line.at, today),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: late ? scheme.error : scheme.onSurfaceVariant,
-                fontWeight: late ? FontWeight.w600 : null,
+              const SizedBox(width: NexSpacing.sm),
+              Text(
+                _when(l10n, line.at, today),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: late ? scheme.error : scheme.onSurfaceVariant,
+                  fontWeight: late ? FontWeight.w600 : null,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

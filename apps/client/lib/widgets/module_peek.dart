@@ -145,6 +145,7 @@ class _ModulePeekState extends State<ModulePeek> {
                       Expanded(
                         child: Text(title, style: theme.textTheme.titleLarge),
                       ),
+                      CloseButton(onPressed: () => Navigator.pop(context)),
                     ],
                   ),
                   const SizedBox(height: NexSpacing.md),
@@ -152,8 +153,31 @@ class _ModulePeekState extends State<ModulePeek> {
                     future: _data,
                     builder: (context, snapshot) {
                       if (!snapshot.hasData) {
+                        final reduced = MediaQuery.disableAnimationsOf(context);
                         // Leave the full-module action available while loading.
-                        return Text(l.pinModuleLoading);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: NexSpacing.sm,
+                          children: [
+                            Text(
+                              l.pinModuleLoading,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            ExcludeSemantics(
+                              child: LinearProgressIndicator(
+                                value: reduced ? 0.35 : null,
+                                minHeight: NexSpacing.xs,
+                                borderRadius: BorderRadius.circular(
+                                  NexRadius.pill,
+                                ),
+                                color: accent,
+                                backgroundColor: accent.withValues(alpha: 0.16),
+                              ),
+                            ),
+                          ],
+                        );
                       }
                       final (glance, dues) = snapshot.data!;
                       return Column(
@@ -173,7 +197,9 @@ class _ModulePeekState extends State<ModulePeek> {
                           if (glance == null && dues.isEmpty)
                             Text(
                               l.peekNothing,
-                              style: theme.textTheme.bodyMedium,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                         ],
                       );
@@ -239,7 +265,7 @@ class _PeekSpotlight extends StatelessWidget {
                 child: ExcludeSemantics(
                   // The metric above already says the same thing.
                   child: LinearProgressIndicator(
-                    value: progress,
+                    value: progress.clamp(0.0, 1.0),
                     minHeight: NexSpacing.xs,
                     borderRadius: BorderRadius.circular(NexRadius.pill),
                     color: accent,
@@ -282,6 +308,7 @@ class _PeekAgenda extends StatelessWidget {
           when: nexDueWhen(l, private.first.at, today),
           late: private.first.at.isBefore(today),
           icon: Icons.lock_outline,
+          onTap: () => Navigator.of(context).pop(_PeekAction.open),
         ),
       for (final due in visible.take(limit)) _dueRow(context, due, l),
     ];
@@ -390,7 +417,14 @@ class _AgendaRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: theme.textTheme.bodyMedium),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        title,
+                        textDirection: nexDirectionOf(title),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
                     Text(
                       when,
                       style: theme.textTheme.labelMedium?.copyWith(color: tint),
@@ -450,22 +484,29 @@ class _PeekFactsState extends State<_PeekFacts> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      fact.label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        fact.label,
+                        textDirection: nexDirectionOf(fact.label),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
                   if (fact.value.isNotEmpty) ...[
                     const SizedBox(width: NexSpacing.sm),
                     Flexible(
-                      child: Text(
-                        fact.value,
-                        textAlign: TextAlign.end,
-                        style: fact.strong
-                            ? theme.textTheme.titleSmall
-                            : theme.textTheme.bodyMedium,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          fact.value,
+                          textDirection: nexDirectionOf(fact.value),
+                          style: fact.strong
+                              ? theme.textTheme.titleSmall
+                              : theme.textTheme.bodyMedium,
+                        ),
                       ),
                     ),
                   ],
@@ -477,7 +518,10 @@ class _PeekFactsState extends State<_PeekFacts> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-              onPressed: () => setState(() => _expanded = !_expanded),
+              onPressed: () {
+                nexTick();
+                setState(() => _expanded = !_expanded);
+              },
               icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
               label: Text(
                 _expanded
