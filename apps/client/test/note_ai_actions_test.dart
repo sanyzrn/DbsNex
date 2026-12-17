@@ -116,6 +116,13 @@ void main() {
             tester.element(find.byType(NoteDetailSheet)),
           );
           final workspace = find.byKey(const ValueKey('note-ai-workspace'));
+          Finder inWorkspace(Finder match) =>
+              find.descendant(of: workspace, matching: match);
+          final symbol = inWorkspace(find.byIcon(Icons.auto_awesome_outlined));
+          expect(symbol, findsOneWidget);
+          expect(tester.widget<Icon>(symbol).semanticLabel, l10n.aiSection);
+          expect(inWorkspace(find.text(l10n.aiSection)), findsNothing);
+          expect(inWorkspace(find.text(l10n.aiNoResult)), findsNothing);
           expect(
             tester.getTopLeft(workspace).dy,
             greaterThan(tester.getBottomLeft(find.byType(FoldedNote)).dy),

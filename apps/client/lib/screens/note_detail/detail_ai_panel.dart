@@ -513,34 +513,20 @@ extension _DetailAiPanel on _NoteDetailSheetState {
                       Icons.auto_awesome_outlined,
                       size: 18,
                       color: scheme.primary,
+                      semanticLabel: l10n.aiSection,
                     ),
-                    const SizedBox(width: NexSpacing.sm),
-                    // The name and, while something works, its spinner take
-                    // the line; Hide/Show sits at its far end (2.3.4).
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              l10n.aiSection,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                          ),
-                          if (busy) ...[
-                            const SizedBox(width: NexSpacing.sm),
-                            SizedBox.square(
-                              dimension: 14,
-                              child: CircularProgressIndicator(
-                                key: const ValueKey('note-ai-status'),
-                                strokeWidth: 2,
-                                semanticsLabel: l10n.aiProcessing,
-                              ),
-                            ),
-                          ],
-                        ],
+                    if (busy) ...[
+                      const SizedBox(width: NexSpacing.sm),
+                      SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(
+                          key: const ValueKey('note-ai-status'),
+                          strokeWidth: 2,
+                          semanticsLabel: l10n.aiProcessing,
+                        ),
                       ),
-                    ),
+                    ],
+                    const Spacer(),
                     if (hasResults)
                       ConstrainedBox(
                         constraints: BoxConstraints(
@@ -617,15 +603,6 @@ extension _DetailAiPanel on _NoteDetailSheetState {
                   ],
                 ),
               ),
-              if (!hasResults && !busy) ...[
-                const SizedBox(height: NexSpacing.md),
-                Text(
-                  l10n.aiNoResult,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
               // Kept alive while hidden: showing it again, or switching
               // between results, never asks the model a second time.
               if (hasResults)
