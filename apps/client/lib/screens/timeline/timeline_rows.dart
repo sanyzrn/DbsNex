@@ -255,6 +255,7 @@ extension _TimelineRows on TimelineScreenState {
   /// refreshing) no longer rebuilds every card on screen with it.
   void _onModelChange() {
     if (!mounted) return;
+    _syncHomeScrollWithFilter();
     final kind = _model.lastChange;
     if (kind == TimelineChange.folds) {
       _groupFoldPulse.value++;

@@ -630,6 +630,7 @@ extension _TimelineNoteActions on TimelineScreenState {
     if (!mounted) return;
     if (result == DetailResult.deleted) {
       await deleteWithUndo(note);
+      if (mounted && _searching) await _search.run();
       return;
     }
     // Opened and closed after a "remove when done" reminder rang: it is

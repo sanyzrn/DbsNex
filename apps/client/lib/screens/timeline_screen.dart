@@ -197,8 +197,7 @@ class TimelineScreen extends StatefulWidget {
   State<TimelineScreen> createState() => TimelineScreenState();
 }
 
-class TimelineScreenState extends State<TimelineScreen>
-    with RouteAware, WidgetsBindingObserver, TickerProviderStateMixin {
+class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   late final TimelineModel _model = TimelineModel(
     services: widget.services,
     preferences: widget.preferences,
@@ -506,6 +505,8 @@ class TimelineScreenState extends State<TimelineScreen>
       _requestAiHeader(delivered);
       // The library moved; tags may have moved with it. Guarded in loadTags.
       unawaited(_search.loadTags());
+      // Open results follow deletes, Undo and edits made anywhere else.
+      if (_searching && _search.narrowed) unawaited(_search.run());
     }, onUnchanged: _refreshExternalBriefIfChanged);
     WidgetsBinding.instance.addObserver(this);
     _search.addListener(_onSearchChanged);

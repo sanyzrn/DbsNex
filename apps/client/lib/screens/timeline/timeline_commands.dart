@@ -1,5 +1,28 @@
 part of '../timeline_screen.dart';
 
+/// The observers and ticker every timeline state needs, in one place so the
+/// screen file can keep its class declaration on one line.
+abstract class _TimelineStateBase extends State<TimelineScreen>
+    with RouteAware, WidgetsBindingObserver, TickerProviderStateMixin {}
+
+/// Home's place in the list across search and filters.
+///
+/// Kept in its own piece of state so the screen file stays under its size
+/// limit; the commands and the model listener both read the same fields.
+mixin _HomeScrollMemory on State<TimelineScreen> {
+  /// Where home was before search replaced it, so closing search leaves the
+  /// reader on the same card instead of at the top of the list.
+  double? _homeOffsetBeforeSearch;
+
+  /// Where home was before a filter narrowed it, and the filter it was
+  /// narrowed to. Applied from deep in the list, a filter starts at the top;
+  /// clearing it puts the reader back where the filter found them.
+  double? _homeOffsetBeforeFilter;
+  String? _homeFilterSignature;
+  bool _homeFilterWasActive = false;
+  int _homeScrollJump = 0;
+}
+
 /// What makes two delete banners the same batch: one swipe delete and the
 /// next one, or a selection's delete followed by one more. Consecutive
 /// deletes share one count and one Undo; anything else — a save, a share —
@@ -213,6 +236,9 @@ extension TimelineCommands on TimelineScreenState {
       _searchFocus.requestFocus();
       return;
     }
+    if (!_searching) {
+      _homeOffsetBeforeSearch = _scroll.hasClients ? _scroll.offset : 0;
+    }
     if (_scroll.hasClients && _scroll.offset > 0) {
       await _scroll.animateTo(
         0,
@@ -248,6 +274,7 @@ extension TimelineCommands on TimelineScreenState {
   Future<void> openSavedView(SavedFilterView view) async {
     if (widget.locked) return;
     if (!_searching) {
+      _homeOffsetBeforeSearch = _scroll.hasClients ? _scroll.offset : 0;
       if (_scroll.hasClients && _scroll.offset > 0) {
         await _scroll.animateTo(
           0,
@@ -282,15 +309,74 @@ extension TimelineCommands on TimelineScreenState {
     }
   }
 
-  void _exitSearch() {
+  void _exitSearch({bool restorePosition = true}) {
     _searchStarted = null;
     _searchFocus.unfocus();
     _search.clear();
+    final restore = _homeOffsetBeforeSearch;
+    _homeOffsetBeforeSearch = null;
     _rebuild(() => _searching = false);
     _fadeInBody();
-    // No scroll on the way out. Leaving search used to push the list back down
-    // past the field to re-hide it; the field lives at the top now, so that
-    // would just be the timeline jumping for no reason a user could name.
+    // Search replaced the list and started at its top. Coming back puts the
+    // reader on the same note rather than at the top of what they were
+    // reading — except when the exit is the first step of going somewhere
+    // else (a tapped reminder), where [_spotlight] owns the scroll.
+    if (restorePosition && restore != null) _jumpHomeScrollAfterFrame(restore);
+  }
+
+  /// The signature of the home filters that change which rows exist.
+  String get _homeFilterKey => [
+    _model.onlyCode ? 'code' : _model.selectedType?.name,
+    (_model.selectedTagIds.toList()..sort()).join(','),
+    _model.onlyUntagged,
+    _model.onlyReminders,
+  ].join('|');
+
+  /// Keeps home's scroll in step with its filters: a filter opens at the top
+  /// of its results, and clearing it returns to where the reader was.
+  void _syncHomeScrollWithFilter() {
+    final signature = _homeFilterKey;
+    final active = _model.filtering;
+    final previous = _homeFilterSignature;
+    final wasActive = _homeFilterWasActive;
+    _homeFilterSignature = signature;
+    _homeFilterWasActive = active;
+    if (previous == null || previous == signature || _searching) return;
+    if (active) {
+      if (!wasActive) {
+        _homeOffsetBeforeFilter = _scroll.hasClients ? _scroll.offset : 0;
+      }
+      _jumpHomeScrollAfterFrame(0);
+      return;
+    }
+    final restore = _homeOffsetBeforeFilter;
+    _homeOffsetBeforeFilter = null;
+    if (wasActive && restore != null) _jumpHomeScrollAfterFrame(restore);
+  }
+
+  /// Jumps home after the rows for the new filter or view have been laid
+  /// out. Rows restored by clearing a filter arrive with a size animation,
+  /// so the list is still growing after the first frame: keep following the
+  /// same clamp until the extent reaches the saved place.
+  void _jumpHomeScrollAfterFrame(double offset) {
+    final generation = ++_homeScrollJump;
+    void attempt(int frame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _searching || generation != _homeScrollJump) return;
+        if (!_scroll.hasClients || _scroll.positions.length != 1) return;
+        final position = _scroll.position;
+        if (!position.hasContentDimensions) return;
+        if (position.userScrollDirection != ScrollDirection.idle) return;
+        final target = offset.clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
+        if ((position.pixels - target).abs() > 0.5) position.jumpTo(target);
+        if (target < offset - 0.5 && frame < 40) attempt(frame + 1);
+      });
+    }
+
+    attempt(0);
   }
 
   Future<void> _selectTags(Set<String> tagIds) async {
