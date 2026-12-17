@@ -179,6 +179,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
               : NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType),
           mimeType: note.mimeType,
           player: _steady,
+          playerFailed: _playerFailed,
           onOpen: _openExternally,
         ),
     ],

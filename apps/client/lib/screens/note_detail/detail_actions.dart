@@ -406,7 +406,19 @@ extension _DetailActions on _NoteDetailSheetState {
       preferences.editorDrafts?.clear('note-${note.id}');
       return;
     }
-    await widget.services.updateNote(note.id, trimmed);
+    try {
+      await widget.services.updateNote(note.id, trimmed);
+    } catch (error) {
+      unawaited(NexCrashLog.handled('note.saveText', error));
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).captureFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+      return;
+    }
     preferences.editorDrafts?.clear('note-${note.id}');
     await widget.services.refreshTimeline();
     await _reload();

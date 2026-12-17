@@ -107,48 +107,61 @@ class _ChecklistBodyState extends State<_ChecklistBody>
           InkWell(
             onTap: () => onToggle(i),
             borderRadius: BorderRadius.circular(NexRadius.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
-              child: Row(
-                // The line's own direction, so the checkbox sits at the start
-                // of the words it belongs to in mixed-language lists — the
-                // same reason the card's checklist line does it.
-                textDirection:
-                    nexDirectionOf(items[i].text) ?? Directionality.of(context),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // A real checkbox, sized to the text beside it. The whole row
-                  // is the target, so this is the mark rather than the control.
-                  Icon(
-                    items[i].done
-                        ? Icons.check_box
-                        : Icons.check_box_outline_blank,
-                    size: 22,
-                    color: items[i].done
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
+            // A line is the tick target itself, so the row is at least a full
+            // tap tall; the content stays centred in it, and a wrapped line
+            // still grows past it.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: nexMinTapTarget),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: NexSpacing.xs,
                   ),
-                  const SizedBox(width: NexSpacing.sm),
-                  Expanded(
-                    child: NexTextSurface(
-                      items[i].text,
-                      // Not selectable, unlike the note body above. The whole
-                      // row is the tick target, and a `SelectionArea` sits
-                      // deeper than the `InkWell` around it — so the tap that
-                      // ticks the item would be claimed by the text instead.
-                      // Ticking is the point of this list; copying one line of
-                      // it is not.
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        decoration: items[i].done
-                            ? TextDecoration.lineThrough
-                            : null,
+                  child: Row(
+                    // The line's own direction, so the checkbox sits at the
+                    // start of the words it belongs to in mixed-language lists
+                    // — the same reason the card's checklist line does it.
+                    textDirection:
+                        nexDirectionOf(items[i].text) ??
+                        Directionality.of(context),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // A real checkbox, sized to the text beside it. The whole
+                      // row is the target, so this is the mark rather than the
+                      // control.
+                      Icon(
+                        items[i].done
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        size: 22,
                         color: items[i].done
-                            ? theme.colorScheme.onSurfaceVariant
-                            : null,
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
-                    ),
+                      const SizedBox(width: NexSpacing.sm),
+                      Expanded(
+                        child: NexTextSurface(
+                          items[i].text,
+                          // Not selectable, unlike the note body above. The
+                          // whole row is the tick target, and a `SelectionArea`
+                          // sits deeper than the `InkWell` around it — so the
+                          // tap that ticks the item would be claimed by the
+                          // text instead. Ticking is the point of this list;
+                          // copying one line of it is not.
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            decoration: items[i].done
+                                ? TextDecoration.lineThrough
+                                : null,
+                            color: items[i].done
+                                ? theme.colorScheme.onSurfaceVariant
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -361,11 +374,17 @@ class _FileBody extends StatelessWidget {
     required this.player,
     required this.onOpen,
     this.mimeType,
+    this.playerFailed = false,
   });
 
   final String path;
   final NexFileKind kind;
   final String? mimeType;
+
+  /// An audio file that would not open. Said under the player, as it is for
+  /// a voice note ([_DetailTypeBody]), rather than leaving the dimmed button
+  /// with no reason.
+  final bool playerFailed;
 
   /// Hands the file to the operating system — the same thing the row above
   /// does when tapped. A preview is a picture of the file, and tapping the
@@ -398,9 +417,24 @@ class _FileBody extends StatelessWidget {
       return NexVideoPlayer(path: path, onOpen: onOpen);
     }
     if (kind == NexFileKind.audio) {
+      final theme = Theme.of(context);
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
-        child: NexVoicePlayer(path: path, steady: player),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NexVoicePlayer(path: path, steady: player),
+            if (playerFailed) ...[
+              const SizedBox(height: NexSpacing.xs),
+              Text(
+                AppLocalizations.of(context).mediaUnavailable,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
       );
     }
     return const SizedBox.shrink();

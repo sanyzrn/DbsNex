@@ -1759,7 +1759,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get opening => 'Nex در حال باز شدن است';
 
   @override
-  String get revealInFolder => 'نمایش مسیر فایل';
+  String get revealInFolder => 'کپی مسیر فایل';
 
   @override
   String get trash => 'سطل زباله';
