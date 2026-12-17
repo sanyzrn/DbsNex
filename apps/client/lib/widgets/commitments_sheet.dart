@@ -647,6 +647,9 @@ class _RecurringScreenState extends State<RecurringScreen>
         .toList();
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     return Scaffold(
+      appBar: NexAppBar(
+        title: Text(widget.asPlan ? l10n.planTitle : l10n.commitmentsTitle),
+      ),
       floatingActionButton: widget.asPlan
           ? Builder(
               builder: (anchor) => FloatingActionButton(
@@ -666,10 +669,6 @@ class _RecurringScreenState extends State<RecurringScreen>
             ),
       body: CustomScrollView(
         slivers: [
-          if (widget.asPlan)
-            SliverAppBar(title: Text(l10n.planTitle))
-          else
-            SliverAppBar.large(title: Text(l10n.commitmentsTitle)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
             sliver: SliverList.list(

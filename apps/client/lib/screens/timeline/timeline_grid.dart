@@ -170,9 +170,12 @@ extension _TimelineGrid on TimelineScreenState {
                   note,
                   _pickShield(
                     note,
-                    group.echoes.contains(note.id)
-                        ? card
-                        : _viewedCard(note, card, radius: NexRadius.xl),
+                    NexViewportCard(
+                      radius: NexRadius.xl,
+                      child: group.echoes.contains(note.id)
+                          ? card
+                          : _viewedCard(note, card, radius: NexRadius.xl),
+                    ),
                   ),
                   grid: true,
                 ),

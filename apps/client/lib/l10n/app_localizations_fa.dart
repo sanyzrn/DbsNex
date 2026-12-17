@@ -1047,7 +1047,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get language => 'زبان';
 
   @override
-  String get haptics => 'لرزش هنگام ثبت';
+  String get haptics => 'بازخورد لرزشی';
 
   @override
   String get intelligence => 'هوش مصنوعی';

@@ -11,12 +11,16 @@ import 'package:nex_ui/nex_ui.dart';
 import 'support/nex_harness.dart';
 
 void main() {
-  for (var mask = 0; mask < 8; mask++) {
+  for (final (language, mask) in [
+    for (var mask = 0; mask < 8; mask++) ('fa', mask),
+    ('en', 0),
+    ('en', 3),
+  ]) {
     final hasCaption = mask & 4 != 0;
     final hasTag = mask & 2 != 0;
     final hasAttachment = mask & 1 != 0;
     testWidgets('filled sections precede empty actions: caption=$hasCaption '
-        'tag=$hasTag attachment=$hasAttachment', (tester) async {
+        'tag=$hasTag attachment=$hasAttachment ($language)', (tester) async {
       tester.view.physicalSize = const Size(356, 820);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -41,7 +45,8 @@ void main() {
         }
         return note.id;
       }))!;
-      const locale = Locale('fa');
+      final locale = Locale(language);
+      final rtl = language == 'fa';
       await tester.pumpWidget(
         MaterialApp(
           locale: locale,
@@ -69,7 +74,43 @@ void main() {
       expect(find.text(l.caption), hasCaption ? findsNothing : findsOneWidget);
       expect(captionAction, hasCaption ? findsNothing : findsOneWidget);
       expect(find.text(l.noCaption), findsNothing);
-      expect(tagAction, findsOneWidget);
+      final tagTitle = find.text(l.tags);
+      final addAnotherTag = find.byKey(
+        const ValueKey('detail-add-another-tag'),
+      );
+      expect(tagAction, hasTag ? findsNothing : findsOneWidget);
+      expect(tagTitle, hasTag ? findsOneWidget : findsNothing);
+      expect(addAnotherTag, hasTag ? findsOneWidget : findsNothing);
+      if (hasTag) {
+        final add = tester.widget<ActionChip>(addAnotherTag);
+        expect((add.label as Icon).icon, Icons.add);
+        expect(add.tooltip, l.addTag);
+        expect(
+          tester.getBottomLeft(tagTitle).dy,
+          lessThan(tester.getTopLeft(filledTag).dy),
+        );
+      }
+      final attachmentTitle = find.text(l.attachmentsTitle);
+      final size = find.byKey(const ValueKey('attachments-size'));
+      expect(size, hasAttachment ? findsOneWidget : findsNothing);
+      if (hasAttachment) {
+        expect(tester.widget<Text>(size).data, matches(r'^\(.+\)$'));
+        expect(
+          tester.getCenter(size).dy,
+          closeTo(tester.getCenter(attachmentTitle).dy, 2),
+        );
+        final sizeX = tester.getCenter(size).dx;
+        final titleX = tester.getCenter(attachmentTitle).dx;
+        final countX = tester.getCenter(attachmentStrip).dx;
+        expect(sizeX, rtl ? lessThan(titleX) : greaterThan(titleX));
+        expect(sizeX, rtl ? greaterThan(countX) : lessThan(countX));
+        if (hasTag) {
+          expect(
+            tester.widget<Text>(tagTitle).style,
+            tester.widget<Text>(attachmentTitle).style,
+          );
+        }
+      }
       expect(filledTag, hasTag ? findsOneWidget : findsNothing);
       expect(attachmentStrip, hasAttachment ? findsOneWidget : findsNothing);
       expect(attachmentAction, findsOneWidget);
@@ -103,11 +144,16 @@ void main() {
         expect(tester.getCenter(empty[i]).dy, tester.getCenter(empty[0]).dy);
         expect(
           tester.getCenter(empty[i]).dx,
-          lessThan(tester.getCenter(empty[i - 1]).dx),
+          rtl
+              ? lessThan(tester.getCenter(empty[i - 1]).dx)
+              : greaterThan(tester.getCenter(empty[i - 1]).dx),
         );
         final leading = tester.getRect(empty[i - 1]);
         final trailing = tester.getRect(empty[i]);
-        expect(leading.left - trailing.right, closeTo(NexSpacing.xs, 0.1));
+        final gap = rtl
+            ? leading.left - trailing.right
+            : trailing.left - leading.right;
+        expect(gap, closeTo(NexSpacing.xs, 0.1));
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

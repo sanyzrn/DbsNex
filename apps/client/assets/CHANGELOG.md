@@ -2,11 +2,16 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
-## Unreleased
+## v2.12.7
 
 - **Refresh Smart summary without opening Nex.** Tap refresh on the Android widget to update it on the home screen.
-- **Home fits narrow screens better.** Search keeps space to type, and the navigation bar fits without overflowing.
+- **Home fits narrow screens better.** Search keeps space to type, the navigation bar fits without overflowing, and the Home layout panel no longer needs a separate close button.
 - **An empty Home stays up to date.** The date and greeting refresh at midnight even when there are no notes.
+- **Module changes are easier to see.** The ring and dots around a module icon return when adding or removing it, alongside the card’s color animation.
+- **Tidier attachments and tags.** Attachment size sits beside the heading. Existing tags have their own heading and a compact plus button; empty notes keep the original action.
+- **A more compact Nex AI panel.** Before there’s a result, the AI icon and tools share a row with even spacing and no redundant text.
+- **Clearer haptic feedback setting.** The name now reflects that it controls feedback beyond capture; the setting works as before.
+- **More consistent page edges.** Cards keep their rounded corners at the scroll edges across Home, Settings, Modules, Library, and other lists. Plan uses the same fixed header and keeps the calendar clear of the status bar.
 
 ## v2.12.6
 

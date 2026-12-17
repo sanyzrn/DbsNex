@@ -32,6 +32,7 @@ class NexCollectionHero extends StatelessWidget {
     required this.count,
     required this.title,
     required this.hint,
+    this.roundViewportEdge = false,
   });
 
   final IconData icon;
@@ -39,19 +40,14 @@ class NexCollectionHero extends StatelessWidget {
   final int count;
   final String title;
   final String hint;
+  final bool roundViewportEdge;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final persian = Localizations.localeOf(context).languageCode == 'fa';
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        NexSpacing.sm,
-        NexSpacing.md,
-        NexSpacing.md,
-      ),
+    final card = Container(
       padding: const EdgeInsets.all(NexSpacing.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(NexRadius.xl),
@@ -129,6 +125,17 @@ class NexCollectionHero extends StatelessWidget {
           ),
         ],
       ),
+    );
+    return NexViewportCard(
+      radius: NexRadius.xl,
+      enabled: roundViewportEdge,
+      padding: const EdgeInsets.fromLTRB(
+        NexSpacing.md,
+        NexSpacing.sm,
+        NexSpacing.md,
+        NexSpacing.md,
+      ),
+      child: card,
     );
   }
 }
@@ -233,6 +240,7 @@ class NexCollectionTile extends StatelessWidget {
     this.accent,
     this.progress,
     this.margin,
+    this.roundViewportEdge = false,
   });
 
   final Widget leading;
@@ -243,6 +251,7 @@ class NexCollectionTile extends StatelessWidget {
   final Color? accent;
   final double? progress;
   final EdgeInsetsGeometry? margin;
+  final bool roundViewportEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +335,9 @@ class NexCollectionTile extends StatelessWidget {
         ),
       ),
     );
-    return Padding(
+    return NexViewportCard(
+      radius: NexRadius.lg,
+      enabled: roundViewportEdge,
       padding:
           margin ??
           const EdgeInsets.fromLTRB(

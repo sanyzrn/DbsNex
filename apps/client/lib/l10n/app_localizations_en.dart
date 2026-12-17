@@ -1068,7 +1068,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get language => 'Language';
 
   @override
-  String get haptics => 'Capture haptics';
+  String get haptics => 'Haptic feedback';
 
   @override
   String get intelligence => 'Intelligence';

@@ -83,11 +83,20 @@ extension _DetailFrame on _NoteDetailSheetState {
             onPressed: _editCaption,
           )
         : null;
-    final tagAction = ActionChip(
-      avatar: const Icon(Icons.add, size: 16),
-      label: Text(l10n.tag),
-      onPressed: note.tags.length < nexMaxTagsPerNote ? _addTag : null,
-    );
+    final hasTags = note.tags.isNotEmpty;
+    final canAddTag = note.tags.length < nexMaxTagsPerNote;
+    final tagAction = hasTags
+        ? ActionChip(
+            key: const ValueKey('detail-add-another-tag'),
+            label: const Icon(Icons.add, size: 16),
+            tooltip: l10n.addTag,
+            onPressed: canAddTag ? _addTag : null,
+          )
+        : ActionChip(
+            avatar: const Icon(Icons.add, size: 16),
+            label: Text(l10n.tag),
+            onPressed: canAddTag ? _addTag : null,
+          );
     final filledTagRow = <Widget>[
       for (final tag in note.tags)
         TagChip(
@@ -115,6 +124,10 @@ extension _DetailFrame on _NoteDetailSheetState {
     final metadata = <Widget>[
       ..._attachmentStrip(context, note, l10n),
       const SizedBox(height: NexSpacing.md),
+      if (hasTags) ...[
+        Text(l10n.tags, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: NexSpacing.xs),
+      ],
       if (filledTagRow.isNotEmpty)
         Wrap(spacing: NexSpacing.xs, children: filledTagRow),
       if (emptyActions.isNotEmpty) ...[

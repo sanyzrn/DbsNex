@@ -284,21 +284,24 @@ class _ProfileScreenState extends State<ProfileScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ProfileHeader(
-                photo: photoFile,
-                name: _name.text,
-                bio: _bio.text,
-                birthdayColor:
-                    const {
-                      'classic',
-                      'graphite',
-                    }.contains(widget.preferences.effectiveThemePreset)
-                    ? Theme.of(context).colorScheme.onSurface
-                    : null,
-                birthdayLine: birthday == null
-                    ? null
-                    : profileBirthdayCountdown(l10n, birthday.daysUntil),
-                onPhoto: () => unawaited(_choosePhoto(hasPhoto)),
+              NexViewportCard(
+                radius: NexRadius.xl,
+                child: ProfileHeader(
+                  photo: photoFile,
+                  name: _name.text,
+                  bio: _bio.text,
+                  birthdayColor:
+                      const {
+                        'classic',
+                        'graphite',
+                      }.contains(widget.preferences.effectiveThemePreset)
+                      ? Theme.of(context).colorScheme.onSurface
+                      : null,
+                  birthdayLine: birthday == null
+                      ? null
+                      : profileBirthdayCountdown(l10n, birthday.daysUntil),
+                  onPhoto: () => unawaited(_choosePhoto(hasPhoto)),
+                ),
               ),
               const SizedBox(height: NexSpacing.lg),
               NexAutoDirection(
@@ -355,10 +358,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
               const SizedBox(height: NexSpacing.xl),
-              ProfilePortrait(
-                key: _portraitAnchor,
-                services: widget.services,
-                preferences: widget.preferences,
+              NexViewportCard(
+                radius: NexRadius.xl,
+                child: ProfilePortrait(
+                  key: _portraitAnchor,
+                  services: widget.services,
+                  preferences: widget.preferences,
+                ),
               ),
             ],
           ),
@@ -383,65 +389,68 @@ class _BirthdayRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final onClear = this.onClear;
-    return NexSurface(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(NexRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('profile-birthday'),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            NexSpacing.md,
-            NexSpacing.sm,
-            NexSpacing.xs,
-            NexSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: scheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(NexRadius.md),
+    return NexViewportCard(
+      radius: NexRadius.lg,
+      child: NexSurface(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('profile-birthday'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.xs,
+              NexSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(NexRadius.md),
+                  ),
+                  child: Icon(
+                    Icons.cake_outlined,
+                    size: 20,
+                    color: scheme.onTertiaryContainer,
+                  ),
                 ),
-                child: Icon(
-                  Icons.cake_outlined,
-                  size: 20,
-                  color: scheme.onTertiaryContainer,
-                ),
-              ),
-              const SizedBox(width: NexSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.profileBirthday,
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                    Text(
-                      text,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                const SizedBox(width: NexSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.profileBirthday,
+                        style: theme.textTheme.bodyLarge,
                       ),
-                    ),
-                  ],
+                      Text(
+                        text,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (onClear != null)
-                IconButton(
-                  tooltip: l10n.clear,
-                  onPressed: onClear,
-                  icon: const Icon(Icons.close),
-                )
-              else
-                const Padding(
-                  padding: EdgeInsets.all(NexSpacing.sm),
-                  child: Icon(Icons.chevron_right),
-                ),
-            ],
+                if (onClear != null)
+                  IconButton(
+                    tooltip: l10n.clear,
+                    onPressed: onClear,
+                    icon: const Icon(Icons.close),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.all(NexSpacing.sm),
+                    child: Icon(Icons.chevron_right),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

@@ -234,7 +234,7 @@ void main() {
       );
       final caption = find.byKey(const ValueKey('detail-caption-add'));
       final attachment = find.byKey(const ValueKey('attachment-add'));
-      final tagAction = find.widgetWithText(ActionChip, l.tag);
+      final tagAction = find.byKey(const ValueKey('detail-add-another-tag'));
       final existing = find.text('Existing tag');
       expect(find.text(l.noCaption), findsNothing);
       expect(existing, findsOneWidget);

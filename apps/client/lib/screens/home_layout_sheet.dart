@@ -227,22 +227,17 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l.layoutTitle,
-                    style: largeText
-                        ? theme.textTheme.titleMedium
-                        : theme.textTheme.titleLarge,
-                  ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: nexMinTapTarget),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l.layoutTitle,
+                  style: largeText
+                      ? theme.textTheme.titleMedium
+                      : theme.textTheme.titleLarge,
                 ),
-                IconButton(
-                  tooltip: l.closeLabel,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
+              ),
             ),
             if (!largeText) panel,
             DecoratedBox(
