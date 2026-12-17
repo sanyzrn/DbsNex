@@ -139,6 +139,11 @@ class OsCaptureBridge {
   bool get handledLaunchShare => _handledLaunchShare;
   bool _handledLaunchShare = false;
 
+  /// The note committed or attached to by the most recent [handle] call,
+  /// cleared at the start of the next [handle].
+  String? get lastCapturedNoteId => _lastCapturedNoteId;
+  String? _lastCapturedNoteId;
+
   /// The refusal that happened before anything was listening, once.
   RejectedShare? takeRejection() {
     final value = _rejection;
@@ -338,6 +343,7 @@ class OsCaptureBridge {
       type == 'shared_text' || type == 'shared_photo' || type == 'shared_file';
 
   Future<bool> handle(Map<Object?, Object?> payload) async {
+    _lastCapturedNoteId = null;
     final type = payload['type'] as String?;
     switch (type) {
       case 'text_capture':
@@ -373,6 +379,7 @@ class OsCaptureBridge {
           'type': type!,
           'text': text,
         });
+        _lastCapturedNoteId = note?.id;
         // Read like a note typed in (AI-11): a shared note was found by
         // meaning only after the next launch's backfill. Never a reason for
         // a committed share to report failure.
@@ -409,6 +416,7 @@ class OsCaptureBridge {
           // along with the file; they become its caption.
           if (caption.isNotEmpty) 'caption': caption,
         });
+        _lastCapturedNoteId = note?.id;
         // Committed. Nothing below may turn a saved share into a failed one.
         try {
           if (note?.mediaUri != dest) await File(dest).delete();
@@ -466,6 +474,7 @@ class OsCaptureBridge {
       if (!already.any((attachment) => attachment.mediaUri == dest)) {
         await File(dest).delete();
       }
+      _lastCapturedNoteId = host.id;
       return true;
     }
     final attached = await services.attachStored(
@@ -480,6 +489,7 @@ class OsCaptureBridge {
       // the last one did not have.
       refresh: false,
     );
+    if (attached != null) _lastCapturedNoteId = host.id;
     return attached != null;
   }
 
@@ -505,13 +515,16 @@ class OsCaptureBridge {
       onDuplicateLink?.call();
       return false;
     }
-    if (result.note case final Note note when result.created) {
-      if (!silentShareWindow || !nexDeferCapturedLink(services, note)) {
-        unawaited(nexEnrichCapturedLink(services, note));
+    if (result.note case final Note note) {
+      _lastCapturedNoteId = note.id;
+      if (result.created) {
+        if (!silentShareWindow || !nexDeferCapturedLink(services, note)) {
+          unawaited(nexEnrichCapturedLink(services, note));
+        }
+        try {
+          services.scheduleEnrichment(note.id);
+        } catch (_) {}
       }
-      try {
-        services.scheduleEnrichment(note.id);
-      } catch (_) {}
     }
     try {
       await services.refreshTimeline();
@@ -711,83 +724,6 @@ class OsCaptureBridge {
     );
     if (disposable) await _discardIncoming(file);
     return true;
-  }
-
-  /// Removes the copy the native side left in the cache.
-  ///
-  /// `copyUri` writes every shared file into `cacheDir/shared` before Dart
-  /// ever sees it, and nothing deleted it afterwards — so each share cost
-  /// twice what it kept, and the second copy stayed until Android decided to
-  /// reclaim the cache. Called once the file is safely in the media
-  /// directory, and also when it was refused, which is the case where keeping
-  /// it would be pure waste.
-  ///
-  /// Deliberately silent about failure. This is the copy, never the original:
-  /// the app is handed a content URI it cannot write through, so what it
-  /// deletes here is always something it made itself. Nothing the person
-  /// shared is at risk, and a cache file that will not delete is Android's to
-  /// sweep, not a reason to fail a capture that already succeeded.
-  Future<void> _discardIncoming(File file) async {
-    try {
-      if (await file.exists()) await file.delete();
-    } catch (_) {
-      // Left for the OS.
-    }
-  }
-
-  /// The content hash of the file just written, or a failure.
-  ///
-  /// Not `?? ''`. The hash is what tells two copies of the same attachment
-  /// apart from two different ones, so an empty string is not a missing
-  /// value — it is a value that every un-hashable attachment would share,
-  /// which is the one answer that makes them look identical to each other.
-  /// The file was created a moment ago by [_copyIntoMedia]; if it cannot be
-  /// read now, the capture should fail loudly rather than store a note whose
-  /// identity is a lie.
-  Future<String> _hashOf(String path) async {
-    final hash = await sha256OfFile(path);
-    if (hash == null) {
-      throw StateError('the media copy could not be read back');
-    }
-    return hash;
-  }
-
-  /// Puts the shared file where the library keeps its media, and answers where.
-  ///
-  /// `source.copy` rather than reading the bytes and writing them back. What
-  /// arrives here is whatever somebody shared into the app, and a two-gigabyte
-  /// video is an ordinary thing to share: the old shape read the whole file
-  /// into the heap, handed the same list to `writeAsBytes`, and then made a
-  /// second full copy of it for the hash. Four gigabytes of peak for a
-  /// two-gigabyte file, on a phone — reported as an out-of-memory error on
-  /// the launch that tried to finish the share. `copy` streams it and holds
-  /// none of it.
-  Future<String> _copyIntoMedia(File source, {String? preferredName}) async {
-    final base = preferredName?.trim().isNotEmpty == true
-        ? p.basename(preferredName!.trim())
-        : _humanizeBasename(p.basename(source.path));
-    final extension = p.extension(base);
-    final safeExtension = RegExp(r'^\.[a-zA-Z0-9]{1,10}$').hasMatch(extension)
-        ? extension
-        : '';
-    final name = 'media-${newUuidV7()}$safeExtension';
-    final dest = File('${services.mediaDir}/$name');
-    await source.copy(dest.path);
-    return dest.path;
-  }
-
-  static String _resolveOriginalFilename(String? provided, String path) {
-    if (provided != null && provided.trim().isNotEmpty) {
-      return p.basename(provided.trim());
-    }
-    return _humanizeBasename(p.basename(path));
-  }
-
-  /// Strip leading `timestamp-` prefixes from cache copies when no better name.
-  static String _humanizeBasename(String name) {
-    final stripped = name.replaceFirst(RegExp(r'^\d{10,}-'), '');
-    if (stripped.isNotEmpty && !stripped.endsWith('.bin')) return stripped;
-    return name;
   }
 
   void dispose() {

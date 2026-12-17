@@ -66,7 +66,10 @@ extension _NexParagraphEditorView on NexParagraphEditorState {
     try {
       painter.text = TextSpan(text: ' ', style: style);
       final preferredLineHeight = painter.preferredLineHeight;
-      final minHeight = minLines * preferredLineHeight;
+      final rawMinHeight = minLines * preferredLineHeight;
+      final minHeight = constraints.maxHeight.isFinite
+          ? math.min(rawMinHeight, constraints.maxHeight)
+          : rawMinHeight;
       final maxHeight = math.max(
         minHeight,
         math.min(

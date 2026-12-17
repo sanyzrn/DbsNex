@@ -1,7 +1,7 @@
 part of '../camera_sheet.dart';
 
 extension _NexCameraViews on _NexCameraSheetState {
-  Widget _captureStatus(BuildContext context, MediaQueryData media) {
+  Widget _captureStatus(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final recording = _recording || _startingVideo;
     final clock = nexDigits(
@@ -17,7 +17,7 @@ extension _NexCameraViews on _NexCameraSheetState {
     return Positioned(
       left: NexSpacing.md,
       right: NexSpacing.md,
-      top: media.viewPadding.top + NexSpacing.sm,
+      top: NexSpacing.md,
       child: IgnorePointer(
         child: Column(
           children: [
@@ -215,7 +215,7 @@ extension _NexCameraViews on _NexCameraSheetState {
                 tooltip: _videoInFlight ? l10n.discard : l10n.cameraClose,
                 onPressed: _close,
                 child: Icon(
-                  _videoInFlight ? Icons.close : Icons.chevron_left,
+                  _videoInFlight ? Icons.close : Icons.keyboard_arrow_down,
                   size: 28,
                 ),
               ),

@@ -104,9 +104,9 @@ class _CommitReceiptState extends State<CommitReceipt>
                 width: 3,
                 decoration: BoxDecoration(
                   color: scheme.primary,
-                  borderRadius: BorderRadius.horizontal(
-                    left: const Radius.circular(NexRadius.xs),
-                    right: Radius.zero,
+                  borderRadius: const BorderRadiusDirectional.horizontal(
+                    start: Radius.circular(NexRadius.xs),
+                    end: Radius.zero,
                   ),
                 ),
               ),

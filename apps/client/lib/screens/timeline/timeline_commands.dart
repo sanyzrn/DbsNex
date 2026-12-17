@@ -17,70 +17,79 @@ extension TimelineCommands on TimelineScreenState {
     // the keyboard's focus, and keys typed at the lock went into a note
     // nobody could see — the same bug the backgrounding fix closed (see
     // app.dart). The gate is down: nothing opens.
-    if (widget.locked) return;
+    if (widget.locked || _capturing) return;
+    _capturing = true;
     String? committed;
     String? existingLink;
     var counted = false;
     // The three-second promise, timed the way a person lives it: from the
     // sheet opening to the note existing (W3.4).
     final opened = Stopwatch()..start();
-    await nexShowSheet<void>(
-      context: context,
-      dismissible: false,
-      swipeToClose: true,
-      builder: (sheetContext) => CaptureSheet(
-        services: widget.services,
-        preferences: widget.preferences,
-        initialKind: kind,
-        onCommitted: (id) {
-          committed = id;
-          landedId = id;
-          // Once a sheet: the words becoming a list as it closes are the
-          // same capture, not a second one — and one capture is one buzz.
-          // The first commit (the first keystroke, when the note first
-          // exists — ADR-002) is the receipt's moment; the conversion that
-          // follows on close keeps the same words, so it re-runs the
-          // receipt flash without re-running the haptic that used to arrive
-          // with it.
-          if (!counted) {
-            counted = true;
-            NexMetrics.shared
-              ..record(NexMetric.capture, opened.elapsed)
-              ..markCapture();
-            if (widget.preferences.haptics) {
-              unawaited(HapticFeedback.lightImpact());
+    try {
+      await nexShowSheet<void>(
+        context: context,
+        dismissible: false,
+        swipeToClose: true,
+        builder: (sheetContext) => CaptureSheet(
+          services: widget.services,
+          preferences: widget.preferences,
+          initialKind: kind,
+          onCommitted: (id) {
+            committed = id;
+            landedId = id;
+            // Once a sheet: the words becoming a list as it closes are the
+            // same capture, not a second one — and one capture is one buzz.
+            // The first commit (the first keystroke, when the note first
+            // exists — ADR-002) is the receipt's moment; the conversion that
+            // follows on close keeps the same words, so it re-runs the
+            // receipt flash without re-running the haptic that used to arrive
+            // with it.
+            if (!counted) {
+              counted = true;
+              NexMetrics.shared
+                ..record(NexMetric.capture, opened.elapsed)
+                ..markCapture();
+              if (widget.preferences.haptics) {
+                unawaited(HapticFeedback.lightImpact());
+              }
             }
-          }
-        },
-        onRetracted: (id) {
-          if (committed == id) committed = null;
-        },
-        onKeepVoice: (path, durationMs) =>
-            unawaited(_keepVoice(path, durationMs)),
-        // The page is read after the note exists, never before: a bookmark
-        // is saved the moment you ask for it, and the title and description
-        // are an improvement that arrives late or not at all.
-        onLinkCaptured: (note) =>
-            unawaited(nexEnrichCapturedLink(widget.services, note)),
-        onOpenExistingLink: (id) => existingLink = id,
-        onCamera: () {
-          Navigator.pop(sheetContext);
-          unawaited(capturePhoto(ImageSource.camera));
-        },
-        onGallery: () {
-          Navigator.pop(sheetContext);
-          unawaited(capturePhoto(ImageSource.gallery));
-        },
-        onFile: () {
-          Navigator.pop(sheetContext);
-          unawaited(captureFile());
-        },
-      ),
-    );
-    unawaited(widget.services.refreshTimeline());
-    // Once the sheet is closed, not at the first keystroke that created the
-    // note: only then is there a whole note to compare.
-    if (committed case final id?) unawaited(_offerThread(id));
+          },
+          onRetracted: (id) {
+            if (committed == id) committed = null;
+          },
+          onKeepVoice: (path, durationMs) =>
+              unawaited(_keepVoice(path, durationMs)),
+          // The page is read after the note exists, never before: a bookmark
+          // is saved the moment you ask for it, and the title and description
+          // are an improvement that arrives late or not at all.
+          onLinkCaptured: (note) =>
+              unawaited(nexEnrichCapturedLink(widget.services, note)),
+          onOpenExistingLink: (id) => existingLink = id,
+          onCamera: () {
+            Navigator.pop(sheetContext);
+            unawaited(capturePhoto(ImageSource.camera));
+          },
+          onGallery: () {
+            Navigator.pop(sheetContext);
+            unawaited(capturePhoto(ImageSource.gallery));
+          },
+          onFile: () {
+            Navigator.pop(sheetContext);
+            unawaited(captureFile());
+          },
+        ),
+      );
+    } finally {
+      _capturing = false;
+    }
+    if (committed case final id?) {
+      unawaited(_afterCaptureLanded(id));
+      // Once the sheet is closed, not at the first keystroke that created the
+      // note: only then is there a whole note to compare.
+      unawaited(_offerThread(id));
+    } else {
+      unawaited(widget.services.refreshTimeline());
+    }
     if (existingLink case final id? when mounted) {
       await _openDuplicateLink(id);
     }

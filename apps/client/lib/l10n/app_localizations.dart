@@ -12547,6 +12547,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{Articles from feeds you follow} =1{1 feed} other{{count} feeds}}'**
   String libraryFollowingCount(int count);
+
+  /// No description provided for @captureDailyPlanTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily plan template'**
+  String get captureDailyPlanTemplate;
+
+  /// No description provided for @captureSavedHiddenByFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved — hidden by your active filter'**
+  String get captureSavedHiddenByFilter;
+
+  /// No description provided for @captureShowInTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get captureShowInTimeline;
 }
 
 class _AppLocalizationsDelegate

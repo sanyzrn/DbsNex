@@ -559,6 +559,8 @@ extension _TimelineNavigation on TimelineScreenState {
   void _surfaceTimeline() {
     final navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
+    if (_searching) _exitSearch();
+    if (_selecting) _endSelection();
   }
 
   /// A plain tap on a widget: no errand, just the app.
