@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/home_layout_sheet.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
@@ -97,6 +98,26 @@ void main() {
     expect(top(tags), lessThan(top(card)));
   });
 
+  testWidgets('showing the recap in Home layout refreshes it on dismissal', (
+    tester,
+  ) async {
+    await h.preferences.setShowDaySummary(false);
+    await h.preferences.setBriefStyle(NexBriefStyle.report);
+    await h.services.captureText('A thought for the recap');
+    await open(tester);
+    final home = tester.state<TimelineScreenState>(find.byType(TimelineScreen));
+    final passes = home.debugBriefPasses;
+    await openFullHomeLayout(tester);
+    await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('layout-summary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('timeline-recap')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(home.debugBriefPasses, greaterThan(passes));
+  });
+
   testWidgets('the wordmark gives the bar to the field while searching', (
     tester,
   ) async {
@@ -124,6 +145,32 @@ void main() {
     expect(mark, findsOneWidget);
     expect(tester.getSize(pill).width, closeTo(resting, 0.5));
     expect(homeProfileMenu(tester), findsOneWidget);
+  });
+
+  testWidgets('a narrow home keeps the whole date at large text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 540);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await h.preferences.setSolarCalendar(false);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: nexSoftLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TimelineScreen(
+          services: h.services,
+          preferences: h.preferences,
+          clock: () => DateTime(2026, 12, 17, 12),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final date = tester.widget<Text>(find.text('17 December 2026'));
+    expect(date.semanticsLabel, 'Thursday, 17 December 2026');
   });
 
   testWidgets('pins live on Arrange now, not in the home layout sheet; '
@@ -208,5 +255,10 @@ void main() {
       find.descendant(of: find.byType(TimelineStickyDay), matching: header),
       findsOneWidget,
     );
+    await tester.tap(find.byType(NexLivingLogotype));
+    await tester.pumpAndSettle();
+    final view = tester.widget<CustomScrollView>(list);
+    expect(view.controller!.offset, view.controller!.position.minScrollExtent);
+    expect(chip(), isNull);
   });
 }

@@ -181,19 +181,10 @@ extension _TimelineHomeChrome on TimelineScreenState {
   /// The home layout sheet, one tap from the screen it changes.
   Future<void> _openHomeLayout() async {
     if (_claimedByOverlay()) return;
-    // The sheet's own writes rebuild this screen through the preferences
-    // listener; what is left to catch is a sheet dismissed without a change,
-    // and that must not repaint every card mid sheet-close transition.
-    final prefs = widget.preferences;
-    String layout() =>
-        '${prefs.showGreeting}|${prefs.showDaySummary}|'
-        '${prefs.showSearchField}|${prefs.showTagRow}';
-    final before = layout();
     await nexShowSheet<void>(
       context: context,
-      builder: (_) => HomeLayoutSheet(preferences: prefs),
+      builder: (_) => HomeLayoutSheet(preferences: widget.preferences),
     );
-    if (mounted && layout() != before) _rebuild(() {});
   }
 
   /// The tag row listens to the model so a tags-only change can repaint

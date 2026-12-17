@@ -94,6 +94,46 @@ void main() {
 
   const modes = ['light', 'dark', 'minimal', 'glass'];
 
+  testWidgets('a menu near the system inset uses the open side', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomRight,
+            child: NexPopupMenuButton<String>(
+              revealBelow: true,
+              itemBuilder: (_) => [
+                nexMenuItem(value: 'one', label: 'Open item'),
+              ],
+              child: const SizedBox(
+                height: 48,
+                width: 100,
+                child: Center(child: Text('Menu')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final trigger = tester.getRect(find.byType(NexPopupMenuButton<String>));
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byType(NexMenuPanel)).bottom,
+      lessThan(trigger.top),
+    );
+    final item = find.text('Open item');
+    expect(item.hitTestable(), findsOneWidget);
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+    expect(item, findsNothing);
+  });
+
   Widget app(String mode, Widget home, {bool reduceMotion = false}) =>
       MaterialApp(
         builder: (context, child) => MediaQuery(

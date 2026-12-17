@@ -65,6 +65,12 @@ void main() {
         matching: find.byType(DecoratedBox),
       );
       expect(tester.getSize(pinFrame), const Size.square(32));
+      expect(
+        tester.getSize(
+          find.descendant(of: pin, matching: find.byIcon(Icons.push_pin)),
+        ),
+        const Size.square(20),
+      );
       expect(tester.getSize(pinFrame), tester.getSize(gripFrame));
       expect(tester.getSize(pin), const Size.square(nexMinTapTarget));
       expect(tester.getCenter(pinFrame).dy, tester.getCenter(gripFrame).dy);
@@ -89,6 +95,15 @@ void main() {
       );
       await tester.ensureVisible(unpinned);
       expect(tester.getSize(unpinnedFrame), const Size.square(32));
+      expect(
+        tester.getSize(
+          find.descendant(
+            of: unpinned,
+            matching: find.byIcon(Icons.push_pin_outlined),
+          ),
+        ),
+        const Size.square(20),
+      );
       expect(tester.getSize(unpinned), const Size.square(nexMinTapTarget));
       expect(tester.takeException(), isNull);
     });

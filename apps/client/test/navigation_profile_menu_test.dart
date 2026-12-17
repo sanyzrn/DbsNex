@@ -52,6 +52,17 @@ void main() {
         l.planTitle,
         l.modulesTitle,
       ];
+      for (final label in dockLabels.where((label) => label != l.capture)) {
+        expect(
+          find.descendant(of: dock, matching: find.text(label)),
+          findsNothing,
+        );
+        expect(shortcut(label), findsOneWidget);
+        expect(
+          tester.getSize(shortcut(label)).width,
+          greaterThanOrEqualTo(nexMinTapTarget),
+        );
+      }
       for (var i = 1; i < dockLabels.length; i++) {
         final x = tester.getCenter(shortcut(dockLabels[i])).dx;
         final previous = tester.getCenter(shortcut(dockLabels[i - 1])).dx;
@@ -67,6 +78,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      final profileAnchor = tester.getRect(homeProfileMenu(tester));
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
 
@@ -74,6 +86,10 @@ void main() {
       expect(actions, findsNWidgets(3));
       expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(2));
       final order = [l.profileTitle, l.toolsTitle, l.homeMenuLayout];
+      expect(
+        tester.getTopLeft(actions.first).dy,
+        greaterThanOrEqualTo(profileAnchor.bottom),
+      );
       for (var i = 1; i < order.length; i++) {
         expect(
           tester.getTopLeft(find.text(order[i - 1])).dy,

@@ -131,7 +131,7 @@ class _PreviewPanel extends StatelessWidget {
     final color = _swipeColor(context, action);
     final none = action == SwipeAction.none;
     return AnimatedContainer(
-      duration: NexMotion.standard,
+      duration: NexMotion.of(context, NexMotion.standard),
       curve: NexMotion.curve,
       width: none ? 24 : 64,
       color: none ? color.withValues(alpha: 0.12) : color,
@@ -197,7 +197,7 @@ class _EdgeChoices extends StatelessWidget {
           ],
         ),
         AnimatedSwitcher(
-          duration: NexMotion.standard,
+          duration: NexMotion.of(context, NexMotion.standard),
           child: Text(
             nexSwipeActionHint(l10n, current),
             key: ValueKey(current),

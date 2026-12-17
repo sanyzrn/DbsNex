@@ -1244,7 +1244,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get swipeListViewHint =>
-      'In List view only: swipe a note sideways to use these shortcuts.';
+      'Swipe a card sideways in List view to reveal its shortcut.';
 
   @override
   String get transcription => 'Transcription';
@@ -7016,7 +7016,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'type':
           'Notes on shelves by kind, the newest few of each. Pins stay on top.',
       'tag': 'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
-      'other': 'Notes under days, newest first.',
+      'other': 'Newest first, with recent days followed by months.',
     });
     return '$_temp0';
   }

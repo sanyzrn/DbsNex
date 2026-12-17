@@ -166,10 +166,12 @@ class TimelineScreen extends StatefulWidget {
     this.onLock,
     this.widgets,
     this.locked = false,
+    this.clock = DateTime.now,
   });
   final NexServices services;
   final NexPreferences preferences;
   final OsCaptureBridge? osCapture;
+  final DateTime Function() clock;
 
   /// Feeds the home-screen widgets, so a fresh recap reaches them.
   ///
@@ -651,11 +653,8 @@ class TimelineScreenState extends State<TimelineScreen>
     super.didChangeDependencies();
     final locale = Localizations.localeOf(context);
     if (_briefLocale == null) {
-      // The first resolution is where the locale becomes known, not a
-      // change to it. Seeding the key here keeps "learning the locale"
-      // from reading as "the settings moved" — which would force a fresh
-      // brief on every cold launch the moment the signature started to
-      // name the locale.
+      // Seed the initial locale without treating it as a settings change.
+      // Otherwise each cold launch would force a fresh brief.
       _briefLocale = locale;
       _briefSettingsKey = _briefSettingsSignature();
     } else if (_briefLocale != locale) {
@@ -685,7 +684,8 @@ class TimelineScreenState extends State<TimelineScreen>
     // Back on the home screen: its destinations are where they are expected.
     _setDockAway(false);
     // Avoid re-rendering all cards on an unchanged route return.
-    if (_briefSettingsKey != _briefSettingsSignature()) {
+    if (_briefSettingsKey != _briefSettingsSignature() ||
+        _daySummaryShown != widget.preferences.showDaySummary) {
       _onBriefPreferencesChanged();
     }
   }

@@ -196,7 +196,7 @@ void main() {
         Finder tile(Finder parent) =>
             find.descendant(of: parent, matching: find.byType(NexShelfTile));
         expect(tester.getCenter(tile(module)).dy, tester.getCenter(vault).dy);
-        expect(tester.getSize(vault), const Size.square(56));
+        expect(tester.getSize(vault), const Size(48, 56));
         await store.put('check', HabitCheck.idFor('walk', dateKeyOf(today)), {
           'habit': 'walk',
           'date': dateKeyOf(today),

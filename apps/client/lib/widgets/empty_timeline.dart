@@ -175,6 +175,10 @@ class _Ghost extends StatelessWidget {
     BorderRadius radius,
     BuildContext context,
   ) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    final compact =
+        MediaQuery.textScalerOf(context).scale(12) >= 16 ||
+        MediaQuery.sizeOf(context).width < 300;
     return Container(
       padding: const EdgeInsets.all(NexSpacing.sm),
       decoration: BoxDecoration(
@@ -202,13 +206,19 @@ class _Ghost extends StatelessWidget {
             ),
           ),
           const SizedBox(width: NexSpacing.contentGap),
-          Expanded(
-            child: Divider(
-              color: nexNoteTypeTint(type, scheme).withValues(alpha: 0.3),
+          if (compact)
+            Expanded(
+              child: Text(label, style: style, textAlign: TextAlign.end),
+            )
+          else ...[
+            Expanded(
+              child: Divider(
+                color: nexNoteTypeTint(type, scheme).withValues(alpha: 0.3),
+              ),
             ),
-          ),
-          const SizedBox(width: NexSpacing.contentGap),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(width: NexSpacing.contentGap),
+            Text(label, style: style),
+          ],
         ],
       ),
     );

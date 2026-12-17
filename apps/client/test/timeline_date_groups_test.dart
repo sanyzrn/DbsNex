@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline/timeline_date_groups.dart';
+import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_core/nex_core.dart';
 
 import 'support/nex_harness.dart';
@@ -77,6 +78,48 @@ void main() {
       'Mehr 1404',
     );
     expect(solar.bucketFor(_note(DateTime(500, 7))).$1, 'date:gregorian:500:7');
+  });
+
+  testWidgets('open home regroups at midnight without a note changing', (
+    tester,
+  ) async {
+    final harness = await NexTestHarness.create(
+      preferences: {
+        'appearance.solar_calendar': false,
+        'home.day_summary': false,
+        'home.greeting': false,
+      },
+    );
+    addTearDown(harness.dispose);
+    final latest = (await harness.services.captureText('Current note'))!;
+    final oldest = (await harness.services.captureText('Six days old'))!;
+    harness.db.backdate(latest.id, DateTime(2026, 9, 1, 12));
+    harness.db.backdate(oldest.id, DateTime(2026, 8, 26, 12));
+    await harness.services.refreshTimeline();
+    final start = tester.binding.clock.now();
+    final beforeMidnight = DateTime(2026, 9, 1, 23, 59, 45);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TimelineScreen(
+          services: harness.services,
+          preferences: harness.preferences,
+          clock: () =>
+              beforeMidnight.add(tester.binding.clock.now().difference(start)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(en.timelineGroupToday), findsOneWidget);
+    expect(find.text(en.timelineGroupRecentDays), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pumpAndSettle();
+    expect(find.text(en.timelineGroupToday), findsNothing);
+    expect(find.text(en.timelineGroupRecentDays), findsNothing);
+    expect(find.text(en.timelineGroupYesterday), findsOneWidget);
+    expect(find.text('August'), findsOneWidget);
   });
 
   for (final grid in [false, true]) {

@@ -95,7 +95,24 @@ void main() {
 
       await _tap(tester, _key('view'));
       expect(_option('greeting'), findsNothing);
-      await _tap(tester, _option('view-grid'));
+      expect(find.text(l.timelineViewList), findsOneWidget);
+      expect(find.text(l.timelineViewGrid), findsOneWidget);
+      final highlight = find.descendant(
+        of: sheet,
+        matching: find.byType(AnimatedPositionedDirectional),
+      );
+      final from = tester.getCenter(highlight).dx;
+      final to = tester.getCenter(_option('view-grid')).dx;
+      await tester.tap(_option('view-grid'));
+      await tester.pump();
+      await tester.pump(NexMotion.standard ~/ 2);
+      final middle = tester.getCenter(highlight).dx;
+      expect(
+        middle,
+        inExclusiveRange(from < to ? from : to, from < to ? to : from),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(highlight).dx, closeTo(to, 0.1));
       expect(p.timelineGrid, isTrue);
       expect(gridTile, findsOneWidget);
       expect(
@@ -162,10 +179,35 @@ void main() {
     await tester.pumpAndSettle();
     await openFullHomeLayout(tester);
     await _tap(tester, _key('sections'));
+    final first = _option('greeting');
+    expect(
+      tester.getTopLeft(first).dy,
+      greaterThan(tester.getBottomLeft(_key('sections')).dy),
+    );
+    expect(tester.getSize(first).width, greaterThan(250));
     final last = _option('tool_dates');
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
     expect(last.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a restored text size is shown without selecting a preset', (
+    tester,
+  ) async {
+    final harness = await pumpNexApp(
+      tester,
+      preferences: {'appearance.locale': 'en', 'appearance.ui_scale': 1.2},
+    );
+    await openFullHomeLayout(tester);
+    final size = _key('scale');
+    final label = find.descendant(of: size, matching: find.text('120%'));
+    expect(label, findsOneWidget);
+    await _tap(tester, size);
+    expect(label, findsOneWidget);
+    expect(harness.preferences.uiScale, 1.2);
+    await _tap(tester, _option('scale-1'));
+    expect(label, findsNothing);
+    expect(harness.preferences.uiScale, 1.0);
   });
 }

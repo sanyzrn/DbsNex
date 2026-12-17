@@ -64,6 +64,10 @@ class NexNavigationDock extends StatelessWidget {
     final narrow = width < 288;
     final edge = narrow ? NexSpacing.xs : NexSpacing.sm;
     final gap = narrow ? 56.0 : _centreGap;
+    final actionWidth = ((width - edge * 2 - gap) / 4).clamp(
+      nexMinTapTarget,
+      height,
+    );
     final radius = BorderRadius.circular(height / 2);
     final actions = Material(
       type: MaterialType.transparency,
@@ -73,10 +77,18 @@ class NexNavigationDock extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             for (final action in leading)
-              SizedBox.square(dimension: nexMinTapTarget, child: action),
+              SizedBox(
+                width: actionWidth,
+                height: nexMinTapTarget,
+                child: action,
+              ),
             SizedBox(width: gap),
             for (final action in trailing)
-              SizedBox.square(dimension: nexMinTapTarget, child: action),
+              SizedBox(
+                width: actionWidth,
+                height: nexMinTapTarget,
+                child: action,
+              ),
           ],
         ),
       ),
@@ -140,27 +152,30 @@ class NexNavigationDock extends StatelessWidget {
               ignoring: away,
               child: ExcludeSemantics(
                 excluding: away,
-                child: CustomSingleChildLayout(
-                  delegate: _CapsuleLayout(t),
-                  // The capsule fades only once it is mostly gone behind
-                  // capture.
-                  child: FadeTransition(
-                    opacity: _Mapped(
-                      along,
-                      (v) => 1 - ((v - 0.6) / 0.4).clamp(0.0, 1.0),
-                    ),
-                    child: capsule(
-                      // The places go first, by the time the capsule is half
-                      // drawn in, gathering towards capture as they go.
-                      FadeTransition(
-                        key: const ValueKey('dock-destinations'),
-                        opacity: _Mapped(
-                          along,
-                          (v) => 1 - (v / 0.5).clamp(0.0, 1.0),
-                        ),
-                        child: _AnimatedScale(
-                          scale: _Mapped(along, (v) => 1 - 0.3 * v),
-                          child: actions,
+                child: ExcludeFocus(
+                  excluding: away,
+                  child: CustomSingleChildLayout(
+                    delegate: _CapsuleLayout(t),
+                    // The capsule fades only once it is mostly gone behind
+                    // capture.
+                    child: FadeTransition(
+                      opacity: _Mapped(
+                        along,
+                        (v) => 1 - ((v - 0.6) / 0.4).clamp(0.0, 1.0),
+                      ),
+                      child: capsule(
+                        // The places go first, by the time the capsule is half
+                        // drawn in, gathering towards capture as they go.
+                        FadeTransition(
+                          key: const ValueKey('dock-destinations'),
+                          opacity: _Mapped(
+                            along,
+                            (v) => 1 - (v / 0.5).clamp(0.0, 1.0),
+                          ),
+                          child: _AnimatedScale(
+                            scale: _Mapped(along, (v) => 1 - 0.3 * v),
+                            child: actions,
+                          ),
                         ),
                       ),
                     ),
@@ -339,6 +354,7 @@ class _NexDockActionState extends State<NexDockAction> {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: widget.tooltip,
+    excludeFromSemantics: true,
     child: InkResponse(
       onTap: widget.onPressed,
       onHighlightChanged: (down) {
@@ -365,7 +381,7 @@ class _NexDockActionState extends State<NexDockAction> {
               ),
             ),
             if (widget.badge case final mark?)
-              Positioned(top: 9, right: 9, child: mark),
+              PositionedDirectional(top: 9, end: 9, child: mark),
           ],
         ),
       ),

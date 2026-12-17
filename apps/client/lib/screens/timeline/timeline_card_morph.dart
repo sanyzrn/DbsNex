@@ -120,9 +120,6 @@ class _CardMorph {
     });
     for (final (card, pose) in visible) {
       final (key, id) = card.identity;
-      // Only the canonical occurrence travels between arrangements. A
-      // second tag never takes a first tag's place, even when scrolled.
-      if (regroup && !card.primary) continue;
       for (final group in groups) {
         if ((!regroup && group.key != key) ||
             (regroup && group.echoes.contains(id)) ||
@@ -131,7 +128,11 @@ class _CardMorph {
         }
         final index = group.noteIndices[id];
         if (index == null) continue;
-        if (!reduce) _origins[(group.key, id)] = pose;
+        // Animate a single occurrence, but preserve the reader's place
+        // even if they've scrolled to this note under its second tag.
+        if (!reduce && (!regroup || card.primary)) {
+          _origins[(group.key, id)] = pose;
+        }
         if (pin && anchor == null) {
           _indices = group.noteIndices;
           anchor = (

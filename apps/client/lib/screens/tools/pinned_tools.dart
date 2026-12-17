@@ -233,6 +233,7 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
             unawaited(nexToggleToolPin(context, widget.preferences, tool)),
         longPressLabel: l.unpinFromHome,
       );
+      final vault = tools.where((tool) => tool.locked).toList();
       return NexAnimatedSize(
         duration: NexMotion.standard,
         reverseDuration: NexMotion.standard,
@@ -244,14 +245,16 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
                   bottom: NexSpacing.sm,
                 ),
                 child: NexGlanceRail(
-                  tiles: [
-                    for (final tool in tools)
-                      (
-                        square: tool.locked,
-                        child: tool.locked
-                            ? VaultOpenBuilder(
-                                key: ValueKey('pinned-tool-${tool.id}'),
-                                builder: (context, open) => _VaultShortcut(
+                  itemCount: tools.length,
+                  vault: vault.isEmpty
+                      ? null
+                      : VaultOpenBuilder(
+                          builder: (context, open) => _VaultCapsule(
+                            open: open,
+                            children: [
+                              for (final tool in vault)
+                                _VaultShortcut(
+                                  key: ValueKey('pinned-tool-${tool.id}'),
                                   tool: tool,
                                   open: open,
                                   onTap: () => unawaited(_tap(context, tool)),
@@ -263,16 +266,20 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
                                     ),
                                   ),
                                 ),
-                              )
-                            : KeyedSubtree(
-                                key: ValueKey('pinned-tool-${tool.id}'),
-                                child: tile(
-                                  tool,
-                                  _facts[tool.id.substring('module.'.length)] ??
-                                      NexPinnedSummary(l.pinModuleLoading),
-                                ),
-                              ),
-                      ),
+                            ],
+                          ),
+                        ),
+                  modules: [
+                    for (final tool in tools)
+                      if (!tool.locked)
+                        KeyedSubtree(
+                          key: ValueKey('pinned-tool-${tool.id}'),
+                          child: tile(
+                            tool,
+                            _facts[tool.id.substring('module.'.length)] ??
+                                NexPinnedSummary(l.pinModuleLoading),
+                          ),
+                        ),
                   ],
                 ),
               ),
@@ -287,11 +294,21 @@ class _PinnedToolsState extends State<PinnedTools> with WidgetsBindingObserver {
 /// They used to be a grid two to a row, which gave three modules two rows of
 /// the first screen — and a whole row to whichever was the odd one out — on
 /// a screen whose subject is the notes below. Modules retain their readable
-/// card widths while private shortcuts occupy only a square.
+/// card widths while private shortcuts share a compact capsule.
 class NexGlanceRail extends StatelessWidget {
-  const NexGlanceRail({super.key, required this.tiles});
+  const NexGlanceRail({
+    super.key,
+    required this.modules,
+    required this.itemCount,
+    this.vault,
+  });
 
-  final List<({Widget child, bool square})> tiles;
+  final List<Widget> modules;
+  final Widget? vault;
+
+  /// Keep the module width calculation based on the number of shortcuts,
+  /// even when the private ones share a surface.
+  final int itemCount;
 
   /// The room between two tiles.
   static const _gap = NexSpacing.sm + NexSpacing.xs;
@@ -306,7 +323,7 @@ class NexGlanceRail extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final inner = constraints.maxWidth - NexSpacing.md * 2;
-      final count = tiles.length;
+      final count = itemCount;
       // Larger text gets wider tiles rather than cut-off facts: the row
       // scrolls, so a tile can afford the room its words need.
       final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
@@ -324,17 +341,10 @@ class NexGlanceRail extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, tile) in tiles.indexed) ...[
-                if (i > 0) const SizedBox(width: _gap),
-                if (tile.square)
-                  Center(
-                    child: SizedBox.square(
-                      dimension: _vaultShortcutSide,
-                      child: tile.child,
-                    ),
-                  )
-                else
-                  SizedBox(width: math.max(0, width), child: tile.child),
+              if (vault case final group?) Center(child: group),
+              for (final (i, module) in modules.indexed) ...[
+                if (i > 0 || vault != null) const SizedBox(width: _gap),
+                SizedBox(width: math.max(0, width), child: module),
               ],
             ],
           ),
@@ -344,10 +354,80 @@ class NexGlanceRail extends StatelessWidget {
   );
 }
 
-const _vaultShortcutSide = nexMinTapTarget + NexSpacing.sm;
+const _vaultCapsuleHeight = nexMinTapTarget + NexSpacing.sm;
+
+class _VaultCapsule extends StatelessWidget {
+  const _VaultCapsule({required this.open, required this.children});
+
+  final bool open;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(NexRadius.lg),
+      side: BorderSide(color: scheme.outlineVariant),
+    );
+    return Stack(
+      key: const ValueKey('vault-shortcut-capsule'),
+      children: [
+        Material(
+          color: scheme.surfaceContainerLow,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index != 0)
+                    SizedBox(
+                      key: ValueKey('vault-shortcut-divider-$index'),
+                      width: 1,
+                      height: NexSpacing.md,
+                      child: ColoredBox(color: scheme.outlineVariant),
+                    ),
+                  SizedBox(
+                    width: nexMinTapTarget,
+                    height: _vaultCapsuleHeight,
+                    child: child,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          top: 0,
+          end: 0,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: SizedBox.square(
+                dimension: NexSpacing.md + 2,
+                child: Icon(
+                  nexLockBadge(open: open),
+                  size: 12,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _VaultShortcut extends StatelessWidget {
   const _VaultShortcut({
+    super.key,
     required this.tool,
     required this.open,
     required this.onTap,
@@ -362,10 +442,7 @@ class _VaultShortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hue = tool.hue.on(context);
-    final foreground = nexContrast(Colors.white, hue) >= 4.5
-        ? Colors.white
-        : Colors.black;
+    final foreground = Theme.of(context).colorScheme.onSurfaceVariant;
     return Semantics(
       button: true,
       label: tool.title,
@@ -374,41 +451,13 @@ class _VaultShortcut extends StatelessWidget {
       child: Tooltip(
         message: tool.title,
         excludeFromSemantics: true,
-        child: Material(
-          color: hue,
-          borderRadius: BorderRadius.circular(NexRadius.md),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            focusColor: foreground.withValues(alpha: 0.22),
-            hoverColor: foreground.withValues(alpha: 0.10),
-            splashColor: foreground.withValues(alpha: 0.18),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Icon(tool.icon, color: foreground, size: 24),
-                PositionedDirectional(
-                  top: NexSpacing.xs,
-                  end: NexSpacing.xs,
-                  child: Icon(
-                    nexLockBadge(open: open),
-                    size: 13,
-                    color: foreground,
-                  ),
-                ),
-                PositionedDirectional(
-                  bottom: NexSpacing.xs,
-                  start: NexSpacing.xs,
-                  child: Icon(
-                    Icons.favorite_border_rounded,
-                    size: 10,
-                    color: foreground,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          focusColor: foreground.withValues(alpha: 0.22),
+          hoverColor: foreground.withValues(alpha: 0.10),
+          splashColor: foreground.withValues(alpha: 0.18),
+          child: Icon(tool.icon, color: foreground, size: 22),
         ),
       ),
     );

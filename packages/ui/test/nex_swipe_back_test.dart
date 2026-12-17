@@ -1,6 +1,10 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ui/nex_ui.dart';
+import 'package:nex_ui/widgets/nex_route_background.dart';
 
 /// The Cupertino back gesture only listens inside a 20-pixel strip at the
 /// leading edge — the corner of a large phone a thumb has to stretch for, and
@@ -132,6 +136,74 @@ void main() {
     expect(tester.getCenter(find.text('second body')).dx, greaterThan(400));
 
     await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a patterned backdrop stays fixed on push, Back and drag', (
+    tester,
+  ) async {
+    final boundary = GlobalKey();
+    final navigator = GlobalKey<NavigatorState>();
+    const painter = _StripeBackdrop();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        builder: (_, child) => RepaintBoundary(
+          key: boundary,
+          child: Builder(
+            builder: (context) => CustomPaint(
+              painter: painter,
+              child: NexRouteBackground(
+                anchor: context,
+                base: Colors.white,
+                painter: painter,
+                child: child!,
+              ),
+            ),
+          ),
+        ),
+        home: const Scaffold(backgroundColor: Colors.transparent),
+      ),
+    );
+    Future<List<int>?> samples() => tester.runAsync(() async {
+      final box =
+          boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await box.toImage();
+      try {
+        final bytes = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        return [
+          for (final x in [42, 63, 602, 623])
+            bytes.getUint32((50 * image.width + x) * 4),
+        ];
+      } finally {
+        image.dispose();
+      }
+    });
+
+    final baseline = await samples();
+    expect(baseline, isNotNull);
+    expect(baseline!.toSet(), hasLength(2));
+    navigator.currentState!.push(
+      NexPageRoute<void>(
+        builder: (_) => const Scaffold(backgroundColor: Colors.transparent),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 155));
+    expect(await samples(), baseline);
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(const Offset(380, 250));
+    await drag.moveBy(const Offset(155, 0));
+    await tester.pump();
+    expect(await samples(), baseline);
+    await drag.cancel();
+    await tester.pumpAndSettle();
+    navigator.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 105));
+    expect(await samples(), baseline);
     await tester.pumpAndSettle();
   });
 
@@ -293,4 +365,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(find.text('guarded')).dx, closeTo(before.dx, 0.5));
   });
+}
+
+class _StripeBackdrop extends CustomPainter {
+  const _StripeBackdrop();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawColor(Colors.white, BlendMode.src);
+    final ink = Paint()..color = Colors.blue;
+    for (var x = 37.0; x < size.width; x += 80) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 20, size.height), ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StripeBackdrop oldDelegate) => false;
 }

@@ -3,8 +3,7 @@ part of '../timeline_screen.dart';
 /// The day of the card at the top of the list, held under the filter row
 /// while scrolling through older notes (W7.1).
 ///
-/// The date groups say "This month" and "Older"; a card deep in "Older"
-/// said nothing at all about when it was from until it was opened. The chip
+/// A month heading doesn't say which day a note is from. The chip
 /// names the day of whichever card is passing under the filter row, and is
 /// the only thing that rebuilds as it changes — the list does not.
 class TimelineStickyDay extends StatefulWidget {
@@ -305,12 +304,7 @@ extension _TimelineStickyDay on TimelineScreenState {
   String _dayLabel(Note note, AppLocalizations l10n) {
     if (note.pinnedAt != null) return l10n.timelineGroupPinned;
     final at = note.updatedAt.toLocal();
-    final now = DateTime.now();
-    final days = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(DateTime(at.year, at.month, at.day)).inDays;
+    final days = NexTimelineDateGroups.civilDayAge(at, widget.clock());
     if (days <= 0) return l10n.timelineGroupToday;
     if (days == 1) return l10n.timelineGroupYesterday;
     final persian = Localizations.localeOf(context).languageCode == 'fa';

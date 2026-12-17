@@ -95,12 +95,15 @@ extension _TimelineSelection on TimelineScreenState {
   /// dimmed, and not touchable — a filter, a pinned tool or the recap
   /// changing the list under a half-made choice lost picks without a word.
   /// Scrolling over it still works.
-  Widget _quietWhilePicking(Widget child) => IgnorePointer(
-    ignoring: _selecting,
-    child: AnimatedOpacity(
-      opacity: _selecting ? 0.45 : 1,
-      duration: NexMotion.of(context, NexMotion.fast),
-      child: child,
+  Widget _quietWhilePicking(Widget child) => ExcludeFocus(
+    excluding: _selecting,
+    child: IgnorePointer(
+      ignoring: _selecting,
+      child: AnimatedOpacity(
+        opacity: _selecting ? 0.45 : 1,
+        duration: NexMotion.of(context, NexMotion.fast),
+        child: child,
+      ),
     ),
   );
 

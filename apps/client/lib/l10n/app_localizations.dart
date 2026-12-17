@@ -2051,7 +2051,7 @@ abstract class AppLocalizations {
   /// No description provided for @swipeListViewHint.
   ///
   /// In en, this message translates to:
-  /// **'In List view only: swipe a note sideways to use these shortcuts.'**
+  /// **'Swipe a card sideways in List view to reveal its shortcut.'**
   String get swipeListViewHint;
 
   /// No description provided for @transcription.
@@ -10919,7 +10919,7 @@ abstract class AppLocalizations {
   /// One line under the Group by choice, saying what the chosen arrangement does
   ///
   /// In en, this message translates to:
-  /// **'{by, select, type{Notes on shelves by kind, the newest few of each. Pins stay on top.} tag{Notes on shelves by tag; a note with two tags is on both. Pins stay on top.} other{Notes under days, newest first.}}'**
+  /// **'{by, select, type{Notes on shelves by kind, the newest few of each. Pins stay on top.} tag{Notes on shelves by tag; a note with two tags is on both. Pins stay on top.} other{Newest first, with recent days followed by months.}}'**
   String timelineArrangeHint(String by);
 
   /// Home heading over a shelf of one kind of note

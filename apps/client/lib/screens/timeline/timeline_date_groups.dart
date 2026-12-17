@@ -23,6 +23,9 @@ class NexTimelineDateGroups {
   static DateTime _civil(DateTime value) =>
       DateTime.utc(value.year, value.month, value.day);
 
+  static int civilDayAge(DateTime at, DateTime now) =>
+      _civil(now.toLocal()).difference(_civil(at.toLocal())).inDays;
+
   (String, String) bucketFor(Note note) {
     if (note.pinnedAt != null) return ('pinned', _l10n.timelineGroupPinned);
 

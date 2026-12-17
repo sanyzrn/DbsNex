@@ -11,6 +11,7 @@ import '../../widgets/nex_shelf.dart';
 import 'tool_catalog.dart';
 
 const _rowActionIconSize = 24.0;
+const _pinIconSize = 20.0;
 // Match the original drag frame (icon plus padding), not its touch target.
 const _rowActionFrameSize = _rowActionIconSize + 2 * NexSpacing.xs;
 
@@ -186,7 +187,7 @@ class NexToolPinButton extends StatelessWidget {
         minimumSize: const Size.square(_rowActionFrameSize),
         fixedSize: const Size.square(_rowActionFrameSize),
         maximumSize: const Size.square(_rowActionFrameSize),
-        iconSize: _rowActionIconSize,
+        iconSize: _pinIconSize,
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.padded,

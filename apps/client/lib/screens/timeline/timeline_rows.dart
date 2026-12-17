@@ -64,10 +64,10 @@ class _TimelineRowsCache {
     required List<Note> notes,
     required AppLocalizations l10n,
     required bool solar,
+    required DateTime now,
     _Arrange? arrange,
   }) {
     final locale = Localizations.maybeLocaleOf(context)?.toString();
-    final now = DateTime.now();
     final dayKey = nexDayKey(now);
     final calendar = arrange == null && solar;
     if (identical(_notes, notes) &&
