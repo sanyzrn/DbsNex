@@ -96,11 +96,14 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
     }
     final name = _query.trim();
     if (name.isEmpty) return false;
+    final lower = name.toLowerCase();
+    if (_toCreate.any((pending) => pending.toLowerCase() == lower)) {
+      return false;
+    }
     return !widget.tags.any(
       (tag) =>
-          tag.name.toLowerCase() == name.toLowerCase() ||
-          nexTagLabel(tag, AppLocalizations.of(context)).toLowerCase() ==
-              name.toLowerCase(),
+          tag.name.toLowerCase() == lower ||
+          nexTagLabel(tag, AppLocalizations.of(context)).toLowerCase() == lower,
     );
   }
 
@@ -204,7 +207,10 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
                   if (_canCreate)
                     ListTile(
                       leading: const Icon(Icons.add),
-                      title: Text(_query.trim()),
+                      title: Text(
+                        _query.trim(),
+                        textDirection: nexDirectionOf(_query.trim()),
+                      ),
                       subtitle: Text(l10n.createTag),
                       onTap: () => _create(_query),
                     ),
@@ -275,7 +281,7 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
               NexSpacing.sm,
             ),
             child: FilledButton(
-              onPressed: atLimit || picked == 0 ? null : _add,
+              onPressed: atLimit || (picked == 0 && !_canCreate) ? null : _add,
               child: Text(l10n.addAction),
             ),
           ),
@@ -389,6 +395,9 @@ class _TagOption extends StatelessWidget {
               const SizedBox(width: NexSpacing.contentGap),
               Text(
                 nexTagLabel(tag, AppLocalizations.of(context)),
+                textDirection: nexDirectionOf(
+                  nexTagLabel(tag, AppLocalizations.of(context)),
+                ),
                 style: alreadyOn
                     ? theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -436,7 +445,11 @@ class _PendingTagOption extends StatelessWidget {
               children: [
                 const Icon(Icons.add, size: 16),
                 const SizedBox(width: NexSpacing.contentGap),
-                Text(name, style: theme.textTheme.bodyMedium),
+                Text(
+                  name,
+                  textDirection: nexDirectionOf(name),
+                  style: theme.textTheme.bodyMedium,
+                ),
                 const SizedBox(width: NexSpacing.contentGap),
                 Icon(Icons.check, size: 16, color: scheme.onSurfaceVariant),
               ],

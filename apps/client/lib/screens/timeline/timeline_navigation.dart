@@ -443,6 +443,9 @@ extension _TimelineNavigation on TimelineScreenState {
     final generation = ++_revealGeneration;
     bool current() =>
         mounted && generation == _revealGeneration && _spotlightId == noteId;
+    // The spotlighted note is the destination: do not restore a pre-filter
+    // scroll offset when lifting filters to reveal it.
+    _homeOffsetBeforeFilter = null;
     await _model.clearFilters();
     if (!current() || !await _model.ensureLoaded(noteId) || !current()) return;
     final note = _model.byId(noteId);

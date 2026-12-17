@@ -311,4 +311,33 @@ void main() {
     expect(find.byIcon(Icons.grid_view_rounded), findsNothing);
     expect(find.bySemanticsLabel('View'), findsOneWidget);
   });
+
+  testWidgets('tag counts use Persian digits in Persian locale', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: nexLightTheme(),
+        home: Builder(
+          builder: (context) => Localizations.override(
+            context: context,
+            locale: const Locale('fa'),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: TagFilterRow(
+                  tags: tags.take(2).toList(),
+                  tagCounts: const {'a': 4, 'b': 13},
+                  selectedTagIds: const {},
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('۴'), findsOneWidget);
+    expect(find.text('۱۳'), findsOneWidget);
+  });
 }

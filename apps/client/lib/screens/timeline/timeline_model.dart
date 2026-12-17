@@ -319,8 +319,20 @@ class TimelineModel extends ChangeNotifier {
     _filterTags = tags;
     _filterTagCounts = counts;
     _hasUntagged = hasUntagged;
+    var filterChanged = false;
     if (!hasUntagged && _onlyUntagged) {
       _onlyUntagged = false;
+      filterChanged = true;
+    }
+    if (_selectedTagIds.isNotEmpty) {
+      final available = {for (final tag in tags) tag.id};
+      final kept = _selectedTagIds.where(available.contains).toSet();
+      if (kept.length != _selectedTagIds.length) {
+        _selectedTagIds = Set.unmodifiable(kept);
+        filterChanged = true;
+      }
+    }
+    if (filterChanged) {
       await _applyFilters();
     } else {
       _notifyOf(TimelineChange.tags);

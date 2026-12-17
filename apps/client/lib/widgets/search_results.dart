@@ -24,6 +24,7 @@ List<Widget> searchResultSlivers({
   NexPreferences? preferences,
   ValueChanged<String>? onUseSaved,
   ValueChanged<SavedFilterView>? onSelectView,
+  bool holdResults = false,
 }) {
   final l10n = AppLocalizations.of(context);
   final theme = Theme.of(context);
@@ -145,26 +146,29 @@ List<Widget> searchResultSlivers({
   if (search.failure != null) {
     return [
       SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.all(NexSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.searchFailed, style: theme.textTheme.bodyMedium),
-              const SizedBox(height: NexSpacing.sm),
-              // The one thing worth offering. A search is cheap and the
-              // failure may not repeat, so the way out is to ask again rather
-              // than to leave search altogether — which was the only way out
-              // before.
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: () => unawaited(search.run()),
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(l10n.retry),
+        child: TapRegion(
+          groupId: nexSearchTapGroup,
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.searchFailed, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: NexSpacing.sm),
+                // The one thing worth offering. A search is cheap and the
+                // failure may not repeat, so the way out is to ask again rather
+                // than to leave search altogether — which was the only way out
+                // before.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => unawaited(search.run()),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: Text(l10n.retry),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -212,13 +216,16 @@ List<Widget> searchResultSlivers({
         ),
       ),
       if (search.nearest != null)
-        SliverToBoxAdapter(
-          child: TapRegion(
-            groupId: nexSearchTapGroup,
-            child: NoteCard(
-              note: search.nearest!,
-              strings: nexCardStrings(context),
-              onTap: () => onOpen(search.nearest!),
+        SliverIgnorePointer(
+          ignoring: holdResults,
+          sliver: SliverToBoxAdapter(
+            child: TapRegion(
+              groupId: nexSearchTapGroup,
+              child: NoteCard(
+                note: search.nearest!,
+                strings: nexCardStrings(context),
+                onTap: () => onOpen(search.nearest!),
+              ),
             ),
           ),
         ),
@@ -247,98 +254,111 @@ List<Widget> searchResultSlivers({
             NexSpacing.sm,
           ),
           child: Text(
-            l10n.resultCount(search.results.length),
+            nexDigits(
+              l10n.resultCount(search.results.length),
+              persian: Localizations.localeOf(context).languageCode == 'fa',
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ),
       ),
-    SliverList.builder(
-      itemCount: search.results.length,
-      // A result that stays in the list as the query grows keeps its place
-      // and its state, rather than playing its entrance again.
-      findChildIndexCallback: (key) {
-        if (key is! ValueKey<String>) return null;
-        return resultAt[key.value];
-      },
-      itemBuilder: (context, index) {
-        final note = search.results[index];
-        final card = NoteCard(
-          note: note,
-          strings: cardStrings,
-          onTap: () => onOpen(note),
-        );
-        // Small notes above a card that say why it is here when the query
-        // alone would not: it matched by meaning (W2.2), or it is a note put
-        // to one side — the home screen does not show it, so search is the one
-        // place that has to say it is still there.
-        Widget marker(IconData icon, String text) => Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            NexSpacing.lg,
-            NexSpacing.xs,
-            NexSpacing.lg,
-            0,
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: NexSpacing.xs),
-              Text(
-                text,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+    SliverIgnorePointer(
+      ignoring: holdResults,
+      sliver: SliverList.builder(
+        itemCount: search.results.length,
+        // A result that stays in the list as the query grows keeps its place
+        // and its state, rather than playing its entrance again.
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<String>) return null;
+          return resultAt[key.value];
+        },
+        itemBuilder: (context, index) {
+          final note = search.results[index];
+          final card = NoteCard(
+            note: note,
+            strings: cardStrings,
+            onTap: () => onOpen(note),
+          );
+          // Small notes above a card that say why it is here when the query
+          // alone would not: it matched by meaning (W2.2), or it is a note put
+          // to one side — the home screen does not show it, so search is the one
+          // place that has to say it is still there.
+          Widget marker(IconData icon, String text) => Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.lg,
+              NexSpacing.xs,
+              NexSpacing.lg,
+              0,
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: NexSpacing.xs),
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-        final markers = <Widget>[
-          if (search.meaningOnly.contains(note.id))
-            marker(Icons.auto_awesome, l10n.searchByMeaning),
-          if (note.isSetAside())
-            marker(Icons.archive_outlined, l10n.setAsideMark),
-        ];
-        final result = TapRegion(
-          groupId: nexSearchTapGroup,
-          // Ranked in with the rest (W2.2), and marked: a note that shares
-          // no word with the query needs a reason to be in the list.
-          child: markers.isEmpty
-              ? card
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [...markers, card],
-                ),
-        );
-        return _Arrive(key: ValueKey(note.id), index: index, child: result);
-      },
+              ],
+            ),
+          );
+          final markers = <Widget>[
+            if (search.meaningOnly.contains(note.id))
+              marker(Icons.auto_awesome, l10n.searchByMeaning),
+            if (note.isSetAside())
+              marker(Icons.archive_outlined, l10n.setAsideMark),
+          ];
+          final result = TapRegion(
+            groupId: nexSearchTapGroup,
+            // Ranked in with the rest (W2.2), and marked: a note that shares
+            // no word with the query needs a reason to be in the list.
+            child: markers.isEmpty
+                ? card
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [...markers, card],
+                  ),
+          );
+          return _Arrive(key: ValueKey(note.id), index: index, child: result);
+        },
+      ),
     ),
     if (search.hasMore)
       SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.all(NexSpacing.md),
-          child: Column(
-            children: [
-              if (search.pageFailed)
-                Text(l10n.searchFailed, style: theme.textTheme.bodySmall),
-              TextButton.icon(
-                onPressed: search.loadingMore
-                    ? null
-                    : () => unawaited(search.loadMore()),
-                icon: search.loadingMore
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        // Frozen at half-turned under reduce-motion (F-08).
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? 0.5
-                              : null,
-                        ),
-                      )
-                    : const Icon(Icons.expand_more),
-                label: Text(search.pageFailed ? l10n.retry : l10n.searchMore),
-              ),
-            ],
+        child: TapRegion(
+          groupId: nexSearchTapGroup,
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.md),
+            child: Column(
+              children: [
+                if (search.pageFailed)
+                  Text(l10n.searchFailed, style: theme.textTheme.bodySmall),
+                TextButton.icon(
+                  onPressed: search.loadingMore
+                      ? null
+                      : () => unawaited(search.loadMore()),
+                  icon: search.loadingMore
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          // Frozen at half-turned under reduce-motion (F-08).
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            value: MediaQuery.disableAnimationsOf(context)
+                                ? 0.5
+                                : null,
+                          ),
+                        )
+                      : const Icon(Icons.expand_more),
+                  label: Text(search.pageFailed ? l10n.retry : l10n.searchMore),
+                ),
+              ],
+            ),
           ),
         ),
       ),

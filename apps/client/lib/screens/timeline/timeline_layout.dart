@@ -104,7 +104,7 @@ extension _TimelineLayout on TimelineScreenState {
                                     ? null
                                     : _FilterButton(
                                         inField: true,
-                                        active: otherFilters,
+                                        active: _model.filtering,
                                         onPressed: () {
                                           if (_claimedByOverlay()) return;
                                           unawaited(_pickFilters());
@@ -146,6 +146,21 @@ extension _TimelineLayout on TimelineScreenState {
               icon: const Icon(Icons.search),
               // Not in the middle of picking notes (2.8.6).
               onPressed: _selecting ? null : () => unawaited(revealSearch()),
+            ),
+          // With both the search field and the tag row off, the app bar keeps
+          // filters and saved views reachable on both phone and desktop.
+          if (!widget.preferences.showSearchField && !_searching && !showTagRow)
+            _FilterButton(
+              buttonKey: const ValueKey('home-filter-in-bar'),
+              inField: true,
+              enabled: !_selecting,
+              active: desktop
+                  ? (otherFilters || _model.onlyUntagged)
+                  : _model.filtering,
+              onPressed: () {
+                if (_claimedByOverlay()) return;
+                unawaited(_pickFilters());
+              },
             ),
           if (!_searching)
             if (desktop)
@@ -341,13 +356,17 @@ extension _TimelineLayout on TimelineScreenState {
                                     onSubmitted: _submitSearch,
                                     onClear: _clearOrExitSearch,
                                     filterCount: _search.activeFilterCount,
-                                    trailing: NexTapGuarded(
-                                      controller: _guard,
-                                      child: _FilterButton(
-                                        round: true,
-                                        active: otherFilters,
-                                        onPressed: () =>
-                                            unawaited(_pickFilters()),
+                                    trailing: _quietWhilePicking(
+                                      NexTapGuarded(
+                                        controller: _guard,
+                                        child: _FilterButton(
+                                          round: true,
+                                          active:
+                                              otherFilters ||
+                                              _model.onlyUntagged,
+                                          onPressed: () =>
+                                              unawaited(_pickFilters()),
+                                        ),
                                       ),
                                     ),
                                     onShowFilters: () => unawaited(

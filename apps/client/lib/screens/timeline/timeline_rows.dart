@@ -256,6 +256,9 @@ extension _TimelineRows on TimelineScreenState {
   void _onModelChange() {
     if (!mounted) return;
     _syncHomeScrollWithFilter();
+    if (_selected.isNotEmpty && _model.all != null) {
+      _selected.removeWhere((id) => _model.byId(id) == null);
+    }
     final kind = _model.lastChange;
     if (kind == TimelineChange.folds) {
       _groupFoldPulse.value++;

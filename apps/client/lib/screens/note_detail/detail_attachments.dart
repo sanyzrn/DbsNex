@@ -379,11 +379,10 @@ extension _DetailAttachments on _NoteDetailSheetState {
     // video stored the same way must open its player.
     final look = AttachmentTile.lookOf(attachment);
     if (look == AttachmentLook.photo &&
-        !await _imageFileDecodes(attachment.mediaUri)) {
-      if (mounted) _toast(l10n.mediaUnavailable);
+        !_looksLikeImageFile(attachment.mediaUri)) {
+      _toast(l10n.mediaUnavailable);
       return;
     }
-    if (!mounted) return;
     switch (look) {
       case AttachmentLook.photo:
         final note = _note;
@@ -412,24 +411,14 @@ extension _DetailAttachments on _NoteDetailSheetState {
   /// order — opened at [at].
   Future<void> _openGallery(Note note, {required String at}) async {
     final own = note.type == NoteType.photo ? note.mediaUri : null;
-    final candidates = [
-      if (own != null && File(own).existsSync())
+    final photos = [
+      if (own != null && _looksLikeImageFile(own))
         NexGalleryPhoto(own, caption: note.caption),
       for (final attachment in _attachments)
         if (AttachmentTile.lookOf(attachment) == AttachmentLook.photo &&
-            File(attachment.mediaUri).existsSync())
+            _looksLikeImageFile(attachment.mediaUri))
           NexGalleryPhoto(attachment.mediaUri, caption: attachment.caption),
     ];
-    // Drop a file that exists but will not decode before it can become an
-    // empty page beside real photos.
-    final readable = await Future.wait([
-      for (final photo in candidates) _imageFileDecodes(photo.path),
-    ]);
-    final photos = [
-      for (var i = 0; i < candidates.length; i++)
-        if (readable[i]) candidates[i],
-    ];
-    if (!mounted) return;
     if (photos.isEmpty) {
       _toast(AppLocalizations.of(context).mediaUnavailable);
       return;

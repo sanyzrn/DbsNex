@@ -521,12 +521,18 @@ extension _TimelineNoteActions on TimelineScreenState {
   /// the pinned cards sit. The same scroll the search reveal takes, never a
   /// jump that would read as the list teleporting.
   Future<void> _scrollToPinned() async {
+    if (!mounted) return;
+    if (_model.collapsedGroups.contains('pinned')) {
+      await _toggleGroup('pinned');
+      if (!mounted) return;
+    }
     if (!_scroll.hasClients || _scroll.offset == 0) return;
-    await _scroll.animateTo(
-      0,
-      duration: NexMotion.standard,
-      curve: NexMotion.curve,
-    );
+    final duration = NexMotion.of(context, NexMotion.standard);
+    if (duration == Duration.zero) {
+      _scroll.jumpTo(0);
+      return;
+    }
+    await _scroll.animateTo(0, duration: duration, curve: NexMotion.curve);
   }
 
   /// A tap on a card, which means two different things depending on what the
@@ -635,7 +641,10 @@ extension _TimelineNoteActions on TimelineScreenState {
     }
     // Opened and closed after a "remove when done" reminder rang: it is
     // answered, and the note goes to Recently deleted with an Undo (2.8.4).
-    if (await widget.services.clearAnswered(note.id)) return;
+    if (await widget.services.clearAnswered(note.id)) {
+      if (mounted && _searching) await _search.run();
+      return;
+    }
     // Most edits have already refreshed the stream inside their save path.
     // A checklist tick or another metadata-only write may not have done so;
     // compare one row before deciding whether the full timeline is stale.

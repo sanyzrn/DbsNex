@@ -177,7 +177,12 @@ extension TimelineCommands on TimelineScreenState {
               _tick();
               _gridMotion.arm(ids, restoring: true);
             }
-            unawaited(services.undeleteNotes(ids));
+            unawaited(() async {
+              await services.undeleteNotes(ids);
+              // Notes older than the timeline window do not change the window
+              // snapshot, so refresh open search results directly.
+              if (mounted && _searching) unawaited(_search.run());
+            }());
           },
         ),
       ),
@@ -208,13 +213,21 @@ extension TimelineCommands on TimelineScreenState {
 
   /// Shows only the notes with [tagId], or all of them if that is already the
   /// one on show.
-  Future<void> showOnlyTag(String tagId) => _model.selectTags(
-    _model.selectedTagIds.length == 1 && _model.selectedTagIds.contains(tagId)
-        ? const {}
-        : {tagId},
-  );
+  Future<void> showOnlyTag(String tagId) {
+    if (_searching) _exitSearch(restorePosition: false);
+    if (_selecting) _endSelection();
+    return _model.selectTags(
+      _model.selectedTagIds.length == 1 && _model.selectedTagIds.contains(tagId)
+          ? const {}
+          : {tagId},
+    );
+  }
 
-  Future<void> clearFilterForRail() => _model.clearFilters();
+  Future<void> clearFilterForRail() {
+    if (_searching) _exitSearch(restorePosition: false);
+    if (_selecting) _endSelection();
+    return _model.clearFilters();
+  }
 
   // Search and filter commands share the timeline's existing state.
 
@@ -240,11 +253,12 @@ extension TimelineCommands on TimelineScreenState {
       _homeOffsetBeforeSearch = _scroll.hasClients ? _scroll.offset : 0;
     }
     if (_scroll.hasClients && _scroll.offset > 0) {
-      await _scroll.animateTo(
-        0,
-        duration: NexMotion.standard,
-        curve: NexMotion.curve,
-      );
+      final duration = NexMotion.of(context, NexMotion.standard);
+      if (duration == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        await _scroll.animateTo(0, duration: duration, curve: NexMotion.curve);
+      }
     }
     if (!mounted) return;
     _cardMorph.reset();
@@ -276,11 +290,16 @@ extension TimelineCommands on TimelineScreenState {
     if (!_searching) {
       _homeOffsetBeforeSearch = _scroll.hasClients ? _scroll.offset : 0;
       if (_scroll.hasClients && _scroll.offset > 0) {
-        await _scroll.animateTo(
-          0,
-          duration: NexMotion.standard,
-          curve: NexMotion.curve,
-        );
+        final duration = NexMotion.of(context, NexMotion.standard);
+        if (duration == Duration.zero) {
+          _scroll.jumpTo(0);
+        } else {
+          await _scroll.animateTo(
+            0,
+            duration: duration,
+            curve: NexMotion.curve,
+          );
+        }
       }
       if (!mounted) return;
       _cardMorph.reset();
@@ -360,6 +379,8 @@ extension TimelineCommands on TimelineScreenState {
   /// same clamp until the extent reaches the saved place.
   void _jumpHomeScrollAfterFrame(double offset) {
     final generation = ++_homeScrollJump;
+    double? lastMaxExtent;
+    var settledFrames = 0;
     void attempt(int frame) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _searching || generation != _homeScrollJump) return;
@@ -367,12 +388,21 @@ extension TimelineCommands on TimelineScreenState {
         final position = _scroll.position;
         if (!position.hasContentDimensions) return;
         if (position.userScrollDirection != ScrollDirection.idle) return;
-        final target = offset.clamp(
-          position.minScrollExtent,
-          position.maxScrollExtent,
-        );
-        if ((position.pixels - target).abs() > 0.5) position.jumpTo(target);
-        if (target < offset - 0.5 && frame < 40) attempt(frame + 1);
+        final maxExtent = position.maxScrollExtent;
+        final target = offset.clamp(position.minScrollExtent, maxExtent);
+        if ((position.pixels - target).abs() > 0.5) {
+          position.jumpTo(target);
+          _updateStickyDay();
+        }
+        if (target >= offset - 0.5) return;
+        if (lastMaxExtent != null && (maxExtent - lastMaxExtent!).abs() < 0.5) {
+          settledFrames++;
+          if (settledFrames >= 2) return;
+        } else {
+          settledFrames = 0;
+        }
+        lastMaxExtent = maxExtent;
+        if (frame < 40) attempt(frame + 1);
       });
     }
 

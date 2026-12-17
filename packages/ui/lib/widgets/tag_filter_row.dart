@@ -282,7 +282,12 @@ class _Pill extends StatelessWidget {
                 if (count != null) ...[
                   const SizedBox(width: 5),
                   Text(
-                    '$count',
+                    nexDigits(
+                      '$count',
+                      persian:
+                          Localizations.maybeLocaleOf(context)?.languageCode ==
+                          'fa',
+                    ),
                     textDirection: TextDirection.ltr,
                     // A real number a person reads to judge a filter, at the
                     // caption floor and full alpha — the 10px 60% label it

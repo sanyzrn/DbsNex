@@ -45,6 +45,14 @@ extension _TimelineBody on TimelineScreenState {
                 l10n.filters,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              trailing: _model.filtering
+                  ? TextButton(
+                      key: const ValueKey('home-filter-clear'),
+                      onPressed: () =>
+                          Navigator.pop(ctx, const _ClearFiltersChoice()),
+                      child: Text(l10n.clearFilters),
+                    )
+                  : null,
             ),
             for (final type in <NoteType?>[null, ...nexShelfTypeOrder])
               ListTile(
@@ -160,6 +168,8 @@ extension _TimelineBody on TimelineScreenState {
         await _selectOnlyReminders(only);
       case _SavedViewChoice(:final view):
         await openSavedView(view);
+      case _ClearFiltersChoice():
+        await _clearFilters();
     }
   }
 
@@ -497,30 +507,32 @@ extension _TimelineBody on TimelineScreenState {
           _search.query.text.trim().isNotEmpty &&
           _searchFocus.hasFocus &&
           MediaQuery.viewInsetsOf(context).bottom > 0;
-      return [
-        for (final sliver in searchResultSlivers(
-          context: context,
-          search: _search,
-          preferences: widget.preferences,
-          onUseSaved: (query) {
-            _search.query.text = query;
-            _search.run();
-          },
-          onSelectView: (view) => unawaited(_applySavedView(view)),
-          onOpen: (note) {
-            unawaited(widget.preferences.rememberSearch(_search.query.text));
-            if (_searchStarted case final started?) {
-              NexMetrics.shared.record(NexMetric.searchToOpen, started.elapsed);
-              _searchStarted = null;
-            }
-            // The field gives up its focus first: kept, it was handed back when
-            // the note closed, and the keyboard came up again unasked.
-            _searchFocus.unfocus();
-            unawaited(_openNote(note));
-          },
-        ))
-          SliverIgnorePointer(ignoring: hold, sliver: sliver),
-      ];
+      return searchResultSlivers(
+        context: context,
+        search: _search,
+        preferences: widget.preferences,
+        holdResults: hold,
+        onUseSaved: (query) {
+          _search.query.value = TextEditingValue(
+            text: query,
+            selection: TextSelection.collapsed(offset: query.length),
+          );
+          _searchFocus.unfocus();
+          unawaited(_search.run());
+        },
+        onSelectView: (view) => unawaited(_applySavedView(view)),
+        onOpen: (note) {
+          unawaited(widget.preferences.rememberSearch(_search.query.text));
+          if (_searchStarted case final started?) {
+            NexMetrics.shared.record(NexMetric.searchToOpen, started.elapsed);
+            _searchStarted = null;
+          }
+          // The field gives up its focus first: kept, it was handed back when
+          // the note closed, and the keyboard came up again unasked.
+          _searchFocus.unfocus();
+          unawaited(_openNote(note));
+        },
+      );
     }
 
     // Three states, not two. "Not loaded yet" was indistinguishable from
@@ -676,6 +688,7 @@ extension _TimelineBody on TimelineScreenState {
                           isLeading
                               ? widget.preferences.leadingAction
                               : widget.preferences.trailingAction,
+                          pinned: note.pinnedAt != null,
                         ),
                   onAction: (action) => unawaited(_runSwipe(action, note)),
                   child: NoteContextMenu(
