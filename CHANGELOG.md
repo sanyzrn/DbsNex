@@ -2,12 +2,17 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Home fits narrow screens better.** Search keeps space to type, and the navigation bar fits without overflowing.
+- **An empty Home stays up to date.** The date and greeting refresh at midnight even when there are no notes.
+
 ## v2.12.6
 
 - **Clearer Home layout choices.** The Home layout panel names each choice and highlights the one in use.
 - **More room for large text on small screens.** Home layout and the note toolbar give labels more room, and Home keeps the date readable.
-- **Keep your place on Home.** Note groups update at midnight, a date and greeting on an empty Home still move on at midnight, changing grouping preserves the note you were reading even under its second tag, and a pinch leaves selected cards in view.
-- **Search and menus fit smaller screens.** The Home search field adapts to the available space; on the narrowest phones the Nex wordmark steps aside so the field keeps room to type, and the bottom bar keeps full tap targets without overflowing. Menus can open in the direction with more room.
+- **Keep your place on Home.** Note groups update at midnight, changing grouping preserves the note you were reading even under its second tag, and a pinch leaves selected cards in view.
+- **Search and menus fit smaller screens.** The Home search field adapts to the available space, and menus can open in the direction with more room.
 - **Tidier note actions and Vault shortcuts.** Caption, tag and attachment buttons stay close together, while the Home Vault shortcuts share one compact capsule with a single lock indicator. The pin symbol in Module Settings and Private Vault is smaller, without shrinking its tap area.
 
 ## v2.12.5

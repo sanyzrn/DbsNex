@@ -497,9 +497,6 @@ class TimelineScreenState extends State<TimelineScreen>
     _model.addListener(_onModelChanged);
     _wireRinging();
     _listenForBriefChanges();
-    // The date and the greeting turn at their boundary whether or not the
-    // library has anything in it yet: an empty home left open overnight used
-    // to keep yesterday's words until the next capture or resume.
     _scheduleGreetingRollover();
     _restoreSponsorOnLaunch();
     _model.listen((delivered) {
