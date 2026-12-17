@@ -327,12 +327,28 @@ void main() {
       final add = key('module-cycle-quick-add');
       final remove = key('module-cycle-quick-remove');
       final fill = key('module-cycle-fill');
+      final glyph = find.descendant(
+        of: row,
+        matching: find.byType(ModuleInstallGlyph),
+      );
+      ModuleInstallPhase glyphPhase() =>
+          tester.widget<ModuleInstallGlyph>(glyph).phase;
+      bool paintsOrbit() => tester
+          .widgetList<CustomPaint>(
+            find.descendant(of: glyph, matching: find.byType(CustomPaint)),
+          )
+          .any((paint) => paint.painter != null);
+
       final size = tester.getSize(row);
+      expect(glyphPhase(), ModuleInstallPhase.idle);
+      expect(paintsOrbit(), isFalse);
       await tester.tap(add);
       await tester.pump();
       await tester.pump(moduleInstallTime ~/ 2);
       expect(fill, findsOneWidget);
       expect(tester.getSize(fill), size);
+      expect(glyphPhase(), ModuleInstallPhase.installing);
+      expect(paintsOrbit(), isTrue);
       expect(tester.getSize(row), size);
       expect(find.byType(ModuleInstallProgress), findsNothing);
       expect(add, findsNothing);
@@ -342,6 +358,8 @@ void main() {
       expect(prefs.cycleEnabled, isTrue);
       expect(fill, findsNothing);
       expect(remove, findsOneWidget);
+      expect(glyphPhase(), ModuleInstallPhase.idle);
+      expect(paintsOrbit(), isFalse);
       expect(tester.getSize(row), size);
       expect(find.text('Cycle is in Modules now'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
@@ -355,6 +373,8 @@ void main() {
         await tester.pump(moduleRemoveTime ~/ 12);
       }
       expect(fill, findsOneWidget);
+      expect(glyphPhase(), ModuleInstallPhase.removing);
+      expect(paintsOrbit(), isTrue);
       expect(tester.getSize(row), size);
       expect(add, findsNothing);
       expect(remove, findsNothing);
@@ -362,6 +382,8 @@ void main() {
       expect(prefs.cycleEnabled, isFalse);
       expect(add, findsOneWidget);
       expect(fill, findsNothing);
+      expect(glyphPhase(), ModuleInstallPhase.idle);
+      expect(paintsOrbit(), isFalse);
       expect(tester.getSize(row), size);
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
