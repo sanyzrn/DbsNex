@@ -238,12 +238,15 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     if (widget.editOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await _reload();
-        if (!mounted) return;
-        if (_note?.type == NoteType.text) {
+        final note = _note;
+        if (!mounted || note == null || note.isSetAside()) return;
+        if (note.type == NoteType.text) {
           await _editContent();
-        } else if (_note?.type == NoteType.checklist) {
+        } else if (note.type == NoteType.checklist) {
           await _editChecklist();
-        } else if (_note?.type == NoteType.photo) {
+        } else if (note.type == NoteType.photo &&
+            note.mediaUri != null &&
+            _looksLikeImageFile(note.mediaUri!)) {
           await _editImage();
         } else {
           await _editCaption();
@@ -251,7 +254,12 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       });
     }
     if (widget.focusAddTag) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _addTag());
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await _reload();
+        final note = _note;
+        if (!mounted || note == null || note.isSetAside()) return;
+        await _addTag();
+      });
     }
     if (widget.runOnOpen case final action?) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -453,7 +461,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     // (2.3.3): what changes it, schedules it or asks AI about it waits.
     final archived = note.isSetAside();
     final isText = note.type == NoteType.text && !archived;
-    final hasMedia = note.mediaUri != null;
+    final hasMedia = note.mediaUri != null && File(note.mediaUri!).existsSync();
     final copyable = _copyableText(note) != null;
     // A text-only note exports the same source it copies. Generate the file
     // name and export content only when Save is actually pressed.
@@ -467,7 +475,8 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
         (note.type == NoteType.photo ||
             (note.type == NoteType.file &&
                 NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
-                    NexFileKind.image));
+                    NexFileKind.image)) &&
+        _looksLikeImageFile(note.mediaUri!);
     final screenHeight = MediaQuery.sizeOf(context).height;
     // The sheet is as tall as what is in it, up to almost the whole screen.
     //

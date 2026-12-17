@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/route_observer.dart';
 import '../platform/video_preview.dart';
+import 'card_audio.dart';
 import 'inline_video_frame.dart';
 
 /// Local video in Nex's reading surface. A decoder is created only after
@@ -106,6 +107,7 @@ class _NexVideoPlayerState extends State<NexVideoPlayer>
   }
 
   void _activate() {
+    unawaited(NexCardAudio.instance.stop());
     if (_active != this) _active?._pause();
     _active = this;
   }

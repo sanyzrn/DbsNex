@@ -92,6 +92,7 @@ class TranslateSheet extends StatefulWidget {
 class _TranslateSheetState extends State<TranslateSheet> {
   late _TranslationWorkspace _job;
   bool _attached = false;
+  bool _savingNote = false;
   NexTranslationLanguage get _target => _job.target;
   String? get _result => _job.result.isEmpty ? null : _job.result;
   bool get _loading => _job.loading;
@@ -182,13 +183,29 @@ class _TranslateSheetState extends State<TranslateSheet> {
   }
 
   Future<void> _keep(String text) async {
+    if (_savingNote) return;
     final host = NexBannerHost.of(context);
-    final message = AppLocalizations.of(context).translateSaved;
-    await widget.services.captureText(text);
-    unawaited(widget.services.refreshTimeline());
-    if (!mounted) return;
-    nexBump();
-    host?.show(message: message, haptics: widget.preferences.haptics);
+    final l10n = AppLocalizations.of(context);
+    setState(() => _savingNote = true);
+    try {
+      await widget.services.captureText(text);
+      unawaited(widget.services.refreshTimeline());
+      if (!mounted) return;
+      nexBump();
+      host?.show(
+        message: l10n.translateSaved,
+        haptics: widget.preferences.haptics,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      host?.show(
+        message: l10n.captureFailed,
+        kind: NexBannerKind.failed,
+        haptics: widget.preferences.haptics,
+      );
+    } finally {
+      if (mounted) setState(() => _savingNote = false);
+    }
   }
 
   String _name(String code, AppLocalizations l10n) {
@@ -363,8 +380,8 @@ class _TranslateSheetState extends State<TranslateSheet> {
           ),
           const SizedBox(height: NexSpacing.sm),
           LinearProgressIndicator(
-            value: _job.chunks.isEmpty
-                ? 0
+            value: _job.chunks.isEmpty || _job.completedChunks == 0
+                ? (MediaQuery.disableAnimationsOf(context) ? 0.5 : null)
                 : _job.completedChunks / _job.chunks.length,
           ),
           const SizedBox(height: NexSpacing.md),
@@ -376,22 +393,18 @@ class _TranslateSheetState extends State<TranslateSheet> {
                   padding: const EdgeInsets.symmetric(
                     horizontal: NexSpacing.sm,
                   ),
-                  child: AnimatedOpacity(
-                    opacity: 1,
-                    duration: NexMotion.standard,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 280),
-                      child: SingleChildScrollView(
-                        primary: false,
-                        // The translation's direction comes from the
-                        // translation, not from the note it came from.
-                        child: NexTextSurface(
-                          result,
-                          key: const ValueKey('translation-result'),
-                          selectable: true,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.65,
-                          ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      // The translation's direction comes from the
+                      // translation, not from the note it came from.
+                      child: NexTextSurface(
+                        result,
+                        key: const ValueKey('translation-result'),
+                        selectable: true,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.65,
                         ),
                       ),
                     ),
@@ -460,7 +473,9 @@ class _TranslateSheetState extends State<TranslateSheet> {
                   label: Text(l10n.aiAddToCaption),
                 ),
               TextButton.icon(
-                onPressed: _loading ? null : () => unawaited(_keep(result)),
+                onPressed: _loading || _savingNote
+                    ? null
+                    : () => unawaited(_keep(result)),
                 icon: const Icon(Icons.note_add_outlined, size: 18),
                 label: Text(l10n.translateSaveAsNote),
               ),

@@ -170,9 +170,20 @@ class _FoldedNoteState extends State<FoldedNote> {
     var count = 0;
     var end = 0;
     for (final character in text.characters) {
-      if (++count > _foldCharacters ||
-          (character.endsWith('\n') && ++lines > _foldLines)) {
-        return '${text.substring(0, end)}…';
+      final hitChars = ++count > _foldCharacters;
+      final hitLines = character.endsWith('\n') && ++lines > _foldLines;
+      if (hitChars || hitLines) {
+        var cut = end;
+        // When folding on the character cap, step back to a nearby whitespace
+        // boundary instead of slicing a word in half.
+        if (hitChars && !hitLines && cut > 0) {
+          final prefix = text.substring(0, cut);
+          final space = prefix.lastIndexOf(RegExp(r'\s'));
+          if (space >= cut - 24 && space > cut ~/ 2) {
+            cut = space;
+          }
+        }
+        return '${text.substring(0, cut).trimRight()}…';
       }
       end += character.length;
     }
@@ -378,11 +389,12 @@ class _FoldedNoteState extends State<FoldedNote> {
       levelHighlight: true,
       child: _literalHtml
           ? _htmlSource(text, style)
-          : (widget.markdown ?? nexLooksLikeMarkdown(text))
+          : _sliceMarkdown
           ? NexMarkdown(
               text,
               selectable: false,
               preserveLineBreaks: true,
+              direction: widget.markdown == true ? _sliceDirection : null,
               useFirstStrongDirection: widget.markdown == null,
               onTapLink: widget.onTapLink,
               onHoldLink: widget.onHoldLink,

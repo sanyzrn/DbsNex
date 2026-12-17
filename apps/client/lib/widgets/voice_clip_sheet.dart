@@ -6,6 +6,8 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/voice_spool.dart';
+import 'card_audio.dart';
 import 'nex_dialog.dart';
 import 'steady_position.dart';
 import 'voice_player.dart';
@@ -53,7 +55,11 @@ class _VoiceClipSheetState extends State<VoiceClipSheet> {
 
   Future<void> _load() async {
     try {
-      final length = await _player.setFilePath(widget.attachment.mediaUri);
+      unawaited(NexCardAudio.instance.stop());
+      final path = widget.attachment.kind == AttachmentKind.voice
+          ? await NexVoiceSpool.playable(widget.attachment.mediaUri)
+          : widget.attachment.mediaUri;
+      final length = await _player.setFilePath(path);
       if (!mounted) return;
       setState(() {
         _ready = true;
@@ -78,9 +84,16 @@ class _VoiceClipSheetState extends State<VoiceClipSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final caption = widget.attachment.caption?.trim() ?? '';
+    final name = widget.attachment.name?.trim() ?? '';
+    final title = caption.isNotEmpty
+        ? caption
+        : name.isNotEmpty
+        ? name
+        : l10n.attachVoice;
+    final hasCustomTitle = caption.isNotEmpty || name.isNotEmpty;
     final said = widget.attachment.transcriptText?.trim() ?? '';
     return NexSheetBody(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           NexSpacing.lg,
           NexSpacing.sm,
@@ -92,9 +105,9 @@ class _VoiceClipSheetState extends State<VoiceClipSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              caption.isEmpty ? l10n.attachVoice : caption,
+              title,
               style: theme.textTheme.titleMedium,
-              textDirection: caption.isEmpty ? null : nexDirectionOf(caption),
+              textDirection: hasCustomTitle ? nexDirectionOf(title) : null,
             ),
             const SizedBox(height: NexSpacing.md),
             if (_failed)
@@ -107,9 +120,9 @@ class _VoiceClipSheetState extends State<VoiceClipSheet> {
               ),
             if (said.isNotEmpty) ...[
               const SizedBox(height: NexSpacing.md),
-              Text(
+              NexTextSurface(
                 said,
-                textDirection: nexDirectionOf(said),
+                selectable: true,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                   height: 1.5,

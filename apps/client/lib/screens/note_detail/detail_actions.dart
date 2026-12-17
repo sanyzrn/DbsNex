@@ -326,9 +326,20 @@ extension _DetailActions on _NoteDetailSheetState {
       context,
       current: note.originalFilename ?? '',
     );
-    if (name == null || !mounted) return;
-    await widget.services.updateNote(note.id, name);
-    await _reload();
+    if (name == null || !mounted || name == note.originalFilename) return;
+    try {
+      await widget.services.updateNote(note.id, name);
+      await _reload();
+    } catch (error) {
+      unawaited(NexCrashLog.handled('detail.rename', error));
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).captureFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+    }
   }
 
   Future<void> _convertMarkdown() async {
@@ -462,10 +473,21 @@ extension _DetailActions on _NoteDetailSheetState {
       preferences.editorDrafts?.clear('checklist-${note.id}');
       return;
     }
-    await widget.services.updateNote(note.id, content);
-    preferences.editorDrafts?.clear('checklist-${note.id}');
-    await widget.services.refreshTimeline();
-    await _reload();
+    try {
+      await widget.services.updateNote(note.id, content);
+      preferences.editorDrafts?.clear('checklist-${note.id}');
+      await widget.services.refreshTimeline();
+      await _reload();
+    } catch (error) {
+      unawaited(NexCrashLog.handled('detail.editChecklist', error));
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).captureFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+    }
   }
 
   /// The reminder menu: four times someone actually means, and a picker.
@@ -495,23 +517,39 @@ extension _DetailActions on _NoteDetailSheetState {
   /// it needed to show was the one list it did not have.
   Future<void> _addTag() async {
     final note = _note;
+    if (note == null || note.isSetAside()) return;
     final all = await widget.services.listTags();
     if (!mounted) return;
     final choices = await TagPickerSheet.show(
       context,
       tags: all,
-      alreadyOn: note?.tags.map((t) => t.id).toSet() ?? const {},
+      alreadyOn: note.tags.map((t) => t.id).toSet(),
     );
     if (choices == null || choices.isEmpty || !mounted) return;
+    var failed = false;
     for (final choice in choices) {
-      await widget.services.addTag(
-        noteId: widget.noteId,
-        name: choice.tag?.name ?? choice.name!,
-        color: choice.color,
-      );
+      try {
+        await widget.services.addTag(
+          noteId: widget.noteId,
+          name: choice.tag?.name ?? choice.name!,
+          color: choice.color,
+        );
+      } on StateError {
+        break;
+      } catch (error) {
+        unawaited(NexCrashLog.handled('detail.addTag', error));
+        failed = true;
+      }
     }
     await widget.services.refreshTimeline();
     await _reload();
+    if (failed && mounted) {
+      nexShowBanner(
+        context,
+        message: AppLocalizations.of(context).captureFailed,
+        kind: NexBannerKind.failed,
+      );
+    }
   }
 
   /// The ✕ on a tag chip. It used to be a one-way door: the tag left with
@@ -634,9 +672,21 @@ extension _DetailActions on _NoteDetailSheetState {
       noteId: note.id,
     );
     if (value == null) return;
-    await widget.services.setCaption(widget.noteId, value);
     preferences.editorDrafts?.clear('caption-${note.id}');
-    await widget.services.refreshTimeline();
-    await _reload();
+    if (value == (note.caption ?? '')) return;
+    try {
+      await widget.services.setCaption(widget.noteId, value);
+      await widget.services.refreshTimeline();
+      await _reload();
+    } catch (error) {
+      unawaited(NexCrashLog.handled('detail.editCaption', error));
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).captureFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+    }
   }
 }

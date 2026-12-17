@@ -466,7 +466,9 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                     visible: showUndo,
                     child: Padding(
                       padding: const EdgeInsets.only(top: NexSpacing.sm),
-                      child: _UndoBar(onUndo: _undoLast),
+                      child: _UndoBar(
+                        onUndo: _running == null ? _undoLast : null,
+                      ),
                     ),
                   ),
                   NexReveal(
@@ -505,13 +507,10 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                           icon: AnimatedSwitcher(
                             duration: NexMotion.of(context, NexMotion.fast),
                             child: _running != null
-                                ? const SizedBox(
-                                    key: ValueKey('editor-working'),
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                                ? _busySpinner(
+                                    context,
+                                    22,
+                                    key: const ValueKey('editor-working'),
                                   )
                                 : Icon(
                                     _aiTrayOpen
@@ -646,14 +645,17 @@ class _HistoryButtonsState extends State<_HistoryButtons> {
 class _UndoBar extends StatelessWidget {
   const _UndoBar({required this.onUndo});
 
-  final VoidCallback onUndo;
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.only(left: NexSpacing.md, right: NexSpacing.sm),
+      padding: const EdgeInsetsDirectional.only(
+        start: NexSpacing.md,
+        end: NexSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(NexRadius.md),
@@ -695,18 +697,6 @@ class _AiActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final chips = [
-      for (final style in NexRewriteStyle.values)
-        _StyleChip(
-          key: ValueKey(style),
-          label: _label(l10n, style),
-          icon: _icon(style),
-          busy: running == style,
-          // One at a time. A second request while the first is in flight
-          // would be two answers racing for the same field.
-          onTap: !enabled || running != null ? null : () => onPick(style),
-        ),
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -721,15 +711,48 @@ class _AiActions extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final chip in chips)
+              for (final style in NexRewriteStyle.values)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-                  child: chip,
+                  child: _styleChip(context, l10n, style),
                 ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _styleChip(
+    BuildContext context,
+    AppLocalizations l10n,
+    NexRewriteStyle style,
+  ) {
+    final busy = running == style;
+    // One at a time: avoid two rewrites racing for the field.
+    final onTap = !enabled || running != null ? null : () => onPick(style);
+    return NexPress(
+      key: ValueKey(style),
+      enabled: onTap != null,
+      child: AnimatedScale(
+        scale: busy ? 1.035 : 1,
+        duration: NexMotion.of(context, NexMotion.standard),
+        curve: NexMotion.curve,
+        child: ActionChip(
+          avatar: AnimatedSwitcher(
+            duration: NexMotion.of(context, NexMotion.fast),
+            child: busy
+                ? _busySpinner(context, 14)
+                : Icon(
+                    _icon(style),
+                    size: 18,
+                    key: const ValueKey('style-icon'),
+                  ),
+          ),
+          label: Text(_label(l10n, style)),
+          onPressed: onTap,
+        ),
+      ),
     );
   }
 
@@ -743,9 +766,6 @@ class _AiActions extends StatelessWidget {
         NexRewriteStyle.simple => l10n.aiEditSimple,
       };
 
-  /// A glyph each, because six chips of pure text read as a paragraph of
-  /// buttons. None of them is a picture of the writing — they are pictures of
-  /// the *act*: a wand, a tick, a tie.
   static IconData _icon(NexRewriteStyle style) => switch (style) {
     NexRewriteStyle.autoStyle => Icons.auto_fix_high_outlined,
     NexRewriteStyle.fix => Icons.spellcheck,
@@ -756,42 +776,12 @@ class _AiActions extends StatelessWidget {
   };
 }
 
-/// The same six edits behind one button, for the full-screen editor.
-class _StyleChip extends StatelessWidget {
-  const _StyleChip({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.busy,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool busy;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => NexPress(
-    enabled: onTap != null,
-    child: AnimatedScale(
-      scale: busy ? 1.035 : 1,
-      duration: NexMotion.of(context, NexMotion.standard),
-      curve: NexMotion.curve,
-      child: ActionChip(
-        avatar: AnimatedSwitcher(
-          duration: NexMotion.of(context, NexMotion.fast),
-          child: busy
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(icon, size: 18, key: const ValueKey('style-icon')),
-        ),
-        label: Text(label),
-        onPressed: onTap,
+Widget _busySpinner(BuildContext context, double size, {Key? key}) =>
+    SizedBox.square(
+      key: key,
+      dimension: size,
+      child: CircularProgressIndicator(
+        value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+        strokeWidth: 2,
       ),
-    ),
-  );
-}
+    );

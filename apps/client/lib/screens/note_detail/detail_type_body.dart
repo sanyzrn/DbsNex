@@ -35,7 +35,9 @@ extension _DetailTypeBody on _NoteDetailSheetState {
       // is a picture of a list; here it is the list.
       _ChecklistBody(
         items: note.checklistItems,
-        onToggle: (index) => unawaited(_toggleItem(index)),
+        onToggle: note.isSetAside()
+            ? null
+            : (index) => unawaited(_toggleItem(index)),
       )
     else if (note.type == NoteType.link)
       _LinkBody(
