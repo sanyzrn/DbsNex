@@ -470,6 +470,13 @@ extension _DetailAiPanel on _NoteDetailSheetState {
     };
     final hasResults = resultIds.isNotEmpty || _suggestions.isNotEmpty;
     if (!hasResults && tools.isEmpty && !busy) return const SizedBox.shrink();
+    final compact = !hasResults && !busy;
+    final sectionIcon = Icon(
+      Icons.auto_awesome_outlined,
+      size: 18,
+      color: scheme.primary,
+      semanticLabel: l10n.aiSection,
+    );
     final selectedId = resultIds.contains(_activeAiResult)
         ? _activeAiResult
         : derived.lastOrNull?.id ?? (hasTranslation ? 'translation' : null);
@@ -496,83 +503,84 @@ extension _DetailAiPanel on _NoteDetailSheetState {
           border: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.6),
           ),
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             NexSpacing.md,
             NexSpacing.sm,
             NexSpacing.sm,
-            NexSpacing.md,
+            compact ? NexSpacing.sm : NexSpacing.md,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 18,
-                      color: scheme.primary,
-                      semanticLabel: l10n.aiSection,
-                    ),
-                    if (busy) ...[
-                      const SizedBox(width: NexSpacing.sm),
-                      SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(
-                          key: const ValueKey('note-ai-status'),
-                          strokeWidth: 2,
-                          semanticsLabel: l10n.aiProcessing,
+              if (!compact) ...[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      sectionIcon,
+                      if (busy) ...[
+                        const SizedBox(width: NexSpacing.sm),
+                        SizedBox.square(
+                          dimension: 14,
+                          child: CircularProgressIndicator(
+                            key: const ValueKey('note-ai-status'),
+                            strokeWidth: 2,
+                            semanticsLabel: l10n.aiProcessing,
+                          ),
                         ),
-                      ),
+                      ],
+                      const Spacer(),
+                      if (hasResults)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                          ),
+                          child: _hideAiResults
+                              ? TextButton.icon(
+                                  key: const ValueKey('note-ai-show-results'),
+                                  onPressed: () =>
+                                      _rebuild(() => _hideAiResults = false),
+                                  icon: const Icon(
+                                    Icons.visibility_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    l10n.aiShowResults,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )
+                              : TextButton.icon(
+                                  key: const ValueKey('note-ai-hide-results'),
+                                  onPressed: () =>
+                                      _rebuild(() => _hideAiResults = true),
+                                  icon: const Icon(
+                                    Icons.visibility_off_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    l10n.hide,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                        ),
                     ],
-                    const Spacer(),
-                    if (hasResults)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.45,
-                        ),
-                        child: _hideAiResults
-                            ? TextButton.icon(
-                                key: const ValueKey('note-ai-show-results'),
-                                onPressed: () =>
-                                    _rebuild(() => _hideAiResults = false),
-                                icon: const Icon(
-                                  Icons.visibility_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  l10n.aiShowResults,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              )
-                            : TextButton.icon(
-                                key: const ValueKey('note-ai-hide-results'),
-                                onPressed: () =>
-                                    _rebuild(() => _hideAiResults = true),
-                                icon: const Icon(
-                                  Icons.visibility_off_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  l10n.hide,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.xs),
+                const SizedBox(height: NexSpacing.xs),
+              ],
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: NexSpacing.xs),
                 child: Wrap(
                   key: const ValueKey('note-ai-tools'),
                   spacing: NexSpacing.sm,
                   runSpacing: NexSpacing.sm,
+                  crossAxisAlignment: compact
+                      ? WrapCrossAlignment.center
+                      : WrapCrossAlignment.start,
                   children: [
+                    if (compact) sectionIcon,
                     for (final tool in tools)
                       _AiToolChip(
                         icon: tool.icon,

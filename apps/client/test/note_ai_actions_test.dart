@@ -128,6 +128,18 @@ void main() {
             greaterThan(tester.getBottomLeft(find.byType(FoldedNote)).dy),
           );
           final tools = find.byKey(const ValueKey('note-ai-tools'));
+          final bounds = tester.getRect(workspace);
+          final toolBounds = tester.getRect(tools);
+          expect(toolBounds.top - bounds.top, closeTo(NexSpacing.sm, 0.1));
+          expect(
+            bounds.bottom - toolBounds.bottom,
+            closeTo(NexSpacing.sm, 0.1),
+          );
+          final firstAction = find.byTooltip(l10n.summarize);
+          expect(
+            tester.getCenter(symbol).dy,
+            closeTo(tester.getCenter(firstAction).dy, 0.1),
+          );
           for (final label in [
             l10n.summarize,
             l10n.translate,
