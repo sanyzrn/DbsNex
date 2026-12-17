@@ -305,156 +305,202 @@ class NexSearchPill extends StatelessWidget {
               width: 1.4 * focus,
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: NexSpacing.md,
-              end: NexSpacing.sm,
-            ),
-            child: ConstrainedBox(
-              // One height, focused or not. The clear button only exists
-              // while searching, and it is the tallest thing in the row —
-              // so the field grew by several pixels the moment it was
-              // tapped, which read as the control jumping under the finger.
-              // This is also the tap-target floor, which the resting state
-              // was under.
-              constraints: const BoxConstraints(minHeight: nexMinTapTarget),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.search,
-                    size: 20,
-                    color: Color.lerp(
-                      scheme.onSurfaceVariant,
-                      scheme.primary,
-                      focus,
-                    ),
-                  ),
-                  const SizedBox(width: NexSpacing.sm),
-                  Expanded(
-                    // A Persian query laid out left to right, in the one
-                    // field in the app most likely to be typed in either
-                    // language. The same treatment every other field has.
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        final hint = hintWidths.full <= box.maxWidth
-                            ? l10n.searchHint
-                            : hintWidths.short <= box.maxWidth
-                            ? l10n.search
-                            : null;
-                        return Semantics(
-                          // The icon still serves as the visible prompt in a
-                          // pill too narrow to show the short hint in full.
-                          label: hint == null ? l10n.search : null,
-                          child: NexAutoDirection(
-                            controller: controller,
-                            builder: (context, direction) => NexVisualCaretKeys(
-                              child: TextField(
-                                controller: controller,
-                                selectionWidthStyle: BoxWidthStyle.tight,
-                                contextMenuBuilder: nexReadingMenu,
-                                textDirection: direction,
-                                textAlign: TextAlign.start,
-                                focusNode: focusNode,
-                                onTap: onTap,
-                                onChanged: onChanged,
-                                onSubmitted: onSubmitted,
-                                textInputAction: TextInputAction.search,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                                // The caret is one of the few places the accent is
-                                // spent: it means the app is listening.
-                                cursorColor: scheme.primary,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  // The app's InputDecorationTheme frames, fills
-                                  // and pads every field, which is right for a
-                                  // form and wrong here: the pill around this row
-                                  // is already the surface, so the theme drew a
-                                  // second rounded box inside it with the search
-                                  // icon stranded outside it.
-                                  //
-                                  // Every one of these has to be named. `border`
-                                  // is only the fallback: `InputDecorator` paints
-                                  // `enabledBorder ?? border` at rest and
-                                  // `focusedBorder ?? border` while focused, and
-                                  // `applyDefaults` fills a null one from the
-                                  // theme — which sets both. So `border: none`
-                                  // alone removed nothing, and the inner box went
-                                  // on showing in exactly the two states the
-                                  // field is ever in: a soft outline at rest and
-                                  // an accent one under the caret, each drawn
-                                  // inside the pill's own matching edge.
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  disabledBorder: InputBorder.none,
-                                  errorBorder: InputBorder.none,
-                                  focusedErrorBorder: InputBorder.none,
-                                  filled: false,
-                                  contentPadding: EdgeInsets.zero,
-                                  hintText: hint,
-                                ),
-                              ),
-                            ),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final width = bounds.maxWidth;
+              // In a bar that shares its room with the wordmark or a lock
+              // button, the pill gives ground in a fixed order: first its
+              // padding, then the decorative search icon, then the resting
+              // filter, then the searching filter button — the way out of
+              // search stays longest. Each control keeps its full 48dp
+              // target while it is shown, and the text field takes what is
+              // left, so a narrow bar never overflows.
+              const iconRoom = 20.0 + NexSpacing.sm;
+              const minText = 24.0;
+              final compact = width < 140;
+              final padding =
+                  (compact ? NexSpacing.sm : NexSpacing.md) +
+                  (compact ? NexSpacing.xs : NexSpacing.sm);
+              final closeFits = width >= padding + nexMinTapTarget;
+              final showTune =
+                  searching &&
+                  closeFits &&
+                  width >= padding + nexMinTapTarget * 2 + minText;
+              final endControls = searching
+                  ? (closeFits ? (showTune ? 96.0 : 48.0) : 0.0)
+                  : (resting == null ? 0.0 : 48.0);
+              final showIcon =
+                  width >=
+                  padding + endControls + iconRoom + NexSpacing.sm + minText;
+              final iconWidth = showIcon ? iconRoom : 0.0;
+              final showResting =
+                  resting != null &&
+                  width >= padding + iconWidth + nexMinTapTarget + minText;
+              final showClose = searching && closeFits;
+              return Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: compact ? NexSpacing.sm : NexSpacing.md,
+                  end: compact ? NexSpacing.xs : NexSpacing.sm,
+                ),
+                child: ConstrainedBox(
+                  // One height, focused or not. The clear button only exists
+                  // while searching, and it is the tallest thing in the row —
+                  // so the field grew by several pixels the moment it was
+                  // tapped, which read as the control jumping under the finger.
+                  // This is also the tap-target floor, which the resting state
+                  // was under.
+                  constraints: const BoxConstraints(minHeight: nexMinTapTarget),
+                  child: Row(
+                    children: [
+                      if (showIcon) ...[
+                        Icon(
+                          Icons.search,
+                          size: 20,
+                          color: Color.lerp(
+                            scheme.onSurfaceVariant,
+                            scheme.primary,
+                            focus,
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  if (resting case final resting?)
-                    NexInlineReveal(shown: !searching, child: resting),
-                  NexInlineReveal(
-                    shown: searching,
-                    // Part of the field, for the keyboard's sake: filters and
-                    // the way out answer the first touch, typing or not.
-                    child: TextFieldTapRegion(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: l10n.showFilters,
-                            iconSize: 20,
-                            visualDensity: VisualDensity.compact,
-                            onPressed: onShowFilters,
-                            icon: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                const Icon(Icons.tune),
-                                if (filterCount > 0)
-                                  PositionedDirectional(
-                                    end: -2,
-                                    top: -2,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary,
-                                        shape: BoxShape.circle,
+                        ),
+                        const SizedBox(width: NexSpacing.sm),
+                      ],
+                      Expanded(
+                        // A Persian query laid out left to right, in the one
+                        // field in the app most likely to be typed in either
+                        // language. The same treatment every other field has.
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final hint = hintWidths.full <= box.maxWidth
+                                ? l10n.searchHint
+                                : hintWidths.short <= box.maxWidth
+                                ? l10n.search
+                                : null;
+                            return Semantics(
+                              // The icon is the visible prompt in a pill too
+                              // narrow to show the short hint in full; when the
+                              // icon has also given way, the label keeps a
+                              // named search target.
+                              label: hint == null ? l10n.search : null,
+                              child: NexAutoDirection(
+                                controller: controller,
+                                builder: (context, direction) =>
+                                    NexVisualCaretKeys(
+                                      child: TextField(
+                                        controller: controller,
+                                        selectionWidthStyle:
+                                            BoxWidthStyle.tight,
+                                        contextMenuBuilder: nexReadingMenu,
+                                        textDirection: direction,
+                                        textAlign: TextAlign.start,
+                                        focusNode: focusNode,
+                                        onTap: onTap,
+                                        onChanged: onChanged,
+                                        onSubmitted: onSubmitted,
+                                        textInputAction: TextInputAction.search,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium,
+                                        // The caret is one of the few places the accent is
+                                        // spent: it means the app is listening.
+                                        cursorColor: scheme.primary,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          // The app's InputDecorationTheme frames, fills
+                                          // and pads every field, which is right for a
+                                          // form and wrong here: the pill around this row
+                                          // is already the surface, so the theme drew a
+                                          // second rounded box inside it with the search
+                                          // icon stranded outside it.
+                                          //
+                                          // Every one of these has to be named. `border`
+                                          // is only the fallback: `InputDecorator` paints
+                                          // `enabledBorder ?? border` at rest and
+                                          // `focusedBorder ?? border` while focused, and
+                                          // `applyDefaults` fills a null one from the
+                                          // theme — which sets both. So `border: none`
+                                          // alone removed nothing, and the inner box went
+                                          // on showing in exactly the two states the
+                                          // field is ever in: a soft outline at rest and
+                                          // an accent one under the caret, each drawn
+                                          // inside the pill's own matching edge.
+                                          border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          disabledBorder: InputBorder.none,
+                                          errorBorder: InputBorder.none,
+                                          focusedErrorBorder: InputBorder.none,
+                                          filled: false,
+                                          contentPadding: EdgeInsets.zero,
+                                          hintText: hint,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: controller,
-                            builder: (context, value, icon) => IconButton(
-                              tooltip: value.text.isEmpty
-                                  ? l10n.closeLabel
-                                  : l10n.clear,
-                              iconSize: 20,
-                              visualDensity: VisualDensity.compact,
-                              onPressed: onClear,
-                              icon: icon!,
-                            ),
-                            child: const Icon(Icons.close),
-                          ),
-                        ],
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
+                      if (resting case final resting?)
+                        if (showResting)
+                          NexInlineReveal(shown: !searching, child: resting),
+                      NexInlineReveal(
+                        shown: searching && (showClose || showTune),
+                        // Part of the field, for the keyboard's sake: filters
+                        // and the way out answer the first touch, typing or
+                        // not.
+                        child: TextFieldTapRegion(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (showTune)
+                                IconButton(
+                                  tooltip: l10n.showFilters,
+                                  iconSize: 20,
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: onShowFilters,
+                                  icon: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      const Icon(Icons.tune),
+                                      if (filterCount > 0)
+                                        PositionedDirectional(
+                                          end: -2,
+                                          top: -2,
+                                          child: Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: scheme.primary,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              if (showClose)
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: controller,
+                                  builder: (context, value, icon) => IconButton(
+                                    tooltip: value.text.isEmpty
+                                        ? l10n.closeLabel
+                                        : l10n.clear,
+                                    iconSize: 20,
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: onClear,
+                                    icon: icon!,
+                                  ),
+                                  child: const Icon(Icons.close),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),

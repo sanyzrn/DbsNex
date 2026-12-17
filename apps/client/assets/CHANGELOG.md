@@ -2,6 +2,11 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Home fits narrow screens better.** Search keeps space to type, and the navigation bar fits without overflowing.
+- **An empty Home stays up to date.** The date and greeting refresh at midnight even when there are no notes.
+
 ## v2.12.6
 
 - **Clearer Home layout choices.** The Home layout panel names each choice and highlights the one in use.

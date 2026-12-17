@@ -81,8 +81,11 @@ class _CatalogCard extends StatelessWidget {
                       ModuleInstallGlyph(
                         icon: module.icon,
                         color: hue,
-                        phase: ModuleInstallPhase.idle,
-                        progress: kAlwaysDismissedAnimation,
+                        phase: phase,
+                        progress: animating
+                            ? progress
+                            : kAlwaysDismissedAnimation,
+                        effectOutset: NexSpacing.md,
                       ),
                       const SizedBox(width: NexSpacing.md),
                       Expanded(

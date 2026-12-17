@@ -35,6 +35,7 @@ class ModuleInstallGlyph extends StatelessWidget {
     required this.phase,
     required this.progress,
     this.size = 48,
+    this.effectOutset,
   });
 
   final IconData icon;
@@ -42,6 +43,9 @@ class ModuleInstallGlyph extends StatelessWidget {
   final ModuleInstallPhase phase;
   final Animation<double> progress;
   final double size;
+
+  /// Limits ring effects to the space reserved around a clipped card tile.
+  final double? effectOutset;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -69,7 +73,12 @@ class ModuleInstallGlyph extends StatelessWidget {
         child: CustomPaint(
           painter: phase == ModuleInstallPhase.idle
               ? null
-              : _AssemblyPainter(t: t, color: color, removing: removing),
+              : _AssemblyPainter(
+                  t: t,
+                  color: color,
+                  removing: removing,
+                  effectOutset: effectOutset,
+                ),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -117,11 +126,13 @@ class _AssemblyPainter extends CustomPainter {
     required this.t,
     required this.color,
     required this.removing,
+    required this.effectOutset,
   });
 
   final double t;
   final Color color;
   final bool removing;
+  final double? effectOutset;
 
   static const _pieces = 12;
 
@@ -129,6 +140,9 @@ class _AssemblyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final ring = size.shortestSide / 2 + 9;
+    final limit = effectOutset == null
+        ? ring + 14
+        : math.min(ring + 14, size.shortestSide / 2 + effectOutset!);
 
     // The track, and the ring closing (or opening) along it.
     final track = Paint()
@@ -165,14 +179,16 @@ class _AssemblyPainter extends CustomPainter {
       final travel = removing
           ? NexMotion.curve.transform(u)
           : 1 - Curves.easeInCubic.transform(u);
-      final radius = 12 + (ring + 14 - 12) * travel;
+      final pieceSize = 1.6 + (i % 3) * 0.6;
+      final reach = effectOutset == null ? limit : limit - pieceSize;
+      final radius = 12 + (reach - 12) * travel;
       final angle =
           i * 2 * math.pi / _pieces + (removing ? -1 : 1) * u * math.pi * 0.6;
       final at = centre + Offset(math.cos(angle), math.sin(angle)) * radius;
       final alpha = math.sin(u * math.pi);
       canvas.drawCircle(
         at,
-        1.6 + (i % 3) * 0.6,
+        pieceSize,
         Paint()..color = color.withValues(alpha: 0.85 * alpha),
       );
     }
@@ -182,7 +198,7 @@ class _AssemblyPainter extends CustomPainter {
       final p = ((t - 0.82) / 0.18).clamp(0.0, 1.0);
       canvas.drawCircle(
         centre,
-        ring + 14 * NexMotion.curve.transform(p),
+        ring + (limit - ring) * NexMotion.curve.transform(p),
         Paint()..color = color.withValues(alpha: 0.18 * (1 - p)),
       );
     }
@@ -190,7 +206,10 @@ class _AssemblyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AssemblyPainter old) =>
-      old.t != t || old.color != color || old.removing != removing;
+      old.t != t ||
+      old.color != color ||
+      old.removing != removing ||
+      old.effectOutset != effectOutset;
 }
 
 /// Where an action button stood while a module is put in or taken out: the

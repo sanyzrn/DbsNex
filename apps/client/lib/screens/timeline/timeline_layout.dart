@@ -42,63 +42,81 @@ extension _TimelineLayout on TimelineScreenState {
         titleSpacing: NexSpacing.md,
         title: desktop
             ? null
-            : Row(
-                children: [
+            : LayoutBuilder(
+                builder: (context, constraints) {
                   // The mark gives its room to the field as search opens:
                   // a query wants the whole width, and the screen is plainly
-                  // still Nex.
-                  NexInlineReveal(
-                    shown: !_searching,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: NexSpacing.md,
-                      ),
-                      child: _WordmarkTile(onTap: _scrollToTop),
-                    ),
-                  ),
-                  if (searchInBar)
-                    Expanded(
-                      child: _quietWhilePicking(
-                        NexSearchTapRegion(
-                          searching: _searching,
-                          controller: _search.query,
-                          focusNode: _searchFocus,
-                          filterCount: _search.activeFilterCount,
-                          onClear: _clearOrExitSearch,
-                          child: NexSearchPill(
-                            anchor: _searchAnchor,
-                            controller: _search.query,
-                            focusNode: _searchFocus,
-                            searching: _searching,
-                            onTap: () => unawaited(revealSearch()),
-                            onChanged: (_) => _search.schedule(),
-                            onSubmitted: _submitSearch,
-                            onClear: _clearOrExitSearch,
-                            filterCount: _search.activeFilterCount,
-                            onShowFilters: () => unawaited(
-                              nexShowSearchFilterSheet(
-                                context,
-                                search: _search,
-                                preferences: widget.preferences,
-                              ),
-                            ),
-                            // With no tag row to head, the timeline's own
-                            // filter lives inside the field's end.
-                            resting: showTagRow
-                                ? null
-                                : _FilterButton(
-                                    inField: true,
-                                    active: otherFilters,
-                                    onPressed: () {
-                                      if (_claimedByOverlay()) return;
-                                      unawaited(_pickFilters());
-                                    },
-                                  ),
+                  // still Nex. It also steps aside on a bar too narrow to
+                  // hold both the mark and a usable field — a 320dp phone's
+                  // title row — so the field is never left with a handful of
+                  // pixels to type in. The field itself never drops.
+                  const minSearchField = 180.0;
+                  final markRoom =
+                      16 *
+                          NexBrand.wordBounds.width /
+                          NexBrand.wordBounds.height +
+                      NexSpacing.md +
+                      NexSpacing.xs;
+                  final markShown =
+                      !_searching &&
+                      (!searchInBar ||
+                          constraints.maxWidth >= markRoom + minSearchField);
+                  return Row(
+                    children: [
+                      NexInlineReveal(
+                        shown: markShown,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: NexSpacing.md,
                           ),
+                          child: _WordmarkTile(onTap: _scrollToTop),
                         ),
                       ),
-                    ),
-                ],
+                      if (searchInBar)
+                        Expanded(
+                          child: _quietWhilePicking(
+                            NexSearchTapRegion(
+                              searching: _searching,
+                              controller: _search.query,
+                              focusNode: _searchFocus,
+                              filterCount: _search.activeFilterCount,
+                              onClear: _clearOrExitSearch,
+                              child: NexSearchPill(
+                                anchor: _searchAnchor,
+                                controller: _search.query,
+                                focusNode: _searchFocus,
+                                searching: _searching,
+                                onTap: () => unawaited(revealSearch()),
+                                onChanged: (_) => _search.schedule(),
+                                onSubmitted: _submitSearch,
+                                onClear: _clearOrExitSearch,
+                                filterCount: _search.activeFilterCount,
+                                onShowFilters: () => unawaited(
+                                  nexShowSearchFilterSheet(
+                                    context,
+                                    search: _search,
+                                    preferences: widget.preferences,
+                                  ),
+                                ),
+                                // With no tag row to head, the timeline's own
+                                // filter lives inside the field's end.
+                                resting: showTagRow
+                                    ? null
+                                    : _FilterButton(
+                                        inField: true,
+                                        active: otherFilters,
+                                        onPressed: () {
+                                          if (_claimedByOverlay()) return;
+                                          unawaited(_pickFilters());
+                                        },
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
         actions: [
           // First, so it never moves. The icons after it come and go with
@@ -581,10 +599,9 @@ extension _TimelineLayout on TimelineScreenState {
   /// to the other. The four destinations share a surface so the raised capture
   /// button is unmistakably the primary action.
   ///
-  /// It does not mirror in Persian. Every other row in the app does, and
-  /// should, because it is made of words; this one is made of four fixed
-  /// places at the bottom edge of the screen, and which thumb reaches which
-  /// is not a fact about the language being read.
+  /// It mirrors in Persian like every other row in the app: the leading
+  /// places (settings, library) sit on the right and the trailing ones
+  /// (plan, modules) on the left, with capture between them either way.
   Widget _bottomBar(AppLocalizations l10n) {
     return Column(
       mainAxisSize: MainAxisSize.min,

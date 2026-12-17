@@ -57,17 +57,25 @@ class NexNavigationDock extends StatelessWidget {
     final dark = scheme.brightness == Brightness.dark;
     final highContrast = MediaQuery.highContrastOf(context);
     final viewport = MediaQuery.sizeOf(context).width;
-    // On a narrow window the outer margin gives way before any 48dp target
-    // does. The five controls need 256dp even at their tightest spacing.
+    // On a narrow window the outer margin and then the centre gap give way
+    // before any 48dp target does. Four targets need 192dp; only below that
+    // does the window itself fall short and the targets share what there is.
     final width = (viewport < 304 ? viewport : viewport - NexSpacing.md * 2)
         .clamp(0.0, maxWidth);
     final narrow = width < 288;
-    final edge = narrow ? NexSpacing.xs : NexSpacing.sm;
-    final gap = narrow ? 56.0 : _centreGap;
-    final actionWidth = ((width - edge * 2 - gap) / 4).clamp(
-      nexMinTapTarget,
-      height,
-    );
+    final minWidth = nexMinTapTarget * 4;
+    final edge = !narrow
+        ? NexSpacing.sm
+        : width >= minWidth + NexSpacing.xs * 2
+        ? NexSpacing.xs
+        : 0.0;
+    final available = (width - edge * 2).clamp(0.0, width);
+    final preferredGap = narrow ? 56.0 : _centreGap;
+    final gap = available >= minWidth + preferredGap
+        ? preferredGap
+        : (available - minWidth).clamp(0.0, preferredGap);
+    final floor = available >= minWidth ? nexMinTapTarget : available / 4;
+    final actionWidth = ((available - gap) / 4).clamp(floor, height);
     final radius = BorderRadius.circular(height / 2);
     final actions = Material(
       type: MaterialType.transparency,

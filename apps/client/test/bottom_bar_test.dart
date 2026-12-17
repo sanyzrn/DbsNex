@@ -344,13 +344,24 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
-    for (final width in [320.0, 280.0]) {
+    // Down to 192dp the dock keeps four full 48dp targets by giving up its
+    // outer margin and then its centre gap, and never overflows the window.
+    for (final width in [320.0, 280.0, 256.0, 248.0, 240.0, 200.0, 192.0]) {
       tester.view.physicalSize = Size(width, 700);
       await open(tester);
       final dock = tester.getRect(find.byType(NexNavigationDock));
-      expect(dock.left, greaterThanOrEqualTo(0));
-      expect(dock.right, lessThanOrEqualTo(width));
-      expect(tester.takeException(), isNull);
+      // A hair of float noise from centring at the viewport edge is not an
+      // overflow; a real one is a whole pixel or more.
+      expect(dock.left, greaterThanOrEqualTo(-0.01));
+      expect(dock.right, lessThanOrEqualTo(width + 0.01));
+      for (final action in tester.widgetList<NexDockAction>(
+        find.byType(NexDockAction),
+      )) {
+        final slot = tester.getRect(find.byWidget(action));
+        expect(slot.width, greaterThanOrEqualTo(nexMinTapTarget));
+        expect(slot.height, greaterThanOrEqualTo(nexMinTapTarget));
+      }
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width');
     }
   });
 

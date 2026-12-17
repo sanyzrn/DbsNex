@@ -497,6 +497,7 @@ class TimelineScreenState extends State<TimelineScreen>
     _model.addListener(_onModelChanged);
     _wireRinging();
     _listenForBriefChanges();
+    _scheduleGreetingRollover();
     _restoreSponsorOnLaunch();
     _model.listen((delivered) {
       if (!mounted) return;
