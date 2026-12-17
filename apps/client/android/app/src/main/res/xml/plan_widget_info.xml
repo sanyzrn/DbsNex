@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  previewLayout is not the live layout: on Android 12+ the picker inflates
+  it in preference to the preview image, and the live layout carries the
+  refresh message ("Open Nex to update today’s agenda") and no rows until a
+  provider binds real data — the picker was showing a card that asked to open
+  an app it had not drawn yet. The dedicated preview layout carries a sample
+  date and two sample rows instead, in both languages.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="180dp"
     android:minHeight="192dp"
@@ -11,7 +19,7 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_plan"
-    android:previewLayout="@layout/widget_plan"
+    android:previewLayout="@layout/widget_plan_preview"
     android:previewImage="@drawable/nex_widget_ic_recap"
     android:widgetCategory="home_screen"
     android:description="@string/widget_plan_description" />

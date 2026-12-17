@@ -52,13 +52,32 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   /// own and a new one appears whenever they make it — somebody who has
   /// deliberately ticked all four of their tags has said something different
   /// from "whatever I happen to have".
-  Future<void> _toggleTag(Tag tag) async {
+  /// Writes run one after another.
+  ///
+  /// Each chip reads the stored selection, changes one item and writes the
+  /// result back, so two quick taps that overlap at the await would both read
+  /// the same old set and the second write would silently drop the first.
+  Future<void> _writes = Future<void>.value();
+
+  Future<void> _queue(Future<void> Function() write) {
+    final next = _writes.then((_) => write());
+    _writes = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _setTypes(Set<String> types) =>
+      _queue(() => widget.preferences.setWidgetTypes(types));
+
+  Future<void> _setTags(Map<String, String> tags) =>
+      _queue(() => widget.preferences.setWidgetTags(tags));
+
+  Future<void> _toggleTag(Tag tag) => _queue(() async {
     final tags = Map<String, String>.from(widget.preferences.widgetTags);
     if (tags.remove(tag.id) == null) tags[tag.id] = tag.name;
     await widget.preferences.setWidgetTags(tags);
-  }
+  });
 
-  Future<void> _toggle(NoteType type) async {
+  Future<void> _toggle(NoteType type) => _queue(() async {
     final types = widget.preferences.widgetTypes;
     final wire = type.wireName;
     final next = types.contains(wire)
@@ -71,7 +90,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
     await widget.preferences.setWidgetTypes(
       next.length == NoteType.values.length ? const {} : next,
     );
-  }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +104,12 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
           final types = widget.preferences.widgetTypes;
           final tags = widget.preferences.widgetTags;
           return ListView(
-            padding: const EdgeInsets.all(NexSpacing.md),
+            padding: EdgeInsets.fromLTRB(
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.lg + nexBottomInset(context),
+            ),
             children: [
               Text(
                 l10n.widgetSettingsIntro,
@@ -109,9 +133,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                     FilterChip(
                       label: Text(l10n.widgetSettingsEverything),
                       selected: types.isEmpty,
-                      onSelected: (_) => unawaited(
-                        widget.preferences.setWidgetTypes(const {}),
-                      ),
+                      onSelected: (_) => unawaited(_setTypes(const {})),
                     ),
                     for (final type in NoteType.values)
                       FilterChip(
@@ -144,9 +166,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
                           FilterChip(
                             label: Text(l10n.widgetSettingsAnyTag),
                             selected: tags.isEmpty,
-                            onSelected: (_) => unawaited(
-                              widget.preferences.setWidgetTags(const {}),
-                            ),
+                            onSelected: (_) => unawaited(_setTags(const {})),
                           ),
                           for (final usage in _tags!)
                             FilterChip(
@@ -294,31 +314,36 @@ class _Panel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final title = this.title;
-    return NexSurface(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(NexRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: padded ? const EdgeInsets.all(NexSpacing.md) : EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (title != null) ...[
-              Row(
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 20, color: scheme.primary),
-                    const SizedBox(width: NexSpacing.sm),
+    return NexViewportCard(
+      radius: NexRadius.lg,
+      child: NexSurface(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padded
+              ? const EdgeInsets.all(NexSpacing.md)
+              : EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (title != null) ...[
+                Row(
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 20, color: scheme.primary),
+                      const SizedBox(width: NexSpacing.sm),
+                    ],
+                    Expanded(
+                      child: Text(title, style: theme.textTheme.titleSmall),
+                    ),
                   ],
-                  Expanded(
-                    child: Text(title, style: theme.textTheme.titleSmall),
-                  ),
-                ],
-              ),
-              const SizedBox(height: NexSpacing.sm),
+                ),
+                const SizedBox(height: NexSpacing.sm),
+              ],
+              child,
             ],
-            child,
-          ],
+          ),
         ),
       ),
     );

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the widget picker shows for the Plan widget on Android 12+.
+
+  The same story as widget_timeline_preview.xml: previewLayout wins over the
+  static image on S+, and the live layout has no rows until real data binds
+  and shows only the "open Nex" refresh message in the meantime. This is the
+  same frame with a sample date and two rows drawn in, using the same styles
+  and row anatomy as widget_plan_row.xml, and sample words from string
+  resources so a Persian picker shows Persian samples.
+
+  It is never inflated on a home screen; the provider does not know it
+  exists. Only the views RemoteViews can inflate are used, because the
+  picker inflates widget layouts through the same filter a launcher does.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/nex_plan_preview_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="locale"
+    android:orientation="vertical"
+    android:background="@drawable/nex_widget_bg_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <TextView
+            style="@style/NexWidget.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_plan_label" />
+
+        <TextView
+            style="@style/NexWidget.RowTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:text="@string/widget_preview_plan_date" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <TextView
+            style="@style/NexWidget.RowTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:text="@string/widget_preview_plan_time1"
+            android:textDirection="ltr" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/NexWidget.RowPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:text="@string/widget_preview_plan1"
+                android:textDirection="firstStrong" />
+
+            <TextView
+                style="@style/NexWidget.RowTime"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:text="@string/widget_plan_reminder" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <TextView
+            style="@style/NexWidget.RowTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:text="@string/widget_preview_plan_time2"
+            android:textDirection="ltr" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/NexWidget.RowPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:text="@string/widget_preview_plan2"
+                android:textDirection="firstStrong" />
+
+            <TextView
+                style="@style/NexWidget.RowTime"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:text="@string/widget_plan_scheduled" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

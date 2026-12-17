@@ -73,6 +73,11 @@
     <string name="widget_preview_recap1">📌 دو یادآور منتظرت است</string>
     <string name="widget_preview_recap2">✅ سه عادت از پنج عادت امروز انجام شد</string>
     <string name="widget_preview_recap3">🎂 فردا تولد مامان است</string>
+    <string name="widget_preview_plan_date">چهارشنبه، ۲۶ آذر</string>
+    <string name="widget_preview_plan_time1">۰۹:۳۰</string>
+    <string name="widget_preview_plan1">نوبت دندان‌پزشکی</string>
+    <string name="widget_preview_plan_time2">۱۸:۰۰</string>
+    <string name="widget_preview_plan2">تماس با بانک دربارهٔ کارت</string>
 
     <string name="tile_capture_label">ثبت در Nex</string>
     <string name="tile_capture_subtitle">یادداشت تازه</string>

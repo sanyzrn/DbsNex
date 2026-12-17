@@ -45,7 +45,7 @@ extension _SettingsHome on SettingsSheet {
       card([
         'appearance',
         'language',
-        'widgets',
+        if (sections.containsKey('widgets')) 'widgets',
       ], heading: l10n.settingsPersonalization),
       card([
         'capture',

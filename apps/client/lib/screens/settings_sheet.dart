@@ -468,29 +468,33 @@ class SettingsSheet extends StatelessWidget {
         ],
       ],
     ),
-    _Section(
-      id: 'widgets',
-      icon: Icons.widgets_outlined,
-      title: l10n.widgetSettingsTitle,
-      summary: _widgetFilterSummary(l10n, preferences),
-      children: [
-        _Row(
-          icon: Icons.widgets_outlined,
-          title: l10n.widgetSettingsTitle,
-          keywords: 'home screen widget ویجت صفحه اصلی',
-          value: _widgetFilterSummary(l10n, preferences),
-          onTap: () => Navigator.push(
-            context,
-            NexPageRoute<void>(
-              builder: (_) => WidgetSettingsScreen(
-                preferences: preferences,
-                services: services,
+    // Home-screen widgets exist on Android alone, so the page that filters
+    // them is offered there alone rather than as settings with no widgets to
+    // change.
+    if (defaultTargetPlatform == TargetPlatform.android)
+      _Section(
+        id: 'widgets',
+        icon: Icons.widgets_outlined,
+        title: l10n.widgetSettingsTitle,
+        summary: _widgetFilterSummary(l10n, preferences),
+        children: [
+          _Row(
+            icon: Icons.widgets_outlined,
+            title: l10n.widgetSettingsTitle,
+            keywords: 'home screen widget ویجت صفحه اصلی',
+            value: _widgetFilterSummary(l10n, preferences),
+            onTap: () => Navigator.push(
+              context,
+              NexPageRoute<void>(
+                builder: (_) => WidgetSettingsScreen(
+                  preferences: preferences,
+                  services: services,
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
+        ],
+      ),
     _Section(
       id: 'intelligence',
       icon: Icons.auto_awesome_outlined,

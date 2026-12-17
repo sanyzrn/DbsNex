@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1006,7 +1007,7 @@ void main() {
       'intelligence',
       'appearance',
       'language',
-      'widgets',
+      if (defaultTargetPlatform == TargetPlatform.android) 'widgets',
       'capture',
       'gestures',
       'notifications',
