@@ -544,7 +544,6 @@ class _ComposerFootnoteState extends State<_ComposerFootnote> {
 /// Media actions, each in the same type colour used in Settings.
 class _Tool extends StatelessWidget {
   const _Tool({
-    super.key,
     required this.icon,
     required this.label,
     required this.type,
@@ -582,7 +581,8 @@ class _Tool extends StatelessWidget {
   );
 }
 
-/// Beside Send: the reminder while writing, the bin while recording.
+/// Beside Send: the reminder while writing, daily plan template in an empty
+/// checklist, or the bin while recording.
 class _SideAction extends StatelessWidget {
   const _SideAction({
     required this.recording,
@@ -590,6 +590,7 @@ class _SideAction extends StatelessWidget {
     required this.hasReminder,
     required this.onRemind,
     required this.onDiscard,
+    this.onDailyPlan,
   });
 
   final bool recording;
@@ -597,6 +598,7 @@ class _SideAction extends StatelessWidget {
   final bool hasReminder;
   final VoidCallback onRemind;
   final VoidCallback? onDiscard;
+  final VoidCallback? onDailyPlan;
 
   @override
   Widget build(BuildContext context) {
@@ -620,6 +622,18 @@ class _SideAction extends StatelessWidget {
               onPressed: onDiscard,
               tooltip: l10n.discard,
               icon: Icon(Icons.delete_outline, size: 22, color: scheme.error),
+            )
+          : onDailyPlan != null
+          ? IconButton(
+              key: const ValueKey('capture-daily-plan'),
+              constraints: tight,
+              onPressed: onDailyPlan,
+              tooltip: l10n.captureDailyPlanTemplate,
+              icon: Icon(
+                Icons.today_outlined,
+                size: 22,
+                color: nexNoteTypeTint('checklist', scheme),
+              ),
             )
           : IconButton(
               key: const ValueKey('capture-remind'),
@@ -649,7 +663,8 @@ class _SideAction extends StatelessWidget {
 class _SendButton extends StatelessWidget {
   const _SendButton({
     required this.kind,
-    required this.closing,
+    required this.showSaved,
+    required this.ready,
     required this.onSend,
     required this.onSchedule,
     required this.onPaste,
@@ -658,7 +673,8 @@ class _SendButton extends StatelessWidget {
   });
 
   final CaptureKind kind;
-  final bool closing;
+  final bool showSaved;
+  final bool ready;
   final VoidCallback? onSend;
   final VoidCallback? onSchedule;
 
@@ -674,6 +690,7 @@ class _SendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final voice = kind == CaptureKind.voice;
     // Tap sends; hold schedules. The tooltip keeps its label for screen
     // readers and tests but no longer claims the hold, which belongs to
@@ -689,13 +706,19 @@ class _SendButton extends StatelessWidget {
             // The primary action stays anchored at the end of the row; the
             // quieter actions keep a full 48px touch target beside it.
             constraints: const BoxConstraints.tightFor(width: 60, height: 60),
+            style: ready
+                ? null
+                : IconButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    foregroundColor: scheme.onSurfaceVariant,
+                  ),
             onPressed: paste ? onPaste : onSend,
             tooltip: voice
                 ? l10n.stopRecording
                 : paste
                 ? MaterialLocalizations.of(context).pasteButtonLabel
                 : l10n.capture,
-            icon: closing
+            icon: showSaved
                 ? const Icon(
                     Icons.check_rounded,
                     key: ValueKey('sent'),

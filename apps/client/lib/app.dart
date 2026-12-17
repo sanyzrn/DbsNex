@@ -637,8 +637,12 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
                     child: Actions(
                       actions: {
                         _CaptureIntent: CallbackAction<_CaptureIntent>(
-                          onInvoke: (_) =>
-                              timelineKey.currentState?.openCapture(),
+                          onInvoke: (_) {
+                            if (!_locked && !_desktopNav.covered) {
+                              timelineKey.currentState?.openCapture();
+                            }
+                            return null;
+                          },
                         ),
                         // Reveals the field on the timeline rather than pushing a
                         // screen: search is one surface now, and Ctrl+F should land on

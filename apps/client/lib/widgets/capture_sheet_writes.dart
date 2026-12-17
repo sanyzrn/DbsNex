@@ -4,25 +4,31 @@ extension _CaptureSheetWrites on _CaptureSheetState {
   /// Adds a reminder after the first draft is saved, without blocking capture.
   /// A converted checklist or link inherits that reminder on settlement.
   Future<void> _remind() async {
-    await draft;
-    // What has been typed since the first keystroke, so a reminder set here
-    // is on the note as it now reads. `updateContent` never touches `due_at`
-    // and `setDueAt` never touches the content, so the order of these two
-    // writes does not matter.
-    await flush();
-    final id = noteId;
-    if (id == null) return;
-    final note = await widget.services.getById(id);
-    if (note == null) return;
-    if (!mounted) return;
-    await nexPickReminder(
-      context: context,
-      services: widget.services,
-      note: note,
-    );
-    final saved = await widget.services.getById(id);
-    if (!mounted) return;
-    _set(() => hasReminder = saved?.dueAt != null);
+    if (_reminding || _closing || controller.text.trim().isEmpty) return;
+    _reminding = true;
+    try {
+      await draft;
+      // What has been typed since the first keystroke, so a reminder set here
+      // is on the note as it now reads. `updateContent` never touches `due_at`
+      // and `setDueAt` never touches the content, so the order of these two
+      // writes does not matter.
+      await flush();
+      final id = noteId;
+      if (id == null) return;
+      final note = await widget.services.getById(id);
+      if (note == null) return;
+      if (!mounted) return;
+      await nexPickReminder(
+        context: context,
+        services: widget.services,
+        note: note,
+      );
+      final saved = await widget.services.getById(id);
+      if (!mounted) return;
+      _set(() => hasReminder = saved?.dueAt != null);
+    } finally {
+      _reminding = false;
+    }
   }
 
   /// The held Send: the note being written arrives later instead of now.
@@ -64,7 +70,10 @@ extension _CaptureSheetWrites on _CaptureSheetState {
       // Lock the field and tools before the final write and through the exit.
       // This keeps another capture action from racing the scheduled move.
       closingForSchedule = true;
-      _set(() => _closing = true);
+      _set(() {
+        _closing = true;
+        _savedOnClose = true;
+      });
       await flush();
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
@@ -98,7 +107,10 @@ extension _CaptureSheetWrites on _CaptureSheetState {
     } finally {
       _scheduling = false;
       if (mounted && closingForSchedule && !_allowClose) {
-        _set(() => _closing = false);
+        _set(() {
+          _closing = false;
+          _savedOnClose = false;
+        });
       }
     }
   }

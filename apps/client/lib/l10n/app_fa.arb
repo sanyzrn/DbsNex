@@ -2663,5 +2663,8 @@
   "followingAlreadyFollowing": "هم‌اکنون {name} را دنبال می‌کنید",
   "@followingAlreadyFollowing": {"placeholders": {"name": {"type": "String"}}},
   "libraryFollowingCount": "{count, plural, =0{مقاله‌های فیدهایی که دنبال می‌کنید} other{{count} فید}}",
-  "@libraryFollowingCount": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}}
+  "@libraryFollowingCount": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
+  "captureDailyPlanTemplate": "الگوی برنامهٔ روزانه",
+  "captureSavedHiddenByFilter": "ذخیره شد — پشت فیلتر فعال پنهان است",
+  "captureShowInTimeline": "نمایش"
 }

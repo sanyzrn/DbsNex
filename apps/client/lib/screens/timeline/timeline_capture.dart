@@ -114,7 +114,6 @@ extension _TimelineCapture on TimelineScreenState {
       // video from the gallery or from the camera is refused for the cost of
       // a stat, not after a 500 MiB write.
       for (final item in all) {
-        if (source == ImageSource.camera && !item.isVideo) continue;
         final bytes = await File(item.path).length();
         final limit =
             widget.osCapture?.maxAttachmentBytes ??
@@ -237,7 +236,7 @@ extension _TimelineCapture on TimelineScreenState {
       NexMetrics.shared.markCapture();
       widget.services.scheduleEnrichment(note.id);
       if (widget.preferences.haptics) unawaited(HapticFeedback.lightImpact());
-      await widget.services.refreshTimeline();
+      await _afterCaptureLanded(note.id);
     } catch (error) {
       // Not `catch (_)` with one sentence. Photo capture fails for at least
       // four unrelated reasons and three of them are things the user can do
@@ -296,7 +295,7 @@ extension _TimelineCapture on TimelineScreenState {
       NexMetrics.shared.markCapture();
       widget.services.scheduleEnrichment(note.id);
       if (widget.preferences.haptics) unawaited(HapticFeedback.lightImpact());
-      unawaited(widget.services.refreshTimeline());
+      await _afterCaptureLanded(note.id);
     } catch (error) {
       unawaited(NexCrashLog.handled('capture.recording', error));
       if (!mounted) return;
@@ -337,7 +336,13 @@ extension _TimelineCapture on TimelineScreenState {
       });
       // Refused (too large) or nothing behind the bridge: not a capture.
       if (saved != true) return;
+      final capturedId = widget.osCapture?.lastCapturedNoteId;
+      if (capturedId != null) landedId = capturedId;
       NexMetrics.shared.markCapture();
+      if (widget.preferences.haptics) unawaited(HapticFeedback.lightImpact());
+      if (capturedId != null) {
+        await _afterCaptureLanded(capturedId, refreshed: true);
+      }
     } catch (error) {
       unawaited(NexCrashLog.handled('capture.file', error));
       if (!mounted) return;
@@ -369,5 +374,63 @@ extension _TimelineCapture on TimelineScreenState {
             : captureFile(),
       ),
     );
+  }
+
+  /// Ensures a freshly captured note lands visibly on Home: unfolds a
+  /// collapsed group that holds it, or offers to clear filters if an active
+  /// filter hides it from the timeline.
+  Future<void> _afterCaptureLanded(
+    String noteId, {
+    bool refreshed = false,
+  }) async {
+    if (!refreshed) await widget.services.refreshTimeline();
+    // Allow the broadcast timeline stream microtask to reach TimelineModel
+    // before checking _model.byId / _model.notes.
+    await Future<void>.microtask(() {});
+    if (!mounted) return;
+    final note = _model.byId(noteId) ?? await widget.services.getById(noteId);
+    if (!mounted ||
+        note == null ||
+        note.deletedAt != null ||
+        note.isSetAside()) {
+      return;
+    }
+    if (_model.filtering && !_model.notes.any((n) => n.id == noteId)) {
+      final l10n = AppLocalizations.of(context);
+      nexShowBanner(
+        context,
+        message: l10n.captureSavedHiddenByFilter,
+        actionLabel: l10n.captureShowInTimeline,
+        kind: NexBannerKind.done,
+        haptics: false,
+        onAction: () => unawaited(_revealCapturedNote(noteId)),
+      );
+      return;
+    }
+    await _unfoldGroupFor(note);
+  }
+
+  Future<void> _unfoldGroupFor(Note note) async {
+    if (!mounted ||
+        widget.preferences.timelineArrangement != NexTimelineArrangement.time) {
+      return;
+    }
+    final key = NexTimelineDateGroups(
+      widget.clock(),
+      AppLocalizations.of(context),
+      solar: widget.preferences.solarCalendar,
+    ).bucketFor(note).$1;
+    if (!_model.collapsedGroups.contains(key)) return;
+    final folded = {..._model.collapsedGroups}..remove(key);
+    await _foldAll(folded);
+  }
+
+  Future<void> _revealCapturedNote(String noteId) async {
+    await _model.clearFilters();
+    if (!mounted) return;
+    final note = _model.byId(noteId);
+    if (note != null) await _unfoldGroupFor(note);
+    if (!mounted) return;
+    _rebuild(() => landedId = noteId);
   }
 }

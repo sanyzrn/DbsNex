@@ -7998,4 +7998,14 @@ class AppLocalizationsFa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get captureDailyPlanTemplate => 'الگوی برنامهٔ روزانه';
+
+  @override
+  String get captureSavedHiddenByFilter =>
+      'ذخیره شد — پشت فیلتر فعال پنهان است';
+
+  @override
+  String get captureShowInTimeline => 'نمایش';
 }

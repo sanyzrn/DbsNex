@@ -26,6 +26,13 @@ extension _CaptureModes on _CaptureSheetState {
           ? row.size.height
           : null;
       _kind = kind;
+      if (kind == CaptureKind.code &&
+          _codeLanguage == NexCodeLanguage.plainText &&
+          controller.text.trim().isNotEmpty) {
+        if (nexSuggestCodeLanguage(controller.text) case final language?) {
+          _codeLanguage = language;
+        }
+      }
       controller.language = kind == CaptureKind.code
           ? _codeLanguage
           : NexCodeLanguage.plainText;
@@ -262,7 +269,11 @@ extension _CaptureModes on _CaptureSheetState {
     var pasted = _kind == CaptureKind.link
         ? data?.text?.trim() ?? ''
         : data?.text ?? '';
-    if (pasted.isEmpty) {
+    if (pasted.trim().isEmpty) {
+      _set(() {
+        _clipboardHasText = false;
+        _clipboardIsLink = false;
+      });
       nexShowBanner(
         context,
         message: AppLocalizations.of(context).captureClipboardEmpty,
@@ -364,79 +375,197 @@ extension _CaptureModes on _CaptureSheetState {
     // given a height constraint from its parent scrolls its own overflow
     // internally instead of demanding more space, so capping the height
     // here is the whole fix — the tool row stays put.
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.35;
-    final lockedHeight = _inputHeightOnSwitch?.clamp(0.0, maxHeight);
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: lockedHeight ?? 0,
-        maxHeight: lockedHeight ?? maxHeight,
-      ),
-      child: Focus(
-        onKeyEvent: (node, event) {
-          if (code &&
-              !_closing &&
-              event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.tab &&
-              !_hardwareCodeModifier) {
-            nexIndentCode(
-              controller,
-              remove: HardwareKeyboard.instance.isShiftPressed,
-            );
-            changed(controller.text);
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: NexTextField(
-          controller: controller,
-          focusNode: _fieldFocus,
-          autofocus: true,
-          minLines: 3,
-          readOnly: _closing,
-          formatting: kind == CaptureKind.note,
-          // Code is always left to right and fixed-width, even in a Persian
-          // interface and even with Persian comments in it. Markdown stays
-          // out of a code box: a fence is what the note is stored in, not
-          // something the person writing a snippet has to see or maintain.
-          textDirection: code ? TextDirection.ltr : null,
-          monospace: code,
-          // Code keeps its syntax and bracket/indent input formatter.
-          inputFormatters: code ? const [NexCodeInputFormatter()] : null,
-          // The same keyboard for every kind. A URL keyboard has no
-          // suggestion strip, so switching to Link and back made the keyboard
-          // change height under the sheet each time — the jump that made the
-          // switch look broken. Links paste far more often than they are
-          // typed; no autocorrect is all a typed one needs.
-          keyboardType: TextInputType.multiline,
-          textCapitalization: link || code
-              ? TextCapitalization.none
-              : TextCapitalization.sentences,
-          autocorrect: !link && !code,
-          decoration: InputDecoration(
-            hintText: switch (kind) {
-              CaptureKind.checklist => l10n.checklistHint,
-              CaptureKind.code => l10n.codeHint,
-              CaptureKind.link => l10n.linkHint,
-              _ => l10n.captureHint,
-            },
-            border: InputBorder.none,
-            // The composer owns the only surface and outline. The theme
-            // supplies focused/enabled borders even when `border` is none;
-            // the shared editor's decoration applies the defaults.
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            disabledBorder: InputBorder.none,
-            errorBorder: InputBorder.none,
-            focusedErrorBorder: InputBorder.none,
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+    final baseMax = MediaQuery.sizeOf(context).height * 0.35;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxHeight = math.max(
+          0.0,
+          math.min(baseMax, constraints.maxHeight),
+        );
+        final lockedHeight = _inputHeightOnSwitch?.clamp(0.0, maxHeight);
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: lockedHeight ?? 0,
+            maxHeight: lockedHeight ?? maxHeight,
           ),
-          textInputAction: action,
-          onChanged: code ? _codeChanged : _acceptEditorChange,
-          onSubmitted: action == TextInputAction.newline
-              ? null
-              : (_) => _submit(),
+          child: Focus(
+            onKeyEvent: (node, event) {
+              if (code &&
+                  !_closing &&
+                  event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.tab &&
+                  !_hardwareCodeModifier) {
+                nexIndentCode(
+                  controller,
+                  remove: HardwareKeyboard.instance.isShiftPressed,
+                );
+                changed(controller.text);
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: NexTextField(
+              controller: controller,
+              focusNode: _fieldFocus,
+              autofocus: true,
+              minLines: maxHeight < 80 ? 1 : 3,
+              readOnly: _closing,
+              formatting: kind == CaptureKind.note,
+              // Code is always left to right and fixed-width, even in a Persian
+              // interface and even with Persian comments in it. Markdown stays
+              // out of a code box: a fence is what the note is stored in, not
+              // something the person writing a snippet has to see or maintain.
+              textDirection: code ? TextDirection.ltr : null,
+              monospace: code,
+              // Code keeps its syntax and bracket/indent input formatter.
+              inputFormatters: code ? const [NexCodeInputFormatter()] : null,
+              // The same keyboard for every kind. A URL keyboard has no
+              // suggestion strip, so switching to Link and back made the keyboard
+              // change height under the sheet each time — the jump that made the
+              // switch look broken. Links paste far more often than they are
+              // typed; no autocorrect is all a typed one needs.
+              keyboardType: TextInputType.multiline,
+              textCapitalization: link || code
+                  ? TextCapitalization.none
+                  : TextCapitalization.sentences,
+              autocorrect: !link && !code,
+              decoration: InputDecoration(
+                hintText: switch (kind) {
+                  CaptureKind.checklist => l10n.checklistHint,
+                  CaptureKind.code => l10n.codeHint,
+                  CaptureKind.link => l10n.linkHint,
+                  _ => l10n.captureHint,
+                },
+                border: InputBorder.none,
+                // The composer owns the only surface and outline. The theme
+                // supplies focused/enabled borders even when `border` is none;
+                // the shared editor's decoration applies the defaults.
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: NexSpacing.sm,
+                ),
+              ),
+              textInputAction: action,
+              onChanged: code ? _codeChanged : _acceptEditorChange,
+              onSubmitted: action == TextInputAction.newline
+                  ? null
+                  : (_) => _submit(),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _actionBar(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required CaptureKind shown,
+    required bool typed,
+  }) {
+    final tools = !_voiceOn;
+    const minOneRowWidth =
+        4 * nexMinTapTarget +
+        NexSpacing.sm +
+        nexMinTapTarget +
+        NexSpacing.xs +
+        60;
+    final mediaTools = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Tool(
+          icon: Icons.mic_none,
+          label: l10n.voice,
+          type: 'voice',
+          selected: _voiceOn,
+          onTap: tools ? () => _select(CaptureKind.voice) : null,
         ),
+        _Tool(
+          icon: Icons.photo_camera_outlined,
+          label: l10n.camera,
+          type: 'photo',
+          onTap: tools ? () => unawaited(_leaveFor(widget.onCamera)) : null,
+        ),
+        _Tool(
+          icon: Icons.photo_library_outlined,
+          label: l10n.noteType('media'),
+          type: 'photo',
+          onTap: tools ? () => unawaited(_leaveFor(widget.onGallery)) : null,
+        ),
+        _Tool(
+          icon: Icons.insert_drive_file_outlined,
+          label: l10n.file,
+          type: 'file',
+          onTap: tools ? () => unawaited(_leaveFor(widget.onFile)) : null,
+        ),
+      ],
+    );
+    final rightCluster = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SideAction(
+          recording: _voiceOn,
+          canRemind: typed,
+          hasReminder: hasReminder,
+          onDailyPlan: shown == CaptureKind.checklist && !typed && !_voiceOn
+              ? _insertDailyPlan
+              : null,
+          onRemind: () => unawaited(_remind()),
+          onDiscard: _closing ? null : () => unawaited(_discardRecording()),
+        ),
+        const SizedBox(width: NexSpacing.xs),
+        _SendButton(
+          kind: shown,
+          showSaved: _savedOnClose,
+          ready: typed || _voiceOn || _canPaste || _savedOnClose,
+          keepingAsNote: _keepingAsNote,
+          paste: _canPaste,
+          onPaste: _canPaste ? () => unawaited(_paste()) : null,
+          onSend: switch (shown) {
+            CaptureKind.voice =>
+              _voice == _Voice.on ? () => unawaited(_keepRecording()) : null,
+            // Including a link box whose words are not an address: close
+            // settles them into the note they already are — see
+            // [_keepingAsNote].
+            _ => () => unawaited(close()),
+          },
+          onSchedule: shown == CaptureKind.note && typed
+              ? () => unawaited(_schedule())
+              : null,
+        ),
+      ],
+    );
+    // Everything below stays fully drawn while closing — the tools keep their
+    // colour and the buttons their shape; the pointers are simply ignored,
+    // rather than the sheet greying itself out.
+    return IgnorePointer(
+      ignoring: _closing,
+      child: LayoutBuilder(
+        builder: (context, barConstraints) =>
+            barConstraints.maxWidth >= minOneRowWidth
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [mediaTools, rightCluster],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mediaTools,
+                  ),
+                  const SizedBox(height: NexSpacing.xs),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: rightCluster,
+                  ),
+                ],
+              ),
       ),
     );
   }

@@ -843,7 +843,7 @@ open class MainActivity : FlutterFragmentActivity() {
         if (intent?.action != Intent.ACTION_SEND) return
         val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
         if (stream == null) {
-            intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let {
+            intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let {
                 enqueue(mapOf("type" to "shared_text", "text" to it), live)
             }
             return

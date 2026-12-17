@@ -403,7 +403,7 @@ class _NexCameraSheetState extends State<NexCameraSheet>
                     ),
                   ),
                   if (widget.video || _noticeKind != null)
-                    _captureStatus(context, media),
+                    _captureStatus(context),
                   if (_failed) _unavailable(context),
                   if (_menuOpen)
                     Positioned.fill(
