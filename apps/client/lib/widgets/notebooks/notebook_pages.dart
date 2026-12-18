@@ -393,15 +393,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
       ),
       floatingActionButton: _archive
           ? null
-          : FloatingActionButton.extended(
-              key: const ValueKey('notebook-new'),
-              heroTag: null,
-              onPressed: _edit,
-              icon: const Icon(Icons.add),
-              // The family's own word, not «برگه»: a library says «کتاب تازه»
-              // and a salon says «مراجعهٔ تازه» on the button a person taps
-              // to record the thing they actually did.
-              label: Text(_template.noun.fresh.inContext(context)),
+          : widget.store.notebookBookName == null
+          ? _addButton(context)
+          : FutureBuilder<(List<ModuleRecord>, List<ModuleRecord>)>(
+              future: _pages,
+              builder: (context, snapshot) =>
+                  snapshot.data?.$1.any(_inView) == true
+                  ? _addButton(context)
+                  : const SizedBox.shrink(),
             ),
       body: FutureBuilder<(List<ModuleRecord>, List<ModuleRecord>)>(
         future: _pages,
@@ -522,7 +521,9 @@ class _NotebookPagesState extends State<_NotebookPages> {
             }
           }
           final currentWeek = notebookWeekStart(DateTime.now(), solar: solar);
-          return ListView.builder(
+          final emptyBook =
+              !_archive && inView == 0 && widget.store.notebookBookName != null;
+          final list = ListView.builder(
             padding: EdgeInsetsDirectional.fromSTEB(
               NexSpacing.md,
               NexSpacing.sm,
@@ -533,6 +534,14 @@ class _NotebookPagesState extends State<_NotebookPages> {
             itemCount: 1 + (rows.isEmpty ? 1 : items.length),
             itemBuilder: (context, index) {
               if (index == 0) {
+                if (emptyBook) {
+                  return _hasPhotos
+                      ? Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _photoGalleryAction(context),
+                        )
+                      : const SizedBox(height: NexSpacing.md);
+                }
                 return _header(context, rows.length, inView, rows, pages);
               }
               if (rows.isEmpty) return _empty(context, inView);
@@ -574,10 +583,21 @@ class _NotebookPagesState extends State<_NotebookPages> {
               );
             },
           );
+          return widget.store.notebookBookName == null
+              ? list
+              : NexScrollFrame(child: list);
         },
       ),
     );
   }
+
+  Widget _addButton(BuildContext context) => FloatingActionButton.extended(
+    key: const ValueKey('notebook-new'),
+    heroTag: null,
+    onPressed: _edit,
+    icon: const Icon(Icons.add),
+    label: Text(_template.noun.fresh.inContext(context)),
+  );
 
   Widget _header(
     BuildContext context,
@@ -712,13 +732,7 @@ class _NotebookPagesState extends State<_NotebookPages> {
                     _month = null;
                   }),
                 ),
-              if (_hasPhotos && !_archive)
-                ActionChip(
-                  key: const ValueKey('notebook-photo-gallery-btn'),
-                  avatar: const Icon(Icons.photo_library_outlined, size: 16),
-                  label: Text(words(context, 'photoGallery')),
-                  onPressed: _openGallery,
-                ),
+              if (_hasPhotos && !_archive) _photoGalleryAction(context),
             ],
           ),
         if (status != null)

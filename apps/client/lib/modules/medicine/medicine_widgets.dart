@@ -25,6 +25,12 @@ class MedicineDoseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final at = MedicineModels.readDate(dose.body, 'at')?.toLocal();
+    final scheduled = MedicineModels.readString(dose.body, 'slot').isNotEmpty;
+    final recorded = MedicineModels.readDoseRecordedAt(dose.body)?.toLocal();
+    String dateTime(DateTime time) => medicineStrings(context, 'loggedAt', {
+      'date': nexModuleDateLabel(context, time),
+      'time': MedicineFields.hm(context, time),
+    });
     final knownAction = const [
       'taken',
       'skipped',
@@ -54,16 +60,24 @@ class MedicineDoseRow extends StatelessWidget {
         ),
         style: theme.textTheme.bodyLarge,
       ),
-      subtitle: at == null
+      subtitle: scheduled
+          ? Text(
+              [
+                if (at != null)
+                  medicineStrings(context, 'scheduledTime', {
+                    'time': dateTime(at),
+                  }),
+                if (recorded == null)
+                  medicineStrings(context, 'recordedTimeUnknown')
+                else
+                  medicineStrings(context, 'recordedTime', {
+                    'time': dateTime(recorded),
+                  }),
+              ].join('\n'),
+            )
+          : recorded == null
           ? null
-          : Text(
-              // The instant's own day, on the calendar the person reads —
-              // Jalali with Persian digits for a solar-calendar reader.
-              medicineStrings(context, 'loggedAt', {
-                'date': nexModuleDateLabel(context, at),
-                'time': MedicineFields.hm(context, at),
-              }),
-            ),
+          : Text(dateTime(recorded)),
       trailing: IconButton(
         key: ValueKey('medicine-dose-delete-${dose.id}'),
         tooltip: AppLocalizations.of(context).delete,
