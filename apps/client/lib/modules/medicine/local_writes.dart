@@ -8,14 +8,23 @@ typedef LocalChange = ({String kind, String id, Map<String, Object?>? body});
 /// Serial module writes and a durable rollback journal. The public API has
 /// no database transaction; a reopen repairs an interrupted operation.
 class LocalWrites {
-  static final Expando<Future<void>> _tails = Expando<Future<void>>();
+  // Screens can have separate stores backed by the same module. Recovery
+  // and a duplicate check must wait for writes from those stores too.
+  static Future<void>? _tail;
+
   static Future<T> serial<T>(NexModuleStore store, Future<T> Function() run) {
-    final previous = _tails[store] ?? Future<void>.value();
+    final previous = _tail ?? Future<void>.value();
     final result = previous.then((_) async {
       await _recover(store);
       return run();
     });
-    _tails[store] = result.then<void>((_) {}, onError: (Object _) {});
+    late final Future<void> tail;
+    void clear() {
+      if (identical(_tail, tail)) _tail = null;
+    }
+
+    tail = result.then<void>((_) => clear(), onError: (Object _) => clear());
+    _tail = tail;
     return result;
   }
 

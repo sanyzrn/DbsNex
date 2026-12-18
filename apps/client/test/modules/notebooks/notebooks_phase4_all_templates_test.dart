@@ -365,6 +365,7 @@ void main() {
         'person': {'id': 'c2', 'name': 'مینا'},
         'visitDate': '2026-06-20',
         'trialDate': todayStr,
+        'readyAt': '08:00',
         'steps': <String>[],
       });
       await updoStore.put('page', 'u2', {
@@ -524,6 +525,8 @@ void main() {
         (i) => i.due.kind == 'appointments.date',
       );
       expect(apptItem.timeText, '10:30');
+      final trial = items.singleWhere((item) => item.due.id == 'u1.trialDate');
+      expect(trial.timeText, isNull);
       final apptTpl = sessionsLearningTemplates.firstWhere(
         (t) => t.key == 'appointments',
       );

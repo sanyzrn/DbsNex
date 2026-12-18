@@ -22,23 +22,23 @@ class MedicineShared {
   /// its own clock time, so one log cannot answer two routine moments. A log whose action is neither taken nor skipped answers
   /// nothing: it is not the person's word about a moment.
   static Set<String> answeredKeys(Iterable<ModuleRecord> doses) => {
-    for (final dose in doses)
-      if (_isAWord(dose))
-        if (MedicineModels.readDate(dose.body, 'at') case final at?)
-          ..._keysOf(dose, at),
+    for (final dose in doses) ?answeredKey(dose),
   };
 
-  static bool _isAWord(ModuleRecord dose) {
+  static String? answeredKey(ModuleRecord dose) {
     final action = MedicineModels.readString(dose.body, 'action');
-    return action == MedicineModels.taken || action == MedicineModels.skipped;
-  }
-
-  static Iterable<String> _keysOf(ModuleRecord dose, DateTime at) {
-    final local = at.toLocal();
+    if (action != MedicineModels.taken && action != MedicineModels.skipped) {
+      return null;
+    }
+    final at = MedicineModels.readDate(dose.body, 'at')?.toLocal();
+    if (at == null) return null;
     final id = MedicineModels.readString(dose.body, 'medicineId');
     final slot = MedicineModels.readString(dose.body, 'slot');
-    return ['$id|${_day(local)}|${slot.isNotEmpty ? slot : _hhmm(local)}'];
+    return slotKey(id, at, slot.isNotEmpty ? slot : _hhmm(at));
   }
+
+  static String slotKey(String medicineId, DateTime at, String time) =>
+      '$medicineId|${_day(at)}|$time';
 
   /// Whether [dose] answers the routine moment [time] on the day of [at].
   static bool answers(
@@ -46,13 +46,7 @@ class MedicineShared {
     String medicineId,
     DateTime at,
     String time,
-  ) {
-    final when = MedicineModels.readDate(dose.body, 'at');
-    if (when == null || !_isAWord(dose)) {
-      return false;
-    }
-    return _keysOf(dose, when).contains('$medicineId|${_day(at)}|$time');
-  }
+  ) => answeredKey(dose) == slotKey(medicineId, at, time);
 
   /// Everything this module has falling due between [from] and [to].
   List<ModuleDue> duesBetween(DateTime from, DateTime to) {

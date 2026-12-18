@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:nex_client/modules/module_api.dart';
 
 import 'notebook_book.dart';
@@ -10,6 +12,7 @@ import 'notebook_projections.dart';
 import 'notebooks_today_desk.dart';
 
 part 'notebooks_home_cards.dart';
+part 'notebooks_shelf_scroll.dart';
 
 typedef _BookSummary = ({
   NotebookBook book,
@@ -71,6 +74,7 @@ class _NotebooksHomeState extends State<NotebooksHome> {
   String _query = '';
   String? _familyFilter;
   bool _showAllMatches = false;
+  bool _creating = false;
 
   @override
   void initState() {
@@ -107,7 +111,7 @@ class _NotebooksHomeState extends State<NotebooksHome> {
     final today = _now;
     _requestedDay = today;
     final day = DateTime(today.year, today.month, today.day);
-    final overdueFrom = day.subtract(const Duration(days: 90));
+    final overdueFrom = DateTime(day.year, day.month, day.day - 90);
     final books = await listNotebookBooks(widget.store);
     final summaries = <_BookSummary>[];
 
@@ -221,22 +225,41 @@ class _NotebooksHomeState extends State<NotebooksHome> {
     NotebookCatalogEntry? initialTemplate,
     String? initialFamilyId,
   }) async {
-    final spec = await showCreateNotebookSheet(
-      context,
-      catalog: widget.catalog,
-      initialTemplate: initialTemplate,
-      initialFamilyId: initialFamilyId,
-    );
-    if (spec == null || !mounted) return;
-    final book = await createNotebookBook(
-      widget.store,
-      catalog: widget.catalog,
-      name: spec.name,
-      familyId: spec.familyId,
-      templateKey: spec.templateKey,
-    );
-    if (!mounted) return;
-    await _openBook(book);
+    if (_creating) return;
+    _creating = true;
+    try {
+      final spec = await showCreateNotebookSheet(
+        context,
+        catalog: widget.catalog,
+        initialTemplate: initialTemplate,
+        initialFamilyId: initialFamilyId,
+      );
+      if (spec == null || !mounted) return;
+      final NotebookBook book;
+      try {
+        book = await createNotebookBook(
+          widget.store,
+          catalog: widget.catalog,
+          name: spec.name,
+          familyId: spec.familyId,
+          templateKey: spec.templateKey,
+        );
+      } catch (_) {
+        if (mounted) {
+          nexShowBanner(
+            context,
+            kind: NexBannerKind.failed,
+            message: _persian
+                ? 'دفتر ایجاد نشد. دوباره امتحان کنید.'
+                : 'Could not create the notebook. Try again.',
+          );
+        }
+        return;
+      }
+      if (mounted) await _openBook(book);
+    } finally {
+      _creating = false;
+    }
   }
 
   Future<void> _openBook(NotebookBook book) async {
@@ -353,17 +376,7 @@ class _NotebooksHomeState extends State<NotebooksHome> {
   Widget build(BuildContext context) {
     final fa = _persian;
     return Scaffold(
-      appBar: NexAppBar(
-        title: Text(_word('title')),
-        actions: [
-          IconButton(
-            key: const ValueKey('notebooks-create-icon'),
-            tooltip: _word('createAction'),
-            onPressed: () => unawaited(_createBook()),
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ),
+      appBar: NexAppBar(title: Text(_word('title'))),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('notebooks-create-fab'),
         heroTag: null,
@@ -414,125 +427,90 @@ class _NotebooksHomeState extends State<NotebooksHome> {
         ? entryMatches
         : entryMatches.take(8).toList();
 
-    return SingleChildScrollView(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.sm,
-        NexSpacing.md,
-        NexSpacing.xl * 3 + nexBottomInset(context),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (all.isEmpty) ...[
+          NexEmptyState(icon: widget.icon, message: _word('emptyMessage')),
+          const SizedBox(height: NexSpacing.sm),
+          Text(
+            fa ? 'شروع سریع از قالب‌های پرکاربرد' : 'Quick start templates',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: NexSpacing.xs),
+          Wrap(
+            spacing: NexSpacing.xs,
+            runSpacing: NexSpacing.xs,
+            children: [
+              for (final entry in _quickStartTemplates())
+                ActionChip(
+                  key: ValueKey(
+                    'quick-template-${entry.familyId}-${entry.templateKey}',
+                  ),
+                  avatar: Icon(
+                    entry.template.icon,
+                    size: 16,
+                    color: nexModuleAccent(context, entry.familyId),
+                  ),
+                  label: Text(entry.label(context)),
+                  onPressed: () =>
+                      unawaited(_createBook(initialTemplate: entry)),
+                ),
+            ],
+          ),
+          const SizedBox(height: NexSpacing.lg),
+          Text(
+            fa
+                ? 'کاوش ۶ خانواده (${nexDigits('${widget.catalog.templates.length}', persian: true)} قالب)'
+                : 'Explore ${widget.catalog.families.length} families (${widget.catalog.templates.length} templates)',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: NexSpacing.xs),
+          _FamilyExplorerGrid(
+            catalog: widget.catalog,
+            persian: fa,
+            onSelectFamily: (family) =>
+                unawaited(_createBook(initialFamilyId: family.id)),
+          ),
+        ] else ...[
           NexModuleHero(
             moduleId: widget.store.module,
             icon: widget.icon,
-            eyebrow: _word('title'),
-            headline: all.isEmpty
-                ? _word('heroEmptyHeadline')
-                : _word('bookCount', {
-                    'count': nexDigits('${all.length}', persian: fa),
-                  }),
-            caption: all.isEmpty
-                ? _word('heroEmptyCaption')
-                : _word('totalPagesCaption', {
-                    'count': nexDigits('$totalPages', persian: fa),
-                  }),
-            chips: [
-              if (desk.overdue.isNotEmpty)
-                _word('overdueChip', {
-                  'count': nexDigits('${desk.overdue.length}', persian: fa),
-                }),
-              if (desk.today.isNotEmpty)
-                _word('todayDueChip', {
-                  'count': nexDigits('${desk.today.length}', persian: fa),
-                }),
-              _word('templatesChip', {
-                'count': nexDigits(
-                  '${widget.catalog.templates.length}',
-                  persian: fa,
-                ),
-              }),
-            ],
+            headline: _word(all.length == 1 ? 'oneBook' : 'bookCount', {
+              'count': all.length,
+            }),
+            caption: _word(totalPages == 1 ? 'onePage' : 'totalPagesCaption', {
+              'count': totalPages,
+            }),
           ),
           const SizedBox(height: NexSpacing.md),
-          if (all.isEmpty) ...[
-            NexEmptyState(
-              icon: Icons.collections_bookmark_outlined,
-              message: _word('emptyMessage'),
-              action: FilledButton.icon(
-                key: const ValueKey('notebooks-empty-create'),
-                onPressed: () => unawaited(_createBook()),
-                icon: const Icon(Icons.add),
-                label: Text(_word('createAction')),
-              ),
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            Text(
-              fa ? 'شروع سریع از قالب‌های پرکاربرد' : 'Quick start templates',
+          NotebooksTodayDesk(
+            items: desk.today,
+            overdueItems: desk.overdue,
+            upcomingItems: desk.upcoming,
+            today: data.today,
+            onOpenItem: (item) => unawaited(_openTodayItem(item)),
+          ),
+          const SizedBox(height: NexSpacing.md),
+          Padding(
+            padding: const EdgeInsets.only(bottom: NexSpacing.xs),
+            child: Text(
+              fa ? 'قفسهٔ دفترها' : 'Your notebooks',
               style: theme.textTheme.titleSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: NexSpacing.xs),
-            Wrap(
-              spacing: NexSpacing.xs,
-              runSpacing: NexSpacing.xs,
-              children: [
-                for (final entry in _quickStartTemplates())
-                  ActionChip(
-                    key: ValueKey(
-                      'quick-template-${entry.familyId}-${entry.templateKey}',
-                    ),
-                    avatar: Icon(
-                      entry.template.icon,
-                      size: 16,
-                      color: nexModuleAccent(context, entry.familyId),
-                    ),
-                    label: Text(entry.label(context)),
-                    onPressed: () =>
-                        unawaited(_createBook(initialTemplate: entry)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            Text(
-              fa
-                  ? 'کاوش ۶ خانواده (${nexDigits('${widget.catalog.templates.length}', persian: true)} قالب)'
-                  : 'Explore ${widget.catalog.families.length} families (${widget.catalog.templates.length} templates)',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: NexSpacing.xs),
-            _FamilyExplorerGrid(
-              catalog: widget.catalog,
-              persian: fa,
-              onSelectFamily: (family) =>
-                  unawaited(_createBook(initialFamilyId: family.id)),
-            ),
-          ] else ...[
-            NotebooksTodayDesk(
-              items: desk.today,
-              overdueItems: desk.overdue,
-              upcomingItems: desk.upcoming,
-              today: data.today,
-              onOpenItem: (item) => unawaited(_openTodayItem(item)),
-            ),
-            const SizedBox(height: NexSpacing.md),
-            Padding(
-              padding: const EdgeInsets.only(bottom: NexSpacing.xs),
-              child: Text(
-                fa ? 'قفسهٔ دفترها' : 'Your notebooks',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            NexSearchField(
+          ),
+          MetaData(
+            metaData: 'shelf-search',
+            child: NexSearchField(
               controller: _search,
               fieldKey: const ValueKey('notebooks-home-search'),
               hintText: _word('searchHint'),
@@ -541,53 +519,56 @@ class _NotebooksHomeState extends State<NotebooksHome> {
                 _showAllMatches = false;
               }),
             ),
-            if (usedFamilies.length > 1) ...[
-              const SizedBox(height: NexSpacing.sm),
-              SizedBox(
-                height: 38,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: NexSpacing.xs,
-                      ),
-                      child: ChoiceChip(
-                        label: Text(fa ? 'همه' : 'All'),
-                        selected: _familyFilter == null,
-                        onSelected: (_) => setState(() => _familyFilter = null),
-                      ),
+          ),
+          if (usedFamilies.length > 1) ...[
+            const SizedBox(height: NexSpacing.sm),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      end: NexSpacing.xs,
                     ),
-                    for (final family in widget.catalog.families)
-                      if (usedFamilies.contains(family.id))
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: NexSpacing.xs,
-                          ),
-                          child: ChoiceChip(
-                            avatar: Icon(family.icon, size: 15),
-                            label: Text(family.label(context)),
-                            selected: _familyFilter == family.id,
-                            onSelected: (_) => setState(
-                              () => _familyFilter = _familyFilter == family.id
-                                  ? null
-                                  : family.id,
-                            ),
+                    child: ChoiceChip(
+                      label: Text(fa ? 'همه' : 'All'),
+                      selected: _familyFilter == null,
+                      onSelected: (_) => setState(() => _familyFilter = null),
+                    ),
+                  ),
+                  for (final family in widget.catalog.families)
+                    if (usedFamilies.contains(family.id))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: NexSpacing.xs,
+                        ),
+                        child: ChoiceChip(
+                          avatar: Icon(family.icon, size: 15),
+                          label: Text(family.label(context)),
+                          selected: _familyFilter == family.id,
+                          onSelected: (_) => setState(
+                            () => _familyFilter = _familyFilter == family.id
+                                ? null
+                                : family.id,
                           ),
                         ),
-                  ],
-                ),
+                      ),
+                ],
               ),
-            ],
-            const SizedBox(height: NexSpacing.md),
-            if (visible.isEmpty && entryMatches.isEmpty)
-              NexEmptyState(
-                icon: Icons.search_off_outlined,
-                message: _word('noMatch'),
-              )
-            else ...[
-              for (final item in visible)
-                _NotebookBookCard(
+            ),
+          ],
+          const SizedBox(height: NexSpacing.md),
+          if (visible.isEmpty && entryMatches.isEmpty)
+            NexEmptyState(
+              icon: Icons.search_off_outlined,
+              message: _word('noMatch'),
+            )
+          else ...[
+            for (final item in visible)
+              MetaData(
+                key: ValueKey(item.book.id),
+                metaData: (item.book.id, item.book.pinned, item.book.updatedAt),
+                child: _NotebookBookCard(
                   summary: item,
                   persian: fa,
                   onOpen: () => unawaited(_openBook(item.book)),
@@ -596,46 +577,65 @@ class _NotebooksHomeState extends State<NotebooksHome> {
                   onRename: () => unawaited(_renameBook(item.book)),
                   onDelete: () => unawaited(_deleteBook(item.book)),
                 ),
-              if (entryMatches.isNotEmpty) ...[
-                const SizedBox(height: NexSpacing.sm),
-                Padding(
-                  key: const ValueKey('notebooks-entry-matches'),
-                  padding: const EdgeInsets.only(bottom: NexSpacing.xs),
-                  child: Text(
-                    fa
-                        ? 'برگه‌های منطبق (${nexDigits('${entryMatches.length}', persian: true)})'
-                        : 'Matching entries (${entryMatches.length})',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+              ),
+            if (entryMatches.isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.sm),
+              Padding(
+                key: const ValueKey('notebooks-entry-matches'),
+                padding: const EdgeInsets.only(bottom: NexSpacing.xs),
+                child: Text(
+                  fa
+                      ? 'برگه‌های منطبق (${nexDigits('${entryMatches.length}', persian: true)})'
+                      : 'Matching entries (${entryMatches.length})',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                for (final match in shownMatches)
-                  _CrossBookEntryMatchCard(
+              ),
+              for (final match in shownMatches)
+                MetaData(
+                  key: ValueKey((match.book.id, match.record.id)),
+                  metaData: (match.book.id, match.record.id),
+                  child: _CrossBookEntryMatchCard(
                     match: match,
                     persian: fa,
                     onTap: () =>
                         unawaited(_openBookRecord(match.book, match.record.id)),
                   ),
-                if (entryMatches.length > 8)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: () =>
-                          setState(() => _showAllMatches = !_showAllMatches),
-                      child: Text(
-                        _showAllMatches
-                            ? (fa ? 'نمایش کمتر' : 'Show less')
-                            : (fa
-                                  ? 'نمایش همه (${nexDigits('${entryMatches.length}', persian: true)})'
-                                  : 'Show all (${entryMatches.length})'),
-                      ),
+                ),
+              if (entryMatches.length > 8)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: () =>
+                        setState(() => _showAllMatches = !_showAllMatches),
+                    child: Text(
+                      _showAllMatches
+                          ? (fa ? 'نمایش کمتر' : 'Show less')
+                          : (fa
+                                ? 'نمایش همه (${nexDigits('${entryMatches.length}', persian: true)})'
+                                : 'Show all (${entryMatches.length})'),
                     ),
                   ),
-              ],
+                ),
             ],
           ],
+        ],
+      ],
+    );
+    return NexScrollFrame(
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.md,
+              NexSpacing.xl * 3 + nexBottomInset(context),
+            ),
+            sliver: _NotebookShelfSliver(revision: data, child: content),
+          ),
         ],
       ),
     );

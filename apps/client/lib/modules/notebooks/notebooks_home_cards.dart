@@ -217,187 +217,140 @@ class _NotebookBookCard extends StatelessWidget {
     final entry = summary.entry;
     final accent = nexModuleAccent(context, book.familyId);
     final templateTitle = entry?.label(context) ?? book.templateKey;
-    final familyTitle = entry?.family.label(context) ?? book.familyId;
     final pageCount = summary.pageCount;
     final pagesLabel = persian
         ? '${nexDigits('$pageCount', persian: true)} برگه'
-        : (pageCount == 1 ? '1 page' : '$pageCount pages');
+        : (pageCount == 1 ? '1 entry' : '$pageCount entries');
     final insight = persian ? summary.insightFa : summary.insightEn;
-    final freshLabel =
-        entry?.template.noun.fresh.inContext(context) ??
-        (persian ? 'افزودن برگه' : 'New entry');
+    final freshLabel = entry?.template.noun.fresh.inContext(context);
+    final secondary = theme.colorScheme.onSurfaceVariant;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+      padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.sm),
       child: Material(
-        color: theme.colorScheme.surfaceContainerLowest,
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(NexRadius.lg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('notebook-book-${book.id}'),
           onTap: onOpen,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: book.pinned
-                    ? accent.withValues(alpha: 0.42)
-                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-              ),
-              borderRadius: BorderRadius.circular(NexRadius.lg),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.xs,
+              NexSpacing.sm,
             ),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 4, color: accent),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        NexSpacing.sm,
-                        NexSpacing.md,
-                        NexSpacing.xs,
-                        NexSpacing.md,
-                      ),
-                      child: Row(
+            child: Row(
+              children: [
+                Icon(
+                  entry?.template.icon ?? Icons.book_outlined,
+                  color: accent,
+                ),
+                const SizedBox(width: NexSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(NexRadius.md),
+                          if (book.pinned) ...[
+                            Icon(
+                              Icons.push_pin_outlined,
+                              size: 14,
+                              color: secondary,
                             ),
-                            child: Icon(
-                              entry?.template.icon ?? Icons.book_outlined,
-                              color: accent,
-                            ),
-                          ),
-                          const SizedBox(width: NexSpacing.md),
+                            const SizedBox(width: NexSpacing.xs),
+                          ],
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Row(
-                                  children: [
-                                    if (book.pinned) ...[
-                                      Icon(
-                                        Icons.push_pin,
-                                        size: 14,
-                                        color: accent,
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    Expanded(
-                                      child: Text(
-                                        book.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '$templateTitle · $familyTitle',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                if (insight != null && insight.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    insight,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: summary.overdueCount > 0
-                                          ? theme.colorScheme.error
-                                          : accent,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: NexSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: NexSpacing.sm,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(
-                                NexRadius.pill,
-                              ),
-                            ),
                             child: Text(
-                              pagesLabel,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: accent,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              book.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium,
                             ),
-                          ),
-                          IconButton(
-                            key: ValueKey('notebook-book-add-${book.id}'),
-                            tooltip: freshLabel,
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.add_circle_outline, color: accent),
-                            onPressed: onQuickAdd,
-                          ),
-                          NexPopupMenuButton<String>(
-                            key: ValueKey('notebook-book-menu-${book.id}'),
-                            onSelected: (action) {
-                              if (action == 'pin') onTogglePin();
-                              if (action == 'add') onQuickAdd();
-                              if (action == 'rename') onRename();
-                              if (action == 'delete') onDelete();
-                            },
-                            itemBuilder: (context) => [
-                              nexMenuItem(
-                                value: 'pin',
-                                icon: book.pinned
-                                    ? Icons.push_pin
-                                    : Icons.push_pin_outlined,
-                                label: book.pinned
-                                    ? (persian ? 'برداشتن سنجاق' : 'Unpin')
-                                    : (persian
-                                          ? 'سنجاق به بالا'
-                                          : 'Pin to top'),
-                              ),
-                              nexMenuItem(
-                                value: 'add',
-                                icon: Icons.add_circle_outline,
-                                label: freshLabel,
-                              ),
-                              nexMenuItem(
-                                value: 'rename',
-                                icon: Icons.edit_outlined,
-                                label: persian ? 'تغییر نام' : 'Rename',
-                              ),
-                              nexMenuItem(
-                                value: 'delete',
-                                icon: Icons.delete_outline,
-                                label: persian ? 'حذف دفتر' : 'Delete notebook',
-                                destructive: true,
-                              ),
-                            ],
                           ),
                         ],
                       ),
-                    ),
+                      Text(
+                        [
+                          if (templateTitle != book.name) templateTitle,
+                          pagesLabel,
+                        ].join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: secondary,
+                        ),
+                      ),
+                      if (insight != null && insight.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            top: NexSpacing.xs,
+                          ),
+                          child: Text(
+                            insight,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: summary.overdueCount > 0
+                                  ? theme.colorScheme.error
+                                  : secondary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                if (freshLabel != null)
+                  IconButton(
+                    key: ValueKey('notebook-book-add-${book.id}'),
+                    tooltip: freshLabel,
+                    icon: const Icon(Icons.add),
+                    onPressed: onQuickAdd,
+                  ),
+                NexPopupMenuButton<String>(
+                  key: ValueKey('notebook-book-menu-${book.id}'),
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'pin':
+                        onTogglePin();
+                      case 'add':
+                        onQuickAdd();
+                      case 'rename':
+                        onRename();
+                      case 'delete':
+                        onDelete();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    nexMenuItem(
+                      value: 'pin',
+                      icon: book.pinned
+                          ? Icons.push_pin
+                          : Icons.push_pin_outlined,
+                      label: book.pinned
+                          ? (persian ? 'برداشتن سنجاق' : 'Unpin')
+                          : (persian ? 'سنجاق به بالا' : 'Pin to top'),
+                    ),
+                    if (freshLabel != null)
+                      nexMenuItem(
+                        value: 'add',
+                        icon: Icons.add_circle_outline,
+                        label: freshLabel,
+                      ),
+                    nexMenuItem(
+                      value: 'rename',
+                      icon: Icons.edit_outlined,
+                      label: persian ? 'تغییر نام' : 'Rename',
+                    ),
+                    nexMenuItem(
+                      value: 'delete',
+                      icon: Icons.delete_outline,
+                      label: persian ? 'حذف دفتر' : 'Delete notebook',
+                      destructive: true,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

@@ -12,6 +12,7 @@ const instalmentEventKinds = [
   'payment',
   'unmatchedPayment',
   'refund',
+  'return',
   'reduction',
   'fee',
   'cancel',
@@ -121,8 +122,8 @@ class InstalmentRow {
   };
 }
 
-/// A dated thing that happened to one row. A reversal keeps the entry it
-/// reverses and marks it voided; nothing is silently rewritten.
+/// A dated change to a row, or a return on the record as a whole. A reversal
+/// keeps the entry it reverses and marks it voided.
 class InstalmentEvent {
   const InstalmentEvent({
     required this.id,
@@ -146,7 +147,6 @@ class InstalmentEvent {
     if (id is! String ||
         id.isEmpty ||
         rowId is! String ||
-        rowId.isEmpty ||
         kind is! String ||
         day == null) {
       return InstalmentEvent.empty();
@@ -178,6 +178,11 @@ class InstalmentEvent {
         raw['voided'] is! bool ||
         raw['note'] is! String ||
         raw['receiptRef'] is! String) {
+      return InstalmentEvent.empty();
+    }
+    if (kind == 'return' &&
+        raw.containsKey('amountRial') &&
+        instalmentAmount(raw['amountRial']) == null) {
       return InstalmentEvent.empty();
     }
     return InstalmentEvent(
@@ -269,6 +274,8 @@ class RowStanding {
   bool get isPartial => paid > BigInt.zero && remaining > BigInt.zero;
   bool get isPending => pending > BigInt.zero;
   bool get isOverdue => status == 'overdue';
+  BigInt get reducible =>
+      remaining > pending ? remaining - pending : BigInt.zero;
 }
 
 /// A credit purchase or a provider statement. Every field the module does
@@ -376,13 +383,22 @@ class InstalmentRecord {
         return false;
       }
     }
+    final parsedEvents = events;
+    final returnIds = {
+      for (final event in parsedEvents)
+        if (event.kind == 'return') event.id,
+    };
     final eventIds = <String>{};
-    for (final event in events) {
+    for (final event in parsedEvents) {
+      final recordLevel =
+          event.kind == 'return' ||
+          (event.kind == 'reversal' && returnIds.contains(event.targetId));
       if (!instalmentEventKinds.contains(event.kind) ||
-          !ids.contains(event.rowId) ||
+          (recordLevel ? event.rowId.isNotEmpty : !ids.contains(event.rowId)) ||
           !eventIds.add(event.id)) {
         return false;
       }
+      if (event.kind == 'return' && event.pending) return false;
       if ([
             'payment',
             'unmatchedPayment',
@@ -406,7 +422,7 @@ class InstalmentRecord {
     }
     for (final row in parsedRows) {
       var confirmed = BigInt.zero, pending = BigInt.zero, fees = BigInt.zero;
-      for (final event in events) {
+      for (final event in parsedEvents) {
         if (event.rowId != row.id || !event.active) continue;
         final amount = event.amountRial ?? BigInt.zero;
         if (event.kind == 'fee') {
@@ -570,6 +586,13 @@ class InstalmentRecord {
 
   BigInt paidOn(DateTime today) =>
       standings(today).fold(BigInt.zero, (sum, s) => sum + s.paid);
+
+  BigInt get returnedAmount => events
+      .where((event) => event.kind == 'return' && event.confirmed)
+      .fold(
+        BigInt.zero,
+        (sum, event) => sum + (event.amountRial ?? BigInt.zero),
+      );
 
   Map<String, Object?> toBody() => Map<String, Object?>.from(raw);
 }
