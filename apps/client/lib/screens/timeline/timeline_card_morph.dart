@@ -19,6 +19,7 @@ class _CardMorph {
   List<Note>? _previousNotes;
   String? _previousView;
   bool preservingPins = false;
+  Set<String> newlyPinned = const {};
   AnimationController? _clock;
   _ReadingAnchor? anchor;
   (_GridTileKey, double)? _lastAnchor;
@@ -62,6 +63,7 @@ class _CardMorph {
   }
 
   bool _pinsChanged(List<_NoteGroup> groups) {
+    newlyPinned = const {};
     final oldGroups = _previousGroups;
     final oldNotes = _previousNotes;
     final sameView = screen._rowsCache.view == _previousView;
@@ -83,10 +85,13 @@ class _CardMorph {
     final current = _pinsIn(groups);
     final added = current.difference(previous);
     final removed = previous.difference(current);
-    return (added.isNotEmpty &&
-            oldNotes.any(
-              (note) => note.pinnedAt == null && added.contains(note.id),
-            )) ||
+    if (added.isNotEmpty) {
+      newlyPinned = {
+        for (final note in oldNotes)
+          if (note.pinnedAt == null && added.contains(note.id)) note.id,
+      };
+    }
+    return newlyPinned.isNotEmpty ||
         (removed.isNotEmpty &&
             notes.any(
               (note) => note.pinnedAt == null && removed.contains(note.id),

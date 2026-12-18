@@ -152,6 +152,21 @@ class _GridMotion extends ChangeNotifier {
     for (final id in changed.keys) {
       _pending.remove(id);
     }
+    _animateChanges(changed);
+  }
+
+  /// The original tiles leave like a delete, while the pinned copies have
+  /// neither an old origin nor an arrival animation. Layout handles reading
+  /// position independently; this pass only interpolates paint positions.
+  void pinDepartures(Set<String> ids, List<_NoteGroup> before) {
+    if (ids.isEmpty ||
+        !tiles.keys.any((key) => key.$1 != 'pinned' && ids.contains(key.$2))) {
+      return;
+    }
+    _animateChanges({for (final id in ids) id: false}, before: before);
+  }
+
+  void _animateChanges(Map<String, bool> changed, {List<_NoteGroup>? before}) {
     final context = screen.context;
     final duration = NexMotion.of(context, NexMotion.morph);
     if (duration == Duration.zero ||
@@ -217,7 +232,8 @@ class _GridMotion extends ChangeNotifier {
 
     final emptiedGroups = <String>{};
     if (!_restoring) {
-      for (final group in screen._rowsCache._groups ?? const <_NoteGroup>[]) {
+      for (final group
+          in before ?? screen._rowsCache._groups ?? const <_NoteGroup>[]) {
         if (group.complete &&
             group.notes.isNotEmpty &&
             group.notes.every((n) => changed[n.id] == false)) {

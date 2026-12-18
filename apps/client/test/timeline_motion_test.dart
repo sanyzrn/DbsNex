@@ -69,16 +69,25 @@ void main() {
           );
       expect(cards.length, greaterThan(3));
       final (anchor, top) = cards.first;
-      final moved = cards.last.$1;
+      final moved = cards[1].$1;
+      final following = byId(cards[2].$1);
+      final before = tester.getTopLeft(following);
 
       expect(await h.services.pinNote(moved), isTrue);
       await h.services.refreshTimeline();
       await tester.pump();
       expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
-      await tester.pump(const Duration(milliseconds: 100));
+      expect((tester.getTopLeft(following) - before).distance, lessThan(1));
+      await tester.pump(const Duration(milliseconds: 140));
       expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      final during = (tester.getTopLeft(following) - before).distance;
+      expect(during, greaterThan(1));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      expect(
+        (tester.getTopLeft(following) - before).distance,
+        greaterThan(during + 1),
+      );
       expect(scroll.offset, greaterThan(0));
       expect((await h.services.getById(moved))?.pinnedAt, isNotNull);
 

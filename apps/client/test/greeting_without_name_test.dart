@@ -71,6 +71,13 @@ void main() {
         language == 'fa' ? 'DastkhatBar' : 'Fraunces',
       );
       expect(greeting.style?.fontWeight, FontWeight.w400);
+      expect(greeting.style?.fontSize, language == 'fa' ? 25 : 24);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line.first).style?.fontSize, 28);
       final text = greeting.data!;
       expect(text.replaceAll(name, ''), matches(RegExp(script)), reason: text);
       await tester.pumpWidget(const SizedBox());
