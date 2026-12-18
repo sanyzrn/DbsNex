@@ -28,14 +28,22 @@ extension _NotebookPagesList on _NotebookPagesState {
     return NexEmptyState(
       icon: _template.icon,
       message: _template.noun.none.inContext(context),
-      action: Text(
-        words(context, 'emptyHint', {
-          'name': _template.noun.fresh.inContext(context),
-        }),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
+      action: widget.store.notebookBookName != null
+          ? FilledButton.icon(
+              key: const ValueKey('notebook-new'),
+              onPressed: _edit,
+              icon: const Icon(Icons.add),
+              label: Text(_template.noun.fresh.inContext(context)),
+            )
+          : Text(
+              words(context, 'emptyHint', {
+                'name': _template.noun.fresh.inContext(context),
+              }),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
     );
   }
 

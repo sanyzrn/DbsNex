@@ -190,7 +190,7 @@ void main() {
         );
         expect(find.text('میز کار امروز'), findsOneWidget);
         expect(
-          find.text('امروز نوبت، پرو یا تحویلی ثبت نشده است.'),
+          find.text('برای امروز موعدی ثبت نشده است.'),
           findsOneWidget,
         );
         expect(find.text('قفسهٔ دفترها'), findsOneWidget);
@@ -218,7 +218,7 @@ void main() {
         );
         expect(find.text('Today’s desk'), findsOneWidget);
         expect(
-          find.text('No appointments, fittings, or deliveries due today.'),
+          find.text('Nothing is due today.'),
           findsOneWidget,
         );
         expect(find.text('Your notebooks'), findsOneWidget);
@@ -389,12 +389,33 @@ void main() {
         expect(find.byKey(book1DeliveryKey), findsOneWidget);
         expect(find.byKey(book2DeliveryKey), findsOneWidget);
         expect(find.text('موعد پرو'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(book1FittingKey),
+            matching: find.text(tailor1.name),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(book2DeliveryKey),
+            matching: find.text(tailor2.name),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('موعد تحویل'), findsNWidgets(2));
 
         // 1. One tap on Tailoring 1's fitting item opens Sara's page in کارگاه ۱.
         await tester.tap(find.byKey(book1FittingKey));
         await tester.pumpAndSettle();
         expect(find.text('سارا رضایی'), findsWidgets);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('notebook-record-head')),
+            matching: find.text(tailor1.name),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('مینا کریمی'), findsNothing);
         // Pop editor and book pages back to NotebooksHome.
         Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
@@ -406,6 +427,13 @@ void main() {
         await tester.tap(find.byKey(book2DeliveryKey));
         await tester.pumpAndSettle();
         expect(find.text('مینا کریمی'), findsWidgets);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('notebook-record-head')),
+            matching: find.text(tailor2.name),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('سارا رضایی'), findsNothing);
         Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
         await tester.pumpAndSettle();

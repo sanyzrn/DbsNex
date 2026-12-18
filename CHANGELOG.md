@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **A clearer start in Notebooks.** Search templates by the fields they contain, preview a template before naming your notebook, and see the source notebook’s name when you open an entry from Today’s Desk.
+
 ## v2.12.9
 
 - **Keep your place when pinning.** Pinning or unpinning a note in the middle of Home no longer shifts the current reading position.

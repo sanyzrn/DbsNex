@@ -51,50 +51,8 @@ Future<List<NotebookTodayItem>> loadNotebookTodayItems(
   List<NotebookBook> books,
   NotebookCatalog catalog, {
   DateTime? now,
-}) async {
-  final moment = now ?? DateTime.now();
-  final day = DateTime(moment.year, moment.month, moment.day);
-  final items = <NotebookTodayItem>[];
-
-  for (final book in books) {
-    final entry = catalog.entryFor(book.familyId, book.templateKey);
-    if (entry == null) continue;
-    final bookStore = NotebookBookStore(
-      rootStore,
-      bookId: book.id,
-      familyId: book.familyId,
-      bookName: book.name,
-    );
-    final pages = await bookStore.list('page');
-    if (pages.isEmpty) continue;
-    final effective = await notebookEffectiveTemplates([
-      entry.template,
-    ], bookStore);
-    final dues = duesBetween(pages, effective, day, day);
-    if (dues.isEmpty) continue;
-
-    final pagesById = {for (final page in pages) page.id: page};
-    final tplByKey = {for (final tpl in effective) tpl.key: tpl};
-    for (final due in dues) {
-      final page = pagesById[due.recordId];
-      final tpl = page == null ? null : tplByKey[page.body['template']];
-      final timeText = (page != null && tpl != null)
-          ? _firstTimeValue(tpl, page.body)
-          : null;
-      items.add(
-        NotebookTodayItem(
-          book: book,
-          entry: entry,
-          due: due,
-          timeText: timeText,
-        ),
-      );
-    }
-  }
-
-  items.sort(_compareSameDay);
-  return items;
-}
+}) async =>
+    (await loadNotebookDeskBuckets(rootStore, books, catalog, now: now)).today;
 
 /// Loads due items for Today's desk across three actionable horizons:
 /// - `today`: due on [now]'s calendar day
@@ -108,8 +66,8 @@ Future<NotebookDeskBuckets> loadNotebookDeskBuckets(
 }) async {
   final moment = now ?? DateTime.now();
   final day = DateTime(moment.year, moment.month, moment.day);
-  final from = day.subtract(const Duration(days: 90));
-  final to = day.add(const Duration(days: 7));
+  final from = DateTime(day.year, day.month, day.day - 90);
+  final to = DateTime(day.year, day.month, day.day + 7);
   final today = <NotebookTodayItem>[];
   final overdue = <NotebookTodayItem>[];
   final upcoming = <NotebookTodayItem>[];
@@ -137,7 +95,7 @@ Future<NotebookDeskBuckets> loadNotebookDeskBuckets(
       final page = pagesById[due.recordId];
       final tpl = page == null ? null : tplByKey[page.body['template']];
       final timeText = (page != null && tpl != null)
-          ? _firstTimeValue(tpl, page.body)
+          ? _dueTime(tpl, due, page.body)
           : null;
       final item = NotebookTodayItem(
         book: book,
@@ -179,13 +137,31 @@ int _compareByDayThenSameDay(NotebookTodayItem a, NotebookTodayItem b) {
   return _compareSameDay(a, b);
 }
 
-String? _firstTimeValue(NotebookTemplate template, Map<String, Object?> body) {
-  for (final field in template.fields) {
-    if (field.hidden || field.input != NotebookInput.time) continue;
-    final raw = body[field.key];
-    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
-  }
-  return null;
+String? _dueTime(
+  NotebookTemplate template,
+  ModuleDue due,
+  Map<String, Object?> body,
+) {
+  // A time belongs to a particular date. For example, a ceremony's ready-by
+  // time says nothing about the separate trial on the same record.
+  final key = switch (due.kind) {
+    'appointments.date' => 'start',
+    'confectionery.delivery' => 'deliveryTime',
+    _ => null,
+  };
+  if (key == null) return null;
+  final field = template.fields
+      .where(
+        (field) =>
+            field.key == key &&
+            !field.hidden &&
+            field.input == NotebookInput.time,
+      )
+      .firstOrNull;
+  if (field == null || !template.shows(field, body)) return null;
+  final time = notebookAscii(notebookText(body[key]));
+  if (time.isEmpty || validateNotebookField(field, time) != null) return null;
+  return time;
 }
 
 enum _DeskTab { today, overdue, upcoming }
@@ -239,330 +215,132 @@ class _NotebooksTodayDeskState extends State<NotebooksTodayDesk> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fa = Localizations.localeOf(context).languageCode == 'fa';
-    final accent = nexModuleAccent(context, 'notebooks');
-    final error = theme.colorScheme.error;
+    final scheme = theme.colorScheme;
+    final fa = NexModuleStrings.persian(context);
     final hasOtherTabs =
         widget.overdueItems.isNotEmpty || widget.upcomingItems.isNotEmpty;
     final active = _activeItems;
-    final visible = _expanded || active.length <= _collapsedLimit
-        ? active
-        : active.take(_collapsedLimit).toList();
+    final visible = _expanded ? active : active.take(_collapsedLimit).toList();
     final remaining = active.length - visible.length;
-    final dateLabel = nexModuleDateLabel(context, widget.today);
-    final todayDay = DateTime(
-      widget.today.year,
-      widget.today.month,
-      widget.today.day,
+    final todayDay = DateUtils.dateOnly(widget.today);
+    final date = nexModuleDateLabel(context, todayDay);
+    final countLabel = !hasOtherTabs && active.isNotEmpty
+        ? (fa
+              ? '${nexDigits('${active.length}', persian: true)} موعد'
+              : '${active.length} due')
+        : null;
+
+    Widget tab(_DeskTab tab, String label, int count) => ChoiceChip(
+      key: ValueKey('notebooks-desk-tab-${tab.name}'),
+      label: Text('$label (${nexDigits('$count', persian: fa)})'),
+      selected: _tab == tab,
+      onSelected: (_) => setState(() {
+        _tab = tab;
+        _expanded = false;
+      }),
     );
 
-    if (widget.items.isEmpty && !hasOtherTabs) {
-      return Container(
-        key: const ValueKey('notebooks-today-desk'),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(NexRadius.lg),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: NexSpacing.md,
-          vertical: NexSpacing.sm,
-        ),
-        child: Row(
-          key: const ValueKey('notebooks-today-empty'),
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(NexRadius.sm),
-              ),
-              child: Icon(
-                Icons.event_available_outlined,
-                size: 16,
-                color: accent,
-              ),
-            ),
-            const SizedBox(width: NexSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    fa ? 'میز کار امروز' : 'Today’s desk',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    fa
-                        ? 'امروز نوبت، پرو یا تحویلی ثبت نشده است.'
-                        : 'No appointments, fittings, or deliveries due today.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final headerColor = _tab == _DeskTab.overdue ? error : accent;
-
-    return Container(
+    return Material(
       key: const ValueKey('notebooks-today-desk'),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        border: Border.all(color: headerColor.withValues(alpha: 0.28)),
-      ),
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(NexRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xs,
+          ListTile(
+            leading: Icon(
+              Icons.today_outlined,
+              color: nexModuleAccent(context, 'notebooks'),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: headerColor.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(NexRadius.sm),
-                  ),
-                  child: Icon(
-                    _tab == _DeskTab.overdue
-                        ? Icons.warning_amber_outlined
-                        : _tab == _DeskTab.upcoming
-                        ? Icons.date_range_outlined
-                        : Icons.today_outlined,
-                    size: 16,
-                    color: headerColor,
-                  ),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fa ? 'میز کار امروز' : 'Today’s desk',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        dateLabel,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!hasOtherTabs && widget.items.isNotEmpty)
-                  Container(
-                    key: const ValueKey('notebooks-today-count'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: NexSpacing.sm,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(NexRadius.pill),
-                    ),
-                    child: Text(
-                      fa
-                          ? '${nexDigits('${widget.items.length}', persian: true)} مورد'
-                          : '${widget.items.length} due',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
+            title: Text(
+              fa ? 'میز کار امروز' : 'Today’s desk',
+              style: theme.textTheme.titleMedium,
             ),
+            subtitle: active.isEmpty && !hasOtherTabs
+                ? null
+                : Text(
+                    key: countLabel == null
+                        ? null
+                        : const ValueKey('notebooks-today-count'),
+                    [date, ?countLabel].join(' · '),
+                  ),
           ),
           if (hasOtherTabs)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                0,
-                NexSpacing.md,
-                NexSpacing.xs,
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: NexSpacing.md,
               ),
-              child: Row(
+              child: Wrap(
+                spacing: NexSpacing.xs,
                 children: [
-                  _DeskTabPill(
-                    key: const ValueKey('notebooks-desk-tab-today'),
-                    label: fa
-                        ? 'امروز (${nexDigits('${widget.items.length}', persian: true)})'
-                        : 'Today (${widget.items.length})',
-                    selected: _tab == _DeskTab.today,
-                    color: accent,
-                    onTap: () => setState(() {
-                      _tab = _DeskTab.today;
-                      _expanded = false;
-                    }),
+                  tab(
+                    _DeskTab.today,
+                    fa ? 'امروز' : 'Today',
+                    widget.items.length,
                   ),
-                  if (widget.overdueItems.isNotEmpty) ...[
-                    const SizedBox(width: NexSpacing.xs),
-                    _DeskTabPill(
-                      key: const ValueKey('notebooks-desk-tab-overdue'),
-                      label: fa
-                          ? 'عقب‌افتاده (${nexDigits('${widget.overdueItems.length}', persian: true)})'
-                          : 'Overdue (${widget.overdueItems.length})',
-                      selected: _tab == _DeskTab.overdue,
-                      color: error,
-                      onTap: () => setState(() {
-                        _tab = _DeskTab.overdue;
-                        _expanded = false;
-                      }),
+                  if (widget.overdueItems.isNotEmpty)
+                    tab(
+                      _DeskTab.overdue,
+                      fa ? 'عقب‌افتاده' : 'Overdue',
+                      widget.overdueItems.length,
                     ),
-                  ],
-                  if (widget.upcomingItems.isNotEmpty) ...[
-                    const SizedBox(width: NexSpacing.xs),
-                    _DeskTabPill(
-                      key: const ValueKey('notebooks-desk-tab-upcoming'),
-                      label: fa
-                          ? '۷ روز آینده (${nexDigits('${widget.upcomingItems.length}', persian: true)})'
-                          : 'Next 7 days (${widget.upcomingItems.length})',
-                      selected: _tab == _DeskTab.upcoming,
-                      color: accent,
-                      onTap: () => setState(() {
-                        _tab = _DeskTab.upcoming;
-                        _expanded = false;
-                      }),
+                  if (widget.upcomingItems.isNotEmpty)
+                    tab(
+                      _DeskTab.upcoming,
+                      fa ? '۷ روز آینده' : 'Next 7 days',
+                      widget.upcomingItems.length,
                     ),
-                  ],
                 ],
               ),
             ),
-          if (active.isEmpty && _tab == _DeskTab.today)
+          if (active.isEmpty)
             Padding(
               key: const ValueKey('notebooks-today-empty'),
-              padding: const EdgeInsets.fromLTRB(
+              padding: const EdgeInsetsDirectional.fromSTEB(
                 NexSpacing.md,
-                NexSpacing.xs,
+                0,
                 NexSpacing.md,
-                NexSpacing.sm,
+                NexSpacing.md,
               ),
               child: Text(
-                fa
-                    ? 'امروز نوبت، پرو یا تحویلی ثبت نشده است.'
-                    : 'No appointments, fittings, or deliveries due today.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                fa ? 'برای امروز موعدی ثبت نشده است.' : 'Nothing is due today.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-            )
-          else ...[
-            for (var i = 0; i < visible.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  indent: NexSpacing.md,
-                  endIndent: NexSpacing.md,
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.35,
-                  ),
-                ),
-              _TodayDeskRow(
-                item: visible[i],
-                persian: fa,
-                tab: _tab,
-                today: todayDay,
-                onTap: () => widget.onOpenItem(visible[i]),
-              ),
-            ],
-            if (active.length > _collapsedLimit)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  NexSpacing.sm,
-                  0,
-                  NexSpacing.sm,
-                  NexSpacing.xs,
-                ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    key: const ValueKey('notebooks-today-toggle'),
-                    onPressed: () => setState(() => _expanded = !_expanded),
-                    child: Text(
-                      _expanded
-                          ? (fa ? 'نمایش کمتر' : 'Show less')
-                          : (fa
-                                ? 'نمایش ${nexDigits('$remaining', persian: true)} مورد دیگر'
-                                : 'Show $remaining more'),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _DeskTabPill extends StatelessWidget {
-  const _DeskTabPill({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: selected
-          ? color.withValues(alpha: 0.14)
-          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      borderRadius: BorderRadius.circular(NexRadius.pill),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: NexSpacing.sm,
-            vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(NexRadius.pill),
-            border: selected
-                ? Border.all(color: color.withValues(alpha: 0.45))
-                : null,
-          ),
-          child: Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: selected ? color : theme.colorScheme.onSurfaceVariant,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
-          ),
-        ),
+          for (final item in visible)
+            _TodayDeskRow(
+              key: ValueKey(
+                '${_tab.name}-desk-item-${item.book.id}-${item.due.id}',
+              ),
+              item: item,
+              tab: _tab,
+              today: todayDay,
+              onTap: () => widget.onOpenItem(item),
+            ),
+          if (active.length > _collapsedLimit)
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: NexSpacing.sm,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const ValueKey('notebooks-today-toggle'),
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                  child: Text(
+                    _expanded
+                        ? (fa ? 'نمایش کمتر' : 'Show less')
+                        : (fa
+                              ? 'نمایش ${nexDigits('$remaining', persian: true)} مورد دیگر'
+                              : 'Show $remaining more'),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -570,15 +348,14 @@ class _DeskTabPill extends StatelessWidget {
 
 class _TodayDeskRow extends StatelessWidget {
   const _TodayDeskRow({
+    super.key,
     required this.item,
-    required this.persian,
     required this.tab,
     required this.today,
     required this.onTap,
   });
 
   final NotebookTodayItem item;
-  final bool persian;
   final _DeskTab tab;
   final DateTime today;
   final VoidCallback onTap;
@@ -586,116 +363,51 @@ class _TodayDeskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final accent = nexModuleAccent(context, item.book.familyId);
-    final isOverdue = tab == _DeskTab.overdue;
-    final rowAccent = isOverdue ? theme.colorScheme.error : accent;
-    final title = item.displayTitle(context);
-    final dueLabel = item.dueLabel(context);
-    final keyPrefix = switch (tab) {
-      _DeskTab.today => 'today',
-      _DeskTab.overdue => 'overdue',
-      _DeskTab.upcoming => 'upcoming',
-    };
+    final persian = NexModuleStrings.persian(context);
     final when = tab == _DeskTab.today
         ? null
         : nexDueWhen(l10n, item.due.at, today);
-    final subtitleParts = <String>[
-      item.book.name,
-      if (item.timeText != null) nexDigits(item.timeText!, persian: persian),
+    final details = [
+      item.dueLabel(context),
+      if (item.timeText case final time?) nexDigits(time, persian: persian),
       ?when,
-    ];
+    ].join(' · ');
 
-    return InkWell(
-      key: ValueKey('$keyPrefix-desk-item-${item.book.id}-${item.due.id}'),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: NexSpacing.md,
-          vertical: NexSpacing.sm,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 3.5,
-              height: 36,
-              decoration: BoxDecoration(
-                color: rowAccent,
-                borderRadius: BorderRadius.circular(NexRadius.pill),
-              ),
-            ),
-            const SizedBox(width: NexSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: NexSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: rowAccent.withValues(alpha: 0.13),
-                          borderRadius: BorderRadius.circular(NexRadius.pill),
-                        ),
-                        child: Text(
-                          dueLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: rowAccent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(
-                        item.entry.template.icon,
-                        size: 13,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          subtitleParts.join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: isOverdue
-                                ? theme.colorScheme.error
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: NexSpacing.xs),
-            Icon(
-              persian ? Icons.chevron_left : Icons.chevron_right,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
+    return ListTile(
+      leading: Icon(
+        item.entry.template.icon,
+        color: nexModuleAccent(context, item.book.familyId),
       ),
+      title: Text(
+        item.displayTitle(context),
+        style: theme.textTheme.titleSmall,
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.book.name,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurface,
+            ),
+          ),
+          Text(
+            details,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: tab == _DeskTab.overdue
+                  ? scheme.error
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      trailing: Icon(
+        persian ? Icons.chevron_left : Icons.chevron_right,
+        color: scheme.onSurfaceVariant,
+      ),
+      onTap: onTap,
     );
   }
 }
