@@ -189,10 +189,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('میز کار امروز'), findsOneWidget);
-        expect(
-          find.text('برای امروز موعدی ثبت نشده است.'),
-          findsOneWidget,
-        );
+        expect(find.text('برای امروز موعدی ثبت نشده است.'), findsOneWidget);
         expect(find.text('قفسهٔ دفترها'), findsOneWidget);
         expect(find.text('کارگاه ۱'), findsOneWidget);
 
@@ -217,10 +214,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Today’s desk'), findsOneWidget);
-        expect(
-          find.text('Nothing is due today.'),
-          findsOneWidget,
-        );
+        expect(find.text('Nothing is due today.'), findsOneWidget);
         expect(find.text('Your notebooks'), findsOneWidget);
       },
     );
