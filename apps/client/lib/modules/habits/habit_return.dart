@@ -9,6 +9,7 @@ import 'habit_model.dart';
 import 'habit_prefs.dart';
 import 'habit_reminder.dart';
 import 'module.dart';
+import 'week_settings.dart';
 
 /// The gentle welcome-back flow: remembers the last visit, offers the card
 /// after days away, and rests only the truly missed dates — leaving kept
@@ -120,17 +121,30 @@ bool _samePauses(List<HabitPause> a, List<HabitPause> b) {
 }
 
 /// Gives every habit its missed dates as rest days and re-arms reminders.
-/// Returns the previous habit bodies for [habitUndoReturnRest].
+/// The card's window is checked again against the latest checks and plans,
+/// so a card that stayed on screen cannot turn a day kept a moment ago into
+/// rest. Returns the previous habit bodies for [habitUndoReturnRest].
 Future<Map<String, Map<String, Object?>>> habitRestMissedDays(
   NexModuleStore store,
   AppLocalizations l10n,
   HabitReturn info, {
   DateTime? now,
 }) async {
+  final from = tryParseDateKey(info.fromKey);
+  final to = tryParseDateKey(info.toKey);
+  if (from == null || to == null) return const {};
+  final latest = habitReturnAfter(
+    habits: (await store.list('habit')).map(Habit.fromRecord).toList(),
+    checks: (await store.list('check')).map(HabitCheck.fromRecord).toList(),
+    lastSeen: dateKeyOf(DateTime.utc(from.year, from.month, from.day - 1)),
+    today: DateTime.utc(to.year, to.month, to.day + 1),
+    firstDay: readFirstDay(await store.get('settings', 'week')),
+  );
+  if (latest == null) return const {};
   final previous = <String, Map<String, Object?>>{};
   final updated = <Habit>[];
   try {
-    for (final entry in info.missedDays.entries) {
+    for (final entry in latest.missedDays.entries) {
       final body = await store.get('habit', entry.key);
       if (body == null) continue;
       final habit = Habit.fromBody(entry.key, body);
@@ -218,6 +232,7 @@ class _HabitReturnSectionState extends State<HabitReturnSection> {
       );
       if (mounted) setState(() => _busy = false);
       widget.onRestDone();
+      if (previous.isEmpty) return;
       showHabitLogReceipt(
         messenger,
         message: restedMessage,

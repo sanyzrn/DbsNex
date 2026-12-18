@@ -84,9 +84,10 @@ class HabitRate {
 ///
 /// No blame: it names how long the person was away and, for each active
 /// habit, only the due days really missed. Days already kept or partly
-/// logged, days in a week whose target was met, resting days and days not
-/// due by the plan are not misses. Null until the absence is at least 3
-/// calendar days and something was really missed.
+/// logged, days in a week whose target was met, days (or weeks) still in
+/// progress, resting days and days not due by the plan are not misses. Null
+/// until the absence is at least 3 calendar days and something was really
+/// missed.
 class HabitReturn {
   const HabitReturn({
     required this.awayDays,
@@ -160,6 +161,7 @@ HabitReturn? habitReturnAfter({
   final from = tryParseDateKey(lastSeen)!.add(const Duration(days: 1));
   final to = todayUtc.subtract(const Duration(days: 1));
   if (to.isBefore(from)) return null;
+  final currentWeek = HabitMath.weekStartOf(todayUtc, firstDay: firstDay);
   final byHabit = <String, List<HabitCheck>>{};
   for (final check in checks) {
     byHabit.putIfAbsent(check.habitId, () => []).add(check);
@@ -207,7 +209,8 @@ HabitReturn? habitReturnAfter({
       if (amount != null && amount > 0) continue;
       if (habit.weekly) {
         final week = HabitMath.weekStartOf(day, firstDay: firstDay);
-        if (completedWeeks.contains(week)) continue;
+        // A week still in progress can still meet its target.
+        if (week == currentWeek || completedWeeks.contains(week)) continue;
       } else if (!HabitMath.dueOn(habit, day)) {
         continue;
       }

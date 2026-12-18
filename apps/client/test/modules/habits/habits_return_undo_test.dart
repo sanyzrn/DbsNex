@@ -355,6 +355,38 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a stale card re-checks the latest checks before resting', (
+      tester,
+    ) async {
+      final store = NexModuleStore(harness.services, 'habits');
+      await seedAway(store);
+      await pumpHabits(tester, harness);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('habits-return-card')), findsOneWidget);
+
+      // Yesterday is kept after the card has already been put on screen.
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+      final yesterdayKey = dateKeyOf(yesterday);
+      await store.put('check', HabitCheck.idFor('h1', yesterdayKey), {
+        'habit': 'h1',
+        'date': yesterdayKey,
+        'at': yesterday.toIso8601String(),
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('habits-return-card')), findsOneWidget);
+
+      await tapHabitControl(
+        tester,
+        find.byKey(const ValueKey('habits-return-rest')),
+      );
+      await settle(tester);
+      expect((await store.get('habit', 'h1'))?['pauses'], [
+        {'from': keyDaysAgo(4), 'to': keyDaysAgo(2)},
+      ]);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('one habit with no misses does not trigger the card', (
       tester,
     ) async {
@@ -506,6 +538,83 @@ void main() {
       ]);
       expect(h.pauses, isEmpty);
     });
+
+    test('a weekly target has no misses until the week is over', () {
+      final h = habit(
+        plan: 'weekly',
+        target: 2,
+        created: DateTime(2026, 10, 1),
+      );
+      // Wednesday 14 October: the window is Sunday-Tuesday of this week.
+      expect(
+        habitReturnAfter(
+          habits: [h],
+          checks: const [],
+          lastSeen: '2026-10-10',
+          today: DateTime(2026, 10, 14),
+        ),
+        isNull,
+      );
+      // Wednesday 21 October: the week before is over and missed; the
+      // current week still has time.
+      final back = habitReturnAfter(
+        habits: [h],
+        checks: const [],
+        lastSeen: '2026-10-09',
+        today: DateTime(2026, 10, 21),
+      );
+      expect(back!.missedDays['h1'], [
+        '2026-10-10',
+        '2026-10-11',
+        '2026-10-12',
+        '2026-10-13',
+        '2026-10-14',
+        '2026-10-15',
+        '2026-10-16',
+      ]);
+    });
+
+    test(
+      'rest re-checks the window against the latest checks and plan',
+      () async {
+        final store = _ReminderStore();
+        final l10n = AppLocalizationsEn();
+        final planDays = <String, Object?>{
+          'name': 'Stretch',
+          'schedule': 'daily',
+          'target': 1,
+          'archived': false,
+          'createdAt': '2026-10-01T08:00:00',
+        };
+        await store.put('habit', 'h1', planDays);
+        final info = habitReturnAfter(
+          habits: [Habit.fromBody('h1', planDays)],
+          checks: const [],
+          lastSeen: '2026-10-22',
+          today: DateTime(2026, 10, 29),
+        )!;
+        // A kept day and a narrowed plan arrive after the card was built.
+        await store.put('check', HabitCheck.idFor('h1', '2026-10-28'), {
+          'habit': 'h1',
+          'date': '2026-10-28',
+          'at': '2026-10-28T09:00:00',
+        });
+        await store.put('habit', 'h1', {
+          ...planDays,
+          'schedule': 'days',
+          'days': [DateTime.monday],
+        });
+        await habitRestMissedDays(
+          store,
+          l10n,
+          info,
+          now: DateTime(2026, 10, 29, 10),
+        );
+        expect((await store.get('habit', 'h1'))?['pauses'], [
+          {'from': '2026-10-26', 'to': '2026-10-26'},
+        ]);
+      },
+    );
 
     test('partial logs and earlier rest days stay untouched', () {
       final h = habit(goal: 3)
