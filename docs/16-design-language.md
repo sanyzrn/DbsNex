@@ -58,6 +58,8 @@ form that is not a whole page.
   Keep them consistent even on a short page that fits without scrolling.
 - Keep the original radius of each card and let the scroll viewport clip its
   contents. Do not add a per-card clip that depends on the scroll offset.
+  Home uses one fixed rounded viewport for its live scroll contents and
+  transition overlays; the app bar and dock stay outside it.
 
 ## 3. Dialogs
 

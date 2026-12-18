@@ -5,6 +5,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 ## Unreleased
 
 - **Home cards stay visible after pinning.** Pinning or unpinning no longer leaves a blank area that only clears when you scroll.
+- **One rounded scroll frame on Home.** Smart recap and note cards scroll behind the same frame, while the top and bottom controls stay in place.
 
 ## v2.12.7
 

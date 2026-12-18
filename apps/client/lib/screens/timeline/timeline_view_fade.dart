@@ -94,31 +94,41 @@ class _ViewDissolveLayer extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      if (gridMotion case final motion?)
+  Widget build(BuildContext context) {
+    final content = Stack(
+      children: [
+        if (gridMotion case final motion?)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _GridDeparturePainter(motion)),
+            ),
+          ),
+        _LastFrame(key: dissolve.boundary, child: child),
         Positioned.fill(
           child: IgnorePointer(
-            child: CustomPaint(painter: _GridDeparturePainter(motion)),
+            child: ListenableBuilder(
+              listenable: dissolve,
+              builder: (context, _) => switch (dissolve.image) {
+                final image? => CustomPaint(
+                  key: const ValueKey('timeline-view-dissolve'),
+                  painter: _DissolvePainter(image, dissolve.top, fade),
+                ),
+                null => const SizedBox.shrink(),
+              },
+            ),
           ),
         ),
-      _LastFrame(key: dissolve.boundary, child: child),
-      Positioned.fill(
-        child: IgnorePointer(
-          child: ListenableBuilder(
-            listenable: dissolve,
-            builder: (context, _) => switch (dissolve.image) {
-              final image? => CustomPaint(
-                key: const ValueKey('timeline-view-dissolve'),
-                painter: _DissolvePainter(image, dissolve.top, fade),
-              ),
-              null => const SizedBox.shrink(),
-            },
-          ),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+
+    // One fixed viewport edge for the live scroll view and both motion
+    // overlays. It does not depend on where any individual card is painted.
+    return ClipRRect(
+      key: const ValueKey('timeline-viewport-frame'),
+      borderRadius: const BorderRadius.all(Radius.circular(NexRadius.xl)),
+      child: content,
+    );
+  }
 }
 
 class _DissolvePainter extends CustomPainter {
