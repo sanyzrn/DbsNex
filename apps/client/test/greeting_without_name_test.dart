@@ -65,7 +65,16 @@ void main() {
       await tester.pumpAndSettle();
       final line = find.textContaining(name);
       expect(line, findsWidgets);
-      final text = (tester.widget<Text>(line.first)).data!;
+      final greeting = tester.widget<Text>(line.first);
+      expect(
+        greeting.style?.fontFamily,
+        language == 'fa' ? 'Mikhak' : 'Fraunces',
+      );
+      expect(
+        greeting.style?.fontWeight,
+        language == 'fa' ? FontWeight.w500 : FontWeight.w400,
+      );
+      final text = greeting.data!;
       expect(text.replaceAll(name, ''), matches(RegExp(script)), reason: text);
       await tester.pumpWidget(const SizedBox());
     });

@@ -368,7 +368,7 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
                   key: const ValueKey('reader-typeface-serif'),
                   label: l10n.readerTypefaceSerif,
                   selected: _serif,
-                  fontFamily: persian ? 'MarkaziText' : 'Fraunces',
+                  fontFamily: persian ? 'Vazirmatn' : 'Fraunces',
                   onTap: () {
                     setState(() => _serif = true);
                     _emit();

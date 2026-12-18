@@ -25,7 +25,7 @@ void main() {
         (nexLatinFont, 'Inter-subset.ttf'),
         (nexPersianFont, 'VazirmatnVariable.ttf'),
         ('Fraunces', 'FrauncesVariable.ttf'),
-        ('MarkaziText', 'MarkaziTextVariable.ttf'),
+        ('Mikhak', 'Mikhak-Medium.ttf'),
       ]) {
         final loader = FontLoader(family)
           ..addFont(rootBundle.load('assets/fonts/$asset'));
