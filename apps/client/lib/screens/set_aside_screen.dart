@@ -170,33 +170,35 @@ class _SetAsideScreenState extends State<SetAsideScreen> {
               icon: Icons.archive_outlined,
               message: '${l10n.setAsideEmptyTitle}\n${l10n.setAsideEmptyBody}',
             )
-          : ListView(
-              padding: EdgeInsets.only(
-                bottom: NexSpacing.md + nexBottomInset(context),
-              ),
-              children: [
-                NexCollectionHero(
-                  icon: Icons.archive_outlined,
-                  color: NexHue.amber.on(context),
-                  count: loaded.length,
-                  title: l10n.setAsidePageTitle,
-                  hint: l10n.setAsideSheetHint,
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.only(
+                  bottom: NexSpacing.md + nexBottomInset(context),
                 ),
-                if (timed.isNotEmpty) ...[
-                  NexCollectionSection(
-                    label: l10n.archiveComingBack,
-                    icon: Icons.schedule,
+                children: [
+                  NexCollectionHero(
+                    icon: Icons.archive_outlined,
+                    color: NexHue.amber.on(context),
+                    count: loaded.length,
+                    title: l10n.setAsidePageTitle,
+                    hint: l10n.setAsideSheetHint,
                   ),
-                  for (final note in timed) _card(note, l10n),
+                  if (timed.isNotEmpty) ...[
+                    NexCollectionSection(
+                      label: l10n.archiveComingBack,
+                      icon: Icons.schedule,
+                    ),
+                    for (final note in timed) _card(note, l10n),
+                  ],
+                  if (waiting.isNotEmpty) ...[
+                    NexCollectionSection(
+                      label: l10n.archiveWaiting,
+                      icon: Icons.inventory_2_outlined,
+                    ),
+                    for (final note in waiting) _card(note, l10n),
+                  ],
                 ],
-                if (waiting.isNotEmpty) ...[
-                  NexCollectionSection(
-                    label: l10n.archiveWaiting,
-                    icon: Icons.inventory_2_outlined,
-                  ),
-                  for (final note in waiting) _card(note, l10n),
-                ],
-              ],
+              ),
             ),
     );
   }

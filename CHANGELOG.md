@@ -6,6 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Home cards stay visible after pinning.** Pinning or unpinning no longer leaves a blank area that only clears when you scroll.
 - **One rounded scroll frame on Home.** Smart recap and note cards scroll behind the same frame, while the top and bottom controls stay in place.
+- **Consistent scroll frames on main pages.** Settings, Modules, Library, Plan and similar pages use the same rounded frame without moving their fixed controls.
 
 ## v2.12.7
 

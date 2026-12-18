@@ -299,70 +299,72 @@ class _FollowingScreenState extends State<FollowingScreen> {
                       label: Text(l10n.followingAdd),
                     ),
                   )
-                : RefreshIndicator(
-                    onRefresh: _refreshAll,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        0,
-                        NexSpacing.sm,
-                        0,
-                        NexSpacing.lg + nexBottomInset(context),
-                      ),
-                      children: [
-                        for (final source in sources) ...[
-                          _header(source, l10n),
-                          if (_failed.contains(source.id))
-                            Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(
-                                NexSpacing.md,
-                                0,
-                                NexSpacing.md,
-                                NexSpacing.sm,
-                              ),
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.error_outline,
-                                      size: 16,
-                                      color: theme.colorScheme.error,
-                                    ),
-                                    const SizedBox(width: NexSpacing.xs),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.followingRefreshFailed,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: theme.colorScheme.error,
-                                            ),
+                : NexScrollFrame(
+                    child: RefreshIndicator(
+                      onRefresh: _refreshAll,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          0,
+                          NexSpacing.sm,
+                          0,
+                          NexSpacing.lg + nexBottomInset(context),
+                        ),
+                        children: [
+                          for (final source in sources) ...[
+                            _header(source, l10n),
+                            if (_failed.contains(source.id))
+                              Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(
+                                  NexSpacing.md,
+                                  0,
+                                  NexSpacing.md,
+                                  NexSpacing.sm,
+                                ),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.error_outline,
+                                        size: 16,
+                                        color: theme.colorScheme.error,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: NexSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          l10n.followingRefreshFailed,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme.colorScheme.error,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          if (source.items.isEmpty)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(
-                                NexSpacing.md,
-                                0,
-                                NexSpacing.md,
-                                NexSpacing.sm,
-                              ),
-                              child: Text(
-                                l10n.followingNoArticles,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                            if (source.items.isEmpty)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(
+                                  NexSpacing.md,
+                                  0,
+                                  NexSpacing.md,
+                                  NexSpacing.sm,
+                                ),
+                                child: Text(
+                                  l10n.followingNoArticles,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
-                          for (final item in source.items)
-                            _tile(source, item, l10n),
-                          const SizedBox(height: NexSpacing.md),
+                            for (final item in source.items)
+                              _tile(source, item, l10n),
+                            const SizedBox(height: NexSpacing.md),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
           ),

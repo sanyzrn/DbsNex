@@ -273,14 +273,16 @@ class _SettingsCategoryScreen extends StatelessWidget {
         final section = _section(context);
         return Scaffold(
           appBar: NexAppBar(title: Text(section.title)),
-          body: ListView(
-            padding: EdgeInsets.fromLTRB(
-              NexSpacing.md,
-              NexSpacing.md,
-              NexSpacing.md,
-              NexSpacing.lg + nexBottomInset(context),
+          body: NexScrollFrame(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                NexSpacing.md,
+                NexSpacing.md,
+                NexSpacing.md,
+                NexSpacing.lg + nexBottomInset(context),
+              ),
+              children: [section],
             ),
-            children: [section],
           ),
         );
       },

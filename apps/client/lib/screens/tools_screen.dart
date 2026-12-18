@@ -50,58 +50,60 @@ class ToolsScreen extends StatelessWidget {
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            NexSpacing.md,
-            NexSpacing.xs,
-            NexSpacing.md,
-            NexSpacing.lg,
-          ),
-          children: [
-            // Two shelves: what is behind the lock, and what is not. The
-            // lock is the one thing that changes how a tool behaves, so it
-            // is the line the page is divided on.
-            NexShelfHeading(
-              icon: Icons.lock_outline,
-              title: l.toolsSectionPrivate,
-              note: l.toolsPrivateHint,
+        child: NexScrollFrame(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              NexSpacing.md,
+              NexSpacing.xs,
+              NexSpacing.md,
+              NexSpacing.lg,
             ),
-            const SizedBox(height: NexSpacing.sm),
-            nexShelfPairs([
-              for (final tool in nexPrivateTools(
-                context,
-                biometricOnly: preferences?.appLockBiometricOnly ?? false,
-              ))
-                tile(tool),
-            ]),
-            if (preferences != null) ...[
-              const SizedBox(height: NexSpacing.md),
-              Text(
-                l.vaultPinShortcutHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            children: [
+              // Two shelves: what is behind the lock, and what is not. The
+              // lock is the one thing that changes how a tool behaves, so it
+              // is the line the page is divided on.
+              NexShelfHeading(
+                icon: Icons.lock_outline,
+                title: l.toolsSectionPrivate,
+                note: l.toolsPrivateHint,
               ),
-            ],
-            const SizedBox(height: NexSpacing.lg),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.shield_outlined,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: Text(
-                    l.vaultPrivacyHint,
-                    style: theme.textTheme.bodySmall,
+              const SizedBox(height: NexSpacing.sm),
+              nexShelfPairs([
+                for (final tool in nexPrivateTools(
+                  context,
+                  biometricOnly: preferences?.appLockBiometricOnly ?? false,
+                ))
+                  tile(tool),
+              ]),
+              if (preferences != null) ...[
+                const SizedBox(height: NexSpacing.md),
+                Text(
+                  l.vaultPinShortcutHint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
-            ),
-          ],
+              const SizedBox(height: NexSpacing.lg),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: NexSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      l.vaultPrivacyHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

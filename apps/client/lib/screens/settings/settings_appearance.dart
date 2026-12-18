@@ -107,170 +107,172 @@ class _ThemeScreen extends StatelessWidget {
       appBar: NexAppBar(title: Text(l10n.appearance)),
       body: ListenableBuilder(
         listenable: preferences,
-        builder: (context, _) => ListView(
-          padding: EdgeInsets.fromLTRB(
-            NexSpacing.md,
-            NexSpacing.md,
-            NexSpacing.md,
-            NexSpacing.lg + nexBottomInset(context),
-          ),
-          children: [
-            // The mode choices here used to be rows that each opened a
-            // sheet to pick from — a tap to see the choices, a tap to make
-            // one, and the result only visible once the sheet was gone. They
-            // are the choices themselves now, in place, the way Language and
-            // calendar shows its own.
-            NexPanel(
-              title: l10n.theme,
-              icon: Icons.contrast,
-              child: NexChoiceCards<NexAppearanceMode>(
-                selected: preferences.appearanceMode,
-                onSelected: preferences.setAppearanceMode,
-                choices: [
-                  for (final (mode, label) in [
-                    (NexAppearanceMode.light, l10n.themeLight),
-                    (NexAppearanceMode.dark, l10n.themeDark),
-                    (NexAppearanceMode.night, l10n.themeNight),
-                    (NexAppearanceMode.system, l10n.themeSystem),
-                  ])
-                    NexChoice(
-                      value: mode,
-                      label: label,
-                      preview: NexThemeSwatch(
-                        mode: mode,
-                        comfort: preferences.comfortMode,
-                        preset: preferences.effectiveThemePreset,
-                        accent: nexParseTagColor(preferences.accentSeed),
-                      ),
-                    ),
-                ],
-              ),
+        builder: (context, _) => NexScrollFrame(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.lg + nexBottomInset(context),
             ),
-            const SizedBox(height: NexSpacing.md),
-            NexPanel(
-              title: l10n.uiScale,
-              icon: Icons.format_size,
-              // The four steps are unchanged, but the type ramp underneath
-              // them came down a step — so "Large" is roughly what "Default"
-              // used to be, which is where anyone who liked the old size
-              // should land.
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  NexChoiceCards<double>(
-                    selected: preferences.uiScale,
-                    onSelected: preferences.setUiScale,
-                    choices: [
-                      for (final (scale, label, size) in [
-                        (0.9, l10n.uiScaleSmall, 13.0),
-                        (1.0, l10n.uiScaleDefault, 17.0),
-                        (1.15, l10n.uiScaleLarge, 21.0),
-                        (1.3, l10n.uiScaleLarger, 25.0),
-                      ])
-                        NexChoice(
-                          value: scale,
-                          label: label,
-                          preview: _TextSizePreview(fontSize: size),
+            children: [
+              // The mode choices here used to be rows that each opened a
+              // sheet to pick from — a tap to see the choices, a tap to make
+              // one, and the result only visible once the sheet was gone. They
+              // are the choices themselves now, in place, the way Language and
+              // calendar shows its own.
+              NexPanel(
+                title: l10n.theme,
+                icon: Icons.contrast,
+                child: NexChoiceCards<NexAppearanceMode>(
+                  selected: preferences.appearanceMode,
+                  onSelected: preferences.setAppearanceMode,
+                  choices: [
+                    for (final (mode, label) in [
+                      (NexAppearanceMode.light, l10n.themeLight),
+                      (NexAppearanceMode.dark, l10n.themeDark),
+                      (NexAppearanceMode.night, l10n.themeNight),
+                      (NexAppearanceMode.system, l10n.themeSystem),
+                    ])
+                      NexChoice(
+                        value: mode,
+                        label: label,
+                        preview: NexThemeSwatch(
+                          mode: mode,
+                          comfort: preferences.comfortMode,
+                          preset: preferences.effectiveThemePreset,
+                          accent: nexParseTagColor(preferences.accentSeed),
                         ),
-                    ],
-                  ),
-                  // The wide window's own factor, said out loud: it is
-                  // applied on top of this choice to everything — including
-                  // the notes' own text — and a size that quietly changes
-                  // with the window deserved a word where it is chosen.
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      top: NexSpacing.xs,
-                      start: NexSpacing.md,
-                      end: NexSpacing.md,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: NexSpacing.md),
+              NexPanel(
+                title: l10n.uiScale,
+                icon: Icons.format_size,
+                // The four steps are unchanged, but the type ramp underneath
+                // them came down a step — so "Large" is roughly what "Default"
+                // used to be, which is where anyone who liked the old size
+                // should land.
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    NexChoiceCards<double>(
+                      selected: preferences.uiScale,
+                      onSelected: preferences.setUiScale,
+                      choices: [
+                        for (final (scale, label, size) in [
+                          (0.9, l10n.uiScaleSmall, 13.0),
+                          (1.0, l10n.uiScaleDefault, 17.0),
+                          (1.15, l10n.uiScaleLarge, 21.0),
+                          (1.3, l10n.uiScaleLarger, 25.0),
+                        ])
+                          NexChoice(
+                            value: scale,
+                            label: label,
+                            preview: _TextSizePreview(fontSize: size),
+                          ),
+                      ],
                     ),
-                    child: Text(
-                      l10n.uiScaleWideNote,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    // The wide window's own factor, said out loud: it is
+                    // applied on top of this choice to everything — including
+                    // the notes' own text — and a size that quietly changes
+                    // with the window deserved a word where it is chosen.
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        top: NexSpacing.xs,
+                        start: NexSpacing.md,
+                        end: NexSpacing.md,
+                      ),
+                      child: Text(
+                        l10n.uiScaleWideNote,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: NexSpacing.md),
-            NexTimelineViewPanel(preferences: preferences),
-            const SizedBox(height: NexSpacing.md),
-            NexTimelineArrangementPanel(preferences: preferences),
-            const SizedBox(height: NexSpacing.md),
-            NexPanel(
-              title: l10n.cardDensity,
-              icon: Icons.view_agenda_outlined,
-              child: NexChoiceCards<NexCardDensity>(
-                selected: preferences.cardDensity,
-                onSelected: preferences.setCardDensity,
-                choices: [
-                  for (final (density, label) in [
-                    (NexCardDensity.compact, l10n.cardDensityCompact),
-                    (NexCardDensity.standard, l10n.cardDensityStandard),
-                    (NexCardDensity.readable, l10n.cardDensityReadable),
-                  ])
-                    NexChoice(
-                      value: density,
-                      label: label,
-                      preview: NexDensityPreview(density: density),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: NexSpacing.md),
-            _SettingsCard(
-              children: [
-                _AccentColorRow(preferences: preferences),
-                // Offered only while the material is (nexLiquidGlassAvailable).
-                if (nexLiquidGlassAvailable)
-                  _SwitchRow(
-                    icon: Icons.blur_on_rounded,
-                    title: l10n.liquidGlass,
-                    subtitle: l10n.liquidGlassSubtitle,
-                    value: preferences.effectiveLiquidGlass,
-                    onChanged: preferences.setLiquidGlass,
-                  ),
-              ],
-            ),
-            const SizedBox(height: NexSpacing.md),
-            _SettingsCard(
-              children: [
-                _Row(
-                  key: const ValueKey('appearance-themes'),
-                  enabled: nexThemePresetsAvailable,
-                  icon: Icons.palette_outlined,
-                  title: l10n.theme,
-                  value: nexThemePresetsAvailable
-                      ? nexThemePresetLabel(
-                          context,
-                          preferences.effectiveThemePreset,
-                        )
-                      : l10n.themePresetsPaused,
-                  onTap: () => Navigator.push(
-                    context,
-                    NexPageRoute<void>(
-                      builder: (_) =>
-                          _ThemeGalleryScreen(preferences: preferences),
-                    ),
-                  ),
+                  ],
                 ),
-                if (NexAppIcons.supported)
+              ),
+              const SizedBox(height: NexSpacing.md),
+              NexTimelineViewPanel(preferences: preferences),
+              const SizedBox(height: NexSpacing.md),
+              NexTimelineArrangementPanel(preferences: preferences),
+              const SizedBox(height: NexSpacing.md),
+              NexPanel(
+                title: l10n.cardDensity,
+                icon: Icons.view_agenda_outlined,
+                child: NexChoiceCards<NexCardDensity>(
+                  selected: preferences.cardDensity,
+                  onSelected: preferences.setCardDensity,
+                  choices: [
+                    for (final (density, label) in [
+                      (NexCardDensity.compact, l10n.cardDensityCompact),
+                      (NexCardDensity.standard, l10n.cardDensityStandard),
+                      (NexCardDensity.readable, l10n.cardDensityReadable),
+                    ])
+                      NexChoice(
+                        value: density,
+                        label: label,
+                        preview: NexDensityPreview(density: density),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: NexSpacing.md),
+              _SettingsCard(
+                children: [
+                  _AccentColorRow(preferences: preferences),
+                  // Offered only while the material is (nexLiquidGlassAvailable).
+                  if (nexLiquidGlassAvailable)
+                    _SwitchRow(
+                      icon: Icons.blur_on_rounded,
+                      title: l10n.liquidGlass,
+                      subtitle: l10n.liquidGlassSubtitle,
+                      value: preferences.effectiveLiquidGlass,
+                      onChanged: preferences.setLiquidGlass,
+                    ),
+                ],
+              ),
+              const SizedBox(height: NexSpacing.md),
+              _SettingsCard(
+                children: [
                   _Row(
-                    key: const ValueKey('appearance-app-icon'),
-                    icon: Icons.apps_outlined,
-                    title: nexLabel(context, 'App icon', 'آیکون برنامه'),
+                    key: const ValueKey('appearance-themes'),
+                    enabled: nexThemePresetsAvailable,
+                    icon: Icons.palette_outlined,
+                    title: l10n.theme,
+                    value: nexThemePresetsAvailable
+                        ? nexThemePresetLabel(
+                            context,
+                            preferences.effectiveThemePreset,
+                          )
+                        : l10n.themePresetsPaused,
                     onTap: () => Navigator.push(
                       context,
                       NexPageRoute<void>(
-                        builder: (_) => const _AppIconScreen(),
+                        builder: (_) =>
+                            _ThemeGalleryScreen(preferences: preferences),
                       ),
                     ),
                   ),
-              ],
-            ),
-          ],
+                  if (NexAppIcons.supported)
+                    _Row(
+                      key: const ValueKey('appearance-app-icon'),
+                      icon: Icons.apps_outlined,
+                      title: nexLabel(context, 'App icon', 'آیکون برنامه'),
+                      onTap: () => Navigator.push(
+                        context,
+                        NexPageRoute<void>(
+                          builder: (_) => const _AppIconScreen(),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -285,14 +287,16 @@ class _ThemeGalleryScreen extends StatelessWidget {
     appBar: NexAppBar(title: Text(AppLocalizations.of(context).theme)),
     body: ListenableBuilder(
       listenable: preferences,
-      builder: (context, _) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.md,
-          NexSpacing.md,
-          NexSpacing.lg + nexBottomInset(context),
+      builder: (context, _) => NexScrollFrame(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.lg + nexBottomInset(context),
+          ),
+          child: _PaletteGallery(preferences: preferences),
         ),
-        child: _PaletteGallery(preferences: preferences),
       ),
     ),
   );
@@ -305,14 +309,16 @@ class _AppIconScreen extends StatelessWidget {
     appBar: NexAppBar(
       title: Text(nexLabel(context, 'App icon', 'آیکون برنامه')),
     ),
-    body: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.lg + nexBottomInset(context),
+    body: NexScrollFrame(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.lg + nexBottomInset(context),
+        ),
+        child: const _AppIconPicker(),
       ),
-      child: const _AppIconPicker(),
     ),
   );
 }

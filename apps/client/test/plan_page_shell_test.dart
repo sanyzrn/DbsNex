@@ -40,6 +40,12 @@ void main() {
       expect(titleBounds.top, greaterThan(32));
       expect(tester.getTopLeft(scroll).dy, tester.getBottomLeft(header).dy);
       expect(tester.getTopLeft(scroll).dy, 32 + kToolbarHeight);
+      final frame = find.byType(NexScrollFrame);
+      expect(tester.getRect(frame), tester.getRect(scroll));
+      expect(
+        find.descendant(of: frame, matching: find.byType(FloatingActionButton)),
+        findsNothing,
+      );
 
       if (asPlan) {
         final periodCard = find.byKey(const ValueKey('plan-jump-today'));

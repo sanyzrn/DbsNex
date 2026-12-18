@@ -241,222 +241,224 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
     String digits(int n) => nexDigits('$n', persian: persian);
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.intelligence)),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.sm,
-          NexSpacing.md,
-          NexSpacing.xl + nexBottomInset(context),
-        ),
-        children: [
-          // The state of the whole layer at a glance, and the one switch
-          // that decides it.
-          _Panel(
-            glow: enabled,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: NexSpacing.md,
-                    top: NexSpacing.md,
-                  ),
-                  child: Row(
-                    children: [
-                      NexIntelligenceOrb(lit: enabled),
-                      const SizedBox(width: NexSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              enabled
-                                  ? l10n.intelligenceStateOn(providerName)
-                                  : l10n.intelligenceOff,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              enabled
-                                  ? l10n.intelligenceAbilitiesOn(
-                                      digits(working),
-                                      digits(counted),
-                                    )
-                                  : l10n.intelligenceStateOffShort,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                NexSwitchTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: NexSpacing.md,
-                    vertical: NexSpacing.xs,
-                  ),
-                  title: Text(l10n.intelligence),
-                  subtitle: Text(l10n.intelligenceMasterSubtitle),
-                  value: enabled,
-                  onChanged: (value) => unawaited(_setEnabled(value)),
-                ),
-              ],
-            ),
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.md,
+            NexSpacing.xl + nexBottomInset(context),
           ),
-          if (!enabled) ...[
-            const SizedBox(height: NexSpacing.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.lock_outline,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: NexSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      l10n.intelligenceOffBody,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (enabled) ...[
-            const SizedBox(height: NexSpacing.md),
-            // Provider configuration. The disclosure log stays under Security.
+          children: [
+            // The state of the whole layer at a glance, and the one switch
+            // that decides it.
             _Panel(
+              glow: enabled,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _LinkRow(
-                    key: const ValueKey('intelligence-provider-row'),
-                    icon: Icons.key_outlined,
-                    title: l10n.aiProvider,
-                    value: config.isUsable
-                        ? [
-                            providerName,
-                            config.resolvedModel,
-                            // Through a reseller: where it all goes.
-                            ?config.gatewayHost,
-                          ].join(' · ')
-                        : providerName,
-                    // Until a check has run, the greyed and lit tiles below
-                    // are the provider's defaults, not what this model does.
-                    note: config.isUsable && config.checkedTime == null
-                        ? l10n.intelligenceUnchecked
-                        : null,
-                    onTap: () => unawaited(_openProvider()),
-                  ),
-                  // Only in the build that can run a model on the phone.
-                  if (LocalAi.flavorSupportsLocalModels) ...[
-                    const Divider(height: 1, indent: 64),
-                    _LinkRow(
-                      key: const ValueKey('search-model-row'),
-                      icon: Icons.manage_search,
-                      title: l10n.searchModelTitle,
-                      value: searchModel
-                          ? l10n.searchModelRowOn
-                          : l10n.searchModelRowOff,
-                      onTap: () => unawaited(_openSearchModel()),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: NexSpacing.md,
+                      top: NexSpacing.md,
                     ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            _Heading(l10n.intelligenceAbilities),
-            // What it does, as tiles to switch with one tap: six abilities
-            // read faster as a grid than as six rows of switches, and the
-            // ones this provider cannot do sit greyed in their place.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const gap = NexSpacing.sm;
-                final width = (constraints.maxWidth - gap) / 2;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final ability in abilities)
-                      SizedBox(
-                        width: width,
-                        child: _AbilityTile(
-                          ability: ability,
-                          onChanged: (value) =>
-                              unawaited(_setCapabilities(ability.set(value))),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            _Panel(
-              child: Padding(
-                padding: const EdgeInsets.all(NexSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.history_toggle_off, color: scheme.primary),
-                        const SizedBox(width: NexSpacing.sm),
+                        NexIntelligenceOrb(lit: enabled),
+                        const SizedBox(width: NexSpacing.md),
                         Expanded(
-                          child: Text(
-                            l10n.catchUpTitle,
-                            style: theme.textTheme.titleSmall,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                enabled
+                                    ? l10n.intelligenceStateOn(providerName)
+                                    : l10n.intelligenceOff,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                enabled
+                                    ? l10n.intelligenceAbilitiesOn(
+                                        digits(working),
+                                        digits(counted),
+                                      )
+                                    : l10n.intelligenceStateOffShort,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: NexSpacing.sm),
-                    Text(
-                      l10n.catchUpBody,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.5,
-                      ),
+                  ),
+                  NexSwitchTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: NexSpacing.md,
+                      vertical: NexSpacing.xs,
                     ),
-                    const SizedBox(height: NexSpacing.md),
-                    FilledButton.tonalIcon(
-                      onPressed: _backfilling
-                          ? null
-                          : () => unawaited(_catchUp()),
-                      icon: _backfilling
-                          ? const NexInlineSpinner()
-                          : const Icon(Icons.play_arrow_rounded),
-                      label: Text(l10n.catchUpAction),
+                    title: Text(l10n.intelligence),
+                    subtitle: Text(l10n.intelligenceMasterSubtitle),
+                    value: enabled,
+                    onChanged: (value) => unawaited(_setEnabled(value)),
+                  ),
+                ],
+              ),
+            ),
+            if (!enabled) ...[
+              const SizedBox(height: NexSpacing.md),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        l10n.intelligenceOffBody,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.sm,
-                NexSpacing.lg,
-                NexSpacing.sm,
-                0,
-              ),
-              child: Text(
-                l10n.intelligenceQuietNote,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+            ],
+            if (enabled) ...[
+              const SizedBox(height: NexSpacing.md),
+              // Provider configuration. The disclosure log stays under Security.
+              _Panel(
+                child: Column(
+                  children: [
+                    _LinkRow(
+                      key: const ValueKey('intelligence-provider-row'),
+                      icon: Icons.key_outlined,
+                      title: l10n.aiProvider,
+                      value: config.isUsable
+                          ? [
+                              providerName,
+                              config.resolvedModel,
+                              // Through a reseller: where it all goes.
+                              ?config.gatewayHost,
+                            ].join(' · ')
+                          : providerName,
+                      // Until a check has run, the greyed and lit tiles below
+                      // are the provider's defaults, not what this model does.
+                      note: config.isUsable && config.checkedTime == null
+                          ? l10n.intelligenceUnchecked
+                          : null,
+                      onTap: () => unawaited(_openProvider()),
+                    ),
+                    // Only in the build that can run a model on the phone.
+                    if (LocalAi.flavorSupportsLocalModels) ...[
+                      const Divider(height: 1, indent: 64),
+                      _LinkRow(
+                        key: const ValueKey('search-model-row'),
+                        icon: Icons.manage_search,
+                        title: l10n.searchModelTitle,
+                        value: searchModel
+                            ? l10n.searchModelRowOn
+                            : l10n.searchModelRowOff,
+                        onTap: () => unawaited(_openSearchModel()),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(height: NexSpacing.lg),
+              _Heading(l10n.intelligenceAbilities),
+              // What it does, as tiles to switch with one tap: six abilities
+              // read faster as a grid than as six rows of switches, and the
+              // ones this provider cannot do sit greyed in their place.
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = NexSpacing.sm;
+                  final width = (constraints.maxWidth - gap) / 2;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final ability in abilities)
+                        SizedBox(
+                          width: width,
+                          child: _AbilityTile(
+                            ability: ability,
+                            onChanged: (value) =>
+                                unawaited(_setCapabilities(ability.set(value))),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: NexSpacing.lg),
+              _Panel(
+                child: Padding(
+                  padding: const EdgeInsets.all(NexSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.history_toggle_off, color: scheme.primary),
+                          const SizedBox(width: NexSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              l10n.catchUpTitle,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      Text(
+                        l10n.catchUpBody,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: NexSpacing.md),
+                      FilledButton.tonalIcon(
+                        onPressed: _backfilling
+                            ? null
+                            : () => unawaited(_catchUp()),
+                        icon: _backfilling
+                            ? const NexInlineSpinner()
+                            : const Icon(Icons.play_arrow_rounded),
+                        label: Text(l10n.catchUpAction),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NexSpacing.sm,
+                  NexSpacing.lg,
+                  NexSpacing.sm,
+                  0,
+                ),
+                child: Text(
+                  l10n.intelligenceQuietNote,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

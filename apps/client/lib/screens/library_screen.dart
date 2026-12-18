@@ -111,129 +111,139 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final counts = _counts;
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.libraryTitle)),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.sm,
-          NexSpacing.md,
-          NexSpacing.md + nexBottomInset(context),
-        ),
-        children: [
-          // The shelves, each in its own colour and saying how much it holds
-          // — the shape Tools uses, for the same reason: a place you go into
-          // reads faster as a tile than as a row. Each page it opens wears
-          // the same colour (2.3.2). Scheduled sits beside the archive: both
-          // hold notes that are not on the home screen yet.
-          nexShelfPairs([
-            NexShelfTile(
-              key: const ValueKey('library-set-aside'),
-              title: l10n.setAsideSection,
-              subtitle: counts == null
-                  ? l10n.setAsideSectionHint
-                  : counts.aside == 0
-                  ? l10n.setAsideSectionHint
-                  : l10n.setAsideCountLabel(counts.aside),
-              icon: Icons.archive_outlined,
-              hue: NexHue.amber,
-              onTap: () => unawaited(
-                _open(
-                  SetAsideScreen(services: services, preferences: preferences),
-                ),
-              ),
-            ),
-            NexShelfTile(
-              key: const ValueKey('library-scheduled'),
-              title: l10n.scheduledTitle,
-              subtitle: l10n.libraryScheduledCount(counts?.scheduled ?? 0),
-              icon: Icons.schedule_send_outlined,
-              hue: NexHue.sky,
-              onTap: () =>
-                  unawaited(_open(ScheduledScreen(services: services))),
-            ),
-            NexShelfTile(
-              key: const ValueKey('library-tags'),
-              title: l10n.tags,
-              subtitle: counts == null
-                  ? l10n.libraryTagsHint
-                  : l10n.libraryTagCount(counts.tags),
-              icon: Icons.label_outline,
-              hue: NexHue.violet,
-              onTap: () => unawaited(
-                _open(
-                  TagManagerScreen(
-                    services: services,
-                    preferences: preferences,
-                  ),
-                ),
-              ),
-            ),
-            NexShelfTile(
-              key: const ValueKey('library-threads'),
-              title: l10n.threads,
-              subtitle: counts == null
-                  ? l10n.threadsSubtitle
-                  : l10n.libraryThreadCount(counts.threads),
-              icon: Icons.timeline_outlined,
-              hue: NexHue.teal,
-              onTap: () => unawaited(
-                _open(
-                  ThreadsScreen(services: services, preferences: preferences),
-                ),
-              ),
-            ),
-            NexShelfTile(
-              key: const ValueKey('library-trash'),
-              title: l10n.trash,
-              subtitle: counts == null
-                  ? l10n.libraryTrashHint
-                  : l10n.libraryTrashCount(counts.deleted),
-              icon: Icons.restore_from_trash_outlined,
-              hue: NexHue.rose,
-              onTap: () => unawaited(
-                _open(
-                  RecentlyDeletedScreen(
-                    services: services,
-                    preferences: preferences,
-                  ),
-                ),
-              ),
-            ),
-            NexShelfTile(
-              key: const ValueKey('library-following'),
-              title: l10n.followingTitle,
-              subtitle: _followingCount == null
-                  ? l10n.followingSubtitle
-                  : l10n.libraryFollowingCount(_followingCount!),
-              icon: Icons.rss_feed,
-              hue: NexHue.slate,
-              onTap: () => unawaited(
-                _open(
-                  FollowingScreen(services: services, preferences: preferences),
-                ),
-              ),
-            ),
-          ]),
-          const SizedBox(height: NexSpacing.md),
-          NexPanel(
-            padding: const EdgeInsets.symmetric(vertical: NexSpacing.md),
-            child: FutureBuilder<StorageSnapshot>(
-              future: _storage,
-              builder: (context, snapshot) => snapshot.hasData
-                  ? StoragePanel(snapshot: snapshot.requireData)
-                  : const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: NexSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          NexSkeleton(width: 120, height: 16),
-                          SizedBox(height: NexSpacing.sm),
-                          NexSkeleton(height: 10),
-                        ],
-                      ),
-                    ),
-            ),
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.md,
+            NexSpacing.md + nexBottomInset(context),
           ),
-        ],
+          children: [
+            // The shelves, each in its own colour and saying how much it holds
+            // — the shape Tools uses, for the same reason: a place you go into
+            // reads faster as a tile than as a row. Each page it opens wears
+            // the same colour (2.3.2). Scheduled sits beside the archive: both
+            // hold notes that are not on the home screen yet.
+            nexShelfPairs([
+              NexShelfTile(
+                key: const ValueKey('library-set-aside'),
+                title: l10n.setAsideSection,
+                subtitle: counts == null
+                    ? l10n.setAsideSectionHint
+                    : counts.aside == 0
+                    ? l10n.setAsideSectionHint
+                    : l10n.setAsideCountLabel(counts.aside),
+                icon: Icons.archive_outlined,
+                hue: NexHue.amber,
+                onTap: () => unawaited(
+                  _open(
+                    SetAsideScreen(
+                      services: services,
+                      preferences: preferences,
+                    ),
+                  ),
+                ),
+              ),
+              NexShelfTile(
+                key: const ValueKey('library-scheduled'),
+                title: l10n.scheduledTitle,
+                subtitle: l10n.libraryScheduledCount(counts?.scheduled ?? 0),
+                icon: Icons.schedule_send_outlined,
+                hue: NexHue.sky,
+                onTap: () =>
+                    unawaited(_open(ScheduledScreen(services: services))),
+              ),
+              NexShelfTile(
+                key: const ValueKey('library-tags'),
+                title: l10n.tags,
+                subtitle: counts == null
+                    ? l10n.libraryTagsHint
+                    : l10n.libraryTagCount(counts.tags),
+                icon: Icons.label_outline,
+                hue: NexHue.violet,
+                onTap: () => unawaited(
+                  _open(
+                    TagManagerScreen(
+                      services: services,
+                      preferences: preferences,
+                    ),
+                  ),
+                ),
+              ),
+              NexShelfTile(
+                key: const ValueKey('library-threads'),
+                title: l10n.threads,
+                subtitle: counts == null
+                    ? l10n.threadsSubtitle
+                    : l10n.libraryThreadCount(counts.threads),
+                icon: Icons.timeline_outlined,
+                hue: NexHue.teal,
+                onTap: () => unawaited(
+                  _open(
+                    ThreadsScreen(services: services, preferences: preferences),
+                  ),
+                ),
+              ),
+              NexShelfTile(
+                key: const ValueKey('library-trash'),
+                title: l10n.trash,
+                subtitle: counts == null
+                    ? l10n.libraryTrashHint
+                    : l10n.libraryTrashCount(counts.deleted),
+                icon: Icons.restore_from_trash_outlined,
+                hue: NexHue.rose,
+                onTap: () => unawaited(
+                  _open(
+                    RecentlyDeletedScreen(
+                      services: services,
+                      preferences: preferences,
+                    ),
+                  ),
+                ),
+              ),
+              NexShelfTile(
+                key: const ValueKey('library-following'),
+                title: l10n.followingTitle,
+                subtitle: _followingCount == null
+                    ? l10n.followingSubtitle
+                    : l10n.libraryFollowingCount(_followingCount!),
+                icon: Icons.rss_feed,
+                hue: NexHue.slate,
+                onTap: () => unawaited(
+                  _open(
+                    FollowingScreen(
+                      services: services,
+                      preferences: preferences,
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+            const SizedBox(height: NexSpacing.md),
+            NexPanel(
+              padding: const EdgeInsets.symmetric(vertical: NexSpacing.md),
+              child: FutureBuilder<StorageSnapshot>(
+                future: _storage,
+                builder: (context, snapshot) => snapshot.hasData
+                    ? StoragePanel(snapshot: snapshot.requireData)
+                    : const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: NexSpacing.lg,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            NexSkeleton(width: 120, height: 16),
+                            SizedBox(height: NexSpacing.sm),
+                            NexSkeleton(height: 10),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

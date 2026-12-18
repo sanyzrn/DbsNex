@@ -83,20 +83,22 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
                 label: Text(l10n.createTag),
               ),
             )
-          : ListView(
-              // Clear of the add button at the bottom, as well as the
-              // system's own strip.
-              padding: EdgeInsets.only(bottom: 88 + nexBottomInset(context)),
-              children: [
-                NexCollectionHero(
-                  icon: Icons.sell_outlined,
-                  color: NexHue.violet.on(context),
-                  count: loaded.length,
-                  title: l10n.tags,
-                  hint: l10n.tagsHint,
-                ),
-                for (final value in loaded) _card(value, loaded, l10n),
-              ],
+          : NexScrollFrame(
+              child: ListView(
+                // Clear of the add button at the bottom, as well as the
+                // system's own strip.
+                padding: EdgeInsets.only(bottom: 88 + nexBottomInset(context)),
+                children: [
+                  NexCollectionHero(
+                    icon: Icons.sell_outlined,
+                    color: NexHue.violet.on(context),
+                    count: loaded.length,
+                    title: l10n.tags,
+                    hint: l10n.tagsHint,
+                  ),
+                  for (final value in loaded) _card(value, loaded, l10n),
+                ],
+              ),
             ),
     );
   }

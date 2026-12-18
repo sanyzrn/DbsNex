@@ -569,118 +569,124 @@ class _RecurringScreenState extends State<RecurringScreen>
               icon: const Icon(Icons.add),
               label: Text(l10n.commitmentAdd),
             ),
-      body: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-            sliver: SliverList.list(
-              children: [
-                if (!widget.asPlan)
-                  Text(
-                    l10n.commitmentsAbout,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.45,
+      body: NexScrollFrame(
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+              sliver: SliverList.list(
+                children: [
+                  if (!widget.asPlan)
+                    Text(
+                      l10n.commitmentsAbout,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                      textDirection: nexDirectionOf(l10n.commitmentsAbout),
                     ),
-                    textDirection: nexDirectionOf(l10n.commitmentsAbout),
-                  ),
-                if (!widget.asPlan && source != null && source.isNotEmpty) ...[
-                  const SizedBox(height: NexSpacing.md),
-                  Text(
-                    l10n.commitmentsCount(source.length),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (!widget.asPlan &&
+                      source != null &&
+                      source.isNotEmpty) ...[
+                    const SizedBox(height: NexSpacing.md),
+                    Text(
+                      l10n.commitmentsCount(source.length),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  _Summary(
-                    view: _view,
-                    counts: {
-                      for (final view in const ['overdue', 'today', 'week'])
-                        view: source.where((c) => _inView(c, view, now)).length,
-                    },
-                    persian: persian,
-                    onView: (view) =>
-                        setState(() => _view = _view == view ? 'all' : view),
-                  ),
-                  if (_paymentsAhead(source, now) case final totals
-                      when totals.isNotEmpty) ...[
                     const SizedBox(height: NexSpacing.sm),
-                    _Payments(totals: totals),
+                    _Summary(
+                      view: _view,
+                      counts: {
+                        for (final view in const ['overdue', 'today', 'week'])
+                          view: source
+                              .where((c) => _inView(c, view, now))
+                              .length,
+                      },
+                      persian: persian,
+                      onView: (view) =>
+                          setState(() => _view = _view == view ? 'all' : view),
+                    ),
+                    if (_paymentsAhead(source, now) case final totals
+                        when totals.isNotEmpty) ...[
+                      const SizedBox(height: NexSpacing.sm),
+                      _Payments(totals: totals),
+                    ],
+                    const SizedBox(height: NexSpacing.md),
+                    _viewPicker(context, calendar),
+                    if (!calendar) ...[
+                      const SizedBox(height: NexSpacing.sm),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final (id, en, fa) in [
+                            ('all', 'All', 'همه'),
+                            ('today', 'Today', 'امروز'),
+                            ('overdue', 'Overdue', 'عقب‌افتاده'),
+                            ('week', 'Next 7 days', '۷ روز آینده'),
+                          ])
+                            ChoiceChip(
+                              label: Text(nexLabel(context, en, fa)),
+                              selected: _view == id,
+                              onSelected: (_) => setState(() => _view = id),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                   const SizedBox(height: NexSpacing.md),
-                  _viewPicker(context, calendar),
-                  if (!calendar) ...[
-                    const SizedBox(height: NexSpacing.sm),
-                    Wrap(
-                      spacing: 6,
+                  NexSegmentSwap(
+                    selection: _view,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final (id, en, fa) in [
-                          ('all', 'All', 'همه'),
-                          ('today', 'Today', 'امروز'),
-                          ('overdue', 'Overdue', 'عقب‌افتاده'),
-                          ('week', 'Next 7 days', '۷ روز آینده'),
-                        ])
-                          ChoiceChip(
-                            label: Text(nexLabel(context, en, fa)),
-                            selected: _view == id,
-                            onSelected: (_) => setState(() => _view = id),
-                          ),
+                        if (shown == null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: NexSpacing.xl,
+                            ),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.5
+                                    : null,
+                              ),
+                            ),
+                          )
+                        else if (calendar)
+                          _buildPlanCalendar(shown)
+                        else if (source!.isEmpty)
+                          _Empty(l10n: l10n, onAdd: () => unawaited(_edit()))
+                        else if (shown.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: NexSpacing.xl,
+                            ),
+                            child: Text(
+                              nexLabel(
+                                context,
+                                'Nothing in this view.',
+                                'در این نما چیزی نیست.',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        else
+                          ..._grouped(l10n, shown, now),
                       ],
                     ),
-                  ],
-                ],
-                const SizedBox(height: NexSpacing.md),
-                NexSegmentSwap(
-                  selection: _view,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (shown == null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: NexSpacing.xl,
-                          ),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              value: MediaQuery.disableAnimationsOf(context)
-                                  ? 0.5
-                                  : null,
-                            ),
-                          ),
-                        )
-                      else if (calendar)
-                        _buildPlanCalendar(shown)
-                      else if (source!.isEmpty)
-                        _Empty(l10n: l10n, onAdd: () => unawaited(_edit()))
-                      else if (shown.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: NexSpacing.xl,
-                          ),
-                          child: Text(
-                            nexLabel(
-                              context,
-                              'Nothing in this view.',
-                              'در این نما چیزی نیست.',
-                            ),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      else
-                        ..._grouped(l10n, shown, now),
-                    ],
                   ),
-                ),
-                // Room for the button floating over the end of the list.
-                SizedBox(height: 96 + nexBottomInset(context)),
-              ],
+                  // Room for the button floating over the end of the list.
+                  SizedBox(height: 96 + nexBottomInset(context)),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

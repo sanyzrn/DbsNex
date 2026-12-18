@@ -59,27 +59,31 @@ class _SettingsLandingState extends State<_SettingsLanding> {
               Expanded(
                 child: ListenableBuilder(
                   listenable: Listenable.merge([preferences, ?sheet.updates]),
-                  builder: (context, _) => ListView(
-                    key: ValueKey(home ? 'settings-home' : 'settings-results'),
-                    controller: home ? _homeScroll : null,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(
-                      _settingsCardInset,
-                      NexSpacing.sm,
-                      _settingsCardInset,
-                      NexSpacing.sm,
+                  builder: (context, _) => NexScrollFrame(
+                    child: ListView(
+                      key: ValueKey(
+                        home ? 'settings-home' : 'settings-results',
+                      ),
+                      controller: home ? _homeScroll : null,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(
+                        _settingsCardInset,
+                        NexSpacing.sm,
+                        _settingsCardInset,
+                        NexSpacing.sm,
+                      ),
+                      children: home
+                          ? [
+                              _ProfileCard(
+                                preferences: preferences,
+                                onOpen: _openProfile,
+                                onPortrait: () => _openProfile(portrait: true),
+                              ),
+                              ...sheet._home(context, l10n),
+                            ]
+                          : sheet._matching(context, l10n, widget.query),
                     ),
-                    children: home
-                        ? [
-                            _ProfileCard(
-                              preferences: preferences,
-                              onOpen: _openProfile,
-                              onPortrait: () => _openProfile(portrait: true),
-                            ),
-                            ...sheet._home(context, l10n),
-                          ]
-                        : sheet._matching(context, l10n, widget.query),
                   ),
                 ),
               ),
