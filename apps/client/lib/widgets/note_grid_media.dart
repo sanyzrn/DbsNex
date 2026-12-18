@@ -23,6 +23,7 @@ class _MediaTile extends StatefulWidget {
     required this.kind,
     required this.tint,
     required this.edge,
+    required this.flat,
     required this.metrics,
     required this.previewWidth,
     required this.listMarkers,
@@ -40,6 +41,7 @@ class _MediaTile extends StatefulWidget {
   final String kind;
   final Color tint;
   final BorderSide edge;
+  final NexFlatHomeCard? flat;
   final NexGridMetrics metrics;
   final double? previewWidth;
   final bool listMarkers;
@@ -271,6 +273,9 @@ class _MediaTileState extends State<_MediaTile> {
     final words = caption == null
         ? ''
         : NexMarkdownText.preview(caption).replaceAll(RegExp(r'\s+'), ' ');
+    if (widget.flat case final flat?) {
+      return _flatTile(context, flat, picture, words, center, badge, chip);
+    }
     const radius = BorderRadius.all(Radius.circular(NexRadius.xl));
     final tile = ClipRRect(
       borderRadius: radius,
@@ -398,6 +403,108 @@ class _MediaTileState extends State<_MediaTile> {
                       side: widget.edge,
                     ),
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return widget.previewWidth == null
+        ? tile
+        : SizedBox(height: metrics.heightFor(context), child: tile);
+  }
+
+  Widget _flatTile(
+    BuildContext context,
+    NexFlatHomeCard flat,
+    Widget picture,
+    String words,
+    Widget? center,
+    String? badge,
+    Widget? chip,
+  ) {
+    final theme = Theme.of(context);
+    final metrics = widget.metrics;
+    final (:tint, :from, :muted, to: _, outline: _) = flat.wash;
+    final tile = Material(
+      color: from,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(NexFlatHomeCard.radius)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: EdgeInsets.all(metrics.padding + _gridBorderReserve),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Top(
+                note: widget.note,
+                kind: metrics.showKind ? widget.kind : null,
+                tint: tint,
+                ink: nexReadableOn(tint, from),
+                muted: muted,
+                disc: metrics.disc,
+                selected: widget.selected,
+                ringing: widget.ringing,
+                strings: widget.strings,
+                orbitGround: widget.listMarkers ? from : null,
+                onPick: widget.onLeadingTap,
+              ),
+              const SizedBox(height: NexSpacing.xs),
+              if (words.isNotEmpty)
+                Text(
+                  words,
+                  key: const ValueKey('grid-media-caption'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: nexDirectionOf(words),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(NexRadius.md),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        NexCardPart.media.wrap(context, picture),
+                        ?center,
+                        if (chip != null)
+                          Align(
+                            alignment: AlignmentDirectional.bottomStart,
+                            child: chip,
+                          ),
+                        if (badge != null)
+                          Align(
+                            alignment: AlignmentDirectional.bottomStart,
+                            child: ColoredBox(
+                              color: from,
+                              child: Text(
+                                badge,
+                                style: theme.textTheme.labelSmall,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              NexCardPart.foot.wrap(
+                context,
+                _Foot(
+                  note: widget.note,
+                  strings: widget.strings,
+                  roomForBoth: metrics.showKind,
+                  ground: from,
+                  muted: muted,
+                  listMarkers: widget.listMarkers,
                 ),
               ),
             ],

@@ -510,6 +510,8 @@
   "comfortMode": "Comfort Mode",
   "liquidGlass": "Liquid glass",
   "liquidGlassSubtitle": "Frosted floating controls, menus and sheets. Your theme and note readability stay intact.",
+  "homeFlatCards": "Borderless cards (experimental)",
+  "homeFlatCardsSubtitle": "Soft, solid colors and rounder corners on Home only.",
   "accentColorSetting": "Accent color",
   "@accentColorSetting": {
     "description": "Settings row that opens the accent-colour picker"

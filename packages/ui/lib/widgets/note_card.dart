@@ -10,6 +10,7 @@ import '../tokens/nex_relative_time.dart';
 import '../tokens/nex_text_direction.dart';
 import '../tokens/nex_tokens.dart';
 import '../tokens/nex_note_wash.dart';
+import '../tokens/nex_flat_home_card.dart';
 import 'nex_code_text.dart';
 import 'nex_card_parts.dart';
 
@@ -283,6 +284,7 @@ class NoteCard extends StatelessWidget {
     this.threadBelow = false,
     this.ringing = false,
     this.timelinePreview = false,
+    this.flatHomeCard = false,
     this.onToggleChecklistItem,
   });
   final Note note;
@@ -341,6 +343,7 @@ class NoteCard extends StatelessWidget {
   /// Enables the content-sized large preview and separate standard caption
   /// on the phone timeline.
   final bool timelinePreview;
+  final bool flatHomeCard;
 
   /// Receives the checklist item's index as stored on the note.
   final ValueChanged<int>? onToggleChecklistItem;
@@ -404,6 +407,7 @@ class NoteCard extends StatelessWidget {
             selected: selected,
             ringing: ringing,
             timelinePreview: timelinePreview,
+            flatHomeCard: flatHomeCard,
             onToggleChecklistItem: onToggleChecklistItem,
           ),
         ),
@@ -442,6 +446,7 @@ class _CardBody extends StatelessWidget {
     required this.selected,
     this.ringing = false,
     required this.timelinePreview,
+    required this.flatHomeCard,
     required this.onToggleChecklistItem,
   });
 
@@ -456,6 +461,7 @@ class _CardBody extends StatelessWidget {
   final bool? selected;
   final bool timelinePreview;
   final ValueChanged<int>? onToggleChecklistItem;
+  final bool flatHomeCard;
 
   @override
   Widget build(BuildContext context) {
@@ -463,11 +469,18 @@ class _CardBody extends StatelessWidget {
     final picked = selected ?? false;
     // The same wash of the kind's colour as a grid tile (2.7.0), so the two
     // layouts are one look: the kind is seen at a glance, quietly.
-    final wash = nexNoteWash(
-      note.type.wireName,
-      theme.colorScheme,
-      picked: picked,
-    );
+    final highContrast = MediaQuery.highContrastOf(context);
+    final flat = flatHomeCard && !highContrast
+        ? NexFlatHomeCard.resolve(
+            note.type.wireName,
+            theme.brightness,
+            palette: theme.extension<NexFlatHomePalette>(),
+            picked: picked,
+          )
+        : null;
+    final wash =
+        flat?.wash ??
+        nexNoteWash(note.type.wireName, theme.colorScheme, picked: picked);
     // What sits right on the card — the halo round the badges and the tag
     // dots — matches the wash where it sits, at the starting corner.
     final surfaceColor = wash.from;
@@ -496,14 +509,18 @@ class _CardBody extends StatelessWidget {
       // High-contrast mode uses the full outline and a thicker edge.
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(
+          flat == null ? NexRadius.lg : NexFlatHomeCard.radius,
+        ),
         // Not dropped by a minimal appearance (2.8.1). Every designed palette
         // and soft appearance is minimal, so for almost everyone the 2.7.2
         // edge never drew: it is the note's kind, not a generic outline,
         // and the grid tile has always kept it.
-        side: picked
+        side: flat != null
+            ? BorderSide.none
+            : picked
             ? BorderSide(color: theme.colorScheme.primary, width: 2)
-            : MediaQuery.highContrastOf(context)
+            : highContrast
             ? BorderSide(color: theme.colorScheme.outline, width: 1.5)
             // The grid tile's own edge (2.7.2): a hairline of the kind's
             // colour, so the two layouts draw a note the same way.
@@ -516,11 +533,13 @@ class _CardBody extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [wash.from, wash.to],
-          ),
+          gradient: flat != null
+              ? null
+              : LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [wash.from, wash.to],
+                ),
         ),
         child: InkWell(
           onTap: onTap,
@@ -541,6 +560,7 @@ class _CardBody extends StatelessWidget {
         ),
       ),
     );
+    if (flat != null) return Theme(data: flat.inkTheme(theme), child: card);
     // The quiet words inside — dates, previews, checklist lines — read the
     // theme's muted tones; on a tinted card those are walked to stay at
     // 4.5:1. When nothing needed walking the theme is left as it is.

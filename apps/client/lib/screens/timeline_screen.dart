@@ -785,7 +785,7 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   @override
   Widget build(BuildContext context) => NexRouteProbe(
     onRoute: _onRoute,
-    child: NexTapGuard(controller: _guard, child: _screen(context)),
+    child: NexTapGuard(controller: _guard, child: _homeTheme(context)),
   );
 
   /// The pinch's fingers, while they are down. See `_pinchMove`.

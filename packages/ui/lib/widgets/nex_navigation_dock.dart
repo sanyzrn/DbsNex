@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../tokens/nex_appearance.dart';
+import '../tokens/nex_flat_home_card.dart';
 import '../tokens/nex_tokens.dart';
 
 /// One floating home dock. The capture button rises out of the same surface
@@ -53,7 +54,9 @@ class NexNavigationDock extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(leading.length == 2 && trailing.length == 2);
     final visual = context.nexVisualStyle;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final palette = theme.extension<NexFlatHomePalette>();
+    final scheme = theme.colorScheme;
     final dark = scheme.brightness == Brightness.dark;
     final highContrast = MediaQuery.highContrastOf(context);
     final viewport = MediaQuery.sizeOf(context).width;
@@ -106,7 +109,7 @@ class NexNavigationDock extends StatelessWidget {
         borderRadius: radius,
         // Dark and Night separate by tone; Light gets a quiet lift.
         // Glass already paints its own optical edge and shadow.
-        boxShadow: visual.liquidGlass || dark
+        boxShadow: palette != null || visual.liquidGlass || dark
             ? null
             : [
                 BoxShadow(
@@ -117,7 +120,7 @@ class NexNavigationDock extends StatelessWidget {
               ],
       ),
       // Paint after the opaque surface so it cannot cover the edge.
-      foregroundDecoration: visual.liquidGlass
+      foregroundDecoration: palette != null || visual.liquidGlass
           ? null
           : BoxDecoration(
               borderRadius: radius,
@@ -130,7 +133,9 @@ class NexNavigationDock extends StatelessWidget {
         material: NexGlassMaterial.floating,
         borderRadius: radius,
         // White in Light; the elevated neutral tone in Dark/Night.
-        fallbackColor: dark ? scheme.surfaceContainerHigh : scheme.surface,
+        fallbackColor:
+            palette?.surface ??
+            (dark ? scheme.surfaceContainerHigh : scheme.surface),
         // The places keep the dock's whole width while the capsule draws in
         // round them, so they are tucked away by its ends rather than
         // squeezed into each other.

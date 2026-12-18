@@ -124,6 +124,7 @@ extension _TimelineGrid on TimelineScreenState {
         selected: _selecting ? _selected.contains(note.id) : null,
         ringing: widget.services.ringing.value.contains(note.id),
         photos: _tilePhotos,
+        flatHomeCard: widget.preferences.homeFlatCards,
         onToggleItem: _selecting
             ? null
             : (index) => unawaited(

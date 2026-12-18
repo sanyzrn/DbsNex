@@ -1874,6 +1874,18 @@ abstract class AppLocalizations {
   /// **'Frosted floating controls, menus and sheets. Your theme and note readability stay intact.'**
   String get liquidGlassSubtitle;
 
+  /// No description provided for @homeFlatCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Borderless cards (experimental)'**
+  String get homeFlatCards;
+
+  /// No description provided for @homeFlatCardsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft, solid colors and rounder corners on Home only.'**
+  String get homeFlatCardsSubtitle;
+
   /// Settings row that opens the accent-colour picker
   ///
   /// In en, this message translates to:
