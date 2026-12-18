@@ -69,7 +69,7 @@ class MedicineTodayProgress {
       final slot =
           '${at.hour.toString().padLeft(2, '0')}:'
           '${at.minute.toString().padLeft(2, '0')}';
-      if (answered.contains('${record.id}|${_day(at)}|$slot')) {
+      if (answered.contains(MedicineShared.slotKey(record.id, at, slot))) {
         continue;
       }
       open++;
@@ -80,7 +80,3 @@ class MedicineTodayProgress {
     return MedicineTodayProgress(total: moments.length, open: open, next: next);
   }
 }
-
-String _day(DateTime at) =>
-    '${at.year}-${at.month.toString().padLeft(2, '0')}-'
-    '${at.day.toString().padLeft(2, '0')}';

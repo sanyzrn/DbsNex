@@ -146,8 +146,10 @@ nothing is fetched.
   `endsOn` (civil `yyyy-MM-dd`), `warnDays`, `hardToFind`. A record written
   before the upgrade simply lacks the new keys and reads as: me, every day, no
   dates, warning 10. Unknown keys are preserved on text-only edits.
-- dose v1 readable; v2 as before; the upgrade adds optional `slot` (`HH:mm`,
-  the routine moment a log answers). No dose field was renamed.
+- dose v1 and v2 readable. A Today log keeps the planned instant in `at` and
+  the routine time in `slot` (`HH:mm`), with `recordedAt` as a separate UTC
+  timestamp. Older slot logs can lack a recording time. A slotless log keeps
+  using `at` as its recording time.
 - box v1: `medicineId`, `expiresAt` (civil day), optional `units`, `addedAt`
   (UTC stamp). Boxes never sum into `quantity`.
 - source v1: `medicineId`, `place`, optional `priceRial` (whole rials;

@@ -105,7 +105,8 @@ void main() {
       expect(dose.body['slot'], '00:01');
       expect(dose.body['takenUnits'], 2);
       expect((await store.get('medicine', 'm1'))!['quantity'], 28);
-      expect(find.textContaining('Taken at'), findsOneWidget);
+      expect(find.text('Taken'), findsOneWidget);
+      expect(find.textContaining('Recorded ·'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

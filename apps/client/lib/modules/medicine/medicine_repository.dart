@@ -4,6 +4,7 @@ import 'editor_checkpoint.dart';
 import 'local_writes.dart';
 import 'medicine_logic.dart';
 import 'medicine_models.dart';
+import 'medicine_shared.dart';
 
 /// Every write the medicine cabinet makes, in one place: the medicine, one
 /// dose, one box, one place. Each goes through [LocalWrites], so a group is
@@ -49,14 +50,16 @@ class MedicineRepository {
 
   /// Writes one dose log. When the medicine says, in the person's own
   /// numbers, how many units a dose uses, stock falls by exactly that —
-  /// never by anything guessed. [at] and [slot] let the Today page log the
-  /// routine moment it answers, rather than "now".
-  static Future<void> log(
+  /// never by anything guessed. [at] and [slot] identify the scheduled
+  /// moment, and [recordedAt] captures when the person logged it. Returns
+  /// the new log's ID, or null if the scheduled moment already has a log.
+  static Future<String?> log(
     NexModuleStore store,
     String id,
     String action, {
     DateTime? at,
     String? slot,
+    DateTime? recordedAt,
   }) => LocalWrites.serial(store, () async {
     if (action != MedicineModels.taken && action != MedicineModels.skipped) {
       throw ArgumentError('Unknown action');
@@ -64,6 +67,13 @@ class MedicineRepository {
     final raw = await store.get(MedicineModels.medicine, id);
     if (raw == null || raw['archived'] == true) {
       throw StateError('Medicine unavailable');
+    }
+    final when = at ?? DateTime.now();
+    if (slot != null) {
+      final doses = await store.list(MedicineModels.dose);
+      if (doses.any((dose) => MedicineShared.answers(dose, id, when, slot))) {
+        return null;
+      }
     }
     final qty = MedicineModels.readCount(raw, 'quantity');
     final units = MedicineModels.readCount(raw, 'doseUnits');
@@ -79,9 +89,10 @@ class MedicineRepository {
     final log = MedicineModels.doseBody(
       medicineId: id,
       action: action,
-      at: at ?? DateTime.now(),
+      at: when,
       takenUnits: delta,
       slot: slot,
+      recordedAt: recordedAt,
     );
     log['v'] = 2;
     log['stockEpoch'] = raw['stockEpoch'];
@@ -91,8 +102,9 @@ class MedicineRepository {
         qty != null &&
         units != null &&
         units > qty;
+    final doseId = store.newId();
     await LocalWrites.apply(store, [
-      (kind: MedicineModels.dose, id: store.newId(), body: log),
+      (kind: MedicineModels.dose, id: doseId, body: log),
       if (delta > 0)
         (
           kind: MedicineModels.medicine,
@@ -100,6 +112,7 @@ class MedicineRepository {
           body: {...raw, 'quantity': qty! - delta},
         ),
     ]);
+    return doseId;
   });
 
   /// Deletes one dose log as a correction, giving back the stock it took.
