@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/hold_menu.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -64,6 +65,40 @@ void main() {
       expect(perRow(tester), columns);
     });
   }
+
+  testWidgets('checklist ring stays inside its bounds at every grid size', (
+    tester,
+  ) async {
+    await harness.services.captureChecklist(const [
+      ChecklistItem(text: 'تست یک', done: true),
+      ChecklistItem(text: 'تست دو', done: false),
+      ChecklistItem(text: 'تست سه', done: false),
+    ]);
+    await harness.services.refreshTimeline();
+    await open(tester);
+
+    for (final locale in ['fa', 'en']) {
+      await harness.preferences.setLocale(locale);
+      for (final density in NexCardDensity.values) {
+        await harness.preferences.setCardDensity(density);
+        await tester.pumpAndSettle();
+        final ring = find.byKey(const ValueKey('grid-checklist-ring'));
+        final progress = find.descendant(
+          of: ring,
+          matching: find.byType(CircularProgressIndicator),
+        );
+        final indicator = tester.widget<CircularProgressIndicator>(progress);
+        expect(
+          indicator.strokeAlign,
+          CircularProgressIndicator.strokeAlignInside,
+          reason: '$locale, ${density.name}',
+        );
+        expect(indicator.value, closeTo(1 / 3, 0.0001));
+        expect(tester.getSize(ring), const Size.square(22));
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
 
   testWidgets('a day folds and opens with motion, not a cut', (tester) async {
     final longNote = (await harness.services.captureText(

@@ -443,6 +443,9 @@ class _ProgressRing extends StatelessWidget {
             builder: (context, v, _) => CircularProgressIndicator(
               value: v,
               strokeWidth: 2.5,
+              // Keep the entire stroke in the ring's paint bounds so the
+              // tile cannot cut off the outer curve.
+              strokeAlign: CircularProgressIndicator.strokeAlignInside,
               strokeCap: StrokeCap.round,
               color: tint,
               backgroundColor: track.withValues(alpha: 0.35),
