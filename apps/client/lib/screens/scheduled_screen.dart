@@ -130,7 +130,6 @@ class _ScheduledScreenState extends State<ScheduledScreen>
           ),
           children: [
             NexCollectionHero(
-              roundViewportEdge: true,
               icon: Icons.schedule_send_outlined,
               color: hue,
               count: notes.length,
@@ -153,7 +152,6 @@ class _ScheduledScreenState extends State<ScheduledScreen>
     final gone = DateTime.now().toUtc().difference(note.writtenAt).inMinutes;
     final days = nexDaysUntil(note.releaseAt.toLocal());
     return NexCollectionTile(
-      roundViewportEdge: true,
       key: ValueKey('scheduled-${note.id}'),
       leading: NexCollectionSquare(
         icon: Icons.schedule_send_outlined,

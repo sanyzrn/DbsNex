@@ -108,39 +108,33 @@ class NexToolPinRows extends StatelessWidget {
         ),
     ];
     if (onReorder == null) {
-      return NexViewportCard(
-        radius: NexRadius.lg,
-        child: Column(children: rows),
-      );
+      return Column(children: rows);
     }
     final reduced = MediaQuery.disableAnimationsOf(context);
     final scheme = Theme.of(context).colorScheme;
-    return NexViewportCard(
-      radius: NexRadius.lg,
-      child: ReorderableListView(
-        key: ValueKey(listKey),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        buildDefaultDragHandles: false,
-        onReorderStart: (_) => unawaited(HapticFeedback.selectionClick()),
-        proxyDecorator: (child, index, animation) {
-          final lifted = Material(
-            elevation: 4,
-            shadowColor: scheme.shadow.withValues(alpha: 0.24),
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(NexRadius.lg),
-            clipBehavior: Clip.antiAlias,
-            child: child,
-          );
-          if (reduced) return lifted;
-          return ScaleTransition(
-            scale: animation.drive(Tween(begin: 1, end: 1.02)),
-            child: lifted,
-          );
-        },
-        onReorderItem: move,
-        children: rows,
-      ),
+    return ReorderableListView(
+      key: ValueKey(listKey),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      onReorderStart: (_) => unawaited(HapticFeedback.selectionClick()),
+      proxyDecorator: (child, index, animation) {
+        final lifted = Material(
+          elevation: 4,
+          shadowColor: scheme.shadow.withValues(alpha: 0.24),
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(NexRadius.lg),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        );
+        if (reduced) return lifted;
+        return ScaleTransition(
+          scale: animation.drive(Tween(begin: 1, end: 1.02)),
+          child: lifted,
+        );
+      },
+      onReorderItem: move,
+      children: rows,
     );
   }
 }

@@ -177,7 +177,7 @@ class _Stat extends StatelessWidget {
         ),
       ),
     );
-    return NexViewportCard(radius: NexRadius.lg, child: card);
+    return card;
   }
 }
 
@@ -229,7 +229,7 @@ class _Payments extends StatelessWidget {
         ],
       ),
     );
-    return NexViewportCard(radius: NexRadius.lg, child: card);
+    return card;
   }
 }
 
@@ -522,7 +522,7 @@ class _CommitmentRow extends StatelessWidget {
         ),
       ),
     );
-    return NexViewportCard(radius: NexRadius.lg, child: card);
+    return card;
   }
 }
 

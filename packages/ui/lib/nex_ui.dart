@@ -5,7 +5,6 @@ export 'widgets/nex_app_bar.dart';
 export 'widgets/nex_card_parts.dart';
 export 'widgets/nex_alert_dialog.dart';
 export 'widgets/nex_surface.dart';
-export 'widgets/nex_viewport_card.dart';
 export 'widgets/nex_popup_menu.dart';
 export 'widgets/nex_search_field.dart';
 export 'widgets/nex_caret_movement.dart';

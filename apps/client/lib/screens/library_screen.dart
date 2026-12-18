@@ -126,7 +126,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           // hold notes that are not on the home screen yet.
           nexShelfPairs([
             NexShelfTile(
-              roundAtScrollEdge: true,
               key: const ValueKey('library-set-aside'),
               title: l10n.setAsideSection,
               subtitle: counts == null
@@ -143,7 +142,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
             NexShelfTile(
-              roundAtScrollEdge: true,
               key: const ValueKey('library-scheduled'),
               title: l10n.scheduledTitle,
               subtitle: l10n.libraryScheduledCount(counts?.scheduled ?? 0),
@@ -153,7 +151,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   unawaited(_open(ScheduledScreen(services: services))),
             ),
             NexShelfTile(
-              roundAtScrollEdge: true,
               key: const ValueKey('library-tags'),
               title: l10n.tags,
               subtitle: counts == null
@@ -171,7 +168,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
             NexShelfTile(
-              roundAtScrollEdge: true,
               key: const ValueKey('library-threads'),
               title: l10n.threads,
               subtitle: counts == null
@@ -186,7 +182,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
             NexShelfTile(
-              roundAtScrollEdge: true,
               key: const ValueKey('library-trash'),
               title: l10n.trash,
               subtitle: counts == null
@@ -204,7 +199,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
             NexShelfTile(
-              roundAtScrollEdge: true,
               key: const ValueKey('library-following'),
               title: l10n.followingTitle,
               subtitle: _followingCount == null
@@ -220,28 +214,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           ]),
           const SizedBox(height: NexSpacing.md),
-          NexViewportCard(
-            radius: NexRadius.lg,
-            child: NexPanel(
-              padding: const EdgeInsets.symmetric(vertical: NexSpacing.md),
-              child: FutureBuilder<StorageSnapshot>(
-                future: _storage,
-                builder: (context, snapshot) => snapshot.hasData
-                    ? StoragePanel(snapshot: snapshot.requireData)
-                    : const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: NexSpacing.lg,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            NexSkeleton(width: 120, height: 16),
-                            SizedBox(height: NexSpacing.sm),
-                            NexSkeleton(height: 10),
-                          ],
-                        ),
+          NexPanel(
+            padding: const EdgeInsets.symmetric(vertical: NexSpacing.md),
+            child: FutureBuilder<StorageSnapshot>(
+              future: _storage,
+              builder: (context, snapshot) => snapshot.hasData
+                  ? StoragePanel(snapshot: snapshot.requireData)
+                  : const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: NexSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          NexSkeleton(width: 120, height: 16),
+                          SizedBox(height: NexSpacing.sm),
+                          NexSkeleton(height: 10),
+                        ],
                       ),
-              ),
+                    ),
             ),
           ),
         ],

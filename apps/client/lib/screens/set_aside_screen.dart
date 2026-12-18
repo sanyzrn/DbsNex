@@ -176,7 +176,6 @@ class _SetAsideScreenState extends State<SetAsideScreen> {
               ),
               children: [
                 NexCollectionHero(
-                  roundViewportEdge: true,
                   icon: Icons.archive_outlined,
                   color: NexHue.amber.on(context),
                   count: loaded.length,
@@ -208,7 +207,6 @@ class _SetAsideScreenState extends State<SetAsideScreen> {
     final until = note.setAsideUntil;
     final archived = note.setAsideAt;
     return NexCollectionTile(
-      roundViewportEdge: true,
       key: ValueKey('archive-${note.id}'),
       leading: NexNoteKindSquare(type: note.type),
       title: Text(nexNoteHeadline(note, l10n)),

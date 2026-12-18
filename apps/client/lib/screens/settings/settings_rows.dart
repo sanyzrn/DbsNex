@@ -28,7 +28,6 @@ extension _SettingsHome on SettingsSheet {
             ),
           ),
         _SettingsCard(
-          roundViewportEdges: true,
           children: [
             for (final id in ids)
               _CategoryRow(
@@ -186,32 +185,26 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => header == null
-      ? _SettingsCard(roundViewportEdges: true, children: children)
+      ? _SettingsCard(children: children)
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header!,
-            _SettingsCard(roundViewportEdges: true, children: children),
+            _SettingsCard(children: children),
           ],
         );
 }
 
 /// Rows on a rounded card, with dividers between them.
 class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({
-    required this.children,
-    this.roundViewportEdges = false,
-  });
+  const _SettingsCard({required this.children});
 
   final List<Widget> children;
-  final bool roundViewportEdges;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return NexViewportCard(
-      radius: NexRadius.lg,
-      enabled: roundViewportEdges,
+    return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
       child: NexSurface(
         color: theme.colorScheme.surfaceContainerHighest,

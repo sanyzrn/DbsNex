@@ -136,95 +136,90 @@ class _ModuleShelfDetailState extends State<ModuleShelfDetail> {
     final accent = module.hue.of(theme.brightness);
     return Semantics(
       onLongPressHint: widget.longPressLabel,
-      child: NexViewportCard(
-        radius: NexRadius.lg,
-        child: NexSurface(
-          color: theme.colorScheme.surfaceContainerLow,
-          border: BorderSide(color: theme.colorScheme.outlineVariant),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.onTap,
-            onLongPress: widget.onLongPress,
-            child: Padding(
-              padding: const EdgeInsets.all(NexSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      NexIconTile(module.icon, color: accent),
-                      const SizedBox(width: NexSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          module.title(l),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
+      child: NexSurface(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: BorderSide(color: theme.colorScheme.outlineVariant),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    NexIconTile(module.icon, color: accent),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        module.title(l),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
                       ),
-                      if (widget.pinned) ...[
-                        const SizedBox(width: NexSpacing.xs),
-                        Icon(Icons.push_pin_rounded, size: 14, color: accent),
-                      ],
+                    ),
+                    if (widget.pinned) ...[
                       const SizedBox(width: NexSpacing.xs),
-                      Icon(
-                        Icons.arrow_forward,
-                        size: 16,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      Icon(Icons.push_pin_rounded, size: 14, color: accent),
                     ],
-                  ),
-                  const SizedBox(height: NexSpacing.md),
-                  FutureBuilder<NexPinnedSummary?>(
-                    future: _summary,
-                    builder: (context, result) {
-                      final summary = result.data;
-                      final primary =
-                          summary?.primary ??
-                          (result.connectionState == ConnectionState.waiting
-                              ? '…'
-                              : l.pinModuleUnavailable);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            primary,
-                            textDirection: nexDirectionOf(primary),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          if (summary?.progress case final progress?)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: NexSpacing.sm,
-                              ),
-                              child: ExcludeSemantics(
-                                child: LinearProgressIndicator(
-                                  value: progress.clamp(0.0, 1.0),
-                                  minHeight: NexSpacing.xs,
-                                  borderRadius: BorderRadius.circular(
-                                    NexRadius.pill,
-                                  ),
-                                  color: accent,
-                                  backgroundColor: accent.withValues(
-                                    alpha: 0.16,
-                                  ),
+                    const SizedBox(width: NexSpacing.xs),
+                    Icon(
+                      Icons.arrow_forward,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NexSpacing.md),
+                FutureBuilder<NexPinnedSummary?>(
+                  future: _summary,
+                  builder: (context, result) {
+                    final summary = result.data;
+                    final primary =
+                        summary?.primary ??
+                        (result.connectionState == ConnectionState.waiting
+                            ? '…'
+                            : l.pinModuleUnavailable);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          primary,
+                          textDirection: nexDirectionOf(primary),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (summary?.progress case final progress?)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: NexSpacing.sm,
+                            ),
+                            child: ExcludeSemantics(
+                              child: LinearProgressIndicator(
+                                value: progress.clamp(0.0, 1.0),
+                                minHeight: NexSpacing.xs,
+                                borderRadius: BorderRadius.circular(
+                                  NexRadius.pill,
                                 ),
+                                color: accent,
+                                backgroundColor: accent.withValues(alpha: 0.16),
                               ),
                             ),
-                          if (summary?.secondary case final detail?)
-                            Text(
-                              detail,
-                              textDirection: nexDirectionOf(detail),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                          ),
+                        if (summary?.secondary case final detail?)
+                          Text(
+                            detail,
+                            textDirection: nexDirectionOf(detail),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
           ),
         ),

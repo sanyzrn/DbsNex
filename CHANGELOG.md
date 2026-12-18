@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Home cards stay visible after pinning.** Pinning or unpinning no longer leaves a blank area that only clears when you scroll.
+
 ## v2.12.7
 
 - **A smoother path from capture to saved note.** Quick capture fits better on small screens. If a Home filter hides a note you just saved, tap **Show** to find it.

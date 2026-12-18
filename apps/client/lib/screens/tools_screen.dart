@@ -119,7 +119,6 @@ class _ToolTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     Widget tile({IconData? badge}) => NexShelfTile(
-      roundAtScrollEdge: true,
       key: ValueKey('tool-${tool.id}'),
       title: tool.title,
       subtitle: tool.subtitle,

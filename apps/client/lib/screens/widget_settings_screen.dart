@@ -314,36 +314,31 @@ class _Panel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final title = this.title;
-    return NexViewportCard(
-      radius: NexRadius.lg,
-      child: NexSurface(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: padded
-              ? const EdgeInsets.all(NexSpacing.md)
-              : EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (title != null) ...[
-                Row(
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 20, color: scheme.primary),
-                      const SizedBox(width: NexSpacing.sm),
-                    ],
-                    Expanded(
-                      child: Text(title, style: theme.textTheme.titleSmall),
-                    ),
+    return NexSurface(
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(NexRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: padded ? const EdgeInsets.all(NexSpacing.md) : EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null) ...[
+              Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 20, color: scheme.primary),
+                    const SizedBox(width: NexSpacing.sm),
                   ],
-                ),
-                const SizedBox(height: NexSpacing.sm),
-              ],
-              child,
+                  Expanded(
+                    child: Text(title, style: theme.textTheme.titleSmall),
+                  ),
+                ],
+              ),
+              const SizedBox(height: NexSpacing.sm),
             ],
-          ),
+            child,
+          ],
         ),
       ),
     );

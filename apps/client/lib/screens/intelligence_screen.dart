@@ -390,13 +390,10 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
                     for (final ability in abilities)
                       SizedBox(
                         width: width,
-                        child: NexViewportCard(
-                          radius: NexRadius.lg,
-                          child: _AbilityTile(
-                            ability: ability,
-                            onChanged: (value) =>
-                                unawaited(_setCapabilities(ability.set(value))),
-                          ),
+                        child: _AbilityTile(
+                          ability: ability,
+                          onChanged: (value) =>
+                              unawaited(_setCapabilities(ability.set(value))),
                         ),
                       ),
                   ],
@@ -504,18 +501,15 @@ class _Panel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: child,
     );
-    if (!glow) return NexViewportCard(radius: NexRadius.lg, child: card);
-    return NexViewportCard(
-      radius: NexRadius.lg + 1.5,
-      child: AnimatedContainer(
-        duration: NexMotion.standard,
-        padding: const EdgeInsets.all(1.5),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(NexRadius.lg + 1.5),
-          gradient: const LinearGradient(colors: nexAssistantSpectrum),
-        ),
-        child: card,
+    if (!glow) return card;
+    return AnimatedContainer(
+      duration: NexMotion.standard,
+      padding: const EdgeInsets.all(1.5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(NexRadius.lg + 1.5),
+        gradient: const LinearGradient(colors: nexAssistantSpectrum),
       ),
+      child: card,
     );
   }
 }

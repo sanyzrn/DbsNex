@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/commitments_sheet.dart';
-import 'package:nex_client/widgets/recurring_calendar.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -43,13 +42,7 @@ void main() {
       expect(tester.getTopLeft(scroll).dy, 32 + kToolbarHeight);
 
       if (asPlan) {
-        final calendar = find.byType(RecurringCalendar);
-        final cards = find.descendant(
-          of: calendar,
-          matching: find.byType(NexViewportCard),
-        );
-        expect(cards, findsAtLeastNWidgets(2));
-        final periodCard = cards.first;
+        final periodCard = find.byKey(const ValueKey('plan-jump-today'));
         final initialTop = tester.getTopLeft(periodCard).dy;
         await tester.drag(periodCard, const Offset(0, -100));
         await tester.pumpAndSettle();
