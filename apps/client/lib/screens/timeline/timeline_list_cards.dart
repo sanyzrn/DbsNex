@@ -33,6 +33,7 @@ extension _TimelineListCards on TimelineScreenState {
       landed: landedId == note.id,
       density: density,
       haptics: prefs.haptics,
+      flatHomeCard: prefs.homeFlatCards,
       leading: prefs.leadingAction,
       trailing: prefs.trailingAction,
       age: (age.unit, age.count),
@@ -122,6 +123,7 @@ extension _TimelineListCards on TimelineScreenState {
             photos: _tilePhotos,
             previewWidth: constraints.maxWidth,
             listMarkers: true,
+            flatHomeCard: widget.preferences.homeFlatCards,
             onToggleItem:
                 interactive && !_selecting && note.type == NoteType.checklist
                 ? (index) => unawaited(
@@ -138,6 +140,7 @@ extension _TimelineListCards on TimelineScreenState {
       note: note,
       strings: strings,
       timelinePreview: true,
+      flatHomeCard: widget.preferences.homeFlatCards,
       expanded: expanded,
       selected: selected,
       previewOverride: playable

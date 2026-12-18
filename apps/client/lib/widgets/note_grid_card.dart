@@ -127,6 +127,7 @@ class NexNoteGridCard extends StatelessWidget {
     this.photos,
     this.previewWidth,
     this.listMarkers = false,
+    this.flatHomeCard = false,
     this.onToggleItem,
   });
 
@@ -144,6 +145,7 @@ class NexNoteGridCard extends StatelessWidget {
 
   /// Uses the circular list markers on a Readable full-width tile.
   final bool listMarkers;
+  final bool flatHomeCard;
 
   /// Ticks or unticks a checklist's item, by its place in the list (2.8.2).
   /// Without it the items are only shown.
@@ -177,11 +179,21 @@ class NexNoteGridCard extends StatelessWidget {
     final dark = scheme.brightness == Brightness.dark;
     final metrics = NexGridMetrics.of(context);
     final picked = selected ?? false;
-    // The wash of the kind's colour, shared with the list card (2.7.0):
-    // kept low on purpose, tinted paper rather than a fill (2.6.29).
-    final wash = nexNoteWash(note.type.wireName, scheme, picked: picked);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final flat = flatHomeCard && !highContrast
+        ? NexFlatHomeCard.resolve(
+            note.type.wireName,
+            scheme.brightness,
+            picked: picked,
+          )
+        : null;
+    final wash =
+        flat?.wash ?? nexNoteWash(note.type.wireName, scheme, picked: picked);
     final (:tint, :from, :to, :muted, :outline) = wash;
     final ink = nexReadableOn(tint, from);
+    final radius = BorderRadius.circular(
+      flat == null ? NexRadius.xl : NexFlatHomeCard.radius,
+    );
     final content = _gridWords(note, strings);
     final l10n = AppLocalizations.of(context);
     final snippet = note.snippetPreview;
@@ -194,13 +206,14 @@ class NexNoteGridCard extends StatelessWidget {
           );
     final showKind =
         metrics.showKind && (note.type != NoteType.text || snippet != null);
-    final highContrast = MediaQuery.highContrastOf(context);
     // The edge sits inside the tile, and a border inside insets what it
     // holds by its width — so the picked edge (2 px) used to move every line
     // of a tile, and drop one, the moment it was picked (2.7.2). The
     // padding below makes up the difference: the words sit at the same
     // place in every state, and only the edge changes.
-    final edge = picked
+    final edge = flat != null
+        ? BorderSide.none
+        : picked
         ? BorderSide(color: scheme.primary, width: 2)
         : highContrast
         ? BorderSide(color: scheme.outline, width: 1.5)
@@ -251,21 +264,19 @@ class NexNoteGridCard extends StatelessWidget {
       type: MaterialType.transparency,
       child: Ink(
         decoration: ShapeDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [from, to],
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.xl),
-            side: edge,
-          ),
+          color: flat == null ? null : from,
+          gradient: flat != null
+              ? null
+              : LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [from, to],
+                ),
+          shape: RoundedRectangleBorder(borderRadius: radius, side: edge),
         ),
         child: InkWell(
           onTap: onTap,
-          customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.xl),
-          ),
+          customBorder: RoundedRectangleBorder(borderRadius: radius),
           child: Padding(
             padding: EdgeInsets.all(
               metrics.padding + _gridBorderReserve - edge.width,
@@ -326,7 +337,7 @@ class NexNoteGridCard extends StatelessWidget {
         ),
       ),
     );
-    return Semantics(
+    final tile = Semantics(
       button: onTap != null,
       selected: selected,
       label: label,
@@ -340,6 +351,7 @@ class NexNoteGridCard extends StatelessWidget {
               kind: kind,
               tint: tint,
               edge: edge,
+              flat: flat,
               metrics: metrics,
               previewWidth: previewWidth,
               listMarkers: listMarkers,
@@ -352,6 +364,7 @@ class NexNoteGridCard extends StatelessWidget {
               fallback: words,
             ),
     );
+    return flat == null ? tile : Theme(data: flat.inkTheme(theme), child: tile);
   }
 }
 

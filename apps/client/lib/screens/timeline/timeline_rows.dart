@@ -173,6 +173,7 @@ class _RowInputs {
     required this.landed,
     required this.density,
     required this.haptics,
+    required this.flatHomeCard,
     required this.leading,
     required this.trailing,
     required this.age,
@@ -192,6 +193,7 @@ class _RowInputs {
   final bool landed;
   final NexCardDensity density;
   final bool haptics;
+  final bool flatHomeCard;
   final SwipeAction leading;
   final SwipeAction trailing;
   final (NexRelativeUnit, int) age;
@@ -211,6 +213,7 @@ class _RowInputs {
       landed == other.landed &&
       density == other.density &&
       haptics == other.haptics &&
+      flatHomeCard == other.flatHomeCard &&
       leading == other.leading &&
       trailing == other.trailing &&
       age == other.age &&

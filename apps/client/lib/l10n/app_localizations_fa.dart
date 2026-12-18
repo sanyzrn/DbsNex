@@ -1129,6 +1129,13 @@ class AppLocalizationsFa extends AppLocalizations {
       'جلوهٔ شیشه‌ای برای کنترل‌های شناور، منوها و شیت‌ها؛ با حفظ تم و خوانایی یادداشت‌ها.';
 
   @override
+  String get homeFlatCards => 'کارت‌های بی‌قاب (آزمایشی)';
+
+  @override
+  String get homeFlatCardsSubtitle =>
+      'رنگ‌های ملایم و یکدست و گوشه‌های گردتر، فقط در خانه.';
+
+  @override
   String get accentColorSetting => 'رنگ تاکید';
 
   @override

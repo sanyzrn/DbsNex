@@ -1150,6 +1150,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Frosted floating controls, menus and sheets. Your theme and note readability stay intact.';
 
   @override
+  String get homeFlatCards => 'Borderless cards (experimental)';
+
+  @override
+  String get homeFlatCardsSubtitle =>
+      'Soft, solid colors and rounder corners on Home only.';
+
+  @override
   String get accentColorSetting => 'Accent color';
 
   @override

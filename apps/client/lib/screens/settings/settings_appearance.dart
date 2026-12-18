@@ -224,6 +224,13 @@ class _ThemeScreen extends StatelessWidget {
               _SettingsCard(
                 children: [
                   _AccentColorRow(preferences: preferences),
+                  _SwitchRow(
+                    icon: Icons.rounded_corner,
+                    title: l10n.homeFlatCards,
+                    subtitle: l10n.homeFlatCardsSubtitle,
+                    value: preferences.homeFlatCards,
+                    onChanged: preferences.setHomeFlatCards,
+                  ),
                   // Offered only while the material is (nexLiquidGlassAvailable).
                   if (nexLiquidGlassAvailable)
                     _SwitchRow(

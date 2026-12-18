@@ -150,6 +150,48 @@ void main() {
     return File('${dir.path}/$name')..writeAsBytesSync(img.encodePng(im));
   }
 
+  testWidgets('borderless Home keeps media inset with the normal tap action', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('nex_flat_media_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    var opened = 0;
+    final photo = note(
+      'flat-photo',
+      NoteType.photo,
+      uri: picture(dir, 'photo.png').path,
+      caption: 'A photo caption',
+    );
+    await host(tester, [
+      NexNoteGridCard(
+        note: photo,
+        strings: NexCardStrings.fallback,
+        onTap: () => opened++,
+        flatHomeCard: true,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    final card = find.byType(NexNoteGridCard);
+    final image = find.byType(NexParallaxImage);
+    final mediaRect = tester.getRect(image);
+    final cardRect = tester.getRect(card);
+    expect(mediaRect.left, greaterThan(cardRect.left));
+    expect(mediaRect.right, lessThan(cardRect.right));
+    expect(find.text('A photo caption'), findsOneWidget);
+    final materials = tester.widgetList<Material>(
+      find.descendant(of: card, matching: find.byType(Material)),
+    );
+    final shell = materials.first;
+    expect(
+      shell.color,
+      NexFlatHomeCard.resolve('photo', Brightness.light).wash.from,
+    );
+    expect((shell.shape! as RoundedRectangleBorder).side, BorderSide.none);
+    await tester.tapAt(mediaRect.center);
+    expect(opened, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'media list badges match the theme and keep all three icons legible',
     (tester) async {

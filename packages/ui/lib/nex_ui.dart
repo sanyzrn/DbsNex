@@ -14,6 +14,7 @@ export 'tokens/nex_accent_palette.dart';
 export 'tokens/nex_appearance.dart';
 export 'tokens/nex_contrast.dart';
 export 'tokens/nex_note_wash.dart';
+export 'tokens/nex_flat_home_card.dart';
 export 'tokens/nex_note_card_icon.dart';
 export 'tokens/nex_relative_time.dart';
 export 'tokens/nex_haptics.dart';

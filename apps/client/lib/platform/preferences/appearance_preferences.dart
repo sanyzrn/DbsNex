@@ -4,6 +4,7 @@ List<Object?> _homeAppearance(SharedPreferences prefs) => [
   for (final key in const [
     'appearance.locale',
     'appearance.timeline_grid',
+    'appearance.home_flat_cards',
     'appearance.card_density',
     'appearance.timeline_arrange',
     'appearance.ui_scale',
@@ -96,6 +97,15 @@ mixin _AppearancePreferences on _PreferencesStore {
 
   Future<void> setCardDensity(NexCardDensity value) async {
     await _prefs.setString('appearance.card_density', value.name);
+    _notifyNow();
+  }
+
+  /// An optional, local-only Home style, independent of the app palette.
+  bool get homeFlatCards =>
+      _prefs.getBool('appearance.home_flat_cards') ?? false;
+
+  Future<void> setHomeFlatCards(bool value) async {
+    await _prefs.setBool('appearance.home_flat_cards', value);
     _notifyNow();
   }
 
