@@ -34,9 +34,11 @@ class _TimelineList extends StatefulWidget {
     required this.fixedPrefix,
     required this.builder,
     required this.removedBuilder,
+    required this.preservePinPosition,
   });
 
   final List<_TimelineRow> rows;
+  final bool preservePinPosition;
   final int Function(NexCardDensity) fixedPrefix;
   final Widget Function(BuildContext, _TimelineRow) builder;
   final Widget Function(BuildContext, _TimelineRow) removedBuilder;
@@ -123,7 +125,10 @@ class _TimelineListState extends State<_TimelineList> {
     // rebuild that changed no note, so the diff — the key map, the stable
     // subsequence, the splices — is skipped for all of those.
     if (identical(widget.rows, old.rows)) return;
-    final animate = !MediaQuery.disableAnimationsOf(context);
+    // A pin relocates a row to another sliver. While preserving a visible
+    // anchor, land at the final heights in the same layout correction.
+    final animate =
+        !widget.preservePinPosition && !MediaQuery.disableAnimationsOf(context);
     final next = {
       for (var i = 0; i < widget.rows.length; i++) widget.rows[i].key: i,
     };

@@ -5,6 +5,7 @@ import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
+import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -31,6 +32,67 @@ void main() {
     await h.preferences.setShowGreeting(false);
     await h.preferences.setShowDaySummary(false);
     return h;
+  }
+
+  for (final grid in [false, true]) {
+    testWidgets('pinning keeps the reading position in Home grid=$grid', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await h.preferences.setTimelineGrid(grid);
+      for (var i = 0; i < 38; i++) {
+        await h.services.captureText('Reading position note $i');
+      }
+      await h.services.refreshTimeline();
+      await tester.pumpWidget(h.app());
+      await tester.pumpAndSettle();
+      final scroll = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView).first)
+          .controller!;
+      scroll.jumpTo(1700);
+      await tester.pumpAndSettle();
+
+      final visible = find.byType(grid ? NexNoteGridCard : NoteCard);
+      String noteId(Widget widget) => switch (widget) {
+        NexNoteGridCard(:final note) || NoteCard(:final note) => note.id,
+        _ => throw StateError('Not a card'),
+      };
+      Finder byId(String id) => find.byWidgetPredicate(
+        (w) => (w is NexNoteGridCard || w is NoteCard) && noteId(w) == id,
+      );
+      final cards =
+          [
+            for (final e in visible.evaluate())
+              (noteId(e.widget), tester.getTopLeft(find.byWidget(e.widget)).dy),
+          ].where((item) => item.$2 > 75 && item.$2 < 820).toList()..sort(
+            (a, b) => a.$2.compareTo(b.$2),
+          );
+      expect(cards.length, greaterThan(3));
+      final (anchor, top) = cards.first;
+      final moved = cards.last.$1;
+
+      expect(await h.services.pinNote(moved), isTrue);
+      await h.services.refreshTimeline();
+      await tester.pump();
+      expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      expect(scroll.offset, greaterThan(0));
+      expect((await h.services.getById(moved))?.pinnedAt, isNotNull);
+
+      await h.services.unpinNote(moved);
+      await h.services.refreshTimeline();
+      await tester.pump();
+      expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(byId(anchor)).dy, closeTo(top, 1));
+      expect((await h.services.getById(moved))?.pinnedAt, isNull);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final reduced in [false, true]) {

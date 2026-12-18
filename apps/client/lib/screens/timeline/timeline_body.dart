@@ -640,6 +640,7 @@ extension _TimelineBody on TimelineScreenState {
     NexCardStrings cardStrings,
   ) => _TimelineList(
     rows: group.rows,
+    preservePinPosition: _cardMorph.preservingPins,
     fixedPrefix: (density) => _fixedListPrefix(group, density),
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
