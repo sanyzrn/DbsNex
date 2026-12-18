@@ -184,6 +184,83 @@ class InstallmentRepository {
     return _put(updated, l10n);
   });
 
+  /// Records a return and its confirmed effects together. A refund received
+  /// belongs in the record's history and never changes the open balance.
+  Future<InstalmentRecord> recordReturn(
+    InstalmentRecord record, {
+    required DateTime day,
+    required AppLocalizations l10n,
+    bool cancelOpen = false,
+    String? rowId,
+    BigInt? reduction,
+    BigInt? received,
+  }) => serializeInstallments(() async {
+    await _fresh(record, record.raw);
+    if (!record.valid ||
+        (rowId == null) != (reduction == null) ||
+        (cancelOpen && rowId != null) ||
+        (record.isStatement && record.mode != 'debt')) {
+      throw const InstallmentFailure('validation');
+    }
+    if (received != null && received <= BigInt.zero) {
+      throw const InstallmentFailure('amount');
+    }
+    if (rowId != null && record.isCancelled(rowId)) {
+      throw const InstallmentFailure('validation');
+    }
+    if ((cancelOpen || rowId != null) && record.kind == 'purchase') {
+      final debt = InstallmentDues([
+        record,
+        for (final statement in await store.list('statement'))
+          InstalmentRecord.fromRecord(statement),
+      ]);
+      if (!debt.counted.contains(record)) {
+        throw const InstallmentFailure('returnOnStatement');
+      }
+    }
+
+    final returned = InstalmentEvent(
+      id: store.newId(),
+      rowId: '',
+      kind: 'return',
+      day: day,
+      amountRial: received,
+    );
+    final entries = [
+      if (cancelOpen)
+        for (final row in record.standings(day))
+          if (row.remaining > BigInt.zero)
+            InstalmentEvent(
+              id: store.newId(),
+              rowId: row.row.id,
+              kind: 'cancel',
+              day: day,
+              amountRial: row.remaining,
+              targetId: returned.id,
+            ),
+      if (rowId != null)
+        InstalmentEvent(
+          id: store.newId(),
+          rowId: rowId,
+          kind: 'reduction',
+          day: day,
+          amountRial: reduction,
+          targetId: returned.id,
+        ),
+    ];
+    for (final event in entries) {
+      _checkEvent(record, event);
+    }
+    final rawEvents = record.raw['events'];
+    final updated = _withEvents(record, [
+      if (rawEvents is List) ...rawEvents,
+      ...entries.map((event) => event.toBody()),
+      returned.toBody(),
+    ]);
+    if (!updated.valid) throw const InstallmentFailure('validation');
+    return _put(updated, l10n);
+  });
+
   void _checkEvent(InstalmentRecord record, InstalmentEvent event) {
     final row = record.row(event.rowId);
     if (row == null) throw const InstallmentFailure('validation');
@@ -249,25 +326,21 @@ class InstallmentRepository {
     if (target == null || target.voided || target.kind == 'reversal') {
       throw const InstallmentFailure('validation');
     }
+    final reversedIds = {
+      eventId,
+      if (target.kind == 'return')
+        for (final event in record.events)
+          if (event.targetId == eventId &&
+              (event.kind == 'cancel' || event.kind == 'reduction'))
+            event.id,
+    };
+    final rawEvents = record.raw['events']! as List;
     final events = [
-      for (final event in record.events)
-        if (event.id == eventId)
-          InstalmentEvent(
-            id: event.id,
-            rowId: event.rowId,
-            kind: event.kind,
-            day: event.day!,
-            amountRial: event.amountRial,
-            pending: event.pending,
-            voided: true,
-            note: event.note,
-            receiptRef: event.receiptRef,
-            targetId: event.targetId,
-            newDue: event.newDue,
-            newDeadline: event.newDeadline,
-          ).toBody()
+      for (final entry in rawEvents)
+        if (entry is Map && reversedIds.contains(entry['id']))
+          {...Map<String, Object?>.from(entry), 'voided': true}
         else
-          event.toBody(),
+          entry,
       InstalmentEvent(
         id: store.newId(),
         rowId: target.rowId,

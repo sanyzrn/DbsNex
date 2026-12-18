@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Record returns in My Installments.** Log a confirmed reduction or cancel open instalments, record any refund you received separately, and keep the original payments in history.
+
 ## v2.12.9
 
 - **Keep your place when pinning.** Pinning or unpinning a note in the middle of Home no longer shifts the current reading position.

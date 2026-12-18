@@ -62,7 +62,7 @@ class AdjustSheet extends StatefulWidget {
 }
 
 class _AdjustSheetState extends State<AdjustSheet> {
-  String _kind = 'refund';
+  String _kind = 'reduction';
   final _amount = NexMoneyController();
   late final _day = TextEditingController(text: instalmentDayKey(widget.today));
   late final _newDue = TextEditingController(
@@ -85,8 +85,7 @@ class _AdjustSheetState extends State<AdjustSheet> {
     super.dispose();
   }
 
-  bool get _needsAmount =>
-      _kind == 'refund' || _kind == 'reduction' || _kind == 'fee';
+  bool get _needsAmount => _kind == 'reduction' || _kind == 'fee';
 
   void _save() {
     final day = instalmentTypedDay(_day.text);
@@ -162,13 +161,7 @@ class _AdjustSheetState extends State<AdjustSheet> {
           ),
           const SizedBox(height: NexSpacing.xs),
           InstallmentChoices(
-            values: const [
-              'refund',
-              'reduction',
-              'fee',
-              'cancelRow',
-              'reschedule',
-            ],
+            values: const ['reduction', 'fee', 'cancelRow', 'reschedule'],
             value: _kind,
             onChanged: (v) => setState(() => _kind = v),
           ),
