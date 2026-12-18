@@ -595,7 +595,15 @@ extension _TimelineBody on TimelineScreenState {
     );
 
     final desktop = NexDesktopScope.isDesktop(context);
+    final beforeLayout = _cardMorph._layout;
+    final beforeGroups = _cardMorph._previousGroups;
     _cardMorph.prepare(groups, desktop: desktop);
+    if (!desktop &&
+        beforeLayout == _cardMorph._layout &&
+        widget.preferences.timelineGrid &&
+        beforeGroups != null) {
+      _gridMotion.pinDepartures(_cardMorph.newlyPinned, beforeGroups);
+    }
     final cardStrings = nexCardStrings(
       context,
       solarCalendar: widget.preferences.solarCalendar,
@@ -641,6 +649,20 @@ extension _TimelineBody on TimelineScreenState {
   ) => _TimelineList(
     rows: group.rows,
     preservePinPosition: _cardMorph.preservingPins,
+    canAnimatePinDeparture: (row) {
+      final anchor = _cardMorph.anchor;
+      final id = row.note?.id;
+      if (anchor == null ||
+          id == null ||
+          !_cardMorph.newlyPinned.contains(id)) {
+        return false;
+      }
+      final card = _cardMorph.cards[(group.key, id)];
+      final reader = _cardMorph.cards[(anchor.group, anchor.id)];
+      return card != null &&
+          reader != null &&
+          card.current.top > reader.current.top + 0.5;
+    },
     fixedPrefix: (density) => _fixedListPrefix(group, density),
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);

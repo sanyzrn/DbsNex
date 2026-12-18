@@ -35,10 +35,12 @@ class _TimelineList extends StatefulWidget {
     required this.builder,
     required this.removedBuilder,
     required this.preservePinPosition,
+    this.canAnimatePinDeparture,
   });
 
   final List<_TimelineRow> rows;
   final bool preservePinPosition;
+  final bool Function(_TimelineRow)? canAnimatePinDeparture;
   final int Function(NexCardDensity) fixedPrefix;
   final Widget Function(BuildContext, _TimelineRow) builder;
   final Widget Function(BuildContext, _TimelineRow) removedBuilder;
@@ -125,10 +127,10 @@ class _TimelineListState extends State<_TimelineList> {
     // rebuild that changed no note, so the diff — the key map, the stable
     // subsequence, the splices — is skipped for all of those.
     if (identical(widget.rows, old.rows)) return;
-    // A pin relocates a row to another sliver. While preserving a visible
-    // anchor, land at the final heights in the same layout correction.
-    final animate =
-        !widget.preservePinPosition && !MediaQuery.disableAnimationsOf(context);
+    // Put the new pinned row in place before anchor correction. Below
+    // that anchor, the source row can shrink just like an ordinary delete.
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    final animate = motion && !widget.preservePinPosition;
     final next = {
       for (var i = 0; i < widget.rows.length; i++) widget.rows[i].key: i,
     };
@@ -146,7 +148,10 @@ class _TimelineListState extends State<_TimelineList> {
       final row = _rows[i];
       if (stable.contains(row.key)) continue;
       final arriving = _arriving.remove(row.key);
-      final visible = animate && _mountedRows.containsKey(row.key);
+      final visible =
+          _mountedRows.containsKey(row.key) &&
+          (animate ||
+              (motion && widget.canAnimatePinDeparture?.call(row) == true));
       _DepartingRow? dep;
       if (visible) {
         final initial =

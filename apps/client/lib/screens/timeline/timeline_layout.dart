@@ -502,6 +502,9 @@ extension _TimelineLayout on TimelineScreenState {
                                 ),
                               for (final sliver in _bodySlivers(l10n))
                                 SliverFadeTransition(
+                                  // The first pin inserts a shelf before the
+                                  // source; retain that shelf's live list.
+                                  key: sliver.key,
                                   opacity: _searchFadeIn,
                                   sliver: _PinchNoteRegion(
                                     onDown: (event) =>
