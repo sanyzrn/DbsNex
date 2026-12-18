@@ -8,6 +8,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **A clearer start in Notebooks.** Search templates by the fields they contain, preview a template before naming your notebook, and see the source notebook’s name when you open an entry from Today’s Desk.
 - **Medicine Today at a glance.** See the next scheduled dose and what’s already logged. Record a dose, undo it from the receipt, and see the recording time beside the plan. Removing a log from Today asks for confirmation.
 - **Converter results are clearer to copy.** Clearing or invalidating a date or number removes the old result and disables Copy. Unit names stay whole on narrow screens, and Copy confirms the result with a check mark.
+- **Habits: every tap answers back.** Checking a habit off, adding to an amount or changing an amount now shows a short confirmation with Undo, so an accidental tap is one touch away from being put back. Changing an amount on a habit’s page no longer says the check-in was removed.
+- **Habits: a gentle welcome back.** After a few days away, Habits offers to mark those days as rest days so the streak stays safe, or to start fresh from today.
 
 ## v2.12.9
 

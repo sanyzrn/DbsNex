@@ -242,6 +242,15 @@ const habitsStrings = NexModuleStrings(
     'backToToday': 'Back to today',
     'habitDeleted': 'Habit deleted',
     'checkinDeleted': 'Check-in removed',
+    'checkinKept': 'Checked in',
+    'amountLogged': '{name}: {done} of {goal} {unit}',
+    'amountGoalReached': '{name}: goal reached — {done} of {goal} {unit}',
+    'returnTitle': 'Welcome back',
+    'returnBody': 'You were away {n} days. Shall we make those rest days, or start fresh from today?',
+    'returnRest': 'Make them rest days',
+    'returnFresh': 'Start fresh today',
+    'returnRested':
+        'Those days are rest days now. Your streak is safe — pick up today.',
     'empty': 'No habits yet. Start with one small thing.',
     'allArchived':
         'All your habits are archived. Unarchive one, or start a new one.',
@@ -613,6 +622,15 @@ const habitsStrings = NexModuleStrings(
     'backToToday': 'بازگشت به امروز',
     'habitDeleted': 'عادت حذف شد',
     'checkinDeleted': 'ثبت برداشته شد',
+    'checkinKept': 'ثبت شد',
+    'amountLogged': '{name}: {done} از {goal} {unit}',
+    'amountGoalReached': '{name}: به هدف رسید — {done} از {goal} {unit}',
+    'returnTitle': 'خوش برگشتی',
+    'returnBody': '{n} روز بود که اینجا نبودی. می‌خواهی آن روزها را استراحت ثبت کنیم یا از امروز تازه شروع کنی؟',
+    'returnRest': 'آن روزها را استراحت کن',
+    'returnFresh': 'از امروز تازه شروع می‌کنم',
+    'returnRested':
+        'آن روزها استراحت شدند. تداومت محفوظ است — از امروز ادامه بده.',
     'empty': 'هنوز عادتی نیست. با یک چیز کوچک شروع کنید.',
     'allArchived':
         'همهٔ عادت‌ها بایگانی شده‌اند. یکی را بیرون بیاورید یا تازه‌ای بسازید.',

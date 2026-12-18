@@ -3,6 +3,24 @@ import 'package:nex_client/modules/module_api.dart';
 import 'habit_math.dart';
 import 'habit_model.dart';
 
+/// The day Today was last opened, kept in kind `settings`, id `visit`, so
+/// the welcome-back card knows how long the person was away.
+const habitVisitId = 'visit';
+
+String? readHabitLastVisit(Map<String, Object?>? body) {
+  final raw = body?['lastSeen'];
+  return raw is String && tryParseDateKey(raw) != null ? raw : null;
+}
+
+Future<void> saveHabitLastVisit(NexModuleStore store, String dayKey) async {
+  final existing = await store.get('settings', habitVisitId);
+  await store.put('settings', habitVisitId, {
+    ...?existing,
+    'v': 1,
+    'lastSeen': dayKey,
+  });
+}
+
 /// How the Manage list and Today order habits (the person's own choice).
 enum HabitSort { newest, name, streak, manual }
 
