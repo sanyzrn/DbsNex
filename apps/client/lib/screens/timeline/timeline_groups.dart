@@ -253,6 +253,39 @@ class _GroupHeader extends StatelessWidget {
   /// [_NoteGroup.complete].
   final VoidCallback? onDelete;
 
+  Widget _countLabel(BuildContext context, double maxWidth) {
+    final locale = Localizations.localeOf(context);
+    final fullLabel = AppLocalizations.of(context).timelineGroupCount(count);
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.outline,
+    );
+    // Leave room for the title at large text scales. Keep the localized
+    // number visible when the noun won't fit, and speak the full count.
+    final fullWidth = TextPainter.computeWidth(
+      text: TextSpan(
+        text: fullLabel,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: locale,
+      maxLines: 1,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Text(
+        fullWidth <= maxWidth
+            ? fullLabel
+            : nexDigits('$count', persian: locale.languageCode == 'fa'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        semanticsLabel: fullLabel,
+        style: style,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -303,47 +336,48 @@ class _GroupHeader extends StatelessWidget {
                     // spare room with a Spacer, half each, which left every
                     // chevron at a different place along the row (2.7.1).
                     Expanded(
-                      child: Row(
-                        children: [
-                          if (leading case final mark?) ...[
-                            mark,
-                            const SizedBox(width: NexSpacing.sm),
-                          ],
-                          // A day's name in the page's own ink, a step up from
-                          // the small grey label it was: the headings are how a
-                          // long timeline is read, and they were the faintest
-                          // thing on it.
-                          Flexible(
-                            child: Text(
-                              compact && !persian ? label.toUpperCase() : label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: compact
-                                  // The desktop's: small, quiet, in capitals where
-                                  // the script has them (letter-spacing would pull
-                                  // Persian apart). At the theme's own caption floor —
-                                  // nothing in the app is smaller (V-18).
-                                  ? theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 12,
-                                      letterSpacing: persian ? 0 : 0.8,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    )
-                                  : theme.textTheme.titleSmall?.copyWith(
-                                      color: theme.colorScheme.onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(width: NexSpacing.sm),
-                          if (collapsed || compact || alwaysCount)
-                            Text(
-                              l10n.timelineGroupCount(count),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.outline,
+                      child: LayoutBuilder(
+                        builder: (context, bounds) => Row(
+                          children: [
+                            if (leading case final mark?) ...[
+                              mark,
+                              const SizedBox(width: NexSpacing.sm),
+                            ],
+                            // A day's name in the page's own ink, a step up from
+                            // the small grey label it was: the headings are how a
+                            // long timeline is read, and they were the faintest
+                            // thing on it.
+                            Flexible(
+                              child: Text(
+                                compact && !persian
+                                    ? label.toUpperCase()
+                                    : label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: compact
+                                    // The desktop's: small, quiet, in capitals where
+                                    // the script has them (letter-spacing would pull
+                                    // Persian apart). At the theme's own caption floor —
+                                    // nothing in the app is smaller (V-18).
+                                    ? theme.textTheme.labelSmall?.copyWith(
+                                        fontSize: 12,
+                                        letterSpacing: persian ? 0 : 0.8,
+                                        fontWeight: FontWeight.w600,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      )
+                                    : theme.textTheme.titleSmall?.copyWith(
+                                        color: theme.colorScheme.onSurface,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                               ),
                             ),
-                        ],
+                            if (collapsed || compact || alwaysCount) ...[
+                              const SizedBox(width: NexSpacing.sm),
+                              _countLabel(context, bounds.maxWidth * 0.55),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                     AnimatedRotation(
