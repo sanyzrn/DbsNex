@@ -24,9 +24,12 @@ warranty, call a shop, or promise what will be accepted.
   it under the Archived heading with its way back, rather than answering
   "Nothing matches." for a purchase that exists. An optional sort by soonest
   end. Each row shows the product, the brand (or the company when
-  there is no brand), the end date on the person's calendar and how many days
-  are left or since it ended. Empty state carries its own add button; the FAB
-  is the one primary action once there is something to list.
+  there is no brand), a soft status badge naming the cover's state — Active,
+  Expiring soon or Expired, and Date unavailable when there is no readable
+  end — beside the end date on the person's calendar and how many days are
+  left or since it ended. The state is spelled out, so it never depends on
+  colour alone. Empty state carries its own add button; the FAB is the one
+  primary action once there is something to list.
 - **Add / edit purchase (sheet).** Asks first for the product, the purchase
   date, the end date (or a duration with the computed end shown as it is
   typed), the kind of cover and — when the module may schedule one — a
@@ -294,7 +297,9 @@ Persian typed with Arabic letters, half-spaces or Persian digits, and finds
 purchases that were archived; the purchase page shows the brand, model and
 category that were typed and copies the serial, the card number and the
 invoice in one tap; a reminder set from a purchase page names the purchase and
-its day.
+its day. Each row in the list now names its status — Active, Expiring soon,
+Expired or Date unavailable — beside the labelled end date and the days left,
+so the state reads at a glance and does not depend on colour.
 
 **FA.** گارانتی‌ها حالا شرکت گارانتی، شمارهٔ پشتیبانی و شمارهٔ کارت را جدا از
 فروشگاه نگه می‌دارند، آنچه در ۳۰ روز آینده تمام می‌شود را بالای فهرست می‌آورد و
@@ -306,7 +311,9 @@ its day.
 تایپ شده همان کلمهٔ درست را پیدا می‌کند و خرید آرشیوشده را هم می‌یابد و با یک
 لمس به فهرست برمی‌گرداند. صفحهٔ خرید برند، مدل و دسته را نشان می‌دهد و سریال،
 شمارهٔ کارت و شمارهٔ فاکتور با یک لمس کپی می‌شود؛ یادآوری‌ای که از صفحهٔ خرید
-تنظیم می‌شود نام خرید و روز پایانش را با خود دارد.
+تنظیم می‌شود نام خرید و روز پایانش را با خود دارد. هر ردیف فهرست حالا وضعیت
+خود را کنار تاریخ پایان و روزهای مانده می‌نویسد — فعال، نزدیک انقضا، منقضی یا
+تاریخ نامشخص — تا در یک نگاه خوانده شود و فقط به رنگ وابسته نباشد.
 
 ## Platform requests
 

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/modules/converter/converter_history.dart';
@@ -23,8 +26,10 @@ void main() {
     ThemeData? theme,
     double textScale = 1,
     bool solar = true,
+    Size size = const Size(900, 2800),
+    Key? screenKey,
   }) async {
-    tester.view.physicalSize = const Size(900, 2800);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
@@ -37,7 +42,7 @@ void main() {
         theme: theme ?? nexLightTheme(),
         home: NexModuleCalendar(
           solar: solar,
-          child: ConverterScreen(store: store),
+          child: ConverterScreen(key: screenKey, store: store),
         ),
       ),
     );
@@ -325,6 +330,269 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('converter-copy')));
     await settle(tester);
     expect(find.text('Copied.'), findsOneWidget);
+  });
+
+  group('the answer and Copy always match the fields', () {
+    testWidgets('a delayed copy cannot mark a different result as copied', (
+      tester,
+    ) async {
+      final ack = Completer<void>();
+      final sent = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            sent.add((call.arguments as Map)['text'] as String);
+            await ack.future;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final value = find.byKey(const ValueKey('converter-value'));
+      final copy = find.byKey(const ValueKey('converter-copy'));
+      await pump(tester);
+      await openUnits(tester);
+      await tester.tap(find.byKey(const ValueKey('converter-category-mass')));
+      await tester.pumpAndSettle();
+      await tester.enterText(value, '70');
+      await tester.pumpAndSettle();
+      await tester.tap(copy);
+      await tester.pump();
+      expect(sent, ['70 kg = 154.3236 lb']);
+      await tester.enterText(value, '7');
+      await tester.pumpAndSettle();
+      ack.complete();
+      await settle(tester);
+      expect(
+        find.descendant(of: copy, matching: find.byIcon(Icons.copy_rounded)),
+        findsOneWidget,
+        reason: 'the current result was never copied',
+      );
+      expect(find.text('Copied.'), findsNothing);
+      final copied = (await store.list('recent')).single;
+      expect((copied.body['payload'] as Map)['value'], '70');
+      await waitForCommit(tester);
+      final latest = (await store.list('recent')).single;
+      expect((latest.body['payload'] as Map)['value'], '7');
+    });
+
+    List<String> watchClipboard(WidgetTester tester) {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return copied;
+    }
+
+    testWidgets('clearing or breaking the value removes the result and Copy', (
+      tester,
+    ) async {
+      final copied = watchClipboard(tester);
+      final value = find.byKey(const ValueKey('converter-value'));
+      final copy = find.byKey(const ValueKey('converter-copy'));
+      final hero = find.byKey(const ValueKey('converter-hero'));
+      await pump(tester);
+      await openUnits(tester);
+      await tester.tap(find.byKey(const ValueKey('converter-category-mass')));
+      await tester.pumpAndSettle();
+      await tester.enterText(value, '70');
+      await tester.pumpAndSettle();
+      expect(find.text('154.3236 lb'), findsOneWidget);
+
+      await tester.tap(copy);
+      await settle(tester);
+      expect(copied, ['70 kg = 154.3236 lb']);
+
+      // Clearing the number must take the old answer and its Copy with it.
+      await tester.enterText(value, '');
+      await tester.pumpAndSettle();
+      expect(hero, findsNothing);
+      expect(find.text('154.3236 lb'), findsNothing);
+      expect(find.text('Enter a number to see the result.'), findsOneWidget);
+      expect(tester.widget<IconButton>(copy).onPressed, isNull);
+      await tester.tap(copy, warnIfMissed: false);
+      await settle(tester);
+      expect(copied, hasLength(1));
+
+      // A malformed number is no answer either.
+      await tester.enterText(value, '12abc');
+      await tester.pumpAndSettle();
+      expect(hero, findsNothing);
+      expect(find.text('154.3236 lb'), findsNothing);
+      expect(find.text('Write a number.'), findsOneWidget);
+      expect(tester.widget<IconButton>(copy).onPressed, isNull);
+      await tester.tap(copy, warnIfMissed: false);
+      await settle(tester);
+      expect(copied, hasLength(1));
+    });
+
+    testWidgets('clearing or breaking the date removes the result and Copy', (
+      tester,
+    ) async {
+      final copied = watchClipboard(tester);
+      final date = find.byKey(const ValueKey('converter-date'));
+      final copy = find.byKey(const ValueKey('converter-copy'));
+      final hero = find.byKey(const ValueKey('converter-hero'));
+      await pump(tester);
+      await tester.enterText(date, '1405/08/22');
+      await tester.pumpAndSettle();
+      expect(find.text('22 Aban 1405'), findsOneWidget);
+
+      await tester.tap(copy);
+      await settle(tester);
+      expect(copied, hasLength(1));
+      expect(copied.single, contains('22 Aban 1405'));
+
+      await tester.enterText(date, '');
+      await tester.pumpAndSettle();
+      expect(hero, findsNothing);
+      expect(find.text('22 Aban 1405'), findsNothing);
+      expect(
+        find.text('Type or pick a date to see it in all three calendars.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<IconButton>(copy).onPressed, isNull);
+      await tester.tap(copy, warnIfMissed: false);
+      await settle(tester);
+      expect(copied, hasLength(1));
+
+      await tester.enterText(date, '1405/13/01');
+      await tester.pumpAndSettle();
+      expect(hero, findsNothing);
+      expect(find.text('22 Aban 1405'), findsNothing);
+      expect(find.text('Write the date as year/month/day.'), findsOneWidget);
+      expect(tester.widget<IconButton>(copy).onPressed, isNull);
+      await tester.tap(copy, warnIfMissed: false);
+      await settle(tester);
+      expect(copied, hasLength(1));
+    });
+
+    testWidgets(
+      'Copy shows a check mark and clears it when the input changes',
+      (tester) async {
+        final copied = watchClipboard(tester);
+        final value = find.byKey(const ValueKey('converter-value'));
+        final copy = find.byKey(const ValueKey('converter-copy'));
+        await pump(tester);
+        await openUnits(tester);
+        await tester.tap(find.byKey(const ValueKey('converter-category-mass')));
+        await tester.pumpAndSettle();
+        await tester.enterText(value, '70');
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: copy, matching: find.byIcon(Icons.copy_rounded)),
+          findsOneWidget,
+        );
+
+        await tester.tap(copy);
+        await settle(tester);
+        expect(copied, ['70 kg = 154.3236 lb']);
+        expect(
+          find.descendant(of: copy, matching: find.byIcon(Icons.check_rounded)),
+          findsOneWidget,
+        );
+
+        await tester.enterText(value, '7');
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: copy, matching: find.byIcon(Icons.copy_rounded)),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a value cleared before the pause is not kept as a recent', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openUnits(tester);
+      final value = find.byKey(const ValueKey('converter-value'));
+      await tester.enterText(value, '70');
+      await tester.pumpAndSettle();
+      await tester.enterText(value, '');
+      await tester.pumpAndSettle();
+      await waitForCommit(tester);
+      expect(await store.list('recent'), isEmpty);
+    });
+
+    testWidgets('a date cleared before the pause is not kept as a recent', (
+      tester,
+    ) async {
+      await pump(tester);
+      final date = find.byKey(const ValueKey('converter-date'));
+      await tester.enterText(date, '1365/11/27');
+      await tester.pumpAndSettle();
+      await tester.enterText(date, '');
+      await tester.pumpAndSettle();
+      await waitForCommit(tester);
+      expect(await store.list('recent'), isEmpty);
+    });
+
+    testWidgets(
+      'empty, error and result stay whole in every theme on a narrow phone',
+      (tester) async {
+        final themes = [
+          nexSoftLightTheme(),
+          nexSoftDarkTheme(),
+          nexOledNightTheme(),
+        ];
+        final hero = find.byKey(const ValueKey('converter-hero'));
+        final waiting = find.byKey(const ValueKey('converter-waiting'));
+        final copy = find.byKey(const ValueKey('converter-copy'));
+        final value = find.byKey(const ValueKey('converter-value'));
+        var index = 0;
+        for (final theme in themes) {
+          for (final locale in const [Locale('en'), Locale('fa')]) {
+            await pump(
+              tester,
+              locale: locale,
+              theme: theme,
+              size: const Size(320, 700),
+              screenKey: ValueKey('cover-${index++}'),
+            );
+            await openUnits(
+              tester,
+              text: locale.languageCode == 'fa' ? 'واحدها' : 'Units',
+            );
+            expect(hero, findsOneWidget);
+
+            await tester.enterText(value, '');
+            await tester.pumpAndSettle();
+            expect(waiting, findsOneWidget);
+            expect(tester.widget<IconButton>(copy).onPressed, isNull);
+            expect(tester.takeException(), isNull);
+
+            await tester.enterText(value, '12abc');
+            await tester.pumpAndSettle();
+            expect(hero, findsNothing);
+            expect(tester.takeException(), isNull);
+
+            await tester.enterText(value, '70');
+            await tester.pumpAndSettle();
+            expect(hero, findsOneWidget);
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
   });
 
   testWidgets('the two date sums open in their own sheets', (tester) async {

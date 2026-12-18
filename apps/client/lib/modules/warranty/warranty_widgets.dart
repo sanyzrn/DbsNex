@@ -57,8 +57,8 @@ class WarrantySection extends StatelessWidget {
 }
 
 /// One purchase in the list: the product big enough to read, who made it
-/// or which company covers it, and the days its cover has left — or the
-/// days since it ended.
+/// or which company covers it, its status in words beside the end date,
+/// and the days its cover has left — or the days since it ended.
 class WarrantyRow extends StatelessWidget {
   const WarrantyRow({super.key, required this.record, required this.onOpen});
 
@@ -75,69 +75,126 @@ class WarrantyRow extends StatelessWidget {
     final brand = WarrantyModels.readString(body, 'brand');
     final company = WarrantyModels.readString(body, 'company');
     final end = WarrantyModels.readDate(body, 'coverageEnd');
+    final now = DateTime.now();
     // A missing or unreadable end is "date unavailable", never expired:
     // its own glyph, its own words.
-    final status = end == null
-        ? null
-        : WarrantyLogic.statusOf(end, DateTime.now());
-
-    final days = end == null
+    final status = end == null ? null : WarrantyLogic.statusOf(end, now);
+    final statusIcon = end == null
+        ? Icons.help_outline
+        : status!.expired
+        ? Icons.event_busy_outlined
+        : status.expiring
+        ? Icons.schedule_outlined
+        : Icons.verified_outlined;
+    final hue = end == null
+        ? NexHue.slate
+        : status!.expired
+        ? NexHue.slate
+        : status.expiring
+        ? NexHue.amber
+        : NexHue.teal;
+    final accent = hue.of(theme.brightness);
+    // The status is written out, not left to colour alone: a person who
+    // cannot tell teal from amber or slate still reads the word, and the
+    // leading glyph has its own shape for each state.
+    final statusLabel = end == null
         ? strings(context, 'unknownDate')
-        : WarrantyFields.remaining(context, end, DateTime.now());
-
-    final subtitle = [
-      if (brand.isNotEmpty || company.isNotEmpty)
-        Text(
-          brand.isNotEmpty ? brand : company,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      if (end != null) WarrantyDateText(end: end),
-      Text(
-        days,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: end != null && status!.expiring && !status.expired
-              ? scheme.error
-              : scheme.onSurfaceVariant,
-        ),
-      ),
-    ];
+        : status!.expired
+        ? strings(context, 'statusExpired')
+        : status.expiring
+        ? strings(context, 'statusExpiring')
+        : strings(context, 'statusActive');
+    final expiringNow = end != null && status!.expiring && !status.expired;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.xs),
       child: ListTile(
         onTap: onOpen,
-        leading: NexIconTile(
-          end == null
-              ? Icons.help_outline
-              : status!.expired
-              ? Icons.event_busy_outlined
-              : status.expiring
-              ? Icons.schedule_outlined
-              : Icons.verified_outlined,
-          color:
-              (end == null
-                      ? NexHue.slate
-                      : status!.expired
-                      ? NexHue.slate
-                      : status.expiring
-                      ? NexHue.amber
-                      : NexHue.teal)
-                  .of(theme.brightness),
-        ),
+        leading: NexIconTile(statusIcon, color: accent),
         title: Text(
           product,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleMedium,
         ),
-        subtitle: Wrap(
-          spacing: NexSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: subtitle,
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: NexSpacing.xs),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (brand.isNotEmpty || company.isNotEmpty)
+                Text(
+                  brand.isNotEmpty ? brand : company,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              Wrap(
+                spacing: NexSpacing.sm,
+                runSpacing: NexSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  WarrantyStatusBadge(
+                    key: ValueKey('warranty-status-${record.id}'),
+                    label: statusLabel,
+                    color: accent,
+                  ),
+                  if (end != null) WarrantyDateText(end: end),
+                  if (end != null)
+                    Text(
+                      WarrantyFields.remaining(context, end, now),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: expiringNow
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                        fontWeight: expiringNow ? FontWeight.w600 : null,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A soft capsule naming the cover's state — Active, Expiring soon or
+/// Expired. The tint matches the row's icon; the word carries the meaning
+/// on its own, so colour is never the only signal.
+class WarrantyStatusBadge extends StatelessWidget {
+  const WarrantyStatusBadge({
+    super.key,
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(NexRadius.sm),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: NexSpacing.sm,
+          vertical: NexSpacing.xs,
+        ),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -184,18 +241,26 @@ class WarrantyArchivedRow extends StatelessWidget {
 }
 
 /// A coverage-end day on the person's saved calendar — Jalali for a
-/// Persian reader — in the interface's digits.
+/// Persian reader — in the interface's digits, named so the date cannot be
+/// mistaken for a purchase day.
 class WarrantyDateText extends StatelessWidget {
   const WarrantyDateText({super.key, required this.end});
 
   final DateTime end;
 
   @override
-  Widget build(BuildContext context) => Text(
-    WarrantyFields.dayLabel(context, end),
-    style: Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      warrantyStrings(context, 'endsOn', {
+        'date': WarrantyFields.dayLabel(context, end),
+      }),
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurface,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
 }
 
 /// The small sheet a claim or service note is written in: the person's

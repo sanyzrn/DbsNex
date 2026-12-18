@@ -80,6 +80,153 @@ class HabitRate {
   int get percent => possible == 0 ? 0 : (done * 100 / possible).round();
 }
 
+/// The welcome-back window after the app was not opened for a few days.
+///
+/// No blame: it names how long the person was away and, for each active
+/// habit, only the due days really missed. Days already kept or partly
+/// logged, days in a week whose target was met, days (or weeks) still in
+/// progress, resting days and days not due by the plan are not misses. Null
+/// until the absence is at least 3 calendar days and something was really
+/// missed.
+class HabitReturn {
+  const HabitReturn({
+    required this.awayDays,
+    required this.fromKey,
+    required this.toKey,
+    required this.missedDays,
+  });
+
+  /// Whole calendar days since the last visit.
+  final int awayDays;
+
+  /// First day of the window, `YYYY-MM-DD`.
+  final String fromKey;
+
+  /// Last day of the window, `YYYY-MM-DD` (yesterday).
+  final String toKey;
+
+  /// Missed civil date keys per active habit that missed at least one.
+  final Map<String, List<String>> missedDays;
+
+  /// Active habits that missed at least one due day in that window.
+  List<String> get habitIds => List.unmodifiable(missedDays.keys);
+}
+
+/// Whether every habit due today is done (or its weekly target is met).
+bool habitAllDone({
+  required List<Habit> habits,
+  required List<HabitCheck> checks,
+  required DateTime now,
+  int firstDay = DateTime.saturday,
+}) {
+  final byHabit = <String, List<HabitCheck>>{};
+  for (final check in checks) {
+    byHabit.putIfAbsent(check.habitId, () => []).add(check);
+  }
+  var due = 0;
+  var done = 0;
+  for (final habit in habits.where((h) => !h.archived)) {
+    if (habit.pauseOn(now) != null) continue;
+    final standing = HabitMath.fromChecks(
+      habit,
+      byHabit[habit.id] ?? const [],
+      now,
+      firstDay: firstDay,
+    );
+    final dueNow =
+        standing.dueToday &&
+        !(habit.weekly && standing.weekCount >= habit.target);
+    if (standing.todayDone) {
+      done++;
+      due++;
+    } else if (dueNow) {
+      due++;
+    }
+  }
+  return due > 0 && done >= due;
+}
+
+HabitReturn? habitReturnAfter({
+  required List<Habit> habits,
+  required List<HabitCheck> checks,
+  required String? lastSeen,
+  required DateTime today,
+  int firstDay = DateTime.saturday,
+}) {
+  if (lastSeen == null || tryParseDateKey(lastSeen) == null) return null;
+  final todayUtc = DateTime.utc(today.year, today.month, today.day);
+  final todayKey = dateKeyOf(todayUtc);
+  final away = daysBetweenKeys(lastSeen, todayKey);
+  if (away < 3) return null;
+  final from = tryParseDateKey(lastSeen)!.add(const Duration(days: 1));
+  final to = todayUtc.subtract(const Duration(days: 1));
+  if (to.isBefore(from)) return null;
+  final currentWeek = HabitMath.weekStartOf(todayUtc, firstDay: firstDay);
+  final byHabit = <String, List<HabitCheck>>{};
+  for (final check in checks) {
+    byHabit.putIfAbsent(check.habitId, () => []).add(check);
+  }
+  final missed = <String, List<String>>{};
+  for (final habit in habits.where((h) => !h.archived)) {
+    final logged = HabitMath.loggedDays(
+      habit,
+      byHabit[habit.id] ?? const <HabitCheck>[],
+      todayUtc,
+    );
+    final done = <DateTime>{
+      for (final entry in logged.entries)
+        if (entry.value >= habit.goal) entry.key,
+    };
+    final completedWeeks = <DateTime>{};
+    if (habit.weekly) {
+      final counts = <DateTime, int>{};
+      for (final day in done) {
+        final week = HabitMath.weekStartOf(day, firstDay: firstDay);
+        counts[week] = (counts[week] ?? 0) + 1;
+      }
+      for (final entry in counts.entries) {
+        if (entry.value >= habit.target) completedWeeks.add(entry.key);
+      }
+    }
+    var first = from;
+    if (habit.createdAt.millisecondsSinceEpoch > 0) {
+      final created = DateTime.utc(
+        habit.createdAt.year,
+        habit.createdAt.month,
+        habit.createdAt.day,
+      );
+      if (created.isAfter(first)) first = created;
+    }
+    final keys = <String>[];
+    for (
+      var day = first;
+      !day.isAfter(to);
+      day = DateTime.utc(day.year, day.month, day.day + 1)
+    ) {
+      if (habit.pauseOn(day) != null) continue;
+      if (done.contains(day)) continue;
+      final amount = logged[day];
+      if (amount != null && amount > 0) continue;
+      if (habit.weekly) {
+        final week = HabitMath.weekStartOf(day, firstDay: firstDay);
+        // A week still in progress can still meet its target.
+        if (week == currentWeek || completedWeeks.contains(week)) continue;
+      } else if (!HabitMath.dueOn(habit, day)) {
+        continue;
+      }
+      keys.add(dateKeyOf(day));
+    }
+    if (keys.isNotEmpty) missed[habit.id] = List.unmodifiable(keys);
+  }
+  if (missed.isEmpty) return null;
+  return HabitReturn(
+    awayDays: away,
+    fromKey: dateKeyOf(from),
+    toKey: dateKeyOf(to),
+    missedDays: Map.unmodifiable(missed),
+  );
+}
+
 /// Streaks, weekly targets and summaries.
 ///
 /// One rule, applied to days for a daily habit and to weeks for a weekly

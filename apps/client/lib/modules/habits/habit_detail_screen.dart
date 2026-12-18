@@ -133,9 +133,11 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
     final l10n = AppLocalizations.of(context);
     final errorMessage = habitsStrings(context, 'saveError');
     final removed = habitsStrings(context, 'checkinDeleted');
+    final kept = habitsStrings(context, 'checkinKept');
     final log = HabitLog(widget.store, l10n);
     try {
       Map<String, Object?>? existing;
+      String message;
       if (habit.counted) {
         final body = await widget.store.get(
           'check',
@@ -152,16 +154,20 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
                 habit: habit,
                 current: amount,
               );
-        if (value == null || value == amount) return;
+        if (value == null || value == amount || !mounted) return;
+        final feedback = value == 0
+            ? removed
+            : habitAmountMessage(context, habit, value);
         existing = await log.setAmount(habit, day, value);
-        if (value != 0) return;
+        message = feedback;
       } else {
         existing = await log.toggle(habit, day);
+        message = existing == null ? kept : removed;
       }
-      if (existing != null && mounted) {
+      if (mounted) {
+        nexHideBanner();
         messenger?.show(
-          message: removed,
-
+          message: message,
           actionLabel: l10n.undo,
           onAction: () => unawaited(
             log.restore(habit, day, existing).catchError((Object _) {
@@ -325,6 +331,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
       await _clearReminder(habit.id);
       if (!mounted) return;
       Navigator.of(context).maybePop();
+      nexHideBanner();
       messenger?.show(
         message: habitsStrings(context, 'habitDeleted'),
         actionLabel: l10n.undo,

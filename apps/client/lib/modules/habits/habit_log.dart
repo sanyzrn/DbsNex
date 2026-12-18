@@ -89,6 +89,85 @@ class HabitLog {
   }
 }
 
+/// Shows the one-line receipt for a tap, with Undo that puts the record
+/// back. Any capsule already showing is replaced.
+void showHabitLogReceipt(
+  NexBannerHost? messenger, {
+  required String message,
+  required String undoLabel,
+  required String failedMessage,
+  required Future<void> Function() undo,
+}) {
+  nexHideBanner();
+  messenger?.show(
+    message: message,
+    actionLabel: undoLabel,
+    onAction: () => unawaited(
+      undo().catchError(
+        (Object _) =>
+            messenger.show(kind: NexBannerKind.failed, message: failedMessage),
+      ),
+    ),
+  );
+}
+
+/// Toggles [day] on or off and shows its receipt with Undo.
+Future<void> habitLogToggle(
+  HabitLog log, {
+  required Habit habit,
+  required String day,
+  required NexBannerHost? messenger,
+  required String undoLabel,
+  required String keptMessage,
+  required String removedMessage,
+  required String failedMessage,
+}) async {
+  final existing = await log.toggle(habit, day);
+  showHabitLogReceipt(
+    messenger,
+    message: existing == null ? keptMessage : removedMessage,
+    undoLabel: undoLabel,
+    failedMessage: failedMessage,
+    undo: () => log.restore(habit, day, existing),
+  );
+}
+
+/// Sets [day]'s amount and shows its receipt with Undo.
+Future<void> habitLogAmount(
+  HabitLog log, {
+  required Habit habit,
+  required String day,
+  required int amount,
+  required NexBannerHost? messenger,
+  required String undoLabel,
+  required String message,
+  required String failedMessage,
+}) async {
+  final existing = await log.setAmount(habit, day, amount);
+  showHabitLogReceipt(
+    messenger,
+    message: message,
+    undoLabel: undoLabel,
+    failedMessage: failedMessage,
+    undo: () => log.restore(habit, day, existing),
+  );
+}
+
+/// One line back after tapping a counted habit: how far today has come, and
+/// when the goal is met — said plainly, ready for Undo beside it.
+String habitAmountMessage(BuildContext context, Habit habit, int done) {
+  final strings = habitsStrings;
+  final name = habit.name.trim().isEmpty
+      ? strings(context, 'untitled')
+      : habit.name.trim();
+  final unit = habit.unit.isEmpty ? strings(context, 'unitTimes') : habit.unit;
+  return strings(
+    context,
+    done >= habit.goal ? 'amountGoalReached' : 'amountLogged',
+    {'name': name, 'done': done, 'goal': habit.goal, 'unit': unit},
+  );
+}
+
 /// The amount sheet: how much of [habit]'s goal [day] has reached, with a
 /// big number, steps up and down, and a way to fill or clear the day.
 /// Returns the new amount, or null when it was left alone.

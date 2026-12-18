@@ -25,10 +25,11 @@ are on.
   announced date in Iran by a day.
 
 **Units.** Length, mass, volume, temperature, area, speed. Pick a category, a
-unit on each side, type a number, read the answer. Swap flips the pair (and the
-number with it). Every answer carries the factor it came from, so it can be
-checked by hand. Nothing converts between categories, and nothing converts
-money.
+unit on each side, type a number, read the answer. Swap flips the pair. On a
+phone the two unit fields stack with Swap beside them, so names like Kilogram
+and Pound are never cut short; a wide page keeps them side by side. Every
+answer carries the factor it came from, so it can be checked by hand. Nothing
+converts between categories, and nothing converts money.
 
 - Standard units are exact: the 1959 international yard, the international
   pound, the US and imperial gallons, the SI prefixes.
@@ -205,6 +206,11 @@ Sizes:
 
 ### English
 
+- **Review: the answer and Copy always match the fields.** Clearing or
+  breaking a date or number removes the old answer and disables Copy, and an
+  erased value is no longer kept as a stale recent. A quiet waiting card says
+  what to enter when a field is empty, Copy confirms with a check mark, and
+  unit names stay whole on narrow screens.
 - **2.9.5 audit: the age a form asks for.** The days between two dates are
   also read as years, months and days, counted in the calendar the dates are
   in — a Persian birthdate reads a Persian age. The two ends of the sum are
@@ -232,6 +238,11 @@ Sizes:
 
 ### فارسی
 
+- **بازبینی: پاسخ و رونوشت همیشه با خانه‌ها یکسان‌اند.** با پاک‌شدن یا
+  نامعتبرشدن تاریخ یا عدد، پاسخ قبلی پاک و رونوشت غیرفعال می‌شود و مقدار
+  پاک‌شده دیگر در اخیر نمی‌ماند. وقتی خانه خالی است، کاشی آرام راهنمای نوشتن
+  نشان می‌دهد، رونوشت با علامت تأیید پاسخ می‌دهد و نام واحدها روی صفحه‌های
+  باریک کامل دیده می‌شود.
 - **بازبینی ۲.۹.۵: سن به شکل فرم‌ها.** فاصلهٔ دو تاریخ به سال، ماه و روز هم
   گفته می‌شود، در همان تقویمی که دو تاریخ در آن‌اند — تاریخ تولد فارسی، سن
   فارسی می‌دهد. دو سرِ فاصله نام دارند و «یک روز» دیگر به شکل «۱ روزها» نوشته
