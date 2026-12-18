@@ -109,6 +109,58 @@ class ConverterDropdown extends StatelessWidget {
   }
 }
 
+/// The calm space a tab keeps for its answer while there is nothing to show
+/// yet — a cleared date or number. It keeps the page from jumping and says
+/// plainly that no result is waiting to be copied.
+class ConverterWaiting extends StatelessWidget {
+  const ConverterWaiting({
+    super.key,
+    required this.icon,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = nexModuleAccent(context, 'converter');
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(NexRadius.xl),
+        color: scheme.surfaceContainerHighest,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(NexSpacing.md),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: accent.withValues(alpha: 0.16),
+              ),
+              child: Icon(icon, size: 20, color: accent),
+            ),
+            const SizedBox(width: NexSpacing.sm + 4),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A quiet line under a result: what the number is based on, what a chart
 /// does differently, that a lunar date is calculated.
 class ConverterNote extends StatelessWidget {

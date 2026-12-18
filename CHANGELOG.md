@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Converter results are clearer to copy.** Clearing or invalidating a date or number removes the old result and disables Copy. Unit names stay whole on narrow screens, and Copy confirms the result with a check mark.
+
 ## v2.12.9
 
 - **Keep your place when pinning.** Pinning or unpinning a note in the middle of Home no longer shifts the current reading position.

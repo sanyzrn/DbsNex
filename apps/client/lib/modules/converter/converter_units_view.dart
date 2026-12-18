@@ -59,43 +59,75 @@ class ConverterUnitsView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: NexSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: ConverterDropdown(
-                  key: const ValueKey('converter-from'),
-                  label: strings(context, 'fromLabel'),
-                  value: fromId,
-                  items: _items(context, units),
-                  onChanged: (value) {
-                    if (value != null) onFrom(value);
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: NexSpacing.xs,
-                ),
-                child: IconButton(
-                  key: const ValueKey('converter-swap'),
-                  tooltip: strings(context, 'swapLabel'),
-                  icon: const Icon(Icons.swap_horiz_rounded),
-                  onPressed: onSwap,
-                ),
-              ),
-              Expanded(
-                child: ConverterDropdown(
-                  key: const ValueKey('converter-to'),
-                  label: strings(context, 'toLabel'),
-                  value: toId,
-                  items: _items(context, units),
-                  onChanged: (value) {
-                    if (value != null) onTo(value);
-                  },
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final from = ConverterDropdown(
+                key: const ValueKey('converter-from'),
+                label: strings(context, 'fromLabel'),
+                value: fromId,
+                items: _items(context, units),
+                onChanged: (value) {
+                  if (value != null) onFrom(value);
+                },
+              );
+              final to = ConverterDropdown(
+                key: const ValueKey('converter-to'),
+                label: strings(context, 'toLabel'),
+                value: toId,
+                items: _items(context, units),
+                onChanged: (value) {
+                  if (value != null) onTo(value);
+                },
+              );
+              // A phone gives two side-by-side fields too little room for
+              // names like Kilogram and Pound, so the pair stacks with Swap
+              // beside it. A wide page still reads from left to right.
+              if (constraints.maxWidth < 380) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          from,
+                          const SizedBox(height: NexSpacing.sm),
+                          to,
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: NexSpacing.xs,
+                      ),
+                      child: IconButton(
+                        key: const ValueKey('converter-swap'),
+                        tooltip: strings(context, 'swapLabel'),
+                        icon: const Icon(Icons.swap_vert_rounded),
+                        onPressed: onSwap,
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: from),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: NexSpacing.xs,
+                    ),
+                    child: IconButton(
+                      key: const ValueKey('converter-swap'),
+                      tooltip: strings(context, 'swapLabel'),
+                      icon: const Icon(Icons.swap_horiz_rounded),
+                      onPressed: onSwap,
+                    ),
+                  ),
+                  Expanded(child: to),
+                ],
+              );
+            },
           ),
           const SizedBox(height: NexSpacing.md),
           TextField(
