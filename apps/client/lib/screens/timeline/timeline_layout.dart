@@ -7,6 +7,14 @@ extension _TimelineLayout on TimelineScreenState {
     // A wide window: the rail has the wordmark and the tags, and the notes are
     // a grid (docs/27-desktop.md).
     final desktop = NexDesktopScope.isDesktop(context);
+    final cardInset = desktop ? _desktopGutter : nexCardInsetsFor(context).left;
+    final cardRadius = desktop
+        ? NexRadius.md
+        : widget.preferences.timelineGrid ||
+              NexCardDensity.of(context) == NexCardDensity.readable
+        ? NexRadius.xl
+        : NexRadius.lg;
+
     final glass = context.nexVisualStyle.liquidGlass;
     // The same condition the header uses to decide whether to draw the recap
     // at all. It decides here whether the pull is wired up, because the pull
@@ -268,6 +276,8 @@ extension _TimelineLayout on TimelineScreenState {
                       child: _ViewDissolveLayer(
                         dissolve: _dissolve,
                         fade: _searchFade,
+                        cardInset: cardInset,
+                        cardRadius: cardRadius,
                         gridMotion:
                             (widget.preferences.timelineGrid || desktop) &&
                                 !_searching
@@ -462,6 +472,8 @@ extension _TimelineLayout on TimelineScreenState {
                                   pinned: true,
                                   delegate: _FilterRowHeader(
                                     roundPinnedEdge: true,
+                                    cardInset: cardInset,
+                                    cardRadius: cardRadius,
                                     visible: !_searching,
                                     lineKey: _stickyLine,
                                     below: TimelineStickyDay(

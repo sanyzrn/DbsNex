@@ -57,8 +57,9 @@ form that is not a whole page.
 - Use `NexSpacing.md` side gutters and the existing `NexRadius` for cards.
   Keep them consistent even on a short page that fits without scrolling.
 - Use one fixed rounded viewport for page content: `NexScrollFrame` around
-  the existing scroll view and its in-body overlays. Keep the original radius
-  of each card, fixed headers and bottom controls, gestures and padding.
+  the existing scroll view and its in-body overlays. Align both ends of the
+  opening with the card gutters and radius, not the window. Keep the original
+  card geometry, fixed headers and bottom controls, gestures and padding.
   Do not add a per-card clip that depends on the scroll offset or add
   scrolling to a short page just to get the frame. Home uses the same fixed
   shape around its live contents and transition overlays.

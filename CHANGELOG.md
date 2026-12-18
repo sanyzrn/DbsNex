@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Rounded edges follow the cards.** Scrolling content now keeps its rounded cut at both ends, aligned with the card margins rather than the screen edges.
+
 ## v2.12.8
 
 - **Home cards stay visible after pinning.** Pinning or unpinning no longer leaves a blank area that only clears when you scroll.
