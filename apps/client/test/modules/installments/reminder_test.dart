@@ -193,6 +193,57 @@ void main() {
     });
   });
   test(
+    'a return clears the due and deadline alarms for cancelled rows',
+    () async {
+      final store = _AlarmStore();
+      final repo = InstallmentRepository(store);
+      final today = DateTime.now();
+      final due = instalmentDayKey(today.add(const Duration(days: 14)));
+      final deadline = instalmentDayKey(today.add(const Duration(days: 20)));
+      var record = await repo.save(
+        purchase(
+          remind: true,
+          remindDeadline: true,
+          rows: [
+            rowBody('r1', 100000, due: due, deadline: deadline),
+            rowBody('r2', 100000, due: due),
+          ],
+          events: [
+            eventBody(
+              'p',
+              'r1',
+              'payment',
+              instalmentDayKey(today),
+              amount: 40000,
+            ),
+          ],
+        ),
+        l10n: l10n,
+      );
+      expect(await store.list('__reminder'), hasLength(6));
+      record = await repo.recordReturn(
+        record,
+        day: today,
+        rowId: 'r2',
+        reduction: BigInt.from(100000),
+        l10n: l10n,
+      );
+      expect(await store.list('__reminder'), hasLength(4));
+      record = await repo.recordReturn(
+        record,
+        day: today,
+        cancelOpen: true,
+        l10n: l10n,
+      );
+      expect(record.isCancelled('r1'), isTrue);
+      expect(record.standing('r1', today).paid, BigInt.from(40000));
+      expect(await store.list('__reminder'), isEmpty);
+      await renewInstallments(store, l10n);
+      expect(await store.list('__reminder'), isEmpty);
+    },
+  );
+
+  test(
     'links, mode changes, deletion, undo and recovery hand off one debt',
     () async {
       final store = _AlarmStore();
@@ -292,6 +343,10 @@ void main() {
 
 class _AlarmStore implements NexModuleStore {
   final Map<(String, String), ModuleRecord> _records = {};
+  int _nextId = 0;
+
+  @override
+  String newId() => 'event-${_nextId++}';
 
   @override
   String get module => 'installments';

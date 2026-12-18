@@ -14,6 +14,7 @@ import 'model.dart';
 import 'payment_flow.dart';
 import 'privacy.dart';
 import 'repository.dart';
+import 'return_sheet.dart';
 import 'statement_editor.dart';
 import 'strings.dart';
 import 'widgets.dart';
@@ -61,6 +62,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
   late final InstalmentDayClock? _dayClock;
   InstalmentRecord? _record;
   List<InstalmentRecord> _linked = const [];
+  InstalmentRecord? _countedStatement;
   bool _loading = true, _failed = false;
   StreamSubscription<void>? _changes;
   int _loadSeq = 0;
@@ -128,14 +130,21 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
         return;
       }
       final record = InstalmentRecord(widget.id, widget.kind, body);
-      final debts = record.kind == 'purchase'
-          ? InstallmentDues([
-              record,
-              for (final statement in await widget.store.list('statement'))
-                InstalmentRecord.fromRecord(statement),
-            ])
-          : InstallmentDues([record]);
+      final debts = InstallmentDues([
+        record,
+        if (record.kind == 'purchase')
+          for (final statement in await widget.store.list('statement'))
+            InstalmentRecord.fromRecord(statement),
+      ]);
       final ownsDebt = debts.counted.contains(record);
+      final countedStatement = record.kind == 'purchase' && !ownsDebt
+          ? debts.counted
+                .where(
+                  (statement) =>
+                      statement.linkedPurchaseIds.contains(record.id),
+                )
+                .firstOrNull
+          : null;
       // A counted statement keeps its purchases as details. They are one tap
       // away from the statement that includes them.
       final linkIds = record.isStatement
@@ -156,6 +165,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
       setState(() {
         _record = record;
         _linked = linked;
+        _countedStatement = countedStatement;
         _ownsDebt = ownsDebt;
         _showReminderValues();
         _loading = false;
@@ -270,6 +280,42 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
           kind: NexBannerKind.failed,
         );
       }
+    }
+  }
+
+  Future<void> _recordReturn() async {
+    final record = _record;
+    if (record == null) return;
+    final draft = await showInstallmentReturnSheet(
+      context,
+      record: record,
+      today: _today,
+      ownsDebt: _ownsDebt,
+    );
+    if (draft == null || !mounted) return;
+    try {
+      final updated = await _repo.recordReturn(
+        record,
+        day: draft.day,
+        cancelOpen: draft.cancelOpen,
+        rowId: draft.rowId,
+        reduction: draft.reduction,
+        received: draft.received,
+        l10n: _l10n,
+      );
+      await _afterWrite(updated, 'returnSaved');
+    } catch (error) {
+      if (!mounted) return;
+      final message = switch (error) {
+        InstallmentFailure(code: 'conflict') => 'validationConflict',
+        InstallmentFailure(code: 'returnOnStatement') => 'returnOnStatement',
+        _ => 'returnFailed',
+      };
+      nexShowBanner(
+        context,
+        message: installmentsStrings(context, message),
+        kind: NexBannerKind.failed,
+      );
     }
   }
 
@@ -442,15 +488,15 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
     }
   }
 
-  Future<void> _openLinked(InstalmentRecord purchase) =>
+  Future<void> _openRecord(InstalmentRecord record) =>
       Navigator.of(context).push<void>(
         NexPageRoute(
           builder: (_) => instalmentPrivateRoute(
             context,
             InstallmentDetailPage(
               store: widget.store,
-              kind: 'purchase',
-              id: purchase.id,
+              kind: record.kind,
+              id: record.id,
               now: widget.now,
               clock: widget.clock,
             ),
@@ -669,10 +715,10 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
             ownsDebt: _ownsDebt,
           ),
           const SizedBox(height: NexSpacing.md),
-          if (next case final nextRow? when !record.archived)
-            Wrap(
-              spacing: NexSpacing.sm,
-              children: [
+          Wrap(
+            spacing: NexSpacing.sm,
+            children: [
+              if (next case final nextRow? when !record.archived) ...[
                 FilledButton.icon(
                   key: const ValueKey('installments-detail-pay'),
                   onPressed: () => _pay(nextRow.row.id),
@@ -686,7 +732,21 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
                   label: Text(s(context, 'adjust')),
                 ),
               ],
-            ),
+              if (record.kind == 'purchase' || _ownsDebt)
+                OutlinedButton.icon(
+                  key: const ValueKey('installments-record-return'),
+                  onPressed: _recordReturn,
+                  icon: const Icon(Icons.assignment_return_outlined),
+                  label: Text(s(context, 'recordReturn')),
+                ),
+              if (_countedStatement case final statement?)
+                TextButton.icon(
+                  onPressed: () => _openRecord(statement),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(s(context, 'returnOpenStatement')),
+                ),
+            ],
+          ),
           if (_linked.isNotEmpty) ...[
             const SizedBox(height: NexSpacing.md),
             NexShelfHeading(
@@ -706,7 +766,7 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
                 key: ValueKey('installments-linked-${purchase.id}'),
                 record: purchase,
                 today: _today,
-                onTap: () => _openLinked(purchase),
+                onTap: () => _openRecord(purchase),
               ),
           ],
           const SizedBox(height: NexSpacing.md),

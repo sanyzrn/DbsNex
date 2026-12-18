@@ -283,7 +283,6 @@ const installmentsFA = <String, String>{
   // Adjustments
   'fee': 'جریمه یا دیرکرد',
   'adjustmentKind': 'چه اتفاقی افتاده است؟',
-  'refund': 'مرجوعی',
   'reduction': 'کاهش مبلغ',
   'cancelRow': 'لغو قسط',
   'reschedule': 'تغییر سررسید',
@@ -301,11 +300,32 @@ const installmentsFA = <String, String>{
   'reverseBody': 'ثبت در تاریخچه می‌ماند و برگشت‌خورده علامت می‌خورد. مانده دوباره حساب می‌شود.',
   'reversed': 'برگشت‌خورده',
 
+  // Returns
+  'recordReturn': 'ثبت مرجوعی',
+  'returnDebtEffect': 'تغییر تأییدشدهٔ بدهی',
+  'returnNoChange': 'بدون تغییر',
+  'returnReduce': 'کاهش مبلغ یک قسط',
+  'returnCancelOpen': 'لغو همهٔ اقساط باز',
+  'returnCancelSummary': '{amount} از مانده کم می‌شود.',
+  'returnRow': 'انتخاب قسط',
+  'returnReduction': 'مبلغ کسرشده از بدهی',
+  'returnReductionLimit': 'تا {amount} برای این قسط.',
+  'returnInvalidReduction': 'مبلغی در محدودهٔ نمایش‌داده‌شده وارد کنید.',
+  'returnReceived': 'مبلغ برگشتیِ دریافت‌شده (اختیاری)',
+  'returnReceivedHint':
+      'مبلغی را وارد کنید که به حساب یا اعتبارتان برگشته. اگر هنوز برنگشته، بعداً ثبتش کنید.',
+  'returnReceivedTotal': 'مجموع مبلغ برگشتیِ دریافت‌شده: {amount}',
+  'returnOnStatement': 'تغییر ماندهٔ بدهی را در صورتحساب مرتبط ثبت کنید.',
+  'returnOpenStatement': 'باز کردن صورتحساب مرتبط',
+  'returnSaved': 'مرجوعی ثبت شد.',
+  'returnFailed': 'مرجوعی ثبت نشد.',
+
   // Events
   'eventFee': 'جریمه',
   'eventDate': 'تاریخ',
   'eventPayment': 'پرداخت',
-  'eventRefund': 'مرجوعی',
+  'eventRefund': 'اعتبار کسرشده از بدهی',
+  'eventRefundReceived': 'مبلغ برگشتی دریافت شد',
   'eventReduction': 'کاهش مبلغ',
   'eventCancel': 'لغو',
   'eventReschedule': 'تغییر سررسید',

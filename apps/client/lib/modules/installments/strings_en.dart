@@ -278,7 +278,6 @@ const installmentsEN = <String, String>{
   // Adjustments
   'fee': 'Late fee or penalty',
   'adjustmentKind': 'What happened?',
-  'refund': 'Refund',
   'reduction': 'Amount reduction',
   'cancelRow': 'Cancel the instalment',
   'reschedule': 'Change the due date',
@@ -296,11 +295,33 @@ const installmentsEN = <String, String>{
   'reverseBody': 'The entry stays in the history, marked reversed. The balance is recalculated.',
   'reversed': 'Reversed',
 
+  // Returns
+  'recordReturn': 'Record return',
+  'returnDebtEffect': 'Confirmed change to the balance',
+  'returnNoChange': 'No change',
+  'returnReduce': 'Reduce one instalment',
+  'returnCancelOpen': 'Cancel all open instalments',
+  'returnCancelSummary': '{amount} will be cleared from the balance.',
+  'returnRow': 'Instalment to reduce',
+  'returnReduction': 'Amount taken off the balance',
+  'returnReductionLimit': 'Up to {amount} on this instalment.',
+  'returnInvalidReduction': 'Enter an amount within the limit shown.',
+  'returnReceived': 'Refund received (optional)',
+  'returnReceivedHint':
+      'Enter what you actually received. You can record it later if it hasn’t arrived yet.',
+  'returnReceivedTotal': 'Refunds received: {amount}',
+  'returnOnStatement':
+      'Record any change to the balance on the linked statement.',
+  'returnOpenStatement': 'Open linked statement',
+  'returnSaved': 'Return recorded.',
+  'returnFailed': 'Could not record the return.',
+
   // Events
   'eventFee': 'Late fee',
   'eventDate': 'Date',
   'eventPayment': 'Payment',
-  'eventRefund': 'Refund',
+  'eventRefund': 'Credit toward balance',
+  'eventRefundReceived': 'Refund received',
   'eventReduction': 'Amount reduction',
   'eventCancel': 'Cancellation',
   'eventReschedule': 'Due date changed',
