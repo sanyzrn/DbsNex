@@ -23,8 +23,8 @@ void main() {
         purchaseDate: '2026/10/13',
         endDate: '2030/10/13',
       );
-      // The list row, on the shared label.
-      expect(find.text('2030/10/13'), findsOneWidget);
+      // The list row, named and on the shared label.
+      expect(find.text('Ends 2030/10/13'), findsOneWidget);
       await tester.tap(find.text('Kettle'));
       await tester.pumpAndSettle();
       // And the page's purchased and coverage rows, with the status card
@@ -62,7 +62,7 @@ void main() {
       );
       // The row's coverage end: the Jalali day in Persian digits, never a
       // Gregorian year a Persian reader has to work out.
-      expect(find.text('۱۴۰۹/۰۷/۲۱'), findsOneWidget);
+      expect(find.text('تا ۱۴۰۹/۰۷/۲۱'), findsOneWidget);
       await tester.tap(find.text('کتری برقی'));
       await tester.pumpAndSettle();
       // The page's coverage row, on the same Jalali day.

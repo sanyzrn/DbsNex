@@ -214,7 +214,8 @@ void main() {
         purchaseDate: '2019/01/01',
         endDate: '2020/01/01',
       );
-      expect(find.text('Expired'), findsOneWidget);
+      // Once in the section heading and once on the row's status badge.
+      expect(find.text('Expired'), findsNWidgets(2));
       expect(
         find.byKey(const ValueKey('warranty-section-active')),
         findsNothing,
@@ -234,6 +235,179 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('status and end date at a glance', () {
+    DateTime day(int offset) {
+      final today = DateTime.now();
+      return DateTime(today.year, today.month, today.day + offset);
+    }
+
+    Future<NexModuleStore> seedRows(WidgetTester tester) async {
+      // Tall enough that all four rows are built in one viewport.
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = await NexTestHarness.create(name: 'warranty_status_rows_');
+      addTearDown(h.dispose);
+      final store = NexModuleStore(h.services, 'warranty');
+      final purchased = day(-30).toIso8601String();
+      await store.put('warranty', 'active', {
+        'v': 2,
+        'product': 'Phone',
+        'brand': 'Samsung',
+        'purchasedAt': purchased,
+        'coverageEnd': day(90).toIso8601String(),
+      });
+      await store.put('warranty', 'expiring', {
+        'v': 2,
+        'product': 'Headphones',
+        'purchasedAt': purchased,
+        'coverageEnd': day(5).toIso8601String(),
+      });
+      await store.put('warranty', 'expired', {
+        'v': 2,
+        'product': 'Keyboard',
+        'purchasedAt': purchased,
+        'coverageEnd': day(-12).toIso8601String(),
+      });
+      await store.put('warranty', 'unknown', {
+        'v': 2,
+        'product': 'Broken date',
+        'purchasedAt': purchased,
+        'coverageEnd': 'not a date',
+      });
+      return store;
+    }
+
+    testWidgets('every row names its status beside the end date', (
+      tester,
+    ) async {
+      final store = await seedRows(tester);
+      await _pump(tester, WarrantyScreen(store: store));
+
+      expect(
+        find.byKey(const ValueKey('warranty-status-active')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('warranty-status-expiring')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('warranty-status-expired')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('warranty-status-unknown')),
+        findsOneWidget,
+      );
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('Expiring soon'), findsOneWidget);
+      expect(find.text('Expired'), findsNWidgets(2));
+      expect(find.text('Date unavailable'), findsNWidgets(2));
+      // The three dated rows say what the date is; the unknown one has none.
+      expect(find.textContaining('Ends '), findsNWidgets(3));
+      expect(find.text('90 days left'), findsOneWidget);
+      expect(find.text('5 days left'), findsOneWidget);
+      expect(find.text('Ended 12 days ago'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the end day is still covered and marked expiring soon', (
+      tester,
+    ) async {
+      final h = await NexTestHarness.create(name: 'warranty_end_day_');
+      addTearDown(h.dispose);
+      final store = NexModuleStore(h.services, 'warranty');
+      await store.put('warranty', 'today', {
+        'v': 2,
+        'product': 'Kettle',
+        'purchasedAt': day(-30).toIso8601String(),
+        'coverageEnd': day(0).toIso8601String(),
+      });
+      await _pump(tester, WarrantyScreen(store: store));
+
+      expect(find.text('Expiring soon'), findsOneWidget);
+      expect(find.text('Ends today'), findsOneWidget);
+      expect(find.text('Expired'), findsNothing);
+      expect(find.text('Ended yesterday'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Persian rows name the three states in Persian', (
+      tester,
+    ) async {
+      final store = await seedRows(tester);
+      await _pump(
+        tester,
+        WarrantyScreen(store: store),
+        locale: const Locale('fa'),
+      );
+
+      expect(find.text('فعال'), findsOneWidget);
+      expect(find.text('نزدیک انقضا'), findsOneWidget);
+      expect(find.text('منقضی'), findsOneWidget);
+      expect(find.text('تاریخ نامشخص'), findsNWidgets(2));
+      expect(find.textContaining('تا '), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (themeName, theme) in [
+      ('light', nexSoftLightTheme()),
+      ('dark', nexSoftDarkTheme()),
+      ('night', nexOledNightTheme()),
+    ]) {
+      for (final persian in [false, true]) {
+        testWidgets(
+          'a narrow page holds up in $themeName (${persian ? 'fa' : 'en'})',
+          (tester) async {
+            final h = await NexTestHarness.create(name: 'warranty_themes_');
+            addTearDown(h.dispose);
+            tester.view.physicalSize = const Size(320, 640);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            final store = NexModuleStore(h.services, 'warranty');
+            final purchased = day(-30).toIso8601String();
+            await store.put('warranty', 'active', {
+              'v': 2,
+              'product': persian ? 'گوشی سامسونگ' : 'Samsung phone',
+              'brand': persian ? 'برند نمونه' : 'Example brand',
+              'purchasedAt': purchased,
+              'coverageEnd': day(90).toIso8601String(),
+            });
+            await store.put('warranty', 'expiring', {
+              'v': 2,
+              'product': persian ? 'هدفون' : 'Headphones',
+              'purchasedAt': purchased,
+              'coverageEnd': day(5).toIso8601String(),
+            });
+            await store.put('warranty', 'expired', {
+              'v': 2,
+              'product': persian ? 'کیبورد' : 'Keyboard',
+              'purchasedAt': purchased,
+              'coverageEnd': day(-12).toIso8601String(),
+            });
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                locale: Locale(persian ? 'fa' : 'en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: WarrantyScreen(store: store),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const ValueKey('warranty-status-expiring')),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+            await tester.pumpWidget(const SizedBox());
+          },
+        );
+      }
+    }
   });
 
   group('search and sort', () {
