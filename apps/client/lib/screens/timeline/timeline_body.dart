@@ -202,12 +202,12 @@ extension _TimelineBody on TimelineScreenState {
     // The brief used to live here too. It is its own card now, in the slot
     // above the notes — see [_briefCard].
     if (!showLine) return const SizedBox.shrink();
-    // The greeting has its own face: Fraunces in English and Mikhak in
+    // The greeting has its own face: Fraunces in English and Dastkhat in
     // Persian. The date above it keeps the normal compact label.
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     final compact = MediaQuery.sizeOf(context).height < 700;
     final headlineStyle = TextStyle(
-      fontFamily: persian ? 'Mikhak' : 'Fraunces',
+      fontFamily: persian ? 'Dastkhat' : 'Fraunces',
       fontFamilyFallback: const ['Vazirmatn', 'Inter'],
       fontSize: persian ? (compact ? 28 : 32) : (compact ? 24 : 28),
       fontWeight: persian ? FontWeight.w500 : FontWeight.w400,

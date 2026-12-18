@@ -36,8 +36,8 @@ Future<void> bootstrapEntry() async {
       'Fraunces',
     ], await rootBundle.loadString('third_party/Fraunces-OFL.txt'));
     yield LicenseEntryWithLineBreaks([
-      'Mikhak',
-    ], await rootBundle.loadString('third_party/Mikhak-OFL.txt'));
+      'Dastkhat',
+    ], await rootBundle.loadString('third_party/Dastkhat-OFL.txt'));
     // The on-device model runtime, an Android library rather than a pub
     // package, so Flutter's NOTICES never carries it (REL-04).
     yield const LicenseEntryWithLineBreaks(

@@ -189,7 +189,7 @@ flutter:
     - third_party/Inter-OFL.txt
     - third_party/Vazirmatn-OFL.txt
     - third_party/Fraunces-OFL.txt
-    - third_party/Mikhak-OFL.txt
+    - third_party/Dastkhat-OFL.txt
     # The user guide, one file per language. Prose rather than labels — see
     # the note on GuideScreen for why it is not in the ARB catalogues.
     - assets/guide/
@@ -227,13 +227,13 @@ flutter:
         - asset: assets/fonts/VazirmatnVariable.ttf
           weight: 600
     # Fraunces is used by the English greeting and article reader.
-    # Mikhak Medium is used only by the Persian home greeting.
+    # Dastkhat Medium is used only by the Persian home greeting.
     - family: Fraunces
       fonts:
         - asset: assets/fonts/FrauncesVariable.ttf
-    - family: Mikhak
+    - family: Dastkhat
       fonts:
-        - asset: assets/fonts/Mikhak-Medium.ttf
+        - asset: assets/fonts/Dastkhat-Medium.ttf
           weight: 500
 
 

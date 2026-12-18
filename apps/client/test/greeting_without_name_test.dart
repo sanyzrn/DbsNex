@@ -68,7 +68,7 @@ void main() {
       final greeting = tester.widget<Text>(line.first);
       expect(
         greeting.style?.fontFamily,
-        language == 'fa' ? 'Mikhak' : 'Fraunces',
+        language == 'fa' ? 'Dastkhat' : 'Fraunces',
       );
       expect(
         greeting.style?.fontWeight,

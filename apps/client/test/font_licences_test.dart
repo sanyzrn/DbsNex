@@ -10,7 +10,7 @@ void main() {
     ('Inter', 'third_party/Inter-OFL.txt'),
     ('Vazirmatn', 'third_party/Vazirmatn-OFL.txt'),
     ('Fraunces', 'third_party/Fraunces-OFL.txt'),
-    ('Mikhak', 'third_party/Mikhak-OFL.txt'),
+    ('Dastkhat', 'third_party/Dastkhat-OFL.txt'),
   ]) {
     test('$font ships its OFL text', () async {
       final text = await rootBundle.loadString(path);
