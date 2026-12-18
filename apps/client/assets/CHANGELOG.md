@@ -4,12 +4,17 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.12.20
+
+- **A smaller Persian greeting.** The Home greeting takes up less space on both regular and short screens. English is unchanged.
+- **Cards close the gap when you pin a note.** In Home list and grid, the remaining cards move into the old spot like a normal deletion, without jumping away from where you were reading.
 - **Record returns in My Installments.** Log a confirmed reduction or cancel open instalments, record any refund you received separately, and keep the original payments in history.
 - **A clearer start in Notebooks.** Search templates by the fields they contain, preview a template before naming your notebook, and see the source notebook’s name when you open an entry from Today’s Desk.
 - **Medicine Today at a glance.** See the next scheduled dose and what’s already logged. Record a dose, undo it from the receipt, and see the recording time beside the plan. Removing a log from Today asks for confirmation.
-- **Converter results are clearer to copy.** Clearing or invalidating a date or number removes the old result and disables Copy. Unit names stay whole on narrow screens, and Copy confirms the result with a check mark.
+- **Converter results are clearer to copy.** Clearing or invalidating a date or number removes the old result and disables Copy. Unit names stay whole on narrow screens, and Copy confirms the result with a check mark. If you change the input while copying, the confirmation and the copied history entry belong to the result you actually copied.
+- **Warranty status at a glance.** Each row spells out its status and end date, including when a date is unavailable.
 - **Habits: every tap answers back.** Checking a habit off, adding to an amount or changing an amount now shows a short confirmation with Undo, so an accidental tap is one touch away from being put back. Changing an amount on a habit’s page no longer says the check-in was removed.
-- **Habits: a gentle welcome back.** After a few days away, Habits offers to mark those days as rest days so the streak stays safe, or to start fresh from today.
+- **Habits: a gentle welcome back.** After a few days away, Habits offers to mark those days as rest days so the streak stays safe, or to start fresh from today. Undo removes only the rest days just added, without reverting later edits.
 
 ## v2.12.9
 
