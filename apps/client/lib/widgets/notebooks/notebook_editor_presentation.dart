@@ -78,7 +78,10 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
         .firstOrNull;
     final archived = _seed['archived'] == true;
     final muted = theme.colorScheme.onSurfaceVariant;
+    final bookName = widget.store.notebookBookName;
+    final templateName = template.label.inContext(context);
     final meta = [
+      if (bookName != null && bookName != templateName) templateName,
       if (day != null) nexModuleDateLabel(context, day),
       if (status != null) status.label.inContext(context),
     ].join(' · ');
@@ -88,10 +91,7 @@ extension _NotebookEditorPresentation on _NotebookEditorState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            template.label.inContext(context),
-            style: theme.textTheme.labelMedium?.copyWith(color: muted),
-          ),
+          Text(bookName ?? templateName, style: theme.textTheme.titleSmall),
           if (meta.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
