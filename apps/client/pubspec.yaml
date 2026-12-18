@@ -227,14 +227,14 @@ flutter:
         - asset: assets/fonts/VazirmatnVariable.ttf
           weight: 600
     # Fraunces is used by the English greeting and article reader.
-    # Dastkhat Medium is used only by the Persian home greeting.
+    # Dastkhat Bar Regular is used only by the Persian home greeting.
     - family: Fraunces
       fonts:
         - asset: assets/fonts/FrauncesVariable.ttf
-    - family: Dastkhat
+    - family: DastkhatBar
       fonts:
-        - asset: assets/fonts/Dastkhat-Medium.ttf
-          weight: 500
+        - asset: assets/fonts/DastkhatBar-Regular.ttf
+          weight: 400
 
 
 

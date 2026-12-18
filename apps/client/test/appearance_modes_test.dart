@@ -25,7 +25,7 @@ void main() {
         (nexLatinFont, 'Inter-subset.ttf'),
         (nexPersianFont, 'VazirmatnVariable.ttf'),
         ('Fraunces', 'FrauncesVariable.ttf'),
-        ('Dastkhat', 'Dastkhat-Medium.ttf'),
+        ('DastkhatBar', 'DastkhatBar-Regular.ttf'),
       ]) {
         final loader = FontLoader(family)
           ..addFont(rootBundle.load('assets/fonts/$asset'));

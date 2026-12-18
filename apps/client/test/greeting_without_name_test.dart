@@ -68,12 +68,9 @@ void main() {
       final greeting = tester.widget<Text>(line.first);
       expect(
         greeting.style?.fontFamily,
-        language == 'fa' ? 'Dastkhat' : 'Fraunces',
+        language == 'fa' ? 'DastkhatBar' : 'Fraunces',
       );
-      expect(
-        greeting.style?.fontWeight,
-        language == 'fa' ? FontWeight.w500 : FontWeight.w400,
-      );
+      expect(greeting.style?.fontWeight, FontWeight.w400);
       final text = greeting.data!;
       expect(text.replaceAll(name, ''), matches(RegExp(script)), reason: text);
       await tester.pumpWidget(const SizedBox());
