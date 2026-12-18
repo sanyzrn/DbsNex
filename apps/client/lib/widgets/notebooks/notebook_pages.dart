@@ -599,13 +599,6 @@ class _NotebookPagesState extends State<_NotebookPages> {
     label: Text(_template.noun.fresh.inContext(context)),
   );
 
-  Widget _photoGalleryAction(BuildContext context) => ActionChip(
-    key: const ValueKey('notebook-photo-gallery-btn'),
-    avatar: const Icon(Icons.photo_library_outlined, size: 16),
-    label: Text(notebookScreenStrings(context, 'photoGallery')),
-    onPressed: _openGallery,
-  );
-
   Widget _header(
     BuildContext context,
     int shown,
