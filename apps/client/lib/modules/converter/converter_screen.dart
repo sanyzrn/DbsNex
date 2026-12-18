@@ -202,11 +202,10 @@ class _ConverterScreenState extends State<ConverterScreen> {
 
   Future<void> _commit({ConverterEntry? now}) async {
     if (!mounted) return;
-    await _saveDraft();
-    if (!mounted) return;
     final entry = now ?? _pending;
-    _pending = null;
-    if (entry == null) return;
+    if (now == null) _pending = null;
+    await _saveDraft();
+    if (!mounted || entry == null) return;
     final subject = _subjectOf(entry);
     final at = _keptAt;
     final correcting =
@@ -322,12 +321,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 
   void _dateChanged(String text) {
-    final parsed = ConverterDate.parse(text, _dateCalendar);
-    // A date being erased or mistyped must not be kept as if it had been
-    // converted before the pause ran out.
-    if (parsed == null) _pending = null;
-    setState(() => _date = parsed);
-    _schedule(keep: parsed != null);
+    setState(() => _date = ConverterDate.parse(text, _dateCalendar));
+    _schedule(keep: true);
   }
 
   void _useToday() {
@@ -388,12 +383,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 
   void _valueChanged(String text) {
-    final valid = converterParseNumber(text) != null;
-    // Clearing or breaking the number cancels a conversion that was still
-    // waiting for its pause, so it cannot come back as a stale recent.
-    if (!valid) _pending = null;
     setState(() => _unitsTyped = text.trim().isNotEmpty);
-    _schedule(keep: _unitsTyped);
+    _schedule(keep: true);
   }
 
   void _setChart(String id) {
@@ -421,17 +412,22 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 
   Future<void> _copy(String text) async {
+    final entry = _entryNow();
+    if (entry == null) return;
     await nexModuleCopyText(text);
     if (!mounted) return;
-    setState(() => _copied = true);
-    _copiedTimer?.cancel();
-    _copiedTimer = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) setState(() => _copied = false);
-    });
-    nexShowBanner(context, message: converterText(context, 'copied'));
-    // Copying is converting, whatever was or was not typed.
-    _settle?.cancel();
-    unawaited(_commit(now: _entryNow()));
+    // Clipboard completion belongs to the result that was tapped.
+    if (_outcome(context)?.copyText == text) {
+      _settle?.cancel();
+      _pending = null;
+      setState(() => _copied = true);
+      _copiedTimer?.cancel();
+      _copiedTimer = Timer(const Duration(milliseconds: 1800), () {
+        if (mounted) setState(() => _copied = false);
+      });
+      nexShowBanner(context, message: converterText(context, 'copied'));
+    }
+    unawaited(_commit(now: entry));
   }
 
   Future<void> _star(ConverterOutcome outcome, bool star) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -331,6 +333,55 @@ void main() {
   });
 
   group('the answer and Copy always match the fields', () {
+    testWidgets('a delayed copy cannot mark a different result as copied', (
+      tester,
+    ) async {
+      final ack = Completer<void>();
+      final sent = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            sent.add((call.arguments as Map)['text'] as String);
+            await ack.future;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final value = find.byKey(const ValueKey('converter-value'));
+      final copy = find.byKey(const ValueKey('converter-copy'));
+      await pump(tester);
+      await openUnits(tester);
+      await tester.tap(find.byKey(const ValueKey('converter-category-mass')));
+      await tester.pumpAndSettle();
+      await tester.enterText(value, '70');
+      await tester.pumpAndSettle();
+      await tester.tap(copy);
+      await tester.pump();
+      expect(sent, ['70 kg = 154.3236 lb']);
+      await tester.enterText(value, '7');
+      await tester.pumpAndSettle();
+      ack.complete();
+      await settle(tester);
+      expect(
+        find.descendant(of: copy, matching: find.byIcon(Icons.copy_rounded)),
+        findsOneWidget,
+        reason: 'the current result was never copied',
+      );
+      expect(find.text('Copied.'), findsNothing);
+      final copied = (await store.list('recent')).single;
+      expect((copied.body['payload'] as Map)['value'], '70');
+      await waitForCommit(tester);
+      final latest = (await store.list('recent')).single;
+      expect((latest.body['payload'] as Map)['value'], '7');
+    });
+
     List<String> watchClipboard(WidgetTester tester) {
       final copied = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
