@@ -80,6 +80,105 @@ class HabitRate {
   int get percent => possible == 0 ? 0 : (done * 100 / possible).round();
 }
 
+/// The welcome-back window after the app was not opened for a few days.
+///
+/// No blame: it names how long the person was away and which active habits
+/// missed a due day in those days. Days already kept, partly logged, resting
+/// or not due are not misses. Null until the absence is at least 3 calendar
+/// days and something was really missed.
+class HabitReturn {
+  const HabitReturn({
+    required this.awayDays,
+    required this.fromKey,
+    required this.toKey,
+    required this.habitIds,
+  });
+
+  /// Whole calendar days since the last visit.
+  final int awayDays;
+
+  /// First missed day, `YYYY-MM-DD`.
+  final String fromKey;
+
+  /// Last missed day, `YYYY-MM-DD` (yesterday).
+  final String toKey;
+
+  /// Active habits that missed at least one due day in that window.
+  final List<String> habitIds;
+}
+
+HabitReturn? habitReturnAfter({
+  required List<Habit> habits,
+  required List<HabitCheck> checks,
+  required String? lastSeen,
+  required DateTime today,
+  int firstDay = DateTime.saturday,
+}) {
+  if (lastSeen == null || tryParseDateKey(lastSeen) == null) return null;
+  final todayUtc = DateTime.utc(today.year, today.month, today.day);
+  final todayKey = dateKeyOf(todayUtc);
+  final away = daysBetweenKeys(lastSeen, todayKey);
+  if (away < 3) return null;
+  final from = tryParseDateKey(lastSeen)!.add(const Duration(days: 1));
+  final to = todayUtc.subtract(const Duration(days: 1));
+  if (to.isBefore(from)) return null;
+  final byHabit = <String, List<HabitCheck>>{};
+  for (final check in checks) {
+    byHabit.putIfAbsent(check.habitId, () => []).add(check);
+  }
+  final missed = <String>[];
+  for (final habit in habits.where((h) => !h.archived)) {
+    final logged = HabitMath.loggedDays(
+      habit,
+      byHabit[habit.id] ?? const <HabitCheck>[],
+      todayUtc,
+    );
+    final done = <DateTime>{
+      for (final entry in logged.entries)
+        if (entry.value >= habit.goal) entry.key,
+    };
+    var first = from;
+    if (habit.createdAt.millisecondsSinceEpoch > 0) {
+      final created = DateTime.utc(
+        habit.createdAt.year,
+        habit.createdAt.month,
+        habit.createdAt.day,
+      );
+      if (created.isAfter(first)) first = created;
+    }
+    var wasMissed = false;
+    for (
+      var day = first;
+      !day.isAfter(to);
+      day = DateTime.utc(day.year, day.month, day.day + 1)
+    ) {
+      if (habit.pauseOn(day) != null) continue;
+      if (done.contains(day)) continue;
+      final amount = logged[day];
+      if (amount != null && amount > 0) continue;
+      if (habit.weekly) {
+        final week = HabitMath.weekStartOf(day, firstDay: firstDay);
+        final count = done
+            .where((d) => HabitMath.weekStartOf(d, firstDay: firstDay) == week)
+            .length;
+        if (count >= habit.target) continue;
+      } else if (!HabitMath.dueOn(habit, day)) {
+        continue;
+      }
+      wasMissed = true;
+      break;
+    }
+    if (wasMissed) missed.add(habit.id);
+  }
+  if (missed.isEmpty) return null;
+  return HabitReturn(
+    awayDays: away,
+    fromKey: dateKeyOf(from),
+    toKey: dateKeyOf(to),
+    habitIds: List.unmodifiable(missed),
+  );
+}
+
 /// Streaks, weekly targets and summaries.
 ///
 /// One rule, applied to days for a daily habit and to weeks for a weekly

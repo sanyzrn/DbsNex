@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## v2.12.9
 
+- **Habits: every tap answers back.** Checking a habit off, adding to an amount or changing an amount now shows a short confirmation with Undo, so an accidental tap is one touch away from being put back. Changing an amount on a habit’s page no longer says the check-in was removed.
+- **Habits: a gentle welcome back.** After a few days away, Habits offers to mark those days as rest days so the streak stays safe, or to start fresh from today.
 - **Keep your place when pinning.** Pinning or unpinning a note in the middle of Home no longer shifts the current reading position.
 - **Rounded edges follow the cards.** Scrolling content now keeps its rounded cut at both ends, aligned with the card margins rather than the screen edges. The Home refresh panel follows those same margins and corners.
 - **Clearer Home group headings.** Date groups show their note count just like type and tag groups. On narrow screens the count switches to a number to leave room for the title.

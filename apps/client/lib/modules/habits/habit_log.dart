@@ -89,6 +89,21 @@ class HabitLog {
   }
 }
 
+/// One line back after tapping a counted habit: how far today has come, and
+/// when the goal is met — said plainly, ready for Undo beside it.
+String habitAmountMessage(BuildContext context, Habit habit, int done) {
+  final strings = habitsStrings;
+  final name = habit.name.trim().isEmpty
+      ? strings(context, 'untitled')
+      : habit.name.trim();
+  final unit = habit.unit.isEmpty ? strings(context, 'unitTimes') : habit.unit;
+  return strings(
+    context,
+    done >= habit.goal ? 'amountGoalReached' : 'amountLogged',
+    {'name': name, 'done': done, 'goal': habit.goal, 'unit': unit},
+  );
+}
+
 /// The amount sheet: how much of [habit]'s goal [day] has reached, with a
 /// big number, steps up and down, and a way to fill or clear the day.
 /// Returns the new amount, or null when it was left alone.
