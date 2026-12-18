@@ -123,8 +123,8 @@ bool _samePauses(List<HabitPause> a, List<HabitPause> b) {
 /// Gives every habit its missed dates as rest days and re-arms reminders.
 /// The card's window is checked again against the latest checks and plans,
 /// so a card that stayed on screen cannot turn a day kept a moment ago into
-/// rest. Returns the previous habit bodies for [habitUndoReturnRest].
-Future<Map<String, Map<String, Object?>>> habitRestMissedDays(
+/// rest. Returns only the days added by this operation for Undo.
+Future<Map<String, List<String>>> habitRestMissedDays(
   NexModuleStore store,
   AppLocalizations l10n,
   HabitReturn info, {
@@ -141,21 +141,26 @@ Future<Map<String, Map<String, Object?>>> habitRestMissedDays(
     firstDay: readFirstDay(await store.get('settings', 'week')),
   );
   if (latest == null) return const {};
-  final previous = <String, Map<String, Object?>>{};
+  final added = <String, List<String>>{};
   final updated = <Habit>[];
   try {
     for (final entry in latest.missedDays.entries) {
       final body = await store.get('habit', entry.key);
       if (body == null) continue;
       final habit = Habit.fromBody(entry.key, body);
-      final next = habitPauseMissedDays(habit, entry.value);
-      if (_samePauses(habit.pauses, next.pauses)) continue;
-      previous[entry.key] = body;
-      await store.put('habit', entry.key, next.toJson());
+      if (habit.archived) continue;
+      final dates = [
+        for (final key in entry.value)
+          if (!habit.pauses.any((pause) => pause.contains(key))) key,
+      ];
+      if (dates.isEmpty) continue;
+      final next = habitPauseMissedDays(habit, dates);
+      added[entry.key] = List.unmodifiable(dates);
+      await store.put('habit', entry.key, _withRestPauses(body, next.pauses));
       updated.add(next);
     }
   } catch (_) {
-    await habitUndoReturnRest(store, l10n, previous, now: now);
+    await habitUndoReturnRest(store, l10n, added, now: now);
     rethrow;
   }
   for (final habit in updated) {
@@ -165,26 +170,68 @@ Future<Map<String, Map<String, Object?>>> habitRestMissedDays(
       // The record is saved; the reminder catches up on the next start.
     }
   }
-  return previous;
+  return added;
 }
 
-/// Puts every habit body back exactly as it was and re-arms its reminder,
-/// so Undo restores both the data and the reminder state.
+Map<String, Object?> _withRestPauses(
+  Map<String, Object?> body,
+  List<HabitPause> pauses,
+) {
+  final next = {...body};
+  if (pauses.isEmpty) {
+    next.remove('pauses');
+  } else {
+    next['pauses'] = [for (final pause in pauses) pause.toJson()];
+  }
+  return next;
+}
+
+String _offsetRestDay(String key, int days) =>
+    dateKeyOf(tryParseDateKey(key)!.add(Duration(days: days)));
+
+/// Subtracts this operation's days from the live ranges, even if a later
+/// rest touched the old range and the model merged them.
+List<HabitPause> _withoutRestDays(List<HabitPause> pauses, List<String> dates) {
+  final excluded = dates.toSet().toList()..sort();
+  final kept = <HabitPause>[];
+  for (final pause in pauses) {
+    var from = pause.from;
+    for (final key in excluded) {
+      if (key.compareTo(from) < 0) continue;
+      if (key.compareTo(pause.to) > 0) break;
+      if (from != key) {
+        kept.add(HabitPause(from: from, to: _offsetRestDay(key, -1)));
+      }
+      from = _offsetRestDay(key, 1);
+    }
+    if (from.compareTo(pause.to) <= 0) {
+      kept.add(HabitPause(from: from, to: pause.to));
+    }
+  }
+  return kept;
+}
+
+/// Undo only the rest days this receipt added. Keep later edits and
+/// unrelated rests, and never recreate a habit that was deleted.
 Future<void> habitUndoReturnRest(
   NexModuleStore store,
   AppLocalizations l10n,
-  Map<String, Map<String, Object?>> previous, {
+  Map<String, List<String>> added, {
   DateTime? now,
 }) async {
-  for (final entry in previous.entries) {
-    await store.put('habit', entry.key, entry.value);
-  }
-  for (final entry in previous.entries) {
+  for (final entry in added.entries) {
+    final body = await store.get('habit', entry.key);
+    if (body == null) continue;
+    final habit = Habit.fromBody(entry.key, body);
+    final pauses = _withoutRestDays(habit.pauses, entry.value);
+    if (_samePauses(habit.pauses, pauses)) continue;
+    final next = _withRestPauses(body, pauses);
+    await store.put('habit', entry.key, next);
     try {
       await habitArmReminder(
         store,
         l10n,
-        Habit.fromBody(entry.key, entry.value),
+        Habit.fromBody(entry.key, next),
         now: now,
       );
     } catch (_) {
@@ -225,20 +272,16 @@ class _HabitReturnSectionState extends State<HabitReturnSection> {
     final restedMessage = habitsStrings(context, 'returnRested');
     final failedMessage = habitsStrings(context, 'saveError');
     try {
-      final previous = await habitRestMissedDays(
-        widget.store,
-        l10n,
-        widget.info,
-      );
+      final added = await habitRestMissedDays(widget.store, l10n, widget.info);
       if (mounted) setState(() => _busy = false);
       widget.onRestDone();
-      if (previous.isEmpty) return;
+      if (added.isEmpty) return;
       showHabitLogReceipt(
         messenger,
         message: restedMessage,
         undoLabel: undoLabel,
         failedMessage: failedMessage,
-        undo: () => habitUndoReturnRest(widget.store, l10n, previous),
+        undo: () => habitUndoReturnRest(widget.store, l10n, added),
       );
     } catch (_) {
       if (mounted) setState(() => _busy = false);

@@ -640,6 +640,56 @@ void main() {
       ]);
     });
 
+    test(
+      'Undo rest preserves later edits and neighboring rest periods',
+      () async {
+        final store = _ReminderStore();
+        final now = DateTime(2026, 10, 29, 10);
+        final l10n = AppLocalizationsEn();
+        final body = <String, Object?>{
+          'name': 'Stretch',
+          'schedule': 'daily',
+          'createdAt': '2026-10-01T08:00:00',
+          'pauses': [
+            {'from': '2026-10-22', 'to': '2026-10-22'},
+          ],
+        };
+        await store.put('habit', 'h1', body);
+        await store.put('habit', 'h2', body);
+        final info = habitReturnAfter(
+          habits: [Habit.fromBody('h1', body), Habit.fromBody('h2', body)],
+          checks: const [],
+          lastSeen: '2026-10-22',
+          today: now,
+        )!;
+        final receipt = await habitRestMissedDays(store, l10n, info, now: now);
+        final rested = (await store.get('habit', 'h1'))!;
+        expect(rested['pauses'], [
+          {'from': '2026-10-22', 'to': '2026-10-28'},
+        ]);
+        final edited = <String, Object?>{
+          ...rested,
+          'pinned': true,
+          'name': 'Morning stretch',
+          'futureField': {'label': 'keep me'},
+          'pauses': [
+            {'from': '2026-10-22', 'to': '2026-10-30'},
+          ],
+        };
+        await store.put('habit', 'h1', edited);
+        await store.delete('habit', 'h2');
+        await habitUndoReturnRest(store, l10n, receipt, now: now);
+        expect(await store.get('habit', 'h1'), {
+          ...edited,
+          'pauses': [
+            {'from': '2026-10-22', 'to': '2026-10-22'},
+            {'from': '2026-10-29', 'to': '2026-10-30'},
+          ],
+        });
+        expect(await store.get('habit', 'h2'), isNull);
+      },
+    );
+
     test('rest and Undo restore both habit data and reminder state', () async {
       final store = _ReminderStore();
       final now = DateTime(2026, 10, 29, 10);
