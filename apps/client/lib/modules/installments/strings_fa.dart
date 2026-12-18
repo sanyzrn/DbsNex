@@ -312,8 +312,7 @@ const installmentsFA = <String, String>{
   'returnReductionLimit': 'تا {amount} برای این قسط.',
   'returnInvalidReduction': 'مبلغی در محدودهٔ نمایش‌داده‌شده وارد کنید.',
   'returnReceived': 'مبلغ برگشتیِ دریافت‌شده (اختیاری)',
-  'returnReceivedHint':
-      'مبلغی را وارد کنید که به حساب یا اعتبارتان برگشته. اگر هنوز برنگشته، بعداً ثبتش کنید.',
+  'returnReceivedHint': 'مبلغی را وارد کنید که به حساب یا اعتبارتان برگشته. اگر هنوز برنگشته، بعداً ثبتش کنید.',
   'returnReceivedTotal': 'مجموع مبلغ برگشتیِ دریافت‌شده: {amount}',
   'returnOnStatement': 'تغییر ماندهٔ بدهی را در صورتحساب مرتبط ثبت کنید.',
   'returnOpenStatement': 'باز کردن صورتحساب مرتبط',

@@ -307,8 +307,7 @@ const installmentsEN = <String, String>{
   'returnReductionLimit': 'Up to {amount} on this instalment.',
   'returnInvalidReduction': 'Enter an amount within the limit shown.',
   'returnReceived': 'Refund received (optional)',
-  'returnReceivedHint':
-      'Enter what you actually received. You can record it later if it hasn’t arrived yet.',
+  'returnReceivedHint': 'Enter what you actually received. You can record it later if it hasn’t arrived yet.',
   'returnReceivedTotal': 'Refunds received: {amount}',
   'returnOnStatement':
       'Record any change to the balance on the linked statement.',
