@@ -781,43 +781,44 @@ void main() {
     expect(find.text('note A'), findsOneWidget);
   });
 
-  testWidgets('date group edges keep their language-specific gutters', (
-    tester,
-  ) async {
-    await services.captureText('aligned note');
-    await services.refreshTimeline();
+  testWidgets(
+    'date headings mirror their visual gutter without moving the menu',
+    (tester) async {
+      await services.captureText('aligned note');
+      await services.refreshTimeline();
 
-    for (final (locale, label, direction) in [
-      ('en', 'Today', TextDirection.ltr),
-      ('fa', 'امروز', TextDirection.rtl),
-    ]) {
-      await preferences.setLocale(locale);
-      await tester.pumpWidget(
-        NexApp(services: services, preferences: preferences),
-      );
-      await tester.pumpAndSettle();
+      for (final (locale, label, direction) in [
+        ('en', 'Today', TextDirection.ltr),
+        ('fa', 'امروز', TextDirection.rtl),
+      ]) {
+        await preferences.setLocale(locale);
+        await tester.pumpWidget(
+          NexApp(services: services, preferences: preferences),
+        );
+        await tester.pumpAndSettle();
 
-      final cardWidget = tester.getRect(find.byType(NoteCard));
-      final card = Rect.fromLTRB(
-        cardWidget.left + nexCardInsets.left,
-        cardWidget.top + nexCardInsets.top,
-        cardWidget.right - nexCardInsets.right,
-        cardWidget.bottom - nexCardInsets.bottom,
-      );
-      final heading = tester.getRect(find.text(label));
-      final menu = tester.getRect(
-        find.byWidgetPredicate((widget) => widget is PopupMenuButton).first,
-      );
+        final cardWidget = tester.getRect(find.byType(NoteCard));
+        final card = Rect.fromLTRB(
+          cardWidget.left + nexCardInsets.left,
+          cardWidget.top + nexCardInsets.top,
+          cardWidget.right - nexCardInsets.right,
+          cardWidget.bottom - nexCardInsets.bottom,
+        );
+        final heading = tester.getRect(find.text(label));
+        final menu = tester.getRect(
+          find.byWidgetPredicate((widget) => widget is PopupMenuButton).first,
+        );
 
-      if (direction == TextDirection.ltr) {
-        expect(heading.left, closeTo(card.left, 0.5));
-        expect(menu.right, closeTo(card.right, 0.5));
-      } else {
-        expect(heading.right, closeTo(card.right - NexSpacing.md, 0.5));
-        expect(menu.left, closeTo(card.left, 0.5));
+        if (direction == TextDirection.ltr) {
+          expect(heading.left, closeTo(card.left + NexSpacing.md, 0.5));
+          expect(menu.right, closeTo(card.right, 0.5));
+        } else {
+          expect(heading.right, closeTo(card.right - NexSpacing.md, 0.5));
+          expect(menu.left, closeTo(card.left, 0.5));
+        }
       }
-    }
-  });
+    },
+  );
 
   testWidgets('folding a group animates instead of cutting to it', (
     tester,

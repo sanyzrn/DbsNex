@@ -282,9 +282,9 @@ class _GroupHeader extends StatelessWidget {
               ),
               hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.03),
               child: Padding(
-                // Keep the date and menu on their existing sides. On the
-                // Persian phone layout, match the extra inset of the painted
-                // dots inside their unchanged tap target.
+                // Balance the label (or shelf mark) against the painted
+                // menu dots, not the edge of the much wider tap target.
+                // Directional start mirrors the entire heading in RTL.
                 //
                 // Vertically it is weighted 60/40 toward the top. A heading belongs
                 // to what follows it, and even spacing makes it read as floating
@@ -292,9 +292,7 @@ class _GroupHeader extends StatelessWidget {
                 padding: compact
                     ? const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 8)
                     : EdgeInsetsDirectional.fromSTEB(
-                        persian && leading == null && hasMenu
-                            ? NexSpacing.md * 2
-                            : NexSpacing.md,
+                        NexSpacing.md * 2,
                         _headerSpace * 0.6,
                         hasMenu ? 0 : NexSpacing.md,
                         _headerSpace * 0.4,
