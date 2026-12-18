@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Rounded edges follow the cards.** Scrolling content now keeps its rounded cut at both ends, aligned with the card margins rather than the screen edges.
+- **Rounded edges follow the cards.** Scrolling content now keeps its rounded cut at both ends, aligned with the card margins rather than the screen edges. The Home refresh panel follows those same margins and corners.
 
 ## v2.12.8
 

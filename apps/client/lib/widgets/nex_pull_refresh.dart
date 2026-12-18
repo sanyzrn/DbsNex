@@ -40,6 +40,8 @@ class NexPullRefresh extends StatefulWidget {
     this.semanticsLabel,
     this.controller,
     this.completion,
+    this.skyInset = 0,
+    this.skyRadius = 0,
   });
 
   final Future<void> Function() onRefresh;
@@ -51,6 +53,11 @@ class NexPullRefresh extends StatefulWidget {
   final String? semanticsLabel;
   final NexPullRefreshController? controller;
   final NexRefreshOutcome Function()? completion;
+
+  /// Appearance of the painted strip only. The scroll view and gesture
+  /// use the full viewport and keep their original offset and thresholds.
+  final double skyInset;
+  final double skyRadius;
 
   @override
   State<NexPullRefresh> createState() => _NexPullRefreshState();
@@ -287,26 +294,42 @@ class _NexPullRefreshState extends State<NexPullRefresh>
                             ? widget.semanticsLabel
                             : null,
                         liveRegion: _mode == _Mode.refreshing,
-                        child: CustomPaint(
-                          painter: _SkyPainter(
-                            height: offset,
-                            reach: (offset / _threshold).clamp(0.0, 1.0),
-                            armed: _mode != _Mode.dragging,
-                            pop: _pop.value,
-                            loop: _mode == _Mode.refreshing ? _loop.value : 0,
-                            finishing:
-                                _mode == _Mode.done &&
-                                _outcome == NexRefreshOutcome.success,
-                            drift: _drift.value,
-                            sky: Color.alphaBlend(
-                              scheme.onSurface.withValues(alpha: 0.035),
-                              scheme.surfaceContainerLowest,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: widget.skyInset,
+                          ),
+                          child: ClipRRect(
+                            key: const ValueKey('nex-pull-surface'),
+                            borderRadius: BorderRadius.circular(
+                              widget.skyRadius,
                             ),
-                            cloud: scheme.onSurface,
-                            ink: NexBrand.ink(theme.brightness),
-                            accent: _outcome == NexRefreshOutcome.failed
-                                ? scheme.error
-                                : scheme.primary,
+                            clipBehavior: widget.skyRadius == 0
+                                ? Clip.none
+                                : Clip.antiAlias,
+                            child: CustomPaint(
+                              painter: _SkyPainter(
+                                height: offset,
+                                reach: (offset / _threshold).clamp(0.0, 1.0),
+                                armed: _mode != _Mode.dragging,
+                                pop: _pop.value,
+                                loop: _mode == _Mode.refreshing
+                                    ? _loop.value
+                                    : 0,
+                                finishing:
+                                    _mode == _Mode.done &&
+                                    _outcome == NexRefreshOutcome.success,
+                                drift: _drift.value,
+                                sky: Color.alphaBlend(
+                                  scheme.onSurface.withValues(alpha: 0.035),
+                                  scheme.surfaceContainerLowest,
+                                ),
+                                cloud: scheme.onSurface,
+                                ink: NexBrand.ink(theme.brightness),
+                                accent: _outcome == NexRefreshOutcome.failed
+                                    ? scheme.error
+                                    : scheme.primary,
+                              ),
+                            ),
                           ),
                         ),
                       ),

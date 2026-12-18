@@ -284,6 +284,8 @@ extension _TimelineLayout on TimelineScreenState {
                             ? _gridMotion
                             : null,
                         child: _wrapInRefresh(
+                          cardInset: cardInset,
+                          cardRadius: cardRadius,
                           enabled:
                               showSummary &&
                               widget.preferences.briefStyle.usesModel,

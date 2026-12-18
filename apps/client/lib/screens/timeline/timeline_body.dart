@@ -411,7 +411,12 @@ extension _TimelineBody on TimelineScreenState {
     sliver: sliver,
   );
 
-  Widget _wrapInRefresh({required bool enabled, required Widget child}) {
+  Widget _wrapInRefresh({
+    required bool enabled,
+    required double cardInset,
+    required double cardRadius,
+    required Widget child,
+  }) {
     child = Listener(
       onPointerDown: (event) {
         _pinchPointers[event.pointer] = event.localPosition;
@@ -429,6 +434,8 @@ extension _TimelineBody on TimelineScreenState {
     );
     if (!enabled) return child;
     return NexPullRefresh(
+      skyInset: cardInset,
+      skyRadius: cardRadius,
       controller: _pullRefresh,
       completion: () =>
           _pullCancelled ||
