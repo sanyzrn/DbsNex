@@ -358,6 +358,10 @@ void main() {
     });
 
     testWidgets('logging one moment does not lock the others', (tester) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final store = await harness(tester);
       await store.put('medicine', 'm1', {
         'v': 3,

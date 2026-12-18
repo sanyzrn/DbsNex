@@ -5,9 +5,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'local_writes.dart';
 import 'medicine_detail.dart';
-import 'medicine_dialogs.dart';
 import 'medicine_fields.dart';
-import 'medicine_logic.dart';
 import 'medicine_models.dart';
 import 'medicine_repository.dart';
 import 'medicine_schedule.dart';
@@ -61,11 +59,19 @@ class MedicineTodayPage extends StatefulWidget {
 class _MedicineTodayPageState extends State<MedicineTodayPage>
     with WidgetsBindingObserver {
   List<ModuleRecord> _medicines = const [];
-  List<ModuleRecord> _doses = const [];
+  Map<String, ModuleRecord> _logs = const {};
   StreamSubscription<void>? _changes;
   int _loadSeq = 0;
   bool _loading = true;
   bool _loadFailed = false;
+  Timer? _minuteTick;
+  VoidCallback? _hideUndoBanner;
+  String? _offeredDoseId;
+
+  DateTime get _now => (widget.clock?.call() ?? DateTime.now()).toLocal();
+
+  static DateTime _minuteOf(DateTime at) =>
+      DateTime(at.year, at.month, at.day, at.hour, at.minute);
 
   /// The moments a write is in flight for, as `day|medicine|time`. Only
   /// those rows’ buttons wait; the rest of the page stays usable, so
@@ -77,12 +83,15 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _changes = widget.store.changes.listen((_) => unawaited(_load()));
+    _armMinuteTick();
     unawaited(_load());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _minuteTick?.cancel();
+    _hideUndoBanner?.call();
     unawaited(_changes?.cancel());
     super.dispose();
   }
@@ -92,8 +101,22 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
     // A page left open overnight must not still say "today" about
     // yesterday: coming back to the app rereads the day.
     if (state == AppLifecycleState.resumed) {
+      _armMinuteTick();
       unawaited(_load());
+    } else {
+      _minuteTick?.cancel();
     }
+  }
+
+  void _armMinuteTick() {
+    _minuteTick?.cancel();
+    if (widget.clock != null) return;
+    final now = _now;
+    final nextMinute = _minuteOf(now).add(const Duration(minutes: 1));
+    _minuteTick = Timer(nextMinute.difference(now), () {
+      setState(() {});
+      _armMinuteTick();
+    });
   }
 
   Future<void> _load() async {
@@ -105,9 +128,15 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
       if (!mounted || seq != _loadSeq) {
         return;
       }
+      final logs = <String, ModuleRecord>{};
+      for (final dose in doses) {
+        if (MedicineShared.answeredKey(dose) case final key?) {
+          logs.putIfAbsent(key, () => dose);
+        }
+      }
       setState(() {
         _medicines = medicines;
-        _doses = doses;
+        _logs = logs;
         _loading = false;
         _loadFailed = false;
       });
@@ -149,42 +178,60 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
             day: '${at.year}-${at.month}-${at.day}',
             time: time,
             yesterday: yesterday,
-            log: _logFor(medicine.id, at, time),
+            log: _logs[MedicineShared.slotKey(medicine.id, at, time)],
           ),
         );
       }
     }
-    out.sort((a, b) => a.at.compareTo(b.at));
+    out.sort((a, b) {
+      final time = a.at.compareTo(b.at);
+      // Updating stock changes the store's most-recent-first order.
+      return time == 0 ? a.medicine.id.compareTo(b.medicine.id) : time;
+    });
     return out;
   }
 
-  ModuleRecord? _logFor(String medicineId, DateTime at, String time) {
-    for (final dose in MedicineLogic.dosesFor(_doses, medicineId)) {
-      if (MedicineShared.answers(dose, medicineId, at, time)) {
-        return dose;
-      }
-    }
-    return null;
-  }
-
   String _slotKey(_DoseSlot slot) =>
-      '${slot.day}|${slot.medicine.id}|${slot.time}';
+      MedicineShared.slotKey(slot.medicine.id, slot.at, slot.time);
 
   Future<void> _log(_DoseSlot slot, String action) async {
     final key = _slotKey(slot);
-    if (_busySlots.contains(key) || slot.log != null) {
+    if (_busySlots.contains(key) || _logs.containsKey(key)) {
       return;
     }
+    final recordedAt = _now;
     setState(() => _busySlots.add(key));
     try {
-      await MedicineRepository.log(
+      final doseId = await MedicineRepository.log(
         widget.store,
         slot.medicine.id,
         action,
         at: slot.at,
         slot: slot.time,
+        recordedAt: recordedAt,
       );
       await _load();
+      if (!mounted) return;
+      if (doseId == null) {
+        nexShowBanner(
+          context,
+          message: medicineStrings(context, 'slotAlreadyLogged'),
+        );
+        return;
+      }
+      _hideUndoBanner?.call();
+      _offeredDoseId = doseId;
+      final banner = nexShowBanner(
+        context,
+        message: medicineStrings(
+          context,
+          action == MedicineModels.taken ? 'takenSaved' : 'skippedSaved',
+        ),
+        actionLabel: AppLocalizations.of(context).undo,
+        actionKey: const ValueKey('medicine-today-undo'),
+        onAction: () => unawaited(_undoLog(slot, doseId)),
+      );
+      _hideUndoBanner = banner?.hide;
     } catch (_) {
       if (mounted) {
         NexBannerHost.of(context)?.show(
@@ -199,34 +246,33 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
     }
   }
 
-  Future<void> _correct(_DoseSlot slot) async {
-    final log = slot.log;
+  Future<void> _undoLog(_DoseSlot slot, String doseId) async {
     final key = _slotKey(slot);
-    if (_busySlots.contains(key) || log == null) {
+    if (!mounted || _busySlots.contains(key) || _logs[key]?.id != doseId) {
       return;
     }
     setState(() => _busySlots.add(key));
     try {
-      final undo = await MedicineRepository.deleteDose(
+      await MedicineRepository.deleteDose(
         widget.store,
         slot.medicine.id,
-        log.id,
+        doseId,
       );
       if (!mounted) {
         return;
       }
-      MedicineDialogs.offerUndo(
-        NexBannerHost.of(context),
-        medicineStrings(context, 'doseDeleted'),
-        AppLocalizations.of(context).undo,
-        undo,
-      );
+      if (_offeredDoseId == doseId) {
+        _hideUndoBanner?.call();
+        _hideUndoBanner = null;
+        _offeredDoseId = null;
+      }
+      nexShowBanner(context, message: medicineStrings(context, 'logUndone'));
       await _load();
     } catch (_) {
       if (mounted) {
         NexBannerHost.of(context)?.show(
           kind: NexBannerKind.failed,
-          message: medicineStrings(context, 'saveFailed'),
+          message: medicineStrings(context, 'undoFailed'),
         );
       }
     } finally {
@@ -247,22 +293,17 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
   Widget build(BuildContext context) {
     final strings = medicineStrings;
     final theme = Theme.of(context);
-    final now = widget.clock?.call() ?? DateTime.now();
+    final now = _now;
+    final minute = _minuteOf(now);
     final today = _slotsFor(now, yesterday: false);
     final yesterday = _slotsFor(
       DateTime(now.year, now.month, now.day - 1),
       yesterday: true,
     ).where((slot) => slot.log == null).toList();
-    // The one moment to act on: the first open one still ahead. Everything
-    // else on the page is the same panel; this one carries its own heading,
-    // so a full list does not have to be scanned to find it.
-    _DoseSlot? next;
-    for (final slot in today) {
-      if (slot.log == null && !slot.at.isBefore(now)) {
-        next = slot;
-        break;
-      }
-    }
+    final next = today
+        .where((slot) => slot.log == null && !slot.at.isBefore(minute))
+        .firstOrNull;
+    final logged = today.where((slot) => slot.log != null).length;
 
     return Scaffold(
       appBar: NexAppBar(title: Text(strings(context, 'today'))),
@@ -294,38 +335,44 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl,
-              ),
-              children: [
-                for (final slot in today)
-                  _slotRow(
-                    context,
-                    slot,
-                    strings: strings,
-                    isNext: identical(slot, next),
-                  ),
-                if (yesterday.isNotEmpty) ...[
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl + nexBottomInset(context),
+                ),
+                children: [
+                  if (today.isNotEmpty) ...[
+                    _nextDose(context, next, allLogged: logged == today.length),
+                    const SizedBox(height: NexSpacing.lg),
+                    _todayProgress(
+                      context,
+                      total: today.length,
+                      logged: logged,
+                    ),
+                    for (final slot in today) _slotRow(context, slot, minute),
+                  ],
+                  if (yesterday.isNotEmpty) ...[
+                    if (today.isNotEmpty) const SizedBox(height: NexSpacing.md),
+                    Text(
+                      strings(context, 'yesterdayNoRecord'),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    for (final slot in yesterday)
+                      _slotRow(context, slot, minute),
+                  ],
                   const SizedBox(height: NexSpacing.md),
                   Text(
-                    strings(context, 'yesterdayNoRecord'),
-                    style: theme.textTheme.titleSmall,
+                    strings(context, 'safetyNote'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                  for (final slot in yesterday)
-                    _slotRow(context, slot, strings: strings),
                 ],
-                const SizedBox(height: NexSpacing.md),
-                Text(
-                  strings(context, 'safetyNote'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
     );
   }

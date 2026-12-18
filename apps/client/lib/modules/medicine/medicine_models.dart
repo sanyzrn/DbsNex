@@ -53,6 +53,13 @@ class MedicineModels {
         : LocalValues.stamp(value);
   }
 
+  /// Older scheduled logs used `at` for the routine, with no recording
+  /// timestamp. Ordinary logs have always used `at` for the actual entry.
+  static DateTime? readDoseRecordedAt(Map<String, Object?> body) =>
+      readString(body, 'slot').isEmpty
+      ? readDate(body, 'at')
+      : readDate(body, 'recordedAt');
+
   /// A stored calendar day — the day it was written, never shifted — or
   /// null when missing or impossible.
   static DateTime? readDay(Map<String, Object?> body, String key) {
@@ -200,11 +207,13 @@ class MedicineModels {
     required DateTime at,
     int? takenUnits,
     String? slot,
+    DateTime? recordedAt,
   }) => {
     'v': 1,
     'medicineId': medicineId,
     'action': action,
     'at': at.toUtc().toIso8601String(),
+    if (recordedAt != null) 'recordedAt': recordedAt.toUtc().toIso8601String(),
     if (takenUnits != null && takenUnits > 0) 'takenUnits': takenUnits,
     if (slot != null &&
         RegExp(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(slot))

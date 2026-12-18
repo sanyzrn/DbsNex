@@ -2,6 +2,10 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
+## Unreleased
+
+- **Medicine Today at a glance.** See the next scheduled dose and what’s already logged. Record a dose, undo it from the receipt, and see the recording time beside the plan.
+
 ## v2.12.9
 
 - **Keep your place when pinning.** Pinning or unpinning a note in the middle of Home no longer shifts the current reading position.
