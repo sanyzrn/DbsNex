@@ -228,8 +228,7 @@ class _GroupHeader extends StatelessWidget {
   /// or the tag's own dot.
   final Widget? leading;
 
-  /// A shelf names its count open as well as folded: it shows its newest few
-  /// of more, and the number is how many more.
+  /// Date buckets and regular shelves name their count open and folded.
   final bool alwaysCount;
 
   /// A shelf's place among the others, a step at a time. Null for a day, or
@@ -337,8 +336,6 @@ class _GroupHeader extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: NexSpacing.sm),
-                          // Only when folded. Open, the count is the list itself, and a
-                          // number beside a heading you can already read is noise.
                           if (collapsed || compact || alwaysCount)
                             Text(
                               l10n.timelineGroupCount(count),

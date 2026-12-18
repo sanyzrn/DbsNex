@@ -70,7 +70,7 @@ extension _TimelineShelves on TimelineScreenState {
           label: group.label,
           count: group.count,
           leading: _shelfMark(group),
-          alwaysCount: shelf != null && shelf.kind != NexShelfKind.pinned,
+          alwaysCount: shelf?.kind != NexShelfKind.pinned,
           collapsed: _model.collapsedGroups.contains(group.key),
           onToggle: () => unawaited(_toggleGroup(group.key)),
           picking: _selecting,
