@@ -455,7 +455,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         ],
       ),
     );
-    return NexViewportCard(radius: NexRadius.xl, child: card);
+    return card;
   }
 
   VoidCallback? _tapHandlerFor(PlanAgendaEntry entry) => switch (entry.kind) {
@@ -573,7 +573,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
         ],
       ),
     );
-    return NexViewportCard(radius: NexRadius.lg, child: card);
+    return card;
   }
 
   Widget _grid(

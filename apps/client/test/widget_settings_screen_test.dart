@@ -27,30 +27,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Widget settings clears the system strip and clips its cards', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(420, 900);
-    tester.view.devicePixelRatio = 1;
-    tester.view.padding = const FakeViewPadding(bottom: 24);
-    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
-    addTearDown(tester.view.reset);
-    final h = await harness();
-    await pump(
-      tester,
-      h,
-      WidgetSettingsScreen(services: h.services, preferences: h.preferences),
-    );
-    final list = tester.widget<ListView>(find.byType(ListView));
-    final padding = list.padding! as EdgeInsets;
-    expect(padding.bottom, greaterThanOrEqualTo(NexSpacing.lg + 24));
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is ClipRRect && widget.clipper != null,
-      ),
-      findsNWidgets(3),
-    );
-  });
+  testWidgets(
+    'Widget settings clears the system strip and keeps its card corners',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      addTearDown(tester.view.reset);
+      final h = await harness();
+      await pump(
+        tester,
+        h,
+        WidgetSettingsScreen(services: h.services, preferences: h.preferences),
+      );
+      final list = tester.widget<ListView>(find.byType(ListView));
+      final padding = list.padding! as EdgeInsets;
+      expect(padding.bottom, greaterThanOrEqualTo(NexSpacing.lg + 24));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is NexSurface &&
+              widget.borderRadius == BorderRadius.circular(NexRadius.lg) &&
+              widget.clipBehavior == Clip.antiAlias,
+        ),
+        findsNWidgets(3),
+      );
+    },
+  );
 
   testWidgets('overlapping kind chip taps keep both selections', (
     tester,

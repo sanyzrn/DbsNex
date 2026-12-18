@@ -346,7 +346,6 @@ class _ModulesScreenState extends State<ModulesScreen>
               nexDigits('$n', persian: l10n.localeName == 'fa');
           final scheme = theme.colorScheme;
           final browseTile = NexShelfTile(
-            roundAtScrollEdge: true,
             key: const ValueKey('modules-explore'),
             title: l10n.modulesMoreTools,
             subtitle: l10n.modulesBrowse,
@@ -354,19 +353,18 @@ class _ModulesScreenState extends State<ModulesScreen>
             hue: NexHue.violet,
             onTap: () => _selectTab(true),
           );
-          return ListView(
-            controller: _scroll,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.fromLTRB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.lg + nexBottomInset(context),
-            ),
-            children: [
-              NexViewportCard(
-                radius: NexRadius.xl,
-                child: NexSurface(
+          return NexScrollFrame(
+            child: ListView(
+              controller: _scroll,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.lg + nexBottomInset(context),
+              ),
+              children: [
+                NexSurface(
                   color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(NexRadius.xl),
                   child: Padding(
@@ -402,241 +400,243 @@ class _ModulesScreenState extends State<ModulesScreen>
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              NexSearchField(
-                fieldKey: const ValueKey('modules-search'),
-                controller: _search,
-                hintText: l10n.modulesSearchHint,
-                onChanged: (text) => setState(() => _query = text),
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text('${l10n.modulesMine}  ${count(addedCount)}'),
-                    icon: const Icon(Icons.grid_view),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(
-                      '${l10n.modulesExplore}  ${count(everyAvailable.length - addedCount)}',
-                    ),
-                    icon: const Icon(Icons.explore_outlined),
-                  ),
-                ],
-                selected: {_explore},
-                onSelectionChanged: (values) => _selectTab(values.first),
-              ),
-              const SizedBox(height: NexSpacing.lg),
-              if (!catalog) ...[
-                NexShelfHeading(
-                  title: l10n.modulesShelfTitle,
-                  icon: Icons.grid_view,
-                  note: added.isNotEmpty && _details
-                      ? l10n.modulesDetailIntro
-                      : l10n.modulesShelfHint,
-                  trailing: added.isEmpty
-                      ? null
-                      : TextButton.icon(
-                          key: const ValueKey('modules-details'),
-                          onPressed: () => setState(() => _details = !_details),
-                          icon: Icon(
-                            _details ? Icons.grid_view : Icons.bar_chart,
-                          ),
-                          label: Text(
-                            _details
-                                ? l10n.modulesCompactMode
-                                : l10n.modulesDetailMode,
-                          ),
-                        ),
-                ),
-                const SizedBox(height: NexSpacing.sm),
-                if (added.isNotEmpty && _details)
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: Text(l10n.modulesLocalFacts),
-                  ),
-                if (added.isEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.md),
-                    child: Text(
-                      l10n.modulesEmpty,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  browseTile,
-                ] else if (_details)
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cards = [
-                        for (final m in added)
-                          ModuleShelfDetail(
-                            key: ValueKey('details-${m.id}'),
-                            module: m,
-                            services: widget.services,
-                            preferences: widget.preferences,
-                            pinned: widget.preferences.isToolPinned(
-                              'module.${m.id}',
-                            ),
-                            onTap: () => _preview(m),
-                            onLongPress: () => unawaited(_togglePin(m)),
-                            longPressLabel:
-                                widget.preferences.isToolPinned(
-                                  'module.${m.id}',
-                                )
-                                ? l10n.unpinFromHome
-                                : l10n.pinToHome,
-                          ),
-                        browseTile,
-                      ];
-                      if (constraints.maxWidth >= 570) {
-                        return nexShelfPairs(cards);
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: NexSpacing.sm,
-                        children: cards,
-                      );
-                    },
-                  )
-                else
-                  nexShelfPairs([
-                    for (final m in added)
-                      NexShelfTile(
-                        roundAtScrollEdge: true,
-                        key: ValueKey('module-${m.id}-go'),
-                        title: m.title(l10n),
-                        subtitle: m.tagline(l10n),
-                        icon: m.icon,
-                        hue: m.hue,
-                        pinned: widget.preferences.isToolPinned(
-                          'module.${m.id}',
-                        ),
-                        badge: Icons.arrow_forward,
-                        onTap: () => _preview(m),
-                        onLongPress: () => unawaited(_togglePin(m)),
-                        longPressLabel:
-                            widget.preferences.isToolPinned('module.${m.id}')
-                            ? l10n.unpinFromHome
-                            : l10n.pinToHome,
-                      ),
-                    browseTile,
-                  ]),
-              ] else ...[
-                NexShelfHeading(
-                  icon: searching ? Icons.search : Icons.explore_outlined,
-                  title: searching ? l10n.modulesResults : l10n.modulesDiscover,
-                  note: searching ? null : l10n.modulesDiscoverHint,
-                ),
-                const SizedBox(height: NexSpacing.sm),
-                if (!searching)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final kind in [null, ...nexModuleCategories])
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              end: NexSpacing.sm,
-                            ),
-                            child: ChoiceChip(
-                              key: ValueKey('modules-shelf-${kind ?? 'all'}'),
-                              label: Text(l10n.moduleCategory(kind ?? 'all')),
-                              selected: _category == kind,
-                              onSelected: (_) {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                nexTick();
-                                setState(
-                                  () => _category =
-                                      kind != null && _category == kind
-                                      ? null
-                                      : kind,
-                                );
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
                 const SizedBox(height: NexSpacing.md),
-                if (visible.isEmpty && plans.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.modulesSearchEmpty,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (searching) ...[
-                          const SizedBox(height: NexSpacing.xs),
-                          TextButton(
-                            key: const ValueKey('modules-search-clear'),
-                            onPressed: () {
-                              _search.clear();
-                              setState(() => _query = '');
-                            },
-                            child: Text(l10n.clear),
-                          ),
-                        ],
-                      ],
+                NexSearchField(
+                  fieldKey: const ValueKey('modules-search'),
+                  controller: _search,
+                  hintText: l10n.modulesSearchHint,
+                  onChanged: (text) => setState(() => _query = text),
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text('${l10n.modulesMine}  ${count(addedCount)}'),
+                      icon: const Icon(Icons.grid_view),
                     ),
-                  ),
-                for (final m in visible)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-                    child: _CatalogCard(
-                      key: ValueKey('module-${m.id}'),
-                      module: m,
-                      installed: shownOn(m),
-                      phase: m.id == _installing
-                          ? ModuleInstallPhase.installing
-                          : m.id == _removing
-                          ? ModuleInstallPhase.removing
-                          : ModuleInstallPhase.idle,
-                      progress: _run,
-                      pending: m.id == _busy,
-                      onPreview: _busy == null
-                          ? () => _preview(m, animateCatalog: true)
-                          : null,
-                      onToggle: _busy != null
-                          ? null
-                          : shownOn(m)
-                          ? () => _remove(m, animateCatalog: true)
-                          : () => _add(m),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(
+                        '${l10n.modulesExplore}  ${count(everyAvailable.length - addedCount)}',
+                      ),
+                      icon: const Icon(Icons.explore_outlined),
                     ),
-                  ),
-                if (plans.isNotEmpty) ...[
-                  const SizedBox(height: NexSpacing.sm),
+                  ],
+                  selected: {_explore},
+                  onSelectionChanged: (values) => _selectTab(values.first),
+                ),
+                const SizedBox(height: NexSpacing.lg),
+                if (!catalog) ...[
                   NexShelfHeading(
-                    icon: Icons.schedule_outlined,
-                    title: l10n.modulesComing,
+                    title: l10n.modulesShelfTitle,
+                    icon: Icons.grid_view,
+                    note: added.isNotEmpty && _details
+                        ? l10n.modulesDetailIntro
+                        : l10n.modulesShelfHint,
+                    trailing: added.isEmpty
+                        ? null
+                        : TextButton.icon(
+                            key: const ValueKey('modules-details'),
+                            onPressed: () =>
+                                setState(() => _details = !_details),
+                            icon: Icon(
+                              _details ? Icons.grid_view : Icons.bar_chart,
+                            ),
+                            label: Text(
+                              _details
+                                  ? l10n.modulesCompactMode
+                                  : l10n.modulesDetailMode,
+                            ),
+                          ),
                   ),
                   const SizedBox(height: NexSpacing.sm),
-                  for (final plan in plans)
+                  if (added.isNotEmpty && _details)
+                    ListTile(
+                      leading: const Icon(Icons.lock_outline),
+                      title: Text(l10n.modulesLocalFacts),
+                    ),
+                  if (added.isEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                      child: Text(
+                        l10n.modulesEmpty,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    browseTile,
+                  ] else if (_details)
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cards = [
+                          for (final m in added)
+                            ModuleShelfDetail(
+                              key: ValueKey('details-${m.id}'),
+                              module: m,
+                              services: widget.services,
+                              preferences: widget.preferences,
+                              pinned: widget.preferences.isToolPinned(
+                                'module.${m.id}',
+                              ),
+                              onTap: () => _preview(m),
+                              onLongPress: () => unawaited(_togglePin(m)),
+                              longPressLabel:
+                                  widget.preferences.isToolPinned(
+                                    'module.${m.id}',
+                                  )
+                                  ? l10n.unpinFromHome
+                                  : l10n.pinToHome,
+                            ),
+                          browseTile,
+                        ];
+                        if (constraints.maxWidth >= 570) {
+                          return nexShelfPairs(cards);
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: NexSpacing.sm,
+                          children: cards,
+                        );
+                      },
+                    )
+                  else
+                    nexShelfPairs([
+                      for (final m in added)
+                        NexShelfTile(
+                          key: ValueKey('module-${m.id}-go'),
+                          title: m.title(l10n),
+                          subtitle: m.tagline(l10n),
+                          icon: m.icon,
+                          hue: m.hue,
+                          pinned: widget.preferences.isToolPinned(
+                            'module.${m.id}',
+                          ),
+                          badge: Icons.arrow_forward,
+                          onTap: () => _preview(m),
+                          onLongPress: () => unawaited(_togglePin(m)),
+                          longPressLabel:
+                              widget.preferences.isToolPinned('module.${m.id}')
+                              ? l10n.unpinFromHome
+                              : l10n.pinToHome,
+                        ),
+                      browseTile,
+                    ]),
+                ] else ...[
+                  NexShelfHeading(
+                    icon: searching ? Icons.search : Icons.explore_outlined,
+                    title: searching
+                        ? l10n.modulesResults
+                        : l10n.modulesDiscover,
+                    note: searching ? null : l10n.modulesDiscoverHint,
+                  ),
+                  const SizedBox(height: NexSpacing.sm),
+                  if (!searching)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final kind in [null, ...nexModuleCategories])
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: NexSpacing.sm,
+                              ),
+                              child: ChoiceChip(
+                                key: ValueKey('modules-shelf-${kind ?? 'all'}'),
+                                label: Text(l10n.moduleCategory(kind ?? 'all')),
+                                selected: _category == kind,
+                                onSelected: (_) {
+                                  FocusManager.instance.primaryFocus?.unfocus();
+                                  nexTick();
+                                  setState(
+                                    () => _category =
+                                        kind != null && _category == kind
+                                        ? null
+                                        : kind,
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: NexSpacing.md),
+                  if (visible.isEmpty && plans.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.modulesSearchEmpty,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (searching) ...[
+                            const SizedBox(height: NexSpacing.xs),
+                            TextButton(
+                              key: const ValueKey('modules-search-clear'),
+                              onPressed: () {
+                                _search.clear();
+                                setState(() => _query = '');
+                              },
+                              child: Text(l10n.clear),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  for (final m in visible)
                     Padding(
                       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-                      child: _PlanCard(
-                        plan: plan,
-                        wanted: widget.preferences.wantedModules.contains(
-                          plan.id,
-                        ),
-                        onWant: () => unawaited(_want(plan)),
+                      child: _CatalogCard(
+                        key: ValueKey('module-${m.id}'),
+                        module: m,
+                        installed: shownOn(m),
+                        phase: m.id == _installing
+                            ? ModuleInstallPhase.installing
+                            : m.id == _removing
+                            ? ModuleInstallPhase.removing
+                            : ModuleInstallPhase.idle,
+                        progress: _run,
+                        pending: m.id == _busy,
+                        onPreview: _busy == null
+                            ? () => _preview(m, animateCatalog: true)
+                            : null,
+                        onToggle: _busy != null
+                            ? null
+                            : shownOn(m)
+                            ? () => _remove(m, animateCatalog: true)
+                            : () => _add(m),
                       ),
                     ),
-                  const SizedBox(height: NexSpacing.sm),
+                  if (plans.isNotEmpty) ...[
+                    const SizedBox(height: NexSpacing.sm),
+                    NexShelfHeading(
+                      icon: Icons.schedule_outlined,
+                      title: l10n.modulesComing,
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    for (final plan in plans)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                        child: _PlanCard(
+                          plan: plan,
+                          wanted: widget.preferences.wantedModules.contains(
+                            plan.id,
+                          ),
+                          onWant: () => unawaited(_want(plan)),
+                        ),
+                      ),
+                    const SizedBox(height: NexSpacing.sm),
+                  ],
+                  _SuggestRow(onTap: _suggest),
                 ],
-                _SuggestRow(onTap: _suggest),
               ],
-            ],
+            ),
           );
         },
       ),
@@ -654,30 +654,27 @@ class _SuggestRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return NexViewportCard(
-      radius: NexRadius.lg,
-      child: NexSurface(
-        color: scheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const ValueKey('modules-suggest'),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(NexSpacing.md),
-            child: Row(
-              children: [
-                Icon(Icons.lightbulb_outline, color: scheme.primary),
-                const SizedBox(width: NexSpacing.md),
-                Expanded(
-                  child: Text(
-                    l10n.modulesSuggest,
-                    style: theme.textTheme.titleSmall,
-                  ),
+    return NexSurface(
+      color: scheme.primary.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(NexRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('modules-suggest'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(NexSpacing.md),
+          child: Row(
+            children: [
+              Icon(Icons.lightbulb_outline, color: scheme.primary),
+              const SizedBox(width: NexSpacing.md),
+              Expanded(
+                child: Text(
+                  l10n.modulesSuggest,
+                  style: theme.textTheme.titleSmall,
                 ),
-                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-              ],
-            ),
+              ),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            ],
           ),
         ),
       ),

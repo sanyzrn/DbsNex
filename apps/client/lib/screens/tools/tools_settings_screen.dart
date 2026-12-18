@@ -35,60 +35,63 @@ class ToolsSettingsScreen extends StatelessWidget {
             onPressed: () =>
                 unawaited(nexToggleToolPin(context, preferences, tool)),
           );
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.lg + nexBottomInset(context),
-            ),
-            children: [
-              NexShelfHeading(
-                icon: Icons.push_pin_outlined,
-                title: l.moduleSettingsHome,
-                note: pinned.length > 1 ? l.moduleSettingsHomeHint : null,
+          return NexScrollFrame(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.lg + nexBottomInset(context),
               ),
-              const SizedBox(height: NexSpacing.sm),
-              if (pinned.isEmpty)
-                Text(
-                  l.moduleSettingsHomeEmpty,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                )
-              else
-                NexToolPinRows(
-                  listKey: 'arrange-private',
-                  tools: pinned,
-                  trailing: pin,
-                  onReorder: pinned.length < 2
-                      ? null
-                      : (ids) => unawaited(preferences.reorderPinnedTools(ids)),
-                ),
-              if (unpinned.isNotEmpty) ...[
-                const SizedBox(height: NexSpacing.lg),
+              children: [
                 NexShelfHeading(
-                  icon: Icons.lock_outline,
-                  title: l.toolsUnpinned,
+                  icon: Icons.push_pin_outlined,
+                  title: l.moduleSettingsHome,
+                  note: pinned.length > 1 ? l.moduleSettingsHomeHint : null,
                 ),
                 const SizedBox(height: NexSpacing.sm),
-                NexToolPinRows(
-                  listKey: 'pin-private',
-                  tools: unpinned,
-                  trailing: pin,
-                ),
-              ],
-              if (pinned.length > 1) ...[
-                const SizedBox(height: NexSpacing.lg),
-                Text(
-                  l.modulesGripHelp,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (pinned.isEmpty)
+                  Text(
+                    l.moduleSettingsHomeEmpty,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  NexToolPinRows(
+                    listKey: 'arrange-private',
+                    tools: pinned,
+                    trailing: pin,
+                    onReorder: pinned.length < 2
+                        ? null
+                        : (ids) =>
+                              unawaited(preferences.reorderPinnedTools(ids)),
                   ),
-                ),
+                if (unpinned.isNotEmpty) ...[
+                  const SizedBox(height: NexSpacing.lg),
+                  NexShelfHeading(
+                    icon: Icons.lock_outline,
+                    title: l.toolsUnpinned,
+                  ),
+                  const SizedBox(height: NexSpacing.sm),
+                  NexToolPinRows(
+                    listKey: 'pin-private',
+                    tools: unpinned,
+                    trailing: pin,
+                  ),
+                ],
+                if (pinned.length > 1) ...[
+                  const SizedBox(height: NexSpacing.lg),
+                  Text(
+                    l.modulesGripHelp,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           );
         },
       ),

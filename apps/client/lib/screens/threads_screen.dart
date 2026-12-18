@@ -103,21 +103,22 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
                 label: Text(l10n.threadNew),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.only(
-                bottom: NexSpacing.sm + nexBottomInset(context),
-              ),
-              children: [
-                NexCollectionHero(
-                  roundViewportEdge: true,
-                  icon: Icons.timeline_outlined,
-                  color: NexHue.teal.on(context),
-                  count: threads.length,
-                  title: l10n.threads,
-                  hint: l10n.threadsHint,
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.only(
+                  bottom: NexSpacing.sm + nexBottomInset(context),
                 ),
-                for (final thread in threads) _card(thread, l10n),
-              ],
+                children: [
+                  NexCollectionHero(
+                    icon: Icons.timeline_outlined,
+                    color: NexHue.teal.on(context),
+                    count: threads.length,
+                    title: l10n.threads,
+                    hint: l10n.threadsHint,
+                  ),
+                  for (final thread in threads) _card(thread, l10n),
+                ],
+              ),
             ),
     );
   }
@@ -128,7 +129,6 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
     final beads = thread.noteCount.clamp(0, 12);
     final last = thread.lastActivityAt;
     return NexCollectionTile(
-      roundViewportEdge: true,
       key: ValueKey('thread-${thread.id}'),
       accent: NexHue.teal.on(context),
       leading: NexCollectionSquare(
@@ -310,44 +310,44 @@ class _ThreadScreenState extends State<ThreadScreen> {
           ? const SizedBox.shrink()
           : notes.isEmpty
           ? Center(child: Text(l10n.threadEmpty))
-          : ListView.separated(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.sm,
-                NexSpacing.md,
-                NexSpacing.lg + nexBottomInset(context),
-              ),
-              itemCount: notes.length,
-              separatorBuilder: (_, _) => const SizedBox(height: NexSpacing.sm),
-              itemBuilder: (context, index) {
-                final note = notes[index];
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: NexViewportCard(
-                        radius: NexRadius.lg,
+          : NexScrollFrame(
+              child: ListView.separated(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.sm,
+                  NexSpacing.md,
+                  NexSpacing.lg + nexBottomInset(context),
+                ),
+                itemCount: notes.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: NexSpacing.sm),
+                itemBuilder: (context, index) {
+                  final note = notes[index];
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
                         child: NoteCard(
                           note: note,
                           strings: cardStrings,
                           onTap: () => unawaited(_open(note)),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: l10n.threadRemoveNote,
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () async {
-                        await widget.services.removeFromThread(
-                          widget.thread.id,
-                          note.id,
-                        );
-                        await _reload();
-                      },
-                    ),
-                  ],
-                );
-              },
+                      IconButton(
+                        tooltip: l10n.threadRemoveNote,
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () async {
+                          await widget.services.removeFromThread(
+                            widget.thread.id,
+                            note.id,
+                          );
+                          await _reload();
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
     );
   }

@@ -274,19 +274,18 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ],
         ),
-        body: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            NexSpacing.md,
-            NexSpacing.sm,
-            NexSpacing.md,
-            NexSpacing.lg + nexBottomInset(context),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              NexViewportCard(
-                radius: NexRadius.xl,
-                child: ProfileHeader(
+        body: NexScrollFrame(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.md,
+              NexSpacing.lg + nexBottomInset(context),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ProfileHeader(
                   photo: photoFile,
                   name: _name.text,
                   bio: _bio.text,
@@ -302,71 +301,68 @@ class _ProfileScreenState extends State<ProfileScreen>
                       : profileBirthdayCountdown(l10n, birthday.daysUntil),
                   onPhoto: () => unawaited(_choosePhoto(hasPhoto)),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.lg),
-              NexAutoDirection(
-                controller: _name,
-                builder: (context, direction) => TextField(
+                const SizedBox(height: NexSpacing.lg),
+                NexAutoDirection(
                   controller: _name,
-                  selectionWidthStyle: BoxWidthStyle.tight,
-                  contextMenuBuilder: nexReadingMenu,
-                  maxLength: 40,
-                  textDirection: direction,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.yourName,
-                    prefixIcon: const Icon(Icons.badge_outlined),
+                  builder: (context, direction) => TextField(
+                    controller: _name,
+                    selectionWidthStyle: BoxWidthStyle.tight,
+                    contextMenuBuilder: nexReadingMenu,
+                    maxLength: 40,
+                    textDirection: direction,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: l10n.yourName,
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              _BirthdayRow(
-                text: _birthday == null
-                    ? l10n.profileBirthdayEmpty
-                    : [
-                        nexDisplayDate(
-                          _birthday!,
-                          solar: widget.preferences.solarCalendar,
-                          persian: persian,
-                        ),
-                        l10n.profileAge(
-                          nexDigits('${birthday!.age}', persian: persian),
-                        ),
-                      ].join(' · '),
-                onTap: _pickBirthday,
-                onClear: _birthday == null
-                    ? null
-                    : () {
-                        setState(() => _birthday = null);
-                        _snapshot();
-                      },
-              ),
-              const SizedBox(height: NexSpacing.lg),
-              // No icon in front: beside a box several lines tall it either
-              // floats in the middle or has to be pushed up by hand, and the
-              // label was never where the icon ended up.
-              NexTextField(
-                controller: _bio,
-                maxLength: 300,
-                minLines: 3,
-                maxLines: 6,
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  labelText: l10n.profileBio,
-                  hintText: l10n.profileBioHint,
-                  alignLabelWithHint: true,
+                const SizedBox(height: NexSpacing.sm),
+                _BirthdayRow(
+                  text: _birthday == null
+                      ? l10n.profileBirthdayEmpty
+                      : [
+                          nexDisplayDate(
+                            _birthday!,
+                            solar: widget.preferences.solarCalendar,
+                            persian: persian,
+                          ),
+                          l10n.profileAge(
+                            nexDigits('${birthday!.age}', persian: persian),
+                          ),
+                        ].join(' · '),
+                  onTap: _pickBirthday,
+                  onClear: _birthday == null
+                      ? null
+                      : () {
+                          setState(() => _birthday = null);
+                          _snapshot();
+                        },
                 ),
-              ),
-              const SizedBox(height: NexSpacing.xl),
-              NexViewportCard(
-                radius: NexRadius.xl,
-                child: ProfilePortrait(
+                const SizedBox(height: NexSpacing.lg),
+                // No icon in front: beside a box several lines tall it either
+                // floats in the middle or has to be pushed up by hand, and the
+                // label was never where the icon ended up.
+                NexTextField(
+                  controller: _bio,
+                  maxLength: 300,
+                  minLines: 3,
+                  maxLines: 6,
+                  textInputAction: TextInputAction.newline,
+                  decoration: InputDecoration(
+                    labelText: l10n.profileBio,
+                    hintText: l10n.profileBioHint,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.xl),
+                ProfilePortrait(
                   key: _portraitAnchor,
                   services: widget.services,
                   preferences: widget.preferences,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -389,68 +385,65 @@ class _BirthdayRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final onClear = this.onClear;
-    return NexViewportCard(
-      radius: NexRadius.lg,
-      child: NexSurface(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const ValueKey('profile-birthday'),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.xs,
-              NexSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: scheme.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(NexRadius.md),
-                  ),
-                  child: Icon(
-                    Icons.cake_outlined,
-                    size: 20,
-                    color: scheme.onTertiaryContainer,
-                  ),
+    return NexSurface(
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(NexRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('profile-birthday'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.xs,
+            NexSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(NexRadius.md),
                 ),
-                const SizedBox(width: NexSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.profileBirthday,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      Text(
-                        text,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  Icons.cake_outlined,
+                  size: 20,
+                  color: scheme.onTertiaryContainer,
                 ),
-                if (onClear != null)
-                  IconButton(
-                    tooltip: l10n.clear,
-                    onPressed: onClear,
-                    icon: const Icon(Icons.close),
-                  )
-                else
-                  const Padding(
-                    padding: EdgeInsets.all(NexSpacing.sm),
-                    child: Icon(Icons.chevron_right),
-                  ),
-              ],
-            ),
+              ),
+              const SizedBox(width: NexSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.profileBirthday,
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    Text(
+                      text,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onClear != null)
+                IconButton(
+                  tooltip: l10n.clear,
+                  onPressed: onClear,
+                  icon: const Icon(Icons.close),
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.all(NexSpacing.sm),
+                  child: Icon(Icons.chevron_right),
+                ),
+            ],
           ),
         ),
       ),

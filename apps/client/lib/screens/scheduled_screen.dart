@@ -124,21 +124,22 @@ class _ScheduledScreenState extends State<ScheduledScreen>
           icon: Icons.schedule_send_outlined,
           message: l10n.scheduledEmpty,
         ),
-        _ => ListView(
-          padding: EdgeInsets.only(
-            bottom: NexSpacing.md + nexBottomInset(context),
-          ),
-          children: [
-            NexCollectionHero(
-              roundViewportEdge: true,
-              icon: Icons.schedule_send_outlined,
-              color: hue,
-              count: notes.length,
-              title: l10n.scheduledTitle,
-              hint: l10n.scheduledSubtitle,
+        _ => NexScrollFrame(
+          child: ListView(
+            padding: EdgeInsets.only(
+              bottom: NexSpacing.md + nexBottomInset(context),
             ),
-            for (final note in notes) _card(note, hue),
-          ],
+            children: [
+              NexCollectionHero(
+                icon: Icons.schedule_send_outlined,
+                color: hue,
+                count: notes.length,
+                title: l10n.scheduledTitle,
+                hint: l10n.scheduledSubtitle,
+              ),
+              for (final note in notes) _card(note, hue),
+            ],
+          ),
         ),
       },
     );
@@ -153,7 +154,6 @@ class _ScheduledScreenState extends State<ScheduledScreen>
     final gone = DateTime.now().toUtc().difference(note.writtenAt).inMinutes;
     final days = nexDaysUntil(note.releaseAt.toLocal());
     return NexCollectionTile(
-      roundViewportEdge: true,
       key: ValueKey('scheduled-${note.id}'),
       leading: NexCollectionSquare(
         icon: Icons.schedule_send_outlined,

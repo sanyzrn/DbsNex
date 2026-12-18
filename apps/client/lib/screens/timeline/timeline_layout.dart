@@ -461,6 +461,7 @@ extension _TimelineLayout on TimelineScreenState {
                                   key: const ValueKey('filter-header'),
                                   pinned: true,
                                   delegate: _FilterRowHeader(
+                                    roundPinnedEdge: true,
                                     visible: !_searching,
                                     lineKey: _stickyLine,
                                     below: TimelineStickyDay(

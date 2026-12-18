@@ -8,6 +8,7 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
     required this.extent,
     this.below,
     this.lineKey,
+    this.roundPinnedEdge = false,
   });
 
   final Widget child;
@@ -19,6 +20,7 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
 
   /// On the row's own box, so the sticky day can find where the row ends.
   final Key? lineKey;
+  final bool roundPinnedEdge;
 
   static const _belowHeight = 44.0;
 
@@ -37,53 +39,69 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
   /// Let the page background continue beneath the resting row. Only the
   /// pinned row needs a solid backing to keep scrolled notes from showing.
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
-      Stack(
-        key: lineKey,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(child: _row(context, shrinkOffset, overlaps)),
-          // A fixed box, so the chip's own relayout — a longer date, a
-          // shorter one — stops at it. Otherwise it reached this header,
-          // and a pinned header rebuilds its content whenever it relays out.
-          if (below case final below?)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: extent,
-              height: _belowHeight,
-              child: below,
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final coversContent = visible && (overlaps || shrinkOffset > 0);
+    final surface = Theme.of(context).colorScheme.surface;
+    return Stack(
+      key: lineKey,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: _row(surface, coversContent)),
+        if (roundPinnedEdge && coversContent)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: extent,
+            height: NexRadius.xl,
+            child: IgnorePointer(
+              child: CustomPaint(
+                key: const ValueKey('pinned-tag-edge'),
+                painter: _PinnedTagEdgePainter(surface),
+              ),
             ),
-        ],
-      );
-
-  Widget _row(BuildContext context, double shrinkOffset, bool overlaps) =>
-      DecoratedBox(
-        key: const ValueKey('filter-header-background'),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: overlaps || shrinkOffset > 0
-                ? [
-                    Theme.of(context).colorScheme.surface,
-                    Theme.of(context).colorScheme.surface.withValues(alpha: 0),
-                  ]
-                : [Colors.transparent, Colors.transparent],
-            stops: const [0.6, 1],
           ),
-        ),
-        // Filling the extent, not sized to the row. The extent is worked out
-        // from the text size, and at the largest sizes the row itself stops
-        // growing sooner; a header painted shorter than it lays out is an
-        // invalid sliver, which took the whole timeline down.
-        // At the start, level with the cards and the greeting above. Centred,
-        // a row holding only "All" and the filter button floated in the
-        // middle of the screen with nothing to line up with.
-        child: SizedBox.expand(
-          child: Align(alignment: AlignmentDirectional.topStart, child: child),
-        ),
-      );
+        // A fixed box, so the chip's own relayout — a longer date, a
+        // shorter one — stops at it. Otherwise it reached this header,
+        // and a pinned header rebuilds its content whenever it relays out.
+        if (below case final below?)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: extent,
+            height: _belowHeight,
+            child: below,
+          ),
+      ],
+    );
+  }
+
+  Widget _row(Color surface, bool coversContent) => DecoratedBox(
+    key: const ValueKey('filter-header-background'),
+    decoration: BoxDecoration(
+      color: roundPinnedEdge && coversContent ? surface : null,
+      // Preserve the original hairline for the layout without a tag row.
+      gradient: roundPinnedEdge
+          ? null
+          : LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: coversContent
+                  ? [surface, surface.withValues(alpha: 0)]
+                  : [Colors.transparent, Colors.transparent],
+              stops: const [0.6, 1],
+            ),
+    ),
+    // Filling the extent, not sized to the row. The extent is worked out
+    // from the text size, and at the largest sizes the row itself stops
+    // growing sooner; a header painted shorter than it lays out is an
+    // invalid sliver, which took the whole timeline down.
+    // At the start, level with the cards and the greeting above. Centred,
+    // a row holding only "All" and the filter button floated in the
+    // middle of the screen with nothing to line up with.
+    child: SizedBox.expand(
+      child: Align(alignment: AlignmentDirectional.topStart, child: child),
+    ),
+  );
 
   /// Always, and for the same reason as [SearchFieldHeader].
   ///
@@ -93,6 +111,33 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
   /// that is relying on a widget never gaining an `operator ==`.
   @override
   bool shouldRebuild(_FilterRowHeader old) => true;
+}
+
+/// Paint only the two corners outside the rounded opening. The centre stays
+/// transparent. This mask moves with the header, never with individual cards,
+/// and does not change the pinned extent or the scrollable hit area.
+class _PinnedTagEdgePainter extends CustomPainter {
+  const _PinnedTagEdgePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final radius = Radius.circular(math.min(size.height, size.width / 2));
+    final mask = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(bounds)
+      ..addRRect(
+        RRect.fromRectAndCorners(bounds, topLeft: radius, topRight: radius),
+      );
+    canvas.drawPath(mask, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_PinnedTagEdgePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// What the filter sheet came back with.

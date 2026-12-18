@@ -56,12 +56,12 @@ form that is not a whole page.
   to a page that doesn't need one.
 - Use `NexSpacing.md` side gutters and the existing `NexRadius` for cards.
   Keep them consistent even on a short page that fits without scrolling.
-- On vertical scrolling pages with rounded card surfaces, wrap each existing
-  card (or intact grouped surface) in `NexViewportCard`, with the same radius.
-  A partially visible card rounds only its new cut edge at the top or bottom
-  of the viewport. Keep existing layout, spacing, gesture targets and fixed
-  bars; do not round the whole viewport or create scrolling just for this
-  effect. Settings home is the reference (`settings_viewport_edges_test.dart`).
+- Use one fixed rounded viewport for page content: `NexScrollFrame` around
+  the existing scroll view and its in-body overlays. Keep the original radius
+  of each card, fixed headers and bottom controls, gestures and padding.
+  Do not add a per-card clip that depends on the scroll offset or add
+  scrolling to a short page just to get the frame. Home uses the same fixed
+  shape around its live contents and transition overlays.
 
 ## 3. Dialogs
 

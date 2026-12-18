@@ -65,8 +65,7 @@ class PlanAgendaTile extends StatelessWidget {
           );
 
     const clockWidth = NexSpacing.xl * 2;
-    return NexViewportCard(
-      radius: NexRadius.lg,
+    return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.sm),
       child: NexSurface(
         key: ValueKey('plan-entry-${entry.id}'),

@@ -83,21 +83,22 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
                 label: Text(l10n.createTag),
               ),
             )
-          : ListView(
-              // Clear of the add button at the bottom, as well as the
-              // system's own strip.
-              padding: EdgeInsets.only(bottom: 88 + nexBottomInset(context)),
-              children: [
-                NexCollectionHero(
-                  roundViewportEdge: true,
-                  icon: Icons.sell_outlined,
-                  color: NexHue.violet.on(context),
-                  count: loaded.length,
-                  title: l10n.tags,
-                  hint: l10n.tagsHint,
-                ),
-                for (final value in loaded) _card(value, loaded, l10n),
-              ],
+          : NexScrollFrame(
+              child: ListView(
+                // Clear of the add button at the bottom, as well as the
+                // system's own strip.
+                padding: EdgeInsets.only(bottom: 88 + nexBottomInset(context)),
+                children: [
+                  NexCollectionHero(
+                    icon: Icons.sell_outlined,
+                    color: NexHue.violet.on(context),
+                    count: loaded.length,
+                    title: l10n.tags,
+                    hint: l10n.tagsHint,
+                  ),
+                  for (final value in loaded) _card(value, loaded, l10n),
+                ],
+              ),
             ),
     );
   }
@@ -109,7 +110,6 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
     final colour = nexParseTagColor(value.tag.color);
     final most = all.fold<int>(1, (m, t) => t.count > m ? t.count : m);
     return NexCollectionTile(
-      roundViewportEdge: true,
       key: ValueKey('tag-${value.tag.id}'),
       accent: colour ?? scheme.outline,
       leading: Container(

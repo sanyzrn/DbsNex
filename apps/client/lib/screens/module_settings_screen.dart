@@ -102,101 +102,103 @@ class _ModuleSettingsScreenState extends State<ModuleSettingsScreen> {
             onPressed: () =>
                 unawaited(nexToggleToolPin(context, preferences, tool)),
           );
-          return CustomScrollView(
-            slivers: [
-              _PinnedSection(
-                pinCount: pinned.length,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    NexSpacing.md,
-                    NexSpacing.sm,
+          return NexScrollFrame(
+            child: CustomScrollView(
+              slivers: [
+                _PinnedSection(
+                  pinCount: pinned.length,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NexSpacing.md,
+                      NexSpacing.sm,
+                      NexSpacing.md,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          l.modulesArrangePin,
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                        Text(l.modulesSettingsIntro, style: quiet),
+                        const SizedBox(height: NexSpacing.lg),
+                        NexShelfHeading(
+                          icon: Icons.push_pin_outlined,
+                          title: l.moduleSettingsHome,
+                          note: pinned.length < 2
+                              ? null
+                              : l.moduleSettingsHomeHint,
+                        ),
+                        const SizedBox(height: NexSpacing.sm),
+                        if (pinned.isEmpty)
+                          Text(l.modulesNoPins, style: quiet)
+                        else
+                          NexToolPinRows(
+                            listKey: 'arrange-home',
+                            tools: pinned,
+                            trailing: pin,
+                            onManage: _manage,
+                            onReorder: pinned.length < 2
+                                ? null
+                                : (ids) => unawaited(
+                                    preferences.reorderPinnedTools(ids),
+                                  ),
+                          ),
+                        const SizedBox(height: NexSpacing.lg),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
                     NexSpacing.md,
                     0,
+                    NexSpacing.md,
+                    NexSpacing.lg + nexBottomInset(context),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  sliver: SliverList.list(
                     children: [
-                      Text(
-                        l.modulesArrangePin,
-                        style: theme.textTheme.headlineMedium,
-                      ),
-                      Text(l.modulesSettingsIntro, style: quiet),
-                      const SizedBox(height: NexSpacing.lg),
                       NexShelfHeading(
-                        icon: Icons.push_pin_outlined,
-                        title: l.moduleSettingsHome,
-                        note: pinned.length < 2
+                        icon: Icons.extension_outlined,
+                        title: l.moduleSettingsYours,
+                        note: modules.length < 2
                             ? null
-                            : l.moduleSettingsHomeHint,
+                            : l.moduleSettingsYoursHint,
                       ),
                       const SizedBox(height: NexSpacing.sm),
-                      if (pinned.isEmpty)
-                        Text(l.modulesNoPins, style: quiet)
+                      if (modules.isEmpty)
+                        Text(l.moduleSettingsNoModules, style: quiet)
                       else
                         NexToolPinRows(
-                          listKey: 'arrange-home',
-                          tools: pinned,
+                          listKey: 'arrange-modules',
+                          tools: modules,
                           trailing: pin,
                           onManage: _manage,
-                          onReorder: pinned.length < 2
+                          onReorder: modules.length < 2
                               ? null
                               : (ids) => unawaited(
-                                  preferences.reorderPinnedTools(ids),
+                                  preferences.setModuleOrder(
+                                    _reordered(preferences.moduleOrder, [
+                                      for (final id in ids)
+                                        id.substring('module.'.length),
+                                    ]),
+                                  ),
                                 ),
                         ),
-                      const SizedBox(height: NexSpacing.lg),
+                      if (modules.length > 1 || pinned.length > 1) ...[
+                        const SizedBox(height: NexSpacing.lg),
+                        Text(
+                          l.modulesGripHelp,
+                          textAlign: TextAlign.center,
+                          style: quiet,
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  NexSpacing.md,
-                  0,
-                  NexSpacing.md,
-                  NexSpacing.lg + nexBottomInset(context),
-                ),
-                sliver: SliverList.list(
-                  children: [
-                    NexShelfHeading(
-                      icon: Icons.extension_outlined,
-                      title: l.moduleSettingsYours,
-                      note: modules.length < 2
-                          ? null
-                          : l.moduleSettingsYoursHint,
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    if (modules.isEmpty)
-                      Text(l.moduleSettingsNoModules, style: quiet)
-                    else
-                      NexToolPinRows(
-                        listKey: 'arrange-modules',
-                        tools: modules,
-                        trailing: pin,
-                        onManage: _manage,
-                        onReorder: modules.length < 2
-                            ? null
-                            : (ids) => unawaited(
-                                preferences.setModuleOrder(
-                                  _reordered(preferences.moduleOrder, [
-                                    for (final id in ids)
-                                      id.substring('module.'.length),
-                                  ]),
-                                ),
-                              ),
-                      ),
-                    if (modules.length > 1 || pinned.length > 1) ...[
-                      const SizedBox(height: NexSpacing.lg),
-                      Text(
-                        l.modulesGripHelp,
-                        textAlign: TextAlign.center,
-                        style: quiet,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),

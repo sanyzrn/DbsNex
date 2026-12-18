@@ -258,21 +258,22 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
               icon: Icons.delete_outline,
               message: l10n.recentlyDeletedEmpty,
             )
-          : ListView(
-              padding: EdgeInsets.only(
-                bottom: NexSpacing.md + nexBottomInset(context),
-              ),
-              children: [
-                NexCollectionHero(
-                  roundViewportEdge: true,
-                  icon: Icons.delete_outline,
-                  color: NexHue.rose.on(context),
-                  count: loaded.length,
-                  title: l10n.trash,
-                  hint: l10n.trashRetention,
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.only(
+                  bottom: NexSpacing.md + nexBottomInset(context),
                 ),
-                for (final note in loaded) _card(note, l10n),
-              ],
+                children: [
+                  NexCollectionHero(
+                    icon: Icons.delete_outline,
+                    color: NexHue.rose.on(context),
+                    count: loaded.length,
+                    title: l10n.trash,
+                    hint: l10n.trashRetention,
+                  ),
+                  for (final note in loaded) _card(note, l10n),
+                ],
+              ),
             ),
     );
   }
@@ -287,7 +288,6 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
         ? _keep
         : (_keep + nexDaysUntil(deleted)).clamp(0, _keep);
     return NexCollectionTile(
-      roundViewportEdge: true,
       key: ValueKey('trash-${note.id}'),
       leading: NexNoteKindSquare(type: note.type),
       title: Text(nexNoteHeadline(note, l10n)),
