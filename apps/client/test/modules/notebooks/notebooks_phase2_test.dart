@@ -178,7 +178,7 @@ void main() {
           const ValueKey('pick-template-my_library-books'),
         );
         await tester.ensureVisible(tile);
-        expect(tester.widget<InkWell>(tile).onTap, isNotNull);
+        expect(tester.widget<ListTile>(tile).onTap, isNotNull);
         expect(find.text('به‌زودی'), findsNothing);
         await tester.tap(tile);
         await tester.pumpAndSettle();
@@ -218,6 +218,8 @@ void main() {
             ValueKey('pick-template-$familyId-$templateKey'),
           );
           await tester.ensureVisible(tile);
+          await tester.pumpAndSettle();
+          expect(tile.hitTestable(), findsOneWidget);
           await tester.tap(tile);
           await tester.pumpAndSettle();
           await tester.enterText(
