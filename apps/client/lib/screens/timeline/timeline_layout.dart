@@ -2,6 +2,22 @@ part of '../timeline_screen.dart';
 
 /// The screen's frame: app bar, list and bottom bar.
 extension _TimelineLayout on TimelineScreenState {
+  Widget _homeTheme(BuildContext context) {
+    final base = Theme.of(context);
+    final prefs = widget.preferences;
+    final palette = base.brightness == Brightness.light
+        ? NexFlatHomePalette.light
+        : prefs.appearanceMode == NexAppearanceMode.night
+        ? NexFlatHomePalette.night
+        : NexFlatHomePalette.dark;
+    return Theme(
+      data: prefs.homeFlatCards && !MediaQuery.highContrastOf(context)
+          ? palette.applyTo(base)
+          : base,
+      child: Builder(builder: _screen),
+    );
+  }
+
   Widget _screen(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // A wide window: the rail has the wordmark and the tags, and the notes are
@@ -93,7 +109,7 @@ extension _TimelineLayout on TimelineScreenState {
                                 filterCount: _search.activeFilterCount,
                                 onShowFilters: () => unawaited(
                                   nexShowSearchFilterSheet(
-                                    context,
+                                    this.context,
                                     search: _search,
                                     preferences: widget.preferences,
                                   ),
@@ -371,7 +387,7 @@ extension _TimelineLayout on TimelineScreenState {
                                     ),
                                     onShowFilters: () => unawaited(
                                       nexShowSearchFilterSheet(
-                                        context,
+                                        this.context,
                                         search: _search,
                                         preferences: widget.preferences,
                                       ),

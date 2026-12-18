@@ -184,6 +184,7 @@ class NexNoteGridCard extends StatelessWidget {
         ? NexFlatHomeCard.resolve(
             note.type.wireName,
             scheme.brightness,
+            palette: theme.extension<NexFlatHomePalette>(),
             picked: picked,
           )
         : null;

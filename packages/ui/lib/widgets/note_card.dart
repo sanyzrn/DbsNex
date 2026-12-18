@@ -474,6 +474,7 @@ class _CardBody extends StatelessWidget {
         ? NexFlatHomeCard.resolve(
             note.type.wireName,
             theme.brightness,
+            palette: theme.extension<NexFlatHomePalette>(),
             picked: picked,
           )
         : null;

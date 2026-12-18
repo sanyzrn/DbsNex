@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Try borderless Home cards.** An optional style uses soft solid colors and rounder corners without changing other screens.
+- **Try borderless Home cards.** An optional style gives Home soft solid colors, rounder corners and a distinct palette for Light, Dark and Night. Other screens stay unchanged.
 
 ## v2.12.8
 
