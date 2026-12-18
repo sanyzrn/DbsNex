@@ -85,12 +85,16 @@ class _ViewDissolveLayer extends StatelessWidget {
     required this.dissolve,
     required this.fade,
     this.gridMotion,
+    required this.cardInset,
+    required this.cardRadius,
     required this.child,
   });
 
   final _ViewDissolve dissolve;
   final Animation<double> fade;
   final _GridMotion? gridMotion;
+  final double cardInset;
+  final double cardRadius;
   final Widget child;
 
   @override
@@ -123,9 +127,10 @@ class _ViewDissolveLayer extends StatelessWidget {
 
     // One fixed viewport edge for the live scroll view and both motion
     // overlays. It does not depend on where any individual card is painted.
-    return ClipRRect(
+    return NexScrollFrame(
       key: const ValueKey('timeline-viewport-frame'),
-      borderRadius: const BorderRadius.all(Radius.circular(NexRadius.xl)),
+      cardInset: cardInset,
+      cardRadius: cardRadius,
       child: content,
     );
   }

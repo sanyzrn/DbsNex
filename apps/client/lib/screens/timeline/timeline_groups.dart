@@ -228,8 +228,7 @@ class _GroupHeader extends StatelessWidget {
   /// or the tag's own dot.
   final Widget? leading;
 
-  /// A shelf names its count open as well as folded: it shows its newest few
-  /// of more, and the number is how many more.
+  /// Date buckets and regular shelves name their count open and folded.
   final bool alwaysCount;
 
   /// A shelf's place among the others, a step at a time. Null for a day, or
@@ -253,6 +252,39 @@ class _GroupHeader extends StatelessWidget {
   /// Null when the heading's notes are not all on screen — see
   /// [_NoteGroup.complete].
   final VoidCallback? onDelete;
+
+  Widget _countLabel(BuildContext context, double maxWidth) {
+    final locale = Localizations.localeOf(context);
+    final fullLabel = AppLocalizations.of(context).timelineGroupCount(count);
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.outline,
+    );
+    // Leave room for the title at large text scales. Keep the localized
+    // number visible when the noun won't fit, and speak the full count.
+    final fullWidth = TextPainter.computeWidth(
+      text: TextSpan(
+        text: fullLabel,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: locale,
+      maxLines: 1,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Text(
+        fullWidth <= maxWidth
+            ? fullLabel
+            : nexDigits('$count', persian: locale.languageCode == 'fa'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        semanticsLabel: fullLabel,
+        style: style,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,10 +314,9 @@ class _GroupHeader extends StatelessWidget {
               ),
               hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.03),
               child: Padding(
-                // Level with the cards below it — the same horizontal gutter
-                // `nexCardInsets` gives them, so the heading and the run it names
-                // start on the same line instead of the heading sitting inside the
-                // margin.
+                // Balance the label (or shelf mark) against the painted
+                // menu dots, not the edge of the much wider tap target.
+                // Directional start mirrors the entire heading in RTL.
                 //
                 // Vertically it is weighted 60/40 toward the top. A heading belongs
                 // to what follows it, and even spacing makes it read as floating
@@ -293,7 +324,7 @@ class _GroupHeader extends StatelessWidget {
                 padding: compact
                     ? const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 8)
                     : EdgeInsetsDirectional.fromSTEB(
-                        NexSpacing.md,
+                        NexSpacing.md * 2,
                         _headerSpace * 0.6,
                         hasMenu ? 0 : NexSpacing.md,
                         _headerSpace * 0.4,
@@ -305,49 +336,48 @@ class _GroupHeader extends StatelessWidget {
                     // spare room with a Spacer, half each, which left every
                     // chevron at a different place along the row (2.7.1).
                     Expanded(
-                      child: Row(
-                        children: [
-                          if (leading case final mark?) ...[
-                            mark,
-                            const SizedBox(width: NexSpacing.sm),
-                          ],
-                          // A day's name in the page's own ink, a step up from
-                          // the small grey label it was: the headings are how a
-                          // long timeline is read, and they were the faintest
-                          // thing on it.
-                          Flexible(
-                            child: Text(
-                              compact && !persian ? label.toUpperCase() : label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: compact
-                                  // The desktop's: small, quiet, in capitals where
-                                  // the script has them (letter-spacing would pull
-                                  // Persian apart). At the theme's own caption floor —
-                                  // nothing in the app is smaller (V-18).
-                                  ? theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 12,
-                                      letterSpacing: persian ? 0 : 0.8,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    )
-                                  : theme.textTheme.titleSmall?.copyWith(
-                                      color: theme.colorScheme.onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(width: NexSpacing.sm),
-                          // Only when folded. Open, the count is the list itself, and a
-                          // number beside a heading you can already read is noise.
-                          if (collapsed || compact || alwaysCount)
-                            Text(
-                              l10n.timelineGroupCount(count),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.outline,
+                      child: LayoutBuilder(
+                        builder: (context, bounds) => Row(
+                          children: [
+                            if (leading case final mark?) ...[
+                              mark,
+                              const SizedBox(width: NexSpacing.sm),
+                            ],
+                            // A day's name in the page's own ink, a step up from
+                            // the small grey label it was: the headings are how a
+                            // long timeline is read, and they were the faintest
+                            // thing on it.
+                            Flexible(
+                              child: Text(
+                                compact && !persian
+                                    ? label.toUpperCase()
+                                    : label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: compact
+                                    // The desktop's: small, quiet, in capitals where
+                                    // the script has them (letter-spacing would pull
+                                    // Persian apart). At the theme's own caption floor —
+                                    // nothing in the app is smaller (V-18).
+                                    ? theme.textTheme.labelSmall?.copyWith(
+                                        fontSize: 12,
+                                        letterSpacing: persian ? 0 : 0.8,
+                                        fontWeight: FontWeight.w600,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      )
+                                    : theme.textTheme.titleSmall?.copyWith(
+                                        color: theme.colorScheme.onSurface,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                               ),
                             ),
-                        ],
+                            if (collapsed || compact || alwaysCount) ...[
+                              const SizedBox(width: NexSpacing.sm),
+                              _countLabel(context, bounds.maxWidth * 0.55),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                     AnimatedRotation(

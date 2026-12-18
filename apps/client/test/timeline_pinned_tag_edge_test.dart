@@ -48,7 +48,8 @@ void main() {
     expect(decoration().gradient, isNull);
     expect(edge, findsOneWidget);
     expect(tester.getRect(edge).top, tester.getRect(backing).bottom);
-    expect(tester.getSize(edge).height, NexRadius.xl);
+    const height = NexRadius.lg + NexRadius.xs;
+    expect(tester.getSize(edge).height, height);
     expect(tester.widget<CustomPaint>(edge).painter, isNotNull);
     expect(
       find.ancestor(of: edge, matching: find.byType(IgnorePointer)),
@@ -57,9 +58,9 @@ void main() {
     await tester.runAsync(() async {
       final painter = tester.widget<CustomPaint>(edge).painter!;
       final recorder = ui.PictureRecorder();
-      painter.paint(Canvas(recorder), const Size(100, 28));
+      painter.paint(Canvas(recorder), const Size(100, height));
       final picture = recorder.endRecording();
-      final image = await picture.toImage(100, 28);
+      final image = await picture.toImage(100, height.toInt());
       try {
         final bytes = (await image.toByteData(
           format: ui.ImageByteFormat.rawRgba,
@@ -68,7 +69,8 @@ void main() {
         expect(alpha(1, 1), 255);
         expect(alpha(98, 1), 255);
         expect(alpha(50, 1), 0);
-        expect(alpha(1, 27), 0);
+        expect(alpha(NexSpacing.md.toInt() + 1, 1), 255);
+        expect(alpha(NexSpacing.md.toInt() + 1, height.toInt() - 2), 0);
       } finally {
         image.dispose();
         picture.dispose();

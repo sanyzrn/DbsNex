@@ -202,14 +202,12 @@ extension _TimelineBody on TimelineScreenState {
     // The brief used to live here too. It is its own card now, in the slot
     // above the notes — see [_briefCard].
     if (!showLine) return const SizedBox.shrink();
-    // The greeting has a face of its own (2.4.0): Fraunces in English and
-    // Markazi Text in Persian, a size under display, at a regular weight —
-    // the date above it keeps its small label. Whether a model wrote the
-    // phrase or the app chose it, it is the same line and looks the same.
+    // The greeting has its own face: Fraunces in English and Dastkhat Bar in
+    // Persian. The date above it keeps the normal compact label.
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     final compact = MediaQuery.sizeOf(context).height < 700;
     final headlineStyle = TextStyle(
-      fontFamily: persian ? 'MarkaziText' : 'Fraunces',
+      fontFamily: persian ? 'DastkhatBar' : 'Fraunces',
       fontFamilyFallback: const ['Vazirmatn', 'Inter'],
       fontSize: persian ? (compact ? 28 : 32) : (compact ? 24 : 28),
       fontWeight: FontWeight.w400,
@@ -411,7 +409,12 @@ extension _TimelineBody on TimelineScreenState {
     sliver: sliver,
   );
 
-  Widget _wrapInRefresh({required bool enabled, required Widget child}) {
+  Widget _wrapInRefresh({
+    required bool enabled,
+    required double cardInset,
+    required double cardRadius,
+    required Widget child,
+  }) {
     child = Listener(
       onPointerDown: (event) {
         _pinchPointers[event.pointer] = event.localPosition;
@@ -429,6 +432,8 @@ extension _TimelineBody on TimelineScreenState {
     );
     if (!enabled) return child;
     return NexPullRefresh(
+      skyInset: cardInset,
+      skyRadius: cardRadius,
       controller: _pullRefresh,
       completion: () =>
           _pullCancelled ||
@@ -635,6 +640,7 @@ extension _TimelineBody on TimelineScreenState {
     NexCardStrings cardStrings,
   ) => _TimelineList(
     rows: group.rows,
+    preservePinPosition: _cardMorph.preservingPins,
     fixedPrefix: (density) => _fixedListPrefix(group, density),
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);

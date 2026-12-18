@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/widgets/nex_pull_refresh.dart';
@@ -116,6 +118,71 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets(
+    'the sky has four inset corners without moving the list sideways',
+    (tester) async {
+      final pull = NexPullRefreshController();
+      final pending = Completer<void>();
+      var refreshed = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NexPullRefresh(
+              controller: pull,
+              skyInset: 16,
+              skyRadius: 20,
+              onRefresh: () {
+                refreshed++;
+                return pending.future;
+              },
+              child: ListView(
+                physics: pull.physics(
+                  parent: const AlwaysScrollableScrollPhysics(),
+                ),
+                children: const [SizedBox(height: 1000)],
+              ),
+            ),
+          ),
+        ),
+      );
+      final strip = find.byKey(const ValueKey('nex-pull-surface'));
+      final list = find.byType(ListView);
+      final resting = tester.getRect(list);
+      expect(strip, findsNothing);
+      void checkStrip() {
+        final clip = tester.widget<ClipRRect>(strip);
+        final bounds = tester.getRect(strip);
+        expect(clip.borderRadius, BorderRadius.circular(20));
+        expect(clip.clipBehavior, Clip.antiAlias);
+        expect(bounds.left, resting.left + 16);
+        expect(bounds.right, resting.right - 16);
+        expect(bounds.top, resting.top);
+        expect(bounds.height, closeTo(pull.extent, 0.01));
+        expect(tester.getRect(list).left, resting.left);
+        expect(
+          tester.getRect(list).top,
+          closeTo(resting.top + pull.extent, 0.01),
+        );
+      }
+
+      final gesture = await tester.startGesture(const Offset(200, 150));
+      await gesture.moveBy(const Offset(0, 250));
+      await tester.pump();
+      checkStrip();
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(refreshed, 1);
+      expect(find.byKey(const ValueKey('nex-pull-refreshing')), findsOneWidget);
+      checkStrip();
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(strip, findsNothing);
+      expect(tester.getRect(list), resting);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('completion respects reduced motion without a ticker', (
     tester,

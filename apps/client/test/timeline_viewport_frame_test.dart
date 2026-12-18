@@ -28,12 +28,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final frame = find.byKey(const ValueKey('timeline-viewport-frame'));
-    final clip = tester.widget<ClipRRect>(frame);
-    expect(clip.clipper, isNull);
-    expect(
-      clip.borderRadius,
-      const BorderRadius.all(Radius.circular(NexRadius.xl)),
-    );
+    final clip = tester.widget<NexScrollFrame>(frame);
+    expect(clip.cardInset, NexSpacing.md);
+    expect(clip.cardRadius, NexRadius.xl);
     final bounds = tester.getRect(frame);
     final recap = find.byKey(const ValueKey('timeline-recap-surface'));
     final tile = find.byKey(ValueKey('grid-${note.id}'));

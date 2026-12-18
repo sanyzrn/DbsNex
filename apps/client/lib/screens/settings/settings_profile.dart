@@ -60,6 +60,7 @@ class _SettingsLandingState extends State<_SettingsLanding> {
                 child: ListenableBuilder(
                   listenable: Listenable.merge([preferences, ?sheet.updates]),
                   builder: (context, _) => NexScrollFrame(
+                    cardInset: _settingsCardInset,
                     child: ListView(
                       key: ValueKey(
                         home ? 'settings-home' : 'settings-results',

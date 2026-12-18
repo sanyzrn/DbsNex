@@ -15,6 +15,10 @@ class _CardMorph {
   final _origins = <_GridTileKey, _CardPose>{};
   final _moving = <_RenderMorphCard>{};
   _CardLayout? _layout;
+  List<_NoteGroup>? _previousGroups;
+  List<Note>? _previousNotes;
+  String? _previousView;
+  bool preservingPins = false;
   AnimationController? _clock;
   _ReadingAnchor? anchor;
   (_GridTileKey, double)? _lastAnchor;
@@ -29,6 +33,7 @@ class _CardMorph {
   double get travel => NexMotion.moveCurve.transform(_clock?.value ?? 1);
 
   void reset() {
+    preservingPins = false;
     anchor = null;
     _indices = const {};
     _collecting = false;
@@ -56,6 +61,45 @@ class _CardMorph {
     );
   }
 
+  bool _pinsChanged(List<_NoteGroup> groups) {
+    final oldGroups = _previousGroups;
+    final oldNotes = _previousNotes;
+    final sameView = screen._rowsCache.view == _previousView;
+    final notes = screen._model.notes;
+    _previousGroups = groups;
+    _previousNotes = notes;
+    _previousView = screen._rowsCache.view;
+    if (!sameView ||
+        oldGroups == null ||
+        oldNotes == null ||
+        identical(oldGroups, groups) ||
+        identical(oldNotes, notes)) {
+      return false;
+    }
+
+    // Only the small Pin shelf is inspected on unchanged membership.
+    // A pin or unpin moves an existing note, unlike an import or deletion.
+    final previous = _pinsIn(oldGroups);
+    final current = _pinsIn(groups);
+    final added = current.difference(previous);
+    final removed = previous.difference(current);
+    return (added.isNotEmpty &&
+            oldNotes.any(
+              (note) => note.pinnedAt == null && added.contains(note.id),
+            )) ||
+        (removed.isNotEmpty &&
+            notes.any(
+              (note) => note.pinnedAt == null && removed.contains(note.id),
+            ));
+  }
+
+  Set<String> _pinsIn(List<_NoteGroup> groups) {
+    for (final group in groups) {
+      if (group.key == 'pinned') return group.noteIndices.keys.toSet();
+    }
+    return const {};
+  }
+
   void prepare(List<_NoteGroup> groups, {required bool desktop}) {
     final context = screen.context;
     final prefs = screen.widget.preferences;
@@ -66,9 +110,17 @@ class _CardMorph {
     );
     final before = _layout;
     _layout = desktop ? null : next;
+    final pinChanged = _pinsChanged(groups);
+    final layoutChanged = next != before;
     final reduce = MediaQuery.disableAnimationsOf(context);
     if ((desktop || reduce) && _moving.isNotEmpty) reset();
-    if (desktop || before == null || next == before || cards.isEmpty) return;
+    if (desktop ||
+        before == null ||
+        cards.isEmpty ||
+        (!layoutChanged && !pinChanged)) {
+      return;
+    }
+    final animate = layoutChanged && !reduce;
 
     final line = screen._stickyLine.currentContext?.findRenderObject();
     if (line is! RenderBox || !line.hasSize || !line.attached) return;
@@ -90,8 +142,8 @@ class _CardMorph {
         card,
         (
           rect,
-          reduce ? <NexCardPart, Rect>{} : card.landmarks(),
-          reduce ? null : card.parts[NexCardPart.preview]?.words,
+          animate ? card.landmarks() : <NexCardPart, Rect>{},
+          animate ? card.parts[NexCardPart.preview]?.words : null,
         ),
       ));
     }
@@ -130,7 +182,7 @@ class _CardMorph {
         if (index == null) continue;
         // Animate a single occurrence, but preserve the reader's place
         // even if they've scrolled to this note under its second tag.
-        if (!reduce && (!regroup || card.primary)) {
+        if (animate && (!regroup || card.primary)) {
           _origins[(group.key, id)] = pose;
         }
         if (pin && anchor == null) {
@@ -146,9 +198,10 @@ class _CardMorph {
       }
     }
     final reading = anchor;
+    preservingPins = pinChanged && !layoutChanged && reading != null;
     _attempts = 0;
     _rowHeight = screen._listOffsetEstimate(1);
-    if (!reduce && _origins.isNotEmpty) {
+    if (animate && _origins.isNotEmpty) {
       _collecting = true;
       for (final card in cards.values) {
         if (_origins.containsKey(card.identity)) card.invalidate();
@@ -166,6 +219,7 @@ class _CardMorph {
       unawaited(clock.forward(from: 0));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      preservingPins = false;
       _collecting = false;
       anchor = null;
       _indices = const {};

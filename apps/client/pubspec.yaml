@@ -3,7 +3,7 @@ description: >-
   Nex client. A single Flutter app target that builds to Android, Windows and
   (later) iOS — see ADR-024.
 publish_to: "none"
-version: 2.12.8
+version: 2.12.9
 
 environment:
   sdk: ^3.13.0
@@ -189,7 +189,7 @@ flutter:
     - third_party/Inter-OFL.txt
     - third_party/Vazirmatn-OFL.txt
     - third_party/Fraunces-OFL.txt
-    - third_party/MarkaziText-OFL.txt
+    - third_party/Dastkhat-OFL.txt
     # The user guide, one file per language. Prose rather than labels — see
     # the note on GuideScreen for why it is not in the ARB catalogues.
     - assets/guide/
@@ -226,15 +226,15 @@ flutter:
           weight: 500
         - asset: assets/fonts/VazirmatnVariable.ttf
           weight: 600
-    # The greeting at the top of the home screen (2.4.0), and nothing else:
-    # Fraunces for English, Markazi Text for Persian (it carries Latin too, so
-    # «صبحت بخیر، Saeed» is one face). Both SIL OFL 1.1, variable, unmodified.
+    # Fraunces is used by the English greeting and article reader.
+    # Dastkhat Bar Regular is used only by the Persian home greeting.
     - family: Fraunces
       fonts:
         - asset: assets/fonts/FrauncesVariable.ttf
-    - family: MarkaziText
+    - family: DastkhatBar
       fonts:
-        - asset: assets/fonts/MarkaziTextVariable.ttf
+        - asset: assets/fonts/DastkhatBar-Regular.ttf
+          weight: 400
 
 
 

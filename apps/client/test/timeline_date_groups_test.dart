@@ -80,6 +80,67 @@ void main() {
     expect(solar.bucketFor(_note(DateTime(500, 7))).$1, 'date:gregorian:500:7');
   });
 
+  for (final (locale, grid) in [('en', false), ('fa', true)]) {
+    testWidgets(
+      'open date headings have the shared count in $locale grid=$grid',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 1800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final harness = await NexTestHarness.create(
+          preferences: {
+            'appearance.locale': locale,
+            'appearance.timeline_grid': grid,
+            'appearance.solar_calendar': false,
+            'home.day_summary': false,
+            'home.greeting': false,
+          },
+        );
+        addTearDown(harness.dispose);
+        final today = DateTime.now();
+        final recent = DateTime(today.year, today.month, today.day - 3, 12);
+        final prior = DateTime(today.year - 1, today.month, 1, 12);
+        for (final (text, date) in [
+          ('first recent', recent),
+          ('second recent', recent),
+          ('older note', prior),
+        ]) {
+          final note = (await harness.services.captureText(text))!;
+          harness.db.backdate(note.id, date);
+        }
+        await harness.services.refreshTimeline();
+        await tester.pumpWidget(harness.app());
+        await tester.pumpAndSettle();
+        final l10n = lookupAppLocalizations(Locale(locale));
+        final headers = find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_GroupHeader',
+        );
+        final recentHeader = find.ancestor(
+          of: find.text(l10n.timelineGroupRecentDays),
+          matching: headers,
+        );
+        Finder countIn(Finder header, int count) => find.descendant(
+          of: header,
+          matching: find.text(l10n.timelineGroupCount(count)),
+        );
+        expect(headers, findsNWidgets(2));
+        expect(countIn(recentHeader, 2), findsOneWidget);
+        expect(countIn(headers.last, 1), findsOneWidget);
+        final count = tester.widget<Text>(countIn(recentHeader, 2));
+        final theme = Theme.of(tester.element(recentHeader));
+        expect(
+          count.style,
+          theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+        );
+        await tester.tap(find.text(l10n.timelineGroupRecentDays));
+        await tester.pumpAndSettle();
+        expect(find.text('first recent'), findsNothing);
+        expect(countIn(recentHeader, 2), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('open home regroups at midnight without a note changing', (
     tester,
   ) async {

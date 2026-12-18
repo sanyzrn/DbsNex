@@ -18,25 +18,23 @@ class NexReaderTypography {
   final int lineSpacingPreset;
   final ThemeData baseTheme;
 
-  /// Bundled editorial display & book serif fonts shipped with Nex.
-  static const _persianSerif = 'MarkaziText';
   static const _latinSerif = 'Fraunces';
   static const _persianSans = 'Vazirmatn';
   static const _latinSans = 'Inter';
 
   List<String> get _headlineFallback => isRtl
-      ? const [_persianSerif, _persianSans, _latinSerif, _latinSans]
-      : const [_latinSerif, _persianSerif, _latinSans, _persianSans];
+      ? const [_persianSans, _latinSerif, _latinSans]
+      : const [_latinSerif, _latinSans, _persianSans];
 
   List<String> get _bodyFallback => serif
       ? (isRtl
-            ? const [_persianSerif, _persianSans, _latinSerif, _latinSans]
-            : const [_latinSerif, _persianSerif, _latinSans, _persianSans])
+            ? const [_persianSans, _latinSerif, _latinSans]
+            : const [_latinSerif, _latinSans, _persianSans])
       : (isRtl
             ? const [_persianSans, _latinSans]
             : const [_latinSans, _persianSans]);
 
-  String get _headlineFamily => isRtl ? _persianSerif : _latinSerif;
+  String get _headlineFamily => isRtl ? _persianSans : _latinSerif;
 
   /// Persian script carries tall ascenders/descenders and diacritic dots that
   /// breathe best with taller line-height and zero letter spacing.
@@ -46,8 +44,7 @@ class NexReaderTypography {
     _ => isRtl ? 1.90 : 1.68,
   };
 
-  /// `MarkaziText` has a smaller optical x-height than `Vazirmatn`, so book
-  /// mode nudges Persian body size up slightly for equal perceived legibility.
+  /// Keep the larger Persian body size in Bookish mode.
   double get _baseBodySize => (serif && isRtl ? 19.5 : 16.5) * textScale;
 
   TextStyle get mastheadTitle {
@@ -67,7 +64,7 @@ class NexReaderTypography {
   TextStyle headingStyle(int level, {required bool blockRtl}) {
     final usePersian = blockRtl;
     final family = usePersian
-        ? (serif ? _persianSerif : _persianSans)
+        ? _persianSans
         : (serif ? _latinSerif : _latinSans);
     final fallback = usePersian
         ? _bodyFallback
@@ -115,9 +112,7 @@ class NexReaderTypography {
   }
 
   TextStyle bodyStyle({required bool blockRtl}) {
-    final family = serif
-        ? (blockRtl ? _persianSerif : _latinSerif)
-        : (blockRtl ? _persianSans : _latinSans);
+    final family = blockRtl ? _persianSans : (serif ? _latinSerif : _latinSans);
     final size = (serif && blockRtl ? 19.5 : 16.5) * textScale;
     final height = switch (lineSpacingPreset) {
       0 => blockRtl ? 1.72 : 1.50,

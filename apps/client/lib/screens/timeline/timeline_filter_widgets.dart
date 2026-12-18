@@ -9,6 +9,8 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
     this.below,
     this.lineKey,
     this.roundPinnedEdge = false,
+    this.cardInset = NexSpacing.md,
+    this.cardRadius = NexRadius.lg,
   });
 
   final Widget child;
@@ -21,6 +23,8 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
   /// On the row's own box, so the sticky day can find where the row ends.
   final Key? lineKey;
   final bool roundPinnedEdge;
+  final double cardInset;
+  final double cardRadius;
 
   static const _belowHeight = 44.0;
 
@@ -52,11 +56,11 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
             left: 0,
             right: 0,
             top: extent,
-            height: NexRadius.xl,
+            height: cardRadius + NexRadius.xs,
             child: IgnorePointer(
               child: CustomPaint(
                 key: const ValueKey('pinned-tag-edge'),
-                painter: _PinnedTagEdgePainter(surface),
+                painter: _PinnedTagEdgePainter(surface, cardInset, cardRadius),
               ),
             ),
           ),
@@ -117,27 +121,35 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
 /// transparent. This mask moves with the header, never with individual cards,
 /// and does not change the pinned extent or the scrollable hit area.
 class _PinnedTagEdgePainter extends CustomPainter {
-  const _PinnedTagEdgePainter(this.color);
+  const _PinnedTagEdgePainter(this.color, this.inset, this.radius);
 
   final Color color;
+  final double inset;
+  final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final bounds = Offset.zero & size;
-    final radius = Radius.circular(math.min(size.height, size.width / 2));
     final mask = Path()
       ..fillType = PathFillType.evenOdd
-      ..addRect(bounds)
-      ..addRRect(
-        RRect.fromRectAndCorners(bounds, topLeft: radius, topRight: radius),
+      ..addRect(Offset.zero & size)
+      ..addPath(
+        nexScrollOpening(
+          size,
+          cardInset: inset,
+          cardRadius: radius,
+          bottom: false,
+        ),
+        Offset.zero,
       );
     canvas.drawPath(mask, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(_PinnedTagEdgePainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color ||
+      oldDelegate.inset != inset ||
+      oldDelegate.radius != radius;
 }
 
 /// What the filter sheet came back with.

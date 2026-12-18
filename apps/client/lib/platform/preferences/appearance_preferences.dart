@@ -210,8 +210,8 @@ mixin _AppearancePreferences on _PreferencesStore {
     _notifyNow();
   }
 
-  /// Whether the article reader uses Nex's book/editorial serif face for body
-  /// prose (`MarkaziText` in Persian, `Fraunces` in English).
+  /// Whether the article reader uses Bookish mode: larger Persian prose
+  /// and the Fraunces serif face for English prose.
   bool get readerSerif => _prefs.getBool('reader.serif') ?? false;
 
   Future<void> setReaderSerif(bool value) => _setBool('reader.serif', value);

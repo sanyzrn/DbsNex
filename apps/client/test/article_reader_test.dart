@@ -6,6 +6,7 @@ import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/article_document.dart';
 import 'package:nex_client/platform/article_store.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/article_reader/reader_typography.dart';
 import 'package:nex_client/screens/article_reader_screen.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -24,6 +25,32 @@ void main() {
   tearDown(() async {
     if (await articlesDir.exists()) {
       await articlesDir.delete(recursive: true);
+    }
+  });
+
+  test('Persian articles use Vazirmatn in both reading modes', () {
+    for (final serif in [false, true]) {
+      final typography = NexReaderTypography(
+        isRtl: true,
+        textScale: 1,
+        serif: serif,
+        lineSpacingPreset: 1,
+        baseTheme: ThemeData.light(),
+      );
+      expect(typography.mastheadTitle.fontFamily, 'Vazirmatn');
+      expect(
+        typography.headingStyle(2, blockRtl: true).fontFamily,
+        'Vazirmatn',
+      );
+      expect(typography.bodyStyle(blockRtl: true).fontFamily, 'Vazirmatn');
+      expect(
+        typography.bodyStyle(blockRtl: true).fontSize,
+        serif ? 19.5 : 16.5,
+      );
+      expect(
+        typography.bodyStyle(blockRtl: false).fontFamily,
+        serif ? 'Fraunces' : 'Inter',
+      );
     }
   });
 
