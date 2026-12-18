@@ -34,6 +34,7 @@ class DetailSummaryPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = installmentsStrings;
+    final returned = record.returnedAmount;
     return NexPanel(
       child: Padding(
         padding: const EdgeInsets.all(NexSpacing.md),
@@ -82,6 +83,19 @@ class DetailSummaryPanel extends StatelessWidget {
               },
             ),
             const SizedBox(height: NexSpacing.xs),
+            if (returned > BigInt.zero)
+              Builder(
+                builder: (context) {
+                  final text = s(context, 'returnReceivedTotal', {
+                    'amount': instalmentMoney(context, returned, record.unit),
+                  });
+                  return Text(
+                    text,
+                    semanticsLabel: instalmentMoneySemantics(context, text),
+                    style: theme.textTheme.bodySmall,
+                  );
+                },
+              ),
             Builder(
               builder: (context) {
                 final total = record.total ?? BigInt.zero;
@@ -398,6 +412,8 @@ class DetailEventTile extends StatelessWidget {
       'payment' => 'eventPayment',
       'unmatchedPayment' => 'unmatchedPayment',
       'refund' => 'eventRefund',
+      'return' =>
+        event.amountRial == null ? 'returnSaved' : 'eventRefundReceived',
       'reduction' => 'eventReduction',
       'fee' => 'eventFee',
       'cancel' => 'eventCancel',
@@ -409,6 +425,15 @@ class DetailEventTile extends StatelessWidget {
         : event.pending
         ? 'eventPending'
         : 'eventConfirmed';
+    final rowIndex = event.kind == 'cancel' || event.kind == 'reduction'
+        ? record.rows.indexWhere((row) => row.id == event.rowId)
+        : -1;
+    final returnEffect =
+        rowIndex >= 0 &&
+        event.targetId != null &&
+        record.events.any(
+          (other) => other.id == event.targetId && other.kind == 'return',
+        );
     final color = event.voided
         ? theme.colorScheme.outline
         : event.pending
@@ -436,7 +461,12 @@ class DetailEventTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${nexModuleDateLabel(context, event.day!)} · ${s(context, status)}',
+                  [
+                    if (rowIndex >= 0)
+                      s(context, 'rowNumber', {'n': rowIndex + 1}),
+                    nexModuleDateLabel(context, event.day!),
+                    s(context, status),
+                  ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -494,7 +524,7 @@ class DetailEventTile extends StatelessWidget {
               onPressed: onCorrect,
               icon: const Icon(Icons.edit_outlined),
             ),
-          if (!event.voided && event.kind != 'reversal')
+          if (!event.voided && event.kind != 'reversal' && !returnEffect)
             IconButton(
               key: ValueKey('installments-reverse-${event.id}'),
               tooltip: s(context, 'reverse'),

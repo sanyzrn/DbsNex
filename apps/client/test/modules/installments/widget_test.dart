@@ -464,6 +464,67 @@ void main() {
     );
   });
 
+  testWidgets('record a return with different debt and refund amounts', (
+    tester,
+  ) async {
+    final today = DateTime(2026, 1, 15);
+    final payment = eventBody(
+      'p',
+      'r1',
+      'payment',
+      '2026-01-10',
+      amount: 400000,
+    );
+    await store.put(
+      'purchase',
+      'p1',
+      purchaseBody(
+        rows: [rowBody('r1', 1000000, due: '2026-02-01')],
+        events: [payment],
+      ),
+    );
+    await tester.pumpWidget(
+      app(
+        InstallmentDetailPage(
+          store: store,
+          kind: 'purchase',
+          id: 'p1',
+          now: today,
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('installments-record-return')));
+    await settle(tester);
+    await tester.tap(find.text('Reduce one instalment'));
+    await settle(tester);
+    final form = find
+        .descendant(
+          of: find.byKey(const ValueKey('installments-return-form')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final reduction = find.byKey(
+      const ValueKey('installments-return-reduction'),
+    );
+    final received = find.byKey(const ValueKey('installments-return-received'));
+    await tester.scrollUntilVisible(reduction, 120, scrollable: form);
+    await tester.enterText(reduction, '20,000');
+    await tester.scrollUntilVisible(received, 120, scrollable: form);
+    await tester.enterText(received, '5,000');
+    final save = find.byKey(const ValueKey('installments-return-save'));
+    await tester.scrollUntilVisible(save, 120, scrollable: form);
+    await tester.tap(save.hitTestable());
+    await settle(tester);
+    final record = InstalmentRecord.fromRecord(
+      (await store.list('purchase')).single,
+    );
+    expect(record.remainingOn(today), BigInt.from(400000));
+    expect(record.returnedAmount, BigInt.from(50000));
+    expect((record.raw['events']! as List).first, payment);
+    expect(find.textContaining('Refunds received:'), findsOneWidget);
+  });
+
   testWidgets('the statement editor saves a debt statement', (tester) async {
     await tester.pumpWidget(app(StatementEditor(store: store)));
     await settle(tester);

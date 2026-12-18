@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Record returns in My Installments.** Log a confirmed reduction or cancel open instalments, record any refund you received separately, and keep the original payments in history.
 - **A clearer start in Notebooks.** Search templates by the fields they contain, preview a template before naming your notebook, and see the source notebook’s name when you open an entry from Today’s Desk.
 
 ## v2.12.9
