@@ -64,6 +64,30 @@ form that is not a whole page.
   scrolling to a short page just to get the frame. Home uses the same fixed
   shape around its live contents and transition overlays.
 
+### Preserve the reading position during content changes
+
+On every page, a change to content height must not move the part the user is
+reading. This applies to inserts, removals, expansion, collapse, and items
+moving between sections, such as pinning a note.
+
+- **Choose a stable anchor.** Use the focused content or the visible item being
+  read. If neither is explicit, use the surviving visible item nearest the
+  middle of the usable viewport, excluding fixed bars. If the item itself
+  moves or disappears, anchor to a nearby item that remains.
+- **Changes above the anchor:** Compensate for the measured height gained or
+  lost above it so the anchor stays at the same vertical screen position.
+- **Changes below the anchor:** Keep the scroll offset unchanged; the content
+  grows or shrinks toward the bottom.
+- **Changes on both sides:** Compensate only for the net height change above
+  the anchor. Apply the correction before painting, including during any
+  height animation, so the content never jumps and then snaps back.
+
+For example, pinning a note while reading mid-page may add a card to the
+section above and remove it from the current section. Keep a nearby, unmoved
+card at the same screen position; do not scroll to the pinned section unless
+the user asks to see it. Respect scroll limits and do not add scrolling to
+content that already fits.
+
 ## 3. Dialogs
 
 - Opened with **`nexShowDialog`** (`apps/client/lib/widgets/nex_dialog.dart`),
@@ -207,6 +231,9 @@ on every action line, the words in `bodyMedium`, and red for what destroys.
       the wrong direction.
 - [ ] Dialogs open with `nexShowDialog`; every duration and curve is a
       `NexMotion` token, unless the piece is a signature one (§6).
+- [ ] Adding and removing height above and below the visible anchor preserves
+      the reading position from the first changed frame through the settled
+      layout. Check normal and reduced motion (§2).
 - [ ] Reduced motion leaves nothing moving.
 - [ ] New text a person writes follows §4; a search box is `NexSearchField`.
 - [ ] Every menu is `NexPopupMenuButton` + `nexMenuItem`, an icon on each line (Menus).

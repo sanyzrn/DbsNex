@@ -2,10 +2,13 @@
 
 User-facing release notes. Detailed technical history is preserved in [the development archive](docs/development/CHANGELOG.md).
 
-## Unreleased
+## v2.12.9
 
 - **Keep your place when pinning.** Pinning or unpinning a note in the middle of Home no longer shifts the current reading position.
 - **Rounded edges follow the cards.** Scrolling content now keeps its rounded cut at both ends, aligned with the card margins rather than the screen edges. The Home refresh panel follows those same margins and corners.
+- **Clearer Home group headings.** Date groups show their note count just like type and tag groups. On narrow screens the count switches to a number to leave room for the title.
+- **A complete checklist ring.** The progress ring stays fully visible at every grid card size.
+- **Updated Persian typography.** The Home greeting uses Dastkhat with joined dots. Persian articles use Vazirmatn; English fonts are unchanged.
 
 ## v2.12.8
 
