@@ -781,7 +781,7 @@ void main() {
     expect(find.text('note A'), findsOneWidget);
   });
 
-  testWidgets('date group edges align with cards in English and Persian', (
+  testWidgets('date group edges keep their language-specific gutters', (
     tester,
   ) async {
     await services.captureText('aligned note');
@@ -813,7 +813,7 @@ void main() {
         expect(heading.left, closeTo(card.left, 0.5));
         expect(menu.right, closeTo(card.right, 0.5));
       } else {
-        expect(heading.right, closeTo(card.right, 0.5));
+        expect(heading.right, closeTo(card.right - NexSpacing.md, 0.5));
         expect(menu.left, closeTo(card.left, 0.5));
       }
     }

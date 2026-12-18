@@ -282,10 +282,9 @@ class _GroupHeader extends StatelessWidget {
               ),
               hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.03),
               child: Padding(
-                // Level with the cards below it — the same horizontal gutter
-                // `nexCardInsets` gives them, so the heading and the run it names
-                // start on the same line instead of the heading sitting inside the
-                // margin.
+                // Keep the date and menu on their existing sides. On the
+                // Persian phone layout, match the extra inset of the painted
+                // dots inside their unchanged tap target.
                 //
                 // Vertically it is weighted 60/40 toward the top. A heading belongs
                 // to what follows it, and even spacing makes it read as floating
@@ -293,7 +292,9 @@ class _GroupHeader extends StatelessWidget {
                 padding: compact
                     ? const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 8)
                     : EdgeInsetsDirectional.fromSTEB(
-                        NexSpacing.md,
+                        persian && leading == null && hasMenu
+                            ? NexSpacing.md * 2
+                            : NexSpacing.md,
                         _headerSpace * 0.6,
                         hasMenu ? 0 : NexSpacing.md,
                         _headerSpace * 0.4,
