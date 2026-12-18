@@ -209,7 +209,7 @@ extension _TimelineBody on TimelineScreenState {
     final headlineStyle = TextStyle(
       fontFamily: persian ? 'DastkhatBar' : 'Fraunces',
       fontFamilyFallback: const ['Vazirmatn', 'Inter'],
-      fontSize: persian ? (compact ? 28 : 32) : (compact ? 24 : 28),
+      fontSize: persian ? (compact ? 25 : 28) : (compact ? 24 : 28),
       fontWeight: FontWeight.w400,
       height: persian ? 1.3 : 1.2,
       color: theme.colorScheme.onSurface,
