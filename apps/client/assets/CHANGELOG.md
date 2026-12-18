@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Medicine Today at a glance.** See the next scheduled dose and what’s already logged. Record a dose, undo it from the receipt, and see the recording time beside the plan.
+- **Medicine Today at a glance.** See the next scheduled dose and what’s already logged. Record a dose, undo it from the receipt, and see the recording time beside the plan. Removing a log from Today asks for confirmation.
 
 ## v2.12.9
 

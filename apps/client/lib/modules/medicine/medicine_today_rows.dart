@@ -304,11 +304,11 @@ extension _MedicineTodayRows on _MedicineTodayPageState {
                 child: TextButton.icon(
                   key: ValueKey('medicine-today-correct-$key'),
                   style: TextButton.styleFrom(minimumSize: _doseButtonSize),
-                  icon: const Icon(Icons.undo_rounded),
-                  label: Text(s(context, 'undoLog')),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: Text(s(context, 'deleteTodayLog')),
                   onPressed: busy
                       ? null
-                      : () => unawaited(_undoLog(slot, log.id)),
+                      : () => unawaited(_confirmLogDeletion(slot, log.id)),
                 ),
               ),
           ],

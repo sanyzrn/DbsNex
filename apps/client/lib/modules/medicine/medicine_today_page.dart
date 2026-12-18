@@ -246,6 +246,39 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
     }
   }
 
+  Future<void> _confirmLogDeletion(_DoseSlot slot, String doseId) async {
+    final confirmed = await nexShowDialog<bool>(
+      context: context,
+      builder: (context) {
+        final s = medicineStrings;
+        final l10n = AppLocalizations.of(context);
+        final name = MedicineModels.readString(slot.medicine.body, 'name');
+        final time = s(context, 'scheduledTime', {
+          'time': MedicineFields.hm(context, slot.at),
+        });
+        return NexAlertDialog(
+          title: Text(s(context, 'deleteTodayLogQuestion')),
+          content: NexDialogBody(child: Text('$name\n$time')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              key: const ValueKey('medicine-today-delete-confirm'),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.delete),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true) await _undoLog(slot, doseId);
+  }
+
   Future<void> _undoLog(_DoseSlot slot, String doseId) async {
     final key = _slotKey(slot);
     if (!mounted || _busySlots.contains(key) || _logs[key]?.id != doseId) {

@@ -154,7 +154,7 @@ void main() {
   );
 
   testWidgets(
-    'a legacy slot shows its plan without inventing a recording time',
+    'cancel keeps history and stock; confirm removes only the named slot',
     (tester) async {
       final h = await upgradeHarness();
       final store = NexModuleStore(h.services, 'medicine');
@@ -166,6 +166,18 @@ void main() {
         at: planned,
         slot: '08:00',
       );
+      final retainedId = await MedicineRepository.log(
+        store,
+        'm1',
+        'taken',
+        at: nextPlanned,
+        slot: '18:00',
+        recordedAt: recorded,
+      );
+      final stockBefore = await store.get('medicine', 'm1');
+      final historyBefore = {
+        for (final dose in await store.list('dose')) dose.id: dose.body,
+      };
       await pumpMedicine(
         tester,
         MedicineTodayPage(store: store, clock: () => recorded),
@@ -174,14 +186,43 @@ void main() {
       expect(find.text('Recording time unavailable'), findsOneWidget);
       expect(find.text('Recorded · 08:00'), findsNothing);
 
-      final undo = find.byKey(
+      final delete = find.byKey(
         const ValueKey('medicine-today-correct-2026-11-27-m1-08:00'),
       );
-      await tester.ensureVisible(undo);
-      await tester.tap(undo);
+      final dialog = find.byType(NexAlertDialog);
+      final confirm = find.byKey(
+        const ValueKey('medicine-today-delete-confirm'),
+      );
+      await tester.ensureVisible(delete);
+      await tester.tap(delete);
       await tester.pumpAndSettle();
-      expect(await store.list('dose'), isEmpty);
-      expect((await store.get('medicine', 'm1'))!['quantity'], 8);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text('Example medicine\nScheduled · 08:00'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(await store.get('medicine', 'm1'), stockBefore);
+      expect({
+        for (final dose in await store.list('dose')) dose.id: dose.body,
+      }, historyBefore);
+
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      final retained = (await store.list('dose')).single;
+      expect(retained.id, retainedId);
+      expect(retained.body, historyBefore[retainedId]);
+      expect(await store.get('medicine', 'm1'), {
+        ...stockBefore!,
+        'quantity': 6,
+      });
     },
   );
 
