@@ -1,12 +1,85 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations_en.dart';
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/modules/habits/habit_math.dart';
 import 'package:nex_client/modules/habits/habit_model.dart';
+import 'package:nex_client/modules/habits/habit_reminder.dart';
+import 'package:nex_client/modules/habits/habit_return.dart';
 import 'package:nex_client/modules/habits/habits_screen.dart';
 
 import '../../support/nex_harness.dart';
 import 'habits_test_tools.dart';
+
+/// A small in-memory store that also keeps platform reminders, so the rest
+/// receipt's Undo can be checked for both records and reminder state.
+class _ReminderStore implements NexModuleStore {
+  final records = <String, Map<String, Map<String, Object?>>>{};
+  final reminderCalls = <String>[];
+
+  @override
+  Future<Map<String, Object?>?> get(String kind, String id) async =>
+      records[kind]?[id];
+
+  @override
+  Future<void> put(String kind, String id, Map<String, Object?> body) async {
+    records.putIfAbsent(kind, () => {})[id] = Map.of(body);
+  }
+
+  @override
+  Future<void> delete(String kind, String id) async {
+    records[kind]?.remove(id);
+  }
+
+  @override
+  Future<void> deleteRecords(List<({String kind, String id})> doomed) async {
+    for (final record in doomed) {
+      records[record.kind]?.remove(record.id);
+    }
+  }
+
+  @override
+  Future<List<ModuleRecord>> list(String kind) async => [
+    for (final entry in (records[kind] ?? {}).entries)
+      ModuleRecord(
+        module: 'habits',
+        kind: kind,
+        id: entry.key,
+        body: entry.value,
+        updatedAt: DateTime(2026, 10, 29),
+      ),
+  ];
+
+  @override
+  Future<bool> setReminder(
+    String key, {
+    required String sourceKind,
+    required String sourceId,
+    required DateTime at,
+    required String title,
+    required String body,
+  }) async {
+    reminderCalls.add(key);
+    records.putIfAbsent('__reminder', () => {})[key] = {
+      'at': at.toIso8601String(),
+      'body': body,
+    };
+    return true;
+  }
+
+  @override
+  Future<void> clearReminder(String key) async {
+    records['__reminder']?.remove(key);
+  }
+
+  @override
+  Future<void> withdrawReminder(String key) async {
+    records['__reminder']?.remove(key);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// The daily loop after the AAA pass: every tick and every amount says what
 /// happened and offers Undo, and coming back after days away is gentle —
@@ -227,6 +300,61 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a weekly rest keeps the completed weeks untouched and '
+        'rests only the missed week', (tester) async {
+      final store = NexModuleStore(harness.services, 'habits');
+      final now = DateTime.now();
+      final week = HabitMath.weekStartOf(
+        DateTime(now.year, now.month, now.day),
+      );
+      DateTime at(int days) => DateTime(week.year, week.month, week.day + days);
+      String key(int days) => dateKeyOf(at(days));
+      await store.put('habit', 'weekly', {
+        'name': 'Swim',
+        'schedule': 'weekly',
+        'target': 2,
+        'archived': false,
+        'createdAt': at(-21).toIso8601String(),
+      });
+      for (final day in [
+        at(-14),
+        at(-12),
+        at(0),
+        DateTime(now.year, now.month, now.day),
+      ]) {
+        final dayKey = dateKeyOf(day);
+        await store.put('check', HabitCheck.idFor('weekly', dayKey), {
+          'habit': 'weekly',
+          'date': dayKey,
+          'at': day.toIso8601String(),
+        });
+      }
+      // Two checks complete the old week and this week; the one between was
+      // missed.
+      await store.put('settings', 'visit', {'v': 1, 'lastSeen': key(-14)});
+      await pumpHabits(tester, harness);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('habits-return-card')), findsOneWidget);
+
+      await tapHabitControl(
+        tester,
+        find.byKey(const ValueKey('habits-return-rest')),
+      );
+      await settle(tester);
+      expect((await store.get('habit', 'weekly'))?['pauses'], [
+        {'from': key(-7), 'to': key(-1)},
+      ]);
+      final checksBefore = (await store.list('check')).length;
+      expect(checksBefore, greaterThanOrEqualTo(4));
+
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect((await store.get('habit', 'weekly'))?['pauses'], isNull);
+      expect((await store.list('check')).length, checksBefore);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('one habit with no misses does not trigger the card', (
       tester,
     ) async {
@@ -252,12 +380,14 @@ void main() {
       String id = 'h1',
       DateTime? created,
       int target = 1,
+      int goal = 1,
       Set<int> days = const {},
       String plan = 'daily',
     }) => Habit.fromBody(id, {
       'name': id,
       'schedule': plan,
       'target': target,
+      'goal': goal,
       'days': days.toList(),
       'archived': false,
       'createdAt': (created ?? DateTime(2026, 10, 1)).toIso8601String(),
@@ -336,6 +466,113 @@ void main() {
           today: today,
         ),
         isNull,
+      );
+    });
+
+    test('a window with a completed week and a missed week rests only '
+        'the missed week', () {
+      final h = habit(
+        plan: 'weekly',
+        target: 2,
+        created: DateTime(2026, 10, 1),
+      );
+      HabitCheck check(String day) => HabitCheck(
+        id: 'h1:$day',
+        habitId: 'h1',
+        dateKey: day,
+        at: DateTime(2026, 10, 24),
+        amount: 1,
+      );
+      final back = habitReturnAfter(
+        habits: [h],
+        checks: [check('2026-10-10'), check('2026-10-12')],
+        lastSeen: '2026-10-10',
+        today: DateTime(2026, 10, 24),
+      );
+      expect(back, isNotNull);
+      expect(back!.awayDays, 14);
+      expect(back.missedDays['h1'], [
+        '2026-10-17',
+        '2026-10-18',
+        '2026-10-19',
+        '2026-10-20',
+        '2026-10-21',
+        '2026-10-22',
+        '2026-10-23',
+      ]);
+      final rested = habitPauseMissedDays(h, back.missedDays['h1']!);
+      expect(rested.pauses.map((p) => p.toJson()).toList(), [
+        {'from': '2026-10-17', 'to': '2026-10-23'},
+      ]);
+      expect(h.pauses, isEmpty);
+    });
+
+    test('partial logs and earlier rest days stay untouched', () {
+      final h = habit(goal: 3)
+          .pauseUntil(DateTime(2026, 10, 10), DateTime(2026, 10, 10));
+      HabitCheck check(String day, int amount) => HabitCheck(
+        id: 'h1:$day',
+        habitId: 'h1',
+        dateKey: day,
+        at: DateTime(2026, 10, 14),
+        amount: amount,
+      );
+      final back = habitReturnAfter(
+        habits: [h],
+        checks: [check('2026-10-11', 1), check('2026-10-12', 3)],
+        lastSeen: '2026-10-09',
+        today: DateTime(2026, 10, 14),
+      );
+      expect(back!.missedDays['h1'], ['2026-10-13']);
+      final rested = habitPauseMissedDays(h, back.missedDays['h1']!);
+      expect(rested.pauses.map((p) => p.toJson()).toList(), [
+        {'from': '2026-10-10', 'to': '2026-10-10'},
+        {'from': '2026-10-13', 'to': '2026-10-13'},
+      ]);
+    });
+
+    test('rest and Undo restore both habit data and reminder state', () async {
+      final store = _ReminderStore();
+      final now = DateTime(2026, 10, 29, 10);
+      final l10n = AppLocalizationsEn();
+      final body = <String, Object?>{
+        'name': 'Stretch',
+        'schedule': 'daily',
+        'target': 1,
+        'archived': false,
+        'createdAt': '2026-10-01T08:00:00',
+      };
+      await store.put('habit', 'h1', body);
+      await store.put('remind', 'h1', {
+        'v': 2,
+        'on': true,
+        'minutes': 20 * 60,
+        'times': [20 * 60],
+      });
+      final original = Habit.fromBody('h1', body);
+      await habitArmReminder(store, l10n, original, now: now);
+      final reminderBefore = await store.get('__reminder', 'habit:h1');
+      expect(reminderBefore, isNotNull);
+      final info = habitReturnAfter(
+        habits: [original],
+        checks: const [],
+        lastSeen: '2026-10-22',
+        today: now,
+      )!;
+
+      final previous = await habitRestMissedDays(store, l10n, info, now: now);
+      expect((await store.get('habit', 'h1'))?['pauses'], [
+        {'from': '2026-10-23', 'to': '2026-10-28'},
+      ]);
+      expect(await store.get('__reminder', 'habit:h1'), reminderBefore);
+
+      await habitUndoReturnRest(store, l10n, previous, now: now);
+      expect(await store.get('habit', 'h1'), body);
+      expect(await store.get('__reminder', 'habit:h1'), reminderBefore);
+      expect(
+        store.reminderCalls,
+        hasLength(3),
+        reason: 'rest and Undo each re-arm the reminder',
       );
     });
   });

@@ -172,59 +172,6 @@ class HabitsDayCard extends StatelessWidget {
   }
 }
 
-/// The gentle welcome-back card after a few days away: no missed-day blame,
-/// one tap to make the missed days rest days, or to begin again today.
-class HabitReturnCard extends StatelessWidget {
-  const HabitReturnCard({
-    super.key,
-    required this.days,
-    required this.busy,
-    required this.onRest,
-    required this.onFresh,
-  });
-
-  final int days;
-  final bool busy;
-  final VoidCallback onRest;
-  final VoidCallback onFresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = habitsStrings;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return NexPanel(
-      key: const ValueKey('habits-return-card'),
-      icon: Icons.waving_hand_outlined,
-      title: strings(context, 'returnTitle'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            strings(context, 'returnBody', {'n': days}),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: NexSpacing.md),
-          FilledButton.tonalIcon(
-            key: const ValueKey('habits-return-rest'),
-            onPressed: busy ? null : onRest,
-            icon: const Icon(Icons.bedtime_outlined),
-            label: Text(strings(context, 'returnRest')),
-          ),
-          const SizedBox(height: NexSpacing.xs),
-          TextButton(
-            key: const ValueKey('habits-return-fresh'),
-            onPressed: busy ? null : onFresh,
-            child: Text(strings(context, 'returnFresh')),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// A section's heading that folds it: its name, how many, and a chevron.
 class HabitSectionToggle extends StatelessWidget {
   const HabitSectionToggle({

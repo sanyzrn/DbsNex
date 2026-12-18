@@ -17,7 +17,7 @@ import 'habit_math.dart';
 import 'habit_model.dart';
 import 'habit_notes.dart';
 import 'habit_prefs.dart';
-import 'habit_reminder.dart';
+import 'habit_return.dart';
 import 'habit_row.dart';
 import 'habit_tabs.dart';
 import 'habit_visuals.dart';
@@ -61,10 +61,7 @@ class _HabitsScreenState extends State<HabitsScreen>
   bool _allDone = false;
   bool _showCelebration = false;
   List<HabitBadgeStatus> _newBadges = const [];
-  HabitReturn? _return;
-  bool _returnBusy = false;
-  String? _lastVisit;
-  bool _recordingVisit = false;
+  late final HabitReturnTracker _returnFlow = HabitReturnTracker(widget.store);
 
   /// Habits whose write is still in flight, so a second tap does not race
   /// the first.
@@ -118,15 +115,19 @@ class _HabitsScreenState extends State<HabitsScreen>
     }
     final firstDay = readFirstDay(settings);
     final now = DateTime.now();
-    final lastSeen = readHabitLastVisit(visit);
-    final gentle = habitReturnAfter(
+    _returnFlow.track(
+      visit: visit,
       habits: habitList,
       checks: checkList,
-      lastSeen: lastSeen,
-      today: now,
+      now: now,
       firstDay: firstDay,
     );
-    final allDone = _computeAllDone(habitList, checkList, now, firstDay);
+    final allDone = habitAllDone(
+      habits: habitList,
+      checks: checkList,
+      now: now,
+      firstDay: firstDay,
+    );
     final firstLoad = !_loadedOnce;
     setState(() {
       _habits = habitList;
@@ -135,8 +136,6 @@ class _HabitsScreenState extends State<HabitsScreen>
       _badges = badgeRecords;
       _firstDay = firstDay;
       _prefs = readHabitUiPrefs(uiPrefs);
-      _lastVisit = lastSeen;
-      if (_return == null && gentle != null) _return = gentle;
       _loadedOnce = true;
       if (firstLoad) {
         _allDone = allDone;
@@ -146,133 +145,7 @@ class _HabitsScreenState extends State<HabitsScreen>
         _allDone = allDone;
       }
     });
-    final todayKey = dateKeyOf(now);
-    if (lastSeen != todayKey) unawaited(_noteVisit(todayKey));
     await _syncBadges(habitList, checkList, now, allDone, allowNew: !firstLoad);
-  }
-
-  /// Remembers that Today was opened today, so the welcome-back card can tell
-  /// how long the person was away next time. A failure only delays it.
-  Future<void> _noteVisit(String todayKey) async {
-    if (_recordingVisit || _lastVisit == todayKey) return;
-    _recordingVisit = true;
-    final store = widget.store;
-    try {
-      await saveHabitLastVisit(store, todayKey);
-      _lastVisit = todayKey;
-    } catch (_) {
-      // The card waits for the next open.
-    } finally {
-      _recordingVisit = false;
-    }
-  }
-
-  /// Makes the missed days rest days for every habit that missed one — the
-  /// records stay honest, streaks walk past the rest, and Undo restores every
-  /// habit exactly as it was.
-  Future<void> _restMissedDays() async {
-    final info = _return;
-    if (info == null || _returnBusy) return;
-    setState(() => _returnBusy = true);
-    final store = widget.store;
-    final messenger = NexBannerHost.of(context);
-    final l10n = AppLocalizations.of(context);
-    final undoLabel = l10n.undo;
-    final restedMessage = habitsStrings(context, 'returnRested');
-    final failedMessage = habitsStrings(context, 'saveError');
-    final previous = <String, Map<String, Object?>?>{};
-    Future<void> undo() async {
-      for (final entry in previous.entries) {
-        final body = entry.value;
-        if (body != null) await store.put('habit', entry.key, body);
-      }
-    }
-
-    try {
-      final from = civilOfKey(info.fromKey);
-      final to = civilOfKey(info.toKey);
-      if (from == null || to == null) throw StateError('invalid rest days');
-      final updated = <Habit>[];
-      for (final id in info.habitIds) {
-        final body = await store.get('habit', id);
-        if (body == null) continue;
-        final next = Habit.fromBody(id, body).pauseUntil(from, to);
-        previous[id] = body;
-        await store.put('habit', id, next.toJson());
-        updated.add(next);
-      }
-      for (final habit in updated) {
-        try {
-          await habitArmReminder(store, l10n, habit);
-        } catch (_) {
-          // The record is saved; the reminder catches up on the next start.
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _return = null;
-          _returnBusy = false;
-        });
-      }
-      nexHideBanner();
-      messenger?.show(
-        message: restedMessage,
-        actionLabel: undoLabel,
-        onAction: () => unawaited(
-          undo().catchError(
-            (Object _) => messenger.show(
-              kind: NexBannerKind.failed,
-              message: failedMessage,
-            ),
-          ),
-        ),
-      );
-    } catch (_) {
-      try {
-        await undo();
-      } catch (_) {}
-      if (mounted) setState(() => _returnBusy = false);
-      messenger?.show(kind: NexBannerKind.failed, message: failedMessage);
-    }
-  }
-
-  void _startFresh() {
-    if (_returnBusy) return;
-    setState(() => _return = null);
-    unawaited(_noteVisit(dateKeyOf(DateTime.now())));
-  }
-
-  bool _computeAllDone(
-    List<Habit> habits,
-    List<HabitCheck> checks,
-    DateTime now,
-    int firstDay,
-  ) {
-    final byHabit = <String, List<HabitCheck>>{};
-    for (final check in checks) {
-      byHabit.putIfAbsent(check.habitId, () => []).add(check);
-    }
-    var due = 0;
-    var done = 0;
-    for (final habit in habits.where((h) => !h.archived)) {
-      if (habit.pauseOn(now) != null) continue;
-      final standing = HabitMath.fromChecks(
-        habit,
-        byHabit[habit.id] ?? const [],
-        now,
-        firstDay: firstDay,
-      );
-      final dueNow =
-          standing.dueToday &&
-          !(habit.weekly && standing.weekCount >= habit.target);
-      if (standing.todayDone) {
-        done++;
-        due++;
-      } else if (dueNow) {
-        due++;
-      }
-    }
-    return due > 0 && done >= due;
   }
 
   /// Records newly earned badges and tells the screen about them — after
@@ -365,53 +238,44 @@ class _HabitsScreenState extends State<HabitsScreen>
   /// record back. An amount goes up by one; once the day's goal is reached,
   /// the tap opens the amount sheet instead of adding past it by accident.
   Future<void> _mark(Habit habit, HabitStanding standing) async {
+    if (habit.counted && standing.todayDone) return _amount(habit, standing);
     final messenger = NexBannerHost.of(context);
-    final undo = AppLocalizations.of(context).undo;
+    final undoLabel = AppLocalizations.of(context).undo;
     final failed = habitsStrings(context, 'saveError');
+    final day = dateKeyOf(DateTime.now());
     if (habit.counted) {
-      if (standing.todayDone) return _amount(habit, standing);
-      final day = dateKeyOf(DateTime.now());
       final next = standing.todayAmount + 1;
       final message = habitAmountMessage(context, habit, next);
-      await _write(habit, (log) async {
-        final existing = await log.setAmount(habit, day, next);
-        nexHideBanner();
-        messenger?.show(
+      await _write(
+        habit,
+        (log) => habitLogAmount(
+          log,
+          habit: habit,
+          day: day,
+          amount: next,
+          messenger: messenger,
+          undoLabel: undoLabel,
           message: message,
-          actionLabel: undo,
-          onAction: () => unawaited(
-            log
-                .restore(habit, day, existing)
-                .catchError(
-                  (Object _) => messenger.show(
-                    kind: NexBannerKind.failed,
-                    message: failed,
-                  ),
-                ),
-          ),
-        );
-      });
+          failedMessage: failed,
+        ),
+      );
       return;
     }
     final removed = habitsStrings(context, 'checkinDeleted');
     final kept = habitsStrings(context, 'checkinKept');
-    await _write(habit, (log) async {
-      final day = dateKeyOf(DateTime.now());
-      final existing = await log.toggle(habit, day);
-      nexHideBanner();
-      messenger?.show(
-        message: existing == null ? kept : removed,
-        actionLabel: undo,
-        onAction: () => unawaited(
-          log
-              .restore(habit, day, existing)
-              .catchError(
-                (Object _) =>
-                    messenger.show(kind: NexBannerKind.failed, message: failed),
-              ),
-        ),
-      );
-    });
+    await _write(
+      habit,
+      (log) => habitLogToggle(
+        log,
+        habit: habit,
+        day: day,
+        messenger: messenger,
+        undoLabel: undoLabel,
+        keptMessage: kept,
+        removedMessage: removed,
+        failedMessage: failed,
+      ),
+    );
   }
 
   Future<void> _amount(Habit habit, HabitStanding standing) async {
@@ -423,27 +287,24 @@ class _HabitsScreenState extends State<HabitsScreen>
     );
     if (value == null || value == standing.todayAmount || !mounted) return;
     final messenger = NexBannerHost.of(context);
-    final undo = AppLocalizations.of(context).undo;
+    final undoLabel = AppLocalizations.of(context).undo;
     final failed = habitsStrings(context, 'saveError');
     final message = value == 0
         ? habitsStrings(context, 'checkinDeleted')
         : habitAmountMessage(context, habit, value);
-    await _write(habit, (log) async {
-      final existing = await log.setAmount(habit, day, value);
-      nexHideBanner();
-      messenger?.show(
+    await _write(
+      habit,
+      (log) => habitLogAmount(
+        log,
+        habit: habit,
+        day: day,
+        amount: value,
+        messenger: messenger,
+        undoLabel: undoLabel,
         message: message,
-        actionLabel: undo,
-        onAction: () => unawaited(
-          log
-              .restore(habit, day, existing)
-              .catchError(
-                (Object _) =>
-                    messenger.show(kind: NexBannerKind.failed, message: failed),
-              ),
-        ),
-      );
-    });
+        failedMessage: failed,
+      ),
+    );
   }
 
   Future<void> _newHabit() =>
@@ -718,13 +579,14 @@ class _HabitsScreenState extends State<HabitsScreen>
             resting: allSections.resting.length + allSections.paused.length,
             best: best,
           ),
-          if (_return case final back?) ...[
+          if (_returnFlow.pending case final back?) ...[
             const SizedBox(height: NexSpacing.md),
-            HabitReturnCard(
-              days: back.awayDays,
-              busy: _returnBusy,
-              onRest: () => unawaited(_restMissedDays()),
-              onFresh: _startFresh,
+            HabitReturnSection(
+              store: widget.store,
+              info: back,
+              onRestDone: () => setState(_returnFlow.clear),
+              onFresh: () =>
+                  setState(() => _returnFlow.startFresh(DateTime.now())),
             ),
           ],
           if (_newBadges.isNotEmpty) ...[
