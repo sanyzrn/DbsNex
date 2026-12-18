@@ -58,6 +58,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
   bool _started = false;
   StreamSubscription<void>? _changes;
   Timer? _settle;
+  Timer? _copiedTimer;
+  bool _copied = false;
 
   /// The conversion waiting to be kept, taken when it was made — not when
   /// the timer fires, by which time another tab may be on screen (2.7.1).
@@ -98,6 +100,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
   @override
   void dispose() {
     _settle?.cancel();
+    _copiedTimer?.cancel();
     unawaited(_changes?.cancel());
     // The last state is kept even if the screen closes mid-typing; the store
     // is the app's, not this screen's, and outlives it. So is a conversion
@@ -167,6 +170,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
   /// fill Recent with the defaults each of them opens on.
   void _schedule({bool keep = false}) {
     if (keep) _pending = _entryNow();
+    _copiedTimer?.cancel();
+    _copied = false;
     _settle?.cancel();
     _settle = Timer(
       const Duration(milliseconds: 1500),
@@ -291,7 +296,11 @@ class _ConverterScreenState extends State<ConverterScreen> {
 
   void _selectTab(ConverterTab tab) {
     if (tab == _tab) return;
-    setState(() => _tab = tab);
+    _copiedTimer?.cancel();
+    setState(() {
+      _tab = tab;
+      _copied = false;
+    });
     // A tab of its own is not a conversion; only the draft follows it.
     unawaited(_saveDraft());
   }
@@ -313,8 +322,12 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 
   void _dateChanged(String text) {
-    setState(() => _date = ConverterDate.parse(text, _dateCalendar));
-    _schedule(keep: _date != null);
+    final parsed = ConverterDate.parse(text, _dateCalendar);
+    // A date being erased or mistyped must not be kept as if it had been
+    // converted before the pause ran out.
+    if (parsed == null) _pending = null;
+    setState(() => _date = parsed);
+    _schedule(keep: parsed != null);
   }
 
   void _useToday() {
@@ -375,6 +388,10 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 
   void _valueChanged(String text) {
+    final valid = converterParseNumber(text) != null;
+    // Clearing or breaking the number cancels a conversion that was still
+    // waiting for its pause, so it cannot come back as a stale recent.
+    if (!valid) _pending = null;
     setState(() => _unitsTyped = text.trim().isNotEmpty);
     _schedule(keep: _unitsTyped);
   }
@@ -406,6 +423,11 @@ class _ConverterScreenState extends State<ConverterScreen> {
   Future<void> _copy(String text) async {
     await nexModuleCopyText(text);
     if (!mounted) return;
+    setState(() => _copied = true);
+    _copiedTimer?.cancel();
+    _copiedTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _copied = false);
+    });
     nexShowBanner(context, message: converterText(context, 'copied'));
     // Copying is converting, whatever was or was not typed.
     _settle?.cancel();
@@ -534,6 +556,11 @@ class _ConverterScreenState extends State<ConverterScreen> {
             at: DateTime.now(),
           );
     final starred = current != null && converterIsFavorite(current, _favorites);
+    final emptyInput = switch (_tab) {
+      ConverterTab.dates => _dateField.text.trim().isEmpty,
+      ConverterTab.units => _valueField.text.trim().isEmpty,
+      ConverterTab.sizes => false,
+    };
     return Scaffold(
       appBar: NexAppBar(
         title: Text(strings(context, 'title')),
@@ -549,11 +576,14 @@ class _ConverterScreenState extends State<ConverterScreen> {
             ),
           IconButton(
             key: const ValueKey('converter-copy'),
-            tooltip: strings(context, 'copy'),
+            tooltip: strings(context, _copied ? 'copied' : 'copy'),
             onPressed: outcome == null
                 ? null
                 : () => unawaited(_copy(outcome.copyText)),
-            icon: const Icon(Icons.copy_rounded),
+            icon: Icon(
+              _copied ? Icons.check_rounded : Icons.copy_rounded,
+              color: _copied ? nexModuleAccent(context, 'converter') : null,
+            ),
           ),
         ],
       ),
@@ -603,6 +633,18 @@ class _ConverterScreenState extends State<ConverterScreen> {
                     semanticsLabel: '${outcome.eyebrow}: ${outcome.headline}',
                   ),
                   if (outcome.note != null) ConverterNote(text: outcome.note!),
+                  const SizedBox(height: NexSpacing.md),
+                ] else if (emptyInput) ...[
+                  ConverterWaiting(
+                    key: const ValueKey('converter-waiting'),
+                    icon: _tab == ConverterTab.dates
+                        ? Icons.event_outlined
+                        : Icons.swap_horiz_rounded,
+                    message: strings(
+                      context,
+                      _tab == ConverterTab.dates ? 'dateEmpty' : 'unitEmpty',
+                    ),
+                  ),
                   const SizedBox(height: NexSpacing.md),
                 ],
                 // Dates, units or sizes: one fades into the next (2.8.2),
