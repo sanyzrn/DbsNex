@@ -105,6 +105,9 @@ void main() {
       final h = await NexTestHarness.create(name: 'nex_brief_pull_');
       addTearDown(h.dispose);
       await h.preferences.setSponsorAttemptedAt(DateTime.now());
+      // This fixture uses real HTTP for its loopback server only. An update
+      // check could otherwise leave a network timeout running after teardown.
+      await h.preferences.setAutoUpdateCheck(false);
       await h.preferences.setAiEnabled(true);
       await h.preferences.setAiProvider(
         AiProviderConfig(

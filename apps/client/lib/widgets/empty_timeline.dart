@@ -32,6 +32,8 @@ class EmptyTimeline extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     if (setAsideCount > 0) return _clear(context, l10n, theme);
+    final size = MediaQuery.sizeOf(context);
+    final compact = size.height < 700 || size.width < 360;
     // The clearance is reserved *outside* the Center, which is the whole
     // point. It used to be bottom padding on the scroll view, inside the
     // centred block — so it moved the content up by half of itself and left
@@ -42,26 +44,24 @@ class EmptyTimeline extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: nexDockClearance(context)),
       child: Center(
+        // Keep the content reachable on exceptionally short viewports or
+        // with large accessibility text, above the dock's reserved space.
         child: SingleChildScrollView(
-          // md rather than lg above: the ghosts below are drawn to the real
-          // card's inset now, which made the block taller than the room a
-          // desktop window leaves between the filter row and the capture
-          // button. The gap that gave way is decoration; the card geometry is
-          // the part that carries meaning.
-          padding: const EdgeInsets.fromLTRB(
-            NexSpacing.lg,
-            NexSpacing.md,
-            NexSpacing.lg,
-            NexSpacing.md,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? NexSpacing.md : NexSpacing.lg,
+            vertical: compact ? NexSpacing.sm : NexSpacing.md,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   l10n.emptyPromise,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.displaySmall,
+                  style: compact
+                      ? theme.textTheme.headlineSmall
+                      : theme.textTheme.displaySmall,
                 ),
                 const SizedBox(height: NexSpacing.sm),
                 Text(
@@ -69,16 +69,16 @@ class EmptyTimeline extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium,
                 ),
-                const SizedBox(height: NexSpacing.md),
+                SizedBox(height: compact ? NexSpacing.sm : NexSpacing.md),
                 // The note type's own glyph, not a capture verb's: these are
                 // previews of cards, and the card a text note arrives as
                 // carries the text glyph.
                 _Ghost('text', l10n.emptyType, onWrite),
-                const SizedBox(height: NexSpacing.sm),
+                SizedBox(height: compact ? NexSpacing.xs : NexSpacing.sm),
                 _Ghost('voice', l10n.emptySpeak, onSpeak),
-                const SizedBox(height: NexSpacing.sm),
+                SizedBox(height: compact ? NexSpacing.xs : NexSpacing.sm),
                 _Ghost('photo', l10n.emptyPhotograph, onPhotograph),
-                const SizedBox(height: NexSpacing.md),
+                SizedBox(height: compact ? NexSpacing.sm : NexSpacing.md),
                 Text(l10n.emptyNoSave, style: theme.textTheme.bodySmall),
                 const SizedBox(height: NexSpacing.xs),
                 Text(
@@ -159,14 +159,13 @@ class _Ghost extends StatelessWidget {
     final radius = BorderRadius.circular(NexRadius.lg);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: _ghostBody(scheme, radius, context),
-        ),
-      ),
+      child: onTap == null
+          ? _ghostBody(scheme, radius, context)
+          : NexTappable(
+              onTap: onTap!,
+              shape: RoundedRectangleBorder(borderRadius: radius),
+              child: _ghostBody(scheme, radius, context),
+            ),
     );
   }
 
@@ -180,6 +179,7 @@ class _Ghost extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(12) >= 16 ||
         MediaQuery.sizeOf(context).width < 300;
     return Container(
+      constraints: const BoxConstraints(minHeight: nexMinTapTarget),
       padding: const EdgeInsets.all(NexSpacing.sm),
       decoration: BoxDecoration(
         border: Border.all(

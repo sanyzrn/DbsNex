@@ -51,6 +51,7 @@ class _HeroRecedeState extends State<_HeroRecede> {
   void initState() {
     super.initState();
     widget.scroll.addListener(_moved);
+    _moved();
   }
 
   @override
@@ -59,6 +60,7 @@ class _HeroRecedeState extends State<_HeroRecede> {
     if (old.scroll == widget.scroll) return;
     old.scroll.removeListener(_moved);
     widget.scroll.addListener(_moved);
+    _moved();
   }
 
   @override
@@ -84,10 +86,11 @@ class _HeroRecedeState extends State<_HeroRecede> {
       valueListenable: _travel,
       child: widget.child,
       builder: (context, travel, child) {
-        // At rest the header is itself: no layer, no clip.
-        if (travel <= 0) return child!;
         final t = travel / _HeroRecede._over;
+        // Keep the greeting subtree mounted when the first scroll starts.
+        // At rest the clip is disabled and full opacity needs no alpha layer.
         return ClipRect(
+          clipBehavior: travel == 0 ? Clip.none : Clip.hardEdge,
           child: Opacity(
             opacity: 1 - NexMotion.exitCurve.transform(t),
             child: Transform.translate(
@@ -120,17 +123,21 @@ class _GreetingLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (text.isEmpty && !loading) return const SizedBox.shrink();
-    return AnimatedSwitcher(
-      duration: NexMotion.of(context, NexMotion.standard),
-      child: Opacity(
-        key: ValueKey(text),
-        opacity: 1,
+    final enlarged = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    return AnimatedOpacity(
+      opacity: loading ? 0.65 : 1,
+      duration: NexMotion.of(context, NexMotion.fast),
+      curve: NexMotion.curve,
+      child: AnimatedSwitcher(
+        duration: NexMotion.of(context, NexMotion.standard),
         // A Text, not a Row of one. The Row existed to place a mark at the
         // trailing end of the words; with the mark gone it was a layout
         // holding a single child and deciding nothing.
         // The full width, so the start alignment below has a line to be at
         // the start of; sized to its words, the switcher centred it.
         child: SizedBox(
+          key: ValueKey(text),
           width: double.infinity,
           child: Text(
             text,
@@ -139,11 +146,10 @@ class _GreetingLine extends StatelessWidget {
             // is not necessarily the interface's, and a Persian sentence laid
             // out left-to-right puts its full stop at the wrong end.
             textDirection: nexDirectionOf(text),
-            // Two, because the generated half joined on the end of a greeting is
-            // regularly longer than one line and cutting it mid-phrase reads as
-            // a bug.
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            // Keep the normal header compact, but let a narrow phone and
+            // enlarged accessibility text read the whole greeting naturally.
+            maxLines: enlarged ? null : (narrow ? 3 : 2),
+            overflow: enlarged ? TextOverflow.clip : TextOverflow.ellipsis,
             // At the interface's start, under the date — not centred, and not
             // at the start of the *name's* language: a Persian name in an
             // English interface would otherwise put the line on the far side

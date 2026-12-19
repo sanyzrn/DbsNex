@@ -31,6 +31,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the first and last tag update Home chrome on a tag-only read', (
+    tester,
+  ) async {
+    final harness = await createHarness(tester);
+    final note = (await harness.services.captureText('A home note'))!;
+    await pumpApp(tester, harness);
+    final timeline = tester.state<TimelineScreenState>(
+      find.byType(TimelineScreen),
+    );
+    expect(find.byType(TagFilterRow), findsNothing);
+    final tag = await harness.db.addTag(noteId: note.id, name: 'Work');
+    await timeline.model.loadFilterTags();
+    await tester.pumpAndSettle();
+    expect(find.byType(TagFilterRow), findsOneWidget);
+    expect(find.text('Work'), findsOneWidget);
+    await harness.db.removeTag(noteId: note.id, tagId: tag.id);
+    await timeline.model.loadFilterTags();
+    await tester.pumpAndSettle();
+    expect(find.byType(TagFilterRow), findsNothing);
+    expect(find.text('A home note'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   double homeOffset(WidgetTester tester) => tester
       .state<ScrollableState>(
         find

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart';
 
@@ -79,73 +81,114 @@ class TagFilterRow extends StatelessWidget {
   final VoidCallback? onUntagged;
   final EdgeInsetsGeometry padding;
 
+  /// The rail and pinned header share one height at every text scale.
+  static double heightFor(BuildContext context, EdgeInsetsGeometry padding) {
+    final style = Theme.of(context).textTheme.labelLarge;
+    final textHeight =
+        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) *
+        (style?.height ?? 1.43);
+    return math.max(
+          nexMinTapTarget,
+          textHeight.ceilToDouble() + NexSpacing.sm * 2 + 2,
+        ) +
+        padding.vertical;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: padding,
-      child: Row(
-        children: [
-          if (leading != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-              child: leading,
-            ),
-          if (showAll)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-              child: _Pill(
-                label: allLabel,
-                selected:
-                    selectedTagIds.isEmpty &&
-                    !hasOtherFilters &&
-                    !untaggedSelected,
-                // Clears rather than toggles. "All" is the absence of a
-                // filter, and tapping the absence of a filter cannot put one
-                // back.
-                onTap: onClearAll ?? () => onSelected(const {}),
-                theme: theme,
+    final before = <Widget>[
+      ?leading,
+      if (showAll)
+        _Pill(
+          label: allLabel,
+          selected:
+              selectedTagIds.isEmpty && !hasOtherFilters && !untaggedSelected,
+          // Clears rather than toggles. "All" is the absence of a
+          // filter, and tapping the absence of a filter cannot put one
+          // back.
+          onTap: onClearAll ?? () => onSelected(const {}),
+          theme: theme,
+        ),
+      if (hasOtherFilters && activeFilterLabel.isNotEmpty)
+        _Pill(
+          label: activeFilterLabel,
+          selected: true,
+          onTap: onOpenActiveFilter ?? onClearAll ?? () {},
+          theme: theme,
+        ),
+    ];
+    final after = <Widget>[
+      ?trailing,
+      if (untaggedLabel case final label?)
+        _Pill(
+          label: label,
+          selected: untaggedSelected,
+          onTap: onUntagged ?? () {},
+          theme: theme,
+        ),
+    ];
+    final count = before.length + tags.length + after.length;
+    late final tagPositions = {
+      for (final (index, tag) in tags.indexed) tag.id: before.length + index,
+    };
+    return SizedBox(
+      height: heightFor(context, padding),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        primary: false,
+        padding: padding,
+        itemCount: count,
+        findChildIndexCallback: (key) {
+          if (key is ValueKey<Object>) {
+            return switch (key.value) {
+              ('before', int index) when index < before.length => index,
+              ('tag', String id) => tagPositions[id],
+              ('after', int index) when index < after.length =>
+                before.length + tags.length + index,
+              _ => null,
+            };
+          }
+          return null;
+        },
+        itemBuilder: (context, index) {
+          final tagIndex = index - before.length;
+          final tag = tagIndex >= 0 && tagIndex < tags.length
+              ? tags[tagIndex]
+              : null;
+          final Widget pill;
+          if (index < before.length) {
+            pill = before[index];
+          } else if (tag != null) {
+            pill = _Pill(
+              label: tagLabel?.call(tag) ?? tag.name,
+              selected: selectedTagIds.contains(tag.id),
+              accent: tag.color,
+              count: tagCounts[tag.id],
+              onTap: () => onSelected(
+                selectedTagIds.contains(tag.id)
+                    ? (selectedTagIds.toSet()..remove(tag.id))
+                    : (selectedTagIds.toSet()..add(tag.id)),
               ),
+              theme: theme,
+            );
+          } else {
+            pill = after[tagIndex - tags.length];
+          }
+          return Padding(
+            key: ValueKey<Object>(
+              index < before.length
+                  ? ('before', index)
+                  : tag != null
+                  ? ('tag', tag.id)
+                  : ('after', tagIndex - tags.length),
             ),
-          if (hasOtherFilters && activeFilterLabel.isNotEmpty)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-              child: _Pill(
-                label: activeFilterLabel,
-                selected: true,
-                onTap: onOpenActiveFilter ?? onClearAll ?? () {},
-                theme: theme,
-              ),
+            padding: EdgeInsetsDirectional.only(
+              end: index == count - 1 ? 0 : NexSpacing.sm,
             ),
-          for (final tag in tags)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-              child: _Pill(
-                label: tagLabel?.call(tag) ?? tag.name,
-                selected: selectedTagIds.contains(tag.id),
-                accent: tag.color,
-                count: tagCounts[tag.id],
-                onTap: () => onSelected(
-                  selectedTagIds.contains(tag.id)
-                      ? (selectedTagIds.toSet()..remove(tag.id))
-                      : (selectedTagIds.toSet()..add(tag.id)),
-                ),
-                theme: theme,
-              ),
-            ),
-          ?trailing,
-          if (untaggedLabel case final label?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-              child: _Pill(
-                label: label,
-                selected: untaggedSelected,
-                onTap: onUntagged ?? () {},
-                theme: theme,
-              ),
-            ),
-        ],
+            child: Center(widthFactor: 1, child: pill),
+          );
+        },
       ),
     );
   }
@@ -222,101 +265,110 @@ class _Pill extends StatelessWidget {
       selected: selected,
       semanticLabel: semanticLabel ?? countLabel,
       shape: const StadiumBorder(),
-      child: _edge(
-        selected: selected,
-        child: AnimatedContainer(
-          // The most-used control on the timeline changes state like
-          // everything else does — a 120ms fill fade rather than a hard cut
-          // in one frame (F-18). Short enough to never delay a re-filter,
-          // and instantly over for someone who asked for stillness.
-          duration: NexMotion.of(context, NexMotion.fast),
-          curve: NexMotion.curve,
-          decoration: BoxDecoration(
-            color: selected ? bg : Colors.transparent,
-            borderRadius: BorderRadius.circular(NexRadius.pill),
-            border: selected && !context.nexVisualStyle.minimal
-                ? Border.all(color: scheme.primary)
-                : Border.all(color: Colors.transparent),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: NexSpacing.md,
-              vertical: NexSpacing.sm,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dot != null) ...[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: dot,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: NexSpacing.sm),
-                ],
-                if (icon != null)
-                  SizedBox(
-                    height:
-                        MediaQuery.textScalerOf(context)
-                            .scale(theme.textTheme.labelLarge?.fontSize ?? 14) *
-                        (theme.textTheme.labelLarge?.height ?? 1.43),
-                    child: NexIconTurn(icon: icon!, size: 18, color: fg),
-                  )
-                else
-                  Text(
-                    label,
-                    // A technical tag — `C++`, `#work`, `v2.0!` — is Latin
-                    // even under a Persian interface, and the pill's row is
-                    // RTL: without its own direction the glyphs came out
-                    // reordered, `++C`, `work#`, `!0.2v`. The count beside it
-                    // already knew this.
-                    textDirection: nexDirectionOf(label),
-                    // Through the theme, so the most-used control on the timeline
-                    // is not the one thing typeset outside the design system — and
-                    // so it follows the app's face rather than the platform's.
-                    style: theme.textTheme.labelLarge?.copyWith(color: fg),
-                  ),
-                if (count != null) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    nexDigits(
-                      '$count',
-                      persian:
-                          Localizations.maybeLocaleOf(context)?.languageCode ==
-                          'fa',
-                    ),
-                    textDirection: TextDirection.ltr,
-                    // A real number a person reads to judge a filter, at the
-                    // caption floor and full alpha — the 10px 60% label it
-                    // was measured 2.35:1 in Light (V-10).
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
+      child: Stack(
+        children: [
+          // Keep the fill and label mounted when selection changes. Switching
+          // between a glass wrapper and its child restarted the fill at the
+          // target value, so the intended selection fade never ran.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: selected ? 0 : 1,
+                duration: NexMotion.of(context, NexMotion.fast),
+                curve: NexMotion.curve,
+                child: NexGlassSurface(
+                  blur: false,
+                  showShadow: false,
+                  borderRadius: BorderRadius.circular(NexRadius.pill),
+                  fallbackColor: scheme.surfaceContainerLowest,
+                  child: const SizedBox.expand(),
+                ),
+              ),
             ),
           ),
-        ),
+          AnimatedContainer(
+            // The most-used control on the timeline changes state like
+            // everything else does — a 120ms fill fade rather than a hard cut
+            // in one frame (F-18). Short enough to never delay a re-filter,
+            // and instantly over for someone who asked for stillness.
+            duration: NexMotion.of(context, NexMotion.fast),
+            curve: NexMotion.curve,
+            decoration: BoxDecoration(
+              color: selected ? bg : Colors.transparent,
+              borderRadius: BorderRadius.circular(NexRadius.pill),
+              border: selected && !context.nexVisualStyle.minimal
+                  ? Border.all(color: scheme.primary)
+                  : Border.all(color: Colors.transparent),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NexSpacing.md,
+                vertical: NexSpacing.sm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (dot != null) ...[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: dot,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                  ],
+                  if (icon != null)
+                    SizedBox(
+                      height:
+                          MediaQuery.textScalerOf(
+                            context,
+                          ).scale(theme.textTheme.labelLarge?.fontSize ?? 14) *
+                          (theme.textTheme.labelLarge?.height ?? 1.43),
+                      child: NexIconTurn(icon: icon!, size: 18, color: fg),
+                    )
+                  else
+                    Text(
+                      label,
+                      // A technical tag — `C++`, `#work`, `v2.0!` — is Latin
+                      // even under a Persian interface, and the pill's row is
+                      // RTL: without its own direction the glyphs came out
+                      // reordered, `++C`, `work#`, `!0.2v`. The count beside it
+                      // already knew this.
+                      textDirection: nexDirectionOf(label),
+                      // Through the theme, so the most-used control on the timeline
+                      // is not the one thing typeset outside the design system — and
+                      // so it follows the app's face rather than the platform's.
+                      style: theme.textTheme.labelLarge?.copyWith(color: fg),
+                    ),
+                  if (count != null) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      nexDigits(
+                        '$count',
+                        persian:
+                            Localizations.maybeLocaleOf(context)
+                                ?.languageCode ==
+                            'fa',
+                      ),
+                      textDirection: TextDirection.ltr,
+                      // A real number a person reads to judge a filter, at the
+                      // caption floor and full alpha — the 10px 60% label it
+                      // was measured 2.35:1 in Light (V-10).
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
-
-  /// At rest, the search field's own surface and edge — glass in the glass
-  /// look, the same hairline everywhere else — instead of a darker ring of
-  /// its own. Selected, the accent's fill and outline say so on their own.
-  Widget _edge({required bool selected, required Widget child}) => selected
-      ? child
-      : NexGlassSurface(
-          blur: false,
-          showShadow: false,
-          borderRadius: BorderRadius.circular(NexRadius.pill),
-          fallbackColor: theme.colorScheme.surfaceContainerLowest,
-          child: child,
-        );
 }

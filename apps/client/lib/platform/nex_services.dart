@@ -211,7 +211,12 @@ class NexServices {
 
   final _timelineController =
       StreamController<({List<Note> notes, bool windowOnly})>.broadcast();
-  late final Stream<List<Note>> timelineStream = _timelineController.stream.map(
+
+  /// Preserves the distinction between changing the library and showing more
+  /// of its existing notes when Home scrolls.
+  Stream<({List<Note> notes, bool windowOnly})> get timelineEvents =>
+      _timelineController.stream;
+  late final Stream<List<Note>> timelineStream = timelineEvents.map(
     (event) => event.notes,
   );
 

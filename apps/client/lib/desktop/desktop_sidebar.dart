@@ -51,7 +51,7 @@ class _NexSidebarState extends State<NexSidebar> {
     unawaited(_loadTags());
     // Every note written, tagged or deleted lands here; the tag list and the
     // timeline's own filter state are read again once it settles.
-    _changes = widget.services.timelineStream.listen((_) {
+    _changes = widget.services.libraryRefreshes.listen((_) {
       _debounce?.cancel();
       _debounce = Timer(const Duration(milliseconds: 150), () {
         unawaited(_loadTags());

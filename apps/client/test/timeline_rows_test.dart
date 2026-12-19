@@ -193,7 +193,7 @@ void main() {
     // timeline's business.
     final row = find.descendant(
       of: find.byType(TagFilterRow),
-      matching: find.byType(SingleChildScrollView),
+      matching: find.byType(Scrollable),
     );
     await tester.timedDrag(
       row,
