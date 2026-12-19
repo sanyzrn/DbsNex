@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **A gentler card deletion.** On mobile Home, deleted cards dissolve into particles. Consecutive deletions keep moving smoothly, and undo is available as soon as the deletion is saved.
+
 - **A smoother, more compact Home.** Tags and note groups use less vertical space, the empty screen fits smaller phones better, and filters and the dock change with gentle transitions. Opening and scrolling a large library do less work, with card motion preserved.
 
 ## v2.12.20
