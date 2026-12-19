@@ -279,20 +279,6 @@ class _LoansScreenState extends State<LoansScreen>
             ],
           ),
         ],
-        bottom: TabBar(
-          key: const ValueKey('loans-tabs'),
-          controller: _tabs,
-          tabs: [
-            Tab(
-              key: const ValueKey('loans-tab-lent'),
-              text: strings(context, 'tabLent'),
-            ),
-            Tab(
-              key: const ValueKey('loans-tab-borrowed'),
-              text: strings(context, 'tabBorrowed'),
-            ),
-          ],
-        ),
       ),
       // One primary action per page: with no record at all it is the button
       // in the empty state, not a second one floating beside it.
@@ -315,6 +301,39 @@ class _LoansScreenState extends State<LoansScreen>
       body: recordsBody(
         Column(
           children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.xs,
+                NexSpacing.md,
+                NexSpacing.xs,
+              ),
+              child: ListenableBuilder(
+                listenable: _tabs,
+                builder: (context, _) => NexModuleTabs<int>(
+                  key: const ValueKey('loans-tabs'),
+                  tabs: [
+                    ButtonSegment(
+                      value: 0,
+                      label: Text(strings(context, 'tabLent')),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text(strings(context, 'tabBorrowed')),
+                    ),
+                  ],
+                  selected: _tabs.index,
+                  pagePosition: _tabs.animation,
+                  keyFor: (index) => ValueKey(
+                    index == 0 ? 'loans-tab-lent' : 'loans-tab-borrowed',
+                  ),
+                  onChanged: (index) => _tabs.animateTo(
+                    index,
+                    duration: NexMotion.of(context, _tabs.animationDuration),
+                  ),
+                ),
+              ),
+            ),
             if (_loans.isNotEmpty) _searchBar(context),
             Expanded(
               child: NotificationListener<ScrollNotification>(

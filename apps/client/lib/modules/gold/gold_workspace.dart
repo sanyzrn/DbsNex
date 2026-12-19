@@ -14,8 +14,8 @@ class GoldWorkspace extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onChanged;
   @override
-  Widget build(BuildContext context) => NexAdaptiveSegments<int>(
-    segments: [
+  Widget build(BuildContext context) => NexModuleTabs<int>(
+    tabs: [
       ButtonSegment(
         value: 0,
         label: Text(goldStrings(context, 'workspaceBuy')),
@@ -32,7 +32,7 @@ class GoldWorkspace extends StatelessWidget {
         icon: const Icon(Icons.balance_outlined),
       ),
     ],
-    selected: {selected},
-    onSelectionChanged: (values) => onChanged(values.first),
+    selected: selected,
+    onChanged: onChanged,
   );
 }

@@ -45,16 +45,36 @@ void main() {
       final controller =
           tabs ??
           (tester.widget<TabBarView>(find.byType(TabBarView)).controller!);
-      controller.animateTo(1);
+      final bar = find.byKey(const ValueKey('loans-tabs'));
+      final lent = find.byKey(const ValueKey('loans-tab-lent'));
+      final borrowed = find.byKey(const ValueKey('loans-tab-borrowed'));
+      final pill = find.descendant(
+        of: bar,
+        matching: find.byKey(const ValueKey('nex-module-tab-indicator')),
+      );
+      double x(Finder finder) => tester.getCenter(finder).dx;
+      expect(x(pill), closeTo(x(lent), 0.1));
+      await tester.tap(borrowed);
       await tester.pumpAndSettle();
       expect(controller.index, 1);
+      expect(x(pill), closeTo(x(borrowed), 0.1));
 
-      // The way back: toward the end of the line in LTR, the start in RTL.
+      // Away from the edge: the strip should follow a real in-progress
+      // swipe of the pages in both writing directions.
       final back = Offset(rtl ? -500 : 500, 0);
-      // Away from the very edge, so only the page-wide gesture could pop.
       final start = Offset(rtl ? 700 : 100, 300);
-      await tester.dragFrom(start, back);
+      final gesture = await tester.startGesture(start);
+      await gesture.moveBy(back * 0.1);
+      await gesture.moveBy(back * 0.25);
+      await tester.pump();
+      final from = x(borrowed);
+      final to = x(lent);
+      expect((x(pill) - from).sign, (to - from).sign);
+      expect((x(pill) - from).abs(), lessThan((to - from).abs()));
+      await gesture.moveBy(back * 0.65);
+      await gesture.up();
       await tester.pumpAndSettle();
+      expect(x(pill), closeTo(x(lent), 0.1));
       expect(
         find.byType(LoansScreen),
         findsOneWidget,

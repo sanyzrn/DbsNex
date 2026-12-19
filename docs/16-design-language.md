@@ -197,6 +197,19 @@ to it (a "Start review" button) go in its `child`. A page with nothing yet shows
 no hero, only its one empty-state button. A new module gets a hue in
 `_moduleHues` and a hero; the rest of the page stays calm.
 
+### Module tabs
+
+Use `NexModuleTabs` for peer destinations within a module. Match Habits:
+one quiet capsule moves between tabs, with no gray hover or touch flash.
+Keep a visible keyboard focus state, logical RTL/LTR order, and room for
+labels to wrap at large text sizes; use the standard motion curve and
+honor Reduce Motion. Use chips or `NexAdaptiveSegments` for filters, modes
+of a single form, and individual input values instead.
+
+The bar does not own the views: keep each module's existing selection,
+scroll and draft state. If pages already swipe, keep their controller and
+back behavior; pass the page animation to the bar so it follows the swipe.
+
 ### Forms ask little first
 
 A form that needs more than two or three answers asks for the **minimum** and

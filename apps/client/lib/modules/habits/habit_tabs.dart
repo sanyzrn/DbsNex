@@ -16,96 +16,25 @@ class HabitTabBar extends StatelessWidget {
   final ValueChanged<HabitTab> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = habitsStrings;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final labels = {
-      HabitTab.today: 'today',
-      HabitTab.insights: 'tabInsights',
-      HabitTab.manage: 'tabManage',
-    };
-    return Container(
-      height: 42,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(NexRadius.pill),
+  Widget build(BuildContext context) => NexModuleTabs<HabitTab>(
+    tabs: [
+      ButtonSegment(
+        value: HabitTab.today,
+        label: Text(habitsStrings(context, 'today')),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segmentWidth = constraints.maxWidth / HabitTab.values.length;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // One surface moves between slots, just like Home layout.
-              AnimatedPositionedDirectional(
-                start: tab.index * segmentWidth,
-                width: segmentWidth,
-                top: 0,
-                bottom: 0,
-                duration: NexMotion.of(context, NexMotion.standard),
-                curve: NexMotion.moveCurve,
-                child: IgnorePointer(
-                  key: const ValueKey('habits-tab-indicator'),
-                  child: Material(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(NexRadius.pill),
-                    elevation: 1,
-                    shadowColor: scheme.shadow.withValues(alpha: 0.25),
-                  ),
-                ),
-              ),
-              Material(
-                type: MaterialType.transparency,
-                child: Row(
-                  children: [
-                    for (final option in HabitTab.values)
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          selected: option == tab,
-                          child: InkWell(
-                            key: ValueKey('habits-tab-${option.name}'),
-                            borderRadius: BorderRadius.circular(NexRadius.pill),
-                            splashFactory: NoSplash.splashFactory,
-                            highlightColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            focusColor: scheme.primary.withValues(alpha: 0.12),
-                            onTap: () => onChanged(option),
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: NexSpacing.xs,
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    strings(context, labels[option]!),
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: option == tab
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: option == tab
-                                          ? scheme.onSurface
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+      ButtonSegment(
+        value: HabitTab.insights,
+        label: Text(habitsStrings(context, 'tabInsights')),
       ),
-    );
-  }
+      ButtonSegment(
+        value: HabitTab.manage,
+        label: Text(habitsStrings(context, 'tabManage')),
+      ),
+    ],
+    selected: tab,
+    onChanged: onChanged,
+    keyFor: (tab) => ValueKey('habits-tab-${tab.name}'),
+  );
 }
 
 /// A small congratulation card when a badge is earned.

@@ -5,7 +5,7 @@ import 'package:nex_client/modules/habits/habit_tabs.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 Finder _tab(HabitTab tab) => find.byKey(ValueKey('habits-tab-${tab.name}'));
-final _indicator = find.byKey(const ValueKey('habits-tab-indicator'));
+final _indicator = find.byKey(const ValueKey('nex-module-tab-indicator'));
 
 Future<void> _pump(
   WidgetTester tester,

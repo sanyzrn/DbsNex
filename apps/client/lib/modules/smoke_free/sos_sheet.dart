@@ -324,9 +324,9 @@ class _SosSheetState extends State<_SosSheet> with WidgetsBindingObserver {
                     const SizedBox(height: NexSpacing.md),
                     _ratings(after: false),
                     const SizedBox(height: NexSpacing.md),
-                    NexAdaptiveSegments<_Mode>(
+                    NexModuleTabs<_Mode>(
                       key: const ValueKey('sos-modes'),
-                      segments: [
+                      tabs: [
                         for (final pair in [
                           (_Mode.breathe, 'tabBreathe'),
                           (_Mode.wait, 'tabWait'),
@@ -337,9 +337,8 @@ class _SosSheetState extends State<_SosSheet> with WidgetsBindingObserver {
                             label: Text(strings(context, pair.$2)),
                           ),
                       ],
-                      selected: {_mode},
-                      onSelectionChanged: (value) =>
-                          _change(() => _mode = value.first),
+                      selected: _mode,
+                      onChanged: (mode) => _change(() => _mode = mode),
                     ),
                     const SizedBox(height: NexSpacing.md),
                     switch (_mode) {
