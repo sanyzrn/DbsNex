@@ -258,7 +258,10 @@ class _OptionEditorSheetState extends State<OptionEditorSheet> {
       canPop: _draft != null || !_dirty && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (_draft == null && !didPop && !_saving) {
-          unawaited(confirmPriceLensDiscard(context));
+          nexResolveSheetDismiss(
+            context,
+            () => confirmPriceLensDiscard(context),
+          );
         }
       },
       child: Padding(

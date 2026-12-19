@@ -242,30 +242,6 @@ Future<T?> nexShowSheet<T>({
         enableDrag: dismissible,
         showDragHandle: false,
         builder: (context) {
-          // The handle is a strip the whole width of the sheet, not just the
-          // 36x4 bar: on a long note it is the one part that does not scroll,
-          // so it is what closes the sheet from anywhere in the text, and a
-          // thumb has to be able to find it without aiming.
-          final handle = SizedBox(
-            key: const ValueKey('nex-sheet-handle'),
-            width: double.infinity,
-            height: 22,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(top: NexSpacing.sm),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant
-                        .withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-          );
           final guarded = !dismissible && swipeToClose;
           final sheet = NexGlassSurface(
             borderRadius: const BorderRadius.vertical(
@@ -280,8 +256,8 @@ Future<T?> nexShowSheet<T>({
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (dismissible) handle,
-                  if (guarded) _SwipeHandle(child: handle),
+                  if (dismissible) const NexSheetHandle(),
+                  if (guarded) const _SwipeHandle(),
                   Flexible(
                     child: SafeArea(
                       top: false,
@@ -322,6 +298,17 @@ Future<T?> nexShowSheet<T>({
         },
       );
 
+/// Runs the editor's existing PopScope handler. A swipe waits for this
+/// decision before either completing the exit or restoring the drag position.
+void nexResolveSheetDismiss(
+  BuildContext context,
+  Future<void> Function() onBlocked,
+) {
+  final scope = context.getInheritedWidgetOfExactType<_SwipeScope>();
+  final decision = onBlocked();
+  if (scope?.trackDecision(decision) != true) unawaited(decision);
+}
+
 /// Swipe-down for a sheet whose editor guards unsaved work — from its handle,
 /// from anywhere that does not scroll, or by pulling its content past the
 /// top.
@@ -345,28 +332,85 @@ class _SwipeToClose extends StatefulWidget {
 class _SwipeToCloseState extends State<_SwipeToClose>
     with SingleTickerProviderStateMixin {
   late final _offset = AnimationController.unbounded(vsync: this);
+  Animation<double>? _routeAnimation;
+  Future<void>? _decision;
+  bool _releasing = false;
+
+  bool get _exiting => switch (_routeAnimation?.status) {
+    AnimationStatus.reverse || AnimationStatus.dismissed => true,
+    _ => false,
+  };
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (identical(animation, _routeAnimation)) return;
+    _routeAnimation?.removeStatusListener(_routeStatusChanged);
+    _routeAnimation = animation;
+    _routeAnimation?.addStatusListener(_routeStatusChanged);
+  }
+
+  void _routeStatusChanged(AnimationStatus status) {
+    // The modal route now owns the exit. Freeze the drag translation so
+    // it cannot move up while the route is moving down.
+    if (_exiting) _offset.stop();
+  }
 
   @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_routeStatusChanged);
     _offset.dispose();
     super.dispose();
   }
 
   void _drag(DragUpdateDetails details) {
+    if (_releasing || _exiting) return;
     _offset.value = (_offset.value + details.delta.dy).clamp(0, 10000);
   }
 
+  void _restore() {
+    if (_offset.value == 0 || _exiting) return;
+    unawaited(
+      _offset.animateTo(
+        0,
+        duration: NexMotion.of(context, NexMotion.exit),
+        curve: NexMotion.curve,
+      ),
+    );
+  }
+
   void _end(DragEndDetails details) {
+    if (_releasing || _exiting) return;
     final height = context.size?.height ?? 400;
     final fling = (details.primaryVelocity ?? 0) > 700;
     final far = _offset.value > height * 0.25;
-    // Back to rest either way: when the pop goes ahead the route's own exit
-    // animation carries the sheet off, and when the editor asks first the
-    // sheet is already where the question expects it.
-    unawaited(
-      _offset.animateTo(0, duration: NexMotion.exit, curve: NexMotion.curve),
-    );
-    if (fling || far) unawaited(Navigator.of(context).maybePop());
+    if (fling || far) {
+      unawaited(_attemptDismiss());
+    } else {
+      _restore();
+    }
+  }
+
+  bool _trackDecision(Future<void> decision) {
+    if (!_releasing || _decision != null) return false;
+    _decision = decision;
+    return true;
+  }
+
+  Future<void> _attemptDismiss() async {
+    _offset.stop();
+    _releasing = true;
+    try {
+      // maybePop honors PopScope. Its bool reports whether the request was
+      // handled, not whether the sheet actually popped.
+      await Navigator.of(context).maybePop();
+      await _decision;
+    } finally {
+      _decision = null;
+      _releasing = false;
+      if (mounted) _restore();
+    }
   }
 
   /// Whether the current drag is pulling the sheet down past the top of its
@@ -377,7 +421,7 @@ class _SwipeToCloseState extends State<_SwipeToClose>
   /// top that is pulled further down takes the sheet with it, the way a
   /// bottom sheet does everywhere else on the phone.
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
+    if (_releasing || _exiting || n.metrics.axis != Axis.vertical) return false;
     if (n is OverscrollNotification &&
         n.dragDetails != null &&
         (n.overscroll < 0 || _pulling)) {
@@ -410,12 +454,15 @@ class _SwipeToCloseState extends State<_SwipeToClose>
     return _SwipeScope(
       onUpdate: _drag,
       onEnd: _end,
+      onCancel: _restore,
+      trackDecision: _trackDecision,
       child: widget.fromContent
           ? NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: GestureDetector(
                 onVerticalDragUpdate: _drag,
                 onVerticalDragEnd: _end,
+                onVerticalDragCancel: _restore,
                 child: translated,
               ),
             )
@@ -428,41 +475,103 @@ class _SwipeScope extends InheritedWidget {
   const _SwipeScope({
     required this.onUpdate,
     required this.onEnd,
+    required this.onCancel,
+    required this.trackDecision,
     required super.child,
   });
 
   final GestureDragUpdateCallback onUpdate;
   final GestureDragEndCallback onEnd;
+  final VoidCallback onCancel;
+  final bool Function(Future<void>) trackDecision;
 
   @override
   bool updateShouldNotify(_SwipeScope old) => false;
 }
 
-/// The handle itself, with a touch target far larger than the bar it draws:
-/// the full width of the sheet and 28 points tall.
-class _SwipeHandle extends StatelessWidget {
-  const _SwipeHandle({required this.child});
+/// The one visible exit affordance on a swipe-dismissible bottom panel.
+/// Also actionable by touch, keyboard and screen reader. A tap uses
+/// maybePop, so guarded editors still ask before discarding work.
+class NexSheetHandle extends StatelessWidget {
+  const NexSheetHandle({
+    super.key,
+    this.height = 22,
+    this.color,
+    this.label,
+    this.onClose,
+  });
 
-  final Widget child;
+  final double height;
+  final Color? color;
+  final String? label;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final close =
+        onClose ??
+        () {
+          unawaited(Navigator.of(context).maybePop());
+        };
+    final name = label ?? MaterialLocalizations.of(context).closeButtonLabel;
+    return Semantics(
+      button: true,
+      label: name,
+      onTap: close,
+      child: Tooltip(
+        message: name,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const ValueKey('nex-sheet-handle'),
+            onTap: close,
+            excludeFromSemantics: true,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            focusColor: scheme.primary.withValues(alpha: 0.12),
+            child: SizedBox(
+              width: double.infinity,
+              height: height,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: NexSpacing.sm),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color:
+                          color ??
+                          scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeHandle extends StatelessWidget {
+  const _SwipeHandle();
 
   @override
   Widget build(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<_SwipeScope>()!;
-    return Semantics(
-      button: true,
-      label: MaterialLocalizations.of(context).closeButtonLabel,
-      onTap: () => unawaited(Navigator.of(context).maybePop()),
-      child: GestureDetector(
-        key: const ValueKey('nex-sheet-swipe-handle'),
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: scope.onUpdate,
-        onVerticalDragEnd: scope.onEnd,
-        child: SizedBox(
-          width: double.infinity,
-          height: 28,
-          child: Align(alignment: Alignment.topCenter, child: child),
-        ),
-      ),
+    return GestureDetector(
+      key: const ValueKey('nex-sheet-swipe-handle'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: scope.onUpdate,
+      onVerticalDragEnd: scope.onEnd,
+      onVerticalDragCancel: scope.onCancel,
+      child: const NexSheetHandle(height: 28),
     );
   }
 }

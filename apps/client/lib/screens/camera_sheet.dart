@@ -36,7 +36,7 @@ class NexCameraShot {
 }
 
 /// Nex's own camera: a panel that rises over the timeline with the live view,
-/// a shutter, a back button and a ⋮ menu for switching camera and flash.
+/// a shutter, a grab handle and a ⋮ menu for switching camera and flash.
 ///
 /// A tap takes a photo; when [video] is set, holding the shutter records one
 /// with sound until it is let go. Returns what was taken, or null when the
@@ -405,6 +405,18 @@ class _NexCameraSheetState extends State<NexCameraSheet>
                   if (widget.video || _noticeKind != null)
                     _captureStatus(context),
                   if (_failed) _unavailable(context),
+                  if (!_videoInFlight)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: NexSheetHandle(
+                        height: 28,
+                        color: Colors.white70,
+                        label: AppLocalizations.of(context).cameraClose,
+                        onClose: _close,
+                      ),
+                    ),
                   if (_menuOpen)
                     Positioned.fill(
                       child: GestureDetector(

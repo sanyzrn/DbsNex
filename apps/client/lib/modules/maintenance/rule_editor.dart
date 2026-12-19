@@ -171,8 +171,9 @@ class _RuleEditorSheetState extends State<RuleEditorSheet> {
       canPop: !_dirty && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_saving) {
-          unawaited(
-            confirmMaintenanceDiscard(
+          nexResolveSheetDismiss(
+            context,
+            () => confirmMaintenanceDiscard(
               context,
               discard: _draft.draft.clear,
               keepDraft: _draft.finish,

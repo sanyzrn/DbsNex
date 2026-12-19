@@ -85,16 +85,20 @@ class _ViewDissolveLayer extends StatelessWidget {
     required this.dissolve,
     required this.fade,
     this.gridMotion,
+    this.deleteDust,
     required this.cardInset,
     required this.cardRadius,
+    required this.roundViewportTop,
     required this.child,
   });
 
   final _ViewDissolve dissolve;
   final Animation<double> fade;
   final _GridMotion? gridMotion;
+  final _DeleteDust? deleteDust;
   final double cardInset;
   final double cardRadius;
+  final bool roundViewportTop;
   final Widget child;
 
   @override
@@ -108,6 +112,22 @@ class _ViewDissolveLayer extends StatelessWidget {
             ),
           ),
         _LastFrame(key: dissolve.boundary, child: child),
+        if (deleteDust case final dust?)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: dust,
+                builder: (context, _) => dust.patches.isEmpty
+                    ? const SizedBox.shrink()
+                    : RepaintBoundary(
+                        child: CustomPaint(
+                          key: const ValueKey('timeline-delete-dust'),
+                          painter: _DustPainter(dust),
+                        ),
+                      ),
+              ),
+            ),
+          ),
         Positioned.fill(
           child: IgnorePointer(
             child: ListenableBuilder(
@@ -131,6 +151,7 @@ class _ViewDissolveLayer extends StatelessWidget {
       key: const ValueKey('timeline-viewport-frame'),
       cardInset: cardInset,
       cardRadius: cardRadius,
+      roundTop: roundViewportTop,
       child: content,
     );
   }
@@ -181,9 +202,12 @@ class _RenderLastFrame extends RenderRepaintBoundary {
   /// The layer still holds the last frame painted — the old view — even
   /// when a chip's ripple has already asked for the next one, which
   /// [toImageSync] would refuse.
-  ui.Image? lastFrame(double pixelRatio) {
+  ui.Image? lastFrame(double pixelRatio, {Rect? region}) {
     final last = layer;
     if (last is! OffsetLayer) return null;
-    return last.toImageSync(Offset.zero & size, pixelRatio: pixelRatio);
+    return last.toImageSync(
+      region ?? (Offset.zero & size),
+      pixelRatio: pixelRatio,
+    );
   }
 }

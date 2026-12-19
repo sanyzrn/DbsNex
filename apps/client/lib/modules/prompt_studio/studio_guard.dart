@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
@@ -44,7 +42,7 @@ class _StudioGuardState extends State<StudioGuard> {
   Widget build(BuildContext context) => PopScope<void>(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped) unawaited(_back());
+      if (!popped) nexResolveSheetDismiss(context, _back);
     },
     child: AbsorbPointer(absorbing: _leaving, child: widget.child),
   );

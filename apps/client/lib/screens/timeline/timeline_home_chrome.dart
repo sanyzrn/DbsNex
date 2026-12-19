@@ -38,26 +38,17 @@ extension _TimelineHomeChrome on TimelineScreenState {
         ],
         child: SizedBox.square(
           dimension: nexMinTapTarget,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              ExcludeSemantics(
-                child: ProfileAvatar(
-                  photo: resolveProfilePhoto(
-                    widget.services.mediaDir,
-                    prefs.profilePhotoPath,
-                  ),
-                  name: prefs.displayName?.trim() ?? '',
-                  size: 40,
+          child: Center(
+            child: ExcludeSemantics(
+              child: ProfileAvatar(
+                photo: resolveProfilePhoto(
+                  widget.services.mediaDir,
+                  prefs.profilePhotoPath,
                 ),
+                name: prefs.displayName?.trim() ?? '',
+                size: 40,
               ),
-              if (_updateDot(l10n) case final badge?)
-                PositionedDirectional(
-                  top: NexSpacing.xs,
-                  end: NexSpacing.xs,
-                  child: badge,
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -91,6 +82,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
     NexDockAction(
       icon: Icons.settings_outlined,
       tooltip: l10n.settings,
+      badge: _updateDot(l10n),
       onPressed: () {
         if (_claimedByOverlay()) return;
         _tick();

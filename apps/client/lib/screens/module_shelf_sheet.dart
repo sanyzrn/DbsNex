@@ -83,8 +83,10 @@ Future<ModuleShelfAction?> showModuleShelfSheet(
                   ),
                 ),
               ),
-              const SizedBox(width: NexSpacing.xs),
-              CloseButton(onPressed: () => Navigator.pop(context)),
+              if (NexDesktopScope.isDesktop(context)) ...[
+                const SizedBox(width: NexSpacing.xs),
+                CloseButton(onPressed: () => Navigator.maybePop(context)),
+              ],
             ],
           ),
           const SizedBox(height: NexSpacing.md),

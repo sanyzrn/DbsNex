@@ -209,7 +209,7 @@ extension _TimelineBody on TimelineScreenState {
     final headlineStyle = TextStyle(
       fontFamily: persian ? 'DastkhatBar' : 'Fraunces',
       fontFamilyFallback: const ['Vazirmatn', 'Inter'],
-      fontSize: persian ? (compact ? 25 : 28) : (compact ? 24 : 28),
+      fontSize: persian ? (compact ? 23 : 26) : (compact ? 24 : 28),
       fontWeight: FontWeight.w400,
       height: persian ? 1.3 : 1.2,
       color: theme.colorScheme.onSurface,
@@ -250,8 +250,8 @@ extension _TimelineBody on TimelineScreenState {
                 // and a separate generated sentence joined by an em dash, which
                 // read as two openings competing — "The quiet hours, Saeed —
                 // Midnight code audits taste like stale glue." The model now
-                // writes the greeting itself and the name follows it, so there
-                // is one thought here instead of two.
+                // writes the greeting itself and the name is added locally, so
+                // there is one thought here instead of two.
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -480,7 +480,7 @@ extension _TimelineBody on TimelineScreenState {
     );
   }
 
-  /// The dot on the profile menu, or nothing.
+  /// The dot on the Settings shortcut, or nothing.
   ///
   /// Rebuilt from the update service rather than from this screen's state, so
   /// a check that finishes while the timeline is idle still shows.
@@ -664,6 +664,10 @@ extension _TimelineBody on TimelineScreenState {
           card.current.top > reader.current.top + 0.5;
     },
     fixedPrefix: (density) => _fixedListPrefix(group, density),
+    paintDeparture: (row) {
+      final id = row.note?.id;
+      return id == null || !_deleteDust.covers((group.key, id));
+    },
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
       return _listCard(row.note!, cardStrings, interactive: false);

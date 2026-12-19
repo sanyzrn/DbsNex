@@ -203,6 +203,8 @@ part of '../../platform/nex_services.dart';
           'package:nex_ui/nex_ui.dart',
           '../l10n/app_localizations.dart',
           '../platform/display_date.dart',
+          // Pure artwork only; Pause's preferences/audio/session stay private.
+          '../screens/pause/pause_art.dart',
           // 2.8.1: a screen showing a secret (the Security toolbox's
           // generator) keeps it out of screenshots — `show NexSecureWindow`.
           '../platform/secure_window.dart',

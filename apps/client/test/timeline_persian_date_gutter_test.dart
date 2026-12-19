@@ -41,6 +41,14 @@ void main() {
         );
 
         void check(Finder row, Finder leading) {
+          final headingTap = tester.widget<InkWell>(
+            find.ancestor(of: leading, matching: find.byType(InkWell)).first,
+          );
+          expect(headingTap.splashFactory, NoSplash.splashFactory);
+          expect(headingTap.highlightColor, Colors.transparent);
+          expect(headingTap.hoverColor, Colors.transparent);
+          expect(headingTap.focusColor?.a, greaterThan(0));
+          expect(headingTap.onTap, isNotNull);
           final menu = find.descendant(
             of: row,
             matching: find.byTooltip(l10n.groupActions),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/modules/expenses/expenses_screen.dart';
 import 'package:nex_client/modules/expenses/expenses_share.dart';
+import 'package:nex_client/modules/expenses/expenses_widgets.dart';
 import 'package:nex_client/modules/expenses/models.dart';
 import 'package:nex_client/modules/expenses/money.dart';
 import 'package:nex_client/modules/expenses/strings.dart';
@@ -102,6 +103,64 @@ void main() {
     store = NexModuleStore(harness.services, 'expenses');
   });
   tearDown(() async => harness.dispose());
+
+  for (final language in ['fa', 'en']) {
+    testWidgets('calendar arrows point outward and navigate in $language', (
+      tester,
+    ) async {
+      final persian = language == 'fa';
+      await pumpScreen(
+        tester,
+        locale: Locale(language),
+        size: const Size(390, 844),
+        now: DateTime(2026, 12, 19),
+      );
+      final monthNav = find.byType(ExpensesMonthNav);
+      NexModuleMonth month() => tester.widget<ExpensesMonthNav>(monthNav).month;
+      final context = tester.element(monthNav);
+      Finder label(String key) => find.byTooltip(expenseStrings(context, key));
+      void expectOutward(Finder previous, Finder next) {
+        final px = tester.getCenter(previous).dx;
+        final nx = tester.getCenter(next).dx;
+        expect(px, persian ? greaterThan(nx) : lessThan(nx));
+        final previousIcon = tester.widget<Icon>(
+          find.descendant(of: previous, matching: find.byType(Icon)),
+        );
+        final nextIcon = tester.widget<Icon>(
+          find.descendant(of: next, matching: find.byType(Icon)),
+        );
+        expect(previousIcon.icon, Icons.chevron_left);
+        expect(nextIcon.icon, Icons.chevron_right);
+        expect(previousIcon.icon!.matchTextDirection, isTrue);
+        expect(nextIcon.icon!.matchTextDirection, isTrue);
+      }
+
+      final initial = month();
+      expect(initial.solar, persian);
+      final previous = label('previousMonth');
+      final next = label('nextMonth');
+      expectOutward(previous, next);
+      await tester.tap(previous);
+      await tester.pumpAndSettle();
+      expect(month(), initial.shift(-1));
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(month(), initial);
+
+      await tester.tap(find.text(initial.title(context)));
+      await tester.pumpAndSettle();
+      final previousYear = label('previousYear');
+      final nextYear = label('nextYear');
+      expectOutward(previousYear, nextYear);
+      String yearText(int year) => nexDigits('$year', persian: persian);
+      await tester.tap(previousYear);
+      await tester.pumpAndSettle();
+      expect(find.text(yearText(initial.year - 1)), findsOneWidget);
+      await tester.tap(nextYear);
+      await tester.pumpAndSettle();
+      expect(find.text(yearText(initial.year)), findsOneWidget);
+    });
+  }
 
   _flows();
   _states();

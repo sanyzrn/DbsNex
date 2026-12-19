@@ -31,6 +31,38 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('adding a purchase slides down without bouncing on release', (
+    tester,
+  ) async {
+    await pumpWarranty(tester);
+    await tester.tap(addButton('warranty-fab', 'warranty-empty-add'));
+    await tester.pumpAndSettle();
+    final handle = find.byKey(const ValueKey('nex-sheet-swipe-handle'));
+    expect(handle, findsOneWidget);
+    final start = tester.getTopLeft(handle).dy;
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await gesture.moveBy(const Offset(0, 25));
+    await gesture.moveBy(const Offset(0, 180));
+    await tester.pump(const Duration(milliseconds: 150));
+    var previous = tester.getTopLeft(handle).dy;
+    expect(previous, greaterThan(start + 100));
+    await gesture.up();
+
+    for (var frame = 0; frame < 60 && handle.evaluate().isNotEmpty; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (handle.evaluate().isEmpty) break;
+      final current = tester.getTopLeft(handle).dy;
+      expect(
+        current,
+        greaterThanOrEqualTo(previous - 0.1),
+        reason: 'frame $frame',
+      );
+      previous = current;
+    }
+    expect(handle, findsNothing);
+    expect(find.byKey(const ValueKey('warranty-empty')), findsOneWidget);
+  });
+
   group('claims', () {
     testWidgets('a dated claim note is kept with the purchase', (tester) async {
       final h = await pumpWarranty(tester);

@@ -253,7 +253,7 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_cancel());
+        if (!didPop) nexResolveSheetDismiss(context, _cancel);
       },
       child: SafeArea(
         child: Padding(

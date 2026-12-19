@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
@@ -45,7 +43,7 @@ class _DraftGuardState extends State<DraftGuard> {
   Widget build(BuildContext context) => PopScope<void>(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) unawaited(_leave());
+      if (!didPop) nexResolveSheetDismiss(context, _leave);
     },
     child: AbsorbPointer(absorbing: _closing, child: widget.child),
   );

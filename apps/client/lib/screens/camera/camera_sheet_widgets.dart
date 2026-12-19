@@ -83,7 +83,7 @@ class _ShutterState extends State<_Shutter> {
   void _lift(PointerUpEvent event) {
     _hold?.cancel();
     _hold = null;
-    if (!_down) return;
+    if (!mounted || !_down) return;
     setState(() => _down = false);
     if (_holding) {
       _holding = false;
@@ -99,7 +99,7 @@ class _ShutterState extends State<_Shutter> {
   void _cancel(PointerCancelEvent event) {
     _hold?.cancel();
     _hold = null;
-    if (!_down) return;
+    if (!mounted || !_down) return;
     setState(() => _down = false);
     if (_holding) {
       _holding = false;

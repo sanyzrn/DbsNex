@@ -123,7 +123,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(cycle.about(l10n)), findsOneWidget);
         expect(harness.preferences.cycleEnabled, isFalse);
-        await tester.tap(find.byType(CloseButton));
+        await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
         await tester.pumpAndSettle();
         tester
             .state<ScrollableState>(find.byType(Scrollable).first)
@@ -260,7 +260,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('module-cycle-open')), findsOneWidget);
     expect(find.byKey(const ValueKey('module-cycle-remove')), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
     await tester.pumpAndSettle();
 
     // What is coming is listed under it, with a badge and no button.

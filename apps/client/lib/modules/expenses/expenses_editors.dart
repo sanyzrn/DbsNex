@@ -206,7 +206,9 @@ class _ExpensesTxEditorSheetState extends State<ExpensesTxEditorSheet> {
     return PopScope(
       canPop: !_dirty && !_saving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving) unawaited(_confirmDiscard());
+        if (!didPop && !_saving) {
+          nexResolveSheetDismiss(context, _confirmDiscard);
+        }
       },
       child: ExpensesDraftFrame(
         session: _draft,

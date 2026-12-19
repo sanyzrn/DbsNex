@@ -45,6 +45,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final (source, expected) in [
+    ('یه چیز خوب در راهه', 'سلام سعید، یه چیز خوب در راهه'),
+    ('سلام، یه چیز خوب در راهه', 'سلام سعید، یه چیز خوب در راهه'),
+  ]) {
+    testWidgets(
+      'a cached Persian greeting keeps the name in the line: $source',
+      (tester) async {
+        final h = await harness();
+        await h.preferences.setLocale('fa');
+        await h.preferences.setDisplayName('سعید');
+        await h.preferences.setAiHeadline(
+          text: source,
+          dateKey: today,
+          lang: 'fa',
+          part: part,
+        );
+        await tester.pumpWidget(h.app());
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets("last night's phrase is not the greeting this morning", (
     tester,
   ) async {

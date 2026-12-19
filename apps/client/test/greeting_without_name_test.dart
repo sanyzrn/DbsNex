@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nex_client/l10n/app_localizations.dart';
-import 'package:nex_client/screens/timeline_screen.dart';
+import 'package:nex_client/platform/nex_greeting_text.dart';
 
 import 'support/nex_harness.dart';
 
@@ -27,6 +27,10 @@ void main() {
         l10n.greetingNightC,
       ];
       for (final phrase in phrases) {
+        if (language == 'fa') {
+          final named = phrase('سعید');
+          expect(named, matches(RegExp(r'^.+سعید[، ]+.+$')));
+        }
         final text = nexUnnamedGreeting(phrase);
         expect(text, isNot(contains('\u0000')));
         expect(text, isNot(matches(RegExp(r'[,،]\s*[?؟]?$'))), reason: text);
@@ -41,10 +45,10 @@ void main() {
     final fa = await AppLocalizations.delegate.load(const Locale('fa'));
     expect(nexUnnamedGreeting(en.greetingAfternoonB), "How's your day going?");
     // The slot in the middle of a phrase (2.4.0): the space before it goes.
-    expect(nexUnnamedGreeting(fa.greetingMorningB), 'سلام، روزت قشنگ');
+    expect(nexUnnamedGreeting(fa.greetingMorningB), 'صبح بخیر، امروزت روشن');
     expect(nexUnnamedGreeting(en.greetingNight), 'Still up?');
     expect(nexUnnamedGreeting(en.greetingMorning), 'Good morning');
-    expect(nexUnnamedGreeting(fa.greetingNight), 'هنوز بیداری؟');
+    expect(nexUnnamedGreeting(fa.greetingNight), 'خب، هنوز بیداری؟');
   });
 
   // 2.4.0: the greeting is in the app's language, whatever script the name
@@ -71,13 +75,16 @@ void main() {
         language == 'fa' ? 'DastkhatBar' : 'Fraunces',
       );
       expect(greeting.style?.fontWeight, FontWeight.w400);
-      expect(greeting.style?.fontSize, language == 'fa' ? 25 : 24);
+      expect(greeting.style?.fontSize, language == 'fa' ? 23 : 24);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(800, 900);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(line.first).style?.fontSize, 28);
+      expect(
+        tester.widget<Text>(line.first).style?.fontSize,
+        language == 'fa' ? 26 : 28,
+      );
       final text = greeting.data!;
       expect(text.replaceAll(name, ''), matches(RegExp(script)), reason: text);
       await tester.pumpWidget(const SizedBox());

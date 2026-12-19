@@ -23,7 +23,7 @@ extension _ParkingEditorBody on _ParkingEditorSheetState {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_maybePop());
+        if (!didPop) nexResolveSheetDismiss(context, _maybePop);
       },
       child: CheckpointFrame(
         session: _session,

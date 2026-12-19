@@ -500,7 +500,7 @@ void main() {
   });
 
   testWidgets(
-    'camera sheet uses downward close icon and ignores viewPadding.top in status overlay',
+    'camera sheet has a top handle and ignores viewPadding.top in status overlay',
     (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
@@ -537,14 +537,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.chevron_left), findsNothing);
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+      final handle = find.byType(NexSheetHandle);
+      expect(handle, findsOneWidget);
       final hint = find.byKey(const ValueKey('hint'));
       final sheetRect = tester.getRect(
         find.ancestor(of: hint, matching: find.byType(ClipRRect)).first,
       );
       expect(tester.getTopLeft(hint).dy - sheetRect.top, NexSpacing.md);
+      expect(tester.getTopLeft(handle).dy, sheetRect.top);
       await tester.pump(const Duration(seconds: 9));
       await tester.pump(const Duration(seconds: 9));
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      expect(handle, findsNothing);
     },
   );
 

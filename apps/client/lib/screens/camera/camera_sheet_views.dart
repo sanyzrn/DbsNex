@@ -211,13 +211,17 @@ extension _NexCameraViews on _NexCameraSheetState {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _RoundButton(
-                tooltip: _videoInFlight ? l10n.discard : l10n.cameraClose,
-                onPressed: _close,
-                child: Icon(
-                  _videoInFlight ? Icons.close : Icons.keyboard_arrow_down,
-                  size: 28,
-                ),
+              // Keep the shutter's slot stable when a live clip gains
+              // its explicit Discard action, including while held down.
+              SizedBox.square(
+                dimension: nexMinTapTarget,
+                child: _videoInFlight
+                    ? _RoundButton(
+                        tooltip: l10n.discard,
+                        onPressed: _close,
+                        child: const Icon(Icons.close, size: 28),
+                      )
+                    : null,
               ),
               _Shutter(
                 label: _recording

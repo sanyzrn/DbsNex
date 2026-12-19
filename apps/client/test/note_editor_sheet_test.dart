@@ -380,45 +380,48 @@ void main() {
     expect(find.text('Edited by AI'), findsNothing);
   });
 
-  testWidgets('nothing is saved until Save, and Cancel saves nothing', (
-    tester,
-  ) async {
-    final result = await open(tester, initial: 'first');
-    await replaceNote(tester, 'second');
-    await tester.pumpAndSettle();
+  testWidgets(
+    'nothing is saved until Save, and closing preserves the discard guard',
+    (tester) async {
+      final result = await open(tester, initial: 'first');
+      await replaceNote(tester, 'second');
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Cancel'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Discard unsaved changes?'), findsOneWidget);
-    final confirmation = tester.element(find.text('Discard unsaved changes?'));
-    expect(ModalRoute.of(confirmation)!.barrierColor, Colors.black54);
-    final frame =
-        Theme.of(confirmation).dialogTheme.shape! as RoundedRectangleBorder;
-    expect(frame.side.style, BorderStyle.solid);
-    expect(
-      nexContrastRatio(
-        frame.side.color,
-        Theme.of(confirmation).dialogTheme.backgroundColor!,
-      ),
-      greaterThanOrEqualTo(3),
-    );
-    await tester.tap(find.text('Keep editing'));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<NexParagraphEditor>(find.byType(NexParagraphEditor))
-          .controller
-          .text,
-      'second',
-    );
-    await tester.tap(find.byTooltip('Cancel'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Discard'));
-    await tester.pumpAndSettle();
-    expect(find.byType(NoteEditorSheet), findsNothing);
-    expect(result(), isNull);
-  });
+      expect(find.text('Discard unsaved changes?'), findsOneWidget);
+      final confirmation = tester.element(
+        find.text('Discard unsaved changes?'),
+      );
+      expect(ModalRoute.of(confirmation)!.barrierColor, Colors.black54);
+      final frame =
+          Theme.of(confirmation).dialogTheme.shape! as RoundedRectangleBorder;
+      expect(frame.side.style, BorderStyle.solid);
+      expect(
+        nexContrastRatio(
+          frame.side.color,
+          Theme.of(confirmation).dialogTheme.backgroundColor!,
+        ),
+        greaterThanOrEqualTo(3),
+      );
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<NexParagraphEditor>(find.byType(NexParagraphEditor))
+            .controller
+            .text,
+        'second',
+      );
+      await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorSheet), findsNothing);
+      expect(result(), isNull);
+    },
+  );
 
   testWidgets('Save hands back what is in the field', (tester) async {
     final result = await open(tester, initial: 'first');
@@ -688,17 +691,18 @@ void main() {
   });
 
   testWidgets('the controls are the same shape in both sizes', (tester) async {
-    // ✕ and ✓ with tooltips in either size, rather than words that became
-    // icons the moment the sheet grew.
+    // The same handle and Save icon in either size, without a second exit.
     await open(tester, initial: 'a note');
-    expect(find.byTooltip('Cancel'), findsOneWidget);
+    expect(find.byTooltip('Cancel'), findsNothing);
+    expect(find.byKey(const ValueKey('nex-sheet-handle')), findsOneWidget);
     expect(find.byTooltip('Save'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('Save'), findsNothing);
 
     await tester.tap(find.byTooltip('Full screen'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Cancel'), findsOneWidget);
+    expect(find.byTooltip('Cancel'), findsNothing);
+    expect(find.byKey(const ValueKey('nex-sheet-handle')), findsOneWidget);
     expect(find.byTooltip('Save'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('Save'), findsNothing);

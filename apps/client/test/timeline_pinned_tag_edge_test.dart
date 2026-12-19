@@ -43,6 +43,22 @@ void main() {
     scroll.jumpTo(500);
     await tester.pumpAndSettle();
 
+    final frame = find.byKey(const ValueKey('timeline-viewport-frame'));
+    final clipFinder = find
+        .descendant(of: frame, matching: find.byType(ClipPath))
+        .first;
+    final size = tester.getSize(clipFinder);
+    Path viewportClip() => tester
+        .widget<ClipPath>(clipFinder)
+        .clipper!
+        .getClip(tester.getSize(clipFinder));
+    // The tags occupy both outer shoulders when pinned. Only the edge
+    // below the tags should follow the cards, not the top of the tags.
+    for (final x in [NexSpacing.md + 1, size.width - NexSpacing.md - 1]) {
+      expect(viewportClip().contains(Offset(x, 6)), isTrue);
+      expect(viewportClip().contains(Offset(x, size.height - 2)), isFalse);
+    }
+
     final surface = Theme.of(tester.element(backing)).colorScheme.surface;
     expect(decoration().color, surface);
     expect(decoration().gradient, isNull);
@@ -86,6 +102,10 @@ void main() {
     await tester.pumpAndSettle();
     scroll.jumpTo(500);
     await tester.pumpAndSettle();
+    expect(
+      viewportClip().contains(const Offset(NexSpacing.md + 1, 6)),
+      isFalse,
+    );
     expect(edge, findsNothing);
     expect(tester.takeException(), isNull);
   });

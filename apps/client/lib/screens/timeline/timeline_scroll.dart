@@ -34,6 +34,7 @@ extension _TimelineScroll on TimelineScreenState {
       _model.trimWindow();
     }
     if (notification is! ScrollUpdateNotification) return false;
+    if (notification.dragDetails != null) _deleteDust.clear();
     _queueStickyDay();
     _followDock(notification);
     final offset = notification.metrics.pixels;

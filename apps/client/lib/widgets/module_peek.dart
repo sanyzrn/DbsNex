@@ -145,7 +145,10 @@ class _ModulePeekState extends State<ModulePeek> {
                       Expanded(
                         child: Text(title, style: theme.textTheme.titleLarge),
                       ),
-                      CloseButton(onPressed: () => Navigator.pop(context)),
+                      if (NexDesktopScope.isDesktop(context))
+                        CloseButton(
+                          onPressed: () => Navigator.maybePop(context),
+                        ),
                     ],
                   ),
                   const SizedBox(height: NexSpacing.md),

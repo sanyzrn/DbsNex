@@ -73,7 +73,9 @@ void main() {
       );
       await timeline.deleteWithUndo(notes[1]);
       await tester.pump();
+      const dustKey = ValueKey('timeline-delete-dust');
       expect(removed, findsNothing);
+      expect(find.byKey(dustKey), reduced ? findsNothing : findsOneWidget);
       expect(tester.getTopLeft(fixed), fixedOrigin);
       if (reduced) {
         expect(tester.getTopLeft(moving), destination);
@@ -86,6 +88,7 @@ void main() {
         expect(inFlight.dy, inExclusiveRange(destination.dy, origin.dy));
       }
       await tester.pumpAndSettle();
+      expect(find.byKey(dustKey), findsNothing);
       expect(tester.getTopLeft(moving), destination);
       expect(tester.element(moving), same(identity));
 

@@ -199,7 +199,10 @@ class _FuelRatesSheetState extends State<FuelRatesSheet> {
       canPop: !_busy && !_dirty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) {
-          unawaited(confirmMaintenanceDiscard(context));
+          nexResolveSheetDismiss(
+            context,
+            () => confirmMaintenanceDiscard(context),
+          );
         }
       },
       child: AbsorbPointer(

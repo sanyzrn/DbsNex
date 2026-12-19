@@ -165,8 +165,9 @@ class _BudgetSheetState extends State<_BudgetSheet> {
       canPop: !_dirty && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_saving) {
-          unawaited(
-            confirmExpensesDiscard(
+          nexResolveSheetDismiss(
+            context,
+            () => confirmExpensesDiscard(
               context,
               discard: _draft.draft.clear,
               keepDraft: _draft.finish,

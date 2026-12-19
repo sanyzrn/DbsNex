@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import 'nex_dialog.dart';
 import 'keyboard_dismisser.dart';
@@ -48,7 +49,7 @@ mixin NexDraftGuard<T extends StatefulWidget> on State<T> {
   Widget guardDraft(Widget child) => PopScope(
     canPop: !hasUnsavedChanges,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) requestDiscard();
+      if (!didPop) nexResolveSheetDismiss(context, requestDiscard);
     },
     child: child,
   );

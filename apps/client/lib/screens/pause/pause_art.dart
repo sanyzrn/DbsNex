@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:nex_ui/nex_ui.dart' show NexRadius;
 
 import 'pause_patterns.dart';
 
@@ -220,4 +221,41 @@ class PauseModeArt extends StatelessWidget {
       seconds: 0.6,
     ),
   );
+}
+
+/// An embedded, silent version of Pause's Calm artwork. The host owns the
+/// timing and controls; this uses the same dusk, linework and easing without
+/// starting a session or reaching into Pause's preferences.
+class NexCalmBreathingArt extends StatelessWidget {
+  const NexCalmBreathingArt({super.key, required this.progress});
+
+  /// Linear fullness between empty and full, regardless of the host's rhythm.
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final fullness = pauseEase(progress);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(NexRadius.xl),
+        child: CustomPaint(
+          painter: PauseSkyPainter(
+            palette: PausePalette.of(PauseMode.calm),
+            fullness: fullness,
+          ),
+          child: Center(
+            child: SizedBox.square(
+              dimension: 112,
+              child: CustomPaint(
+                painter: PauseArtPainter(
+                  mode: PauseMode.calm,
+                  fullness: fullness,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

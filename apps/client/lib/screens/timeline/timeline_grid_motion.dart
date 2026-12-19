@@ -268,6 +268,7 @@ class _GridMotion extends ChangeNotifier {
       final isEmptiedHeading =
           key.$2 == '#heading' && emptiedGroups.contains(key.$1);
       if (!isDeletedNote && !isEmptiedHeading) continue;
+      if (isDeletedNote && screen._deleteDust.covers(key)) continue;
 
       final topLeft = tileViewport.globalToLocal(origin);
       if (!topLeft.isFinite) continue;
