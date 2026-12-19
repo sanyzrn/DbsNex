@@ -30,6 +30,7 @@ class _ArrivingRow {
 /// scrolling do not restart entrances or create a second copy of the list.
 class _TimelineList extends StatefulWidget {
   const _TimelineList({
+    super.key,
     required this.rows,
     required this.fixedPrefix,
     required this.builder,

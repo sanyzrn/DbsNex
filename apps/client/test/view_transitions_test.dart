@@ -375,6 +375,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     expect(dissolve, findsOneWidget);
+    // The picture represents the outgoing notes; do not keep live copies.
+    expect(find.byType(NoteCard), findsNWidgets(3));
     final canvas = _DissolveCanvas();
     tester
         .widget<CustomPaint>(dissolve)
