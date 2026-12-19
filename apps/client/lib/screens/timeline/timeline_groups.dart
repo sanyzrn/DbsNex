@@ -305,14 +305,11 @@ class _GroupHeader extends StatelessWidget {
             label: label,
             child: InkWell(
               onTap: onToggle,
-              // A heading is not a button, and the stock ripple across a full-width
-              // row read as one — a slab of colour flashing under a label. Kept as
-              // a hint that the row is live, at a quarter of the weight.
+              // Keep pointer feedback quiet without losing keyboard focus.
               splashFactory: NoSplash.splashFactory,
-              highlightColor: theme.colorScheme.onSurface.withValues(
-                alpha: 0.04,
-              ),
-              hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.03),
+              highlightColor: Colors.transparent,
+              hoverColor: Colors.transparent,
+              focusColor: theme.colorScheme.primary.withValues(alpha: 0.12),
               child: Padding(
                 // Balance the label (or shelf mark) against the painted
                 // menu dots, not the edge of the much wider tap target.
