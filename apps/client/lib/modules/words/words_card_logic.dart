@@ -1,5 +1,9 @@
 part of 'words_card_page.dart';
 
+/// The choice when a searched word meets an unfinished draft for a
+/// different word: keep the draft, or start the searched word.
+enum _NewDraftChoice { resume, startSearched }
+
 mixin _WordsCardLogic on State<WordsCardPage> {
   void _repairPaint(VoidCallback change) => setState(change);
   late final WordsRepository _repository;
@@ -11,6 +15,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
   final _headword = TextEditingController();
   final _scroll = ScrollController();
   final _wordFocus = FocusNode();
+  final _meaningFocus = FocusNode();
   final _language = TextEditingController();
   final _meaning = TextEditingController();
   final _example = TextEditingController();
@@ -19,6 +24,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
 
   bool _saving = false;
   bool _restoring = true;
+  bool _choosingDraft = false;
   bool _draftLoadFailed = false;
   late FormDraft _draft;
 
@@ -41,7 +47,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
           step: 0,
           due: isoDay(DateTime.now()),
         );
-    _headword.text = _card.headword;
+    _headword.text = widget.initialWord ?? _card.headword;
     _language.text = _card.language;
     _meaning.text = _card.meaning;
     _example.text = _card.example;
@@ -57,6 +63,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
     _draft.close();
     _scroll.dispose();
     _wordFocus.dispose();
+    _meaningFocus.dispose();
     _headword.dispose();
     _language.dispose();
     _meaning.dispose();
@@ -287,9 +294,9 @@ mixin _WordsCardLogic on State<WordsCardPage> {
     'note': _note,
     'tag': _tag,
   };
-  FormDraft _makeDraft() => FormDraft(
+  FormDraft _makeDraft({String? id}) => FormDraft(
     widget.store,
-    'card:${widget.card?.id ?? 'new'}',
+    id ?? 'card:${widget.card?.id ?? 'new'}',
     widget.card == null
         ? const {}
         : {
@@ -307,10 +314,95 @@ mixin _WordsCardLogic on State<WordsCardPage> {
       'deckId': _deckId,
     },
   );
+  void _applyDraft(Map<String, Object?> body) {
+    _draft.apply(body);
+    if (body['deckId'] is String) _deckId = body['deckId'] as String;
+    if (widget.card == null &&
+        body['recordId'] is String &&
+        (body['recordId'] as String).isNotEmpty) {
+      _card = WordCard(
+        id: body['recordId'] as String,
+        headword: '',
+        language: '',
+        createdAtIso:
+            wordsValidStamp('${body['createdAt'] ?? ''}') ?? _card.createdAtIso,
+        due: isoDay(DateTime.now()),
+      );
+    }
+  }
+
+  /// A fresh new word for [word]: the searched headword only, with no
+  /// traces of a draft that belonged to another word.
+  void _resetForNew(String word) {
+    _headword.text = word;
+    _language.text = '';
+    _meaning.text = '';
+    _example.text = '';
+    _note.text = '';
+    _tag.text = '';
+    _deckId = '';
+  }
+
+  Future<_NewDraftChoice?> _askDraftChoice(
+    String draftWord,
+    String searchedWord,
+  ) => nexShowDialog<_NewDraftChoice>(
+    context: context,
+    builder: (ctx) => NexAlertDialog(
+      title: Text(wordsStrings(ctx, 'draftConflictTitle')),
+      content: NexDialogBody(
+        child: Text(
+          wordsStrings(ctx, 'draftConflictBody', {
+            'draft': draftWord,
+            'word': searchedWord,
+          }),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('words-draft-choice-resume'),
+          onPressed: () => Navigator.pop(ctx, _NewDraftChoice.resume),
+          child: Text(
+            wordsStrings(ctx, 'draftConflictResume', {'draft': draftWord}),
+          ),
+        ),
+        FilledButton(
+          key: const ValueKey('words-draft-choice-start'),
+          onPressed: () => Navigator.pop(ctx, _NewDraftChoice.startSearched),
+          child: Text(
+            wordsStrings(ctx, 'draftConflictStart', {'word': searchedWord}),
+          ),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _restore({bool initial = false}) async {
     if (_restoring && !initial) return;
     setState(() => _restoring = true);
-    final body = await _draft.load();
+    final searched = foldWhitespace(widget.initialWord ?? '');
+    final searchedDraftId =
+        'card:searched:${Uri.encodeComponent(searched.toLowerCase())}:new';
+    Map<String, Object?>? body;
+    if (widget.card == null && searched.isNotEmpty && _draft.id == 'card:new') {
+      // A searched draft can be reopened from the same search, even if the
+      // original draft has been saved or discarded since then.
+      final searchedDraft = _makeDraft(id: searchedDraftId);
+      body = await searchedDraft.load();
+      if (!mounted) {
+        searchedDraft.close();
+        return;
+      }
+      if (body != null || searchedDraft.loadFailed) {
+        _draft.close();
+        _draft = searchedDraft;
+      } else {
+        searchedDraft.close();
+        body = await _draft.load();
+      }
+    } else {
+      body = await _draft.load();
+    }
     if (!mounted) return;
     if (_draft.loadFailed) {
       setState(() {
@@ -319,28 +411,91 @@ mixin _WordsCardLogic on State<WordsCardPage> {
       });
       return;
     }
+    var restoredDraft = false;
     if (body != null) {
-      _draft.apply(body);
-      if (body['deckId'] is String) _deckId = body['deckId'] as String;
       if (widget.card == null &&
-          body['recordId'] is String &&
-          (body['recordId'] as String).isNotEmpty) {
-        _card = WordCard(
-          id: body['recordId'] as String,
-          headword: '',
-          language: '',
-          createdAtIso:
-              wordsValidStamp('${body['createdAt'] ?? ''}') ??
-              _card.createdAtIso,
-          due: isoDay(DateTime.now()),
-        );
+          widget.initialWord != null &&
+          _draft.id != searchedDraftId) {
+        final draftWord = foldWhitespace('${body['headword'] ?? ''}');
+        if (draftWord.isEmpty) {
+          // A draft with no word yet is not another word: keep its other
+          // fields, but keep the searched word in the headword.
+          _applyDraft(body);
+          if (searched.isNotEmpty) _headword.text = searched;
+          restoredDraft = true;
+        } else if (draftWord.toLowerCase() == searched.toLowerCase()) {
+          _applyDraft(body);
+          restoredDraft = true;
+        } else {
+          // A saved draft for a different word: never open it silently.
+          // The spinner waits behind the question; stop it so the dialog
+          // stands on a still page.
+          setState(() => _choosingDraft = true);
+          final choice = await _askDraftChoice(draftWord, searched);
+          if (!mounted) return;
+          _choosingDraft = false;
+          if (choice == _NewDraftChoice.resume) {
+            _applyDraft(body);
+            restoredDraft = true;
+          } else if (choice == _NewDraftChoice.startSearched) {
+            _resetForNew(searched);
+            // The new word owns a draft of its own: typing, saving or
+            // discarding it never rewrites or removes the earlier draft.
+            _draft.close();
+            _draft = _makeDraft(id: searchedDraftId);
+          } else {
+            // Dismissed: the old draft and the search both stay as they
+            // were; the person goes back to the list.
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+              return;
+            }
+            _applyDraft(body);
+            restoredDraft = true;
+          }
+        }
+      } else {
+        _applyDraft(body);
+        restoredDraft = true;
       }
     }
+    // A new word starts in the language the collection already speaks —
+    // only when no draft was restored. A restored draft keeps its own
+    // language, even when it is empty, and is never rewritten here.
+    if (widget.card == null &&
+        !restoredDraft &&
+        _language.text.trim().isEmpty) {
+      try {
+        final cards = await _repository.loadCards();
+        if (!mounted) return;
+        if (cards.isNotEmpty && _language.text.trim().isEmpty) {
+          final suggested = wordsSuggestedLanguage(cards);
+          if (suggested.isNotEmpty) _language.text = suggested;
+        }
+      } catch (_) {
+        // The field simply stays empty; saving still works.
+      }
+    }
+    // The page may have been closed while the cards were loading: do not
+    // resume the draft or rebuild a state that is gone.
+    if (!mounted) return;
     _draft.resume();
     setState(() {
       _restoring = false;
       _draftLoadFailed = false;
     });
+    // A new card is ready to type in: the word first, or — when the word
+    // came from a search — straight into its meaning.
+    if (widget.card == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_headword.text.trim().isEmpty) {
+          _wordFocus.requestFocus();
+        } else if (_meaning.text.trim().isEmpty) {
+          _meaningFocus.requestFocus();
+        }
+      });
+    }
   }
 
   Future<void> _cancel() async {

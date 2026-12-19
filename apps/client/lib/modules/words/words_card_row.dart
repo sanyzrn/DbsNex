@@ -46,14 +46,14 @@ class WordsCardRow extends StatelessWidget {
     // its own direction with its meaning under it, and how well it is known
     // as a small meter beside what comes next.
     return Material(
-      color: scheme.surfaceContainerLowest,
+      // A soft tonal card, with no outline of its own; only a word that is
+      // waiting for today wears a quiet accent edge.
+      color: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(NexRadius.lg),
-        side: BorderSide(
-          color: waiting
-              ? scheme.primary.withValues(alpha: 0.45)
-              : scheme.outlineVariant,
-        ),
+        side: waiting
+            ? BorderSide(color: scheme.primary.withValues(alpha: 0.45))
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -90,9 +90,22 @@ class WordsCardRow extends StatelessWidget {
                         card.meaning,
                         start,
                         style: theme.textTheme.bodyMedium?.copyWith(
+                          color: card.paused ? scheme.onSurfaceVariant : null,
+                        ),
+                        maxLines: 2,
+                      ),
+                    if (card.example.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      _line(
+                        context,
+                        card.example,
+                        start,
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
+                        maxLines: 1,
                       ),
+                    ],
                     if (card.tag.isNotEmpty ||
                         card.language.isNotEmpty ||
                         deckName.isNotEmpty)
@@ -146,11 +159,12 @@ class WordsCardRow extends StatelessWidget {
     String text,
     TextAlign start, {
     TextStyle? style,
+    int maxLines = 1,
   }) => Directionality(
     textDirection: nexDirectionOf(text) ?? Directionality.of(context),
     child: Text(
       text,
-      maxLines: 1,
+      maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       textAlign: start,
       style: style,
