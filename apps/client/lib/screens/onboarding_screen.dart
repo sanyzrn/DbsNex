@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/nex_greeting_text.dart';
 import '../modules/module_registry.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';

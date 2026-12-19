@@ -49,6 +49,7 @@ import 'package:path/path.dart' as p;
 
 import '../platform/display_date.dart' show nexReadableDate;
 import '../l10n/app_localizations.dart';
+import '../platform/nex_greeting_text.dart';
 
 import 'package:nex_ai/cloud.dart';
 
@@ -349,7 +350,6 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   /// question is how long finding took, not how long the reading went on.
   Stopwatch? _searchStarted;
 
-  /// The AI-generated recap under the headline — see [_loadAiSummary].
   String? _aiSummaryText;
   bool _aiSummaryUsesCache = false;
   String _habitBriefSource = '';

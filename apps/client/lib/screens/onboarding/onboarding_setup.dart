@@ -174,9 +174,7 @@ class _GreetingPreview extends StatelessWidget {
       >= 17 && < 23 => l10n.greetingEvening,
       _ => l10n.greetingNight,
     };
-    return short.isEmpty
-        ? phrase('').replaceFirst(RegExp(r'[,،]\s*$'), '').trim()
-        : phrase(short);
+    return short.isEmpty ? nexUnnamedGreeting(phrase) : phrase(short);
   }
 
   @override

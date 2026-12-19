@@ -339,10 +339,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining(', Saeed'), findsOneWidget);
 
-      // Greeted in the language the name is written in, as the timeline does.
+      // Persian places the name inside the greeting. Match the structure,
+      // not a particular time of day or punctuation before the name.
       await tester.enterText(find.byType(TextField).first, 'سعید');
       await tester.pumpAndSettle();
-      expect(find.textContaining('، سعید'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^.+سعید[، ]+.+$')), findsOneWidget);
 
       // Nothing is written until the end: the preview is only a preview.
       expect(preferences.displayName, isNull);
