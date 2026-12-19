@@ -4,6 +4,7 @@ import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/module_api.dart';
 import 'package:nex_client/modules/habits/archive_screen.dart';
 import 'package:nex_client/modules/habits/habits_screen.dart';
+import 'package:nex_client/modules/habits/habit_day_card.dart';
 import 'package:nex_client/modules/habits/habit_model.dart';
 import 'package:nex_client/modules/habits/module.dart';
 import 'package:nex_core/nex_core.dart' show nexDisplayDate;
@@ -71,6 +72,36 @@ void main() {
   void expectNoOverflow(WidgetTester tester) {
     final exception = tester.takeException();
     expect(exception, isNull, reason: 'no overflow, nothing clipped');
+  }
+
+  for (final language in ['fa', 'en']) {
+    testWidgets('the completed section chevron stays at the end in $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await seed();
+      await pump(tester, locale: Locale(language));
+      final section = find.byKey(const ValueKey('habits-done-toggle'));
+      final arrow = find.descendant(
+        of: section,
+        matching: find.byIcon(Icons.expand_more_rounded),
+      );
+      await tester.ensureVisible(section);
+      await tester.pumpAndSettle();
+      final row = tester.getRect(section);
+      final icon = tester.getRect(arrow);
+      expect(
+        language == 'fa' ? icon.left : icon.right,
+        closeTo(language == 'fa' ? row.left : row.right, 0.1),
+      );
+      expect(icon.center.dy, closeTo(row.center.dy, 0.1));
+      final wasOpen = tester.widget<HabitSectionToggle>(section).open;
+      await tester.tap(arrow);
+      await tester.pumpAndSettle();
+      expect(tester.widget<HabitSectionToggle>(section).open, !wasOpen);
+    });
   }
 
   group('Persian, right to left', () {

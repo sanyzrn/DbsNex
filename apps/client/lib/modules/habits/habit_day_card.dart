@@ -205,22 +205,33 @@ class HabitSectionToggle extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: scheme.onSurfaceVariant),
               const SizedBox(width: NexSpacing.sm),
-              Flexible(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+              // Reserve one full-width slot for the title and count.
+              // A loose title and a Spacer on the outer row leave unused
+              // space after the chevron whenever the title is short.
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.xs),
+                    Text(
+                      nexDigits(
+                        '$count',
+                        persian: NexModuleStrings.persian(context),
+                      ),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: NexSpacing.xs),
-              Text(
-                nexDigits('$count', persian: NexModuleStrings.persian(context)),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const Spacer(),
               AnimatedRotation(
                 turns: open ? 0.5 : 0,
                 duration: NexMotion.of(context, NexMotion.standard),
