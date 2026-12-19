@@ -71,50 +71,52 @@ class _MemoryScreenState extends State<MemoryScreen> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.memoryTitle)),
-      body: AnimatedBuilder(
-        animation: prefs,
-        builder: (context, _) => ListView(
-          padding: EdgeInsets.fromLTRB(
-            NexSpacing.md,
-            NexSpacing.md,
-            NexSpacing.md,
-            NexSpacing.lg + nexBottomInset(context),
-          ),
-          children: [
-            NexSettingsGroup(
-              title: l10n.memoryTitle,
-              children: [
-                NexSwitchTile(
-                  key: const ValueKey('memory-enabled'),
-                  title: Text(l10n.memoryTitle),
-                  subtitle: Text(l10n.memorySwitchSubtitle),
-                  value: prefs.aiMemoryEnabled,
-                  onChanged: prefs.aiEnabled
-                      ? (value) => unawaited(_setEnabled(value))
-                      : null,
-                ),
-                if (prefs.aiMemoryEnabled)
-                  NexSettingsField(
-                    icon: Icons.person_search_outlined,
-                    label: l10n.assistantAboutMe,
-                    child: NexTextField(
-                      key: const ValueKey('memory-introduction'),
-                      controller: _introduction,
-                      enabled: prefs.aiEnabled,
-                      onChanged: (value) =>
-                          unawaited(prefs.setAiUserIntroduction(value)),
-                      maxLength: NexPreferences.aiUserIntroductionMaxLength,
-                      maxLines: 4,
-                      minLines: 2,
-                      textInputAction: TextInputAction.newline,
-                      decoration: InputDecoration(
-                        hintText: l10n.assistantAboutMeHint,
+      body: NexScrollFrame(
+        child: AnimatedBuilder(
+          animation: prefs,
+          builder: (context, _) => ListView(
+            padding: EdgeInsets.fromLTRB(
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.md,
+              NexSpacing.lg + nexBottomInset(context),
+            ),
+            children: [
+              NexSettingsGroup(
+                title: l10n.memoryTitle,
+                children: [
+                  NexSwitchTile(
+                    key: const ValueKey('memory-enabled'),
+                    title: Text(l10n.memoryTitle),
+                    subtitle: Text(l10n.memorySwitchSubtitle),
+                    value: prefs.aiMemoryEnabled,
+                    onChanged: prefs.aiEnabled
+                        ? (value) => unawaited(_setEnabled(value))
+                        : null,
+                  ),
+                  if (prefs.aiMemoryEnabled)
+                    NexSettingsField(
+                      icon: Icons.person_search_outlined,
+                      label: l10n.assistantAboutMe,
+                      child: NexTextField(
+                        key: const ValueKey('memory-introduction'),
+                        controller: _introduction,
+                        enabled: prefs.aiEnabled,
+                        onChanged: (value) =>
+                            unawaited(prefs.setAiUserIntroduction(value)),
+                        maxLength: NexPreferences.aiUserIntroductionMaxLength,
+                        maxLines: 4,
+                        minLines: 2,
+                        textInputAction: TextInputAction.newline,
+                        decoration: InputDecoration(
+                          hintText: l10n.assistantAboutMeHint,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

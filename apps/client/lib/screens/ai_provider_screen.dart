@@ -328,263 +328,269 @@ class _AiProviderScreenState extends State<AiProviderScreen> {
         onTest: () => unawaited(_test()),
         onSave: () => unawaited(_save()),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          NexSpacing.lg,
-          NexSpacing.md,
-          NexSpacing.lg,
-          NexSpacing.lg,
-        ),
-        children: [
-          Text(l10n.aiProviderIntro, style: theme.textTheme.bodyMedium),
-          // Said once, here, rather than discovered later by a mic button that
-          // does nothing: the local model reads and writes text and that is
-          // all it does.
-          if (_localModelReady) ...[
-            const SizedBox(height: NexSpacing.sm),
-            Text(
-              l10n.aiProviderLocalNote,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          const SizedBox(height: NexSpacing.lg),
-          // A list, not a dropdown. Six providers behind a popup menu meant the
-          // one thing this screen is for was hidden behind a tap, and the menu
-          // itself was the last Material default left in the app — a different
-          // shape, a different shadow and a different motion from everything
-          // around it.
-          for (final candidate in AiProvider.values) ...[
-            _ProviderTile(
-              provider: candidate,
-              name: nexProviderName(l10n, candidate),
-              selected: candidate == provider,
-              subtitle: candidate == AiProvider.none
-                  // "On-device" used to mean the tag heuristics and nothing
-                  // else, and the copy said so. With a model downloaded it
-                  // means a real one, and a subtitle still promising less
-                  // than the phone can do is how someone concludes the two
-                  // gigabytes did nothing.
-                  ? (_localModelReady
-                        ? l10n.aiProviderNoneSubtitleLocal
-                        : l10n.aiProviderNoneSubtitle)
-                  : _savedModelOr(candidate),
-              onTap: () {
-                if (_saving || candidate == provider) return;
-                // Whatever was saved for this provider before, not whatever
-                // is still sitting in the fields from the one just left —
-                // switching to OpenAI used to keep showing Claude's key,
-                // simply because nothing here ever looked at OpenAI's own
-                // storage slot.
-                final stored = widget.preferences.configFor(candidate);
-                _key.text = stored.apiKey;
-                _baseUrl.text = stored.baseUrl;
-                _model.text = stored.model;
-                setState(() {
-                  _config = stored;
-                  _stored = stored;
-                  _result = null;
-                });
-              },
-            ),
-            const SizedBox(height: NexSpacing.sm),
-          ],
-          // Managing the downloaded model belongs here, beside choosing it.
-          // It used to be its own Settings row, which meant the switch that
-          // turns the on-device model on and the screen that puts one on the
-          // phone were in different places, and picking "On-device only"
-          // looked like it had done nothing.
-          if (LocalAi.flavorSupportsLocalModels &&
-              provider == AiProvider.none) ...[
-            const SizedBox(height: NexSpacing.sm),
-            _ManageModelRow(
-              installed: _localModelReady,
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  NexPageRoute<void>(
-                    builder: (_) =>
-                        LocalModelScreen(preferences: widget.preferences),
-                  ),
-                );
-                // The model may have arrived or been deleted while that screen
-                // was open, and every label here depends on which.
-                if (mounted) setState(() {});
-              },
-            ),
-          ],
-          if (provider != AiProvider.none) ...[
-            const SizedBox(height: NexSpacing.sm),
-            TextField(
-              enabled: !_saving,
-              controller: _key,
-              selectionWidthStyle: BoxWidthStyle.tight,
-              contextMenuBuilder: nexReadingMenu,
-              obscureText: _obscure,
-              autocorrect: false,
-              enableSuggestions: false,
-              // Keys, endpoints and model ids are machine text, never prose.
-              // Left in the interface's direction they render right-to-left
-              // under a Persian UI: the caret starts at the wrong end, a
-              // pasted key reads back-to-front, and `https://…` puts its
-              // scheme on the right.
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.left,
-              decoration: InputDecoration(
-                labelText: l10n.apiKey,
-                suffixIcon: IconButton(
-                  tooltip: l10n.apiKey,
-                  icon: Icon(
-                    _obscure ? Icons.visibility : Icons.visibility_off,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
+      body: NexScrollFrame(
+        cardInset: NexSpacing.lg,
+        cardRadius: NexRadius.md,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            NexSpacing.lg,
+            NexSpacing.md,
+            NexSpacing.lg,
+            NexSpacing.lg,
+          ),
+          children: [
+            Text(l10n.aiProviderIntro, style: theme.textTheme.bodyMedium),
+            // Said once, here, rather than discovered later by a mic button that
+            // does nothing: the local model reads and writes text and that is
+            // all it does.
+            if (_localModelReady) ...[
+              const SizedBox(height: NexSpacing.sm),
+              Text(
+                l10n.aiProviderLocalNote,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-              ),
-              onChanged: (_) => setState(() => _result = null),
-            ),
-            // Only Custom needs one. For the rest the host is fixed and the
-            // field could only ever be filled in wrongly.
-            if (needsEndpoint) ...[
-              const SizedBox(height: NexSpacing.md),
-              TextField(
-                enabled: !_saving,
-                controller: _baseUrl,
-                selectionWidthStyle: BoxWidthStyle.tight,
-                contextMenuBuilder: nexReadingMenu,
-                autocorrect: false,
-                keyboardType: TextInputType.url,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left,
-                decoration: InputDecoration(
-                  labelText: nexLabel(
-                    context,
-                    'Chat endpoint URL',
-                    'آدرس کامل سرویس گفتگو',
-                  ),
-                  hintText: 'https://api.example.com/v1/chat/completions',
-                  // Said outright, because every other app in this space
-                  // quietly appends a path and people have learned to type
-                  // only the host.
-                  helperText: nexLabel(
-                    context,
-                    'Used exactly as written — nothing is added to it.',
-                    'دقیقاً همان‌طور که نوشته می‌شود استفاده می‌شود و چیزی به آن اضافه نمی‌شود.',
-                  ),
-                  helperMaxLines: 3,
-                  // The same rule the Gemini gateway field states, for the
-                  // same reason: the key is sent to whatever is typed here,
-                  // and over plain http beyond this device and the home
-                  // network it crosses the internet readable.
-                  errorText: _gatewayAcceptable(_baseUrl.text)
-                      ? null
-                      : l10n.aiGatewayInvalid,
-                ),
-                onChanged: (_) => setState(() => _result = null),
               ),
             ],
-            // Optional for Gemini: a reseller's address in Gemini's own
-            // format (2.1.8). Through Custom the same model is reached in
-            // OpenAI's shape, which cannot hand over a YouTube video.
-            if (provider == AiProvider.gemini) ...[
-              const SizedBox(height: NexSpacing.md),
+            const SizedBox(height: NexSpacing.lg),
+            // A list, not a dropdown. Six providers behind a popup menu meant the
+            // one thing this screen is for was hidden behind a tap, and the menu
+            // itself was the last Material default left in the app — a different
+            // shape, a different shadow and a different motion from everything
+            // around it.
+            for (final candidate in AiProvider.values) ...[
+              _ProviderTile(
+                provider: candidate,
+                name: nexProviderName(l10n, candidate),
+                selected: candidate == provider,
+                subtitle: candidate == AiProvider.none
+                    // "On-device" used to mean the tag heuristics and nothing
+                    // else, and the copy said so. With a model downloaded it
+                    // means a real one, and a subtitle still promising less
+                    // than the phone can do is how someone concludes the two
+                    // gigabytes did nothing.
+                    ? (_localModelReady
+                          ? l10n.aiProviderNoneSubtitleLocal
+                          : l10n.aiProviderNoneSubtitle)
+                    : _savedModelOr(candidate),
+                onTap: () {
+                  if (_saving || candidate == provider) return;
+                  // Whatever was saved for this provider before, not whatever
+                  // is still sitting in the fields from the one just left —
+                  // switching to OpenAI used to keep showing Claude's key,
+                  // simply because nothing here ever looked at OpenAI's own
+                  // storage slot.
+                  final stored = widget.preferences.configFor(candidate);
+                  _key.text = stored.apiKey;
+                  _baseUrl.text = stored.baseUrl;
+                  _model.text = stored.model;
+                  setState(() {
+                    _config = stored;
+                    _stored = stored;
+                    _result = null;
+                  });
+                },
+              ),
+              const SizedBox(height: NexSpacing.sm),
+            ],
+            // Managing the downloaded model belongs here, beside choosing it.
+            // It used to be its own Settings row, which meant the switch that
+            // turns the on-device model on and the screen that puts one on the
+            // phone were in different places, and picking "On-device only"
+            // looked like it had done nothing.
+            if (LocalAi.flavorSupportsLocalModels &&
+                provider == AiProvider.none) ...[
+              const SizedBox(height: NexSpacing.sm),
+              _ManageModelRow(
+                installed: _localModelReady,
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    NexPageRoute<void>(
+                      builder: (_) =>
+                          LocalModelScreen(preferences: widget.preferences),
+                    ),
+                  );
+                  // The model may have arrived or been deleted while that screen
+                  // was open, and every label here depends on which.
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
+            if (provider != AiProvider.none) ...[
+              const SizedBox(height: NexSpacing.sm),
               TextField(
-                key: const ValueKey('ai-gemini-address'),
                 enabled: !_saving,
-                controller: _baseUrl,
+                controller: _key,
                 selectionWidthStyle: BoxWidthStyle.tight,
                 contextMenuBuilder: nexReadingMenu,
+                obscureText: _obscure,
                 autocorrect: false,
                 enableSuggestions: false,
-                keyboardType: TextInputType.url,
+                // Keys, endpoints and model ids are machine text, never prose.
+                // Left in the interface's direction they render right-to-left
+                // under a Persian UI: the caret starts at the wrong end, a
+                // pasted key reads back-to-front, and `https://…` puts its
+                // scheme on the right.
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
                 decoration: InputDecoration(
-                  labelText: l10n.aiGatewayAddress,
-                  hintText: 'https://api.example.com/v1beta',
-                  helperText: l10n.aiGatewayHelp,
-                  helperMaxLines: 4,
-                  errorText: _gatewayAcceptable(_baseUrl.text)
-                      ? null
-                      : l10n.aiGatewayInvalid,
+                  labelText: l10n.apiKey,
+                  suffixIcon: IconButton(
+                    tooltip: l10n.apiKey,
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
                 ),
                 onChanged: (_) => setState(() => _result = null),
               ),
-            ],
-            const SizedBox(height: NexSpacing.md),
-            TextField(
-              enabled: !_saving,
-              controller: _model,
-              selectionWidthStyle: BoxWidthStyle.tight,
-              contextMenuBuilder: nexReadingMenu,
-              autocorrect: false,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.left,
-              decoration: InputDecoration(
-                labelText: l10n.model,
-                hintText: needsEndpoint ? null : provider.defaultModel,
-                // Said outright: a hint only shows in a focused empty field,
-                // so the model actually used when this is left empty was
-                // nowhere to be seen.
-                helperText: needsEndpoint
-                    ? null
-                    : l10n.aiModelDefault(provider.defaultModel),
-                helperMaxLines: 2,
-                suffixIcon: IconButton(
-                  key: const ValueKey('ai-model-browse'),
-                  tooltip: l10n.aiModelBrowse,
-                  icon: const Icon(Icons.format_list_bulleted),
-                  onPressed: _saving ? null : () => unawaited(_browseModels()),
+              // Only Custom needs one. For the rest the host is fixed and the
+              // field could only ever be filled in wrongly.
+              if (needsEndpoint) ...[
+                const SizedBox(height: NexSpacing.md),
+                TextField(
+                  enabled: !_saving,
+                  controller: _baseUrl,
+                  selectionWidthStyle: BoxWidthStyle.tight,
+                  contextMenuBuilder: nexReadingMenu,
+                  autocorrect: false,
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  decoration: InputDecoration(
+                    labelText: nexLabel(
+                      context,
+                      'Chat endpoint URL',
+                      'آدرس کامل سرویس گفتگو',
+                    ),
+                    hintText: 'https://api.example.com/v1/chat/completions',
+                    // Said outright, because every other app in this space
+                    // quietly appends a path and people have learned to type
+                    // only the host.
+                    helperText: nexLabel(
+                      context,
+                      'Used exactly as written — nothing is added to it.',
+                      'دقیقاً همان‌طور که نوشته می‌شود استفاده می‌شود و چیزی به آن اضافه نمی‌شود.',
+                    ),
+                    helperMaxLines: 3,
+                    // The same rule the Gemini gateway field states, for the
+                    // same reason: the key is sent to whatever is typed here,
+                    // and over plain http beyond this device and the home
+                    // network it crosses the internet readable.
+                    errorText: _gatewayAcceptable(_baseUrl.text)
+                        ? null
+                        : l10n.aiGatewayInvalid,
+                  ),
+                  onChanged: (_) => setState(() => _result = null),
                 ),
-              ),
-              onChanged: (_) => setState(() => _result = null),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            // Under the field, because this is the field it is about. Every
-            // provider here sells models across an order of magnitude of
-            // capability at the same endpoint, and the cheap end genuinely
-            // cannot do what Nex asks of it — a summary is a judgement, and a
-            // tool call is an instruction followed exactly. A key that
-            // connects and then answers badly is the hardest kind of setup to
-            // debug from the outside, so the choice is named here rather than
-            // left to whichever id the person had to hand.
-            Text(
-              l10n.modelChoiceHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textDirection: nexDirectionOf(l10n.modelChoiceHint),
-              textAlign: TextAlign.start,
-            ),
-          ],
-          if (_result != null) ...[
-            const SizedBox(height: NexSpacing.lg),
-            _ResultBanner(result: _result!),
-          ],
-          if (provider != AiProvider.none) ...[
-            const SizedBox(height: NexSpacing.lg),
-            _CapabilityCard(
-              config: _current,
-              found: _foundFor == _checkKey(_current) ? _found : null,
-              canCheck:
-                  !_dirty &&
-                  !_testing &&
-                  !_saving &&
-                  !_checking &&
-                  _current.isUsable,
-              solar: widget.preferences.solarCalendar,
-              onCheck: () => unawaited(_test()),
-            ),
-            if (provider != AiProvider.anthropic) ...[
+              ],
+              // Optional for Gemini: a reseller's address in Gemini's own
+              // format (2.1.8). Through Custom the same model is reached in
+              // OpenAI's shape, which cannot hand over a YouTube video.
+              if (provider == AiProvider.gemini) ...[
+                const SizedBox(height: NexSpacing.md),
+                TextField(
+                  key: const ValueKey('ai-gemini-address'),
+                  enabled: !_saving,
+                  controller: _baseUrl,
+                  selectionWidthStyle: BoxWidthStyle.tight,
+                  contextMenuBuilder: nexReadingMenu,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  decoration: InputDecoration(
+                    labelText: l10n.aiGatewayAddress,
+                    hintText: 'https://api.example.com/v1beta',
+                    helperText: l10n.aiGatewayHelp,
+                    helperMaxLines: 4,
+                    errorText: _gatewayAcceptable(_baseUrl.text)
+                        ? null
+                        : l10n.aiGatewayInvalid,
+                  ),
+                  onChanged: (_) => setState(() => _result = null),
+                ),
+              ],
               const SizedBox(height: NexSpacing.md),
-              _advanced(),
+              TextField(
+                enabled: !_saving,
+                controller: _model,
+                selectionWidthStyle: BoxWidthStyle.tight,
+                contextMenuBuilder: nexReadingMenu,
+                autocorrect: false,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
+                decoration: InputDecoration(
+                  labelText: l10n.model,
+                  hintText: needsEndpoint ? null : provider.defaultModel,
+                  // Said outright: a hint only shows in a focused empty field,
+                  // so the model actually used when this is left empty was
+                  // nowhere to be seen.
+                  helperText: needsEndpoint
+                      ? null
+                      : l10n.aiModelDefault(provider.defaultModel),
+                  helperMaxLines: 2,
+                  suffixIcon: IconButton(
+                    key: const ValueKey('ai-model-browse'),
+                    tooltip: l10n.aiModelBrowse,
+                    icon: const Icon(Icons.format_list_bulleted),
+                    onPressed: _saving
+                        ? null
+                        : () => unawaited(_browseModels()),
+                  ),
+                ),
+                onChanged: (_) => setState(() => _result = null),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              // Under the field, because this is the field it is about. Every
+              // provider here sells models across an order of magnitude of
+              // capability at the same endpoint, and the cheap end genuinely
+              // cannot do what Nex asks of it — a summary is a judgement, and a
+              // tool call is an instruction followed exactly. A key that
+              // connects and then answers badly is the hardest kind of setup to
+              // debug from the outside, so the choice is named here rather than
+              // left to whichever id the person had to hand.
+              Text(
+                l10n.modelChoiceHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textDirection: nexDirectionOf(l10n.modelChoiceHint),
+                textAlign: TextAlign.start,
+              ),
             ],
-            const SizedBox(height: NexSpacing.lg),
-            const Divider(),
-            const SizedBox(height: NexSpacing.sm),
-            Text(l10n.aiKeyStorage, style: theme.textTheme.bodySmall),
+            if (_result != null) ...[
+              const SizedBox(height: NexSpacing.lg),
+              _ResultBanner(result: _result!),
+            ],
+            if (provider != AiProvider.none) ...[
+              const SizedBox(height: NexSpacing.lg),
+              _CapabilityCard(
+                config: _current,
+                found: _foundFor == _checkKey(_current) ? _found : null,
+                canCheck:
+                    !_dirty &&
+                    !_testing &&
+                    !_saving &&
+                    !_checking &&
+                    _current.isUsable,
+                solar: widget.preferences.solarCalendar,
+                onCheck: () => unawaited(_test()),
+              ),
+              if (provider != AiProvider.anthropic) ...[
+                const SizedBox(height: NexSpacing.md),
+                _advanced(),
+              ],
+              const SizedBox(height: NexSpacing.lg),
+              const Divider(),
+              const SizedBox(height: NexSpacing.sm),
+              Text(l10n.aiKeyStorage, style: theme.textTheme.bodySmall),
+            ],
           ],
-        ],
+        ),
       ),
     );
     return NexBorderBeam(

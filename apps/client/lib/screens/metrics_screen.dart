@@ -46,106 +46,108 @@ class _MetricsScreenState extends State<MetricsScreen> {
     final sessions = _metrics.sessions;
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.metricsTitle)),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.sm,
-          NexSpacing.md,
-          NexSpacing.lg + nexBottomInset(context),
-        ),
-        children: [
-          // The switch and what it means, on one card, as every settings
-          // page now draws them.
-          NexPanel(
-            padding: EdgeInsets.zero,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SwitchListTile(
-                  secondary: const NexIconTile(Icons.speed_outlined),
-                  title: Text(l10n.metricsSwitch),
-                  value: on,
-                  onChanged: (value) => unawaited(_toggle(value)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    NexSpacing.md,
-                    0,
-                    NexSpacing.md,
-                    NexSpacing.md,
-                  ),
-                  child: Text(l10n.metricsIntro, style: muted),
-                ),
-              ],
-            ),
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.md,
+            NexSpacing.lg + nexBottomInset(context),
           ),
-          const SizedBox(height: NexSpacing.md),
-          if (on && _metrics.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(NexSpacing.xl),
-              child: Text(
-                l10n.metricsEmpty,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge,
-              ),
-            )
-          else if (on) ...[
+          children: [
+            // The switch and what it means, on one card, as every settings
+            // page now draws them.
             NexPanel(
               padding: EdgeInsets.zero,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _MetricTile(
-                    icon: Icons.folder_open_outlined,
-                    title: l10n.metricsLaunch,
-                    stats: _metrics.stats(NexMetric.launch),
+                  SwitchListTile(
+                    secondary: const NexIconTile(Icons.speed_outlined),
+                    title: Text(l10n.metricsSwitch),
+                    value: on,
+                    onChanged: (value) => unawaited(_toggle(value)),
                   ),
-                  _MetricTile(
-                    icon: Icons.view_agenda_outlined,
-                    title: l10n.metricsTimeline,
-                    hint: l10n.metricsTimelineHint,
-                    stats: _metrics.stats(NexMetric.timeline),
-                  ),
-                  _MetricTile(
-                    icon: Icons.edit_note_outlined,
-                    title: l10n.metricsCapture,
-                    stats: _metrics.stats(NexMetric.capture),
-                  ),
-                  _MetricTile(
-                    icon: Icons.search,
-                    title: l10n.metricsSearch,
-                    stats: _metrics.stats(NexMetric.searchToOpen),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.verified_outlined),
-                    title: Text(l10n.metricsSessions),
-                    subtitle: Text(
-                      sessions.withCapture == 0
-                          ? l10n.metricsNoData
-                          : l10n.metricsSessionsValue(
-                              _digits(context, '${sessions.clean}'),
-                              _digits(context, '${sessions.withCapture}'),
-                            ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NexSpacing.md,
+                      0,
+                      NexSpacing.md,
+                      NexSpacing.md,
                     ),
+                    child: Text(l10n.metricsIntro, style: muted),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.lg,
-                NexSpacing.sm,
-                NexSpacing.lg,
-                0,
-              ),
-              child: Text(
-                l10n.metricsFootnote,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(height: NexSpacing.md),
+            if (on && _metrics.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(NexSpacing.xl),
+                child: Text(
+                  l10n.metricsEmpty,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              )
+            else if (on) ...[
+              NexPanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    _MetricTile(
+                      icon: Icons.folder_open_outlined,
+                      title: l10n.metricsLaunch,
+                      stats: _metrics.stats(NexMetric.launch),
+                    ),
+                    _MetricTile(
+                      icon: Icons.view_agenda_outlined,
+                      title: l10n.metricsTimeline,
+                      hint: l10n.metricsTimelineHint,
+                      stats: _metrics.stats(NexMetric.timeline),
+                    ),
+                    _MetricTile(
+                      icon: Icons.edit_note_outlined,
+                      title: l10n.metricsCapture,
+                      stats: _metrics.stats(NexMetric.capture),
+                    ),
+                    _MetricTile(
+                      icon: Icons.search,
+                      title: l10n.metricsSearch,
+                      stats: _metrics.stats(NexMetric.searchToOpen),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.verified_outlined),
+                      title: Text(l10n.metricsSessions),
+                      subtitle: Text(
+                        sessions.withCapture == 0
+                            ? l10n.metricsNoData
+                            : l10n.metricsSessionsValue(
+                                _digits(context, '${sessions.clean}'),
+                                _digits(context, '${sessions.withCapture}'),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NexSpacing.lg,
+                  NexSpacing.sm,
+                  NexSpacing.lg,
+                  0,
+                ),
+                child: Text(
+                  l10n.metricsFootnote,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -530,108 +530,112 @@ class _BackupScreenState extends State<BackupScreen> {
       canPop: !_busy,
       child: Scaffold(
         appBar: NexAppBar(title: Text(l10n.exportTitle)),
-        body: ListenableBuilder(
-          listenable: widget.preferences,
-          builder: (context, _) => ListView(
-            padding: EdgeInsets.fromLTRB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl + nexBottomInset(context),
-            ),
-            children: [
-              _status(l10n, theme),
-              const SizedBox(height: NexSpacing.lg),
-              NexSettingsGroup(
-                title: l10n.backupAutoGroup,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.phone_android_outlined),
-                    title: Text(l10n.backupOnPhone),
-                    subtitle: Text(
-                      l10n.backupOnPhoneSub(NexServices.localBackupsKept),
-                    ),
-                  ),
-                  if (widget.services.backupFolder.supported)
-                    ListTile(
-                      leading: const Icon(Icons.drive_folder_upload_outlined),
-                      title: Text(l10n.backupFolderTitle),
-                      subtitle: _folderLine(l10n, theme),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _busy ? null : () => unawaited(_openFolder()),
-                    ),
-                ],
+        body: NexScrollFrame(
+          child: ListenableBuilder(
+            listenable: widget.preferences,
+            builder: (context, _) => ListView(
+              padding: EdgeInsets.fromLTRB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.xl + nexBottomInset(context),
               ),
-              NexSettingsGroup(
-                title: l10n.backupPointsGroup,
-                children: [
-                  if (shown == null)
-                    const Padding(
-                      padding: EdgeInsets.all(NexSpacing.md),
-                      child: NexSkeleton(height: 16),
-                    )
-                  else if (shown.isEmpty)
-                    ListTile(title: Text(l10n.backupCount(0)))
-                  else ...[
-                    for (final backup in shown)
-                      ListTile(
-                        leading: Icon(
-                          _beforeRestore(backup)
-                              ? Icons.restore_outlined
-                              : Icons.history,
-                        ),
-                        // Every backup is offered, not only the newest: the
-                        // newest one is also the most likely to contain a
-                        // mistake just made.
-                        title: Text(_stamp(backup)),
-                        subtitle: Text(_detail(l10n, backup)),
-                        trailing: const Icon(Icons.more_horiz),
-                        onTap: _busy
-                            ? null
-                            : () => unawaited(_openBackup(backup)),
+              children: [
+                _status(l10n, theme),
+                const SizedBox(height: NexSpacing.lg),
+                NexSettingsGroup(
+                  title: l10n.backupAutoGroup,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.phone_android_outlined),
+                      title: Text(l10n.backupOnPhone),
+                      subtitle: Text(
+                        l10n.backupOnPhoneSub(NexServices.localBackupsKept),
                       ),
-                    if (shown.length < backups!.length)
+                    ),
+                    if (widget.services.backupFolder.supported)
                       ListTile(
-                        title: Text(
-                          l10n.backupShowAll(backups.length),
-                          style: TextStyle(color: theme.colorScheme.primary),
-                        ),
-                        onTap: () => setState(() => _showAll = true),
+                        leading: const Icon(Icons.drive_folder_upload_outlined),
+                        title: Text(l10n.backupFolderTitle),
+                        subtitle: _folderLine(l10n, theme),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _busy ? null : () => unawaited(_openFolder()),
                       ),
                   ],
-                ],
-              ),
-              NexSettingsGroup(
-                title: l10n.backupManualGroup,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.enhanced_encryption_outlined),
-                    title: Text(l10n.fullBackupTitle),
-                    subtitle: Text(
-                      _android ? l10n.fullBackupAndroidSub : l10n.fullBackupSub,
+                ),
+                NexSettingsGroup(
+                  title: l10n.backupPointsGroup,
+                  children: [
+                    if (shown == null)
+                      const Padding(
+                        padding: EdgeInsets.all(NexSpacing.md),
+                        child: NexSkeleton(height: 16),
+                      )
+                    else if (shown.isEmpty)
+                      ListTile(title: Text(l10n.backupCount(0)))
+                    else ...[
+                      for (final backup in shown)
+                        ListTile(
+                          leading: Icon(
+                            _beforeRestore(backup)
+                                ? Icons.restore_outlined
+                                : Icons.history,
+                          ),
+                          // Every backup is offered, not only the newest: the
+                          // newest one is also the most likely to contain a
+                          // mistake just made.
+                          title: Text(_stamp(backup)),
+                          subtitle: Text(_detail(l10n, backup)),
+                          trailing: const Icon(Icons.more_horiz),
+                          onTap: _busy
+                              ? null
+                              : () => unawaited(_openBackup(backup)),
+                        ),
+                      if (shown.length < backups!.length)
+                        ListTile(
+                          title: Text(
+                            l10n.backupShowAll(backups.length),
+                            style: TextStyle(color: theme.colorScheme.primary),
+                          ),
+                          onTap: () => setState(() => _showAll = true),
+                        ),
+                    ],
+                  ],
+                ),
+                NexSettingsGroup(
+                  title: l10n.backupManualGroup,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.enhanced_encryption_outlined),
+                      title: Text(l10n.fullBackupTitle),
+                      subtitle: Text(
+                        _android
+                            ? l10n.fullBackupAndroidSub
+                            : l10n.fullBackupSub,
+                      ),
+                      onTap: _busy ? null : () => unawaited(_exportFull()),
                     ),
-                    onTap: _busy ? null : () => unawaited(_exportFull()),
-                  ),
-                  _rescueRow(l10n),
-                  ListTile(
-                    leading: const Icon(Icons.ios_share_outlined),
-                    title: Text(l10n.exportNotes),
-                    subtitle: Text(l10n.exportSub),
-                    onTap: _busy ? null : () => unawaited(_export()),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.file_open_outlined),
-                    title: Text(l10n.restoreFromFile),
-                    subtitle: Text(
-                      _android
-                          ? l10n.restoreAndroidSub
-                          : l10n.restoreFromFileSub,
+                    _rescueRow(l10n),
+                    ListTile(
+                      leading: const Icon(Icons.ios_share_outlined),
+                      title: Text(l10n.exportNotes),
+                      subtitle: Text(l10n.exportSub),
+                      onTap: _busy ? null : () => unawaited(_export()),
                     ),
-                    onTap: _busy ? null : () => unawaited(_restoreFromFile()),
-                  ),
-                ],
-              ),
-            ],
+                    ListTile(
+                      leading: const Icon(Icons.file_open_outlined),
+                      title: Text(l10n.restoreFromFile),
+                      subtitle: Text(
+                        _android
+                            ? l10n.restoreAndroidSub
+                            : l10n.restoreFromFileSub,
+                      ),
+                      onTap: _busy ? null : () => unawaited(_restoreFromFile()),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
