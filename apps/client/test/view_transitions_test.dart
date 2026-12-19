@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
@@ -373,6 +375,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     expect(dissolve, findsOneWidget);
+    // The picture represents the outgoing notes; do not keep live copies.
+    expect(find.byType(NoteCard), findsNWidgets(3));
+    final canvas = _DissolveCanvas();
+    tester
+        .widget<CustomPaint>(dissolve)
+        .painter!
+        .paint(canvas, tester.getSize(dissolve));
+    expect(canvas.pixels, lessThanOrEqualTo(602000));
+    expect(
+      canvas.destination.top,
+      greaterThan(0),
+      reason: 'crop the live header out of the picture',
+    );
     await tester.pumpAndSettle();
     expect(dissolve, findsNothing);
     expect(find.byType(NoteCard), findsNWidgets(3));
@@ -437,4 +452,15 @@ void main() {
     expect(tester.getSize(recap).height, lessThan(closing));
     expect(tester.takeException(), isNull);
   });
+}
+
+class _DissolveCanvas extends Fake implements Canvas {
+  late int pixels;
+  late Rect destination;
+
+  @override
+  void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {
+    pixels = image.width * image.height;
+    destination = dst;
+  }
 }

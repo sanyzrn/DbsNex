@@ -363,7 +363,7 @@ void main() {
       tester.getCenter(find.byType(CustomScrollView)),
     );
     // A row can be built and still be below the screen: the list's cache
-    // extent reaches 900px past the viewport. Scroll until the heading is
+    // extends beyond the viewport. Scroll until the heading is
     // actually on it, mid-screen where the sticky day does not sit over it.
     var headerVisible = false;
     for (var i = 0; i < 90 && !headerVisible; i++) {

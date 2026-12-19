@@ -380,7 +380,29 @@ mixin _WordsCardLogic on State<WordsCardPage> {
   Future<void> _restore({bool initial = false}) async {
     if (_restoring && !initial) return;
     setState(() => _restoring = true);
-    final body = await _draft.load();
+    final searched = foldWhitespace(widget.initialWord ?? '');
+    final searchedDraftId =
+        'card:searched:${Uri.encodeComponent(searched.toLowerCase())}:new';
+    Map<String, Object?>? body;
+    if (widget.card == null && searched.isNotEmpty && _draft.id == 'card:new') {
+      // A searched draft can be reopened from the same search, even if the
+      // original draft has been saved or discarded since then.
+      final searchedDraft = _makeDraft(id: searchedDraftId);
+      body = await searchedDraft.load();
+      if (!mounted) {
+        searchedDraft.close();
+        return;
+      }
+      if (body != null || searchedDraft.loadFailed) {
+        _draft.close();
+        _draft = searchedDraft;
+      } else {
+        searchedDraft.close();
+        body = await _draft.load();
+      }
+    } else {
+      body = await _draft.load();
+    }
     if (!mounted) return;
     if (_draft.loadFailed) {
       setState(() {
@@ -391,8 +413,9 @@ mixin _WordsCardLogic on State<WordsCardPage> {
     }
     var restoredDraft = false;
     if (body != null) {
-      if (widget.card == null && widget.initialWord != null) {
-        final searched = foldWhitespace(widget.initialWord!);
+      if (widget.card == null &&
+          widget.initialWord != null &&
+          _draft.id != searchedDraftId) {
         final draftWord = foldWhitespace('${body['headword'] ?? ''}');
         if (draftWord.isEmpty) {
           // A draft with no word yet is not another word: keep its other
@@ -419,7 +442,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
             // The new word owns a draft of its own: typing, saving or
             // discarding it never rewrites or removes the earlier draft.
             _draft.close();
-            _draft = _makeDraft(id: 'card:new:separate:${_card.id}');
+            _draft = _makeDraft(id: searchedDraftId);
           } else {
             // Dismissed: the old draft and the search both stay as they
             // were; the person goes back to the list.

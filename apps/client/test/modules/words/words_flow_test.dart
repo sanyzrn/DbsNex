@@ -424,6 +424,21 @@ void main() {
     expect((typedDraft['fields']! as Map)['language'], 'فارسی');
     expect((typedDraft['fields']! as Map)['meaning'], 'draft meaning');
 
+    // Back keeps the second draft reachable without touching the first.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('words-no-match-add')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<NexTextField>(
+            find.byKey(const ValueKey('words-field-meaning')),
+          )
+          .controller
+          .text,
+      'new meaning',
+    );
+
     // Saving uses the searched word, and the home search text stays.
     await tester.tap(find.byKey(const ValueKey('words-card-save')));
     await tester.pumpAndSettle();

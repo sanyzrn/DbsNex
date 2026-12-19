@@ -6,7 +6,9 @@ import 'package:nex_ui/nex_ui.dart';
 
 import '../widgets/nex_shelf.dart';
 import '../l10n/app_localizations.dart';
+
 import 'package:nex_ai/cloud.dart';
+
 import '../platform/nex_services.dart';
 import '../widgets/nex_dialog.dart';
 
@@ -82,45 +84,50 @@ class _DisclosuresScreenState extends State<DisclosuresScreen> {
       ),
       body: entries == null
           ? const SizedBox.shrink()
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.sm,
-                NexSpacing.md,
-                NexSpacing.lg + nexBottomInset(context),
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    NexSpacing.sm,
-                    NexSpacing.sm,
-                    NexSpacing.sm,
-                    NexSpacing.md,
-                  ),
-                  child: Text(
-                    l10n.disclosuresIntro,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.sm,
+                  NexSpacing.md,
+                  NexSpacing.lg + nexBottomInset(context),
                 ),
-                if (entries.isEmpty)
+                children: [
                   Padding(
-                    padding: const EdgeInsets.all(NexSpacing.xl),
+                    padding: const EdgeInsets.fromLTRB(
+                      NexSpacing.sm,
+                      NexSpacing.sm,
+                      NexSpacing.sm,
+                      NexSpacing.md,
+                    ),
                     child: Text(
-                      l10n.disclosuresEmpty,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge,
+                      l10n.disclosuresIntro,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                // One card, a row per request, as the other lists now are.
-                for (final (index, entry) in entries.indexed)
-                  NexGroupedRow(
-                    index: index,
-                    count: entries.length,
-                    child: _EntryTile(entry: entry, services: widget.services),
-                  ),
-              ],
+                  if (entries.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(NexSpacing.xl),
+                      child: Text(
+                        l10n.disclosuresEmpty,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                  // One card, a row per request, as the other lists now are.
+                  for (final (index, entry) in entries.indexed)
+                    NexGroupedRow(
+                      index: index,
+                      count: entries.length,
+                      child: _EntryTile(
+                        entry: entry,
+                        services: widget.services,
+                      ),
+                    ),
+                ],
+              ),
             ),
     );
   }

@@ -4,8 +4,17 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Word by Word gets you to the word faster.** Each row shows the meaning and the example sentence, and search lifts results to the top and steps aside the review panel. When a search finds nothing, you can add that word straight away with its text filled in. A word's page puts the word, meaning and example first, keeps Save in reach at all times, and names the page after the word.
+## v2.12.21
+
+- **Word by Word is quicker to use.** See meanings and examples in the list, add a missing word straight from search, and keep Save within reach. Returning to the same search restores its draft without replacing your existing draft.
 - **A gentler card deletion.** On mobile Home, deleted cards dissolve into particles. Consecutive deletions keep moving smoothly, and undo is available as soon as the deletion is saved.
+- **A smoother, more compact Home.** Tags and note groups use less vertical space, the empty screen fits smaller phones better, and filters and the dock change with gentle transitions. Opening and scrolling a large library do less work, with card motion preserved.
+- **Module panels close more smoothly.** Swipeable panels close directly from where you let go. Use the top handle instead of a separate Close button; unsaved-change prompts still apply.
+- **Module tabs feel consistent.** The same sliding selection indicator is used across modules, without the grey tap flash or changes to existing swipe gestures.
+- **Expenses calendar arrows follow the reading direction.** Month and year controls move in the expected direction in Persian and English.
+- **Breathing help in Habits uses the Pause animation.** Open Need help in a quit habit to use the same calm breathing visual without leaving the panel.
+- **Home details are tidier.** Persian greetings are smaller and more conversational, the update badge follows Settings in the dock, and category headings no longer flash grey. The rounded scroll edge stays clear of the tags.
+- **More settings screens have the rounded scroll frame.** It now covers pages such as Assistant, About and Brief. Photo details are also cleaner: tap-to-enlarge still works without the hint below the picture.
 
 ## v2.12.20
 

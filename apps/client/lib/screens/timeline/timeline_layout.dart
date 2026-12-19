@@ -2,6 +2,11 @@ part of '../timeline_screen.dart';
 
 /// The screen's frame: app bar, list and bottom bar.
 extension _TimelineLayout on TimelineScreenState {
+  bool get _showsTagRow =>
+      !NexDesktopScope.isDesktop(context) &&
+      widget.preferences.showTagRow &&
+      (_model.filterTags.isNotEmpty || _model.filtering);
+
   Widget _screen(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // A wide window: the rail has the wordmark and the tags, and the notes are
@@ -20,20 +25,22 @@ extension _TimelineLayout on TimelineScreenState {
     // at all. It decides here whether the pull is wired up, because the pull
     // exists to rewrite the recap and nothing else.
     final showSummary =
-        !_searching && _briefAvailable && widget.preferences.showDaySummary;
+        !_searching &&
+        _briefAvailable &&
+        widget.preferences.showDaySummary &&
+        (widget.preferences.briefStyle.usesModel ||
+            (_model.all?.isNotEmpty ?? false) ||
+            _model.commitments.isNotEmpty ||
+            (_aiSummaryText?.trim().isNotEmpty ?? false));
     final otherFilters = _model.selectedType != null || _model.onlyReminders;
     // The row over the notes: what narrows them.
     // It is there for as long as it has something to say — tags to pick
     // from, or a filter that is on. With neither, a row holding just "All"
     // — always selected, narrowing nothing — was a whole band of the screen
     // saying nothing, and the filter button moves into the search field.
-    final showTagRow =
-        !desktop &&
-        widget.preferences.showTagRow &&
-        (_model.filterTags.isNotEmpty ||
-            _model.selectedTagIds.isNotEmpty ||
-            _model.onlyUntagged ||
-            otherFilters);
+    final showTagRow = _lastTagRowVisible = _showsTagRow;
+    final sponsor = _sponsorCard();
+    final emptyHome = !_searching && _model.all != null && _model.notes.isEmpty;
     // On a phone the search field is the app bar's own (2.8.0): beside the
     // wordmark, where it stays put however far the list has moved. A wide
     // window keeps it as the list's first row, lined up with its grid.
@@ -296,7 +303,13 @@ extension _TimelineLayout on TimelineScreenState {
                               showSummary &&
                               widget.preferences.briefStyle.usesModel,
                           child: CustomScrollView(
-                            scrollCacheExtent: ScrollCacheExtent.pixels(900),
+                            // Warm a little less than one screen in either
+                            // direction, instead of building 900 logical px
+                            // even on a short phone. The lazy slivers still
+                            // prepare rows before they enter the viewport.
+                            scrollCacheExtent: const ScrollCacheExtent.viewport(
+                              0.75,
+                            ),
                             controller: _scroll,
                             // Always scrollable, so a short list still bounces rather
                             // than feeling locked.
@@ -400,8 +413,10 @@ extension _TimelineLayout on TimelineScreenState {
                               // under the greeting it follows on from. Its own
                               // sliver, so a brief that comes and goes never
                               // renumbers a row of the list under it.
-                              if (showSummary)
-                                SliverToBoxAdapter(
+                              SliverToBoxAdapter(
+                                key: const ValueKey('timeline-brief-slot'),
+                                child: NexReveal(
+                                  visible: showSummary,
                                   child: NexRefreshCompletion(
                                     pulse: _refreshPulse,
                                     // The brief listens to the model for itself:
@@ -416,6 +431,7 @@ extension _TimelineLayout on TimelineScreenState {
                                     ),
                                   ),
                                 ),
+                              ),
                               // Tools pinned from the Tools page: one row of
                               // small live tiles closing the day's header.
                               // Always in the list, keyed, and collapsed to
@@ -458,54 +474,38 @@ extension _TimelineLayout on TimelineScreenState {
                                   ),
                                 ),
                               ),
-                              // Where the notes begin. Without the row, a
-                              // pinned hairline still carries the sticky day.
-                              if (!showTagRow)
-                                SliverPersistentHeader(
-                                  pinned: true,
-                                  delegate: _FilterRowHeader(
-                                    visible: !_searching,
-                                    extent: 1,
-                                    lineKey: _stickyLine,
-                                    below: TimelineStickyDay(
-                                      day: _stickyDay,
-                                      scroll: _scroll,
-                                    ),
-                                    child: const SizedBox.shrink(),
+                              // Keep the pinned sliver and sticky-day state
+                              // when the first or last tag changes. With no
+                              // filters the header becomes a hairline.
+                              SliverPersistentHeader(
+                                key: const ValueKey('filter-header'),
+                                pinned: true,
+                                delegate: _FilterRowHeader(
+                                  roundPinnedEdge: showTagRow,
+                                  cardInset: cardInset,
+                                  cardRadius: cardRadius,
+                                  visible: !_searching,
+                                  lineKey: _stickyLine,
+                                  below: TimelineStickyDay(
+                                    day: _stickyDay,
+                                    scroll: _scroll,
                                   ),
+                                  extent: showTagRow
+                                      ? TagFilterRow.heightFor(
+                                          context,
+                                          _TimelineHomeChrome._tagRowPadding,
+                                        )
+                                      : 1,
+                                  child: showTagRow && !_searching
+                                      ? NexTapGuarded(
+                                          controller: _guard,
+                                          child: _quietWhilePicking(
+                                            _notesToolbar(l10n),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
                                 ),
-                              if (showTagRow)
-                                SliverPersistentHeader(
-                                  key: const ValueKey('filter-header'),
-                                  pinned: true,
-                                  delegate: _FilterRowHeader(
-                                    roundPinnedEdge: true,
-                                    cardInset: cardInset,
-                                    cardRadius: cardRadius,
-                                    visible: !_searching,
-                                    lineKey: _stickyLine,
-                                    below: TimelineStickyDay(
-                                      day: _stickyDay,
-                                      scroll: _scroll,
-                                    ),
-                                    extent:
-                                        math.max(
-                                          nexMinTapTarget,
-                                          MediaQuery.textScalerOf(context)
-                                                      .scale(14) *
-                                                  1.5 +
-                                              16,
-                                        ) +
-                                        NexSpacing.sm +
-                                        NexSpacing.sm,
-                                    child: NexTapGuarded(
-                                      controller: _guard,
-                                      child: _quietWhilePicking(
-                                        _notesToolbar(l10n),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              ),
                               for (final sliver in _bodySlivers(l10n))
                                 SliverFadeTransition(
                                   // The first pin inserts a shelf before the
@@ -521,17 +521,20 @@ extension _TimelineLayout on TimelineScreenState {
                               // And the sponsor goes last, under the notes.
                               // Nothing about a card that pays for itself earns
                               // the top of somebody's own page.
-                              if (_sponsorCard() case final card?)
+                              if (sponsor case final card?)
                                 SliverToBoxAdapter(child: card),
                               // The capture button floats over the list, and on a
                               // device with a three-button navigation bar the system's
                               // own bar sits under that — the last card has to clear
                               // both, or it cannot be read or tapped.
-                              SliverToBoxAdapter(
-                                child: SizedBox(
-                                  height: nexDockClearance(context),
+                              // Empty states already reserve this space
+                              // inside their fill sliver.
+                              if (!emptyHome || sponsor != null)
+                                SliverToBoxAdapter(
+                                  child: SizedBox(
+                                    height: nexDockClearance(context),
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -580,38 +583,39 @@ extension _TimelineLayout on TimelineScreenState {
       // field's: floating over a keyboard puts it in the typing's own
       // airspace. It returns at full size without an entrance animation.
       // The desktop's rail replaces the dock; the selection bar stays.
-      floatingActionButton:
-          _searching || (NexDesktopScope.isDesktop(context) && !_selecting)
+      floatingActionButton: (NexDesktopScope.isDesktop(context) && !_selecting)
           ? null
           : _TimelineDockSlot(
-              child: AnimatedSwitcher(
-                // The dock does not cross-fade into the selection bar: it
-                // gives way. The capsule leaving narrows and sinks, the one
-                // arriving rises and widens out of it, and the bar's buttons
-                // then land one after another (see [_StaggerIn]) — so the
-                // change reads as the same bar turning into a different
-                // tool rather than one picture swapped for another.
-                duration: NexMotion.of(context, NexMotion.morph),
-                reverseDuration: NexMotion.of(context, NexMotion.exit),
-                switchInCurve: NexMotion.curve,
-                switchOutCurve: NexMotion.exitCurve,
-                transitionBuilder: _morphTransition,
-                // Bottom-aligned: the selection bar carries a count above it,
-                // and centring the two would lift the capsule mid-change.
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: [...previous, ?current],
-                ),
-                child: _selecting
-                    ? KeyedSubtree(
-                        key: const ValueKey('selection'),
-                        child: _selectionBar(l10n),
-                      )
-                    : KeyedSubtree(
-                        key: const ValueKey('dock'),
-                        child: _bottomBar(l10n),
+              child: _searching
+                  ? null
+                  : AnimatedSwitcher(
+                      // The dock does not cross-fade into the selection bar: it
+                      // gives way. The capsule leaving narrows and sinks, the one
+                      // arriving rises and widens out of it, and the bar's buttons
+                      // then land one after another (see [_StaggerIn]) — so the
+                      // change reads as the same bar turning into a different
+                      // tool rather than one picture swapped for another.
+                      duration: NexMotion.of(context, NexMotion.morph),
+                      reverseDuration: NexMotion.of(context, NexMotion.exit),
+                      switchInCurve: NexMotion.curve,
+                      switchOutCurve: NexMotion.exitCurve,
+                      transitionBuilder: _morphTransition,
+                      // Bottom-aligned: the selection bar carries a count above it,
+                      // and centring the two would lift the capsule mid-change.
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.bottomCenter,
+                        children: [...previous, ?current],
                       ),
-              ),
+                      child: _selecting
+                          ? KeyedSubtree(
+                              key: const ValueKey('selection'),
+                              child: _selectionBar(l10n),
+                            )
+                          : KeyedSubtree(
+                              key: const ValueKey('dock'),
+                              child: _bottomBar(l10n),
+                            ),
+                    ),
             ),
     );
   }

@@ -72,7 +72,11 @@ class AssistantScreen extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(child: AssistantSettingsBody(preferences: preferences)),
+          Expanded(
+            child: NexScrollFrame(
+              child: AssistantSettingsBody(preferences: preferences),
+            ),
+          ),
         ],
       ),
     );

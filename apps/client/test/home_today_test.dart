@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
@@ -171,6 +172,48 @@ void main() {
     await tester.pumpAndSettle();
     final date = tester.widget<Text>(find.text('17 December 2026'));
     expect(date.semanticsLabel, 'Thursday, 17 December 2026');
+  });
+
+  testWidgets('large Persian greeting wraps and an empty report stays hidden', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await h.preferences.setLocale('fa');
+    await h.preferences.setDisplayName('سعید رضایی');
+    await h.preferences.setBriefStyle(NexBriefStyle.report);
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+    final greeting = find.byWidgetPredicate(
+      (widget) => widget is Text && widget.style?.fontFamily == 'DastkhatBar',
+    );
+    expect(greeting, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(greeting).didExceedMaxLines,
+      isFalse,
+    );
+    expect(find.byKey(const ValueKey('timeline-recap')), findsNothing);
+    final footer = find.text(
+      AppLocalizations.of(tester.element(greeting)).emptyAi,
+    );
+    final dock = find.byType(FloatingActionButton);
+    for (
+      var i = 0;
+      i < 10 && tester.getBottomLeft(footer).dy >= tester.getTopLeft(dock).dy;
+      i++
+    ) {
+      await tester.dragFrom(const Offset(160, 400), const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
+    expect(footer, findsOneWidget);
+    expect(
+      tester.getBottomLeft(footer).dy,
+      lessThan(tester.getTopLeft(dock).dy),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('pins live on Arrange now, not in the home layout sheet; '
