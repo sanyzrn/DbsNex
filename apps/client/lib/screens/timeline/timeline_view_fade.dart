@@ -87,6 +87,7 @@ class _ViewDissolveLayer extends StatelessWidget {
     this.gridMotion,
     required this.cardInset,
     required this.cardRadius,
+    required this.roundViewportTop,
     required this.child,
   });
 
@@ -95,6 +96,7 @@ class _ViewDissolveLayer extends StatelessWidget {
   final _GridMotion? gridMotion;
   final double cardInset;
   final double cardRadius;
+  final bool roundViewportTop;
   final Widget child;
 
   @override
@@ -131,6 +133,7 @@ class _ViewDissolveLayer extends StatelessWidget {
       key: const ValueKey('timeline-viewport-frame'),
       cardInset: cardInset,
       cardRadius: cardRadius,
+      roundTop: roundViewportTop,
       child: content,
     );
   }

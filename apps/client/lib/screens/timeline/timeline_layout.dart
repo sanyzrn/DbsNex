@@ -278,6 +278,9 @@ extension _TimelineLayout on TimelineScreenState {
                         fade: _searchFade,
                         cardInset: cardInset,
                         cardRadius: cardRadius,
+                        // A visible tag header owns the top curve beneath
+                        // the pills. Do not clip the pills at the app bar.
+                        roundViewportTop: !showTagRow || _searching,
                         gridMotion:
                             (widget.preferences.timelineGrid || desktop) &&
                                 !_searching
