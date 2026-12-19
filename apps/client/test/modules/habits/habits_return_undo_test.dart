@@ -316,21 +316,30 @@ void main() {
         'archived': false,
         'createdAt': at(-21).toIso8601String(),
       });
-      for (final day in [
-        at(-14),
-        at(-12),
-        at(0),
-        DateTime(now.year, now.month, now.day),
-      ]) {
-        final dayKey = dateKeyOf(day);
+      final daysByKey = {
+        for (final day in [
+          at(-14),
+          at(-12),
+          at(0),
+          DateTime(now.year, now.month, now.day),
+        ])
+          dateKeyOf(day): day,
+      };
+      final expectedDates = daysByKey.keys.toSet();
+      Future<Set<String>> checkDates() async => {
+        for (final check in await store.list('check'))
+          check.body['date'] as String,
+      };
+      for (final entry in daysByKey.entries) {
+        final dayKey = entry.key;
         await store.put('check', HabitCheck.idFor('weekly', dayKey), {
           'habit': 'weekly',
           'date': dayKey,
-          'at': day.toIso8601String(),
+          'at': entry.value.toIso8601String(),
         });
       }
-      // Two checks complete the old week and this week; the one between was
-      // missed.
+      // The old week is complete. The week between it and this week was
+      // missed. On Saturday, this week has only one distinct recorded date.
       await store.put('settings', 'visit', {'v': 1, 'lastSeen': key(-14)});
       await pumpHabits(tester, harness);
       await tester.pumpAndSettle();
@@ -344,13 +353,12 @@ void main() {
       expect((await store.get('habit', 'weekly'))?['pauses'], [
         {'from': key(-7), 'to': key(-1)},
       ]);
-      final checksBefore = (await store.list('check')).length;
-      expect(checksBefore, greaterThanOrEqualTo(4));
+      expect(await checkDates(), expectedDates);
 
       await tester.tap(find.text('Undo'));
       await settle(tester);
       expect((await store.get('habit', 'weekly'))?['pauses'], isNull);
-      expect((await store.list('check')).length, checksBefore);
+      expect(await checkDates(), expectedDates);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
