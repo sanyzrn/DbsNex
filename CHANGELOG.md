@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **A gentler card deletion.** On mobile Home, deleted cards dissolve into particles. Consecutive deletions keep moving smoothly, and undo is available as soon as the deletion is saved.
+
 ## v2.12.20
 
 - **A smaller Persian greeting.** The Home greeting takes up less space on both regular and short screens. English is unchanged.

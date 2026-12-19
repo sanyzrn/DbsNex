@@ -277,15 +277,17 @@ extension _TimelineSelection on TimelineScreenState {
         await widget.services.deleteNote(note.id, refresh: false);
       }
       if (mounted) {
-        _deleteDust.play({for (final note in notes) note.id});
-        _gridMotion.arm(notes.map((note) => note.id), restoring: false);
+        final ids = {for (final note in notes) note.id};
+        _deleteDust.play(ids);
+        _gridMotion.arm(ids, restoring: false);
+        _model.removeNotes(ids);
+        unawaited(_model.loadFilterTags());
+        _endSelection();
+        _showDeleteUndo(l10n, notes);
       }
     } finally {
       await widget.services.refreshTimeline();
     }
-    if (!mounted) return;
-    _endSelection();
-    _showDeleteUndo(l10n, notes);
   }
 
   /// What takes the dock's place while notes are picked: how many, and
