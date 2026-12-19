@@ -236,8 +236,8 @@ class _PriceLensScreenState extends State<_LensWorkspace> {
           children: [
             Padding(
               padding: const EdgeInsets.all(NexSpacing.md),
-              child: NexAdaptiveSegments<int>(
-                segments: [
+              child: NexModuleTabs<int>(
+                tabs: [
                   for (final (index, key) in [
                     'compareTab',
                     'productsTab',
@@ -245,9 +245,9 @@ class _PriceLensScreenState extends State<_LensWorkspace> {
                   ].indexed)
                     ButtonSegment(value: index, label: Text(s(context, key))),
                 ],
-                selected: {_tab},
-                onSelectionChanged: (v) {
-                  setState(() => _tab = v.first);
+                selected: _tab,
+                onChanged: (value) {
+                  setState(() => _tab = value);
                   _workspaceChanged();
                 },
               ),

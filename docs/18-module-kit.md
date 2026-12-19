@@ -324,8 +324,10 @@ never renamed or removed.
 ### 9. Look and movement
 
 `docs/16-design-language.md` and `docs/26-ui-consistency.md`, and the
-shared pieces they name: `NexAdaptiveSegments` for choices, `NexSegmentSwap`
-for a segment that swaps the view below it, tabs that keep what was typed,
+shared pieces they name: `NexModuleTabs` for peer destinations,
+`NexAdaptiveSegments` for form choices and filters, and `NexSegmentSwap`
+for a segment that swaps a stateless view. Keep the existing swipe/back
+behavior and preserve typed and scrolled state within tabs. Use
 `heroTag: null` on every floating button, `NexModuleHero` at the top.
 
 ## The gate: `test/module_kit_test.dart`

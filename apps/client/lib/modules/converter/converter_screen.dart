@@ -592,18 +592,16 @@ class _ConverterScreenState extends State<ConverterScreen> {
               NexSpacing.md,
               0,
             ),
-            child: NexAdaptiveSegments<ConverterTab>(
-              segments: [
+            child: NexModuleTabs<ConverterTab>(
+              tabs: [
                 for (final tab in ConverterTab.values)
                   ButtonSegment<ConverterTab>(
                     value: tab,
                     label: Text(strings(context, _tabKey(tab))),
                   ),
               ],
-              selected: {_tab},
-              onSelectionChanged: (choice) {
-                if (choice.isNotEmpty) _selectTab(choice.first);
-              },
+              selected: _tab,
+              onChanged: _selectTab,
             ),
           ),
           Expanded(

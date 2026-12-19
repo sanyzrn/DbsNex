@@ -54,7 +54,10 @@ class LoanListBody extends StatelessWidget {
     ];
     if (all.isEmpty) {
       return ListView(
-        padding: const EdgeInsetsDirectional.all(NexSpacing.md),
+        // The empty state already has its own inset. A second gutter
+        // wraps the help text into extra lines on narrow, large-text phones
+        // and can push the only New action below the first screen.
+        padding: const EdgeInsets.only(bottom: NexSpacing.md),
         children: [
           NexEmptyState(
             icon: Icons.swap_horiz_outlined,

@@ -349,8 +349,8 @@ class _ChequeHomeState extends State<ChequeHome> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(
                     horizontal: NexSpacing.md,
                   ),
-                  child: NexAdaptiveSegments<int>(
-                    segments: [
+                  child: NexModuleTabs<int>(
+                    tabs: [
                       for (final (index, key) in [
                         'follow',
                         'all',
@@ -362,8 +362,8 @@ class _ChequeHomeState extends State<ChequeHome> with WidgetsBindingObserver {
                           label: Text(s(context, key)),
                         ),
                     ],
-                    selected: {_tab},
-                    onSelectionChanged: (v) => setState(() => _tab = v.first),
+                    selected: _tab,
+                    onChanged: (value) => setState(() => _tab = value),
                   ),
                 ),
                 Expanded(

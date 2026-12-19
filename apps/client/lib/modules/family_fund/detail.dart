@@ -188,8 +188,8 @@ class _FundDetailState extends State<FundDetail> {
           children: [
             Padding(
               padding: const EdgeInsets.all(NexSpacing.sm),
-              child: NexAdaptiveSegments<int>(
-                segments: [
+              child: NexModuleTabs<int>(
+                tabs: [
                   for (final (i, label) in [
                     'month',
                     'members',
@@ -197,11 +197,11 @@ class _FundDetailState extends State<FundDetail> {
                   ].indexed)
                     ButtonSegment(value: i, label: Text(s(label))),
                 ],
-                selected: {tab},
-                onSelectionChanged: busy
+                selected: tab,
+                onChanged: busy
                     ? null
-                    : (v) => paint(() {
-                        tab = v.single;
+                    : (value) => paint(() {
+                        tab = value;
                         if (scroll.hasClients) scroll.jumpTo(0);
                       }),
               ),

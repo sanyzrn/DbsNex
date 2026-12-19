@@ -371,15 +371,13 @@ class _AssetsScreenState extends State<AssetsScreen>
       children: [
         Padding(
           padding: const EdgeInsets.all(NexSpacing.sm),
-          child: NexAdaptiveSegments<int>(
-            segments: [
+          child: NexModuleTabs<int>(
+            tabs: [
               for (final (i, key) in ['book', 'prices', 'goals'].indexed)
                 ButtonSegment(value: i, label: Text(s(key))),
             ],
-            selected: {tab},
-            onSelectionChanged: writing
-                ? null
-                : (v) => setState(() => tab = v.single),
+            selected: tab,
+            onChanged: writing ? null : (value) => setState(() => tab = value),
           ),
         ),
         Expanded(

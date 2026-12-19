@@ -494,8 +494,8 @@ class _StudioHomeState extends State<StudioHome> {
                   },
                 ),
                 const SizedBox(height: NexSpacing.md),
-                NexAdaptiveSegments<int>(
-                  segments: [
+                NexModuleTabs<int>(
+                  tabs: [
                     for (final (i, key) in [
                       'library',
                       'favorites',
@@ -503,8 +503,8 @@ class _StudioHomeState extends State<StudioHome> {
                     ].indexed)
                       ButtonSegment(value: i, label: Text(s(context, key))),
                   ],
-                  selected: {_filter},
-                  onSelectionChanged: (v) => setState(() => _filter = v.first),
+                  selected: _filter,
+                  onChanged: (value) => setState(() => _filter = value),
                 ),
                 if (_items.isNotEmpty) ...[
                   const SizedBox(height: NexSpacing.md),
