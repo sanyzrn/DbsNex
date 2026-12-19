@@ -12,6 +12,7 @@ import 'strings.dart';
 
 /// The month bar: back and forward a month, the month's name in the calendar
 /// the person reads (a Jalali month in Persian), and the all-time toggle.
+/// The chevron glyphs already mirror with the reading direction.
 class ExpensesMonthNav extends StatelessWidget {
   const ExpensesMonthNav({
     super.key,
@@ -54,7 +55,7 @@ class ExpensesMonthNav extends StatelessWidget {
             IconButton(
               tooltip: s(context, 'previousMonth'),
               onPressed: onPrevious,
-              icon: Icon(DirectionalChevron.start(context)),
+              icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
               child: InkWell(
@@ -109,7 +110,7 @@ class ExpensesMonthNav extends StatelessWidget {
             IconButton(
               tooltip: s(context, 'nextMonth'),
               onPressed: onNext,
-              icon: Icon(DirectionalChevron.end(context)),
+              icon: const Icon(Icons.chevron_right),
             ),
           ],
         ),
@@ -136,19 +137,6 @@ class ExpensesMonthNav extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A chevron that points the way the reading direction goes.
-class DirectionalChevron {
-  static IconData start(BuildContext context) =>
-      Directionality.of(context) == TextDirection.rtl
-      ? Icons.chevron_right
-      : Icons.chevron_left;
-
-  static IconData end(BuildContext context) =>
-      Directionality.of(context) == TextDirection.rtl
-      ? Icons.chevron_left
-      : Icons.chevron_right;
 }
 
 /// A calm pill that always meets the 48dp floor.
@@ -355,7 +343,7 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                           ),
                         )
                       : null,
-                  icon: Icon(DirectionalChevron.start(context)),
+                  icon: const Icon(Icons.chevron_left),
                 ),
                 Expanded(
                   child: Text(
@@ -375,7 +363,7 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                           ),
                         )
                       : null,
-                  icon: Icon(DirectionalChevron.end(context)),
+                  icon: const Icon(Icons.chevron_right),
                 ),
               ],
             ),
