@@ -247,8 +247,9 @@ class _FuelEditorSheetState extends State<FuelEditorSheet> {
       canPop: !_dirty && !_busy,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) {
-          unawaited(
-            confirmMaintenanceDiscard(
+          nexResolveSheetDismiss(
+            context,
+            () => confirmMaintenanceDiscard(
               context,
               discard: _draft.draft.clear,
               keepDraft: _draft.finish,

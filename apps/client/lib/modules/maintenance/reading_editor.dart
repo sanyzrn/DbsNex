@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
+
 import 'controller.dart';
 import 'models.dart';
 import 'logic.dart';
@@ -156,8 +158,9 @@ class _ReadingEditorState extends State<ReadingEditor> {
       canPop: !_dirty && !_busy,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) {
-          unawaited(
-            confirmMaintenanceDiscard(
+          nexResolveSheetDismiss(
+            context,
+            () => confirmMaintenanceDiscard(
               context,
               discard: _draft.draft.clear,
               keepDraft: _draft.finish,

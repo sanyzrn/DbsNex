@@ -322,6 +322,17 @@ Future<T?> nexShowSheet<T>({
         },
       );
 
+/// Runs the editor's existing PopScope handler. A swipe waits for this
+/// decision before either completing the exit or restoring the drag position.
+void nexResolveSheetDismiss(
+  BuildContext context,
+  Future<void> Function() onBlocked,
+) {
+  final scope = context.getInheritedWidgetOfExactType<_SwipeScope>();
+  final decision = onBlocked();
+  if (scope?.trackDecision(decision) != true) unawaited(decision);
+}
+
 /// Swipe-down for a sheet whose editor guards unsaved work — from its handle,
 /// from anywhere that does not scroll, or by pulling its content past the
 /// top.
@@ -345,28 +356,85 @@ class _SwipeToClose extends StatefulWidget {
 class _SwipeToCloseState extends State<_SwipeToClose>
     with SingleTickerProviderStateMixin {
   late final _offset = AnimationController.unbounded(vsync: this);
+  Animation<double>? _routeAnimation;
+  Future<void>? _decision;
+  bool _releasing = false;
+
+  bool get _exiting => switch (_routeAnimation?.status) {
+    AnimationStatus.reverse || AnimationStatus.dismissed => true,
+    _ => false,
+  };
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (identical(animation, _routeAnimation)) return;
+    _routeAnimation?.removeStatusListener(_routeStatusChanged);
+    _routeAnimation = animation;
+    _routeAnimation?.addStatusListener(_routeStatusChanged);
+  }
+
+  void _routeStatusChanged(AnimationStatus status) {
+    // The modal route now owns the exit. Freeze the drag translation so
+    // it cannot move up while the route is moving down.
+    if (_exiting) _offset.stop();
+  }
 
   @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_routeStatusChanged);
     _offset.dispose();
     super.dispose();
   }
 
   void _drag(DragUpdateDetails details) {
+    if (_releasing || _exiting) return;
     _offset.value = (_offset.value + details.delta.dy).clamp(0, 10000);
   }
 
+  void _restore() {
+    if (_offset.value == 0 || _exiting) return;
+    unawaited(
+      _offset.animateTo(
+        0,
+        duration: NexMotion.of(context, NexMotion.exit),
+        curve: NexMotion.curve,
+      ),
+    );
+  }
+
   void _end(DragEndDetails details) {
+    if (_releasing || _exiting) return;
     final height = context.size?.height ?? 400;
     final fling = (details.primaryVelocity ?? 0) > 700;
     final far = _offset.value > height * 0.25;
-    // Back to rest either way: when the pop goes ahead the route's own exit
-    // animation carries the sheet off, and when the editor asks first the
-    // sheet is already where the question expects it.
-    unawaited(
-      _offset.animateTo(0, duration: NexMotion.exit, curve: NexMotion.curve),
-    );
-    if (fling || far) unawaited(Navigator.of(context).maybePop());
+    if (fling || far) {
+      unawaited(_attemptDismiss());
+    } else {
+      _restore();
+    }
+  }
+
+  bool _trackDecision(Future<void> decision) {
+    if (!_releasing || _decision != null) return false;
+    _decision = decision;
+    return true;
+  }
+
+  Future<void> _attemptDismiss() async {
+    _offset.stop();
+    _releasing = true;
+    try {
+      // maybePop honors PopScope. Its bool reports whether the request was
+      // handled, not whether the sheet actually popped.
+      await Navigator.of(context).maybePop();
+      await _decision;
+    } finally {
+      _decision = null;
+      _releasing = false;
+      if (mounted) _restore();
+    }
   }
 
   /// Whether the current drag is pulling the sheet down past the top of its
@@ -377,7 +445,7 @@ class _SwipeToCloseState extends State<_SwipeToClose>
   /// top that is pulled further down takes the sheet with it, the way a
   /// bottom sheet does everywhere else on the phone.
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
+    if (_releasing || _exiting || n.metrics.axis != Axis.vertical) return false;
     if (n is OverscrollNotification &&
         n.dragDetails != null &&
         (n.overscroll < 0 || _pulling)) {
@@ -410,12 +478,15 @@ class _SwipeToCloseState extends State<_SwipeToClose>
     return _SwipeScope(
       onUpdate: _drag,
       onEnd: _end,
+      onCancel: _restore,
+      trackDecision: _trackDecision,
       child: widget.fromContent
           ? NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: GestureDetector(
                 onVerticalDragUpdate: _drag,
                 onVerticalDragEnd: _end,
+                onVerticalDragCancel: _restore,
                 child: translated,
               ),
             )
@@ -428,11 +499,15 @@ class _SwipeScope extends InheritedWidget {
   const _SwipeScope({
     required this.onUpdate,
     required this.onEnd,
+    required this.onCancel,
+    required this.trackDecision,
     required super.child,
   });
 
   final GestureDragUpdateCallback onUpdate;
   final GestureDragEndCallback onEnd;
+  final VoidCallback onCancel;
+  final bool Function(Future<void>) trackDecision;
 
   @override
   bool updateShouldNotify(_SwipeScope old) => false;
@@ -457,6 +532,7 @@ class _SwipeHandle extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: scope.onUpdate,
         onVerticalDragEnd: scope.onEnd,
+        onVerticalDragCancel: scope.onCancel,
         child: SizedBox(
           width: double.infinity,
           height: 28,

@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
+
 import 'form_draft.dart';
 
 /// The checkpoint is separate from saved records and retains raw input.
@@ -188,7 +190,9 @@ class _CheckpointFrameState extends State<CheckpointFrame> {
   Widget build(BuildContext context) => PopScope(
     canPop: widget.checkpointBack ? false : !widget.session.busy,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && widget.checkpointBack) unawaited(_leave());
+      if (!didPop && widget.checkpointBack) {
+        nexResolveSheetDismiss(context, _leave);
+      }
     },
     child: widget.session.loading
         ? const Center(child: CircularProgressIndicator())

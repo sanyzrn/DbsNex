@@ -141,8 +141,9 @@ class _AssetEditorSheetState extends State<AssetEditorSheet> {
       canPop: !_dirty && !_saving && !_choosingUnit,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_saving) {
-          unawaited(
-            confirmMaintenanceDiscard(
+          nexResolveSheetDismiss(
+            context,
+            () => confirmMaintenanceDiscard(
               context,
               discard: _draft.draft.clear,
               keepDraft: _draft.finish,

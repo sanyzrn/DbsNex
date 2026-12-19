@@ -209,8 +209,9 @@ class _EventEditorSheetState extends State<EventEditorSheet> {
       canPop: !_dirty && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_saving) {
-          unawaited(
-            confirmMaintenanceDiscard(
+          nexResolveSheetDismiss(
+            context,
+            () => confirmMaintenanceDiscard(
               context,
               discard: _draft.draft.clear,
               keepDraft: _draft.finish,

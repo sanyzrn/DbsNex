@@ -12,7 +12,7 @@ extension _WarrantyEditorBody on _WarrantyEditorSheetState {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_maybePop());
+        if (!didPop) nexResolveSheetDismiss(context, _maybePop);
       },
       child: CheckpointFrame(
         session: _session,

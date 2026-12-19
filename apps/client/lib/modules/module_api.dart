@@ -27,7 +27,7 @@ export '../platform/display_date.dart'
 export '../widgets/nex_banner.dart'
     show nexShowBanner, nexHideBanner, NexBannerKind, NexBannerHost;
 export '../widgets/nex_dialog.dart'
-    show nexShowDialog, nexShowSheet, NexDialogBody;
+    show nexShowDialog, nexShowSheet, nexResolveSheetDismiss, NexDialogBody;
 export '../widgets/nex_shelf.dart';
 export '../widgets/nex_text_field.dart' show NexTextField;
 export 'nex_module_store.dart';
