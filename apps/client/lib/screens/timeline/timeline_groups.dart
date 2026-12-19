@@ -47,18 +47,21 @@ class _NoteGroup {
 
 /// A note or an arranged shelf's "See all", keyed within its group.
 class _TimelineRow {
-  const _TimelineRow.note(this.note, {required this.primary}) : moreOf = null;
-  const _TimelineRow.more(this.moreOf) : note = null, primary = false;
+  _TimelineRow.note(Note note, {required this.primary})
+    : note = note,
+      moreOf = null,
+      key = 'note-${note.id}';
+  _TimelineRow.more(this.moreOf) : note = null, primary = false, key = 'more';
 
   final Note? note;
   final _NoteGroup? moreOf;
   final bool primary;
 
-  String get key => note == null ? 'more' : 'note-${note!.id}';
+  final String key;
 }
 
 /// The total vertical room a group heading claims, split 60/40 above and below.
-const _headerSpace = NexSpacing.lg;
+const _headerSpace = NexSpacing.sm + NexSpacing.xs;
 
 /// Reveals the existing lazy sliver from its leading edge. Its cards keep
 /// their own size and state as only the visible extent of the group changes.
@@ -310,90 +313,94 @@ class _GroupHeader extends StatelessWidget {
               highlightColor: Colors.transparent,
               hoverColor: Colors.transparent,
               focusColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-              child: Padding(
-                // Balance the label (or shelf mark) against the painted
-                // menu dots, not the edge of the much wider tap target.
-                // Directional start mirrors the entire heading in RTL.
-                //
-                // Vertically it is weighted 60/40 toward the top. A heading belongs
-                // to what follows it, and even spacing makes it read as floating
-                // between two runs rather than opening one.
-                padding: compact
-                    ? const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 8)
-                    : EdgeInsetsDirectional.fromSTEB(
-                        NexSpacing.md * 2,
-                        _headerSpace * 0.6,
-                        hasMenu ? 0 : NexSpacing.md,
-                        _headerSpace * 0.4,
-                      ),
-                child: Row(
-                  children: [
-                    // The name and its count together, the chevron at the
-                    // far end. The name's Flexible used to share the row's
-                    // spare room with a Spacer, half each, which left every
-                    // chevron at a different place along the row (2.7.1).
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, bounds) => Row(
-                          children: [
-                            if (leading case final mark?) ...[
-                              mark,
-                              const SizedBox(width: NexSpacing.sm),
-                            ],
-                            // A day's name in the page's own ink, a step up from
-                            // the small grey label it was: the headings are how a
-                            // long timeline is read, and they were the faintest
-                            // thing on it.
-                            Flexible(
-                              child: Text(
-                                compact && !persian
-                                    ? label.toUpperCase()
-                                    : label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: compact
-                                    // The desktop's: small, quiet, in capitals where
-                                    // the script has them (letter-spacing would pull
-                                    // Persian apart). At the theme's own caption floor —
-                                    // nothing in the app is smaller (V-18).
-                                    ? theme.textTheme.labelSmall?.copyWith(
-                                        fontSize: 12,
-                                        letterSpacing: persian ? 0 : 0.8,
-                                        fontWeight: FontWeight.w600,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      )
-                                    : theme.textTheme.titleSmall?.copyWith(
-                                        color: theme.colorScheme.onSurface,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: nexMinTapTarget),
+                child: Padding(
+                  // Balance the label (or shelf mark) against the painted
+                  // menu dots, not the edge of the much wider tap target.
+                  // Directional start mirrors the entire heading in RTL.
+                  //
+                  // Vertically it is weighted 60/40 toward the top. A heading belongs
+                  // to what follows it, and even spacing makes it read as floating
+                  // between two runs rather than opening one.
+                  padding: compact
+                      ? const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 8)
+                      : EdgeInsetsDirectional.fromSTEB(
+                          NexSpacing.md * 2,
+                          _headerSpace * 0.6,
+                          hasMenu ? 0 : NexSpacing.md,
+                          _headerSpace * 0.4,
+                        ),
+                  child: Row(
+                    children: [
+                      // The name and its count together, the chevron at the
+                      // far end. The name's Flexible used to share the row's
+                      // spare room with a Spacer, half each, which left every
+                      // chevron at a different place along the row (2.7.1).
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, bounds) => Row(
+                            children: [
+                              if (leading case final mark?) ...[
+                                mark,
+                                const SizedBox(width: NexSpacing.sm),
+                              ],
+                              // A day's name in the page's own ink, a step up from
+                              // the small grey label it was: the headings are how a
+                              // long timeline is read, and they were the faintest
+                              // thing on it.
+                              Flexible(
+                                child: Text(
+                                  compact && !persian
+                                      ? label.toUpperCase()
+                                      : label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: compact
+                                      // The desktop's: small, quiet, in capitals where
+                                      // the script has them (letter-spacing would pull
+                                      // Persian apart). At the theme's own caption floor —
+                                      // nothing in the app is smaller (V-18).
+                                      ? theme.textTheme.labelSmall?.copyWith(
+                                          fontSize: 12,
+                                          letterSpacing: persian ? 0 : 0.8,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        )
+                                      : theme.textTheme.titleSmall?.copyWith(
+                                          color: theme.colorScheme.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                ),
                               ),
-                            ),
-                            if (collapsed || compact || alwaysCount) ...[
-                              const SizedBox(width: NexSpacing.sm),
-                              _countLabel(context, bounds.maxWidth * 0.55),
+                              if (collapsed || compact || alwaysCount) ...[
+                                const SizedBox(width: NexSpacing.sm),
+                                _countLabel(context, bounds.maxWidth * 0.55),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                    AnimatedRotation(
-                      // Folded, the chevron points along the line of
-                      // reading: right in English, left in Persian.
-                      turns: collapsed
-                          ? (Directionality.of(context) == TextDirection.rtl
-                                ? 0.25
-                                : -0.25)
-                          : 0,
-                      duration: NexMotion.of(context, NexMotion.standard),
-                      curve: NexMotion.curve,
-                      child: Icon(
-                        Icons.expand_more,
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      AnimatedRotation(
+                        // Folded, the chevron points along the line of
+                        // reading: right in English, left in Persian.
+                        turns: collapsed
+                            ? (Directionality.of(context) == TextDirection.rtl
+                                  ? 0.25
+                                  : -0.25)
+                            : 0,
+                        duration: NexMotion.of(context, NexMotion.standard),
+                        curve: NexMotion.curve,
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 20,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

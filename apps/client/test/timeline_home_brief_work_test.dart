@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
+import 'package:nex_data/nex_data.dart';
 
 import 'support/nex_harness.dart';
 
@@ -117,5 +118,37 @@ void main() {
       passes,
       reason: 'switching back reread the library for the brief',
     );
+  });
+
+  testWidgets('paging and filtering do not reread the library for the brief', (
+    tester,
+  ) async {
+    final db = NexDatabase.open(harness.dbPath);
+    try {
+      db.db.execute('''
+        WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 250)
+        INSERT INTO notes (id,type,content,created_at,updated_at,device_id,rev,sync_state)
+        SELECT 'older-'||i, 'text', 'Older note '||i, '2025-01-01T00:00:00Z',
+          '2025-01-01T00:00:00Z', 'test', 1, 'synced' FROM ids
+      ''');
+    } finally {
+      db.close();
+    }
+    await harness.services.refreshTimeline();
+    final state = await open(tester);
+    await settleBrief(tester);
+    final passes = state.debugBriefPasses;
+    expect(passes, greaterThan(0));
+    expect(state.model.notes, hasLength(200));
+    expect(await harness.services.loadMoreTimeline(), isTrue);
+    await settleBrief(tester);
+    expect(state.model.notes, hasLength(250));
+    expect(state.debugBriefPasses, passes);
+
+    await state.model.selectType(NoteType.text);
+    await settleBrief(tester);
+    await state.model.clearFilters();
+    await settleBrief(tester);
+    expect(state.debugBriefPasses, passes);
   });
 }

@@ -77,15 +77,44 @@ class _TimelineRowsCache {
         _arrange == arrange) {
       return _groups!;
     }
+    final previous =
+        _arrange == null &&
+            arrange == null &&
+            _locale == locale &&
+            _dayKey == dayKey &&
+            _solar == calendar
+        ? _groups
+        : null;
     _notes = notes;
     _locale = locale;
     _dayKey = dayKey;
     _solar = calendar;
     _arrange = arrange;
     builds++;
-    return _groups = arrange == null
-        ? _groupNotes(notes, NexTimelineDateGroups(now, l10n, solar: solar))
-        : _shelveNotes(notes, arrange, l10n);
+    if (arrange != null) return _groups = _shelveNotes(notes, arrange, l10n);
+    final groups = _groupNotes(
+      notes,
+      NexTimelineDateGroups(now, l10n, solar: solar),
+    );
+    if (previous != null) {
+      final byKey = {for (final group in previous) group.key: group};
+      for (var i = 0; i < groups.length; i++) {
+        final group = groups[i];
+        final old = byKey[group.key];
+        if (old == null || old.notes.length != group.notes.length) continue;
+        var unchanged = true;
+        for (var n = 0; n < group.notes.length; n++) {
+          if (!identical(group.notes[n], old.notes[n])) {
+            unchanged = false;
+            break;
+          }
+        }
+        // A page normally grows just one group. Reuse earlier groups' row
+        // lists and adaptive grid layouts instead of assembling them again.
+        if (unchanged) groups[i] = old;
+      }
+    }
+    return _groups = groups;
   }
 
   /// The shelves of a home arranged by kind or tag, as groups.
@@ -264,7 +293,13 @@ extension _TimelineRows on TimelineScreenState {
       _groupFoldPulse.value++;
       return;
     }
-    if (kind == TimelineChange.notes) _fadeOnViewChange();
+    final rowsChanged =
+        kind == TimelineChange.notes ||
+        kind == TimelineChange.window ||
+        kind == TimelineChange.filters;
+    if (kind == TimelineChange.notes || kind == TimelineChange.filters) {
+      _fadeOnViewChange();
+    }
     // The first notes of a launch arrive the way a search's results do —
     // eased in over the placeholders they replace, once — rather than being
     // there on one frame where grey bars were on the last.
@@ -274,17 +309,19 @@ extension _TimelineRows on TimelineScreenState {
       _startLinkArt();
     }
     // Links saved without their picture ask for it once (2.8.3).
-    if (kind == TimelineChange.notes) {
+    if (kind == TimelineChange.notes || kind == TimelineChange.window) {
       _fillLinkArt();
     }
     // By tag, the tags are the headings: a renamed or new tag is a change to
     // the rows, not just to the filter row.
     final tagShelves =
         widget.preferences.timelineArrangement == NexTimelineArrangement.tag;
-    if ((kind != TimelineChange.tags || tagShelves) &&
+    final tagRowChanged =
+        _lastTagRowVisible != null && _lastTagRowVisible != _showsTagRow;
+    if ((kind != TimelineChange.tags || tagShelves || tagRowChanged) &&
         kind != TimelineChange.commitments) {
       _rebuild(() {});
-      if (kind == TimelineChange.notes) {
+      if (rowsChanged || tagRowChanged) {
         // Rows replaced under a list that is already scrolled: the sticky day
         // names whichever card is passing under the filter row, and it is
         // stale until a scroll moves again.
@@ -293,7 +330,9 @@ extension _TimelineRows on TimelineScreenState {
         });
       }
     }
-    if (_model.all?.isEmpty ?? false) unawaited(_countSetAside());
+    if (kind == TimelineChange.notes && (_model.all?.isEmpty ?? false)) {
+      unawaited(_countSetAside());
+    }
     // Commitments and notes can arrive independently of the timeline stream.
     // A tag or shelf-count refresh cannot change what the brief says, and the
     // pass reads the waiting notes, the habits and the whole library before it
