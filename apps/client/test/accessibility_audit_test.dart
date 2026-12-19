@@ -85,8 +85,15 @@ void main() {
       final dock = find.byType(NexNavigationDock);
       // Flutter samples the painted text rectangle. Scroll the note into
       // reading position so the contrast check samples only the card there.
-      if (tester.getBottomLeft(note).dy >= tester.getTopLeft(dock).dy) {
-        await tester.ensureVisible(note);
+      if (note.evaluate().isEmpty ||
+          tester.getBottomLeft(note).dy >= tester.getTopLeft(dock).dy) {
+        final scrollable = find
+            .descendant(
+              of: find.byKey(const ValueKey('timeline-viewport-frame')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(note, 200, scrollable: scrollable);
         await tester.pump();
       }
       expect(note.hitTestable(), findsOneWidget);
