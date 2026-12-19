@@ -5,6 +5,13 @@ part of '../timeline_screen.dart';
 /// timeline_layout.dart and timeline_ai_header.dart, which were at the size
 /// limit.
 extension _TimelineHomeChrome on TimelineScreenState {
+  static const _tagRowPadding = EdgeInsetsDirectional.fromSTEB(
+    NexSpacing.md,
+    NexSpacing.xs,
+    NexSpacing.md,
+    NexSpacing.xs,
+  );
+
   Widget _profileMenu(AppLocalizations l10n) {
     final prefs = widget.preferences;
     return NexTapGuarded(
@@ -184,12 +191,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
   Widget _notesToolbar(AppLocalizations l10n) => ListenableBuilder(
     listenable: _model,
     builder: (context, _) => TagFilterRow(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.sm,
-        NexSpacing.md,
-        NexSpacing.sm,
-      ),
+      padding: _tagRowPadding,
       tags: _model.filterTags,
       tagCounts: _model.filterTagCounts,
       hasOtherFilters: _model.selectedType != null || _model.onlyReminders,

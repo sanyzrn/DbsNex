@@ -462,7 +462,7 @@ void main() {
         debugPrint('PROFILE $view/$arrange screen open: $openMs ms');
 
         final text = switch (arrange) {
-          'time' => 'Last week',
+          'time' => 'Last 7 days',
           'type' => 'Writing',
           _ => 'work',
         };

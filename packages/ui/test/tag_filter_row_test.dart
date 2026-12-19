@@ -245,8 +245,11 @@ void main() {
               of: find.byType(NexTagFilterButton),
               matching: find.byType(NexGlassSurface),
             );
-            final pill = find.ancestor(
-              of: find.text(rtl ? 'کار' : 'Work'),
+            final pill = find.descendant(
+              of: find.ancestor(
+                of: find.text(rtl ? 'کار' : 'Work'),
+                matching: find.byType(NexTappable),
+              ),
               matching: find.byType(NexGlassSurface),
             );
             expect(
@@ -340,4 +343,49 @@ void main() {
     expect(find.text('۴'), findsOneWidget);
     expect(find.text('۱۳'), findsOneWidget);
   });
+
+  testWidgets(
+    'a long rail builds only nearby pills and keeps selection motion',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final many = List.generate(300, (i) => tag('$i', 'Tag $i'));
+      Set<String> selected = {};
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (_, setState) => TagFilterRow(
+                tags: many,
+                selectedTagIds: selected,
+                onSelected: (value) => setState(() => selected = value),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(NexTappable).evaluate().length, lessThan(20));
+      final pill = find.ancestor(
+        of: find.text('Tag 0'),
+        matching: find.byType(NexTappable),
+      );
+      final fill = find.descendant(
+        of: pill,
+        matching: find.byType(AnimatedContainer),
+      );
+      final identity = tester.element(fill);
+      await tester.tap(find.text('Tag 0'));
+      await tester.pump();
+      expect(tester.element(fill), same(identity));
+      expect(selected, {'0'});
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(-700, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Tag 0'), findsNothing);
+      expect(find.byType(NexTappable).evaluate().length, lessThan(25));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

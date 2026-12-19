@@ -270,10 +270,20 @@ class _TimelineListState extends State<_TimelineList> {
   /// Longest increasing subsequence in O(n log n): keep the largest set of
   /// unchanged rows in place, including their swipe, fold and selection state.
   Set<String> _stableKeys(Map<String, int> next) {
-    final keys = [
-      for (final row in _rows)
-        if (next.containsKey(row.key)) row.key,
-    ];
+    final keys = <String>[];
+    var last = -1;
+    var ordered = true;
+    for (final row in _rows) {
+      final index = next[row.key];
+      if (index == null) continue;
+      keys.add(row.key);
+      if (index <= last) ordered = false;
+      last = index;
+    }
+    // Paging, captures, ordinary deletions and most filters preserve the
+    // relative order of every surviving note. Their full intersection is
+    // already the longest subsequence, so skip the binary searches.
+    if (ordered) return keys.toSet();
     final tails = <int>[];
     final previous = List.filled(keys.length, -1);
     for (var i = 0; i < keys.length; i++) {

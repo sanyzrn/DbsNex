@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **A smoother, more compact Home.** Tags and note groups use less vertical space, the empty screen fits smaller phones better, and filters and the dock change with gentle transitions. Opening and scrolling a large library do less work, with card motion preserved.
+
 ## v2.12.20
 
 - **A smaller Persian greeting.** The Home greeting takes up less space on both regular and short screens. English is unchanged.

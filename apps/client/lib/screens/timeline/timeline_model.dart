@@ -14,11 +14,18 @@ export '../../platform/timeline_shelves.dart';
 /// a change does not concern.
 ///
 /// The model is one `ChangeNotifier` for things a screen consumes very
-/// differently: a notes change rebuilds the cards, while a filter-row or
-/// commitments change is the row's and the brief's own business. The kind is
-/// set immediately before each notification and read by listeners that run
-/// synchronously inside it.
-enum TimelineChange { notes, tags, commitments, folds, shelves }
+/// differently: notes, filtering and paging can change the cards, but only
+/// actual library or commitment changes can change the brief. The kind is
+/// set immediately before each notification and read by synchronous listeners.
+enum TimelineChange {
+  notes,
+  filters,
+  window,
+  tags,
+  commitments,
+  folds,
+  shelves,
+}
 
 /// What the timeline shows, apart from how it shows it (W4.2).
 ///
@@ -33,7 +40,7 @@ class TimelineModel extends ChangeNotifier {
   final NexServices services;
   final NexPreferences preferences;
 
-  StreamSubscription<List<Note>>? _subscription;
+  StreamSubscription<({List<Note> notes, bool windowOnly})>? _subscription;
   bool _disposed = false;
 
   /// Everything the timeline stream last delivered, before filters.
@@ -216,21 +223,26 @@ class TimelineModel extends ChangeNotifier {
     return null;
   }
 
-  /// Follows the timeline stream. [onDelivered] runs after each delivery has
-  /// been taken in, for what the screen does on top of showing it.
+  /// Follows the timeline stream. [onDelivered] runs after changed library
+  /// snapshots, while paging and trimming only notify the visible timeline.
   void listen(
     void Function(List<Note> delivered) onDelivered, {
     VoidCallback? onUnchanged,
   }) {
-    _subscription = services.timelineStream.listen((value) {
+    _subscription = services.timelineEvents.listen((event) {
       if (_disposed) return;
       _loadFailed = false;
+      final windowOnly = event.windowOnly && _all != null;
+      final value = event.notes;
       // Suppress an identical note snapshot without hiding a newly cached
       // recap written by another service (which has its own callback).
-      if (!_take(value)) {
-        onUnchanged?.call();
+      if (!_take(value, windowOnly: windowOnly)) {
+        if (!windowOnly) onUnchanged?.call();
         return;
       }
+      // Scrolling only exposes more of the same library. Its tag counts,
+      // recap, commitments and search results have not changed.
+      if (windowOnly) return;
       // A capture or a delete can change whether there is more to load —
       // most obviously a capture, past a window an earlier scroll had
       // already exhausted. Re-arming here costs one wasted fetch on the next
@@ -518,7 +530,7 @@ class TimelineModel extends ChangeNotifier {
     if (!_disposed) {
       _filterPasses++;
       _notes = visible(_all ?? const <Note>[]);
-      _notifyOf(TimelineChange.notes);
+      _notifyOf(TimelineChange.filters);
     }
     return Future<void>.value();
   }
@@ -539,13 +551,13 @@ class TimelineModel extends ChangeNotifier {
   /// [visible] on every no-op refresh — the stream fires one after each write,
   /// and a reminder tick or a settings save can deliver the same window again
   /// — allocated a new note list for a screen that was not going to rebuild.
-  bool _take(List<Note> delivered) {
+  bool _take(List<Note> delivered, {bool windowOnly = false}) {
     final changed = _all == null || !_sameNotes(_all!, delivered);
     _all = delivered;
     if (!changed) return false;
     _filterPasses++;
     _notes = visible(delivered);
-    _notifyOf(TimelineChange.notes);
+    _notifyOf(windowOnly ? TimelineChange.window : TimelineChange.notes);
     return true;
   }
 
