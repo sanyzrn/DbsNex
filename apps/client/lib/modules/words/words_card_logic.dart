@@ -294,9 +294,9 @@ mixin _WordsCardLogic on State<WordsCardPage> {
     'note': _note,
     'tag': _tag,
   };
-  FormDraft _makeDraft() => FormDraft(
+  FormDraft _makeDraft({String? id}) => FormDraft(
     widget.store,
-    'card:${widget.card?.id ?? 'new'}',
+    id ?? 'card:${widget.card?.id ?? 'new'}',
     widget.card == null
         ? const {}
         : {
@@ -416,6 +416,10 @@ mixin _WordsCardLogic on State<WordsCardPage> {
             restoredDraft = true;
           } else if (choice == _NewDraftChoice.startSearched) {
             _resetForNew(searched);
+            // The new word owns a draft of its own: typing, saving or
+            // discarding it never rewrites or removes the earlier draft.
+            _draft.close();
+            _draft = _makeDraft(id: 'card:new:separate:${_card.id}');
           } else {
             // Dismissed: the old draft and the search both stay as they
             // were; the person goes back to the list.

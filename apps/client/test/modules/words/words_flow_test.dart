@@ -8,6 +8,7 @@ import 'package:nex_client/modules/words/words_models.dart';
 import 'package:nex_client/modules/words/words_screen.dart';
 
 import '../../support/nex_harness.dart';
+import '../../support/text_input.dart';
 
 /// A store whose card list waits on [cardGate], to close a form while its
 /// suggested language is still loading.
@@ -409,6 +410,19 @@ void main() {
     final draft = await store.get('draft', 'card:new');
     expect((draft!['fields']! as Map)['headword'], 'draftword');
     expect((draft['fields']! as Map)['language'], 'فارسی');
+    expect((draft['fields']! as Map)['meaning'], 'draft meaning');
+
+    // Typing in the new form, then saving it, never rewrites the old draft.
+    await enterNexText(
+      tester,
+      find.byKey(const ValueKey('words-field-meaning')),
+      'new meaning',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    final typedDraft = await store.get('draft', 'card:new');
+    expect((typedDraft!['fields']! as Map)['headword'], 'draftword');
+    expect((typedDraft['fields']! as Map)['language'], 'فارسی');
+    expect((typedDraft['fields']! as Map)['meaning'], 'draft meaning');
 
     // Saving uses the searched word, and the home search text stays.
     await tester.tap(find.byKey(const ValueKey('words-card-save')));
@@ -421,7 +435,32 @@ void main() {
       'zzz',
     );
     final records = await store.list('card');
-    expect(records.any((record) => record.body['headword'] == 'zzz'), isTrue);
+    final saved = records.where((record) => record.body['headword'] == 'zzz');
+    expect(saved, hasLength(1));
+    expect(saved.single.body['meaning'], 'new meaning');
+    // The earlier draft still has its own text and language after the save.
+    final afterSave = await store.get('draft', 'card:new');
+    expect((afterSave!['fields']! as Map)['headword'], 'draftword');
+    expect((afterSave['fields']! as Map)['language'], 'فارسی');
+    expect((afterSave['fields']! as Map)['meaning'], 'draft meaning');
+
+    // And it can still be opened for editing from a fresh «Add a word».
+    await tester.tap(find.byKey(const ValueKey('words-add')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('words-field-headword')))
+          .controller!
+          .text,
+      'draftword',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('words-field-language')))
+          .controller!
+          .text,
+      'فارسی',
+    );
   });
 
   testWidgets('a matching draft keeps its empty language as it was', (
