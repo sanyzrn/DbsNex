@@ -73,8 +73,8 @@ extension _DetailTypeBody on _NoteDetailSheetState {
         ),
     ] else if (note.type == NoteType.photo && _showsOwnPhoto(note)) ...[
       // One picture body for the note's own photo and an attached image: it
-      // shows a message for a missing or undecodable file and never offers
-      // the zoom hint or the gallery for something that cannot be drawn.
+      // shows a message for a missing or undecodable file without opening
+      // the gallery for something that cannot be drawn.
       _ImageFileBody(
         path: note.mediaUri!,
         onTap: () => unawaited(_openGallery(note, at: note.mediaUri!)),

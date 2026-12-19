@@ -63,9 +63,11 @@ class _BriefScreenState extends State<BriefScreen> {
       // control here writes through `preferences`, which notifies, and a
       // screen that listens cannot show a stale answer to a choice somebody
       // just made.
-      body: AnimatedBuilder(
-        animation: widget.preferences,
-        builder: (context, _) => _body(context, l10n),
+      body: NexScrollFrame(
+        child: AnimatedBuilder(
+          animation: widget.preferences,
+          builder: (context, _) => _body(context, l10n),
+        ),
       ),
     );
   }

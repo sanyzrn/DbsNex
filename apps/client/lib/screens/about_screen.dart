@@ -37,182 +37,187 @@ class AboutScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.about)),
-      body: ListView(
-        padding: EdgeInsets.only(
-          bottom: NexSpacing.xl + nexBottomInset(context),
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              NexSpacing.lg,
-              NexSpacing.lg,
-              NexSpacing.lg,
-              NexSpacing.md,
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.only(
+            bottom: NexSpacing.xl + nexBottomInset(context),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NexSpacing.lg,
+                NexSpacing.lg,
+                NexSpacing.lg,
+                NexSpacing.md,
+              ),
+              child: Column(
+                children: [
+                  ColorFiltered(
+                    colorFilter: nexAccentLogoFilter(
+                      // The artwork's own ink, measured from the two images.
+                      ink: theme.brightness == Brightness.dark
+                          ? const Color(0xFFF4F5F5)
+                          : const Color(0xFF231F20),
+                      accent: theme.colorScheme.primary,
+                    ),
+                    child: Image.asset(
+                      theme.brightness == Brightness.dark
+                          ? 'assets/branding/text_logo_dark.png'
+                          : 'assets/branding/text_logo_light.png',
+                      width: 160,
+                      // 1024px artwork shown at 160 logical.
+                      cacheWidth: 480,
+                      semanticLabel: 'Nex',
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.xs),
+                  Text(
+                    '${l10n.version} $nexAppVersion',
+                    style: theme.textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                  Text(
+                    l10n.emptyPromise,
+                    style: theme.textTheme.bodyLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
-            child: Column(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NexSpacing.lg),
+              child: FilledButton.tonalIcon(
+                onPressed: () => UpdateSheet.show(context),
+                icon: const Icon(Icons.system_update_outlined),
+                label: Text(l10n.checkForUpdate),
+              ),
+            ),
+            const SizedBox(height: NexSpacing.lg),
+            // Three cards, as on every settings page: what Nex is, who makes
+            // it, and where your notes are and what happens to them.
+            _Group(
               children: [
-                ColorFiltered(
-                  colorFilter: nexAccentLogoFilter(
-                    // The artwork's own ink, measured from the two images.
-                    ink: theme.brightness == Brightness.dark
-                        ? const Color(0xFFF4F5F5)
-                        : const Color(0xFF231F20),
-                    accent: theme.colorScheme.primary,
-                  ),
-                  child: Image.asset(
-                    theme.brightness == Brightness.dark
-                        ? 'assets/branding/text_logo_dark.png'
-                        : 'assets/branding/text_logo_light.png',
-                    width: 160,
-                    // 1024px artwork shown at 160 logical.
-                    cacheWidth: 480,
-                    semanticLabel: 'Nex',
-                  ),
+                _Heading(l10n.capabilities),
+                _Bullet(
+                  icon: Icons.bolt_outlined,
+                  text: l10n.capabilityCapture,
                 ),
-                const SizedBox(height: NexSpacing.xs),
-                Text(
-                  '${l10n.version} $nexAppVersion',
-                  style: theme.textTheme.bodySmall,
-                  textAlign: TextAlign.center,
+                _Bullet(icon: Icons.search, text: l10n.capabilitySearch),
+                _Bullet(
+                  icon: Icons.wifi_off_outlined,
+                  text: l10n.capabilityOffline,
                 ),
-                const SizedBox(height: NexSpacing.md),
-                Text(
-                  l10n.emptyPromise,
-                  style: theme.textTheme.bodyLarge,
-                  textAlign: TextAlign.center,
+                _Bullet(
+                  icon: Icons.ios_share_outlined,
+                  text: l10n.capabilityExport,
+                ),
+                const SizedBox(height: NexSpacing.sm),
+              ],
+            ),
+            _Group(
+              divided: true,
+              children: [
+                _WhatsNewTile(preferences: preferences),
+                ListTile(
+                  leading: const Icon(Icons.business_outlined),
+                  title: Text(l10n.madeBy),
+                  subtitle: const Text('DbsStudio'),
+                ),
+                _LinkTile(
+                  icon: Icons.language,
+                  title: l10n.website,
+                  subtitle: 'DbsStudio.ir',
+                  url: _websiteUrl,
+                  copiedLabel: l10n.copied,
+                  copyTooltip: l10n.copy,
+                ),
+                _LinkTile(
+                  icon: Icons.auto_awesome_outlined,
+                  title: nexLabel(
+                    context,
+                    'Nex home page — news, downloads and help',
+                    'صفحهٔ Nex — تازه‌ها، دانلود و راهنما',
+                  ),
+                  subtitle: 'DbsStudio.ir/nex',
+                  url: _appPageUrl,
+                  copiedLabel: l10n.copied,
+                  copyTooltip: l10n.copy,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.feedback_outlined),
+                  title: Text(l10n.sendFeedback),
+                  subtitle: Text(l10n.sendFeedbackSubtitle),
+                  onTap: () async {
+                    final service = FeedbackService(preferences: preferences);
+                    await FeedbackSheet.show(context, service: service);
+                    service.close();
+                  },
                 ),
               ],
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: NexSpacing.lg),
-            child: FilledButton.tonalIcon(
-              onPressed: () => UpdateSheet.show(context),
-              icon: const Icon(Icons.system_update_outlined),
-              label: Text(l10n.checkForUpdate),
+            _Group(
+              divided: true,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(l10n.localFirstTitle),
+                  subtitle: Text(l10n.localFirstBody(services.dbPath)),
+                  trailing: IconButton(
+                    tooltip: l10n.copyPath,
+                    onPressed: () =>
+                        Clipboard.setData(ClipboardData(text: services.dbPath)),
+                    icon: const Icon(Icons.copy),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.notifications_off_outlined),
+                  title: Text(l10n.silenceTitle),
+                  subtitle: Text(l10n.silenceBody),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: Text(l10n.privacyPolicy),
+                  subtitle: Text(l10n.privacyBody),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => GuideScreen.show(context, privacy: true),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: Text(l10n.shareDiagnostics),
+                  subtitle: Text(l10n.shareDiagnosticsBody),
+                  onTap: () async {
+                    final log = await NexCrashLog.open();
+                    await log.flush();
+                    if (!log.file.existsSync()) {
+                      if (!context.mounted) return;
+                      nexShowBanner(context, message: l10n.noDiagnosticsYet);
+                      return;
+                    }
+                    await log.file.writeAsString(
+                      NexCrashLog.redact(await log.file.readAsString()),
+                    );
+                    await nexSendFileOut(
+                      log.file.path,
+                      suggestedName: 'nex-diagnostics.txt',
+                      mimeType: 'text/plain',
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.article_outlined),
+                  title: Text(l10n.openSourceLicenses),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Nex',
+                    applicationVersion: nexAppVersion,
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: NexSpacing.lg),
-          // Three cards, as on every settings page: what Nex is, who makes
-          // it, and where your notes are and what happens to them.
-          _Group(
-            children: [
-              _Heading(l10n.capabilities),
-              _Bullet(icon: Icons.bolt_outlined, text: l10n.capabilityCapture),
-              _Bullet(icon: Icons.search, text: l10n.capabilitySearch),
-              _Bullet(
-                icon: Icons.wifi_off_outlined,
-                text: l10n.capabilityOffline,
-              ),
-              _Bullet(
-                icon: Icons.ios_share_outlined,
-                text: l10n.capabilityExport,
-              ),
-              const SizedBox(height: NexSpacing.sm),
-            ],
-          ),
-          _Group(
-            divided: true,
-            children: [
-              _WhatsNewTile(preferences: preferences),
-              ListTile(
-                leading: const Icon(Icons.business_outlined),
-                title: Text(l10n.madeBy),
-                subtitle: const Text('DbsStudio'),
-              ),
-              _LinkTile(
-                icon: Icons.language,
-                title: l10n.website,
-                subtitle: 'DbsStudio.ir',
-                url: _websiteUrl,
-                copiedLabel: l10n.copied,
-                copyTooltip: l10n.copy,
-              ),
-              _LinkTile(
-                icon: Icons.auto_awesome_outlined,
-                title: nexLabel(
-                  context,
-                  'Nex home page — news, downloads and help',
-                  'صفحهٔ Nex — تازه‌ها، دانلود و راهنما',
-                ),
-                subtitle: 'DbsStudio.ir/nex',
-                url: _appPageUrl,
-                copiedLabel: l10n.copied,
-                copyTooltip: l10n.copy,
-              ),
-              ListTile(
-                leading: const Icon(Icons.feedback_outlined),
-                title: Text(l10n.sendFeedback),
-                subtitle: Text(l10n.sendFeedbackSubtitle),
-                onTap: () async {
-                  final service = FeedbackService(preferences: preferences);
-                  await FeedbackSheet.show(context, service: service);
-                  service.close();
-                },
-              ),
-            ],
-          ),
-          _Group(
-            divided: true,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(l10n.localFirstTitle),
-                subtitle: Text(l10n.localFirstBody(services.dbPath)),
-                trailing: IconButton(
-                  tooltip: l10n.copyPath,
-                  onPressed: () =>
-                      Clipboard.setData(ClipboardData(text: services.dbPath)),
-                  icon: const Icon(Icons.copy),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.notifications_off_outlined),
-                title: Text(l10n.silenceTitle),
-                subtitle: Text(l10n.silenceBody),
-              ),
-              ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: Text(l10n.privacyPolicy),
-                subtitle: Text(l10n.privacyBody),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => GuideScreen.show(context, privacy: true),
-              ),
-              ListTile(
-                leading: const Icon(Icons.bug_report_outlined),
-                title: Text(l10n.shareDiagnostics),
-                subtitle: Text(l10n.shareDiagnosticsBody),
-                onTap: () async {
-                  final log = await NexCrashLog.open();
-                  await log.flush();
-                  if (!log.file.existsSync()) {
-                    if (!context.mounted) return;
-                    nexShowBanner(context, message: l10n.noDiagnosticsYet);
-                    return;
-                  }
-                  await log.file.writeAsString(
-                    NexCrashLog.redact(await log.file.readAsString()),
-                  );
-                  await nexSendFileOut(
-                    log.file.path,
-                    suggestedName: 'nex-diagnostics.txt',
-                    mimeType: 'text/plain',
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.article_outlined),
-                title: Text(l10n.openSourceLicenses),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Nex',
-                  applicationVersion: nexAppVersion,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

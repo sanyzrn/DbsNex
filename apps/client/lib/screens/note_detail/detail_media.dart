@@ -139,8 +139,7 @@ class _ImageFileBody extends StatefulWidget {
 
 class _ImageFileBodyState extends State<_ImageFileBody> {
   /// The file would not decode. Kept so the frame can say so in the same
-  /// words a photo note uses, instead of drawing nothing and leaving the
-  /// "tap to expand" hint over a picture that is not there.
+  /// words a photo note uses, instead of drawing nothing.
   bool _failed = false;
 
   @override
@@ -178,8 +177,8 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
     final theme = Theme.of(context);
     if (!File(path).existsSync() || _failed) {
       // A missing picture and a file named `.png` that is not one are said
-      // the same way: a plain message, with no zoom hint over nothing and no
-      // tap path into an empty viewer. The row above still names the file.
+      // the same way: a plain message and no tap path into an empty viewer.
+      // The row above still names the file.
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
         child: SizedBox(
@@ -197,37 +196,26 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
     }
     return Padding(
       padding: const EdgeInsets.only(top: NexSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GestureDetector(
-            key: const ValueKey('image-file-preview'),
-            onTap: _openViewer,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(NexRadius.md),
-              child: Image.file(
-                File(path),
-                semanticLabel: l10n.photo,
-                fit: BoxFit.contain,
-                height: 220,
-                width: double.infinity,
-                cacheWidth: _imageCacheWidth(context),
-                // A file named `.png` that is not one lands here as a decode
-                // failure rather than as a crash.
-                errorBuilder: (_, _, _) {
-                  _onDecodeError();
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
+      child: GestureDetector(
+        key: const ValueKey('image-file-preview'),
+        onTap: _openViewer,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(NexRadius.md),
+          child: Image.file(
+            File(path),
+            semanticLabel: l10n.photo,
+            fit: BoxFit.contain,
+            height: 220,
+            width: double.infinity,
+            cacheWidth: _imageCacheWidth(context),
+            // A file named `.png` that is not one lands here as a decode
+            // failure rather than as a crash.
+            errorBuilder: (_, _, _) {
+              _onDecodeError();
+              return const SizedBox.shrink();
+            },
           ),
-          const SizedBox(height: NexSpacing.sm),
-          Text(
-            l10n.tapToExpand,
-            key: const ValueKey('image-file-hint'),
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
+        ),
       ),
     );
   }

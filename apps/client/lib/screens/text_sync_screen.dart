@@ -252,225 +252,230 @@ class _TextSyncScreenState extends State<TextSyncScreen> {
       canPop: !_busy,
       child: Scaffold(
         appBar: NexAppBar(title: Text(l10n.textSyncTitle)),
-        body: ListenableBuilder(
-          listenable: Listenable.merge([
-            widget.preferences,
-            services.textSyncStatus,
-          ]),
-          builder: (context, _) {
-            final connected = services.textSyncConnected;
-            final status = services.textSyncStatus.value;
-            final last = widget.preferences.textSyncLastSuccess;
-            final previous = widget.preferences.textSyncPairing;
-            final canPair =
-                !_busy &&
-                !widget.preferences.textSyncPairingUnavailable &&
-                _server.text.trim().isNotEmpty &&
-                _code.text.trim().isNotEmpty;
+        body: NexScrollFrame(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              widget.preferences,
+              services.textSyncStatus,
+            ]),
+            builder: (context, _) {
+              final connected = services.textSyncConnected;
+              final status = services.textSyncStatus.value;
+              final last = widget.preferences.textSyncLastSuccess;
+              final previous = widget.preferences.textSyncPairing;
+              final canPair =
+                  !_busy &&
+                  !widget.preferences.textSyncPairingUnavailable &&
+                  _server.text.trim().isNotEmpty &&
+                  _code.text.trim().isNotEmpty;
 
-            return ListView(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                NexSpacing.md,
-                NexSpacing.sm,
-                NexSpacing.md,
-                NexSpacing.xl + nexBottomInset(context),
-              ),
-              children: [
-                _statusCard(
-                  context,
-                  connected: connected,
-                  status: status,
-                  last: last,
+              return ListView(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  NexSpacing.md,
+                  NexSpacing.sm,
+                  NexSpacing.md,
+                  NexSpacing.xl + nexBottomInset(context),
                 ),
-                const SizedBox(height: NexSpacing.lg),
-                if (connected)
-                  NexSettingsGroup(
-                    title: l10n.textSyncDevices,
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.devices_outlined),
-                        title: Text(l10n.textSyncInvite),
-                        subtitle: Text(l10n.textSyncInviteHint),
-                        enabled:
-                            !_busy &&
-                            status.phase != TextSyncPhase.pairingRequired,
-                        onTap:
-                            _busy ||
-                                status.phase == TextSyncPhase.pairingRequired
-                            ? null
-                            : _invite,
-                      ),
-                      ListTile(
-                        leading: Icon(
-                          Icons.link_off_outlined,
-                          color: scheme.error,
+                children: [
+                  _statusCard(
+                    context,
+                    connected: connected,
+                    status: status,
+                    last: last,
+                  ),
+                  const SizedBox(height: NexSpacing.lg),
+                  if (connected)
+                    NexSettingsGroup(
+                      title: l10n.textSyncDevices,
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.devices_outlined),
+                          title: Text(l10n.textSyncInvite),
+                          subtitle: Text(l10n.textSyncInviteHint),
+                          enabled:
+                              !_busy &&
+                              status.phase != TextSyncPhase.pairingRequired,
+                          onTap:
+                              _busy ||
+                                  status.phase == TextSyncPhase.pairingRequired
+                              ? null
+                              : _invite,
                         ),
-                        title: Text(
-                          l10n.textSyncDisconnect,
-                          style: TextStyle(color: scheme.error),
+                        ListTile(
+                          leading: Icon(
+                            Icons.link_off_outlined,
+                            color: scheme.error,
+                          ),
+                          title: Text(
+                            l10n.textSyncDisconnect,
+                            style: TextStyle(color: scheme.error),
+                          ),
+                          subtitle: Text(l10n.textSyncDisconnectHint),
+                          enabled: !_busy,
+                          onTap: _busy ? null : () => _disconnect(),
                         ),
-                        subtitle: Text(l10n.textSyncDisconnectHint),
-                        enabled: !_busy,
-                        onTap: _busy ? null : () => _disconnect(),
-                      ),
-                    ],
-                  )
-                else
-                  NexSettingsGroup(
-                    title: l10n.textSyncPair,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(NexSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              l10n.textSyncPairHint,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: NexSpacing.md),
-                            TextField(
-                              controller: _server,
-                              textDirection: TextDirection.ltr,
-                              keyboardType: TextInputType.url,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              readOnly: _busy || previous != null,
-                              decoration: InputDecoration(
-                                labelText: l10n.textSyncServer,
-                                hintText: l10n.syncServerHint,
-                              ),
-                            ),
-                            if (previous != null) ...[
-                              const SizedBox(height: NexSpacing.xs),
+                      ],
+                    )
+                  else
+                    NexSettingsGroup(
+                      title: l10n.textSyncPair,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(NexSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                               Text(
-                                l10n.textSyncPreviousServer,
-                                style: theme.textTheme.bodySmall?.copyWith(
+                                l10n.textSyncPairHint,
+                                style: theme.textTheme.bodyMedium?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: TextButton(
-                                  onPressed: _busy ? null : _unlinkServer,
-                                  child: Text(l10n.textSyncChangeServer),
+                              const SizedBox(height: NexSpacing.md),
+                              TextField(
+                                controller: _server,
+                                textDirection: TextDirection.ltr,
+                                keyboardType: TextInputType.url,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                readOnly: _busy || previous != null,
+                                decoration: InputDecoration(
+                                  labelText: l10n.textSyncServer,
+                                  hintText: l10n.syncServerHint,
                                 ),
+                              ),
+                              if (previous != null) ...[
+                                const SizedBox(height: NexSpacing.xs),
+                                Text(
+                                  l10n.textSyncPreviousServer,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TextButton(
+                                    onPressed: _busy ? null : _unlinkServer,
+                                    child: Text(l10n.textSyncChangeServer),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: NexSpacing.md),
+                              TextField(
+                                controller: _code,
+                                textDirection: TextDirection.ltr,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                enableIMEPersonalizedLearning: false,
+                                obscureText: _obscureCode,
+                                readOnly: _busy,
+                                decoration: InputDecoration(
+                                  labelText: l10n.textSyncCode,
+                                  suffixIcon: IconButton(
+                                    tooltip: _obscureCode
+                                        ? l10n.backupShowCode
+                                        : l10n.backupHideCode,
+                                    icon: Icon(
+                                      _obscureCode
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                    onPressed: () => setState(
+                                      () => _obscureCode = !_obscureCode,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: NexSpacing.md),
+                              FilledButton(
+                                onPressed: canPair ? _pair : null,
+                                child: Text(l10n.textSyncEnable),
                               ),
                             ],
-                            const SizedBox(height: NexSpacing.md),
-                            TextField(
-                              controller: _code,
-                              textDirection: TextDirection.ltr,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              enableIMEPersonalizedLearning: false,
-                              obscureText: _obscureCode,
-                              readOnly: _busy,
-                              decoration: InputDecoration(
-                                labelText: l10n.textSyncCode,
-                                suffixIcon: IconButton(
-                                  tooltip: _obscureCode
-                                      ? l10n.backupShowCode
-                                      : l10n.backupHideCode,
-                                  icon: Icon(
-                                    _obscureCode
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
-                                  onPressed: () => setState(
-                                    () => _obscureCode = !_obscureCode,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: NexSpacing.md),
-                            FilledButton(
-                              onPressed: canPair ? _pair : null,
-                              child: Text(l10n.textSyncEnable),
-                            ),
-                          ],
+                          ),
                         ),
+                      ],
+                    ),
+                  NexSettingsGroup(
+                    title: l10n.textSyncIncluded,
+                    children: [
+                      ListTile(
+                        leading: Icon(
+                          Icons.check_circle_outline,
+                          color: scheme.primary,
+                        ),
+                        title: Text(l10n.textSyncText),
+                        subtitle: Text(l10n.textSyncTextDetail),
+                      ),
+                      ListTile(
+                        leading: Icon(
+                          Icons.label_outline,
+                          color: scheme.primary,
+                        ),
+                        title: Text(l10n.textSyncTags),
+                      ),
+                      ListTile(
+                        leading: Icon(
+                          Icons.delete_outline,
+                          color: scheme.primary,
+                        ),
+                        title: Text(l10n.textSyncDeletions),
+                        subtitle: Text(l10n.textSyncDeletionsDetail),
                       ),
                     ],
                   ),
-                NexSettingsGroup(
-                  title: l10n.textSyncIncluded,
-                  children: [
-                    ListTile(
-                      leading: Icon(
-                        Icons.check_circle_outline,
-                        color: scheme.primary,
+                  NexSettingsGroup(
+                    title: l10n.textSyncExcluded,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.attach_file_outlined),
+                        title: Text(l10n.textSyncMedia),
                       ),
-                      title: Text(l10n.textSyncText),
-                      subtitle: Text(l10n.textSyncTextDetail),
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.label_outline, color: scheme.primary),
-                      title: Text(l10n.textSyncTags),
-                    ),
-                    ListTile(
-                      leading: Icon(
-                        Icons.delete_outline,
-                        color: scheme.primary,
+                      ListTile(
+                        leading: const Icon(Icons.notifications_none_outlined),
+                        title: Text(l10n.textSyncReminders),
                       ),
-                      title: Text(l10n.textSyncDeletions),
-                      subtitle: Text(l10n.textSyncDeletionsDetail),
-                    ),
-                  ],
-                ),
-                NexSettingsGroup(
-                  title: l10n.textSyncExcluded,
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.attach_file_outlined),
-                      title: Text(l10n.textSyncMedia),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.notifications_none_outlined),
-                      title: Text(l10n.textSyncReminders),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.widgets_outlined),
-                      title: Text(l10n.textSyncModules),
-                      subtitle: Text(l10n.textSyncModulesDetail),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.lock_outline),
-                      title: Text(l10n.textSyncPrivate),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.restore_from_trash_outlined),
-                      title: Text(l10n.textSyncLocalChanges),
-                    ),
-                  ],
-                ),
-                NexSettingsGroup(
-                  title: l10n.textSyncTransfer,
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.enhanced_encryption_outlined),
-                      title: Text(l10n.exportTitle),
-                      subtitle: Text(l10n.textSyncTransferDetail),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _busy
-                          ? null
-                          : () => Navigator.push(
-                              context,
-                              NexPageRoute<void>(
-                                builder: (_) => BackupScreen(
-                                  services: services,
-                                  preferences: widget.preferences,
+                      ListTile(
+                        leading: const Icon(Icons.widgets_outlined),
+                        title: Text(l10n.textSyncModules),
+                        subtitle: Text(l10n.textSyncModulesDetail),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.lock_outline),
+                        title: Text(l10n.textSyncPrivate),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.restore_from_trash_outlined),
+                        title: Text(l10n.textSyncLocalChanges),
+                      ),
+                    ],
+                  ),
+                  NexSettingsGroup(
+                    title: l10n.textSyncTransfer,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.enhanced_encryption_outlined),
+                        title: Text(l10n.exportTitle),
+                        subtitle: Text(l10n.textSyncTransferDetail),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _busy
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                NexPageRoute<void>(
+                                  builder: (_) => BackupScreen(
+                                    services: services,
+                                    preferences: widget.preferences,
+                                  ),
                                 ),
                               ),
-                            ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
