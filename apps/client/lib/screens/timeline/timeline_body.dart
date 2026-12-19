@@ -480,7 +480,7 @@ extension _TimelineBody on TimelineScreenState {
     );
   }
 
-  /// The dot on the profile menu, or nothing.
+  /// The dot on the Settings shortcut, or nothing.
   ///
   /// Rebuilt from the update service rather than from this screen's state, so
   /// a check that finishes while the timeline is idle still shows.

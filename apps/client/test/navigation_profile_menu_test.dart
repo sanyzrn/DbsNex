@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/update_service.dart';
 import 'package:nex_client/screens/home_layout_menu.dart';
 import 'package:nex_client/screens/home_layout_sheet.dart';
 import 'package:nex_client/screens/library_screen.dart';
@@ -20,6 +21,23 @@ import 'package:nex_ui/nex_ui.dart';
 import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 import 'support/text_input.dart';
+
+class _BadgeUpdates extends UpdateService {
+  _BadgeUpdates({required super.preferences});
+
+  bool _available = false;
+
+  @override
+  bool get hasUpdate => _available;
+
+  @override
+  Future<void> maybeCheck({bool force = false}) async {}
+
+  void setAvailable(bool value) {
+    _available = value;
+    notifyListeners();
+  }
+}
 
 void main() {
   for (final language in ['en', 'fa']) {
@@ -121,6 +139,63 @@ void main() {
       await openHomeSettings(tester);
       expect(find.byType(SettingsSheet), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final language in ['en', 'fa']) {
+    testWidgets('the update dot belongs only to dock settings in $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final harness = await NexTestHarness.create(
+        preferences: {'appearance.locale': language},
+      );
+      addTearDown(harness.dispose);
+      final updates = _BadgeUpdates(preferences: harness.preferences);
+      await tester.pumpWidget(harness.app(updates: updates));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(
+        tester.element(find.byType(TimelineScreen)),
+      );
+      final settings = find.descendant(
+        of: find.byType(NexNavigationDock),
+        matching: find.byTooltip(l.settings),
+      );
+      final dot = find.byType(NexBadgeDot);
+      expect(dot, findsNothing);
+
+      updates.setAvailable(true);
+      await tester.pumpAndSettle();
+      expect(dot, findsOneWidget);
+      expect(find.descendant(of: settings, matching: dot), findsOneWidget);
+      expect(
+        find.descendant(of: homeProfileMenu(tester), matching: dot),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: settings,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Semantics && w.properties.label == l.updateAvailableBadge,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsSheet), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: settings, matching: dot), findsOneWidget);
+
+      updates.setAvailable(false);
+      await tester.pumpAndSettle();
+      expect(dot, findsNothing);
+      await tester.pumpWidget(const SizedBox());
     });
   }
 
