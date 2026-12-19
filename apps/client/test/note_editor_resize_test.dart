@@ -144,7 +144,9 @@ void main() {
                 await tester.pumpAndSettle();
                 expect(saved, edited);
               } else {
-                await tester.tap(find.byTooltip(l10n.cancel));
+                await tester.tap(
+                  find.byKey(const ValueKey('nex-sheet-handle')),
+                );
                 await tester.pumpAndSettle();
                 await tester.tap(find.text(l10n.discard));
                 await tester.pumpAndSettle();

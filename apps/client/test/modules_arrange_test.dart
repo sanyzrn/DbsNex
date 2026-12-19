@@ -304,7 +304,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('module-gold-add')), findsOneWidget);
     expect(find.byKey(const ValueKey('module-gold-remove')), findsNothing);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('module-gold-quick-add')));

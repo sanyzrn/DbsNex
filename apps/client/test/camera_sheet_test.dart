@@ -225,9 +225,12 @@ void main() {
     await _drain(tester);
   });
 
-  testWidgets('back closes the panel without a photo', (tester) async {
+  testWidgets('the grab handle closes without taking a photo', (tester) async {
     final outcomes = await _open(tester, () async => [_back]);
-    await tester.tap(find.byTooltip('Close camera'));
+    final handle = find.byKey(const ValueKey('nex-sheet-handle'));
+    expect(handle, findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    await tester.tap(handle);
     await tester.pumpAndSettle();
     expect(find.byType(NexCameraSheet), findsNothing);
     expect(outcomes, [null]);

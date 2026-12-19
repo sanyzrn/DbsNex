@@ -100,10 +100,11 @@ extension _FundReport on _FundDetailState {
                 onPressed: shareReminder,
               ),
             ],
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(s('close')),
-            ),
+            if (NexDesktopScope.isDesktop(c))
+              TextButton(
+                onPressed: () => Navigator.maybePop(c),
+                child: Text(s('close')),
+              ),
           ],
         ),
       ),
@@ -179,10 +180,11 @@ extension _FundReport on _FundDetailState {
                   ].join('\n'),
                 ),
               ),
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(s('close')),
-            ),
+            if (NexDesktopScope.isDesktop(c))
+              TextButton(
+                onPressed: () => Navigator.maybePop(c),
+                child: Text(s('close')),
+              ),
           ],
         ),
       ),

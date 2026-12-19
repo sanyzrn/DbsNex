@@ -113,11 +113,8 @@ class _CreateNotebookSheetState extends State<_CreateNotebookSheet> {
       Expanded(
         child: Text(title, style: Theme.of(context).textTheme.titleLarge),
       ),
-      IconButton(
-        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-        onPressed: () => Navigator.of(context).pop(),
-        icon: const Icon(Icons.close),
-      ),
+      if (NexDesktopScope.isDesktop(context))
+        CloseButton(onPressed: () => Navigator.maybePop(context)),
     ],
   );
 

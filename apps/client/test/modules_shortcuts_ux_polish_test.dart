@@ -240,8 +240,44 @@ void main() {
     );
   }
 
+  testWidgets('a centred desktop preview keeps its close button', (
+    tester,
+  ) async {
+    await harness.preferences.setModuleOn('habits', true);
+    final habits = nexModulesById['habits']! as NexStoredModule;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => NexDesktopScope(child: child!),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => nexShowModulePeek(
+                context,
+                module: habits,
+                services: harness.services,
+                preferences: harness.preferences,
+              ),
+              child: const Text('Peek'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Peek'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ModulePeek), findsOneWidget);
+    expect(find.byKey(const ValueKey('nex-sheet-handle')), findsNothing);
+    expect(find.byType(CloseButton), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(ModulePeek), findsNothing);
+  });
+
   testWidgets(
-    'ModulePeek has CloseButton, tappable private dates row, and RTL-safe facts',
+    'ModulePeek dismisses via its single handle and keeps RTL facts and actions',
     (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
@@ -260,7 +296,7 @@ void main() {
         ),
       );
 
-      // Test CloseButton and tappable private dates row in a real sheet.
+      // Test the swipe handle in a real module preview.
       await tester.pumpWidget(
         wrap(
           Builder(
@@ -295,14 +331,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open installments peek and dismiss via CloseButton.
-      await tester.tap(find.text('peek-installments'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ModulePeek), findsOneWidget);
-      expect(find.byType(CloseButton), findsOneWidget);
-      await tester.tap(find.byType(CloseButton));
-      await tester.pumpAndSettle();
-      expect(find.byType(ModulePeek), findsNothing);
+      final handle = find.byKey(const ValueKey('nex-sheet-handle'));
+      for (final preview in ['peek-installments', 'peek-parking']) {
+        await tester.tap(find.text(preview));
+        await tester.pumpAndSettle();
+        expect(find.byType(ModulePeek), findsOneWidget);
+        expect(find.byType(CloseButton), findsNothing);
+        expect(handle, findsOneWidget);
+        await tester.fling(handle, const Offset(0, 250), 1200);
+        await tester.pumpAndSettle();
+        expect(find.byType(ModulePeek), findsNothing);
+      }
 
       // Re-open with fixed clock where due is upcoming and tap private date row.
       await tester.pumpWidget(

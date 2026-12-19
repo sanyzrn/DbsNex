@@ -422,13 +422,14 @@ class HabitInsightsTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: NexSpacing.md),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: () => Navigator.of(sheet).pop(),
-                child: Text(strings(sheet, 'close')),
+            if (NexDesktopScope.isDesktop(sheet))
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => Navigator.maybePop(sheet),
+                  child: Text(strings(sheet, 'close')),
+                ),
               ),
-            ),
           ],
         ),
       );

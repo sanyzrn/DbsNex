@@ -450,17 +450,7 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
               children: [
                 // The drag handle doubles as the affordance for "this gets
                 // bigger" — it is the only thing suggesting the sheet moves.
-                Padding(
-                  padding: const EdgeInsets.only(top: NexSpacing.sm),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(NexRadius.xs),
-                    ),
-                  ),
-                ),
+                const NexSheetHandle(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     NexSpacing.md,
@@ -521,11 +511,6 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                         tooltip: l10n.assistant,
                         onPressed: _openSettings,
                         icon: const Icon(Icons.tune),
-                      ),
-                      IconButton(
-                        tooltip: l10n.cancel,
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
                       ),
                     ],
                   ),

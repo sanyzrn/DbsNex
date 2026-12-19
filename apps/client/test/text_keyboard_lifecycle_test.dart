@@ -182,7 +182,7 @@ void main() {
     );
     await tester.tap(find.descendant(of: dialog, matching: find.text('Save')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Cancel'));
+    await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
     await tester.pumpAndSettle();
     expect(find.text('Discard unsaved changes?'), findsOneWidget);
     await tester.tap(find.text('Discard'));

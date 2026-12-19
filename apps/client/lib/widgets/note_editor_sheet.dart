@@ -522,16 +522,16 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                           ),
                         ),
                       const Spacer(),
-                      // The same two buttons in either size — ✕ and ✓ with
-                      // their tooltips — rather than words that became icons
-                      // the moment the sheet grew: two shapes for one action
-                      // taught two positions for the same finger.
-                      IconButton(
-                        onPressed: requestDiscard,
-                        tooltip: l10n.cancel,
-                        icon: const Icon(Icons.close),
-                      ),
-                      const SizedBox(width: NexSpacing.sm),
+                      // A centred desktop panel does not have the swipe
+                      // handle. Keep an explicit guarded exit there.
+                      if (NexDesktopScope.isDesktop(context)) ...[
+                        IconButton(
+                          onPressed: requestDiscard,
+                          tooltip: l10n.cancel,
+                          icon: const Icon(Icons.close),
+                        ),
+                        const SizedBox(width: NexSpacing.sm),
+                      ],
                       IconButton.filled(
                         onPressed: _canSave ? _save : null,
                         tooltip: l10n.save,

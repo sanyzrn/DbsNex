@@ -197,10 +197,11 @@ extension _FundMember on _FundDetailState {
                 icon: const Icon(Icons.person_remove_outlined),
                 label: Text(s(c, 'leave')),
               ),
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(s(c, 'close')),
-            ),
+            if (NexDesktopScope.isDesktop(c))
+              TextButton(
+                onPressed: () => Navigator.maybePop(c),
+                child: Text(s(c, 'close')),
+              ),
           ],
         ),
       ),

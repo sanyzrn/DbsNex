@@ -242,30 +242,6 @@ Future<T?> nexShowSheet<T>({
         enableDrag: dismissible,
         showDragHandle: false,
         builder: (context) {
-          // The handle is a strip the whole width of the sheet, not just the
-          // 36x4 bar: on a long note it is the one part that does not scroll,
-          // so it is what closes the sheet from anywhere in the text, and a
-          // thumb has to be able to find it without aiming.
-          final handle = SizedBox(
-            key: const ValueKey('nex-sheet-handle'),
-            width: double.infinity,
-            height: 22,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(top: NexSpacing.sm),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant
-                        .withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-          );
           final guarded = !dismissible && swipeToClose;
           final sheet = NexGlassSurface(
             borderRadius: const BorderRadius.vertical(
@@ -280,8 +256,8 @@ Future<T?> nexShowSheet<T>({
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (dismissible) handle,
-                  if (guarded) _SwipeHandle(child: handle),
+                  if (dismissible) const NexSheetHandle(),
+                  if (guarded) const _SwipeHandle(),
                   Flexible(
                     child: SafeArea(
                       top: false,
@@ -513,32 +489,89 @@ class _SwipeScope extends InheritedWidget {
   bool updateShouldNotify(_SwipeScope old) => false;
 }
 
-/// The handle itself, with a touch target far larger than the bar it draws:
-/// the full width of the sheet and 28 points tall.
-class _SwipeHandle extends StatelessWidget {
-  const _SwipeHandle({required this.child});
+/// The one visible exit affordance on a swipe-dismissible bottom panel.
+/// Also actionable by touch, keyboard and screen reader. A tap uses
+/// maybePop, so guarded editors still ask before discarding work.
+class NexSheetHandle extends StatelessWidget {
+  const NexSheetHandle({
+    super.key,
+    this.height = 22,
+    this.color,
+    this.label,
+    this.onClose,
+  });
 
-  final Widget child;
+  final double height;
+  final Color? color;
+  final String? label;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final close =
+        onClose ??
+        () {
+          unawaited(Navigator.of(context).maybePop());
+        };
+    final name = label ?? MaterialLocalizations.of(context).closeButtonLabel;
+    return Semantics(
+      button: true,
+      label: name,
+      onTap: close,
+      child: Tooltip(
+        message: name,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const ValueKey('nex-sheet-handle'),
+            onTap: close,
+            excludeFromSemantics: true,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            focusColor: scheme.primary.withValues(alpha: 0.12),
+            child: SizedBox(
+              width: double.infinity,
+              height: height,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: NexSpacing.sm),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color:
+                          color ??
+                          scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeHandle extends StatelessWidget {
+  const _SwipeHandle();
 
   @override
   Widget build(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<_SwipeScope>()!;
-    return Semantics(
-      button: true,
-      label: MaterialLocalizations.of(context).closeButtonLabel,
-      onTap: () => unawaited(Navigator.of(context).maybePop()),
-      child: GestureDetector(
-        key: const ValueKey('nex-sheet-swipe-handle'),
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: scope.onUpdate,
-        onVerticalDragEnd: scope.onEnd,
-        onVerticalDragCancel: scope.onCancel,
-        child: SizedBox(
-          width: double.infinity,
-          height: 28,
-          child: Align(alignment: Alignment.topCenter, child: child),
-        ),
-      ),
+    return GestureDetector(
+      key: const ValueKey('nex-sheet-swipe-handle'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: scope.onUpdate,
+      onVerticalDragEnd: scope.onEnd,
+      onVerticalDragCancel: scope.onCancel,
+      child: const NexSheetHandle(height: 28),
     );
   }
 }

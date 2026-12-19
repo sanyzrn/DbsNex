@@ -30,6 +30,11 @@ form that is not a whole page.
 - A sheet that guards unsaved work passes `dismissible: false, swipeToClose:
   true`: the swipe then asks the editor's `PopScope` first. A tap on the dimmed area does the same, so
   every sheet closes from outside (`test/sheet_scrim_test.dart`).
+- A bottom panel that closes by swiping uses the standard top grab handle,
+  not a second × or Close action. The handle can also be activated by touch,
+  keyboard or a screen reader. Centred desktop panels and panels that
+  cannot be swiped still need an explicit exit. Preserve actions that do
+  more than close, such as stopping a recording or discarding a clip.
 - Sheet content scrolls (`SingleChildScrollView` or `ListView`) and starts with
   `NexSpacing.md` padding; its title is `titleLarge`.
 - A sheet that belongs to a space with its own look (see §8) wraps its content

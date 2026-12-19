@@ -164,11 +164,13 @@ class _PersonMessageSheetState extends State<PersonMessageSheet> {
               icon: const Icon(Icons.ios_share),
               label: Text(lentStrings(context, 'messageShare')),
             ),
-            const SizedBox(height: NexSpacing.xs),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-            ),
+            if (NexDesktopScope.isDesktop(context)) ...[
+              const SizedBox(height: NexSpacing.xs),
+              TextButton(
+                onPressed: () => Navigator.maybePop(context),
+                child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+              ),
+            ],
           ],
         ),
       ),

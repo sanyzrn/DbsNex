@@ -618,7 +618,7 @@ void main() {
     expect(find.text('3 days'), findsOneWidget);
     // A span under a month is the count alone.
     expect(find.byKey(const ValueKey('converter-days-age')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('converter-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('converter-add-days')));
@@ -667,7 +667,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 year, 1 month, 1 day'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('converter-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
     await tester.pumpAndSettle();
   });
 
@@ -685,7 +685,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('One day.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('converter-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
     await tester.pumpAndSettle();
     // The other way round, one day earlier.
     await tester.tap(find.byKey(const ValueKey('converter-days-between')));
