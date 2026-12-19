@@ -6,8 +6,8 @@ import 'package:nex_client/modules/module_api.dart';
 import 'module.dart';
 
 /// A voluntary slow-breathing cue: four counts in and six out until
-/// stopped. The circle grows and shrinks with the breath; with reduced
-/// motion only the words and the count change.
+/// stopped. Uses the same Calm artwork as Pause; with reduced motion only
+/// the words and the count change.
 class SosBreathing extends StatefulWidget {
   const SosBreathing({super.key});
 
@@ -41,20 +41,20 @@ class _BreathingState extends State<SosBreathing>
     }
   }
 
-  ({String key, int count, double scale}) _phase(double t) {
+  ({String key, int count, double fullness}) _phase(double t) {
     final seconds = t * _cycle;
     if (seconds < _in) {
       return (
         key: 'breatheIn',
         count: _in - seconds.floor(),
-        scale: 0.55 + 0.45 * (seconds / _in),
+        fullness: seconds / _in,
       );
     }
     final out = seconds - _in;
     return (
       key: 'breatheOut',
       count: _cycle - seconds.floor(),
-      scale: 1 - 0.45 * (out / _out),
+      fullness: 1 - out / _out,
     );
   }
 
@@ -73,60 +73,51 @@ class _BreathingState extends State<SosBreathing>
             final count = persian
                 ? nexDigits('${phase.count}', persian: true)
                 : '${phase.count}';
-            return Semantics(
-              liveRegion: true,
-              label: _running
-                  ? '${strings(context, phase.key)} $count'
-                  : strings(context, 'tabBreathe'),
-              child: SizedBox(
-                height: 180,
-                child: Center(
-                  child: Transform.scale(
-                    scale: still || !_running ? 0.8 : phase.scale,
-                    child: Container(
-                      width: 160,
-                      height: 160,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.18,
-                        ),
-                        border: Border.all(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        ),
-                      ),
-                      child: _running
-                          ? Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  strings(context, phase.key),
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                Text(
-                                  count,
-                                  key: const ValueKey('sos-breath-count'),
-                                  style: theme.textTheme.headlineMedium,
-                                ),
-                              ],
-                            )
-                          : const Icon(Icons.air, size: 40),
-                    ),
+            final label = strings(context, _running ? phase.key : 'tabBreathe');
+            return Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 144,
+                  child: NexCalmBreathingArt(
+                    key: const ValueKey('sos-pause-breath-art'),
+                    progress: still
+                        ? 0.45
+                        : _running
+                        ? phase.fullness
+                        : 0,
                   ),
                 ),
-              ),
+                const SizedBox(height: NexSpacing.sm),
+                Semantics(
+                  liveRegion: _running,
+                  label: _running ? '$label $count' : label,
+                  excludeSemantics: true,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: NexSpacing.sm,
+                    children: [
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      if (_running)
+                        Text(
+                          count,
+                          key: const ValueKey('sos-breath-count'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             );
           },
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        Text(
-          strings(context, 'breatheNote'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
         ),
         const SizedBox(height: NexSpacing.sm),
         FilledButton(
@@ -134,6 +125,14 @@ class _BreathingState extends State<SosBreathing>
           onPressed: _toggle,
           child: Text(
             strings(context, _running ? 'breatheStop' : 'breatheStart'),
+          ),
+        ),
+        const SizedBox(height: NexSpacing.sm),
+        Text(
+          strings(context, 'breatheNote'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
