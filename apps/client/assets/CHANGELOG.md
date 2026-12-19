@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Word by Word gets you to the word faster.** Each row shows the meaning and the example sentence, and search lifts results to the top and steps aside the review panel. When a search finds nothing, you can add that word straight away with its text filled in. A word's page puts the word, meaning and example first, keeps Save in reach at all times, and names the page after the word.
 - **A gentler card deletion.** On mobile Home, deleted cards dissolve into particles. Consecutive deletions keep moving smoothly, and undo is available as soon as the deletion is saved.
 
 ## v2.12.20

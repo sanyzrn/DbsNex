@@ -47,6 +47,8 @@ class _WordsScreenState extends State<WordsScreen>
     final visible = _visible;
     final due = _dueCount;
     final fresh = _newToday;
+    final query = _query.trim();
+    final searching = query.isNotEmpty;
 
     return Scaffold(
       appBar: NexAppBar(
@@ -82,13 +84,7 @@ class _WordsScreenState extends State<WordsScreen>
               // No hero: a page's button never flies into another's (2.8.2).
               heroTag: null,
               key: const ValueKey('words-add'),
-              onPressed: () => unawaited(
-                Navigator.of(context).push(
-                  NexPageRoute<void>(
-                    builder: (_) => WordsCardPage(store: widget.store),
-                  ),
-                ),
-              ),
+              onPressed: () => _openNewWord(),
               label: Text(strings(context, 'addWord')),
               icon: const Icon(Icons.add),
             ),
@@ -108,10 +104,14 @@ class _WordsScreenState extends State<WordsScreen>
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
                   const SizedBox(height: NexSpacing.md),
                   // Nothing yet: no hero — only the empty state's own button.
-                  if (_cards.isNotEmpty) ...[
+                  // While a search is typed the review panel steps aside, so
+                  // the results sit under the search box, not below the fold.
+                  if (_cards.isNotEmpty && !searching) ...[
                     _reviewPanel(context, due, fresh),
                     const SizedBox(height: NexSpacing.md),
                   ],
@@ -128,14 +128,7 @@ class _WordsScreenState extends State<WordsScreen>
                         // only the floating button below the fold.
                         action: FilledButton.tonalIcon(
                           key: const ValueKey('words-empty-add'),
-                          onPressed: () => unawaited(
-                            Navigator.of(context).push(
-                              NexPageRoute<void>(
-                                builder: (_) =>
-                                    WordsCardPage(store: widget.store),
-                              ),
-                            ),
-                          ),
+                          onPressed: () => _openNewWord(),
                           icon: const Icon(Icons.add),
                           label: Text(strings(context, 'addWord')),
                           // Material caps buttons at 40dp tall — a label a
@@ -150,6 +143,22 @@ class _WordsScreenState extends State<WordsScreen>
                       ),
                     )
                   else ...[
+                    if (searching && visible.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: NexSpacing.xs,
+                          bottom: NexSpacing.xs,
+                        ),
+                        child: Text(
+                          strings(context, 'searchResultsCount', {
+                            'count': visible.length,
+                          }),
+                          key: const ValueKey('words-search-count'),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     for (final card in visible)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(
@@ -159,31 +168,10 @@ class _WordsScreenState extends State<WordsScreen>
                           card: card,
                           todayIso: _todayIso,
                           deckName: wordsDeckName(_decks, card.deckId) ?? '',
-                          onTap: () => unawaited(
-                            Navigator.of(context).push(
-                              NexPageRoute<void>(
-                                builder: (_) => WordsCardPage(
-                                  store: widget.store,
-                                  card: card,
-                                ),
-                              ),
-                            ),
-                          ),
+                          onTap: () => _openCard(card),
                         ),
                       ),
-                    if (visible.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(NexSpacing.lg),
-                        child: Text(
-                          // Some filter or search emptied the list — not
-                          // the day's schedule.
-                          strings(context, 'noMatches'),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    if (visible.isEmpty) _noMatches(context, query),
                   ],
                   // Clear of the floating button and the phone's own
                   // bottom bar: the last word must not sit under either.
@@ -191,6 +179,93 @@ class _WordsScreenState extends State<WordsScreen>
                 ],
               ),
             ),
+    );
+  }
+
+  /// Opens a new word, ready to type. When the search found nothing, the
+  /// searched word comes along, so finding a gap and filling it is one tap.
+  void _openNewWord({String? initialWord}) {
+    unawaited(
+      Navigator.of(context).push(
+        NexPageRoute<void>(
+          builder: (_) =>
+              WordsCardPage(store: widget.store, initialWord: initialWord),
+        ),
+      ),
+    );
+  }
+
+  void _openCard(WordCard card) {
+    unawaited(
+      Navigator.of(context).push(
+        NexPageRoute<void>(
+          builder: (_) => WordsCardPage(store: widget.store, card: card),
+        ),
+      ),
+    );
+  }
+
+  /// What to do when a search or filter leaves nothing: show the hidden
+  /// matches, clear it, or add the word that is not in the collection yet.
+  Widget _noMatches(BuildContext context, String query) {
+    final strings = wordsStrings;
+    final hidden = _hiddenMatches;
+    final hiddenByFilter = hidden.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(top: NexSpacing.lg),
+      child: NexEmptyState(
+        icon: hiddenByFilter
+            ? Icons.filter_alt_off_outlined
+            : Icons.search_off_outlined,
+        message: hiddenByFilter
+            ? strings(context, 'hiddenByFilters', {'count': hidden.length})
+            : strings(context, 'noMatches'),
+        action: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hiddenByFilter) ...[
+              // The word is already saved; the filter only hides it. Keep
+              // the search text and let the result through.
+              FilledButton.tonalIcon(
+                key: const ValueKey('words-no-match-show'),
+                onPressed: _revealHiddenMatches,
+                icon: const Icon(Icons.visibility_outlined),
+                label: Text(
+                  strings(context, 'showHiddenResults'),
+                  textAlign: TextAlign.center,
+                ),
+                style: const ButtonStyle(
+                  maximumSize: WidgetStatePropertyAll<Size?>(
+                    Size(double.infinity, double.infinity),
+                  ),
+                ),
+              ),
+              const SizedBox(height: NexSpacing.xs),
+            ] else if (query.isNotEmpty) ...[
+              FilledButton.tonalIcon(
+                key: const ValueKey('words-no-match-add'),
+                onPressed: () => _openNewWord(initialWord: query),
+                icon: const Icon(Icons.add),
+                label: Text(
+                  strings(context, 'addSearchedWord', {'word': query}),
+                  textAlign: TextAlign.center,
+                ),
+                style: const ButtonStyle(
+                  maximumSize: WidgetStatePropertyAll<Size?>(
+                    Size(double.infinity, double.infinity),
+                  ),
+                ),
+              ),
+              const SizedBox(height: NexSpacing.xs),
+            ],
+            TextButton(
+              key: const ValueKey('words-no-match-clear'),
+              onPressed: _clearFilters,
+              child: Text(strings(context, 'clearFilters')),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

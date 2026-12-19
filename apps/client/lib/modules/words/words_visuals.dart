@@ -106,7 +106,10 @@ class WordsDeckCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: NexSpacing.sm,
+                    runSpacing: NexSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         strings(context, 'collection'),
@@ -114,39 +117,33 @@ class WordsDeckCard extends StatelessWidget {
                           color: white.withValues(alpha: 0.9),
                         ),
                       ),
-                      if (goal > 0) ...[
-                        const SizedBox(width: NexSpacing.sm),
-                        Flexible(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(
-                                NexRadius.pill,
-                              ),
+                      if (goal > 0)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(NexRadius.pill),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: NexSpacing.sm,
+                              vertical: 2,
                             ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: NexSpacing.sm,
-                                vertical: 2,
+                            child: Text(
+                              // Said as a fact, never as a debt: what is
+                              // done today, and what was asked for.
+                              strings(
+                                context,
+                                goalMet ? 'goalMet' : 'goalToday',
+                                {'done': reviewedToday, 'goal': goal},
                               ),
-                              child: Text(
-                                // Said as a fact, never as a debt: what is
-                                // done today, and what was asked for.
-                                strings(
-                                  context,
-                                  goalMet ? 'goalMet' : 'goalToday',
-                                  {'done': reviewedToday, 'goal': goal},
-                                ),
-                                key: const ValueKey('words-goal'),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: white,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              key: const ValueKey('words-goal'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: white,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: NexSpacing.xs),
@@ -243,10 +240,12 @@ class _Ladder extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: NexSpacing.xs),
-                  Text(
-                    label(stage),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.92),
+                  Flexible(
+                    child: Text(
+                      label(stage),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.92),
+                      ),
                     ),
                   ),
                 ],

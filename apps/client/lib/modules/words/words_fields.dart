@@ -81,6 +81,7 @@ class WordsNoteField extends StatelessWidget {
     required this.label,
     this.hint,
     this.fieldKey,
+    this.focusNode,
     this.minLines = 2,
     this.maxLines,
   });
@@ -89,6 +90,7 @@ class WordsNoteField extends StatelessWidget {
   final String label;
   final String? hint;
   final Key? fieldKey;
+  final FocusNode? focusNode;
   final int minLines;
   final int? maxLines;
 
@@ -96,6 +98,7 @@ class WordsNoteField extends StatelessWidget {
   Widget build(BuildContext context) => NexTextField(
     key: fieldKey,
     controller: controller,
+    focusNode: focusNode,
     minLines: minLines,
     maxLines: maxLines,
     decoration: InputDecoration(
