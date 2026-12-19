@@ -209,7 +209,6 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   TimelineModel get model => _model;
 
   final _rowsCache = _TimelineRowsCache();
-  bool? _lastTagRowVisible;
 
   /// Caches unchanged cards across timeline deliveries.
   final _rowWidgets = _RowWidgetCache();

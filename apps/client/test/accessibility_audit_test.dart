@@ -25,6 +25,7 @@ void main() {
     bool dark = false,
     bool seed = true,
     bool savedProfile = false,
+    bool timeline = false,
   }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
@@ -32,10 +33,18 @@ void main() {
     final semantics = tester.ensureSemantics();
     final harness = await NexTestHarness.create(name: 'nex_a11y_');
     addTearDown(harness.dispose);
-    if (seed) {
-      await harness.services.captureText(
-        locale == 'fa' ? 'یادداشتی برای آزمون' : 'A note to test with',
+    if (timeline) {
+      // NexApp provides its own locale and theme inside the test's MaterialApp.
+      await harness.preferences.setLocale(locale);
+      await harness.preferences.setAppearanceMode(
+        dark ? NexAppearanceMode.dark : NexAppearanceMode.light,
       );
+    }
+    final noteText = locale == 'fa'
+        ? 'یادداشتی برای آزمون'
+        : 'A note to test with';
+    if (seed) {
+      await harness.services.captureText(noteText);
     }
     if (savedProfile) {
       final now = DateTime.now();
@@ -70,6 +79,21 @@ void main() {
     }
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    if (timeline && seed) {
+      final note = find.text(noteText);
+      final dock = find.byType(NexNavigationDock);
+      // Flutter samples the painted text rectangle. Scroll the note into
+      // reading position so the contrast check samples only the card there.
+      if (tester.getBottomLeft(note).dy >= tester.getTopLeft(dock).dy) {
+        await tester.ensureVisible(note);
+        await tester.pump();
+      }
+      expect(note.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(note).dy,
+        lessThan(tester.getTopLeft(dock).dy),
+      );
+    }
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     semantics.dispose();
   }
@@ -107,8 +131,15 @@ void main() {
   };
 
   for (final entry in screens.entries) {
+    final timeline = entry.key == 'timeline';
+    final savedProfile = entry.key == 'settings';
     testWidgets('${entry.key}: English, light', (tester) async {
-      await audit(tester, entry.value, savedProfile: entry.key == 'settings');
+      await audit(
+        tester,
+        entry.value,
+        savedProfile: savedProfile,
+        timeline: timeline,
+      );
     });
     testWidgets('${entry.key}: Persian, dark, largest text', (tester) async {
       await audit(
@@ -117,7 +148,8 @@ void main() {
         locale: 'fa',
         dark: true,
         textScale: 2,
-        savedProfile: entry.key == 'settings',
+        savedProfile: savedProfile,
+        timeline: timeline,
       );
     });
     for (final (locale, dark) in [('en', false), ('fa', true)]) {
@@ -130,7 +162,8 @@ void main() {
           locale: locale,
           dark: dark,
           textScale: 3.2,
-          savedProfile: entry.key == 'settings',
+          savedProfile: savedProfile,
+          timeline: timeline,
         );
       });
     }
