@@ -32,6 +32,13 @@ const Map<String, String> wordsStringsFa = {
   'tagsLess': 'نمایش برچسب\u200cهای کمتر',
   'clearFilters': 'پاک کردن فیلترها',
   'noMatches': 'واژه‌ای با این فیلترها پیدا نشد.',
+  'hiddenByFilters':
+      '{count} واژه پیدا شد، ولی فیلتر فعلی آن را پنهان کرده است.',
+  'showHiddenResults': 'نمایش نتیجه‌ها',
+  'draftConflictTitle': 'یک پیش‌نویس ذخیره‌نشده هست',
+  'draftConflictBody': 'در حال افزودن «{draft}» بودید. همان پیش‌نویس را ادامه می‌دهید یا «{word}» را شروع می‌کنید؟ جست‌وجوی شما دست‌نخورده می‌ماند.',
+  'draftConflictResume': 'ادامهٔ «{draft}»',
+  'draftConflictStart': 'شروع «{word}»',
   'addSearchedWord': 'افزودن «{word}» به‌عنوان واژهٔ تازه',
   'searchResultsCount': '{count} واژه',
   'meaningNeeded': 'پیش از پاسخ\u200cدادن، معنای این کارت را با حرف\u200cهای خودتان بنویسید.',

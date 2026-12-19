@@ -147,6 +147,29 @@ mixin _WordsHomeLogic on State<WordsScreen>, WidgetsBindingObserver {
     return cards.toList();
   }
 
+  /// Words the search matches in the whole collection that the current
+  /// filters keep out of sight. Empty when nothing in the collection
+  /// matches the search at all.
+  List<WordCard> get _hiddenMatches {
+    final query = _query.trim();
+    if (query.isEmpty) return const [];
+    final shown = _visible.map((card) => card.id).toSet();
+    return [
+      for (final card in _cards)
+        if (!shown.contains(card.id) && wordsMatchesQuery(card, query)) card,
+    ];
+  }
+
+  /// Lets go of the status, deck and tag filters but keeps the search text,
+  /// so the words it matched are shown without retyping.
+  void _revealHiddenMatches() {
+    _paint(() {
+      _tagFilter = null;
+      _deckFilter = null;
+      _filter = _StatusFilter.all;
+    });
+  }
+
   /// Goes back to the whole list: the search box emptied and every filter
   /// let go, in one move.
   void _clearFilters() {

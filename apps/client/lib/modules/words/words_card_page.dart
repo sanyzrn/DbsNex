@@ -92,7 +92,9 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
             ],
           ),
           body: _restoring
-              ? const Center(child: NexInlineSpinner())
+              ? (_choosingDraft
+                    ? const SizedBox.expand()
+                    : const Center(child: NexInlineSpinner()))
               : _draftLoadFailed
               ? NexEmptyState(
                   icon: Icons.cloud_off_outlined,
@@ -111,98 +113,102 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
                     ],
                   ),
                 )
-              : ListView(
-                  controller: _scroll,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: NexSpacing.md,
-                  ),
+              : Column(
                   children: [
-                    const SizedBox(height: NexSpacing.md),
-                    // The three lines a word is: the word, what it means,
-                    // and a sentence it lives in — in that order.
-                    WordsWordField(
-                      controller: _headword,
-                      focusNode: _wordFocus,
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    WordsNoteField(
-                      controller: _meaning,
-                      focusNode: _meaningFocus,
-                      label: strings(context, 'meaningLabel'),
-                      hint: strings(context, 'meaningHint'),
-                      fieldKey: const ValueKey('words-field-meaning'),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    WordsNoteField(
-                      controller: _example,
-                      label: strings(context, 'exampleLabel'),
-                      hint: strings(context, 'exampleHint'),
-                      fieldKey: const ValueKey('words-field-example'),
-                    ),
-                    const SizedBox(height: NexSpacing.lg),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: NexSpacing.xs,
-                        bottom: NexSpacing.sm,
-                      ),
-                      child: Text(
-                        strings(context, 'detailsLabel'),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                    Expanded(
+                      child: ListView(
+                        controller: _scroll,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NexSpacing.md,
                         ),
+                        children: [
+                          const SizedBox(height: NexSpacing.md),
+                          // The three lines a word is: the word, what it means,
+                          // and a sentence it lives in — in that order.
+                          WordsWordField(
+                            controller: _headword,
+                            focusNode: _wordFocus,
+                          ),
+                          const SizedBox(height: NexSpacing.sm),
+                          WordsNoteField(
+                            controller: _meaning,
+                            focusNode: _meaningFocus,
+                            label: strings(context, 'meaningLabel'),
+                            hint: strings(context, 'meaningHint'),
+                            fieldKey: const ValueKey('words-field-meaning'),
+                          ),
+                          const SizedBox(height: NexSpacing.sm),
+                          WordsNoteField(
+                            controller: _example,
+                            label: strings(context, 'exampleLabel'),
+                            hint: strings(context, 'exampleHint'),
+                            fieldKey: const ValueKey('words-field-example'),
+                          ),
+                          const SizedBox(height: NexSpacing.lg),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: NexSpacing.xs,
+                              bottom: NexSpacing.sm,
+                            ),
+                            child: Text(
+                              strings(context, 'detailsLabel'),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          WordsAutoField(
+                            controller: _language,
+                            label: strings(context, 'languageLabel'),
+                            hint: strings(context, 'languageHint'),
+                            fieldKey: const ValueKey('words-field-language'),
+                          ),
+                          const SizedBox(height: NexSpacing.sm),
+                          WordsNoteField(
+                            controller: _note,
+                            label: strings(context, 'noteLabel'),
+                            fieldKey: const ValueKey('words-field-note'),
+                          ),
+                          const SizedBox(height: NexSpacing.sm),
+                          WordsAutoField(
+                            controller: _tag,
+                            label: strings(context, 'tagLabel'),
+                            fieldKey: const ValueKey('words-field-tag'),
+                          ),
+                          WordsDeckField(
+                            repository: _repository,
+                            deckId: _deckId,
+                            onChanged: (id) => setState(() => _deckId = id),
+                          ),
+                          if (existing) ...[
+                            const SizedBox(height: NexSpacing.md),
+                            _progressPanel(context, theme),
+                          ],
+                          const SizedBox(height: NexSpacing.md),
+                          TextButton(
+                            key: const ValueKey('words-card-cancel'),
+                            onPressed: () => unawaited(_cancel()),
+                            child: Text(strings(context, 'discardDraft')),
+                          ),
+                          Text(
+                            strings(context, 'draftHint'),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: NexSpacing.md),
+                        ],
                       ),
                     ),
-                    WordsAutoField(
-                      controller: _language,
-                      label: strings(context, 'languageLabel'),
-                      hint: strings(context, 'languageHint'),
-                      fieldKey: const ValueKey('words-field-language'),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    WordsNoteField(
-                      controller: _note,
-                      label: strings(context, 'noteLabel'),
-                      fieldKey: const ValueKey('words-field-note'),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    WordsAutoField(
-                      controller: _tag,
-                      label: strings(context, 'tagLabel'),
-                      fieldKey: const ValueKey('words-field-tag'),
-                    ),
-                    WordsDeckField(
-                      repository: _repository,
-                      deckId: _deckId,
-                      onChanged: (id) => setState(() => _deckId = id),
-                    ),
-                    if (existing) ...[
-                      const SizedBox(height: NexSpacing.md),
-                      _progressPanel(context, theme),
-                    ],
-                    const SizedBox(height: NexSpacing.md),
-                    TextButton(
-                      key: const ValueKey('words-card-cancel'),
-                      onPressed: () => unawaited(_cancel()),
-                      child: Text(strings(context, 'discardDraft')),
-                    ),
-                    Text(
-                      strings(context, 'draftHint'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: NexSpacing.md),
+                    // The save stays in reach under the scrolling form, so
+                    // a long note or the progress panel never stands between
+                    // a person and saving — and the keyboard lifts it too.
+                    _saveBar(context),
                   ],
                 ),
-          // The save stays in reach at the bottom of the page, so a long
-          // note or the progress panel never stands between a person and
-          // saving what they wrote.
-          bottomNavigationBar: _restoring || _draftLoadFailed
-              ? null
-              : _saveBar(context),
         ),
       ),
     );

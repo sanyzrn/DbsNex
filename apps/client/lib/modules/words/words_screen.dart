@@ -205,19 +205,43 @@ class _WordsScreenState extends State<WordsScreen>
     );
   }
 
-  /// What to do when a search or filter leaves nothing: clear it, or add
-  /// the word that was searched for.
+  /// What to do when a search or filter leaves nothing: show the hidden
+  /// matches, clear it, or add the word that is not in the collection yet.
   Widget _noMatches(BuildContext context, String query) {
     final strings = wordsStrings;
+    final hidden = _hiddenMatches;
+    final hiddenByFilter = hidden.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(top: NexSpacing.lg),
       child: NexEmptyState(
-        icon: Icons.search_off_outlined,
-        message: strings(context, 'noMatches'),
+        icon: hiddenByFilter
+            ? Icons.filter_alt_off_outlined
+            : Icons.search_off_outlined,
+        message: hiddenByFilter
+            ? strings(context, 'hiddenByFilters', {'count': hidden.length})
+            : strings(context, 'noMatches'),
         action: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (query.isNotEmpty) ...[
+            if (hiddenByFilter) ...[
+              // The word is already saved; the filter only hides it. Keep
+              // the search text and let the result through.
+              FilledButton.tonalIcon(
+                key: const ValueKey('words-no-match-show'),
+                onPressed: _revealHiddenMatches,
+                icon: const Icon(Icons.visibility_outlined),
+                label: Text(
+                  strings(context, 'showHiddenResults'),
+                  textAlign: TextAlign.center,
+                ),
+                style: const ButtonStyle(
+                  maximumSize: WidgetStatePropertyAll<Size?>(
+                    Size(double.infinity, double.infinity),
+                  ),
+                ),
+              ),
+              const SizedBox(height: NexSpacing.xs),
+            ] else if (query.isNotEmpty) ...[
               FilledButton.tonalIcon(
                 key: const ValueKey('words-no-match-add'),
                 onPressed: () => _openNewWord(initialWord: query),

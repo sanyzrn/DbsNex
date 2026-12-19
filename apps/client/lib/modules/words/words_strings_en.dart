@@ -33,6 +33,15 @@ const Map<String, String> wordsStringsEn = {
   'tagsLess': 'Show fewer tags',
   'clearFilters': 'Clear filters',
   'noMatches': 'No words match these filters.',
+  'hiddenByFilters':
+      '{count} found in your words, but hidden by the current filter.',
+  'showHiddenResults': 'Show results',
+  'draftConflictTitle': 'An unsaved draft is waiting',
+  'draftConflictBody':
+      'You were adding «{draft}». Continue that draft, or start «{word}» '
+      'instead? Your search stays as it is.',
+  'draftConflictResume': 'Continue «{draft}»',
+  'draftConflictStart': 'Start «{word}»',
   'addSearchedWord': 'Add «{word}» as a new word',
   'searchResultsCount': '{count} words',
   'meaningNeeded': 'Add your meaning before grading this card.',
