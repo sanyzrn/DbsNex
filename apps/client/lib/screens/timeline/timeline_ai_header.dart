@@ -597,16 +597,8 @@ extension _TimelineAiHeader on TimelineScreenState {
   /// sync, and not sent to the AI provider either — the generated headline
   /// beside this line is deliberately written without it.
   ///
-  /// Three phrasings per time of day. Re-rolled only when the headline is
-  /// tapped, never on an ordinary rebuild: a title that changes while you are
-  /// reading it is a bug, not a flourish.
-  /// The one line the app opens with.
-  ///
-  /// [aiPhrase] replaces the canned phrasing when a model wrote one; the name
-  /// is still appended here rather than sent anywhere. That split is the whole
-  /// design: the greeting is the only place the user's own name appears, and
-  /// it never leaves the device — not to a provider, not to sync. So the model
-  /// is asked for a phrase with a slot after it, and this puts the name in.
+  /// Three local phrasings per time of day. A model may supply the line,
+  /// but the name is woven in here rather than sent to the provider.
   String? _greeting(AppLocalizations interface, {String? aiPhrase}) {
     // Two words at most — a full name pushes this onto a second line and
     // shoves the headline under it out of place.
@@ -642,14 +634,21 @@ extension _TimelineAiHeader on TimelineScreenState {
       ],
       _ => [l10n.greetingNight, l10n.greetingNightB, l10n.greetingNightC],
     };
-    // A comma in the interface's script — the phrase came back in that
-    // language.
     if (aiPhrase != null && aiPhrase.isNotEmpty) {
       if (name == null) return aiPhrase;
-      final comma = Localizations.localeOf(context).languageCode == 'fa'
-          ? '،'
-          : ',';
-      return '$aiPhrase$comma $name';
+      if (Localizations.localeOf(context).languageCode != 'fa') {
+        return '$aiPhrase, $name';
+      }
+      // An existing Persian salutation gets the name in place, not a second
+      // "hello". Old cached phrases use the same local-only formatting.
+      final hello = RegExp(r'^سلام(?=\s|[،,!؟.]|$)').firstMatch(aiPhrase);
+      if (hello != null) {
+        final rest = aiPhrase.substring(hello.end).trimLeft();
+        if (rest.isEmpty) return 'سلام $name';
+        if (RegExp(r'^[،,!؟.]').hasMatch(rest)) return 'سلام $name$rest';
+        return 'سلام $name، $rest';
+      }
+      return 'سلام $name، $aiPhrase';
     }
     return name == null ? nexUnnamedGreeting(text[v]) : text[v](name);
   }

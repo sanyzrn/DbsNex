@@ -250,8 +250,8 @@ extension _TimelineBody on TimelineScreenState {
                 // and a separate generated sentence joined by an em dash, which
                 // read as two openings competing — "The quiet hours, Saeed —
                 // Midnight code audits taste like stale glue." The model now
-                // writes the greeting itself and the name follows it, so there
-                // is one thought here instead of two.
+                // writes the greeting itself and the name is added locally, so
+                // there is one thought here instead of two.
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

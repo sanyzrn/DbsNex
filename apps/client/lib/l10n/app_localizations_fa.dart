@@ -1922,22 +1922,22 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String greetingMorning(String name) {
-    return 'صبحت بخیر، $name';
+    return 'سلام $name، صبح قشنگت بخیر';
   }
 
   @override
   String greetingAfternoon(String name) {
-    return 'ظهرت بخیر، $name';
+    return 'سلام $name، ظهرت بخیر';
   }
 
   @override
   String greetingEvening(String name) {
-    return 'عصرت بخیر، $name';
+    return 'سلام $name، عصرت بخیر';
   }
 
   @override
   String greetingNight(String name) {
-    return 'هنوز بیداری، $name؟';
+    return 'خب $name، هنوز بیداری؟';
   }
 
   @override
@@ -1945,42 +1945,42 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String greetingMorningB(String name) {
-    return 'سلام $name، روزت قشنگ';
+    return 'صبح بخیر، $name، امروزت روشن';
   }
 
   @override
   String greetingMorningC(String name) {
-    return 'یه روز تازه، $name';
+    return 'خوش اومدی $name، یه روز تازه پیش رومونه';
   }
 
   @override
   String greetingAfternoonB(String name) {
-    return 'خسته نباشی، $name';
+    return 'خسته نباشی $name، یه نفس تازه کنیم؟';
   }
 
   @override
   String greetingAfternoonC(String name) {
-    return 'روزت چطور می‌گذره، $name؟';
+    return 'خب $name، روزت چطور می‌گذره؟';
   }
 
   @override
   String greetingEveningB(String name) {
-    return 'روزت چطور بود، $name؟';
+    return 'راستی $name، روزت چطور بود؟';
   }
 
   @override
   String greetingEveningC(String name) {
-    return 'یه چای و کمی آرامش، $name';
+    return 'خوش اومدی $name، وقت یه چای و کمی آرامشه';
   }
 
   @override
   String greetingNightB(String name) {
-    return 'سلام شب‌زنده‌دار، $name';
+    return 'سلام $name، شب آرومی داشته باشی';
   }
 
   @override
   String greetingNightC(String name) {
-    return 'یه کم استراحت کن، $name';
+    return 'خسته نباشی $name، یه کم استراحت کنیم؟';
   }
 
   @override
