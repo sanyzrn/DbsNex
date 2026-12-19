@@ -129,21 +129,16 @@ extension _HomeFilters on _WordsScreenState {
               }),
             ),
           ),
-        if (_tagFilter != null ||
-            _deckFilter != null ||
-            _filter != _StatusFilter.all ||
-            _query.isNotEmpty)
+        // When nothing matches, the empty state below carries the one
+        // «Clear filters» action, so it is not said twice on one screen.
+        if (_visible.isNotEmpty &&
+            (_tagFilter != null ||
+                _deckFilter != null ||
+                _filter != _StatusFilter.all ||
+                _query.isNotEmpty))
           TextButton(
             key: const ValueKey('words-clear-filters'),
-            onPressed: () {
-              _search.clear();
-              _paint(() {
-                _tagFilter = null;
-                _deckFilter = null;
-                _filter = _StatusFilter.all;
-                _query = '';
-              });
-            },
+            onPressed: _clearFilters,
             child: Text(strings(context, 'clearFilters')),
           ),
         const SizedBox(height: NexSpacing.md),

@@ -147,6 +147,18 @@ mixin _WordsHomeLogic on State<WordsScreen>, WidgetsBindingObserver {
     return cards.toList();
   }
 
+  /// Goes back to the whole list: the search box emptied and every filter
+  /// let go, in one move.
+  void _clearFilters() {
+    _search.clear();
+    _paint(() {
+      _tagFilter = null;
+      _deckFilter = null;
+      _filter = _StatusFilter.all;
+      _query = '';
+    });
+  }
+
   int get _dueCount =>
       _scopedCards.where((card) => card.isDueOn(_todayIso)).length;
 

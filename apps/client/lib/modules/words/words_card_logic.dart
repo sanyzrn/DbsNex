@@ -11,6 +11,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
   final _headword = TextEditingController();
   final _scroll = ScrollController();
   final _wordFocus = FocusNode();
+  final _meaningFocus = FocusNode();
   final _language = TextEditingController();
   final _meaning = TextEditingController();
   final _example = TextEditingController();
@@ -41,7 +42,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
           step: 0,
           due: isoDay(DateTime.now()),
         );
-    _headword.text = _card.headword;
+    _headword.text = widget.initialWord ?? _card.headword;
     _language.text = _card.language;
     _meaning.text = _card.meaning;
     _example.text = _card.example;
@@ -57,6 +58,7 @@ mixin _WordsCardLogic on State<WordsCardPage> {
     _draft.close();
     _scroll.dispose();
     _wordFocus.dispose();
+    _meaningFocus.dispose();
     _headword.dispose();
     _language.dispose();
     _meaning.dispose();
@@ -336,11 +338,38 @@ mixin _WordsCardLogic on State<WordsCardPage> {
         );
       }
     }
+    // A new word starts in the language the collection already speaks, as
+    // a pasted list does — one less field to fill for most words.
+    if (widget.card == null && _language.text.trim().isEmpty) {
+      try {
+        final cards = await _repository.loadCards();
+        if (cards.isNotEmpty) {
+          final suggested = wordsSuggestedLanguage(cards);
+          if (mounted && _language.text.trim().isEmpty) {
+            _language.text = suggested;
+          }
+        }
+      } catch (_) {
+        // The field simply stays empty; saving still works.
+      }
+    }
     _draft.resume();
     setState(() {
       _restoring = false;
       _draftLoadFailed = false;
     });
+    // A new card is ready to type in: the word first, or — when the word
+    // came from a search — straight into its meaning.
+    if (widget.card == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_headword.text.trim().isEmpty) {
+          _wordFocus.requestFocus();
+        } else if (_meaning.text.trim().isEmpty) {
+          _meaningFocus.requestFocus();
+        }
+      });
+    }
   }
 
   Future<void> _cancel() async {

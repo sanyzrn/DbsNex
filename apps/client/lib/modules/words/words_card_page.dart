@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import 'words_batch_parse.dart';
 import 'words_deck_picker.dart';
 import 'words_decks.dart';
 import 'words_fields.dart';
@@ -28,12 +29,20 @@ part 'words_card_logic.dart';
 part 'words_card_repair.dart';
 
 class WordsCardPage extends StatefulWidget {
-  const WordsCardPage({super.key, required this.store, this.card});
+  const WordsCardPage({
+    super.key,
+    required this.store,
+    this.card,
+    this.initialWord,
+  });
 
   final NexModuleStore store;
 
   /// The card being viewed, or null to write a new one.
   final WordCard? card;
+
+  /// A headword to start a new card with — the search that found nothing.
+  final String? initialWord;
 
   @override
   State<WordsCardPage> createState() => _WordsCardPageState();
@@ -52,7 +61,19 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
         absorbing: _saving,
         child: Scaffold(
           appBar: NexAppBar(
-            title: Text(strings(context, existing ? 'wordLabel' : 'addWord')),
+            title: existing
+                ? ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _headword,
+                    builder: (context, value, _) {
+                      final word = foldWhitespace(value.text);
+                      return Text(
+                        word.isEmpty ? strings(context, 'wordLabel') : word,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
+                  )
+                : Text(strings(context, 'addWord')),
             actions: [
               if (existing)
                 IconButton(
@@ -92,25 +113,23 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
                 )
               : ListView(
                   controller: _scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(
                     horizontal: NexSpacing.md,
                   ),
                   children: [
                     const SizedBox(height: NexSpacing.md),
+                    // The three lines a word is: the word, what it means,
+                    // and a sentence it lives in — in that order.
                     WordsWordField(
                       controller: _headword,
                       focusNode: _wordFocus,
                     ),
                     const SizedBox(height: NexSpacing.sm),
-                    WordsAutoField(
-                      controller: _language,
-                      label: strings(context, 'languageLabel'),
-                      hint: strings(context, 'languageHint'),
-                      fieldKey: const ValueKey('words-field-language'),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
                     WordsNoteField(
                       controller: _meaning,
+                      focusNode: _meaningFocus,
                       label: strings(context, 'meaningLabel'),
                       hint: strings(context, 'meaningHint'),
                       fieldKey: const ValueKey('words-field-meaning'),
@@ -119,7 +138,27 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
                     WordsNoteField(
                       controller: _example,
                       label: strings(context, 'exampleLabel'),
+                      hint: strings(context, 'exampleHint'),
                       fieldKey: const ValueKey('words-field-example'),
+                    ),
+                    const SizedBox(height: NexSpacing.lg),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: NexSpacing.xs,
+                        bottom: NexSpacing.sm,
+                      ),
+                      child: Text(
+                        strings(context, 'detailsLabel'),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    WordsAutoField(
+                      controller: _language,
+                      label: strings(context, 'languageLabel'),
+                      hint: strings(context, 'languageHint'),
+                      fieldKey: const ValueKey('words-field-language'),
                     ),
                     const SizedBox(height: NexSpacing.sm),
                     WordsNoteField(
@@ -143,13 +182,6 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
                       _progressPanel(context, theme),
                     ],
                     const SizedBox(height: NexSpacing.md),
-                    FilledButton.icon(
-                      key: const ValueKey('words-card-save'),
-                      onPressed: _saving ? null : () => unawaited(_save()),
-                      icon: const Icon(Icons.check),
-                      label: Text(AppLocalizations.of(context).save),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
                     TextButton(
                       key: const ValueKey('words-card-cancel'),
                       onPressed: () => unawaited(_cancel()),
@@ -157,11 +189,51 @@ class _WordsCardPageState extends State<WordsCardPage> with _WordsCardLogic {
                     ),
                     Text(
                       strings(context, 'draftHint'),
-                      style: theme.textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: NexSpacing.md),
                   ],
                 ),
+          // The save stays in reach at the bottom of the page, so a long
+          // note or the progress panel never stands between a person and
+          // saving what they wrote.
+          bottomNavigationBar: _restoring || _draftLoadFailed
+              ? null
+              : _saveBar(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _saveBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.md,
+            NexSpacing.sm,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const ValueKey('words-card-save'),
+              onPressed: _saving ? null : () => unawaited(_save()),
+              icon: const Icon(Icons.check),
+              label: Text(AppLocalizations.of(context).save),
+            ),
+          ),
         ),
       ),
     );
