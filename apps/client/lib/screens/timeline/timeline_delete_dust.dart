@@ -61,7 +61,19 @@ class _DeleteDust extends ChangeNotifier {
       if (next.length == _maxCards) break;
     }
     if (next.isEmpty) return;
-    clear();
+    // Keep an earlier deletion moving if another card is deleted before it
+    // finishes. Each patch continues from its own elapsed progress when the
+    // shared clock restarts. Prefer the latest cards when the budget is full.
+    final elapsed = clock.value;
+    patches.removeWhere((patch) {
+      patch.baseProgress += elapsed;
+      if (patch.baseProgress < 1) return false;
+      patch.image.dispose();
+      return true;
+    });
+    while (patches.length + next.length > _maxCards) {
+      patches.removeAt(0).image.dispose();
+    }
     patches.addAll(next);
     unawaited(clock.forward(from: 0));
     notifyListeners();
@@ -125,6 +137,7 @@ class _DustPatch {
   final Rect rect;
   final Rect clip;
   final ui.Image image;
+  double baseProgress = 0;
   final grains = <({Rect src, Offset offset, double delay, Offset drift})>[];
 }
 
@@ -134,8 +147,9 @@ class _DustPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = dust.clock.value;
     for (final patch in dust.patches) {
+      final t = patch.baseProgress + dust.clock.value;
+      if (t >= 1) continue;
       final locations = <RSTransform>[];
       final sources = <Rect>[];
       final colors = <Color>[];

@@ -418,12 +418,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip(l10n.delete));
-    // Wait for the async DB deletes + refreshTimeline to trigger the motion.
+    // Wait for the DB deletes to be mirrored into the timeline.
     for (var i = 0; i < 40 && tile(notes[0]).evaluate().isNotEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 5));
     }
     expect(tile(notes[0]), findsNothing);
     expect(tile(notes[1]), findsNothing);
+    expect(find.byKey(const ValueKey('timeline-delete-dust')), findsOneWidget);
+    expect(find.text(l10n.undo), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 120));
     final inFlight = tester.getTopLeft(survivor);
     expect(inFlight.dy, inExclusiveRange(target.dy, origin.dy));
