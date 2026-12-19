@@ -28,11 +28,11 @@ class _ViewDissolve extends ChangeNotifier {
 
   /// The most a transient underlay is captured at.
   ///
-  /// The picture is only ever drawn while a 300 ms fade runs over it, and a
-  /// full-screen 3x capture is nine million pixels copied on the frame of the
-  /// tap — the stall a mid-range device shows when the layout changes. At 2x
-  /// the fade still reads as the old view rather than as a blur.
+  /// Crop away the header before rasterizing, and bound pixel work even on
+  /// a large/high-density screen. The short fade does not need a full-size
+  /// copy of the entire viewport on the frame that handles the tap.
   static const maxPixelRatio = 2.0;
+  static const _pixelBudget = 600000;
 
   /// Keeps what is on screen now, before the rebuild that changes it.
   void capture(BuildContext context, GlobalKey line) {
@@ -47,12 +47,15 @@ class _ViewDissolve extends ChangeNotifier {
           .dy
           .clamp(0.0, box.size.height);
     }
+    final region = Rect.fromLTRB(0, top, box.size.width, box.size.height);
+    if (region.isEmpty) return;
     final ui.Image? shot;
     try {
-      final ratio = MediaQuery.devicePixelRatioOf(context)
-          .clamp(1.0, maxPixelRatio)
-          .toDouble();
-      shot = box.lastFrame(ratio);
+      final ratio = math.min(
+        math.min(MediaQuery.devicePixelRatioOf(context), maxPixelRatio),
+        math.sqrt(_pixelBudget / (region.width * region.height)),
+      );
+      shot = box.lastFrame(ratio, region: region);
     } catch (_) {
       return;
     }
@@ -133,9 +136,11 @@ class _ViewDissolveLayer extends StatelessWidget {
             child: ListenableBuilder(
               listenable: dissolve,
               builder: (context, _) => switch (dissolve.image) {
-                final image? => CustomPaint(
-                  key: const ValueKey('timeline-view-dissolve'),
-                  painter: _DissolvePainter(image, dissolve.top, fade),
+                final image? => RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('timeline-view-dissolve'),
+                    painter: _DissolvePainter(image, dissolve.top, fade),
+                  ),
                 ),
                 null => const SizedBox.shrink(),
               },
@@ -172,17 +177,14 @@ class _DissolvePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final opacity = 1 - _leave.transform(fade.value.clamp(0.0, 1.0));
     if (opacity <= 0 || top >= size.height) return;
-    canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, top, size.width, size.height));
     canvas.drawImageRect(
       image,
       Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-      Offset.zero & size,
+      Rect.fromLTRB(0, top, size.width, size.height),
       Paint()
         ..color = Color.fromRGBO(255, 255, 255, opacity)
         ..filterQuality = FilterQuality.low,
     );
-    canvas.restore();
   }
 
   @override

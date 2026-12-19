@@ -67,13 +67,13 @@ class _FilterRowHeader extends SliverPersistentHeaderDelegate {
         // A fixed box, so the chip's own relayout — a longer date, a
         // shorter one — stops at it. Otherwise it reached this header,
         // and a pinned header rebuilds its content whenever it relays out.
-        if (below case final below?)
+        if (visible && below != null)
           Positioned(
             left: 0,
             right: 0,
             top: extent,
             height: _belowHeight,
-            child: below,
+            child: below!,
           ),
       ],
     );
@@ -310,23 +310,35 @@ class _FilteredEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.filter_list_off,
-            size: 36,
-            color: theme.colorScheme.outline,
-          ),
-          const SizedBox(height: 12),
-          // "No notes" was a lie: the library has notes, the filters are
-          // what hides them. Search already had the honest sentence; the
-          // timeline's filter-empty now uses it too.
-          Text(l10n.filteredEmpty, style: theme.textTheme.bodyMedium),
-          const SizedBox(height: NexSpacing.xs),
-          TextButton(onPressed: onClear, child: Text(l10n.clearFilters)),
-        ],
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        NexSpacing.md,
+        NexSpacing.sm,
+        NexSpacing.md,
+        nexDockClearance(context),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.filter_list_off,
+              size: 36,
+              color: theme.colorScheme.outline,
+            ),
+            const SizedBox(height: NexSpacing.sm + NexSpacing.xs),
+            // "No notes" was a lie: the library has notes, the filters are
+            // what hides them. Search already had the honest sentence; the
+            // timeline's filter-empty now uses it too.
+            Text(
+              l10n.filteredEmpty,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            TextButton(onPressed: onClear, child: Text(l10n.clearFilters)),
+          ],
+        ),
       ),
     );
   }

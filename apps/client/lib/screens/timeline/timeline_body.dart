@@ -647,6 +647,10 @@ extension _TimelineBody on TimelineScreenState {
     AppLocalizations l10n,
     NexCardStrings cardStrings,
   ) => _TimelineList(
+    // Filtering already crossfades a snapshot of the old rows. Mount the
+    // new filtered list directly rather than splicing every row through
+    // SliverAnimatedList, which briefly builds both sets of cards.
+    key: ValueKey(_homeFilterKey),
     rows: group.rows,
     preservePinPosition: _cardMorph.preservingPins,
     canAnimatePinDeparture: (row) {

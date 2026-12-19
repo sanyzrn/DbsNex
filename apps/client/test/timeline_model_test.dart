@@ -44,18 +44,22 @@ void main() {
         (items) => refreshed.add(items.length),
       );
       addTearDown(sub.cancel);
-      model.listen((_) {});
+      var deliveredChanges = 0;
+      model.listen((_) => deliveredChanges++);
       await model.load();
       expect(model.notes, hasLength(200));
       for (final count in [250, 300, 350]) {
         expect(await services.loadMoreTimeline(), isTrue);
         await Future<void>.delayed(Duration.zero);
         expect(model.notes, hasLength(count));
+        expect(model.lastChange, TimelineChange.window);
       }
       expect(model.notes.map((note) => note.id).toSet(), hasLength(350));
       model.trimWindow();
       await Future<void>.delayed(Duration.zero);
       expect(model.notes, hasLength(200));
+      expect(model.lastChange, TimelineChange.window);
+      expect(deliveredChanges, 0, reason: 'paging is a view-only change');
       expect(harness.db.timelineReads, 1);
       expect(refreshed, isEmpty);
 
@@ -209,7 +213,7 @@ void main() {
     model.setCollapsedGroups(const {});
     expect(kinds, [
       TimelineChange.notes,
-      TimelineChange.notes,
+      TimelineChange.filters,
       TimelineChange.folds,
     ]);
   });

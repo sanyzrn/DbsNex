@@ -21,6 +21,9 @@ mixin _HomeScrollMemory on State<TimelineScreen> {
   String? _homeFilterSignature;
   bool _homeFilterWasActive = false;
   int _homeScrollJump = 0;
+
+  /// Whether the last layout reserved space for the pinned filter row.
+  bool? _lastTagRowVisible;
 }
 
 /// What makes two delete banners the same batch: one swipe delete and the
