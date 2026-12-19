@@ -155,6 +155,7 @@ part 'timeline/timeline_commands.dart';
 part 'timeline/timeline_rows.dart';
 part 'timeline/timeline_shelves.dart';
 part 'timeline/timeline_view_fade.dart';
+part 'timeline/timeline_delete_dust.dart';
 
 class TimelineScreen extends StatefulWidget {
   const TimelineScreen({
@@ -326,12 +327,11 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   /// `_onModelChange`.
   bool _firstNotesShown = false;
 
-  /// The old view's last frame, fading out over the new — see
-  /// [_ViewDissolve].
+  // Transient effects use the last painted viewport; they do not hold rows.
   final _ViewDissolve _dissolve = _ViewDissolve();
+  late final _deleteDust = _DeleteDust(this);
 
-  /// The note rows on screen, and the day of the one passing under the
-  /// filter row — see [TimelineStickyDay].
+  // Visible note rows, used by the sticky date header.
   final Set<_DayMarkState> _dayMarks = {};
 
   /// The notes picked while picking several — see [_TimelineSelection].
@@ -465,9 +465,7 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   bool _duplicateShareShowing = false;
   bool _onlineLinkPreviews = false;
 
-  /// The card that is not a note. Read from cache on the first frame so it
-  /// never pops in under a thumb, then refreshed at most hourly — see
-  /// [NexSponsorService].
+  // Cached from the first frame so it does not pop in under a thumb.
   late final NexSponsorService _sponsor = NexSponsorService(
     preferences: widget.preferences,
   );
@@ -475,6 +473,7 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
   @override
   void didUpdateWidget(TimelineScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.locked && !oldWidget.locked) _deleteDust.clear();
     if (oldWidget.locked && !widget.locked) {
       _resumeHeldArrival();
       unawaited(nexResumeCapturedLinks(widget.services));
@@ -765,6 +764,7 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
     _search.dispose();
     _searchFade.dispose();
     _dissolve.dispose();
+    _deleteDust.dispose();
     _cardMorph.dispose();
     _gridMotion.dispose();
     _dockRecede.dispose();

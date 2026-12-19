@@ -144,6 +144,7 @@ extension TimelineCommands on TimelineScreenState {
     // — the frame it used to share with them is what read as jank.
     await widget.services.deleteNote(note.id, refresh: false);
     if (!mounted) return;
+    _deleteDust.play({note.id});
     _gridMotion.arm([note.id], restoring: false);
     _model.removeNotes([note.id]);
     // The tag row counts this note; the brief and the home widgets read the
@@ -175,6 +176,7 @@ extension TimelineCommands on TimelineScreenState {
           run: (ids) {
             if (mounted) {
               _tick();
+              _deleteDust.clear();
               _gridMotion.arm(ids, restoring: true);
             }
             unawaited(() async {

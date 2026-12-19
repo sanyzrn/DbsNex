@@ -275,6 +275,9 @@ extension _TimelineLayout on TimelineScreenState {
                       onNotification: _onScroll,
                       child: _ViewDissolveLayer(
                         dissolve: _dissolve,
+                        deleteDust: desktop || _searching || widget.locked
+                            ? null
+                            : _deleteDust,
                         fade: _searchFade,
                         cardInset: cardInset,
                         cardRadius: cardRadius,

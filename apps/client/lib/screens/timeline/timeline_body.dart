@@ -664,6 +664,10 @@ extension _TimelineBody on TimelineScreenState {
           card.current.top > reader.current.top + 0.5;
     },
     fixedPrefix: (density) => _fixedListPrefix(group, density),
+    paintDeparture: (row) {
+      final id = row.note?.id;
+      return id == null || !_deleteDust.covers((group.key, id));
+    },
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
       return _listCard(row.note!, cardStrings, interactive: false);

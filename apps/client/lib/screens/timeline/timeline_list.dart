@@ -36,11 +36,13 @@ class _TimelineList extends StatefulWidget {
     required this.removedBuilder,
     required this.preservePinPosition,
     this.canAnimatePinDeparture,
+    required this.paintDeparture,
   });
 
   final List<_TimelineRow> rows;
   final bool preservePinPosition;
   final bool Function(_TimelineRow)? canAnimatePinDeparture;
+  final bool Function(_TimelineRow) paintDeparture;
   final int Function(NexCardDensity) fixedPrefix;
   final Widget Function(BuildContext, _TimelineRow) builder;
   final Widget Function(BuildContext, _TimelineRow) removedBuilder;
@@ -170,13 +172,20 @@ class _TimelineListState extends State<_TimelineList> {
           startOpacity: initial.opacity,
         );
       }
+      final paintDeparture = widget.paintDeparture(row);
       list.removeItem(i, (context, animation) {
+        final contents = widget.removedBuilder(context, row);
+        // Keep the old vertical reflow, but let the overlay be the only
+        // visible copy of the deleted card.
+        final child = paintDeparture
+            ? contents
+            : Opacity(opacity: 0, child: contents);
         if (dep == null) {
           return ExcludeSemantics(
             child: IgnorePointer(
               child: _departTransition(
                 animation,
-                widget.removedBuilder(context, row),
+                child,
                 startSize: 1.0,
                 startOpacity: 1.0,
               ),
@@ -206,7 +215,7 @@ class _TimelineListState extends State<_TimelineList> {
             child: IgnorePointer(
               child: _departTransition(
                 animation,
-                widget.removedBuilder(context, row),
+                child,
                 startSize: dep.startSize,
                 startOpacity: dep.startOpacity,
               ),
