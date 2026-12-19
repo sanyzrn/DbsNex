@@ -32,48 +32,77 @@ class HabitTabBar extends StatelessWidget {
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(NexRadius.pill),
       ),
-      child: Row(
-        children: [
-          for (final option in HabitTab.values)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: option == tab,
-                child: Material(
-                  color: option == tab ? scheme.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(NexRadius.pill),
-                  elevation: option == tab ? 1 : 0,
-                  shadowColor: scheme.shadow.withValues(alpha: 0.25),
-                  child: InkWell(
-                    key: ValueKey('habits-tab-${option.name}'),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / HabitTab.values.length;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // One surface moves between slots, just like Home layout.
+              AnimatedPositionedDirectional(
+                start: tab.index * segmentWidth,
+                width: segmentWidth,
+                top: 0,
+                bottom: 0,
+                duration: NexMotion.of(context, NexMotion.standard),
+                curve: NexMotion.moveCurve,
+                child: IgnorePointer(
+                  key: const ValueKey('habits-tab-indicator'),
+                  child: Material(
+                    color: scheme.surface,
                     borderRadius: BorderRadius.circular(NexRadius.pill),
-                    onTap: () => onChanged(option),
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: NexSpacing.xs,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            strings(context, labels[option]!),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: option == tab
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: option == tab
-                                  ? scheme.onSurface
-                                  : scheme.onSurfaceVariant,
+                    elevation: 1,
+                    shadowColor: scheme.shadow.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: Row(
+                  children: [
+                    for (final option in HabitTab.values)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: option == tab,
+                          child: InkWell(
+                            key: ValueKey('habits-tab-${option.name}'),
+                            borderRadius: BorderRadius.circular(NexRadius.pill),
+                            splashFactory: NoSplash.splashFactory,
+                            highlightColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            focusColor: scheme.primary.withValues(alpha: 0.12),
+                            onTap: () => onChanged(option),
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: NexSpacing.xs,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    strings(context, labels[option]!),
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: option == tab
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: option == tab
+                                          ? scheme.onSurface
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
               ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
