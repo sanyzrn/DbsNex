@@ -57,6 +57,7 @@ void main() {
       'home_care',
       'personal_journals',
       'my_library',
+      'damavand',
     };
     expect(nexAvailableModuleIds, {'cycle', 'pause', ...back});
     expect(reviewed, back);
@@ -66,7 +67,7 @@ void main() {
       moduleIds,
       containsAll(['prompt_studio', 'security_tools', 'cheques']),
     );
-    expect(moduleIds, hasLength(26));
+    expect(moduleIds, hasLength(27));
   });
 
   test(
@@ -83,7 +84,7 @@ void main() {
   );
 
   test('all modules default off, including the 2.9.14 add-ons', () {
-    expect(moduleIds, hasLength(26));
+    expect(moduleIds, hasLength(27));
     expect(
       nexModules.whereType<NexStoredModule>().map((m) => m.id).toSet(),
       moduleIds,
