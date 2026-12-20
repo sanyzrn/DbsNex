@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Frame your profile photo before saving.** Rotate or mirror the photo without losing your zoom or position. The Save button sits beside both tools.
+
 - **Swipe down to close a photo.** The photo continues straight down as the previous screen comes into view. Opening a photo or tapping Back uses a gentle fade.
 
 - **Item details open more smoothly.** Opening photos, videos and long notes takes less work as the panel slides up.
