@@ -1178,12 +1178,7 @@ void main() {
   );
 
   testWidgets('the search header follows a theme change', (tester) async {
-    // Reported from a device: switch to light and the strip around the search
-    // field stayed black; on another phone, switching to dark left it white.
-    // `SliverPersistentHeaderDelegate.shouldRebuild` decides whether the
-    // cached subtree is thrown away, and it was comparing the delegate's own
-    // fields — none of which a theme change touches. So the header kept the
-    // colours of whichever theme the app launched in.
+    // The strip around the field used to keep the previous theme's colour.
     await services.captureText('a note');
     await services.refreshTimeline();
     await preferences.setThemeMode(ThemeMode.light);
@@ -1192,16 +1187,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The header's own background: the ColoredBox wrapping the search field.
-    Color headerColor() => tester
-        .widgetList<ColoredBox>(
-          find.ancestor(
-            of: find.byType(TextField),
-            matching: find.byType(ColoredBox),
-          ),
-        )
-        .first
-        .color;
+    // Read the app bar that actually paints the strip, not a ColoredBox
+    // further up the tree (such as the backdrop behind Home).
+    final searchBar = find.ancestor(
+      of: find.byType(TextField),
+      matching: find.byType(AppBar),
+    );
+    final surface = find.descendant(
+      of: searchBar,
+      matching: find.ancestor(
+        of: find.byType(NavigationToolbar),
+        matching: find.byType(Material),
+      ),
+    );
+    Color headerColor() => tester.widget<Material>(surface).color!;
 
     final light = headerColor();
     expect(light, nexSoftLightTheme().colorScheme.surface);
@@ -1219,7 +1218,7 @@ void main() {
     expect(
       headerColor(),
       nexOledNightTheme().colorScheme.surface,
-      reason: 'Night repaints the cached header even at equal brightness',
+      reason: 'Night repaints the header even at equal brightness',
     );
   });
 
