@@ -11,45 +11,115 @@ class NoteEmojiStrip extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onMore,
+    this.progress = 0,
   });
 
+  static final _columns = NoteEmoji.quick.length + 1;
+  static final width = _columns * nexMinTapTarget;
   final String? selected;
   final ValueChanged<String> onSelect;
   final VoidCallback onMore;
+  final double progress;
+
+  Widget _choice(String emoji) => _Choice(
+    key: ValueKey('note-emoji-${progress == 0 ? 'quick' : 'pick'}-$emoji'),
+    emoji: emoji,
+    selected: emoji == selected,
+    onSelect: onSelect,
+  );
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final rows = (NoteEmoji.all.length / _columns).ceil();
+    final height = nexMinTapTarget * (1 + (rows - 1) * progress);
     return Material(
-      shape: const StadiumBorder(),
+      borderRadius: BorderRadius.circular(
+        NexRadius.pill + (NexRadius.lg - NexRadius.pill) * progress,
+      ),
+      animationDuration: Duration.zero,
       clipBehavior: Clip.antiAlias,
       color: colors.surfaceContainerHigh,
       child: SizedBox(
-        width: (NoteEmoji.quick.length + 1) * nexMinTapTarget,
-        height: nexMinTapTarget,
-        child: Row(
-          children: [
-            for (final emoji in NoteEmoji.quick)
-              Expanded(
-                child: _Choice(
-                  key: ValueKey('note-emoji-quick-$emoji'),
-                  emoji: emoji,
-                  selected: emoji == selected,
-                  onSelect: onSelect,
+        width: width,
+        height: height,
+        child: SingleChildScrollView(
+          primary: false,
+          physics: progress == 1 ? null : const NeverScrollableScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: nexMinTapTarget,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final emoji in NoteEmoji.quick)
+                      Expanded(child: _choice(emoji)),
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (progress < 1)
+                            Opacity(
+                              opacity: 1 - progress,
+                              child: IconButton(
+                                key: const ValueKey('note-emoji-more'),
+                                tooltip: AppLocalizations.of(context)
+                                    .noteEmojiMore,
+                                onPressed: onMore,
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                ),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: colors.onSurface.withValues(
+                                    alpha: .08,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (progress > 0)
+                            _appear(0, _choice(NoteEmoji.all[_columns - 1])),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            Expanded(
-              child: IconButton(
-                key: const ValueKey('note-emoji-more'),
-                tooltip: AppLocalizations.of(context).noteEmojiMore,
-                onPressed: onMore,
-                icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: colors.onSurface.withValues(alpha: .08),
-                ),
-              ),
-            ),
-          ],
+              if (progress > 0)
+                for (var row = 1; row < rows; row++)
+                  _appear(
+                    row / rows,
+                    SizedBox(
+                      height: nexMinTapTarget,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final emoji
+                              in NoteEmoji.all
+                                  .skip(row * _columns)
+                                  .take(_columns))
+                            Expanded(child: _choice(emoji)),
+                        ],
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _appear(double start, Widget child) {
+    final t = Interval(start, 1, curve: NexMotion.curve).transform(progress);
+    return IgnorePointer(
+      ignoring: progress < 1,
+      child: Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 10),
+          child: child,
         ),
       ),
     );
