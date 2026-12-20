@@ -165,8 +165,11 @@ open class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private var landscapeTilt: NexLandscapeTilt? = null
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        landscapeTilt = NexLandscapeTilt(this, engine.dartExecutor.binaryMessenger)
         MethodChannel(engine.dartExecutor.binaryMessenger, "nex/daily_nudge")
             .setMethodCallHandler { call, result ->
                 try {
@@ -694,6 +697,12 @@ open class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         captureRequestId = null
         super.onNewIntent(intent); setIntent(intent); handleIncoming(intent, live = true)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        landscapeTilt?.dispose()
+        landscapeTilt = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {

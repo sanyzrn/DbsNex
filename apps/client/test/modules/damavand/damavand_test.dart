@@ -3,8 +3,61 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/damavand/screen.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
+import 'package:nex_client/widgets/landscape/tilt.dart';
 
 void main() {
+  test('tilt calibrates per rotation and ignores tremor and jolts', () {
+    final tilt = LandscapeTilt();
+    tilt.sample([0.0, 9.81, 0.0, 0]);
+    tilt.sample([.05, 9.81, .08, 0]);
+    expect(tilt.target, Offset.zero);
+    tilt.sample([1.5, 9.5, 1.5, 0]);
+    expect(tilt.target.dx, inExclusiveRange(-1, 0));
+    expect(tilt.target.dy, inExclusiveRange(0, 1));
+    final steady = tilt.target;
+    tilt.sample([0.0, 23.0, 8.0, 0]);
+    expect(tilt.target, steady);
+    tilt.sample([5.0, 7.0, 5.0, 0]);
+    expect(tilt.target, const Offset(-1, 1));
+    tilt.sample([1.0, 1.0, 9.7, 1]);
+    expect(tilt.target, Offset.zero);
+    tilt.sample([1.0, 3.0, 9.3, 1]);
+    expect(tilt.target.dy, lessThan(0));
+    tilt.reset();
+    tilt.sample([2.0, 9.6, 0.0, 1]);
+    expect(tilt.target, Offset.zero);
+  });
+
+  test('both parallax axes ease within bounds regardless of wind speed', () {
+    final frame = LandscapeFrame(18, Season.autumn, Weather.clear);
+    addTearDown(frame.dispose);
+    void move(double amount) => frame.update(
+      0,
+      18,
+      Season.autumn,
+      Weather.clear,
+      .24,
+      amount,
+      vertical: -amount,
+      motionDelta: 1 / 60,
+    );
+    move(2);
+    expect(frame.pan, inExclusiveRange(0, .2));
+    expect(frame.pitch, -frame.pan);
+    for (var i = 0; i < 80; i++) {
+      move(2);
+      expect(frame.pan, lessThanOrEqualTo(1));
+      expect(frame.pitch, greaterThanOrEqualTo(-1));
+    }
+    expect(frame.pan, closeTo(1, .001));
+    for (var i = 0; i < 80; i++) {
+      move(0);
+    }
+    expect(frame.pan, closeTo(0, .001));
+    expect(frame.pitch, closeTo(0, .001));
+    expect(frame.seconds, 0);
+  });
+
   test('crosses midnight by the short path, crossfades weather and clears to a rainbow', () {
     final f = LandscapeFrame(23.98, Season.autumn, Weather.rain);
     addTearDown(f.dispose);

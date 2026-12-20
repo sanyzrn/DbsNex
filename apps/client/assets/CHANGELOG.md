@@ -6,6 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **A more vivid Damavand.** Tilt your Android phone gently to see nearby trees move against the peak. Sunlight and moonlight shimmer on the lake, and a band of stars crosses the clear night sky.
 - **Smoother theme changes and note details.** Switching between Light, Dark, Night and patterned themes does less work during the transition. The detail panel reuses its contents as it moves, and bright photos no longer show thin light lines at the edges while scrolling.
 
 ## v2.12.23

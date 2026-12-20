@@ -7,15 +7,15 @@ extension _Sky on _Scene {
     over,
   );
   void sky() {
-    final morning = _blend(_c(0x629dbe), _c(0x484974), side);
+    final morning = _blend(_c(0x428db5), _c(0x352654), side);
     final top = _blend(
-      _blend(_c(0x09122f), _blend(_c(0x257dae), _c(0x5285a9), winter), day),
+      _blend(_c(0x030824), _blend(_c(0x1265a0), _c(0x5285a9), winter), day),
       morning,
       gold,
     );
     final mid = _blend(
-      _blend(_c(0x223963), _c(0x87cee2), day),
-      _blend(_c(0xffada1), _c(0xff7769), side),
+      _blend(_c(0x203974), _c(0x77c8e3), day),
+      _blend(_c(0xffb3a5), _c(0xff6968), side),
       gold,
     );
     gradient(
@@ -27,10 +27,11 @@ extension _Sky on _Scene {
         horizon,
         _blend(horizon, _c(0xffb681), gold),
       ],
-      stops: [0, .52, .8, 1],
+      stops: [0, .47, .76, 1],
     );
     final night = (1 - day) * (1 - over) * (1 - gold);
     if (night > .01) {
+      galaxy(night);
       final r = Random(256);
       for (int i = 0; i < 232; i++) {
         final x = r.nextDouble() * 900, y = r.nextDouble() * 246;
@@ -82,13 +83,19 @@ extension _Sky on _Scene {
         disc(mx + b.$1, my + b.$2, b.$3, _fade(_c(0xb5bbd9), .19 * strength));
       }
     }
+    highLight();
     if (day + gold > .02) {
       final power = _unit(brightness + gold * .4) * (1 - .98 * over);
       glow(sunX, sunY, 322, _fade(_c(0xffab5c), power * .59 * gold));
       glow(sunX, sunY, 181, _fade(_c(0xffe190), power * .77));
       glow(sunX, sunY, 92, _fade(_c(0xffef9e), power * .68));
       glow(sunX, sunY, 49, _fade(_c(0xfffef2), power * .92));
-      disc(sunX, sunY, 21 + gold * 10, _fade(_c(0xfffdec), power));
+      disc(
+        sunX,
+        sunY,
+        21 + gold * 10,
+        _fade(_c(0xfffdec), _unit(power + gold * .4)),
+      );
     }
     if (f.rainbow > .005) {
       for (int i = 0; i < 6; i++) {
@@ -133,31 +140,31 @@ extension _Sky on _Scene {
           (near ? 3 : 5) +
           r.nextDouble() * 13 +
           mass * (near ? 8 : 25 + i % 4 * 7);
-      final opacity = (near ? .23 : .41) * (i % 3 == 0 ? 1 : mass * mass);
+      final opacity =
+          (near ? .19 : .62) * (i % 3 == 0 ? .55 + mass * .45 : mass * mass);
+      if (opacity < .005) continue;
       c.save();
-      c.translate(x, y);
+      c.translate(x, y + (near ? 0 : 14 * sin(i * 3.75)));
       c.scale(w / 140, h / 24);
-      // Backlit ribbons of vapour, with horizontal shearing at the trailing edge.
-      final path = Path()
-        ..moveTo(-148, 0)
-        ..quadraticBezierTo(-130, -4, -85, -5)
-        ..quadraticBezierTo(-66, -16, -33, -12)
-        ..cubicTo(-20, -30, 7, -32, 22, -17)
-        ..quadraticBezierTo(44, -22, 57, -10)
-        ..cubicTo(79, -12, 84, -4, 108, -4)
-        ..lineTo(143, 0)
-        ..quadraticBezierTo(3, 6, -148, 0)
-        ..close();
+      final path = land.air.clouds[i % land.air.clouds.length];
+      final rim = _blend(cotton, _c(0xffad59), gold * .54);
+      c.save();
+      c.translate(0, -1.6);
+      c.drawPath(
+        path,
+        ink(_fade(rim, opacity * (.43 + gold * .4) * (1 - over * .76))),
+      );
+      c.restore();
       gradient(
         -27,
         4,
         [
           _fade(_blend(cotton, shadow, over * .8), opacity),
           _fade(_blend(shadow, _c(0x273a54), over * .52), opacity * .94),
-          _fade(cotton, opacity),
+          _fade(rim, opacity),
         ],
         path: path,
-        stops: [0, .75, 1],
+        stops: [0, .79, 1],
       );
       ellipse(32, 6, 88, 1.6, _fade(cotton, opacity * .74));
       ellipse(-64, 10, 61, .85, _fade(cotton, opacity * .63));
@@ -167,7 +174,7 @@ extension _Sky on _Scene {
 
   void peak() {
     if (f.plates.length != 6) return;
-    const dst = Rect.fromLTWH(-84, 82, 800, 272);
+    const dst = Rect.fromLTWH(-128, 49, 894, 303.96);
     void layer(int i, Color color) {
       final image = f.plates[i];
       c.drawImageRect(
@@ -185,12 +192,12 @@ extension _Sky on _Scene {
       if (side < .999) layer(2, _fade(color, opacity * (1 - side)));
     }
 
-    final rock = tone(0x162445, 0x364c68, 0x3c3455);
+    final rock = tone(0x101c41, 0x243b59, 0x332448);
     final mist = tone(0x486689, 0xb8d8dc, 0xf0a297);
-    final cold = tone(0x6685ad, 0xb1d2e4, 0xada1c5);
-    final sunlit = tone(0xb5d2ea, 0xfffcf2, 0xffdb93);
+    final cold = tone(0x638dcb, 0x96bee0, 0x93799f);
+    final sunlit = tone(0xc0e2ff, 0xfffef9, 0xffe6a3);
     layer(0, rock);
-    lighting(tone(0x425d86, 0x959fac, 0xe17452), .82);
+    lighting(tone(0x486598, 0x9ca9b1, 0xf47645), .82);
     // Straight-alpha mask for the shifting snow line. The relief's two side
     // plates shade both the rock and the snow as the sun crosses the summit.
     layer(5, cold);
@@ -217,9 +224,9 @@ extension _Sky on _Scene {
       c.restore();
     }
     gradient(
-      103,
-      318,
-      [_fade(mist, 0), _fade(mist, .16 + fog * .29), _fade(mist, .95)],
+      78,
+      322,
+      [_fade(mist, 0), _fade(mist, .11 + fog * .32), _fade(mist, .95)],
       stops: [0, .5, 1],
     );
     glow(sunX, sunY, 165, _fade(_c(0xffbd70), gold * .51));

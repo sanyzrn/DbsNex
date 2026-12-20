@@ -80,6 +80,7 @@ extension _Wildlife on _Scene {
         final x = i < 2 ? -8.0 : 7.0;
         line(x, -11, x + sin(t * 3 + i * 3.5) * 3, 0, 1.6, a);
       }
+      ellipse(0, 0, 15, 1.8, _fade(a, .28));
       ellipse(0, -14, 11, 5, a);
       line(-10, -15, -14, -19, 2.7, a);
       c.save();
@@ -89,6 +90,12 @@ extension _Wildlife on _Scene {
       ellipse(8, -12, 5, 2.5, a);
       line(5, -12, 3, -17, 1.5, a);
       line(6, -12, 8, -17, 1.4, a);
+      line(7, -13, 4, -22, 1.1, a);
+      line(4, -22, 5, -26, 1.1, a);
+      line(4, -21, 1, -24, 1, a);
+      line(8, -13, 10, -20, 1.1, a);
+      line(10, -20, 9, -24, 1, a);
+      line(10, -20, 13, -22, 1, a);
       c.restore();
       c.restore();
     }
@@ -174,6 +181,7 @@ extension _Wildlife on _Scene {
         final x = (d * (27 + i * 3) + i * 433) % 1520 - 190;
         final y = 191 + 181 * sin(i * 13.4) + x * .13 + 24 * sin(t * 1.6 + i);
         c.save();
+        depth(16 + i % 4 * 3);
         c.translate(x, y);
         c.rotate(sin(t * 1.74 + i) * 1.3);
         final color = _blend(
