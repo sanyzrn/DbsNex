@@ -9,6 +9,7 @@ import 'package:nex_ui/nex_ui.dart';
 import '../l10n/app_localizations.dart';
 
 part 'nex_banner_queue.dart';
+part 'nex_banner_deck.dart';
 
 /// Which mark a banner leads with.
 ///
@@ -121,27 +122,23 @@ class NexBannerHost {
 class _NexBanner extends StatefulWidget {
   const _NexBanner({
     required this.session,
-    required this.message,
     required this.kind,
     required this.actionLabel,
     required this.onAction,
-    this.actionKey,
     required this.haptics,
     required this.onGone,
     required this.pendingCount,
-    required this.nextMessage,
+    required this.previews,
     required this.repetitions,
   });
 
   final _BannerSession session;
   final int pendingCount;
-  final String? nextMessage;
+  final List<_BannerRequest> previews;
   final int repetitions;
-  final String message;
   final NexBannerKind kind;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final Key? actionKey;
   final bool haptics;
   final VoidCallback onGone;
 
@@ -166,6 +163,7 @@ class _NexBannerState extends State<_NexBanner>
 
   Timer? _timer;
   bool _leaving = false;
+  double _exitFrom = 1;
 
   /// Set while a finger is holding the banner: the countdown is paused,
   /// because the one person still reading it is the one holding it.
@@ -216,7 +214,9 @@ class _NexBannerState extends State<_NexBanner>
     // called mid-entrance never reaches it, and a replaced banner has no
     // life left to start.
     _controller.addStatusListener(_onStatus);
-    if (!widget.session.resuming) _controller.forward();
+    if (!widget.session.resuming && !widget.session.promoted) {
+      _controller.forward();
+    }
     // The vibration is half of what makes this read as an arrival rather than
     // as something that was always there. Gated on the same preference as
     // every other haptic in the app, and in the tier vocabulary (F-03): a
@@ -299,7 +299,8 @@ class _NexBannerState extends State<_NexBanner>
       _controller.duration = Duration.zero;
       _controller.reverseDuration = Duration.zero;
     }
-    if ((still || widget.session.resuming) && !_leaving) {
+    if ((still || widget.session.resuming || widget.session.promoted) &&
+        !_leaving) {
       _controller.value = 1;
     }
   }
@@ -326,7 +327,10 @@ class _NexBannerState extends State<_NexBanner>
 
   Future<void> _dismiss() async {
     if (_leaving || !mounted) return;
-    _leaving = true;
+    setState(() {
+      _leaving = true;
+      _exitFrom = _controller.value;
+    });
     widget.session.leaving = true;
     _timer?.cancel();
     await _controller.reverse();
@@ -343,188 +347,50 @@ class _NexBannerState extends State<_NexBanner>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    // A capsule of its own colour in both themes, the way One UI's pop-ups
-    // and the island they grow from are: near-black on a light page, a lifted
-    // graphite on a dark one, where black would disappear into the page.
-    final capsule = dark ? const Color(0xFF2C2E33) : const Color(0xFF17181B);
-    // The capsule is an inverse (dark) surface in both themes, so in Light
-    // the accent drawn for the page (inversePrimary, #006DCC) lands at
-    // 3.43:1 on the one word that is a button — usually "Undo" (V-02). The
-    // accent drawn for dark grounds reads on it everywhere: it is the same
-    // token the snackbar's action already uses for the same kind of capsule.
-    final accent = dark
-        ? scheme.primary
-        : theme.snackBarTheme.actionTextColor ?? scheme.inversePrimary;
-    final top = MediaQuery.paddingOf(context).top;
-    const gap = NexSpacing.sm;
-
-    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
-    String digits(int value) =>
-        nexDigits('$value', persian: l10n?.localeName == 'fa');
-    final message = Semantics(
-      liveRegion: true,
-      child: Text(
-        widget.repetitions > 1 && widget.session.request.group == null
-            ? '${widget.message} (×${digits(widget.repetitions)})'
-            : widget.message,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-    final pending = widget.pendingCount;
-    final count = pending == 0
-        ? null
-        : Semantics(
-            label: l10n?.bannerPending(pending) ?? '$pending waiting',
-            excludeSemantics: true,
-            child: Text(
-              '+${digits(pending)}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: Colors.white70,
-              ),
-            ),
-          );
-    final action = widget.actionLabel == null
-        ? null
-        : TextButton(
-            key: widget.actionKey,
-            onPressed: _act,
-            style: TextButton.styleFrom(
-              foregroundColor: accent,
-              // Forty-eight tall, the app's own floor ([nexMinTapTarget]):
-              // Undo is the most time-critical touch in the app.
-              minimumSize: const Size(48, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              textStyle: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: Text(widget.actionLabel!),
-          );
-
+    final top = MediaQuery.paddingOf(context).top + NexSpacing.sm;
+    final lift = top;
+    final previews = widget.previews.take(_leaving ? 3 : 2).toList();
     return Positioned(
-      top: top + gap,
+      top: top,
       left: NexSpacing.md,
       right: NexSpacing.md,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      bottom: 0,
+      child: Flow(
+        clipBehavior: Clip.none,
+        delegate: _BannerDeckFlow(
+          animation: _controller,
+          leaving: _leaving,
+          exitFrom: _exitFrom,
+        ),
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480, minWidth: 140),
-              child: GestureDetector(
-                onTap: _dismiss,
-                // Hold to keep it: the countdown pauses under the finger — an
-                // Undo being thought about is an Undo still on the table. The
-                // countdown continues where it left off, not from the top.
-                onLongPressStart: (_) => _pauseLife(),
-                onLongPressEnd: (_) => _resumeLife(),
-                onLongPressCancel: _resumeLife,
-                // Up, not down. A downward flick is how a phone opens the
-                // notification shade, and this is sitting exactly where that
-                // gesture starts.
-                onVerticalDragEnd: (details) {
-                  if ((details.primaryVelocity ?? 0) < -80) {
-                    unawaited(_dismiss());
-                  }
-                },
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    final t = _controller.value;
-                    return CustomPaint(
-                      painter: _CapsulePainter(
-                        t: t,
-                        color: capsule,
-                        // From the capsule's top edge to the top of the screen:
-                        // where the island it drips from sits.
-                        lift: top + gap,
-                        hairline: Colors.white.withValues(
-                          alpha: dark ? .16 : 0,
-                        ),
-                      ),
-                      child: Opacity(
-                        // The words used to wait until the capsule was 55–90% of
-                        // the way in — unreadable for most of an entrance whose
-                        // whole job is to be read. They surface from 30% and are
-                        // solid by two thirds.
-                        opacity: _CapsulePainter.span(t, .3, .65),
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      10,
-                      NexSpacing.sm,
-                      14,
-                      NexSpacing.sm,
-                    ),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        if (MediaQuery.textScalerOf(context).scale(1) > 1.4 ||
-                            constraints.maxWidth < 260) {
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [message, ?action, ?count],
-                          );
-                        }
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _Glyph(kind: widget.kind, accent: accent),
-                            const SizedBox(width: 10),
-                            Flexible(child: message),
-                            if (count != null) ...[
-                              const SizedBox(width: NexSpacing.xs),
-                              count,
-                            ],
-                            if (action != null) ...[
-                              const SizedBox(width: NexSpacing.xs),
-                              action,
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
+          GestureDetector(
+            onTap: _dismiss,
+            onLongPressStart: (_) => _pauseLife(),
+            onLongPressEnd: (_) => _resumeLife(),
+            onLongPressCancel: _resumeLife,
+            onVerticalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0) < -80) {
+                unawaited(_dismiss());
+              }
+            },
+            child: _BannerCapsule(
+              request: widget.session.request,
+              pendingCount: widget.pendingCount,
+              lift: lift,
+              motion: _controller,
+              onAction: _act,
+              live: true,
             ),
           ),
-          if (widget.nextMessage case final next?)
+          for (var index = 0; index < previews.length; index++)
             IgnorePointer(
+              key: ObjectKey(previews[index]),
               child: ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: capsule,
-                    borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(NexRadius.md),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      NexSpacing.sm,
-                      NexSpacing.xs,
-                      NexSpacing.sm,
-                      NexSpacing.xs,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      child: Text(
-                        next,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ),
+                child: ExcludeFocus(
+                  child: _BannerCapsule(
+                    request: previews[index],
+                    pendingCount: math.max(0, widget.pendingCount - index - 1),
+                    lift: lift,
                   ),
                 ),
               ),

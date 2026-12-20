@@ -163,7 +163,8 @@ void main() {
 
     expect(find.text('Note deleted'), findsOneWidget);
     // Waiting, not shown: the Undo keeps its place and its countdown.
-    expect(find.text('Saved'), findsNothing);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Saved').hitTestable(), findsNothing);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -238,10 +239,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(second!.isShowing, isFalse);
     expect(find.text('+7'), findsOneWidget);
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.text('Undo').hitTestable());
     await tester.pumpAndSettle();
     expect(second!.isShowing, isTrue);
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.text('Undo').hitTestable());
     await tester.pumpAndSettle();
     expect(restored, [1, 2]);
 
@@ -504,6 +505,64 @@ void main() {
       expect(actions, isEmpty);
     },
   );
+
+  testWidgets('queued capsules move up continuously and reveal the fourth', (
+    tester,
+  ) async {
+    final actions = <int>[];
+    await tester.pumpWidget(
+      host(
+        onTap: (context) {
+          for (var n = 1; n <= 5; n++) {
+            nexShowBanner(
+              context,
+              message: 'Removed #$n',
+              actionLabel: 'Undo',
+              haptics: false,
+              onAction: () => actions.add(n),
+            );
+          }
+        },
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    Finder item(int n) => find.text('Removed #$n');
+    final first = tester.getRect(item(1));
+    final second = tester.getRect(item(2));
+    final third = tester.getRect(item(3));
+    expect(second.top, greaterThan(first.top));
+    expect(third.top, greaterThan(second.top));
+    expect(second.width, lessThan(first.width));
+    expect(third.width, lessThan(second.width));
+    expect(item(2).hitTestable(), findsNothing);
+    expect(item(4), findsNothing);
+    expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+    await tester.tap(item(1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final moving = tester.getRect(item(2));
+    expect(tester.getRect(item(1)).top, lessThan(first.top));
+    expect(moving.top, lessThan(second.top));
+    expect(moving.top, greaterThan(first.top));
+    expect(moving.width, greaterThan(second.width));
+    expect(tester.getRect(item(3)).top, lessThan(third.top));
+    expect(item(4), findsOneWidget);
+    expect(item(5), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 185));
+    final almost = tester.getRect(item(2));
+    await tester.pumpAndSettle();
+    expect(item(1), findsNothing);
+    expect(tester.getRect(item(2)).top, closeTo(first.top, 1));
+    expect(tester.getRect(item(2)).top, closeTo(almost.top, 1));
+    expect(item(4).hitTestable(), findsNothing);
+    expect(item(5), findsNothing);
+    await tester.tap(find.text('Undo').hitTestable());
+    await tester.pumpAndSettle();
+    expect(actions, [2]);
+  });
 
   testWidgets('background time does not expire accessible Undo', (
     tester,

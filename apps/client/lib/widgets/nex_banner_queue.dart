@@ -249,8 +249,8 @@ class _BannerQueue with WidgetsBindingObserver {
     return NexBannerHandle._(this, request);
   }
 
-  void _insert(_BannerRequest request) {
-    final session = _BannerSession(request);
+  void _insert(_BannerRequest request, {bool promoted = false}) {
+    final session = _BannerSession(request)..promoted = promoted;
     _active = session;
     if (_backgroundAt != null) {
       _timeLeft = _backgroundLife(request);
@@ -265,19 +265,17 @@ class _BannerQueue with WidgetsBindingObserver {
     entry = OverlayEntry(
       builder: (context) => _NexBanner(
         session: session,
-        message: request.message,
         kind: request.kind,
         actionLabel: request.actionLabel,
         onAction: request.act,
-        actionKey: request.actionKey,
         haptics: request.haptics,
         repetitions: request.repetitions,
-        pendingCount: session.leaving ? 0 : _waiting.length,
-        nextMessage: !session.leaving && _waiting.firstOrNull?.important == true
-            ? _waiting.first.message
-            : null,
+        pendingCount: identical(_active, session) ? _waiting.length : 0,
+        previews: identical(_active, session)
+            ? _waiting.take(3).toList()
+            : const [],
         onGone: () {
-          if (identical(session.entry, entry)) _gone(session);
+          if (identical(session.entry, entry)) _gone(session, promoted: true);
         },
       ),
     );
@@ -293,7 +291,7 @@ class _BannerQueue with WidgetsBindingObserver {
     if (overlay.mounted) entry?.remove();
   }
 
-  void _gone(_BannerSession session) {
+  void _gone(_BannerSession session, {bool promoted = false}) {
     if (session.request.closed.isCompleted) return;
     _exiting.remove(session);
     _unmount(session);
@@ -301,7 +299,7 @@ class _BannerQueue with WidgetsBindingObserver {
     if (identical(_active, session)) {
       _active = null;
       if (_waiting.isNotEmpty && overlay.mounted) {
-        _insert(_waiting.removeAt(0));
+        _insert(_waiting.removeAt(0), promoted: promoted);
       }
     }
     _stopIfIdle();
@@ -336,6 +334,7 @@ class _BannerSession {
   final _BannerRequest request;
   OverlayEntry? entry;
   bool resuming = false;
+  bool promoted = false;
   Duration? restoredLife;
 
   Duration? takeRestoredLife() {
