@@ -1304,8 +1304,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'یادداشت‌های بازیابی‌شده روی همین دستگاه می‌مانند — همگام‌سازی آن‌ها را بالا نمی‌فرستد.';
 
   @override
-  String get recapRefreshFailed =>
-      'خلاصه تازه نشد. آنچه پایین می‌بینید آخرین خلاصه‌ای است که نکس ساخته.';
+  String get recapRefreshFailed => 'مرور به‌روز نشد.';
 
   @override
   String get recapRefreshing => 'در حال تازه کردن خلاصه‌ی هوشمند…';

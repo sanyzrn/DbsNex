@@ -2171,7 +2171,7 @@ abstract class AppLocalizations {
   /// Banner when re-generating the daily recap fails; the old text stays on screen
   ///
   /// In en, this message translates to:
-  /// **'The recap could not be refreshed. The one below is the last one Nex made.'**
+  /// **'Couldn’t refresh the recap.'**
   String get recapRefreshFailed;
 
   /// No description provided for @recapRefreshing.

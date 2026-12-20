@@ -1324,8 +1324,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Restored notes stay on this device — sync will not upload them.';
 
   @override
-  String get recapRefreshFailed =>
-      'The recap could not be refreshed. The one below is the last one Nex made.';
+  String get recapRefreshFailed => 'Couldn’t refresh the recap.';
 
   @override
   String get recapRefreshing => 'Refreshing the recap…';
