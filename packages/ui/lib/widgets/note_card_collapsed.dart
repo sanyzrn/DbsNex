@@ -58,7 +58,7 @@ class _CollapsedCardContent extends StatelessWidget {
 }
 
 /// Solid circular status badges on the lower arc. Physical left-to-right
-/// order matches the demo: attachment, priority, reminder. Only present
+/// order matches the demo: attachment, reminder. Only present
 /// badges occupy space, and they never cause the card or preview to grow.
 class _CardStatusMarks extends StatelessWidget {
   const _CardStatusMarks({
@@ -87,29 +87,6 @@ class _CardStatusMarks extends StatelessWidget {
           id: 'attachment',
           child: _AttachedMark(
             label: strings.attachedShort(note.attachmentCount),
-          ),
-        ),
-      if (note.isUrgent)
-        (
-          id: 'urgent',
-          // The card's readout already announces urgency, so the glyph stays
-          // out of semantics — its job is to be *legible*: one outlined glyph
-          // at 16px on every platform (the emoji rendered per-OEM at 14, and
-          // its Linux fallback carried a hex) in the theme's error colour
-          // (V-21).
-          child: ExcludeSemantics(
-            child: SizedBox(
-              key: const ValueKey('note-urgent-mark'),
-              width: 16,
-              height: 16,
-              child: Center(
-                child: Icon(
-                  Icons.local_fire_department_outlined,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
           ),
         ),
       if (due != null)

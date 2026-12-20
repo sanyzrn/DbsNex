@@ -108,8 +108,8 @@ class NexGridMetrics {
 ///
 /// A soft wash of the note kind's own colour — the accent's fan that tints the
 /// list's icons — fading across the tile; the kind's round mark and the
-/// note's marks (urgent, attached) at the top; then as much of the
-/// note as fits: its words, the open items of a checklist, the photo itself,
+/// attachment count at the top; then as much of the note as fits:
+/// its words, the open items of a checklist, the photo itself,
 /// a voice note's length, a link's site; and at the foot the reminder with
 /// its time, and when it was last touched.
 ///
@@ -216,7 +216,6 @@ class NexNoteGridCard extends StatelessWidget {
           ? strings.noteOfType(note.type.name)
           : '${l10n.code} · $kind',
       content.title.isNotEmpty ? content.title : content.body,
-      if (note.isUrgent) strings.urgentLabel,
       if (listMarkers && note.attachmentCount > 0)
         strings.attachedLabel(note.attachmentCount),
       if (note.dueAt case final due?)
@@ -331,26 +330,29 @@ class NexNoteGridCard extends StatelessWidget {
       selected: selected,
       label: label,
       explicitChildNodes: true,
-      child: backdrop == NexTileBackdrop.none
-          ? words(context)
-          : _MediaTile(
-              key: ValueKey('grid-media-${note.id}'),
-              note: note,
-              backdrop: backdrop,
-              kind: kind,
-              tint: tint,
-              edge: edge,
-              metrics: metrics,
-              previewWidth: previewWidth,
-              listMarkers: listMarkers,
-              strings: strings,
-              selected: selected,
-              ringing: ringing,
-              onTap: onTap,
-              onLeadingTap: onLeadingTap,
-              photos: photos,
-              fallback: words,
-            ),
+      child: NexNoteEmojiBadge(
+        emoji: note.emoji,
+        child: backdrop == NexTileBackdrop.none
+            ? words(context)
+            : _MediaTile(
+                key: ValueKey('grid-media-${note.id}'),
+                note: note,
+                backdrop: backdrop,
+                kind: kind,
+                tint: tint,
+                edge: edge,
+                metrics: metrics,
+                previewWidth: previewWidth,
+                listMarkers: listMarkers,
+                strings: strings,
+                selected: selected,
+                ringing: ringing,
+                onTap: onTap,
+                onLeadingTap: onLeadingTap,
+                photos: photos,
+                fallback: words,
+              ),
+      ),
     );
   }
 }
@@ -388,21 +390,11 @@ class _Top extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final marks = orbitGround != null
         ? const <Widget>[]
         : <Widget>[
             if (note.attachmentCount > 0)
               Icon(Icons.attach_file, size: 15, color: muted),
-            // The list card's own urgent mark, so urgency looks the same in both
-            // views.
-            if (note.isUrgent)
-              Icon(
-                key: const ValueKey('note-urgent-mark'),
-                Icons.local_fire_department_outlined,
-                size: 17,
-                color: scheme.error,
-              ),
           ];
     return Row(
       children: [

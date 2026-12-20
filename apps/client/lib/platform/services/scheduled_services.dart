@@ -189,8 +189,8 @@ extension NexScheduledServices on NexServices {
   /// business to show.
   Future<bool> pinNote(String id) => _afterLibraryWrite(worker.pinNote(id));
 
-  Future<void> setUrgent(String id, bool urgent) async {
-    await worker.setUrgent(id, urgent);
+  Future<void> setNoteEmoji(String id, String? emoji) async {
+    await worker.setNoteEmoji(id, emoji);
     await refreshTimeline();
   }
 

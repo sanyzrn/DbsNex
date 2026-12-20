@@ -57,76 +57,79 @@ class _NexDesktopNoteCardState extends State<NexDesktopNoteCard> {
         : tint.withValues(alpha: _hover ? 0.6 : 0.32);
     final snippet = note.snippetPreview;
     final content = nexSplitNoteText(note, widget.strings);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Semantics(
-          button: true,
-          selected: widget.selected,
-          // An untitled snippet shows its language where a title would be;
-          // reading "" for it says nothing at all.
-          label: content.title.isNotEmpty
-              ? content.title
-              : snippet == null
-              ? null
-              : nexCodeLanguageLabel(
-                  context,
-                  snippet.language,
-                  rawLanguage: snippet.rawLanguage,
-                ),
-          child: AnimatedContainer(
-            duration: NexMotion.of(context, NexMotion.fast),
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(NexRadius.md),
-              border: Border.all(color: line, width: selected ? 1.5 : 1),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (snippet != null ||
-                    content.title.isNotEmpty ||
-                    note.pinnedAt != null ||
-                    widget.ringing ||
-                    widget.selected != null) ...[
-                  _Title(
-                    title: content.title.isEmpty && snippet != null
-                        ? nexCodeLanguageLabel(
-                            context,
-                            snippet.language,
-                            rawLanguage: snippet.rawLanguage,
-                          )
-                        : content.title,
-                    note: note,
-                    pinned: note.pinnedAt != null,
-                    ringing: widget.ringing,
-                    selected: widget.selected,
+    return NexNoteEmojiBadge(
+      emoji: note.emoji,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Semantics(
+            button: true,
+            selected: widget.selected,
+            // An untitled snippet shows its language where a title would be;
+            // reading "" for it says nothing at all.
+            label: content.title.isNotEmpty
+                ? content.title
+                : snippet == null
+                ? null
+                : nexCodeLanguageLabel(
+                    context,
+                    snippet.language,
+                    rawLanguage: snippet.rawLanguage,
                   ),
-                  const SizedBox(height: 6),
-                ],
-                Expanded(
-                  child: _Body(note: note, text: content.body),
-                ),
-                const SizedBox(height: 8),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: 0.5),
+            child: AnimatedContainer(
+              duration: NexMotion.of(context, NexMotion.fast),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(NexRadius.md),
+                border: Border.all(color: line, width: selected ? 1.5 : 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (snippet != null ||
+                      content.title.isNotEmpty ||
+                      note.pinnedAt != null ||
+                      widget.ringing ||
+                      widget.selected != null) ...[
+                    _Title(
+                      title: content.title.isEmpty && snippet != null
+                          ? nexCodeLanguageLabel(
+                              context,
+                              snippet.language,
+                              rawLanguage: snippet.rawLanguage,
+                            )
+                          : content.title,
+                      note: note,
+                      pinned: note.pinnedAt != null,
+                      ringing: widget.ringing,
+                      selected: widget.selected,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  Expanded(
+                    child: _Body(note: note, text: content.body),
+                  ),
+                  const SizedBox(height: 8),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
                       ),
                     ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _Footer(note: note, strings: widget.strings),
+                    ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: _Footer(note: note, strings: widget.strings),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

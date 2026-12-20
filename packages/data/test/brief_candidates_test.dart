@@ -42,9 +42,19 @@ void main() {
       deviceId: 'test-device',
       rev: 1,
       syncState: SyncState.pending,
-      isUrgent: urgent,
+      emoji: urgent ? '🔥' : null,
     ),
   );
+
+  test('only fire takes priority over a dated reminder', () {
+    final dated = capture('dated', 'appointment');
+    repo.setDueAt(dated.id, DateTime.now().add(const Duration(days: 1)));
+    capture('marked', 'read later', at: DateTime.now());
+    repo.setNoteEmoji('marked', '❤️');
+    expect(repo.listBriefCandidates().first.id, dated.id);
+    repo.setNoteEmoji('marked', '🔥');
+    expect(repo.listBriefCandidates().first.id, 'marked');
+  });
 
   test('reminders, urgent notes and checklists, however old', () {
     final dated = capture('dated', 'the appointment');

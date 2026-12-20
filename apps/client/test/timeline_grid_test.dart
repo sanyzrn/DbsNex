@@ -27,7 +27,7 @@ void main() {
       await harness.services.captureText('grid note $i');
     }
     final urgent = (await harness.services.captureText('urgent with time'))!;
-    await harness.services.setUrgent(urgent.id, true);
+    await harness.services.setNoteEmoji(urgent.id, '🔥');
     await harness.services.setDueAt(
       urgent.id,
       DateTime.now().toUtc().add(const Duration(hours: 3)),
@@ -232,7 +232,7 @@ void main() {
       expect(
         find.descendant(
           of: tile,
-          matching: find.byIcon(Icons.local_fire_department_outlined),
+          matching: find.byKey(const ValueKey('note-emoji-badge')),
         ),
         findsOneWidget,
       );
@@ -251,8 +251,7 @@ void main() {
     },
   );
 
-  // Like Pin: filled while it is on, outlined while it is off (2.6.28).
-  testWidgets('urgent and remind look on in the menu when they are on', (
+  testWidgets('hold menu offers more, replaces a mark and toggles it off', (
     tester,
   ) async {
     await harness.preferences.setHoldMenuActions([NexHoldAction.remind]);
@@ -264,7 +263,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.local_fire_department), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-quick-🔥')), findsOneWidget);
     expect(find.byIcon(Icons.notifications_active), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
@@ -276,8 +275,30 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.local_fire_department_outlined), findsWidgets);
+    expect(find.byKey(const ValueKey('note-emoji-quick-❤️')), findsOneWidget);
     expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-quick-👍')), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-quick-😂')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('note-emoji-more')));
+    await tester.pumpAndSettle();
+    for (final emoji in NoteEmoji.all) {
+      expect(find.byKey(ValueKey('note-emoji-pick-$emoji')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('note-emoji-pick-😊')));
+    await tester.pumpAndSettle();
+    expect(find.text('😊'), findsOneWidget);
+    final tile = find.ancestor(
+      of: find.text('grid note 6'),
+      matching: find.byType(NexNoteGridCard),
+    );
+    for (final expected in [findsOneWidget, findsNothing]) {
+      await tester.longPress(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('note-emoji-quick-❤️')));
+      await tester.pumpAndSettle();
+      expect(find.text('😊'), findsNothing);
+      expect(find.descendant(of: tile, matching: find.text('❤️')), expected);
+    }
   });
 
   testWidgets('a scroll moves the tiles without rebuilding them (2.7.2)', (

@@ -21,14 +21,39 @@ void main() {
   Note create(String content) =>
       CaptureService(repo, deviceId: 'test').submitTextCapture(content)!;
 
+  test('legacy marks migrate once, without reviving a removed fire', () {
+    final id = create('legacy').id;
+    repo.db.execute('ALTER TABLE notes DROP COLUMN emoji');
+    repo.db.execute(
+      'ALTER TABLE notes ADD COLUMN is_urgent INTEGER NOT NULL DEFAULT 0',
+    );
+    repo.db.execute('UPDATE notes SET is_urgent = 1');
+    void reopen() {
+      db.close();
+      db = NexDatabase.open('${root.path}/nex.sqlite');
+      repo = SqliteNoteRepository(db, localDeviceId: 'test');
+    }
+
+    reopen();
+    expect(repo.getById(id)!.emoji, '🔥');
+    repo.setNoteEmoji(id, '❤️');
+    reopen();
+    expect(repo.getById(id)!.emoji, '❤️');
+    expect(repo.getById(id)!.hasFireMark, isFalse);
+    expect(() => repo.setNoteEmoji(id, 'bad'), throwsArgumentError);
+    repo.setNoteEmoji(id, null);
+    reopen();
+    expect(repo.getById(id)!.emoji, isNull);
+  });
+
   test('urgent survives reopen, is independent of Pin and preserves order', () {
     final first = create('first');
     final second = create('second');
     repo.pinNote(first.id);
     final before = repo.listTimeline().map((n) => n.id).toList();
     final at = repo.getById(second.id)!.updatedAt;
-    repo.setUrgent(second.id, true);
-    repo.setUrgent(first.id, true);
+    repo.setNoteEmoji(second.id, '🔥');
+    repo.setNoteEmoji(first.id, '🔥');
     expect(repo.listTimeline().map((n) => n.id), before);
     expect(repo.getById(first.id)!.pinnedAt, isNotNull);
     expect(repo.getById(second.id)!.pinnedAt, isNull);
@@ -36,11 +61,14 @@ void main() {
     db.close();
     db = NexDatabase.open('${root.path}/nex.sqlite');
     repo = SqliteNoteRepository(db, localDeviceId: 'test');
-    expect(repo.getById(first.id)!.isUrgent, isTrue);
-    expect(repo.getById(second.id)!.isUrgent, isTrue);
-    expect(repo.getById(first.id)!.copyWith(content: 'edit').isUrgent, isTrue);
-    repo.setUrgent(first.id, false);
-    expect(repo.getById(first.id)!.isUrgent, isFalse);
+    expect(repo.getById(first.id)!.hasFireMark, isTrue);
+    expect(repo.getById(second.id)!.hasFireMark, isTrue);
+    expect(
+      repo.getById(first.id)!.copyWith(content: 'edit').hasFireMark,
+      isTrue,
+    );
+    repo.setNoteEmoji(first.id, null);
+    expect(repo.getById(first.id)!.hasFireMark, isFalse);
     expect(repo.getById(first.id)!.pinnedAt, isNotNull);
     expect(
       repo.search(const SearchFilters(query: 'first')).single.id,
@@ -137,9 +165,9 @@ void main() {
         migrated,
         deviceId: 'test',
       ).submitTextCapture('Legacy upgraded')!;
-      expect(added.isUrgent, isFalse);
-      migrated.setUrgent(added.id, true);
-      expect(migrated.getById(added.id)!.isUrgent, isTrue);
+      expect(added.hasFireMark, isFalse);
+      migrated.setNoteEmoji(added.id, '🔥');
+      expect(migrated.getById(added.id)!.hasFireMark, isTrue);
     } finally {
       legacy.close();
     }

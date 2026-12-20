@@ -95,7 +95,7 @@ void main() {
     expect(inMore(l.details), findsOneWidget);
     expect(inMore(l.delete), findsOneWidget);
     final orderedActions = [
-      l.markUrgent,
+      l.noteEmoji,
       l.pin,
       l.setAside,
       l.threads,

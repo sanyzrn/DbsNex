@@ -241,7 +241,25 @@ CREATE TABLE IF NOT EXISTS note_tags (
     // position set by dragging in Rearrange mode. Neither is synced or
     // exported (see Note.pinnedAt / Note.sortOrder).
     _addColumnIfMissing('notes', 'pinned_at', 'TEXT');
-    _addColumnIfMissing('notes', 'is_urgent', 'INTEGER NOT NULL DEFAULT 0');
+    // Import the old priority flag exactly once, including archived and
+    // trashed notes. Clearing a reaction must survive the next open.
+    if (!db
+        .select('PRAGMA table_info(notes)')
+        .any((r) => r['name'] == 'emoji')) {
+      db.together(() {
+        final columns = db
+            .select('PRAGMA table_info(notes)')
+            .map((r) => r['name'])
+            .toSet();
+        if (columns.contains('emoji')) return;
+        db.execute('ALTER TABLE notes ADD COLUMN emoji TEXT');
+        if (columns.contains('is_urgent')) {
+          db.execute(
+            "UPDATE notes SET emoji = '🔥', is_urgent = 0 WHERE is_urgent = 1",
+          );
+        }
+      });
+    }
     _addColumnIfMissing('notes', 'sort_order', 'INTEGER');
     // Put to one side, off the home timeline: when, and until when (null =
     // until brought back). Local only, like pinned_at.
@@ -938,6 +956,7 @@ CREATE TABLE notes_rebuilt (
   reminder_acked_at TEXT,
   due_clears INTEGER,
   pinned_at TEXT,
+  emoji TEXT,
   is_urgent INTEGER NOT NULL DEFAULT 0,
   set_aside_at TEXT,
   set_aside_until TEXT,

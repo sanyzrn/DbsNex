@@ -3,13 +3,6 @@ part of '../note_detail_sheet.dart';
 /// What can be done to the note from its sheet: copy, share, open, edit,
 /// remind, tag, pin.
 extension _DetailActions on _NoteDetailSheetState {
-  Future<void> _toggleUrgent() async {
-    final note = _note;
-    if (note == null) return;
-    await widget.services.setUrgent(note.id, !note.isUrgent);
-    await _reload();
-  }
-
   Future<void> _pickThreads(String noteId) async {
     final changed = await showThreadPicker(
       context,
@@ -607,6 +600,18 @@ extension _DetailActions on _NoteDetailSheetState {
       !preferences.isNoteExpanded(noteId),
     );
     if (mounted) _rebuild(() {});
+  }
+
+  Future<void> _pickEmoji() async {
+    final note = _note;
+    if (note == null) return;
+    final picked = await showNoteEmojiPicker(context, note.emoji);
+    if (!mounted || picked == null || _note?.id != note.id) return;
+    await widget.services.setNoteEmoji(
+      note.id,
+      picked == note.emoji ? null : picked,
+    );
+    if (mounted) await _reload();
   }
 
   Future<void> _togglePin() async {

@@ -220,8 +220,8 @@ class _Worker {
         ),
       ),
       _DbCommand.pinNote => repo.pinNote(arg('id')! as String),
-      _DbCommand.setUrgent => NexDbWorker._voided(
-        () => repo.setUrgent(arg('id')! as String, arg('urgent')! as bool),
+      _DbCommand.setNoteEmoji => NexDbWorker._voided(
+        () => repo.setNoteEmoji(arg('id')! as String, arg('emoji') as String?),
       ),
       _DbCommand.unpinNote => NexDbWorker._voided(
         () => repo.unpinNote(arg('id')! as String),

@@ -243,8 +243,8 @@ mixin _DbClient implements NexDb {
       _send<bool>(_DbCommand.pinNote, {'id': id});
 
   @override
-  Future<void> setUrgent(String id, bool urgent) =>
-      _send<void>(_DbCommand.setUrgent, {'id': id, 'urgent': urgent});
+  Future<void> setNoteEmoji(String id, String? emoji) =>
+      _send<void>(_DbCommand.setNoteEmoji, {'id': id, 'emoji': emoji});
 
   @override
   Future<NexNudgeSnapshot> nudgeSnapshot() =>

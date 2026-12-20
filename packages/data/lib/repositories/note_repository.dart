@@ -139,7 +139,7 @@ class SqliteNoteRepository implements NoteRepository {
     final now = _now().toUtc();
     final categories = [
       (
-        where: 'is_urgent = 1',
+        where: "emoji = '🔥'",
         order: 'updated_at DESC',
         args: <Object?>[],
         limit: 200,
@@ -429,7 +429,7 @@ class SqliteNoteRepository implements NoteRepository {
 INSERT INTO notes (
   id, type, content, media_uri, media_hash, duration_ms,
   created_at, updated_at, deleted_at, device_id, rev, sync_state,
-  caption, title, link_excerpt, mime_type, is_urgent,
+  caption, title, link_excerpt, mime_type, emoji,
   transcript_text, ocr_text, summary_text
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ''',
@@ -450,7 +450,7 @@ INSERT INTO notes (
           note.title,
           note.linkExcerpt,
           note.mimeType,
-          note.isUrgent ? 1 : 0,
+          note.emoji,
           note.transcriptText,
           note.ocrText,
           note.summaryText,
@@ -702,10 +702,15 @@ WHERE id = ? AND deleted_at IS NULL
       db.execute('UPDATE notes SET pinned_at = NULL WHERE id = ?', [noteId]);
 
   /// Local metadata only: keep timestamps, ordering, content and Pin intact.
-  void setUrgent(String noteId, bool urgent) => db.execute(
-    'UPDATE notes SET is_urgent = ? WHERE id = ? AND deleted_at IS NULL',
-    [urgent ? 1 : 0, noteId],
-  );
+  void setNoteEmoji(String noteId, String? emoji) {
+    if (emoji != null && !NoteEmoji.accepts(emoji)) {
+      throw ArgumentError.value(emoji, 'emoji');
+    }
+    db.execute(
+      'UPDATE notes SET emoji = ? WHERE id = ? AND deleted_at IS NULL AND emoji IS NOT ?',
+      [emoji, noteId, emoji],
+    );
+  }
 
   int pinnedNoteCount() =>
       db
@@ -2788,7 +2793,7 @@ SELECT * FROM (
   WHERE deleted_at IS NULL
     AND $_notSetAside
     AND $_notWaiting
-    AND (due_at IS NOT NULL OR is_urgent = 1 OR type = 'checklist'
+    AND (due_at IS NOT NULL OR emoji = '🔥' OR type = 'checklist'
          OR updated_at >= ?)
   UNION
   SELECT * FROM (
@@ -2800,7 +2805,7 @@ SELECT * FROM (
     LIMIT 200
   )
 )
-ORDER BY is_urgent DESC, (due_at IS NULL), due_at ASC, updated_at DESC
+ORDER BY (emoji IS '🔥') DESC, (due_at IS NULL), due_at ASC, updated_at DESC
 ''',
       [nowIso, nowIso, recentIso, nowIso, nowIso],
     );

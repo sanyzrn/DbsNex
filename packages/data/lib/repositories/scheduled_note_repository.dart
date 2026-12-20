@@ -224,7 +224,9 @@ class SqliteScheduledNoteRepository {
         transcriptText: _text(metadata, 'transcript_text'),
         linkExcerpt: _text(metadata, 'link_excerpt'),
         mimeType: _text(metadata, 'mime_type'),
-        isUrgent: metadata['is_urgent'] == 1,
+        emoji:
+            _text(metadata, 'emoji') ??
+            (metadata['is_urgent'] == 1 ? NoteEmoji.fire : null),
         createdAt: scheduled.releaseAt,
         updatedAt: scheduled.releaseAt,
         deviceId: _notes.localDeviceId ?? '',
