@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Unpinning in Home closes the gap smoothly.** The next cards fill the space, even when removing the final pinned card. Your place stays put when the shelf is offscreen.
+
 - **Consistent rounded scroll edges.** On Home, cards keep a rounded scroll edge before tags stick; once they stick, the curve sits below the tags without cutting them off. More settings and module pages now use the same style, with their controls kept in place.
 
 ## v2.12.21

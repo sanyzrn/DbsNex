@@ -602,7 +602,7 @@ extension _TimelineBody on TimelineScreenState {
         beforeLayout == _cardMorph._layout &&
         widget.preferences.timelineGrid &&
         beforeGroups != null) {
-      _gridMotion.pinDepartures(_cardMorph.newlyPinned, beforeGroups);
+      _gridMotion.reflowPins(_cardMorph, beforeGroups);
     }
     final cardStrings = nexCardStrings(
       context,
@@ -614,9 +614,11 @@ extension _TimelineBody on TimelineScreenState {
       else if (widget.preferences.timelineGrid)
         ..._gridSlivers(groups, l10n)
       else ...[
+        ?_cardMorph._unpin.spacer,
         for (final group in groups)
           _GroupSliver(
             key: ValueKey(group.key),
+            measureKey: _cardMorph._unpin.measureKeyFor(group.key),
             screen: this,
             group: group,
             folds: _groupFoldPulse,
@@ -656,9 +658,8 @@ extension _TimelineBody on TimelineScreenState {
     canAnimatePinDeparture: (row) {
       final anchor = _cardMorph.anchor;
       final id = row.note?.id;
-      if (anchor == null ||
-          id == null ||
-          !_cardMorph.newlyPinned.contains(id)) {
+      if (anchor == null || id == null) return false;
+      if (!_cardMorph._unpin.departs(group.key, id, _cardMorph.newlyPinned)) {
         return false;
       }
       final card = _cardMorph.cards[(group.key, id)];
