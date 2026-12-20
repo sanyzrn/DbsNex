@@ -6,7 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
-- **Emoji on cards.** Hold a card to pick one of three quick emoji. Tap the arrow to expand the strip in place and see all 20. You can also use More actions in item details. Pick the same emoji again to remove it. Formerly urgent items become 🔥, the only emoji that gives priority in recap and Daily Nudge.
+- **Card marks.** Hold a card to pick a mark or tap the arrow to see all 20. You can also choose **More actions → Mark** in item details. Pick the same mark again to remove it. Formerly urgent items now show 🔥.
 - **A more vivid Damavand.** Tilt your Android phone gently to see nearby trees move against the peak. Sunlight and moonlight shimmer on the lake, and a band of stars crosses the clear night sky.
 - **Smoother theme changes and note details.** Switching between Light, Dark, Night and patterned themes does less work during the transition. The detail panel reuses its contents as it moves, and bright photos no longer show thin light lines at the edges while scrolling.
 

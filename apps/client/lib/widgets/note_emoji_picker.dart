@@ -234,14 +234,6 @@ class _PaletteState extends State<_Palette> {
               },
             ),
           ),
-          const SizedBox(height: NexSpacing.sm),
-          Text(
-            l.noteEmojiPriority,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
         ],
       ),
     );

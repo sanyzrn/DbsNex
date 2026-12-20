@@ -63,7 +63,7 @@ To work on several notes at once, tap a card's round icon — the mark of its ki
 
 ![The home timeline](home.webp)
 
-**Emoji.** Hold a card to see three quick emoji above the menu. Tap the arrow to expand the strip in place and see all 20. Tap outside the emoji or press Back to return to the menu. You can also choose **More actions → Emoji** in item details. One mark appears on the bottom edge of the card. Choose the same emoji again to remove it. Only 🔥 gives priority in recap and Daily Nudge. Marks stay on this device and leave pins and card order unchanged.
+**Mark.** Hold a card to see three quick marks above the menu. Tap the arrow to expand the strip in place and see all 20. Tap outside the strip or press Back to return to the menu. You can also choose **More actions → Mark** in item details. One mark appears on the bottom edge of the card. Choose the same mark again to remove it. Marks stay on this device and leave pins and card order unchanged.
 
 All collapsed cards share the selected density’s height at the current text size, including photos, links, checklists, voice and text-note captions. A caption uses the last preview line in secondary grey instead of adding height. The separate status area leaves less width for the preview; reminder wording shortens before its icon is shown alone. Open a note for the complete content, or use Show in full to expand supported previews.
 

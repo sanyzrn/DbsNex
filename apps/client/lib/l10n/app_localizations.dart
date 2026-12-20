@@ -10811,26 +10811,20 @@ abstract class AppLocalizations {
   /// No description provided for @noteEmoji.
   ///
   /// In en, this message translates to:
-  /// **'Emoji'**
+  /// **'Mark'**
   String get noteEmoji;
 
   /// No description provided for @noteEmojiMore.
   ///
   /// In en, this message translates to:
-  /// **'More emoji'**
+  /// **'More marks'**
   String get noteEmojiMore;
 
   /// No description provided for @noteEmojiRemove.
   ///
   /// In en, this message translates to:
-  /// **'Remove emoji'**
+  /// **'Remove mark'**
   String get noteEmojiRemove;
-
-  /// No description provided for @noteEmojiPriority.
-  ///
-  /// In en, this message translates to:
-  /// **'Only 🔥 gets priority in recap and Daily Nudge.'**
-  String get noteEmojiPriority;
 
   /// No description provided for @commitmentMarkOccurrence.
   ///

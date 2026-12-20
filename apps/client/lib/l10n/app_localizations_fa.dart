@@ -6834,16 +6834,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filterUntagged => 'بدون تگ';
 
   @override
-  String get noteEmoji => 'ایموجی';
+  String get noteEmoji => 'نشان';
 
   @override
-  String get noteEmojiMore => 'ایموجی‌های بیشتر';
+  String get noteEmojiMore => 'نشان‌های بیشتر';
 
   @override
-  String get noteEmojiRemove => 'حذف ایموجی';
-
-  @override
-  String get noteEmojiPriority => 'فقط 🔥 در مرور و تلنگر روزانه اولویت دارد.';
+  String get noteEmojiRemove => 'حذف نشان';
 
   @override
   String get commitmentMarkOccurrence => 'ثبت انجام این نوبت';
