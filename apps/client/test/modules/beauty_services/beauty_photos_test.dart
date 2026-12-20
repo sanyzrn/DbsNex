@@ -159,6 +159,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
   }
 
+  // The camera and gallery both copy a real file before publishing its
+  // reference. Wait for the field to rebuild instead of assuming a fixed
+  // number of frames is enough for disk I/O on the runner.
+  Future<void> pickAndWaitForThumbnail(
+    WidgetTester tester,
+    Finder source,
+  ) async {
+    final thumbnail = find.byKey(const ValueKey('notebook-photo-thumb-photo'));
+    expect(thumbnail, findsNothing);
+    await tester.tap(source);
+    final elapsed = Stopwatch()..start();
+    while (thumbnail.evaluate().isEmpty &&
+        elapsed.elapsed < const Duration(seconds: 5)) {
+      await realTime(tester, rounds: 1);
+    }
+    expect(thumbnail, findsOneWidget);
+  }
+
   Future<void> openScreen(WidgetTester tester) async {
     // A fresh tree: a re-pumped home does not undo a pushed route, and the
     // pages route would sit on top of the landing this opens.
@@ -219,13 +237,7 @@ void main() {
     await openDetails(tester);
     final gallery = find.byKey(const ValueKey('notebook-photo-gallery-photo'));
     await reveal(tester, gallery);
-    // The pick and the copy run on the platform's own loop, so the tap
-    // itself is given to it, the way the kit's own end-to-end test taps.
-    await tester.runAsync(() async {
-      await tester.tap(gallery);
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-    });
-    await realTime(tester, rounds: 12);
+    await pickAndWaitForThumbnail(tester, gallery);
     final field = find.byKey(const ValueKey('notebook-field-photo'));
     await tester.ensureVisible(field);
     final controller = (tester.widget(
@@ -437,18 +449,13 @@ void main() {
       };
       addTearDown(() => notebookCameraOverride = null);
 
-      await tester.tap(cameraChip);
-      await realTime(tester, rounds: 10);
+      await pickAndWaitForThumbnail(tester, cameraChip);
 
       expect(customCalls, 1);
       expect(
         picker.sources,
         isEmpty,
         reason: 'Take photo must not route through MediaPicker camera',
-      );
-      expect(
-        find.byKey(const ValueKey('notebook-photo-thumb-photo')),
-        findsOneWidget,
       );
       final afterCamera = nexInputController(
         tester,
@@ -462,15 +469,11 @@ void main() {
         find.byKey(const ValueKey('notebook-photo-remove-photo')),
       );
       await settleNotebook(tester);
-      await tester.tap(
+      await pickAndWaitForThumbnail(
+        tester,
         find.byKey(const ValueKey('notebook-photo-gallery-photo')),
       );
-      await realTime(tester, rounds: 10);
       expect(picker.sources, [MediaSource.gallery]);
-      expect(
-        find.byKey(const ValueKey('notebook-photo-thumb-photo')),
-        findsOneWidget,
-      );
     },
   );
 }
