@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **A day on Damavand.** In Modules, try the animated landscape at different times of day, in four seasons and eight weather conditions. The preview works offline.
+
 ## v2.12.22
 
 - **Home recedes gently when you open a note.** Rounded corners, soft blur and a tint that follows your accent colour keep the note in focus. Home returns to its normal size when you close the sheet.

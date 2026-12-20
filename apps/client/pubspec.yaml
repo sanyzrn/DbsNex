@@ -167,6 +167,7 @@ flutter:
   generate: true
   assets:
     - assets/branding/
+    - assets/damavand/
     # Bundled rather than fetched: a separate releases repo may have no
     # history published yet, and the changelog screen should never depend on
     # a network round trip to show what shipped.
