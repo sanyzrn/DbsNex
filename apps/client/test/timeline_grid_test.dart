@@ -66,6 +66,24 @@ void main() {
     });
   }
 
+  testWidgets('pinned cards have no pin icon at any grid size', (tester) async {
+    final note = (await harness.services.captureText('Pinned note'))!;
+    expect(await harness.services.pinNote(note.id), isTrue);
+    await harness.services.refreshTimeline();
+    await open(tester);
+
+    final tile = find.byKey(ValueKey('grid-${note.id}'));
+    for (final density in NexCardDensity.values) {
+      await harness.preferences.setCardDensity(density);
+      await tester.pumpAndSettle();
+      expect(tester.widget<NexNoteGridCard>(tile).note.pinnedAt, isNotNull);
+      expect(
+        find.descendant(of: tile, matching: find.byIcon(Icons.push_pin)),
+        findsNothing,
+      );
+    }
+  });
+
   testWidgets('checklist ring stays inside its bounds at every grid size', (
     tester,
   ) async {
