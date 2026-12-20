@@ -362,10 +362,7 @@ class _VaultAttachmentViewState extends State<_VaultAttachmentView> {
     // route because a photo is zoomed full screen, not because it should
     // outlive the unlock that decrypted it.
     final screen = context.findAncestorStateOfType<_VaultScreenState>();
-    final route = NexPageRoute<void>(
-      builder: (_) => NexPhotoViewer.memory(bytes),
-      swipeBackEnabled: false,
-    );
+    final route = NexPhotoRoute(builder: (_) => NexPhotoViewer.memory(bytes));
     if (screen != null) {
       screen._pushPrivate(route);
     } else {

@@ -27,10 +27,9 @@ void main() {
         l10n.greetingNightC,
       ];
       for (final phrase in phrases) {
-        if (language == 'fa') {
-          final named = phrase('سعید');
-          expect(named, matches(RegExp(r'^.+سعید[، ]+.+$')));
-        }
+        final name = language == 'fa' ? 'سعید' : 'Saeed';
+        final named = phrase(name);
+        expect(named, matches(RegExp('^.+$name[,، ]+.+\$')));
         final text = nexUnnamedGreeting(phrase);
         expect(text, isNot(contains('\u0000')));
         expect(text, isNot(matches(RegExp(r'[,،]\s*[?؟]?$'))), reason: text);
@@ -43,11 +42,17 @@ void main() {
   test('the slot and its comma go, the question mark stays', () async {
     final en = await AppLocalizations.delegate.load(const Locale('en'));
     final fa = await AppLocalizations.delegate.load(const Locale('fa'));
-    expect(nexUnnamedGreeting(en.greetingAfternoonB), "How's your day going?");
+    expect(
+      nexUnnamedGreeting(en.greetingAfternoonB),
+      "Hey, how's your day going?",
+    );
     // The slot in the middle of a phrase (2.4.0): the space before it goes.
     expect(nexUnnamedGreeting(fa.greetingMorningB), 'صبح بخیر، امروزت روشن');
-    expect(nexUnnamedGreeting(en.greetingNight), 'Still up?');
-    expect(nexUnnamedGreeting(en.greetingMorning), 'Good morning');
+    expect(nexUnnamedGreeting(en.greetingNight), 'Hey, still up?');
+    expect(
+      nexUnnamedGreeting(en.greetingMorning),
+      'Morning, hope today starts well',
+    );
     expect(nexUnnamedGreeting(fa.greetingNight), 'خب، هنوز بیداری؟');
   });
 

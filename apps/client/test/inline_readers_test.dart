@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/route_observer.dart';
+import 'package:nex_client/platform/tile_previews.dart';
 import 'package:nex_client/widgets/pdf_reader.dart';
 import 'package:nex_client/widgets/video_player.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -444,6 +445,28 @@ void main() {
     expect(find.textContaining('cannot be shown'), findsOneWidget);
     await tester.tap(find.byTooltip('Open in another app'));
     expect(external, 1);
+  });
+
+  readerTest('video details reuse only the matching tile poster', (
+    tester,
+  ) async {
+    addTearDown(NexTilePreviews.clear);
+    NexTilePreviews.debugRemember('/cached.mp4', frame: png);
+    NexTilePreviews.debugRemember('/retry.mp4', none: true);
+    final requests = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'videoPreview') {
+        requests.add((call.arguments as Map)['path'] as String);
+      }
+      return null;
+    });
+    await show(tester, NexVideoPlayer(path: '/cached.mp4', onOpen: () {}));
+    expect(requests, isEmpty);
+    final poster = tester.widget<Image>(find.byType(Image));
+    expect((poster.image as MemoryImage).bytes, same(png));
+    await show(tester, NexVideoPlayer(path: '/retry.mp4', onOpen: () {}));
+    expect(requests, ['/retry.mp4']);
+    expect(find.byType(Image), findsNothing);
   });
 
   readerTest('a video without a poster marks the kind at the corner', (

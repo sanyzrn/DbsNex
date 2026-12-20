@@ -22,7 +22,7 @@ import '../widgets/nex_time_picker.dart';
 import '../platform/display_date.dart';
 import '../widgets/nex_text_field.dart';
 import 'camera_sheet.dart';
-import 'photo_crop_screen.dart';
+import 'profile/profile_photo_editor.dart';
 import 'profile/profile_header.dart';
 import 'profile/profile_portrait.dart';
 
@@ -169,7 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       final cropped = await Navigator.of(context).push<Uint8List>(
         NexPageRoute(
           swipeBackEnabled: false,
-          builder: (_) => PhotoCropScreen(image: original, profileAvatar: true),
+          builder: (_) => ProfilePhotoEditor(image: original),
         ),
       );
       if (!mounted || cropped == null) return;

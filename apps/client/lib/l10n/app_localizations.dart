@@ -3197,25 +3197,25 @@ abstract class AppLocalizations {
   /// Timeline title before noon
   ///
   /// In en, this message translates to:
-  /// **'Good morning, {name}'**
+  /// **'Morning, {name}, hope today starts well'**
   String greetingMorning(String name);
 
   /// Timeline title in the afternoon
   ///
   /// In en, this message translates to:
-  /// **'Good afternoon, {name}'**
+  /// **'Hey {name}, hope your afternoon’s going well'**
   String greetingAfternoon(String name);
 
   /// Timeline title in the evening
   ///
   /// In en, this message translates to:
-  /// **'Good evening, {name}'**
+  /// **'Evening, {name}, hope you can unwind'**
   String greetingEvening(String name);
 
   /// Timeline title late at night
   ///
   /// In en, this message translates to:
-  /// **'Still up, {name}?'**
+  /// **'Hey {name}, still up?'**
   String greetingNight(String name);
 
   /// Toast raised when a background update download completes
@@ -3227,49 +3227,49 @@ abstract class AppLocalizations {
   /// Second morning greeting variant
   ///
   /// In en, this message translates to:
-  /// **'Rise and shine, {name}'**
+  /// **'Hey {name}, ready for a fresh start?'**
   String greetingMorningB(String name);
 
   /// Third morning greeting variant
   ///
   /// In en, this message translates to:
-  /// **'A brand-new day, {name}'**
+  /// **'Glad you\'re here, {name}, for a fresh start'**
   String greetingMorningC(String name);
 
   /// Second afternoon greeting variant
   ///
   /// In en, this message translates to:
-  /// **'How\'s your day going, {name}?'**
+  /// **'Hey {name}, how\'s your day going?'**
   String greetingAfternoonB(String name);
 
   /// Third afternoon greeting variant
   ///
   /// In en, this message translates to:
-  /// **'Halfway through the day, {name}'**
+  /// **'Hey {name}, time for a midday breather?'**
   String greetingAfternoonC(String name);
 
   /// Second evening greeting variant
   ///
   /// In en, this message translates to:
-  /// **'How was your day, {name}?'**
+  /// **'Hey {name}, how was your day?'**
   String greetingEveningB(String name);
 
   /// Third evening greeting variant
   ///
   /// In en, this message translates to:
-  /// **'Time to slow down, {name}'**
+  /// **'Hey {name}, ready to slow down?'**
   String greetingEveningC(String name);
 
   /// Second late-night greeting variant
   ///
   /// In en, this message translates to:
-  /// **'Hello, night owl {name}'**
+  /// **'Hey {name}, hope the night’s treating you well'**
   String greetingNightB(String name);
 
   /// Third late-night greeting variant
   ///
   /// In en, this message translates to:
-  /// **'Get some rest soon, {name}'**
+  /// **'Hey {name}, get some rest when you can'**
   String greetingNightC(String name);
 
   /// No description provided for @backupStatusNone.

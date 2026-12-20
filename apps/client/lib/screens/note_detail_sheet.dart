@@ -153,8 +153,6 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   Note? _note;
   List<TagSuggestion> _suggestions = const [];
 
-  int _pinnedNoteCount = 0;
-
   /// The threads this note is in, shown beside its tags.
   List<NoteThread> _threads = const [];
 
@@ -315,9 +313,8 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   Future<void> _reload() async {
     // Together rather than one after another: three round trips to the
     // database worker, none of which needs another's answer.
-    final (loaded, pinnedNoteCount, threads, attachments) = await (
+    final (loaded, threads, attachments) = await (
       widget.services.getById(widget.noteId),
-      widget.services.pinnedNoteCount(),
       widget.services.threadsForNote(widget.noteId),
       widget.services.attachmentsFor(widget.noteId),
     ).wait;
@@ -330,17 +327,14 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       source = _translationSource(loaded);
       TranslateSheet.invalidate(loaded.id, source);
     }
-    // Quiet when the answer has not moved: this reload follows the thread
-    // page or the thread picker closing — mid pop-transition — and a fresh
-    // set of identical rows was a full repaint of the sheet for nothing.
-    // The first read (or a note that vanished underneath the sheet) is
-    // always a change; so is a translation the source has moved under.
+    // Home supplies the note for the first frame. Avoid rebuilding its body
+    // mid-transition if the database confirms it, including on the first
+    // read. A missing note must still replace a skeleton or stale preview.
+    _read = true;
     final unchanged =
-        _read &&
         loaded != null &&
         _note != null &&
         nexSameNote(_note!, loaded) &&
-        _pinnedNoteCount == pinnedNoteCount &&
         _sameThreads(_threads, threads) &&
         _sameAttachments(_attachments, attachments) &&
         !(_translationRequested && _translationText != source);
@@ -354,10 +348,8 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             if (_activeAiResult == 'translation') _activeAiResult = null;
           }
         }
-        _pinnedNoteCount = pinnedNoteCount;
         _threads = threads;
         _attachments = attachments;
-        _read = true;
       });
     }
     final note = _note;

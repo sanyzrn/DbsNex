@@ -1,19 +1,21 @@
 part of '../note_detail_sheet.dart';
 
-/// An image that arrived as a file rather than through the camera.
-///
-/// The same picture in the same app looked entirely different depending on
-/// which door it came in by: one captured or picked was shown full width and
-/// opened into the viewer, and one dropped on the share sheet was a filename
-/// and a byte count. Same picture, same gesture, same viewer, either way now.
-// Decode to the display width only. Giving both cache dimensions forces an
-// exact resize and changes a portrait photo's aspect ratio before BoxFit runs.
-// Some widget hosts report zero width while measuring; let Image.file choose
-// its own decode size in that case.
-int? _imageCacheWidth(BuildContext context) {
-  final pixels =
-      MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
-  return pixels >= 1 ? pixels.round() : null;
+const _previewHeight = 220.0;
+
+// Bound both dimensions without stretching portrait photos. Width alone
+// decodes tall screenshots far beyond the visible preview. The gallery
+// still opens the original file.
+ImageProvider _previewImage(BuildContext context, String path) {
+  final file = FileImage(File(path));
+  final ratio = MediaQuery.devicePixelRatioOf(context);
+  final width = (MediaQuery.sizeOf(context).width * ratio).round();
+  if (width < 1) return file;
+  return ResizeImage(
+    file,
+    width: width,
+    height: math.max(1, (_previewHeight * ratio).round()),
+    policy: ResizeImagePolicy.fit,
+  );
 }
 
 /// Whether [path] starts with a recognized raster image header.
@@ -162,12 +164,8 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
       onTap();
       return;
     }
-    Navigator.of(context).push(
-      NexPageRoute<void>(
-        builder: (_) => NexPhotoViewer.file(widget.path),
-        swipeBackEnabled: false,
-      ),
-    );
+    Navigator.of(context)
+        .push(NexPhotoRoute(builder: (_) => NexPhotoViewer.file(widget.path)));
   }
 
   @override
@@ -182,7 +180,7 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
         child: SizedBox(
-          height: 220,
+          height: _previewHeight,
           child: Center(
             child: Text(
               l10n.mediaUnavailable,
@@ -201,13 +199,12 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
         onTap: _openViewer,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(NexRadius.md),
-          child: Image.file(
-            File(path),
+          child: Image(
+            image: _previewImage(context, path),
             semanticLabel: l10n.photo,
             fit: BoxFit.contain,
-            height: 220,
+            height: _previewHeight,
             width: double.infinity,
-            cacheWidth: _imageCacheWidth(context),
             // A file named `.png` that is not one lands here as a decode
             // failure rather than as a crash.
             errorBuilder: (_, _, _) {

@@ -12,6 +12,36 @@ import 'package:nex_ui/nex_ui.dart';
 import 'support/nex_harness.dart';
 
 void main() {
+  for (final stale in [false, true]) {
+    testWidgets('first read only rebuilds a changed long note (stale=$stale)', (
+      tester,
+    ) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      final note = (await h.services.captureText('A long paragraph. ' * 500))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexSoftLightTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NoteDetailSheet(
+              services: h.services,
+              noteId: note.id,
+              initialNote: stale ? note.copyWith(content: 'Old text') : note,
+            ),
+          ),
+        ),
+      );
+      final body = find.byType(FoldedNote);
+      final first = tester.widget<FoldedNote>(body);
+      await tester.pumpAndSettle();
+      final confirmed = tester.widget<FoldedNote>(body);
+      expect(confirmed.text, note.content);
+      expect(confirmed, stale ? isNot(same(first)) : same(first));
+    });
+  }
+
   testWidgets('large toolbar labels get room and More opens by its trigger', (
     tester,
   ) async {

@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/route_observer.dart';
+import '../platform/tile_previews.dart';
 import '../platform/video_preview.dart';
 import 'card_audio.dart';
 import 'inline_video_frame.dart';
@@ -70,8 +71,17 @@ class _NexVideoPlayerState extends State<NexVideoPlayer>
 
   Future<void> _loadPoster() async {
     final generation = _generation;
+    // Use the tile's frame immediately. A missing or failed thumbnail
+    // still gets a fresh attempt when the video is opened.
+    final cached = NexTilePreviews.knownFrame(widget.path)?.bytes;
+    if (cached != null) {
+      _poster = cached;
+      return;
+    }
     final poster = await NexVideoPreview.poster(widget.path);
-    if (mounted && generation == _generation) setState(() => _poster = poster);
+    if (mounted && generation == _generation && poster != null) {
+      setState(() => _poster = poster);
+    }
   }
 
   void _retire() {

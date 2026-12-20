@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 import '../l10n/app_localizations.dart';
 import '../platform/export_cache.dart' show discardPickedCopy;
 import '../screens/camera_sheet.dart' show nexTakePhoto;
-import '../widgets/photo_viewer.dart' show NexPhotoViewer;
+import '../widgets/photo_viewer.dart' show NexPhotoRoute, NexPhotoViewer;
 import 'nex_module_store.dart';
 
 /// The shared photo path for stored modules: camera or gallery through the
@@ -136,9 +136,8 @@ class NexModulePhotoField extends StatelessWidget {
           IconButton(
             key: ValueKey('nex-photo-open-$fieldKey'),
             tooltip: openLabel ?? l10n.photo,
-            onPressed: () => Navigator.of(context).push(
-              NexPageRoute<void>(builder: (_) => NexPhotoViewer.file(path)),
-            ),
+            onPressed: () => Navigator.of(context)
+                .push(NexPhotoRoute(builder: (_) => NexPhotoViewer.file(path))),
             icon: const Icon(Icons.open_in_new_outlined),
           ),
           IconButton(

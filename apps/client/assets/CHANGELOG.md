@@ -6,7 +6,19 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+## v2.12.23
+
+- **Frame your profile photo before saving.** Rotate or mirror the photo without losing your zoom or position. The Save button sits beside both tools.
+
+- **Swipe down to close a photo.** The photo continues straight down as the previous screen comes into view. Opening a photo or tapping Back uses a gentle fade.
+
+- **Item details open more smoothly.** Opening photos, videos and long notes takes less work as the panel slides up.
+
 - **A day on Damavand.** In Modules, try the animated landscape at different times of day, in four seasons and eight weather conditions. The preview works offline.
+
+- **Converter has a new layout.** Dates, Units and Sizes show the result more prominently, with redesigned pickers and inputs that stay in reach when the keyboard opens.
+
+- **A warmer English welcome.** Home uses your name naturally inside the line, including in AI-written greetings.
 
 ## v2.12.22
 

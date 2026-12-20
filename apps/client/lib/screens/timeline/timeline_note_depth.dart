@@ -43,7 +43,9 @@ mixin _TimelineNoteDepth on State<TimelineScreen> {
 
   Widget _withNoteDepth(Widget home) => ValueListenableBuilder(
     valueListenable: _noteDepth,
-    child: home,
+    // Keep Home's display list separate from the moving clip and transform.
+    // A full-screen animated blur would filter every visible card each frame.
+    child: RepaintBoundary(child: home),
     builder: (context, animation, child) => AnimatedBuilder(
       animation: animation ?? kAlwaysDismissedAnimation,
       child: child,
@@ -54,9 +56,8 @@ mixin _TimelineNoteDepth on State<TimelineScreen> {
         final scale = 1 - .035 * t;
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
         const corner = (NexRadius.xl + NexRadius.pill) / 2;
-        final blur = 2.5 * t;
         // A little contrast behind Home keeps its corners visible on flat
-        // themes. Leave the filter and clipping disabled while at rest.
+        // themes. Leave clipping disabled while at rest.
         return ColoredBox(
           color: Theme.of(context).colorScheme.onSurface
               .withValues(alpha: .12 * t),
@@ -68,15 +69,7 @@ mixin _TimelineNoteDepth on State<TimelineScreen> {
             child: ClipRRect(
               clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
               borderRadius: BorderRadius.circular(corner * t),
-              child: ImageFiltered(
-                enabled: t > 0,
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: blur,
-                  sigmaY: blur,
-                  tileMode: ui.TileMode.clamp,
-                ),
-                child: child,
-              ),
+              child: child,
             ),
           ),
         );

@@ -1195,22 +1195,22 @@
   "@yourNamePlaceholder": {
     "description": "Placeholder in the name field"
   },
-  "greetingMorning": "Good morning, {name}",
+  "greetingMorning": "Morning, {name}, hope today starts well",
   "@greetingMorning": {
     "description": "Timeline title before noon",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingAfternoon": "Good afternoon, {name}",
+  "greetingAfternoon": "Hey {name}, hope your afternoon’s going well",
   "@greetingAfternoon": {
     "description": "Timeline title in the afternoon",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingEvening": "Good evening, {name}",
+  "greetingEvening": "Evening, {name}, hope you can unwind",
   "@greetingEvening": {
     "description": "Timeline title in the evening",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingNight": "Still up, {name}?",
+  "greetingNight": "Hey {name}, still up?",
   "@greetingNight": {
     "description": "Timeline title late at night",
     "placeholders": { "name": { "type": "String" } }
@@ -1219,42 +1219,42 @@
   "@updateDownloadedToast": {
     "description": "Toast raised when a background update download completes"
   },
-  "greetingMorningB": "Rise and shine, {name}",
+  "greetingMorningB": "Hey {name}, ready for a fresh start?",
   "@greetingMorningB": {
     "description": "Second morning greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingMorningC": "A brand-new day, {name}",
+  "greetingMorningC": "Glad you're here, {name}, for a fresh start",
   "@greetingMorningC": {
     "description": "Third morning greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingAfternoonB": "How's your day going, {name}?",
+  "greetingAfternoonB": "Hey {name}, how's your day going?",
   "@greetingAfternoonB": {
     "description": "Second afternoon greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingAfternoonC": "Halfway through the day, {name}",
+  "greetingAfternoonC": "Hey {name}, time for a midday breather?",
   "@greetingAfternoonC": {
     "description": "Third afternoon greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingEveningB": "How was your day, {name}?",
+  "greetingEveningB": "Hey {name}, how was your day?",
   "@greetingEveningB": {
     "description": "Second evening greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingEveningC": "Time to slow down, {name}",
+  "greetingEveningC": "Hey {name}, ready to slow down?",
   "@greetingEveningC": {
     "description": "Third evening greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingNightB": "Hello, night owl {name}",
+  "greetingNightB": "Hey {name}, hope the night’s treating you well",
   "@greetingNightB": {
     "description": "Second late-night greeting variant",
     "placeholders": { "name": { "type": "String" } }
   },
-  "greetingNightC": "Get some rest soon, {name}",
+  "greetingNightC": "Hey {name}, get some rest when you can",
   "@greetingNightC": {
     "description": "Third late-night greeting variant",
     "placeholders": { "name": { "type": "String" } }

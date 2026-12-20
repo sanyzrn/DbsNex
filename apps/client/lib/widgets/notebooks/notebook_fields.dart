@@ -292,7 +292,7 @@ class _NotebookPhotoActions extends StatelessWidget {
 
   Future<void> open(BuildContext context, String path) =>
       Navigator.of(context)
-          .push(NexPageRoute<void>(builder: (_) => NexPhotoViewer.file(path)));
+          .push(NexPhotoRoute(builder: (_) => NexPhotoViewer.file(path)));
 
   @override
   Widget build(BuildContext context) {
