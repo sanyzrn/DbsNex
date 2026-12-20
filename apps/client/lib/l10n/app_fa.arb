@@ -390,7 +390,7 @@
   "@restoredStaysLocal": {
     "description": "Shown after a restore or import when a sync server is configured"
   },
-  "recapRefreshFailed": "خلاصه تازه نشد. آنچه پایین می‌بینید آخرین خلاصه‌ای است که نکس ساخته.",
+  "recapRefreshFailed": "مرور به‌روز نشد.",
   "recapRefreshing": "در حال تازه کردن خلاصه‌ی هوشمند…",
   "whatsNewAbout": "همهٔ تغییرات، نسخه به نسخه",
   "whatsNewBadge": "تازه",

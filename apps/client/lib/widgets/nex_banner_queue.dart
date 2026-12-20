@@ -1,5 +1,7 @@
 part of 'nex_banner.dart';
 
+DateTime _bannerNow() => WidgetsBinding.instance.samplingClock.now();
+
 /// Consecutive results of one operation can share a count and an Undo.
 class NexBannerGroup {
   const NexBannerGroup({
@@ -51,6 +53,12 @@ class _BannerRequest {
 
   bool get important => actionLabel != null || kind != NexBannerKind.done;
 
+  Duration get lifetime {
+    final read = (1200 + 45 * message.length).clamp(2200, 6500);
+    final reach = actionLabel == null ? 0 : 2000;
+    return duration ?? Duration(milliseconds: read + reach);
+  }
+
   bool merge(_BannerRequest next) {
     if (kind != next.kind || actionLabel != next.actionLabel) return false;
     final mergeActions =
@@ -85,21 +93,126 @@ class _BannerRequest {
   }
 }
 
-class _BannerQueue {
+class _BannerQueue with WidgetsBindingObserver {
   _BannerQueue(this.overlay);
 
   final OverlayState overlay;
   final _waiting = <_BannerRequest>[];
   final _exiting = <_BannerSession>{};
   _BannerSession? _active;
+  DateTime? _backgroundAt;
+  // Null means the current action does not expire in accessible navigation.
+  Duration? _timeLeft;
+  bool _observing = false;
+
+  void _observe() {
+    if (_observing) return;
+    _observing = true;
+    final binding = WidgetsBinding.instance;
+    binding.addObserver(this);
+    final state = binding.lifecycleState;
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _backgroundAt = _bannerNow();
+    }
+  }
+
+  void _stopIfIdle() {
+    if (!_observing || _active != null || _exiting.isNotEmpty) return;
+    WidgetsBinding.instance.removeObserver(this);
+    _observing = false;
+    _backgroundAt = null;
+  }
+
+  Duration? _backgroundLife(_BannerRequest request) {
+    final accessible =
+        MediaQuery.maybeOf(overlay.context)?.accessibleNavigation == true ||
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .accessibleNavigation;
+    return accessible && request.actionLabel != null ? null : request.lifetime;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!overlay.mounted) {
+      clear();
+      return;
+    }
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        if (_backgroundAt != null) return;
+        _backgroundAt = _bannerNow();
+        if (_active case final active?) {
+          final banner = active.state;
+          _timeLeft = active.leaving
+              ? Duration.zero
+              : banner != null
+              ? banner._remainingLife
+              : active.resuming
+              ? active.restoredLife
+              : _backgroundLife(active.request);
+          _unmount(active);
+        }
+        for (final session in _exiting.toList()) {
+          _gone(session);
+        }
+      case AppLifecycleState.resumed:
+        if (_backgroundAt == null) return;
+        _advanceInBackground();
+        _backgroundAt = null;
+        if (_active case final active?) {
+          active
+            ..resuming = true
+            ..restoredLife = _timeLeft;
+          _mount(active);
+        }
+      // Losing focus alone (e.g. Android's notification shade) does not hide
+      // the app. Wait for hidden/paused before switching clocks.
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
+  /// Replay only elapsed reading time, never animations, haptics, or actions.
+  /// Works even if the OS suspended Dart for the entire time we were away.
+  void _advanceInBackground() {
+    final since = _backgroundAt;
+    if (since == null) return;
+    final now = _bannerNow();
+    var elapsed = now.difference(since);
+    if (elapsed.isNegative) elapsed = Duration.zero;
+    _backgroundAt = now;
+    while (true) {
+      final active = _active;
+      if (active == null) return;
+      final left = _timeLeft;
+      if (left == null) return;
+      if (elapsed < left) {
+        _timeLeft = left - elapsed;
+        return;
+      }
+      elapsed -= left;
+      _gone(active);
+    }
+  }
 
   NexBannerHandle show(_BannerRequest request) {
+    _advanceInBackground();
+    _observe();
     final active = _active;
     final last =
         _waiting.lastOrNull ??
         (active?.leaving == false ? active?.request : null);
     if (last != null && last.merge(request)) {
-      active?.entry.markNeedsBuild();
+      if (_backgroundAt != null && identical(last, active?.request)) {
+        _timeLeft = _backgroundLife(last);
+      }
+      active?.entry?.markNeedsBuild();
       return NexBannerHandle._(this, last);
     }
     if (active == null) {
@@ -117,62 +230,86 @@ class _BannerQueue {
         _waiting[receipt].closed.complete();
         _waiting[receipt] = request;
       }
-      active.entry.markNeedsBuild();
+      active.entry?.markNeedsBuild();
     } else {
       _active = null;
       _exiting.add(active);
       active.leaving = true;
       final state = active.state;
+      // Install before disposing an unpainted receipt so observation stays
+      // registered across the replacement.
       if (state == null) {
+        _insert(request);
         _gone(active);
       } else {
         unawaited(state._dismiss());
+        _insert(request);
       }
-      _insert(request);
     }
     return NexBannerHandle._(this, request);
   }
 
-  void _insert(_BannerRequest request) {
-    final session = _BannerSession(request);
-    session.entry = OverlayEntry(
-      builder: (context) => _NexBanner(
-        session: session,
-        message: request.message,
-        kind: request.kind,
-        actionLabel: request.actionLabel,
-        onAction: request.act,
-        actionKey: request.actionKey,
-        duration: request.duration,
-        haptics: request.haptics,
-        repetitions: request.repetitions,
-        pendingCount: session.leaving ? 0 : _waiting.length,
-        nextMessage: !session.leaving && _waiting.firstOrNull?.important == true
-            ? _waiting.first.message
-            : null,
-        onGone: () => _gone(session),
-      ),
-    );
+  void _insert(_BannerRequest request, {bool promoted = false}) {
+    final session = _BannerSession(request)..promoted = promoted;
     _active = session;
-    overlay.insert(session.entry);
-  }
-
-  void _gone(_BannerSession session) {
-    if (session.request.closed.isCompleted) return;
-    _exiting.remove(session);
-    if (overlay.mounted) session.entry.remove();
-    session.request.closed.complete();
-    if (!identical(_active, session)) return;
-    _active = null;
-    if (_waiting.isNotEmpty && overlay.mounted) {
-      _insert(_waiting.removeAt(0));
+    if (_backgroundAt != null) {
+      _timeLeft = _backgroundLife(request);
+    } else {
+      _mount(session);
     }
   }
 
+  void _mount(_BannerSession session) {
+    final request = session.request;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => _NexBanner(
+        session: session,
+        kind: request.kind,
+        actionLabel: request.actionLabel,
+        onAction: request.act,
+        haptics: request.haptics,
+        repetitions: request.repetitions,
+        pendingCount: identical(_active, session) ? _waiting.length : 0,
+        previews: identical(_active, session)
+            ? _waiting.take(3).toList()
+            : const [],
+        onGone: () {
+          if (identical(session.entry, entry)) _gone(session, promoted: true);
+        },
+      ),
+    );
+    session.entry = entry;
+    overlay.insert(entry);
+  }
+
+  void _unmount(_BannerSession session) {
+    session.state?._suspend();
+    session.state = null;
+    final entry = session.entry;
+    session.entry = null;
+    if (overlay.mounted) entry?.remove();
+  }
+
+  void _gone(_BannerSession session, {bool promoted = false}) {
+    if (session.request.closed.isCompleted) return;
+    _exiting.remove(session);
+    _unmount(session);
+    session.request.closed.complete();
+    if (identical(_active, session)) {
+      _active = null;
+      if (_waiting.isNotEmpty && overlay.mounted) {
+        _insert(_waiting.removeAt(0), promoted: promoted);
+      }
+    }
+    _stopIfIdle();
+  }
+
   void hide(_BannerRequest request) {
+    _advanceInBackground();
     if (_waiting.remove(request)) {
       request.closed.complete();
-      _active?.entry.markNeedsBuild();
+      _active?.entry?.markNeedsBuild();
     } else if (_active case final active?
         when identical(active.request, request)) {
       _gone(active);
@@ -195,7 +332,18 @@ class _BannerSession {
   _BannerSession(this.request);
 
   final _BannerRequest request;
-  late final OverlayEntry entry;
+  OverlayEntry? entry;
+  bool resuming = false;
+  bool promoted = false;
+  Duration? restoredLife;
+
+  Duration? takeRestoredLife() {
+    final remaining = restoredLife;
+    restoredLife = null;
+    resuming = false;
+    return remaining;
+  }
+
   bool leaving = false;
   _NexBannerState? state;
 }

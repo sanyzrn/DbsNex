@@ -163,7 +163,8 @@ void main() {
 
     expect(find.text('Note deleted'), findsOneWidget);
     // Waiting, not shown: the Undo keeps its place and its countdown.
-    expect(find.text('Saved'), findsNothing);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Saved').hitTestable(), findsNothing);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -238,10 +239,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(second!.isShowing, isFalse);
     expect(find.text('+7'), findsOneWidget);
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.text('Undo').hitTestable());
     await tester.pumpAndSettle();
     expect(second!.isShowing, isTrue);
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.text('Undo').hitTestable());
     await tester.pumpAndSettle();
     expect(restored, [1, 2]);
 
@@ -442,6 +443,158 @@ void main() {
     );
 
     handle.dispose();
+  });
+
+  testWidgets(
+    'background time advances the queue without playing its actions',
+    (tester) async {
+      final handles = <NexBannerHandle>[];
+      final closed = <int>[];
+      final actions = <int>[];
+      await tester.pumpWidget(
+        host(
+          onTap: (context) {
+            for (var n = 1; n <= 10; n++) {
+              final handle = nexShowBanner(
+                context,
+                message: 'Removed #$n',
+                actionLabel: 'Undo',
+                onAction: () => actions.add(n),
+                duration: const Duration(seconds: 2),
+                haptics: false,
+              )!;
+              handles.add(handle);
+              handle.closed.then((_) => closed.add(n));
+            }
+          },
+        ),
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      handles[0].hide();
+      await tester.pumpAndSettle();
+      handles[1].hide();
+      await tester.pumpAndSettle();
+      expect(handles[2].isShowing, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 10500));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(handles[7].isShowing, isTrue);
+      expect(find.text('Removed #8'), findsOneWidget);
+      expect(closed, [1, 2, 3, 4, 5, 6, 7]);
+      expect(actions, isEmpty);
+
+      // Eight already used half a second while we were away, not a fresh 2s.
+      await tester.pump(const Duration(milliseconds: 1499));
+      expect(handles[7].isShowing, isTrue);
+      await tester.pump(const Duration(milliseconds: 2));
+      await tester.pumpAndSettle();
+      expect(handles[8].isShowing, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(const Duration(seconds: 20));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(handles.any((handle) => handle.isShowing), isFalse);
+      expect(closed, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(actions, isEmpty);
+    },
+  );
+
+  testWidgets('queued capsules move up continuously and reveal the fourth', (
+    tester,
+  ) async {
+    final actions = <int>[];
+    await tester.pumpWidget(
+      host(
+        onTap: (context) {
+          for (var n = 1; n <= 5; n++) {
+            nexShowBanner(
+              context,
+              message: 'Removed #$n',
+              actionLabel: 'Undo',
+              haptics: false,
+              onAction: () => actions.add(n),
+            );
+          }
+        },
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    Finder item(int n) => find.text('Removed #$n');
+    final first = tester.getRect(item(1));
+    final second = tester.getRect(item(2));
+    final third = tester.getRect(item(3));
+    expect(second.top, greaterThan(first.top));
+    expect(third.top, greaterThan(second.top));
+    expect(second.width, lessThan(first.width));
+    expect(third.width, lessThan(second.width));
+    expect(item(2).hitTestable(), findsNothing);
+    expect(item(4), findsNothing);
+    expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+    await tester.tap(item(1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final moving = tester.getRect(item(2));
+    expect(tester.getRect(item(1)).top, lessThan(first.top));
+    expect(moving.top, lessThan(second.top));
+    expect(moving.top, greaterThan(first.top));
+    expect(moving.width, greaterThan(second.width));
+    expect(tester.getRect(item(3)).top, lessThan(third.top));
+    expect(item(4), findsOneWidget);
+    expect(item(5), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 185));
+    final almost = tester.getRect(item(2));
+    await tester.pumpAndSettle();
+    expect(item(1), findsNothing);
+    expect(tester.getRect(item(2)).top, closeTo(first.top, 1));
+    expect(tester.getRect(item(2)).top, closeTo(almost.top, 1));
+    expect(item(4).hitTestable(), findsNothing);
+    expect(item(5), findsNothing);
+    await tester.tap(find.text('Undo').hitTestable());
+    await tester.pumpAndSettle();
+    expect(actions, [2]);
+  });
+
+  testWidgets('background time does not expire accessible Undo', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    var undone = false;
+    await tester.pumpWidget(
+      host(
+        onTap: (context) => nexShowBanner(
+          context,
+          message: 'Removed',
+          actionLabel: 'Undo',
+          onAction: () => undone = true,
+          haptics: false,
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(const Duration(minutes: 1));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Removed'), findsOneWidget);
+    expect(undone, isFalse);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(undone, isTrue);
   });
 
   testWidgets('the action button is a full-height target', (tester) async {

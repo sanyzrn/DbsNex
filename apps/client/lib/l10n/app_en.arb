@@ -601,7 +601,7 @@
   "@restoredStaysLocal": {
     "description": "Shown after a restore or import when a sync server is configured"
   },
-  "recapRefreshFailed": "The recap could not be refreshed. The one below is the last one Nex made.",
+  "recapRefreshFailed": "Couldn’t refresh the recap.",
   "recapRefreshing": "Refreshing the recap…",
   "whatsNewAbout": "Every change, release by release",
   "whatsNewBadge": "New",

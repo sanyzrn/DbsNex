@@ -34,11 +34,16 @@ class PhotoCropScreen extends StatefulWidget {
     required this.image,
     this.drafts,
     this.draftKey = 'photo-new',
+    this.profileAvatar = false,
   });
 
   final Uint8List image;
   final EditorDrafts? drafts;
   final String draftKey;
+
+  /// A fixed circular guide for the profile. Export remains a square image;
+  /// the avatar itself applies the circular mask at every display size.
+  final bool profileAvatar;
 
   @override
   State<PhotoCropScreen> createState() => _PhotoCropScreenState();
@@ -56,13 +61,19 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
   // drag), so [_initialArea] absorbs it and only a rect that differs from it
   // afterwards counts.
   bool get hasUnsavedChanges =>
-      _turns != 0 ||
-      _flipped ||
-      _aspectRatio != null ||
-      _restoredArea != null ||
-      _areaMoved ||
-      _rotating ||
-      _cropping;
+      !widget.profileAvatar &&
+      (_turns != 0 ||
+          _flipped ||
+          _aspectRatio != null ||
+          _restoredArea != null ||
+          _areaMoved ||
+          _rotating ||
+          _cropping);
+  @override
+  Widget guardDraft(Widget child) => widget.profileAvatar
+      ? PopScope(canPop: !_cropping, child: child)
+      : super.guardDraft(child);
+
   final _controller = CropController();
 
   late Uint8List _source = widget.image;
@@ -173,7 +184,12 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
 
   Future<void> _rotate() => _transform(turns: (_turns + 1) % 4, flip: _flipped);
 
-  Future<void> _flip() => _transform(turns: _turns, flip: !_flipped);
+  Future<void> _flip() => _transform(
+    // The shared renderer mirrors before rotating. After an odd turn,
+    // compose an extra half turn to mirror horizontally on the screen.
+    turns: widget.profileAvatar && _turns.isOdd ? (_turns + 2) % 4 : _turns,
+    flip: !_flipped,
+  );
 
   Future<void> _transform({
     required int turns,
@@ -275,11 +291,59 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
     }
   }
 
+  Widget _avatarTools(AppLocalizations l10n, bool busy) => Row(
+    children: [
+      const Spacer(),
+      Expanded(
+        flex: 2,
+        child: NexPhotoTool(
+          icon: Icons.rotate_90_degrees_cw_outlined,
+          label: l10n.cropRotate,
+          onPressed: busy ? null : () => unawaited(_rotate()),
+        ),
+      ),
+      Expanded(
+        flex: 2,
+        child: NexPhotoTool(
+          icon: Icons.flip_outlined,
+          label: l10n.cropFlip,
+          selected: _flipped,
+          onPressed: busy ? null : () => unawaited(_flip()),
+        ),
+      ),
+      const Spacer(),
+      IconButton.filled(
+        key: const ValueKey('profile-photo-confirm'),
+        tooltip: l10n.cropConfirm,
+        onPressed: busy ? null : () => _startCrop(annotate: false),
+        icon: _cropping
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.check),
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(nexMinTapTarget),
+        ),
+      ),
+    ],
+  );
+
+  static final _avatarRect = InitialRectBuilder.withBuilder((viewport, _) {
+    return Rect.fromCenter(
+      center: viewport.center,
+      width: viewport.shortestSide * .94,
+      height: viewport.shortestSide * .94,
+    );
+  });
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = _cropping || _rotating || !_ready;
     final preview = _previewBytes;
+    final avatar = widget.profileAvatar;
     return NexPhotoEditorTheme(
       child: guardDraft(
         Scaffold(
@@ -288,11 +352,11 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
             backgroundColor: Colors.transparent,
             foregroundColor: Colors.white,
             elevation: 0,
-            title: Text(l10n.cropPhotoTitle),
+            title: Text(avatar ? l10n.profilePhotoTitle : l10n.cropPhotoTitle),
             leading: IconButton(
               tooltip: l10n.cropCancel,
               icon: const Icon(Icons.close),
-              onPressed: requestDiscard,
+              onPressed: avatar && _cropping ? null : requestDiscard,
             ),
           ),
           bottomNavigationBar: SafeArea(
@@ -304,107 +368,121 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
                 NexSpacing.md,
                 NexSpacing.md,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // The shapes, as a row of pills that scrolls sideways on a
-                  // narrow phone and sits centred on a wide one.
-                  // A finger's height at least, and taller with the text: a
-                  // fixed 40 was under the touch floor and clipped the
-                  // labels at large text sizes.
-                  SizedBox(
-                    height: math.max(
-                      nexMinTapTarget,
-                      MediaQuery.textScalerOf(context).scale(20) +
-                          NexSpacing.sm * 3,
-                    ),
-                    child: Center(
-                      child: ListView(
-                        shrinkWrap: true,
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          _RatioOption(
-                            label: l10n.cropFree,
-                            selected: _aspectRatio == null,
-                            onTap: busy ? null : () => _setAspectRatio(null),
+              child: avatar
+                  ? _avatarTools(l10n, busy)
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // The shapes, as a row of pills that scrolls sideways on a
+                        // narrow phone and sits centred on a wide one.
+                        // A finger's height at least, and taller with the text: a
+                        // fixed 40 was under the touch floor and clipped the
+                        // labels at large text sizes.
+                        SizedBox(
+                          height: math.max(
+                            nexMinTapTarget,
+                            MediaQuery.textScalerOf(context).scale(20) +
+                                NexSpacing.sm * 3,
                           ),
-                          for (final (label, value) in const [
-                            ('1:1', 1.0),
-                            ('4:3', 4 / 3),
-                            ('3:4', 3 / 4),
-                            ('16:9', 16 / 9),
-                            ('9:16', 9 / 16),
-                          ])
-                            _RatioOption(
-                              label: label,
-                              selected: _aspectRatio == value,
-                              onTap: busy ? null : () => _setAspectRatio(value),
+                          child: Center(
+                            child: ListView(
+                              shrinkWrap: true,
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                _RatioOption(
+                                  label: l10n.cropFree,
+                                  selected: _aspectRatio == null,
+                                  onTap: busy
+                                      ? null
+                                      : () => _setAspectRatio(null),
+                                ),
+                                for (final (label, value) in const [
+                                  ('1:1', 1.0),
+                                  ('4:3', 4 / 3),
+                                  ('3:4', 3 / 4),
+                                  ('16:9', 16 / 9),
+                                  ('9:16', 9 / 16),
+                                ])
+                                  _RatioOption(
+                                    label: label,
+                                    selected: _aspectRatio == value,
+                                    onTap: busy
+                                        ? null
+                                        : () => _setAspectRatio(value),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
+                          ),
+                        ),
+                        const SizedBox(height: NexSpacing.md),
+                        // Give every tool a visible slot on narrow phones in
+                        // both directions. Longer labels may wrap inside it.
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: NexPhotoTool(
+                                icon: Icons.rotate_90_degrees_cw_outlined,
+                                label: l10n.cropRotate,
+                                onPressed: busy
+                                    ? null
+                                    : () => unawaited(_rotate()),
+                              ),
+                            ),
+                            Expanded(
+                              child: NexPhotoTool(
+                                icon: Icons.flip_outlined,
+                                label: l10n.cropFlip,
+                                selected: _flipped,
+                                onPressed: busy
+                                    ? null
+                                    : () => unawaited(_flip()),
+                              ),
+                            ),
+                            Expanded(
+                              child: NexPhotoTool(
+                                icon: Icons.draw_outlined,
+                                label: l10n.cropAnnotate,
+                                onPressed: busy
+                                    ? null
+                                    : () => _startCrop(annotate: true),
+                              ),
+                            ),
+                            Expanded(
+                              child: NexPhotoTool(
+                                icon: Icons.restart_alt,
+                                label: l10n.cropReset,
+                                onPressed: busy
+                                    ? null
+                                    : () => unawaited(_reset()),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: NexSpacing.md),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: busy
+                                ? null
+                                : () => _startCrop(annotate: false),
+                            icon: _cropping
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.check),
+                            label: Text(l10n.cropConfirm),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: NexSpacing.md),
-                  // Give every tool a visible slot on narrow phones in
-                  // both directions. Longer labels may wrap inside it.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: NexPhotoTool(
-                          icon: Icons.rotate_90_degrees_cw_outlined,
-                          label: l10n.cropRotate,
-                          onPressed: busy ? null : () => unawaited(_rotate()),
-                        ),
-                      ),
-                      Expanded(
-                        child: NexPhotoTool(
-                          icon: Icons.flip_outlined,
-                          label: l10n.cropFlip,
-                          selected: _flipped,
-                          onPressed: busy ? null : () => unawaited(_flip()),
-                        ),
-                      ),
-                      Expanded(
-                        child: NexPhotoTool(
-                          icon: Icons.draw_outlined,
-                          label: l10n.cropAnnotate,
-                          onPressed: busy
-                              ? null
-                              : () => _startCrop(annotate: true),
-                        ),
-                      ),
-                      Expanded(
-                        child: NexPhotoTool(
-                          icon: Icons.restart_alt,
-                          label: l10n.cropReset,
-                          onPressed: busy ? null : () => unawaited(_reset()),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: NexSpacing.md),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: busy
-                          ? null
-                          : () => _startCrop(annotate: false),
-                      icon: _cropping
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.check),
-                      label: Text(l10n.cropConfirm),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
           body: SafeArea(
@@ -443,28 +521,34 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
                                     _flipped,
                                     _legacyCrop,
                                   ),
-                                  aspectRatio: _aspectRatio,
+                                  aspectRatio: avatar ? 1 : _aspectRatio,
+                                  withCircleUi: avatar,
+                                  fixCropRect: avatar,
                                   controller: _controller,
-                                  initialRectBuilder: _restoredArea == null
+                                  initialRectBuilder: avatar
+                                      ? _avatarRect
+                                      : _restoredArea == null
                                       ? null
                                       : InitialRectBuilder.withArea(
                                           _restoredArea!,
                                         ),
-                                  onMoved: (_, area) {
-                                    if (_area == area) return;
-                                    _area = area;
-                                    // The first report after a (re)mount is
-                                    // the initial rect itself — layout, not a
-                                    // hand. Only a rect that differs from it
-                                    // is an edit.
-                                    final initial = _initialArea;
-                                    if (initial == null) {
-                                      _initialArea = area;
-                                    } else if (area != initial) {
-                                      _areaMoved = true;
-                                      _snapshot();
-                                    }
-                                  },
+                                  onMoved: avatar
+                                      ? null
+                                      : (_, area) {
+                                          if (_area == area) return;
+                                          _area = area;
+                                          // The first report after a (re)mount is
+                                          // the initial rect itself — layout, not a
+                                          // hand. Only a rect that differs from it
+                                          // is an edit.
+                                          final initial = _initialArea;
+                                          if (initial == null) {
+                                            _initialArea = area;
+                                          } else if (area != initial) {
+                                            _areaMoved = true;
+                                            _snapshot();
+                                          }
+                                        },
                                   onCropped: (result) =>
                                       unawaited(_onCropped(result)),
                                   // `_crop()` reports `.ready` again right after
@@ -482,8 +566,9 @@ class _PhotoCropScreenState extends State<PhotoCropScreen>
                                   maskColor: Colors.black.withValues(
                                     alpha: 0.6,
                                   ),
-                                  cornerDotBuilder: (size, edge) =>
-                                      _CropCorner(size: size, edge: edge),
+                                  cornerDotBuilder: (size, edge) => avatar
+                                      ? const SizedBox.shrink()
+                                      : _CropCorner(size: size, edge: edge),
                                   interactive: true,
                                   radius: 4 / _cropControlScale,
                                 ),

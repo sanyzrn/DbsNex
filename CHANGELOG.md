@@ -4,11 +4,27 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.12.22
+
+- **Home gently recedes behind note details.** It moves back as the sheet opens and returns to its original size as you close it.
+
+- **Frame your profile photo before saving.** Pinch and drag inside a circular guide, or rotate and mirror the picture before replacing your avatar.
+
+- **In-app messages now move up as a stack.** See the next two messages behind the current one. As it leaves, the remaining messages slide forward.
+
+- **In-app messages don’t replay after a break.** When you return to Nex, only messages whose time hasn’t passed can still appear.
+
+- **Pulling a photo down reveals the previous screen.** See where you’re returning as you drag a full-screen photo down.
+
 - **The card dissolve works from the hold menu.** Deleting a note from that menu now dissolves the card itself, just like deleting it from the selection bar.
 
 - **Unpinning in Home closes the gap smoothly.** The next cards fill the space, even when removing the final pinned card. Your place stays put when the shelf is offscreen.
 
 - **Consistent rounded scroll edges.** On Home, cards keep a rounded scroll edge before tags stick; once they stick, the curve sits below the tags without cutting them off. More settings and module pages now use the same style, with their controls kept in place.
+
+- **In-app messages are more compact.** The alert capsules are shorter and no longer cast a shadow.
+
+- **Recap refresh feedback is shorter.** If the recap cannot refresh, Nex says so in one line and leaves the existing recap visible.
 
 ## v2.12.21
 

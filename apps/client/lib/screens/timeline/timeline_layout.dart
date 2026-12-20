@@ -62,7 +62,7 @@ extension _TimelineLayout on TimelineScreenState {
     // window keeps it as the list's first row, lined up with its grid.
     final searchInBar =
         !desktop && (widget.preferences.showSearchField || _searching);
-    return Scaffold(
+    final screen = Scaffold(
       appBar: NexAppBar(
         // Transparent so the blur below has the list to work on rather than a
         // fill of the bar's own — see [NexGlassBar]. Null keeps the theme's
@@ -637,6 +637,7 @@ extension _TimelineLayout on TimelineScreenState {
                     ),
             ),
     );
+    return _withNoteDepth(screen);
   }
 
   /// Back with nothing open on the home screen: leave the app — except
