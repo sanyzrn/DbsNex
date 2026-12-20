@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-<!-- Add user-facing changes here. -->
+- **Item details open more smoothly.** Opening photos, videos and long notes takes less work as the panel slides up.
 
 ## v2.12.22
 

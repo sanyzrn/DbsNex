@@ -41,6 +41,11 @@ void main() {
       await tester.tap(card);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 125));
+      expect(
+        find.ancestor(of: card, matching: find.byType(ImageFiltered)),
+        findsNothing,
+        reason: 'the moving Home surface must not filter the entire timeline',
+      );
       if (!reduce) {
         expect(scale(), lessThan(1));
         expect(scale(), greaterThan(.965));

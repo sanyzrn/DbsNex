@@ -1311,7 +1311,13 @@ void main() {
           )
           .first,
     );
-    expect((previewImage.image as ResizeImage).height, isNull);
+    final preview = previewImage.image as ResizeImage;
+    expect(preview.policy, ResizeImagePolicy.fit);
+    expect(
+      preview.height,
+      (previewImage.height! * tester.view.devicePixelRatio).round(),
+    );
+    expect(preview.width, tester.view.physicalSize.width.round());
     // Scoped to the detail sheet: the timeline card behind it has its own,
     // much smaller thumbnail.
     await tester.tap(
