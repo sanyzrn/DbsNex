@@ -204,6 +204,7 @@ const nexPanelWidth = 560.0;
 Future<T?> nexShowSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  Color? barrierColor,
   bool dismissible = true,
   bool swipeToClose = false,
   bool swipeFromContent = true,
@@ -229,9 +230,11 @@ Future<T?> nexShowSheet<T>({
         // in glass mode and the preference changes while it is open, the content
         // must supply the newly opaque surface itself.
         backgroundColor: Colors.transparent,
-        barrierColor: context.nexVisualStyle.liquidGlass
-            ? Colors.black.withValues(alpha: 0.24)
-            : null,
+        barrierColor:
+            barrierColor ??
+            (context.nexVisualStyle.liquidGlass
+                ? Colors.black.withValues(alpha: 0.24)
+                : null),
         isScrollControlled: true,
         useSafeArea: true,
         // A sheet that guards unsaved work still closes from a tap on the dimmed
