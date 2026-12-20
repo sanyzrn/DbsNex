@@ -684,6 +684,7 @@ extension _TimelineNoteActions on TimelineScreenState {
     final homeBehind = !_searching && !NexDesktopScope.isDesktop(context);
     final result = await nexShowSheet<DetailResult>(
       context: context,
+      barrierColor: homeBehind ? _noteScrim(context) : null,
       builder: (sheetContext) {
         // ModalRoute.of observes route status. Reuse the sheet when another
         // route covers it or goes away so an unchanged note stays untouched.
