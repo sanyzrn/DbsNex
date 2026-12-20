@@ -114,13 +114,31 @@ class _WordsScreenState extends State<WordsScreen>
                     // Keep the search field at the same list index so the
                     // keyboard stays connected when the panel comes and goes.
                     if (_cards.isNotEmpty) ...[
-                      if (searching)
-                        const SizedBox.shrink()
-                      else
-                        Padding(
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(end: searching ? 0.0 : 1.0),
+                        duration: NexMotion.of(context, NexMotion.standard),
+                        curve: NexMotion.moveCurve,
+                        child: Padding(
                           padding: const EdgeInsets.only(bottom: NexSpacing.md),
                           child: _reviewPanel(context, due, fresh),
                         ),
+                        builder: (_, extent, panel) {
+                          if (extent == 0) return const SizedBox.shrink();
+                          return IgnorePointer(
+                            ignoring: searching,
+                            child: ExcludeSemantics(
+                              excluding: searching,
+                              child: ClipRect(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  heightFactor: extent,
+                                  child: Opacity(opacity: extent, child: panel),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       _searchAndFilters(context, theme),
                     ],
                     if (_cards.isEmpty)

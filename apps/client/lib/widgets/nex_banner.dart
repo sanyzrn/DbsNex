@@ -345,11 +345,26 @@ class _NexBannerState extends State<_NexBanner>
     widget.onAction?.call();
   }
 
+  // Previews block taps through to the page but cannot run an action.
+  Widget _preview(_BannerRequest request, int depth, double lift) =>
+      AbsorbPointer(
+        key: ObjectKey(request),
+        child: ExcludeSemantics(
+          child: ExcludeFocus(
+            child: _BannerCapsule(
+              request: request,
+              pendingCount: widget.pendingCount - depth,
+              lift: lift,
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top + NexSpacing.sm;
     final lift = top;
-    final previews = widget.previews.take(_leaving ? 3 : 2).toList();
+    final previews = widget.previews;
     return Positioned(
       top: top,
       left: NexSpacing.md,
@@ -361,6 +376,7 @@ class _NexBannerState extends State<_NexBanner>
           animation: _controller,
           leaving: _leaving,
           exitFrom: _exitFrom,
+          keepEdge: widget.pendingCount > 2,
         ),
         children: [
           GestureDetector(
@@ -382,21 +398,20 @@ class _NexBannerState extends State<_NexBanner>
               live: true,
             ),
           ),
-          for (var index = 0; index < previews.length; index++)
-            // A preview owns its painted area, but only the front capsule
-            // can run an action. Leave the gaps open to the page below.
+          if (previews.isNotEmpty) _preview(previews.first, 1, lift),
+          if (previews.length >= 2) ...[
             AbsorbPointer(
-              key: ObjectKey(previews[index]),
-              child: ExcludeSemantics(
-                child: ExcludeFocus(
-                  child: _BannerCapsule(
-                    request: previews[index],
-                    pendingCount: math.max(0, widget.pendingCount - index - 1),
-                    lift: lift,
-                  ),
+              key: const ValueKey('nex-banner-edge'),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  borderRadius: BorderRadius.circular(NexRadius.pill),
                 ),
+                child: const SizedBox(height: NexSpacing.sm),
               ),
             ),
+            if (_leaving) _preview(previews[1], 2, lift),
+          ],
         ],
       ),
     );

@@ -1,21 +1,24 @@
 part of 'nex_banner.dart';
 
-/// The same capsule is painted at each depth. Two waiting cards are visible
-/// at rest; a third waiting card only enters during the handoff.
+/// The front notice, one readable preview and a text-free edge. Only
+/// during handoff do we need to lay out the next preview behind them.
 class _BannerDeckFlow extends FlowDelegate {
   _BannerDeckFlow({
     required this.animation,
     required this.leaving,
     required this.exitFrom,
+    required this.keepEdge,
   }) : super(repaint: animation);
 
   final Animation<double> animation;
   final bool leaving;
   final double exitFrom;
+  final bool keepEdge;
 
-  static const _scale = [1.0, .83, .67, .57];
-  static const _opacity = [1.0, .61, .24, 0.0];
-  static const _gapAfter = [15.0, 23.0, 27.0];
+  static const _previewScale = .83;
+  static const _edgeScale = .67;
+  static const _gap = 15.0;
+  static const _edgeGap = (NexSpacing.sm + NexSpacing.xs) / 2;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) {
@@ -29,17 +32,7 @@ class _BannerDeckFlow extends FlowDelegate {
   @override
   void paintChildren(FlowPaintingContext context) {
     final count = context.childCount;
-    final size = List.generate(count, (i) => context.getChildSize(i)!);
-    final oldY = List.filled(count, 0.0);
-    final newY = List.filled(count, 0.0);
-    for (var i = 1; i < count; i++) {
-      oldY[i] =
-          oldY[i - 1] + size[i - 1].height * _scale[i - 1] + _gapAfter[i - 1];
-      if (i > 1) {
-        newY[i] =
-            newY[i - 1] + size[i - 1].height * _scale[i - 2] + _gapAfter[i - 2];
-      }
-    }
+    final front = context.getChildSize(0)!;
     final progress = !leaving
         ? 0.0
         : exitFrom <= 0
@@ -47,35 +40,66 @@ class _BannerDeckFlow extends FlowDelegate {
         : NexMotion.moveCurve.transform(
             (1 - animation.value / exitFrom).clamp(0.0, 1.0),
           );
-    // Backmost first so the moving capsule never paints over the one exiting.
-    for (var i = count - 1; i >= 0; i--) {
-      final depth = math.max(0, i - 1);
-      final scale = ui.lerpDouble(_scale[i], _scale[depth], progress)!;
-      final opacity = i == 0
-          ? 1.0
-          : leaving
-          ? ui.lerpDouble(_opacity[i], _opacity[depth], progress)!
-          : _opacity[i] * animation.value;
-      final y = i == 0 && count > 1
-          // Clear the front slot as its successor moves in; they travel
-          // together instead of one becoming a cover over the other.
-          ? -oldY[1] * progress
-          : ui.lerpDouble(oldY[i], newY[i], progress)!;
+    void paint(int i, double y, double scale, double opacity, {double? width}) {
+      final size = context.getChildSize(i)!;
+      final w = width ?? size.width * scale;
+      if (size.width == 0 || opacity == 0) return;
       context.paintChild(
         i,
         opacity: opacity,
-        transform: Matrix4.diagonal3Values(scale, scale, 1)
-          ..setEntry(0, 3, (context.size.width - size[i].width * scale) / 2)
+        transform: Matrix4.diagonal3Values(w / size.width, scale, 1)
+          ..setEntry(0, 3, (context.size.width - w) / 2)
           ..setEntry(1, 3, y),
       );
     }
+
+    final distance = front.height + _gap;
+    final arrival = leaving ? 1.0 : animation.value;
+    if (count > 1) {
+      final preview = context.getChildSize(1)!;
+      final y = distance * (1 - progress);
+      final scale = ui.lerpDouble(_previewScale, 1, progress)!;
+      if (count > 2) {
+        final next = count > 3 ? context.getChildSize(3) : null;
+        final edgeY = distance + preview.height * _previewScale + _edgeGap;
+        final nextY = preview.height + _gap;
+        // Fade the old edge before the incoming text crosses it. If more
+        // notices are waiting, their edge follows below the new preview.
+        if (progress < .25) {
+          paint(
+            2,
+            edgeY,
+            1,
+            .24 * arrival * (1 - 4 * progress),
+            width: preview.width * _edgeScale,
+          );
+        }
+        if (next != null) {
+          final top = ui.lerpDouble(edgeY, nextY, progress)!;
+          final nextScale = ui.lerpDouble(_edgeScale, _previewScale, progress)!;
+          if (keepEdge && progress > .5) {
+            paint(
+              2,
+              top + next.height * nextScale + _edgeGap,
+              1,
+              .24 * (2 * progress - 1),
+              width: next.width * _edgeScale,
+            );
+          }
+          paint(3, top, nextScale, .61 * progress);
+        }
+      }
+      paint(1, y, scale, ui.lerpDouble(.61, 1, progress)! * arrival);
+    }
+    paint(0, count > 1 ? -distance * progress : 0, 1, 1);
   }
 
   @override
   bool shouldRepaint(_BannerDeckFlow oldDelegate) =>
       oldDelegate.animation != animation ||
       oldDelegate.leaving != leaving ||
-      oldDelegate.exitFrom != exitFrom;
+      oldDelegate.exitFrom != exitFrom ||
+      oldDelegate.keepEdge != keepEdge;
 }
 
 class _BannerCapsule extends StatelessWidget {

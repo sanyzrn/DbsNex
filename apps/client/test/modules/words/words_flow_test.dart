@@ -148,7 +148,7 @@ void main() {
       find.byKey(const ValueKey('words-search')),
       'تاب آور',
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('words-hero')), findsNothing);
     expect(find.text('resilient'), findsOneWidget);
     expect(find.text('lantern'), findsNothing);
@@ -159,7 +159,7 @@ void main() {
 
     // Clearing the search brings the review panel back.
     await tester.enterText(find.byKey(const ValueKey('words-search')), '');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('words-hero')), findsOneWidget);
     expect(find.text('lantern'), findsOneWidget);
   });
@@ -176,8 +176,18 @@ void main() {
     await tester.tap(search);
     await tester.pumpAndSettle();
     final focus = FocusManager.instance.primaryFocus;
+    double fieldY() => tester.getTopLeft(search).dy;
+    final expanded = fieldY();
+    tester.testTextInput.enterText('ت');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final midway = fieldY();
+    expect(midway, lessThan(expanded));
+    expect(FocusManager.instance.primaryFocus, same(focus));
+    await tester.pumpAndSettle();
+    expect(fieldY(), lessThan(midway));
     // Unlike tester.enterText, the keyboard cannot refocus a replaced field.
-    for (final query in ['ت', 'تا', '', 'r', 're']) {
+    for (final query in ['تا', '', 'r', 're']) {
       tester.testTextInput.enterText(query);
       await tester.pumpAndSettle();
       expect(tester.testTextInput.isVisible, isTrue);
@@ -188,6 +198,28 @@ void main() {
     expect(find.text('lantern'), findsNothing);
   });
 
+  testWidgets('reduced motion collapses the review panel immediately', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    final store = await seed();
+    await tester.pumpWidget(host(WordsScreen(store: store)));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('words-search'));
+    final panel = find.byKey(const ValueKey('words-hero'));
+    expect(panel, findsOneWidget);
+    await tester.enterText(search, 'r');
+    await tester.pump();
+    expect(panel, findsNothing);
+    tester.testTextInput.enterText('');
+    await tester.pump();
+    expect(panel, findsOneWidget);
+  });
+
   testWidgets('a search with no result offers to add that word', (
     tester,
   ) async {
@@ -196,7 +228,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const ValueKey('words-search')), 'zzz');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('No words match these filters.'), findsOneWidget);
     expect(find.byKey(const ValueKey('words-no-match-clear')), findsOneWidget);
 
@@ -217,7 +249,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('words-no-match-clear')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('words-hero')), findsOneWidget);
     expect(find.text('resilient'), findsOneWidget);
   });
@@ -333,7 +365,7 @@ void main() {
     await tester.pumpWidget(host(WordsScreen(store: store)));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('words-search')), 'zzz');
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('words-no-match-add')));
     await tester.pumpAndSettle();
     expect(find.text('An unsaved draft is waiting'), findsOneWidget);
@@ -402,7 +434,7 @@ void main() {
     await tester.pumpWidget(host(WordsScreen(store: store)));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('words-search')), 'zzz');
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('words-no-match-add')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('words-draft-choice-start')));
@@ -524,7 +556,7 @@ void main() {
     await tester.pumpWidget(host(WordsScreen(store: store)));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('words-search')), 'zzz');
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('words-no-match-add')));
     await tester.pumpAndSettle();
     // Same word: the draft opens with no question.

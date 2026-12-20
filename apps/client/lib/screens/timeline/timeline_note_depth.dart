@@ -35,12 +35,13 @@ mixin _TimelineNoteDepth on State<TimelineScreen> {
         final t = MediaQuery.disableAnimationsOf(context)
             ? 0.0
             : NexMotion.moveCurve.transform(animation?.value ?? 0);
-        final scale = 1 - .05 * t;
+        final scale = 1 - .035 * t;
+        const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
         return Transform(
           key: const ValueKey('home-note-depth'),
           alignment: Alignment.topCenter,
           transform: Matrix4.diagonal3Values(scale, scale, 1)
-            ..setEntry(1, 3, NexSpacing.sm * t),
+            ..setEntry(1, 3, offset * t),
           child: child,
         );
       },
