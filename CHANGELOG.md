@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Frame your profile photo before saving.** Pinch and drag inside a circular guide, or rotate and mirror the picture before replacing your avatar.
+
 - **In-app messages now move up as a stack.** See the next two messages behind the current one. As it leaves, the remaining messages slide forward.
 
 - **In-app messages don’t replay after a break.** When you return to Nex, only messages whose time hasn’t passed can still appear.

@@ -2,6 +2,7 @@ import '../platform/crash_reporter.dart';
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
 import '../platform/profile_photo.dart';
+import '../platform/photo_encoding.dart';
 import '../widgets/nex_banner.dart';
 import '../widgets/nex_dialog.dart';
 import '../widgets/draft_guard.dart';
@@ -20,6 +22,7 @@ import '../widgets/nex_time_picker.dart';
 import '../platform/display_date.dart';
 import '../widgets/nex_text_field.dart';
 import 'camera_sheet.dart';
+import 'photo_crop_screen.dart';
 import 'profile/profile_header.dart';
 import 'profile/profile_portrait.dart';
 
@@ -151,32 +154,46 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
     if (!mounted || choice == null) return;
     if (choice == 'remove') return _removePhoto();
-    final taking = choice == 'camera'
-        ? nexTakePhoto(context)
-        : ImagePicker().pickImage(
-            source: ImageSource.gallery,
-            imageQuality: 90,
-            maxWidth: 1600,
-          );
-    final picked = await taking;
-    if (picked == null) return;
-    await _setPhoto(picked);
-  }
-
-  Future<void> _setPhoto(XFile picked) async {
+    String? target;
     try {
+      final picked = await (choice == 'camera'
+          ? nexTakePhoto(context)
+          : ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              imageQuality: 90,
+              maxWidth: 1600,
+            ));
+      if (!mounted || picked == null) return;
+      final original = await picked.readAsBytes();
+      if (!mounted) return;
+      final cropped = await Navigator.of(context).push<Uint8List>(
+        NexPageRoute(
+          swipeBackEnabled: false,
+          builder: (_) => PhotoCropScreen(image: original, profileAvatar: true),
+        ),
+      );
+      if (!mounted || cropped == null) return;
       final directory = Directory(p.join(widget.services.mediaDir, 'profile'));
       await directory.create(recursive: true);
-      final target = nextProfilePhotoPath(
+      target = nextProfilePhotoPath(
         widget.services.mediaDir,
-        p.extension(picked.path).toLowerCase(),
+        photoExtension(cropped),
       );
-      await File(picked.path).copy(target);
+      await File(target).writeAsBytes(cropped);
       await widget.preferences.setProfilePhotoPath(target);
       if (mounted) setState(() {});
-      // The old picture goes after the new one is showing.
+      // Only a confirmed crop replaces the local avatar.
       _forgetPhotos(except: target);
     } catch (error) {
+      final failedTarget = target;
+      if (failedTarget != null &&
+          widget.preferences.profilePhotoPath != failedTarget) {
+        try {
+          await File(failedTarget).delete();
+        } on FileSystemException {
+          // A write that never created a file has nothing to clean up.
+        }
+      }
       unawaited(NexCrashLog.handled('profile.photo', error));
       if (!mounted) return;
       nexShowBanner(
