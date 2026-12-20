@@ -20,6 +20,7 @@ class _CardMorph {
   String? _previousView;
   bool preservingPins = false;
   Set<String> newlyPinned = const {};
+  final _unpin = _UnpinReflow();
   AnimationController? _clock;
   _ReadingAnchor? anchor;
   (_GridTileKey, double)? _lastAnchor;
@@ -64,6 +65,7 @@ class _CardMorph {
 
   bool _pinsChanged(List<_NoteGroup> groups) {
     newlyPinned = const {};
+    _unpin.ids = const {};
     final oldGroups = _previousGroups;
     final oldNotes = _previousNotes;
     final sameView = screen._rowsCache.view == _previousView;
@@ -91,11 +93,8 @@ class _CardMorph {
           if (note.pinnedAt == null && added.contains(note.id)) note.id,
       };
     }
-    return newlyPinned.isNotEmpty ||
-        (removed.isNotEmpty &&
-            notes.any(
-              (note) => note.pinnedAt == null && removed.contains(note.id),
-            ));
+    _unpin.compare(removed, notes);
+    return newlyPinned.isNotEmpty || _unpin.ids.isNotEmpty;
   }
 
   Set<String> _pinsIn(List<_NoteGroup> groups) {
@@ -118,6 +117,8 @@ class _CardMorph {
     final pinChanged = _pinsChanged(groups);
     final layoutChanged = next != before;
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final keepUnpinMotion = !desktop && !reduce && !layoutChanged;
+    _unpin.prepare(screen, groups, enabled: keepUnpinMotion);
     if ((desktop || reduce) && _moving.isNotEmpty) reset();
     if (desktop ||
         before == null ||

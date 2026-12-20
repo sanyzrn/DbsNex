@@ -158,12 +158,20 @@ class _GridMotion extends ChangeNotifier {
   /// The original tiles leave like a delete, while the pinned copies have
   /// neither an old origin nor an arrival animation. Layout handles reading
   /// position independently; this pass only interpolates paint positions.
-  void pinDepartures(Set<String> ids, List<_NoteGroup> before) {
-    if (ids.isEmpty ||
-        !tiles.keys.any((key) => key.$1 != 'pinned' && ids.contains(key.$2))) {
-      return;
-    }
-    _animateChanges({for (final id in ids) id: false}, before: before);
+  void reflowPins(_CardMorph morph, List<_NoteGroup> before) {
+    final pinned = morph.newlyPinned;
+    final unpinned = morph._unpin.ids;
+    if (pinned.isEmpty && unpinned.isEmpty) return;
+    final hasDeparture = tiles.keys.any(
+      (key) => key.$1 == 'pinned'
+          ? unpinned.contains(key.$2)
+          : pinned.contains(key.$2),
+    );
+    if (!hasDeparture) return;
+    // On unpin, only the surviving tiles/headings move. The returned note
+    // has a different group identity: don't snapshot or synthesize a trip
+    // for the original pinned tile.
+    _animateChanges({for (final id in pinned) id: false}, before: before);
   }
 
   void _animateChanges(Map<String, bool> changed, {List<_NoteGroup>? before}) {

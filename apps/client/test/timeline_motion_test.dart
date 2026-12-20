@@ -104,6 +104,54 @@ void main() {
     });
   }
 
+  for (final grid in [false, true]) {
+    for (final reduced in [false, true]) {
+      testWidgets(
+        'last unpin closes the shelf gap, grid=$grid reduced=$reduced',
+        (tester) async {
+          final h = await open(tester, reduced: reduced);
+          await h.preferences.setTimelineGrid(grid);
+          final pinned = (await h.services.captureText('Old pinned note'))!;
+          final kept = <Note>[
+            for (var i = 0; i < 9; i++)
+              (await h.services.captureText('Regular note $i'))!,
+          ];
+          expect(await h.services.pinNote(pinned.id), isTrue);
+          await h.services.refreshTimeline();
+          await tester.pumpWidget(h.app());
+          await tester.pumpAndSettle();
+          Finder byId(String id) => find.byWidgetPredicate(
+            (w) => switch (w) {
+              NexNoteGridCard(:final note) ||
+              NoteCard(:final note) => note.id == id,
+              _ => false,
+            },
+          );
+          final follower = byId(kept.last.id);
+          final before = tester.getTopLeft(follower).dy;
+          await h.services.unpinNote(pinned.id);
+          await h.services.refreshTimeline();
+          await tester.pump();
+          final first = tester.getTopLeft(follower).dy;
+          await tester.pump(const Duration(milliseconds: 125));
+          final during = tester.getTopLeft(follower).dy;
+          await tester.pumpAndSettle();
+          final end = tester.getTopLeft(follower).dy;
+          expect(end, lessThan(before - 20));
+          if (reduced) {
+            expect(first, closeTo(end, 1));
+          } else {
+            expect(first, closeTo(before, 1));
+            expect(during, lessThan(before - 1));
+            expect(during, greaterThan(end + 1));
+          }
+          expect((await h.services.getById(pinned.id))?.pinnedAt, isNull);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   for (final reduced in [false, true]) {
     testWidgets('deletion shrinks out, undo restores it, reduced=$reduced', (
       tester,

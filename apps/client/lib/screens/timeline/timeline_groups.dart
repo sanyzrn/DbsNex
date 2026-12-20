@@ -484,6 +484,68 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
+/// Keep the departing shelf's measured space for the first frame, then let
+/// nearby list cards close the gap. A grid uses its existing tile motion.
+class _UnpinReflow {
+  final _listShelf = GlobalKey();
+  Set<String> ids = const {};
+  double? _height;
+
+  GlobalKey? measureKeyFor(String group) =>
+      group == 'pinned' ? _listShelf : null;
+
+  bool departs(String group, String id, Set<String> pinned) =>
+      (group == 'pinned' ? ids : pinned).contains(id);
+
+  void compare(Set<String> removed, List<Note> notes) {
+    if (removed.isEmpty) return;
+    ids = {
+      for (final note in notes)
+        if (note.pinnedAt == null && removed.contains(note.id)) note.id,
+    };
+  }
+
+  void prepare(
+    TimelineScreenState screen,
+    List<_NoteGroup> groups, {
+    required bool enabled,
+  }) {
+    if (ids.isEmpty && _height == null) return;
+    if (!enabled ||
+        screen.widget.preferences.timelineGrid ||
+        screen._searching ||
+        groups.any((group) => group.key == 'pinned')) {
+      _height = null;
+    } else if (ids.isNotEmpty) {
+      // Don't move the reading line when the shelf is already above it.
+      final previous = _listShelf.currentContext?.findRenderObject();
+      if (previous is rendering.RenderSliver && previous.attached) {
+        final geometry = previous.geometry;
+        if (geometry != null &&
+            previous.constraints.scrollOffset <= 0.5 &&
+            geometry.paintExtent > 0 &&
+            geometry.scrollExtent > 0) {
+          _height = geometry.scrollExtent;
+        }
+      }
+    }
+  }
+
+  Widget? get spacer => switch (_height) {
+    final height? => SliverToBoxAdapter(
+      key: const ValueKey('timeline-empty-pins-transition'),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: height, end: 0),
+        duration: NexMotion.morph,
+        curve: NexMotion.curve,
+        onEnd: () => _height = null,
+        builder: (_, height, _) => SizedBox(height: height),
+      ),
+    ),
+    null => null,
+  };
+}
+
 /// What a date heading's menu can do to the whole run under it.
 enum _GroupAction { moveUp, moveDown, ask, delete }
 
@@ -499,6 +561,7 @@ class _GroupSliver extends StatefulWidget {
     required this.heading,
     required this.body,
     this.tail,
+    this.measureKey,
   });
 
   /// The screen these groups belong to, for its fold state and its reveal.
@@ -522,6 +585,7 @@ class _GroupSliver extends StatefulWidget {
   /// A sliver that follows the body whatever the fold, for the desktop's
   /// breathing room.
   final Widget? tail;
+  final GlobalKey? measureKey;
 
   @override
   State<_GroupSliver> createState() => _GroupSliverState();
@@ -581,6 +645,7 @@ class _GroupSliverState extends State<_GroupSliver> {
       _body = null;
     }
     return SliverMainAxisGroup(
+      key: widget.measureKey,
       slivers: [
         SliverToBoxAdapter(child: widget.heading()),
         if (_body case final body?) screen._groupBody(group, body),
