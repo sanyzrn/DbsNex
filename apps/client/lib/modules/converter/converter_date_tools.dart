@@ -4,6 +4,7 @@ import 'package:nex_client/modules/module_api.dart';
 import 'converter_date.dart';
 import 'converter_format.dart';
 import 'converter_number.dart';
+import 'converter_result.dart';
 import 'converter_strings.dart';
 import 'converter_widgets.dart';
 
@@ -62,7 +63,14 @@ EdgeInsetsGeometry _sheetPadding(BuildContext context) =>
 
 Widget _sheetTitle(BuildContext context, String text) => Padding(
   padding: const EdgeInsetsDirectional.only(bottom: NexSpacing.md),
-  child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+  child: Semantics(
+    header: true,
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.titleLarge,
+    ),
+  ),
 );
 
 Widget _closeButton(BuildContext context) => Align(
@@ -210,11 +218,17 @@ class _DaysBetweenSheetState extends State<_DaysBetweenSheet> {
                 widget.calendar,
               ),
             ),
-            const SizedBox(height: NexSpacing.lg),
+            const SizedBox(height: NexSpacing.md),
+            const ConverterDivider(),
+            const SizedBox(height: NexSpacing.md),
             Text(
               result,
+              textAlign: TextAlign.center,
               key: const ValueKey('converter-days-result'),
-              style: theme.textTheme.headlineSmall,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: converterInk(context),
+                fontWeight: FontWeight.w700,
+              ),
             ),
             if (ageLine != null) ...[
               const SizedBox(height: NexSpacing.sm),
@@ -317,33 +331,41 @@ class _AddDaysSheetState extends State<_AddDaysSheet> {
               textDirection: TextDirection.ltr,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
-              decoration: InputDecoration(
-                labelText: strings(context, 'addDaysCount'),
-                errorText: whole == null
-                    ? strings(context, 'daysInvalid')
-                    : null,
+              style: theme.textTheme.titleLarge,
+              decoration: converterInput(
+                context,
+                strings(context, 'addDaysCount'),
+                error: whole == null ? strings(context, 'daysInvalid') : null,
               ),
             ),
-            const SizedBox(height: NexSpacing.lg),
+            const SizedBox(height: NexSpacing.md),
+            const ConverterDivider(),
+            const SizedBox(height: NexSpacing.md),
             if (result == null)
               Text('—', style: theme.textTheme.headlineSmall)
             else ...[
               Text(
                 strings(context, 'addDaysResult'),
+                textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               Text(
                 converterDateLabel(context, result),
+                textAlign: TextAlign.center,
                 key: const ValueKey('converter-add-days-result'),
-                style: theme.textTheme.headlineSmall,
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  color: converterInk(context),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: NexSpacing.xs),
               Text(
                 result.civilDay == null
                     ? ''
                     : converterWeekdayName(context, result.civilDay!),
+                textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: NexSpacing.md),

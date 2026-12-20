@@ -69,6 +69,111 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final locale in const [Locale('fa'), Locale('en')]) {
+    testWidgets(
+      'typing through invalid and empty states keeps the active field above the keyboard ($locale)',
+      (tester) async {
+        await pump(tester, locale: locale, size: const Size(320, 640));
+        final date = find.byKey(const ValueKey('converter-date'));
+        await tester.showKeyboard(date);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+        await tester.pumpAndSettle();
+        for (final input in ['', '1405/', '1405/08/22']) {
+          tester.testTextInput.enterText(input);
+          await tester.pumpAndSettle();
+          expect(tester.testTextInput.isVisible, isTrue);
+          expect(tester.widget<TextField>(date).controller!.text, input);
+          expect(tester.getCenter(date).dy, lessThan(350));
+          expect(tester.takeException(), isNull);
+        }
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        await openUnits(
+          tester,
+          text: locale.languageCode == 'fa' ? 'واحدها' : 'Units',
+        );
+        final amount = find.byKey(const ValueKey('converter-value'));
+        await tester.showKeyboard(amount);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+        await tester.pumpAndSettle();
+        for (final input in ['-', '', '1250']) {
+          tester.testTextInput.enterText(input);
+          await tester.pumpAndSettle();
+          expect(tester.testTextInput.isVisible, isTrue);
+          expect(tester.getCenter(amount).dy, lessThan(350));
+          expect(tester.takeException(), isNull);
+        }
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
+  testWidgets(
+    'date tool fields stay reachable with a narrow keyboard viewport',
+    (tester) async {
+      await pump(
+        tester,
+        size: const Size(320, 640),
+        locale: const Locale('fa'),
+        theme: nexOledNightTheme(),
+      );
+      for (final (sheet, field, input) in [
+        ('days-between', 'days-to', '1405/08/22'),
+        ('add-days', 'days-count', '-7'),
+      ]) {
+        final button = find.byKey(ValueKey('converter-$sheet'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        final editor = find.byKey(ValueKey('converter-$field'));
+        await tester.showKeyboard(editor);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+        await tester.pumpAndSettle();
+        tester.testTextInput.enterText(input);
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(editor).dy, lessThan(350));
+        expect(tester.widget<TextField>(editor).controller!.text, input);
+        expect(tester.takeException(), isNull);
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('nex-sheet-handle')));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets('unit and size sheets select an option on a narrow phone', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(320, 640));
+    await openUnits(tester);
+    for (final field in ['from', 'to', 'chart', 'size-system', 'size']) {
+      if (field == 'chart') {
+        await tester.tap(find.text('Sizes'));
+        await tester.pumpAndSettle();
+      }
+      final button = find.byKey(ValueKey('converter-$field'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final rows = find.byType(ListTile);
+      final choice = rows
+          .evaluate()
+          .map((e) => e.widget as ListTile)
+          .firstWhere((tile) => !tile.selected);
+      final label = (choice.title! as Text).data!;
+      await tester.tap(find.byWidget(choice));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: button, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
   testWidgets('the first visit shows the date and says what is kept', (
     tester,
   ) async {

@@ -3,6 +3,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'converter_history.dart';
 import 'converter_outcome.dart';
+import 'converter_result.dart';
 import 'converter_strings.dart';
 
 /// The conversions this person has already made, for the tab they are on: the
@@ -134,9 +135,11 @@ class _HistoryRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              entry.starred ? Icons.star_rounded : Icons.history,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant,
+              entry.starred ? Icons.star_rounded : Icons.restore_rounded,
+              size: 18,
+              color: entry.starred
+                  ? converterInk(context)
+                  : theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: NexSpacing.sm),
             Expanded(

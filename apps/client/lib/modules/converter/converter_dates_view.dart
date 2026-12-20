@@ -3,6 +3,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'converter_date.dart';
 import 'converter_strings.dart';
+import 'converter_result.dart';
 import 'converter_widgets.dart';
 
 /// The Dates tab: a date in any of the three calendars, the other two ready
@@ -38,71 +39,84 @@ class ConverterDatesView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NexPanel(
-          title: strings(context, 'dateInCalendar'),
-          icon: Icons.event_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              NexAdaptiveSegments<ConverterCalendar>(
-                segments: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                strings(context, 'dateInCalendar'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            TextButton.icon(
+              key: const ValueKey('converter-today'),
+              onPressed: onToday,
+              style: TextButton.styleFrom(
+                foregroundColor: converterInk(context),
+              ),
+              icon: const Icon(Icons.today_outlined, size: 18),
+              label: Text(strings(context, 'today')),
+            ),
+          ],
+        ),
+        ConverterGroup(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   for (final value in ConverterCalendar.values)
-                    ButtonSegment<ConverterCalendar>(
-                      value: value,
-                      label: Text(
-                        strings(context, switch (value) {
+                    Expanded(
+                      child: ConverterChoice(
+                        selected: value == calendar,
+                        label: strings(context, switch (value) {
                           ConverterCalendar.solar => 'calSolarShort',
                           ConverterCalendar.gregorian => 'calGregorianShort',
                           ConverterCalendar.lunar => 'calLunarShort',
                         }),
+                        onTap: () => onCalendar(value),
                       ),
                     ),
                 ],
-                selected: {calendar},
-                onSelectionChanged: (choice) {
-                  if (choice.isNotEmpty) onCalendar(choice.first);
-                },
               ),
-              const SizedBox(height: NexSpacing.md),
-              ConverterDateField(
-                fieldKey: const ValueKey('converter-date'),
-                controller: controller,
-                onChanged: onChanged,
-                onPick: onPick,
-                errorText: errorText,
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  key: const ValueKey('converter-today'),
-                  onPressed: onToday,
-                  icon: const Icon(Icons.today_outlined),
-                  label: Text(strings(context, 'today')),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ConverterDateField(
+          fieldKey: const ValueKey('converter-date'),
+          controller: controller,
+          onChanged: onChanged,
+          onPick: onPick,
+          errorText: errorText,
+        ),
+        const SizedBox(height: NexSpacing.md),
+        ConverterGroup(
+          child: Column(
+            children: [
+              ListTile(
+                key: const ValueKey('converter-days-between'),
+                onTap: onDaysBetween,
+                leading: Icon(
+                  Icons.date_range_outlined,
+                  color: converterInk(context),
                 ),
+                title: Text(strings(context, 'daysBetween')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+              ),
+              const ConverterDivider(),
+              ListTile(
+                key: const ValueKey('converter-add-days'),
+                onTap: onAddDays,
+                leading: Icon(
+                  Icons.event_repeat_outlined,
+                  color: converterInk(context),
+                ),
+                title: Text(strings(context, 'addDays')),
+                trailing: const Icon(Icons.chevron_right_rounded),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: NexSpacing.md),
-        // The two sums are their own small tools, so the main screen stays
-        // one date and one answer.
-        Wrap(
-          spacing: NexSpacing.sm,
-          runSpacing: NexSpacing.sm,
-          children: [
-            FilledButton.tonalIcon(
-              key: const ValueKey('converter-days-between'),
-              onPressed: onDaysBetween,
-              icon: const Icon(Icons.date_range_outlined),
-              label: Text(strings(context, 'daysBetween')),
-            ),
-            FilledButton.tonalIcon(
-              key: const ValueKey('converter-add-days'),
-              onPressed: onAddDays,
-              icon: const Icon(Icons.event_repeat_outlined),
-              label: Text(strings(context, 'addDays')),
-            ),
-          ],
         ),
       ],
     );
