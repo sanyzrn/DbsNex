@@ -1948,22 +1948,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String greetingMorning(String name) {
-    return 'Good morning, $name';
+    return 'Morning, $name, hope today starts well';
   }
 
   @override
   String greetingAfternoon(String name) {
-    return 'Good afternoon, $name';
+    return 'Hey $name, hope your afternoon’s going well';
   }
 
   @override
   String greetingEvening(String name) {
-    return 'Good evening, $name';
+    return 'Evening, $name, hope you can unwind';
   }
 
   @override
   String greetingNight(String name) {
-    return 'Still up, $name?';
+    return 'Hey $name, still up?';
   }
 
   @override
@@ -1971,42 +1971,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String greetingMorningB(String name) {
-    return 'Rise and shine, $name';
+    return 'Hey $name, ready for a fresh start?';
   }
 
   @override
   String greetingMorningC(String name) {
-    return 'A brand-new day, $name';
+    return 'Glad you\'re here, $name, for a fresh start';
   }
 
   @override
   String greetingAfternoonB(String name) {
-    return 'How\'s your day going, $name?';
+    return 'Hey $name, how\'s your day going?';
   }
 
   @override
   String greetingAfternoonC(String name) {
-    return 'Halfway through the day, $name';
+    return 'Hey $name, time for a midday breather?';
   }
 
   @override
   String greetingEveningB(String name) {
-    return 'How was your day, $name?';
+    return 'Hey $name, how was your day?';
   }
 
   @override
   String greetingEveningC(String name) {
-    return 'Time to slow down, $name';
+    return 'Hey $name, ready to slow down?';
   }
 
   @override
   String greetingNightB(String name) {
-    return 'Hello, night owl $name';
+    return 'Hey $name, hope the night’s treating you well';
   }
 
   @override
   String greetingNightC(String name) {
-    return 'Get some rest soon, $name';
+    return 'Hey $name, get some rest when you can';
   }
 
   @override

@@ -637,7 +637,7 @@ extension _TimelineAiHeader on TimelineScreenState {
     if (aiPhrase != null && aiPhrase.isNotEmpty) {
       if (name == null) return aiPhrase;
       if (Localizations.localeOf(context).languageCode != 'fa') {
-        return '$aiPhrase, $name';
+        return nexNamedEnglishGreeting(aiPhrase, name);
       }
       // An existing Persian salutation gets the name in place, not a second
       // "hello". Old cached phrases use the same local-only formatting.

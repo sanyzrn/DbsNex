@@ -41,7 +41,23 @@ void main() {
     );
     await tester.pumpWidget(h.app());
     await tester.pumpAndSettle();
-    expect(find.textContaining('Ready when you are'), findsOneWidget);
+    expect(find.text('Hey Saeed, ready when you are'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a cached English salutation does not repeat hello', (
+    tester,
+  ) async {
+    final h = await harness();
+    await h.preferences.setAiHeadline(
+      text: 'Hello, ready for a fresh start?',
+      dateKey: today,
+      lang: 'en',
+      part: part,
+    );
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+    expect(find.text('Hello Saeed, ready for a fresh start?'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

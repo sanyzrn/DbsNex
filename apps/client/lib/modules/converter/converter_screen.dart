@@ -11,6 +11,7 @@ import 'converter_history.dart';
 import 'converter_number.dart';
 import 'converter_outcome.dart';
 import 'converter_recent.dart';
+import 'converter_result.dart';
 import 'converter_size_tables.dart';
 import 'converter_sizes.dart';
 import 'converter_sizes_view.dart';
@@ -18,6 +19,8 @@ import 'converter_strings.dart';
 import 'converter_units.dart';
 import 'converter_units_view.dart';
 import 'converter_widgets.dart';
+
+part 'converter_saved_value_parsing.dart';
 
 /// The module's one screen: three segments, one answer held at the top in the
 /// module's own hero, and the fields that produce it underneath.
@@ -295,6 +298,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
 
   void _selectTab(ConverterTab tab) {
     if (tab == _tab) return;
+    FocusScope.of(context).unfocus();
     _copiedTimer?.cancel();
     setState(() {
       _tab = tab;
@@ -568,6 +572,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
               onPressed: () => unawaited(_star(outcome, !starred)),
               icon: Icon(
                 starred ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: starred ? converterInk(context) : null,
               ),
             ),
           IconButton(
@@ -608,6 +613,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
             child: NexScrollFrame(
               cardRadius: NexRadius.xl,
               child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsetsDirectional.fromSTEB(
                   NexSpacing.md,
                   NexSpacing.md,
@@ -615,35 +622,42 @@ class _ConverterScreenState extends State<ConverterScreen> {
                   NexSpacing.xl + nexBottomInset(context),
                 ),
                 children: [
-                  if (outcome != null) ...[
-                    NexModuleHero(
-                      key: const ValueKey('converter-hero'),
-                      moduleId: 'converter',
-                      icon: Icons.swap_horiz_rounded,
-                      eyebrow: outcome.eyebrow,
-                      headline: outcome.headline,
-                      caption: outcome.caption,
-                      chips: outcome.chips,
-                      // The headline alone — a number, a date — does not say
-                      // what it is; this does, once, to a screen reader.
-                      semanticsLabel: '${outcome.eyebrow}: ${outcome.headline}',
-                    ),
-                    if (outcome.note != null)
-                      ConverterNote(text: outcome.note!),
-                    const SizedBox(height: NexSpacing.md),
-                  ] else if (emptyInput) ...[
-                    ConverterWaiting(
-                      key: const ValueKey('converter-waiting'),
-                      icon: _tab == ConverterTab.dates
-                          ? Icons.event_outlined
-                          : Icons.swap_horiz_rounded,
-                      message: strings(
-                        context,
-                        _tab == ConverterTab.dates ? 'dateEmpty' : 'unitEmpty',
-                      ),
-                    ),
-                    const SizedBox(height: NexSpacing.md),
-                  ],
+                  // Keep the form at the same sliver index as validation changes,
+                  // so partial input never replaces the active EditableText.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (outcome != null) ...[
+                        ConverterResult(
+                          key: const ValueKey('converter-hero'),
+                          outcome: outcome,
+                          icon: switch (_tab) {
+                            ConverterTab.dates => Icons.calendar_today_rounded,
+                            ConverterTab.units => Icons.swap_horiz_rounded,
+                            ConverterTab.sizes => Icons.straighten_rounded,
+                          },
+                        ),
+                        if (outcome.note != null &&
+                            MediaQuery.viewInsetsOf(context).bottom == 0)
+                          ConverterNote(text: outcome.note!),
+                        const SizedBox(height: NexSpacing.md),
+                      ] else if (emptyInput) ...[
+                        ConverterWaiting(
+                          key: const ValueKey('converter-waiting'),
+                          icon: _tab == ConverterTab.dates
+                              ? Icons.event_outlined
+                              : Icons.swap_horiz_rounded,
+                          message: strings(
+                            context,
+                            _tab == ConverterTab.dates
+                                ? 'dateEmpty'
+                                : 'unitEmpty',
+                          ),
+                        ),
+                        const SizedBox(height: NexSpacing.md),
+                      ],
+                    ],
+                  ),
                   // Dates, units or sizes: one fades into the next (2.8.2),
                   // its height easing to the new one rather than jumping — the
                   // tabs are of very different heights. Their fields belong
@@ -660,7 +674,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
                   const SizedBox(height: NexSpacing.lg),
                   if (_failed)
                     NexEmptyState(
-                      icon: Icons.error_outline,
+                      icon: Icons.report_problem_outlined,
                       message: strings(context, 'loadError'),
                       action: TextButton(
                         onPressed: () => unawaited(_loadHistory()),
@@ -759,41 +773,4 @@ String _tabKey(ConverterTab tab) => switch (tab) {
   ConverterTab.dates => 'tabDates',
   ConverterTab.units => 'tabUnits',
   ConverterTab.sizes => 'tabSizes',
-};
-
-ConverterCalendar _calendarOf(
-  Object? value, {
-  required ConverterCalendar fallback,
-}) {
-  for (final calendar in ConverterCalendar.values) {
-    if (calendar.name == value) return calendar;
-  }
-  return fallback;
-}
-
-UnitCategory _categoryOf(Object? value, {required UnitCategory fallback}) {
-  for (final category in UnitCategory.values) {
-    if (category.name == value) return category;
-  }
-  return fallback;
-}
-
-String _unitIn(UnitCategory category, Object? id, {required String fallback}) {
-  if (id is! String) return fallback;
-  final unit = converterUnitById(id);
-  return unit != null && unit.category == category ? unit.id : fallback;
-}
-
-SizeSystem? _systemIn(SizeChart chart, Object? id) {
-  for (final system in chart.systems) {
-    if (system.id == id) return system;
-  }
-  return null;
-}
-
-int? _intOf(Object? value) => switch (value) {
-  final int number => number,
-  final num number => number.toInt(),
-  final String text => int.tryParse(converterLatinDigits(text)),
-  _ => null,
 };

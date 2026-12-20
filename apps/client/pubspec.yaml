@@ -3,7 +3,7 @@ description: >-
   Nex client. A single Flutter app target that builds to Android, Windows and
   (later) iOS — see ADR-024.
 publish_to: "none"
-version: 2.12.22
+version: 2.12.23
 
 environment:
   sdk: ^3.13.0
@@ -167,6 +167,7 @@ flutter:
   generate: true
   assets:
     - assets/branding/
+    - assets/damavand/
     # Bundled rather than fetched: a separate releases repo may have no
     # history published yet, and the changelog screen should never depend on
     # a network round trip to show what shipped.
