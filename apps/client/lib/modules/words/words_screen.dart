@@ -101,82 +101,88 @@ class _WordsScreenState extends State<WordsScreen>
             )
           : RefreshIndicator(
               onRefresh: _reload,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  const SizedBox(height: NexSpacing.md),
-                  // Nothing yet: no hero — only the empty state's own button.
-                  // While a search is typed the review panel steps aside, so
-                  // the results sit under the search box, not below the fold.
-                  if (_cards.isNotEmpty && !searching) ...[
-                    _reviewPanel(context, due, fresh),
+              child: NexScrollFrame(
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.md,
+                  ),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
                     const SizedBox(height: NexSpacing.md),
-                  ],
-                  // No words yet means nothing to search or filter: the
-                  // page stays as quiet as the empty state deserves.
-                  if (_cards.isNotEmpty) _searchAndFilters(context, theme),
-                  if (_cards.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: NexSpacing.xl),
-                      child: NexEmptyState(
-                        icon: Icons.translate_outlined,
-                        message: strings(context, 'emptyWords'),
-                        // The empty state carries its own first action, not
-                        // only the floating button below the fold.
-                        action: FilledButton.tonalIcon(
-                          key: const ValueKey('words-empty-add'),
-                          onPressed: () => _openNewWord(),
-                          icon: const Icon(Icons.add),
-                          label: Text(strings(context, 'addWord')),
-                          // Material caps buttons at 40dp tall — a label a
-                          // 2× text scale cannot fit into; let it grow with
-                          // the words instead of clipping them.
-                          style: const ButtonStyle(
-                            maximumSize: WidgetStatePropertyAll<Size?>(
-                              Size(double.infinity, double.infinity),
+                    // Nothing yet: no hero — only the empty state's own button.
+                    // While a search is typed the review panel steps aside, so
+                    // the results sit under the search box, not below the fold.
+                    if (_cards.isNotEmpty && !searching) ...[
+                      _reviewPanel(context, due, fresh),
+                      const SizedBox(height: NexSpacing.md),
+                    ],
+                    // No words yet means nothing to search or filter: the
+                    // page stays as quiet as the empty state deserves.
+                    if (_cards.isNotEmpty) _searchAndFilters(context, theme),
+                    if (_cards.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: NexSpacing.xl),
+                        child: NexEmptyState(
+                          icon: Icons.translate_outlined,
+                          message: strings(context, 'emptyWords'),
+                          // The empty state carries its own first action, not
+                          // only the floating button below the fold.
+                          action: FilledButton.tonalIcon(
+                            key: const ValueKey('words-empty-add'),
+                            onPressed: () => _openNewWord(),
+                            icon: const Icon(Icons.add),
+                            label: Text(strings(context, 'addWord')),
+                            // Material caps buttons at 40dp tall — a label a
+                            // 2× text scale cannot fit into; let it grow with
+                            // the words instead of clipping them.
+                            style: const ButtonStyle(
+                              maximumSize: WidgetStatePropertyAll<Size?>(
+                                Size(double.infinity, double.infinity),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    )
-                  else ...[
-                    if (searching && visible.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: NexSpacing.xs,
-                          bottom: NexSpacing.xs,
-                        ),
-                        child: Text(
-                          strings(context, 'searchResultsCount', {
-                            'count': visible.length,
-                          }),
-                          key: const ValueKey('words-search-count'),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                      )
+                    else ...[
+                      if (searching && visible.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: NexSpacing.xs,
+                            bottom: NexSpacing.xs,
+                          ),
+                          child: Text(
+                            strings(context, 'searchResultsCount', {
+                              'count': visible.length,
+                            }),
+                            key: const ValueKey('words-search-count'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
-                    for (final card in visible)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          bottom: NexSpacing.sm,
+                      for (final card in visible)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            bottom: NexSpacing.sm,
+                          ),
+                          child: WordsCardRow(
+                            card: card,
+                            todayIso: _todayIso,
+                            deckName: wordsDeckName(_decks, card.deckId) ?? '',
+                            onTap: () => _openCard(card),
+                          ),
                         ),
-                        child: WordsCardRow(
-                          card: card,
-                          todayIso: _todayIso,
-                          deckName: wordsDeckName(_decks, card.deckId) ?? '',
-                          onTap: () => _openCard(card),
-                        ),
-                      ),
-                    if (visible.isEmpty) _noMatches(context, query),
+                      if (visible.isEmpty) _noMatches(context, query),
+                    ],
+                    // Clear of the floating button and the phone's own
+                    // bottom bar: the last word must not sit under either.
+                    SizedBox(
+                      height: NexSpacing.xl * 3 + nexBottomInset(context),
+                    ),
                   ],
-                  // Clear of the floating button and the phone's own
-                  // bottom bar: the last word must not sit under either.
-                  SizedBox(height: NexSpacing.xl * 3 + nexBottomInset(context)),
-                ],
+                ),
               ),
             ),
     );

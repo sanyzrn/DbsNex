@@ -149,51 +149,56 @@ class _LensSavedPageState extends State<LensSavedPage> {
                   ),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.xl,
-                ),
-                children: [
-                  for (final row in widget.controller.invalidSaved)
-                    LensInvalidRow(
-                      controller: widget.controller,
-                      record: row,
-                      kind: 'comparison',
-                    ),
-                  for (final comparison in saved)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        bottom: NexSpacing.xs,
+            : NexScrollFrame(
+                child: ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.xl,
+                  ),
+                  children: [
+                    for (final row in widget.controller.invalidSaved)
+                      LensInvalidRow(
+                        controller: widget.controller,
+                        record: row,
+                        kind: 'comparison',
                       ),
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: double.infinity,
-                            child: Text(
-                              s(context, 'comparisonOf', {
-                                'n': comparison.options.length,
-                                'date': lensFullDate(context, comparison.date),
-                              }),
-                              style: theme.textTheme.bodyMedium,
+                    for (final comparison in saved)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          bottom: NexSpacing.xs,
+                        ),
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                s(context, 'comparisonOf', {
+                                  'n': comparison.options.length,
+                                  'date': lensFullDate(
+                                    context,
+                                    comparison.date,
+                                  ),
+                                }),
+                                style: theme.textTheme.bodyMedium,
+                              ),
                             ),
-                          ),
-                          TextButton(
-                            onPressed: () => unawaited(_open(comparison)),
-                            child: Text(s(context, 'restoreToCalculator')),
-                          ),
-                          IconButton(
-                            tooltip: s(context, 'delete'),
-                            onPressed: () => _delete(comparison),
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ],
+                            TextButton(
+                              onPressed: () => unawaited(_open(comparison)),
+                              child: Text(s(context, 'restoreToCalculator')),
+                            ),
+                            IconButton(
+                              tooltip: s(context, 'delete'),
+                              onPressed: () => _delete(comparison),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
       ),
     );

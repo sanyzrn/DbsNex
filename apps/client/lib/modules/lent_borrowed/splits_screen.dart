@@ -101,54 +101,56 @@ class _SplitsScreenState extends State<SplitsScreen>
                   child: Text(strings(context, 'splitNew')),
                 ),
               )
-            : ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  // Clear of the floating button.
-                  NexSpacing.xl * 3 + nexBottomInset(context),
-                ),
-                children: [
-                  for (final (index, split) in _splits.indexed)
-                    NexGroupedRow(
-                      index: index,
-                      count: _splits.length,
-                      child: ListTile(
-                        key: ValueKey('split-${split.id}'),
-                        onTap: () => unawaited(
-                          Navigator.push(
-                            context,
-                            NexPageRoute<void>(
-                              builder: (_) => SplitDetailScreen(
-                                store: widget.store,
-                                splitId: split.id,
-                                unit: _unit,
+            : NexScrollFrame(
+                child: ListView(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    // Clear of the floating button.
+                    NexSpacing.xl * 3 + nexBottomInset(context),
+                  ),
+                  children: [
+                    for (final (index, split) in _splits.indexed)
+                      NexGroupedRow(
+                        index: index,
+                        count: _splits.length,
+                        child: ListTile(
+                          key: ValueKey('split-${split.id}'),
+                          onTap: () => unawaited(
+                            Navigator.push(
+                              context,
+                              NexPageRoute<void>(
+                                builder: (_) => SplitDetailScreen(
+                                  store: widget.store,
+                                  splitId: split.id,
+                                  unit: _unit,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        title: Text(
-                          split.title.isEmpty
-                              ? strings(context, 'splitsTitle')
-                              : split.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        subtitle: Text(
-                          '${loanDateLabel(context, split.date)} · '
-                          '${formatAmount(split.total, 'IRR', 0, persian, _unit)}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                          title: Text(
+                            split.title.isEmpty
+                                ? strings(context, 'splitsTitle')
+                                : split.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
                           ),
+                          subtitle: Text(
+                            '${loanDateLabel(context, split.date)} · '
+                            '${formatAmount(split.total, 'IRR', 0, persian, _unit)}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
                         ),
-                        trailing: const Icon(Icons.chevron_right),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
         () => unawaited(_load()),
       ),

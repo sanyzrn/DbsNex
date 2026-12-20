@@ -187,210 +187,219 @@ class _AssetPageState extends State<AssetPage> with WidgetsBindingObserver {
         label: Text(s(context, 'logService')),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            NexSpacing.md,
-            NexSpacing.sm,
-            NexSpacing.md,
-            NexSpacing.xl * 3,
-          ),
-          children: [
-            NexPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      NexIconTile(maintenanceTypeIcon(asset.type), color: hue),
-                      const SizedBox(width: NexSpacing.md),
-                      Expanded(
-                        child: Text(
-                          [
-                            maintenanceTypeLabel(context, asset.type),
-                            if (asset.model?.isNotEmpty == true) asset.model!,
-                          ].join(' · '),
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  ...assetInfoLines(context, asset),
-                ],
-              ),
+        child: NexScrollFrame(
+          child: ListView(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.md,
+              NexSpacing.xl * 3,
             ),
-            if (asset.type == 'car') ...[
-              const SizedBox(height: NexSpacing.md),
-              CarPanel(controller: controller, asset: asset, now: _openedAt),
-            ],
-            if (!asset.archived) ...[
-              const SizedBox(height: NexSpacing.md),
-              Text(
-                s(context, 'reminderNote'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              // Opt-in: an OS alert for this asset's next due service.
-              // Wired to the asset record, so the platform cancels it
-              // when the asset is deleted or archived — and archived
-              // assets offer nothing here.
-              NexModuleReminderControl(
-                key: const ValueKey('maintenance-reminders'),
-                store: widget.store,
-                sourceKind: 'asset',
-                sourceId: asset.id,
-              ),
-            ],
-            const SizedBox(height: NexSpacing.md),
-            if (asset.meterKind != MeterKind.none)
-              ReadingPanel(
-                controller: controller,
-                asset: asset,
-                now: _openedAt,
-              ),
-            if (asset.type == 'car') ...[
-              const SizedBox(height: NexSpacing.md),
-              FuelPanel(controller: controller, asset: asset, now: _openedAt),
-            ],
-            const SizedBox(height: NexSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    s(context, 'rulesTitle'),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                TextButton(
-                  onPressed: asset.archived
-                      ? null
-                      : () => unawaited(
-                          showRuleEditor(
-                            context,
-                            controller: controller,
-                            asset: asset,
+            children: [
+              NexPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        NexIconTile(
+                          maintenanceTypeIcon(asset.type),
+                          color: hue,
+                        ),
+                        const SizedBox(width: NexSpacing.md),
+                        Expanded(
+                          child: Text(
+                            [
+                              maintenanceTypeLabel(context, asset.type),
+                              if (asset.model?.isNotEmpty == true) asset.model!,
+                            ].join(' · '),
+                            style: theme.textTheme.bodyLarge,
                           ),
                         ),
-                  child: Text(s(context, 'newRuleTitle')),
-                ),
-              ],
-            ),
-            for (final raw in controller.invalidRules.where(
-              (r) => r.body['assetId'] == asset.id,
-            ))
-              InvalidRuleRow(controller: controller, record: raw, asset: asset),
-            if (standings.isEmpty)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: NexSpacing.md,
-                ),
-                child: Text(
-                  s(context, 'noRules'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else ...[
-              for (final standing in standings)
-                RuleRow(
-                  key: ValueKey('maintenance-rule-${standing.rule.id}'),
-                  standing: standing,
-                  now: _openedAt,
-                  onTap: () => unawaited(
-                    showRuleEditor(
-                      context,
-                      controller: controller,
-                      asset: asset,
-                      existing: standing.rule,
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: NexSpacing.sm),
+                    ...assetInfoLines(context, asset),
+                  ],
                 ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  top: NexSpacing.xs,
-                  bottom: NexSpacing.md,
-                ),
-                child: Text(
-                  s(context, 'earliestNote'),
+              ),
+              if (asset.type == 'car') ...[
+                const SizedBox(height: NexSpacing.md),
+                CarPanel(controller: controller, asset: asset, now: _openedAt),
+              ],
+              if (!asset.archived) ...[
+                const SizedBox(height: NexSpacing.md),
+                Text(
+                  s(context, 'reminderNote'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                // Opt-in: an OS alert for this asset's next due service.
+                // Wired to the asset record, so the platform cancels it
+                // when the asset is deleted or archived — and archived
+                // assets offer nothing here.
+                NexModuleReminderControl(
+                  key: const ValueKey('maintenance-reminders'),
+                  store: widget.store,
+                  sourceKind: 'asset',
+                  sourceId: asset.id,
+                ),
+              ],
+              const SizedBox(height: NexSpacing.md),
+              if (asset.meterKind != MeterKind.none)
+                ReadingPanel(
+                  controller: controller,
+                  asset: asset,
+                  now: _openedAt,
+                ),
+              if (asset.type == 'car') ...[
+                const SizedBox(height: NexSpacing.md),
+                FuelPanel(controller: controller, asset: asset, now: _openedAt),
+              ],
+              const SizedBox(height: NexSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s(context, 'rulesTitle'),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: asset.archived
+                        ? null
+                        : () => unawaited(
+                            showRuleEditor(
+                              context,
+                              controller: controller,
+                              asset: asset,
+                            ),
+                          ),
+                    child: Text(s(context, 'newRuleTitle')),
+                  ),
+                ],
               ),
-            ],
-            if (latest != null)
-              OutlinedButton.icon(
-                key: const ValueKey('maintenance-repeat'),
-                onPressed: () => unawaited(
-                  showEventEditor(
-                    context,
-                    controller: controller,
-                    asset: asset,
-                    repeatOf: latest,
+              for (final raw in controller.invalidRules.where(
+                (r) => r.body['assetId'] == asset.id,
+              ))
+                InvalidRuleRow(
+                  controller: controller,
+                  record: raw,
+                  asset: asset,
+                ),
+              if (standings.isEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    bottom: NexSpacing.md,
+                  ),
+                  child: Text(
+                    s(context, 'noRules'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else ...[
+                for (final standing in standings)
+                  RuleRow(
+                    key: ValueKey('maintenance-rule-${standing.rule.id}'),
+                    standing: standing,
+                    now: _openedAt,
+                    onTap: () => unawaited(
+                      showRuleEditor(
+                        context,
+                        controller: controller,
+                        asset: asset,
+                        existing: standing.rule,
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    top: NexSpacing.xs,
+                    bottom: NexSpacing.md,
+                  ),
+                  child: Text(
+                    s(context, 'earliestNote'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-                icon: const Icon(Icons.replay_outlined),
-                label: Text(s(context, 'repeatLast')),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-              ),
-            const SizedBox(height: NexSpacing.md),
-            Text(
-              s(context, 'serviceHistory'),
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: NexSpacing.xs),
-            if (events.isEmpty)
-              Text(
-                s(context, 'noEvents'),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              )
-            else
-              for (final event in events)
-                EventRow(
-                  key: ValueKey('maintenance-event-${event.id}'),
-                  event: event,
-                  now: _openedAt,
-                  onTap: () => unawaited(
+              ],
+              if (latest != null)
+                OutlinedButton.icon(
+                  key: const ValueKey('maintenance-repeat'),
+                  onPressed: () => unawaited(
                     showEventEditor(
                       context,
                       controller: controller,
                       asset: asset,
-                      existing: event,
+                      repeatOf: latest,
                     ),
                   ),
+                  icon: const Icon(Icons.replay_outlined),
+                  label: Text(s(context, 'repeatLast')),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                 ),
-            if (costTotals.isNotEmpty) ...[
               const SizedBox(height: NexSpacing.md),
-              NexPanel(
-                title: s(context, 'costSummary'),
-                icon: Icons.payments_outlined,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final entry in costTotals.entries)
-                      Text(
-                        '${formatCostNumber(entry.value, costExponentOf(entry.key), persian: NexModuleStrings.persian(context))} ${entry.key}',
-                        textDirection: TextDirection.ltr,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    const SizedBox(height: NexSpacing.xs),
-                    Text(
-                      s(context, 'costSummaryNote'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+              Text(
+                s(context, 'serviceHistory'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: NexSpacing.xs),
+              if (events.isEmpty)
+                Text(
+                  s(context, 'noEvents'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                )
+              else
+                for (final event in events)
+                  EventRow(
+                    key: ValueKey('maintenance-event-${event.id}'),
+                    event: event,
+                    now: _openedAt,
+                    onTap: () => unawaited(
+                      showEventEditor(
+                        context,
+                        controller: controller,
+                        asset: asset,
+                        existing: event,
                       ),
                     ),
-                  ],
+                  ),
+              if (costTotals.isNotEmpty) ...[
+                const SizedBox(height: NexSpacing.md),
+                NexPanel(
+                  title: s(context, 'costSummary'),
+                  icon: Icons.payments_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final entry in costTotals.entries)
+                        Text(
+                          '${formatCostNumber(entry.value, costExponentOf(entry.key), persian: NexModuleStrings.persian(context))} ${entry.key}',
+                          textDirection: TextDirection.ltr,
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      const SizedBox(height: NexSpacing.xs),
+                      Text(
+                        s(context, 'costSummaryNote'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

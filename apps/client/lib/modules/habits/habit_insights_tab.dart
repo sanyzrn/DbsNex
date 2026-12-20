@@ -83,258 +83,264 @@ class HabitInsightsTab extends StatelessWidget {
         ),
       );
 
-    return ListView(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.sm,
-        NexSpacing.md,
-        NexSpacing.xl * 2 + nexBottomInset(context),
-      ),
-      children: [
-        NexPanel(
-          icon: Icons.insights_rounded,
-          title: strings(context, 'insightsTitle'),
-          child: Column(
-            children: [
-              _MetricRow(
-                label: strings(context, 'insightsToday'),
-                value: nexDigits(
-                  '${insights.doneToday}/${insights.dueToday}',
-                  persian: persian,
-                ),
-              ),
-              _MetricRow(
-                label: strings(context, 'insightsTotal'),
-                value: nexDigits('${insights.totalDone}', persian: persian),
-              ),
-              _MetricRow(
-                label: strings(context, 'insightsAvg'),
-                value: nexDigits('${insights.averageRate}%', persian: persian),
-              ),
-              if (insights.bestWeekday != null)
-                _MetricRow(
-                  label: strings(context, 'insightsBestDay'),
-                  value: strings(context, 'insightsBestDayValue', {
-                    'day': strings(context, 'weekday${insights.bestWeekday}'),
-                    'n': insights.bestWeekdayCount,
-                  }),
-                ),
-            ],
-          ),
+    return NexScrollFrame(
+      child: ListView(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          NexSpacing.md,
+          NexSpacing.sm,
+          NexSpacing.md,
+          NexSpacing.xl * 2 + nexBottomInset(context),
         ),
-        const SizedBox(height: NexSpacing.md),
-        NexPanel(
-          icon: Icons.bar_chart_rounded,
-          title: strings(context, 'insights14Title'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                strings(context, 'insights14Hint'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              SizedBox(
-                height: 112,
-                child: _FourteenDaysChart(
-                  days: insights.days14,
-                  counts: insights.last14Counts,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (sortedRates.isNotEmpty) ...[
-          const SizedBox(height: NexSpacing.md),
+        children: [
           NexPanel(
-            icon: Icons.leaderboard_rounded,
-            title: strings(context, 'insightsRates'),
+            icon: Icons.insights_rounded,
+            title: strings(context, 'insightsTitle'),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final habit in sortedRates)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              habitIconOf(habit),
-                              size: 16,
-                              color: habitColor(context, habit),
-                            ),
-                            const SizedBox(width: NexSpacing.xs),
-                            Expanded(
-                              child: Text(
-                                habit.name.trim().isEmpty
-                                    ? strings(context, 'untitled')
-                                    : habit.name.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            ),
-                            if (insights.mostConsistentId == habit.id)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: NexSpacing.xs,
-                                ),
-                                child: Icon(
-                                  Icons.workspace_premium_rounded,
-                                  size: 16,
-                                  color: scheme.tertiary,
-                                ),
-                              ),
-                            Text(
-                              nexDigits(
-                                '${insights.rates[habit.id]?.percent ?? 0}%',
-                                persian: persian,
-                              ),
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(NexRadius.pill),
-                          child: LinearProgressIndicator(
-                            value:
-                                (insights.rates[habit.id]?.percent ?? 0) / 100,
-                            minHeight: 5,
-                            color: habitColor(context, habit),
-                            backgroundColor: scheme.surfaceContainerHighest,
-                          ),
-                        ),
-                      ],
-                    ),
+                _MetricRow(
+                  label: strings(context, 'insightsToday'),
+                  value: nexDigits(
+                    '${insights.doneToday}/${insights.dueToday}',
+                    persian: persian,
+                  ),
+                ),
+                _MetricRow(
+                  label: strings(context, 'insightsTotal'),
+                  value: nexDigits('${insights.totalDone}', persian: persian),
+                ),
+                _MetricRow(
+                  label: strings(context, 'insightsAvg'),
+                  value: nexDigits(
+                    '${insights.averageRate}%',
+                    persian: persian,
+                  ),
+                ),
+                if (insights.bestWeekday != null)
+                  _MetricRow(
+                    label: strings(context, 'insightsBestDay'),
+                    value: strings(context, 'insightsBestDayValue', {
+                      'day': strings(context, 'weekday${insights.bestWeekday}'),
+                      'n': insights.bestWeekdayCount,
+                    }),
                   ),
               ],
             ),
           ),
-        ],
-        if (insights.mostConsistentId != null) ...[
-          const SizedBox(height: NexSpacing.sm),
-          _InsightCallout(
-            key: const ValueKey('habit-insight-most'),
-            icon: Icons.emoji_events_rounded,
-            color: scheme.tertiary,
-            title: strings(context, 'insightsMost'),
-            text: nameOf(insights.mostConsistentId),
-          ),
-        ],
-        if (insights.attentionId != null) ...[
-          const SizedBox(height: NexSpacing.sm),
-          _InsightCallout(
-            key: const ValueKey('habit-insight-attention'),
-            icon: Icons.lightbulb_outline_rounded,
-            color: scheme.secondary,
-            title: strings(context, 'insightsAttention'),
-            text: nameOf(insights.attentionId),
-          ),
-        ],
-        const SizedBox(height: NexSpacing.md),
-        NexPanel(
-          icon: Icons.military_tech_outlined,
-          title: strings(context, 'badgesTitle'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                strings(context, 'badgesHint'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+          const SizedBox(height: NexSpacing.md),
+          NexPanel(
+            icon: Icons.bar_chart_rounded,
+            title: strings(context, 'insights14Title'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  strings(context, 'insights14Hint'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.sm),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = NexSpacing.xs;
-                  final width = math.max(
-                    84.0,
-                    (constraints.maxWidth - gap * 2) / 3,
-                  );
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final status in sortedBadges)
-                        SizedBox(
-                          width: width,
-                          child: _BadgeTile(
-                            status: status,
-                            onTap: () =>
-                                unawaited(_showBadgeSheet(context, status)),
+                const SizedBox(height: NexSpacing.sm),
+                SizedBox(
+                  height: 112,
+                  child: _FourteenDaysChart(
+                    days: insights.days14,
+                    counts: insights.last14Counts,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (sortedRates.isNotEmpty) ...[
+            const SizedBox(height: NexSpacing.md),
+            NexPanel(
+              icon: Icons.leaderboard_rounded,
+              title: strings(context, 'insightsRates'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final habit in sortedRates)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                habitIconOf(habit),
+                                size: 16,
+                                color: habitColor(context, habit),
+                              ),
+                              const SizedBox(width: NexSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  habit.name.trim().isEmpty
+                                      ? strings(context, 'untitled')
+                                      : habit.name.trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ),
+                              if (insights.mostConsistentId == habit.id)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: NexSpacing.xs,
+                                  ),
+                                  child: Icon(
+                                    Icons.workspace_premium_rounded,
+                                    size: 16,
+                                    color: scheme.tertiary,
+                                  ),
+                                ),
+                              Text(
+                                nexDigits(
+                                  '${insights.rates[habit.id]?.percent ?? 0}%',
+                                  persian: persian,
+                                ),
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                    ],
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(NexRadius.pill),
+                            child: LinearProgressIndicator(
+                              value:
+                                  (insights.rates[habit.id]?.percent ?? 0) /
+                                  100,
+                              minHeight: 5,
+                              color: habitColor(context, habit),
+                              backgroundColor: scheme.surfaceContainerHighest,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (insights.mostConsistentId != null) ...[
+            const SizedBox(height: NexSpacing.sm),
+            _InsightCallout(
+              key: const ValueKey('habit-insight-most'),
+              icon: Icons.emoji_events_rounded,
+              color: scheme.tertiary,
+              title: strings(context, 'insightsMost'),
+              text: nameOf(insights.mostConsistentId),
+            ),
+          ],
+          if (insights.attentionId != null) ...[
+            const SizedBox(height: NexSpacing.sm),
+            _InsightCallout(
+              key: const ValueKey('habit-insight-attention'),
+              icon: Icons.lightbulb_outline_rounded,
+              color: scheme.secondary,
+              title: strings(context, 'insightsAttention'),
+              text: nameOf(insights.attentionId),
+            ),
+          ],
+          const SizedBox(height: NexSpacing.md),
+          NexPanel(
+            icon: Icons.military_tech_outlined,
+            title: strings(context, 'badgesTitle'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  strings(context, 'badgesHint'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const gap = NexSpacing.xs;
+                    final width = math.max(
+                      84.0,
+                      (constraints.maxWidth - gap * 2) / 3,
+                    );
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final status in sortedBadges)
+                          SizedBox(
+                            width: width,
+                            child: _BadgeTile(
+                              status: status,
+                              onTap: () =>
+                                  unawaited(_showBadgeSheet(context, status)),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: NexSpacing.md),
+          Wrap(
+            spacing: NexSpacing.sm,
+            runSpacing: NexSpacing.xs,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('habit-share-summary'),
+                onPressed: () {
+                  final text = habitSummaryText(
+                    context,
+                    habits: habits,
+                    checks: checks,
+                    now: now,
+                    firstDay: firstDay,
+                  );
+                  unawaited(
+                    nexModuleShareText(text).catchError((Object _) {
+                      if (context.mounted) {
+                        nexShowBanner(
+                          context,
+                          message: strings(context, 'saveError'),
+                          kind: NexBannerKind.failed,
+                        );
+                      }
+                    }),
                   );
                 },
+                icon: const Icon(Icons.share_outlined, size: 18),
+                label: Text(strings(context, 'insightsShare')),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('habit-copy-summary'),
+                onPressed: () => unawaited(() async {
+                  final host = NexBannerHost.of(context);
+                  final copied = strings(context, 'insightsCopied');
+                  final failed = strings(context, 'saveError');
+                  final text = habitSummaryText(
+                    context,
+                    habits: habits,
+                    checks: checks,
+                    now: now,
+                    firstDay: firstDay,
+                  );
+                  try {
+                    await nexModuleCopyText(text);
+                    host?.show(message: copied);
+                  } catch (_) {
+                    host?.show(kind: NexBannerKind.failed, message: failed);
+                  }
+                }()),
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: Text(strings(context, 'insightsCopy')),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: NexSpacing.md),
-        Wrap(
-          spacing: NexSpacing.sm,
-          runSpacing: NexSpacing.xs,
-          children: [
-            FilledButton.icon(
-              key: const ValueKey('habit-share-summary'),
-              onPressed: () {
-                final text = habitSummaryText(
-                  context,
-                  habits: habits,
-                  checks: checks,
-                  now: now,
-                  firstDay: firstDay,
-                );
-                unawaited(
-                  nexModuleShareText(text).catchError((Object _) {
-                    if (context.mounted) {
-                      nexShowBanner(
-                        context,
-                        message: strings(context, 'saveError'),
-                        kind: NexBannerKind.failed,
-                      );
-                    }
-                  }),
-                );
-              },
-              icon: const Icon(Icons.share_outlined, size: 18),
-              label: Text(strings(context, 'insightsShare')),
-            ),
-            OutlinedButton.icon(
-              key: const ValueKey('habit-copy-summary'),
-              onPressed: () => unawaited(() async {
-                final host = NexBannerHost.of(context);
-                final copied = strings(context, 'insightsCopied');
-                final failed = strings(context, 'saveError');
-                final text = habitSummaryText(
-                  context,
-                  habits: habits,
-                  checks: checks,
-                  now: now,
-                  firstDay: firstDay,
-                );
-                try {
-                  await nexModuleCopyText(text);
-                  host?.show(message: copied);
-                } catch (_) {
-                  host?.show(kind: NexBannerKind.failed, message: failed);
-                }
-              }()),
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: Text(strings(context, 'insightsCopy')),
-            ),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 

@@ -723,7 +723,7 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
                               )
                             : widget.kind == VaultKind.message
                             ? _messages(l, theme)
-                            : _list(l, theme),
+                            : NexScrollFrame(child: _list(l, theme)),
                       ),
                     ],
                   ),

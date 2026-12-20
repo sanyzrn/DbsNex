@@ -47,10 +47,10 @@ extension _ProviderAdvancedOptions on _AiProviderScreenState {
       tilePadding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
       childrenPadding: const EdgeInsets.all(NexSpacing.md),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(_providerCardRadius),
       ),
       collapsedShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(_providerCardRadius),
       ),
       backgroundColor: theme.colorScheme.surfaceContainerLow,
       collapsedBackgroundColor: theme.colorScheme.surfaceContainerLow,

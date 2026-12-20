@@ -280,85 +280,87 @@ class _SplitDetailScreenState extends State<SplitDetailScreen>
                 icon: Icons.groups_outlined,
                 message: strings(context, 'splitsEmpty'),
               )
-            : ListView(
-                key: const ValueKey('split-detail-body'),
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.lg + nexBottomInset(context),
-                ),
-                children: [
-                  _TotalPanel(split: split, unit: _unit),
-                  const SizedBox(height: NexSpacing.md),
-                  NexShelfHeading(
-                    icon: Icons.balance,
-                    title: strings(context, 'splitBalances'),
+            : NexScrollFrame(
+                child: ListView(
+                  key: const ValueKey('split-detail-body'),
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.lg + nexBottomInset(context),
                   ),
-                  const SizedBox(height: NexSpacing.sm),
-                  _BalancesPanel(split: split, unit: _unit),
-                  const SizedBox(height: NexSpacing.md),
-                  NexShelfHeading(
-                    icon: Icons.swap_horiz,
-                    title: strings(context, 'splitTransfers'),
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  _TransfersPanel(
-                    split: split,
-                    unit: _unit,
-                    recorded: (transfer) => _recorded(split, transfer),
-                    onRecord: (transfer) => unawaited(_record(transfer)),
-                    onMessage: (transfer) =>
-                        unawaited(_message(transfer, split)),
-                  ),
-                  const SizedBox(height: NexSpacing.md),
-                  NexShelfHeading(
-                    icon: Icons.receipt_long_outlined,
-                    title: strings(context, 'splitCosts'),
-                    trailing: TextButton.icon(
-                      key: const ValueKey('split-cost-add'),
-                      onPressed: _writing
-                          ? null
-                          : () => unawaited(_addCost(split)),
-                      icon: const Icon(Icons.add),
-                      label: Text(strings(context, 'splitAddCost')),
+                  children: [
+                    _TotalPanel(split: split, unit: _unit),
+                    const SizedBox(height: NexSpacing.md),
+                    NexShelfHeading(
+                      icon: Icons.balance,
+                      title: strings(context, 'splitBalances'),
                     ),
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  for (final (index, cost) in split.costs.indexed)
-                    NexGroupedRow(
-                      index: index,
-                      count: split.costs.length,
-                      child: ListTile(
-                        key: ValueKey('split-cost-${cost.id}'),
-                        onTap: _writing
+                    const SizedBox(height: NexSpacing.sm),
+                    _BalancesPanel(split: split, unit: _unit),
+                    const SizedBox(height: NexSpacing.md),
+                    NexShelfHeading(
+                      icon: Icons.swap_horiz,
+                      title: strings(context, 'splitTransfers'),
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    _TransfersPanel(
+                      split: split,
+                      unit: _unit,
+                      recorded: (transfer) => _recorded(split, transfer),
+                      onRecord: (transfer) => unawaited(_record(transfer)),
+                      onMessage: (transfer) =>
+                          unawaited(_message(transfer, split)),
+                    ),
+                    const SizedBox(height: NexSpacing.md),
+                    NexShelfHeading(
+                      icon: Icons.receipt_long_outlined,
+                      title: strings(context, 'splitCosts'),
+                      trailing: TextButton.icon(
+                        key: const ValueKey('split-cost-add'),
+                        onPressed: _writing
                             ? null
-                            : () => unawaited(_editCost(split, index)),
-                        contentPadding: const EdgeInsetsDirectional.only(
-                          start: NexSpacing.md,
-                          end: NexSpacing.sm,
-                        ),
-                        title: Text(
-                          cost.title.isEmpty
-                              ? strings(context, 'splitCostUntitled')
-                              : cost.title,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        subtitle: Text(
-                          '${cost.payer} · '
-                          '${formatAmount(cost.amount, 'IRR', 0, persian, _unit)}'
-                          ' · ${_modeWord(strings, context, cost.mode)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
+                            : () => unawaited(_addCost(split)),
+                        icon: const Icon(Icons.add),
+                        label: Text(strings(context, 'splitAddCost')),
+                      ),
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    for (final (index, cost) in split.costs.indexed)
+                      NexGroupedRow(
+                        index: index,
+                        count: split.costs.length,
+                        child: ListTile(
+                          key: ValueKey('split-cost-${cost.id}'),
+                          onTap: _writing
+                              ? null
+                              : () => unawaited(_editCost(split, index)),
+                          contentPadding: const EdgeInsetsDirectional.only(
+                            start: NexSpacing.md,
+                            end: NexSpacing.sm,
+                          ),
+                          title: Text(
+                            cost.title.isEmpty
+                                ? strings(context, 'splitCostUntitled')
+                                : cost.title,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          subtitle: Text(
+                            '${cost.payer} · '
+                            '${formatAmount(cost.amount, 'IRR', 0, persian, _unit)}'
+                            ' · ${_modeWord(strings, context, cost.mode)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        trailing: Icon(
-                          Icons.chevron_right,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
         () => unawaited(_load()),
       ),

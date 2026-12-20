@@ -427,353 +427,364 @@ class _CycleScreenState extends State<CycleScreen> {
 
     return RefreshIndicator(
       onRefresh: _reload,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.xs,
-          NexSpacing.md,
-          NexSpacing.xl,
-        ),
-        children: [
-          CycleRise(
-            child: _Greeting(
-              whisper: switch (p) {
-                _ when pregnancy != null => l10n.cycleWhisperPregnant,
-                null => l10n.cycleWhisperCalm,
-                _ when p.inPeriod => l10n.cycleWhisperPeriod,
-                _ when p.stage == CycleStage.fertile =>
-                  l10n.cycleWhisperFertile,
-                _ when p.daysUntilNext >= 0 && p.daysUntilNext <= 3 =>
-                  l10n.cycleWhisperSoon,
-                _ => l10n.cycleWhisperCalm,
-              },
-            ),
+      child: NexScrollFrame(
+        cardRadius: NexRadius.xl,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.xs,
+            NexSpacing.md,
+            NexSpacing.xl,
           ),
-          if (mode != CycleMode.normal)
-            Center(
-              child: ActionChip(
-                key: const ValueKey('cycle-mode-chip'),
-                avatar: Icon(
-                  mode == CycleMode.pregnant
-                      ? Icons.child_friendly_outlined
-                      : Icons.tune,
-                  size: 18,
-                ),
-                label: Text(cycleModeLabel(l10n, mode)),
-                onPressed: _settings,
-              ),
-            ),
-          if (pregnancy != null) ...[
+          children: [
             CycleRise(
-              delay: 0.1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.xl),
-                child: CycleProgressRing(
-                  fraction: pregnancy.fraction,
-                  color: rose,
-                  headline: l10n.cyclePregnancyWeek(
-                    digits(pregnancy.weeks),
-                    digits(pregnancy.days),
-                  ),
-                  caption: l10n.cycleDueDate(day(pregnancy.dueDate)),
-                ),
+              child: _Greeting(
+                whisper: switch (p) {
+                  _ when pregnancy != null => l10n.cycleWhisperPregnant,
+                  null => l10n.cycleWhisperCalm,
+                  _ when p.inPeriod => l10n.cycleWhisperPeriod,
+                  _ when p.stage == CycleStage.fertile =>
+                    l10n.cycleWhisperFertile,
+                  _ when p.daysUntilNext >= 0 && p.daysUntilNext <= 3 =>
+                    l10n.cycleWhisperSoon,
+                  _ => l10n.cycleWhisperCalm,
+                },
               ),
             ),
-            const SizedBox(height: NexSpacing.sm),
-            Text(
-              '${l10n.cycleTrimester(digits(pregnancy.trimester))} · '
-              '${digits(l10n.cycleDaysToGo(pregnancy.daysToGo.clamp(0, 400)))}',
-              key: const ValueKey('cycle-pregnancy-line'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: NexSpacing.md),
-            if (pregnancy.daysToGo <= 0)
-              CycleCard(
-                key: const ValueKey('cycle-baby-arrived'),
-                tint: rose,
+            if (mode != CycleMode.normal)
+              Center(
+                child: ActionChip(
+                  key: const ValueKey('cycle-mode-chip'),
+                  avatar: Icon(
+                    mode == CycleMode.pregnant
+                        ? Icons.child_friendly_outlined
+                        : Icons.tune,
+                    size: 18,
+                  ),
+                  label: Text(cycleModeLabel(l10n, mode)),
+                  onPressed: _settings,
+                ),
+              ),
+            if (pregnancy != null) ...[
+              CycleRise(
+                delay: 0.1,
                 child: Padding(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.xl,
+                  ),
+                  child: CycleProgressRing(
+                    fraction: pregnancy.fraction,
+                    color: rose,
+                    headline: l10n.cyclePregnancyWeek(
+                      digits(pregnancy.weeks),
+                      digits(pregnancy.days),
+                    ),
+                    caption: l10n.cycleDueDate(day(pregnancy.dueDate)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              Text(
+                '${l10n.cycleTrimester(digits(pregnancy.trimester))} · '
+                '${digits(l10n.cycleDaysToGo(pregnancy.daysToGo.clamp(0, 400)))}',
+                key: const ValueKey('cycle-pregnancy-line'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: NexSpacing.md),
+              if (pregnancy.daysToGo <= 0)
+                CycleCard(
+                  key: const ValueKey('cycle-baby-arrived'),
+                  tint: rose,
+                  child: Padding(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          l10n.cycleBabyArrived,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: NexSpacing.xs),
+                        Text(l10n.cycleBabyArrivedBody),
+                        const SizedBox(height: NexSpacing.sm),
+                        Wrap(
+                          spacing: NexSpacing.sm,
+                          children: [
+                            FilledButton.tonal(
+                              key: const ValueKey('cycle-to-breastfeeding'),
+                              onPressed: () =>
+                                  _switchMode(CycleMode.breastfeeding),
+                              child: Text(l10n.cycleModeBreastfeeding),
+                            ),
+                            TextButton(
+                              onPressed: () => _switchMode(CycleMode.normal),
+                              child: Text(l10n.cycleModeNormal),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ] else if (p != null)
+              CycleRise(
+                delay: 0.1,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.xl,
+                  ),
+                  child: CycleRing(
+                    prediction: p,
+                    headline: headline,
+                    caption: caption,
+                    solar: _solar,
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.all(NexSpacing.lg),
+                child: Text(
+                  caption,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+            if (p != null) ...[
+              const SizedBox(height: NexSpacing.sm),
+              _ForecastStatus(prediction: p, day: day),
+              if (conceive && _positiveTest != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: NexSpacing.xs),
+                  child: Text(
+                    l10n.cyclePositiveTest(day(_positiveTest!)),
+                    key: const ValueKey('cycle-positive-test'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(color: teal),
+                  ),
+                ),
+              if (forecast case final current?
+                  when !current.fertile.end.isBefore(p.today))
+                Padding(
+                  padding: const EdgeInsets.only(top: NexSpacing.xs),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        l10n.cycleBabyArrived,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: NexSpacing.xs),
-                      Text(l10n.cycleBabyArrivedBody),
-                      const SizedBox(height: NexSpacing.sm),
-                      Wrap(
-                        spacing: NexSpacing.sm,
-                        children: [
-                          FilledButton.tonal(
-                            key: const ValueKey('cycle-to-breastfeeding'),
-                            onPressed: () =>
-                                _switchMode(CycleMode.breastfeeding),
-                            child: Text(l10n.cycleModeBreastfeeding),
+                      Icon(Icons.spa_outlined, size: 16, color: teal),
+                      const SizedBox(width: NexSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          '${l10n.cycleFertileNow}: ${day(current.fertile.start)} – ${day(current.fertile.end)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: teal,
                           ),
-                          TextButton(
-                            onPressed: () => _switchMode(CycleMode.normal),
-                            child: Text(l10n.cycleModeNormal),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-          ] else if (p != null)
-            CycleRise(
-              delay: 0.1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.xl),
-                child: CycleRing(
-                  prediction: p,
-                  headline: headline,
-                  caption: caption,
-                  solar: _solar,
+            ],
+            if (pregnancy == null) ...[
+              const SizedBox(height: NexSpacing.md),
+              CycleBloomButton(
+                key: const ValueKey('cycle-primary'),
+                onPressed: () =>
+                    unawaited(bleeding ? _endOn(_today) : _startOn(_today)),
+                icon: Icon(
+                  bleeding
+                      ? Icons.check_circle_outline
+                      : Icons.water_drop_outlined,
+                ),
+                label: Text(
+                  bleeding ? l10n.cyclePeriodEnded : l10n.cyclePeriodStarted,
                 ),
               ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.all(NexSpacing.lg),
-              child: Text(
-                caption,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge,
-              ),
-            ),
-          if (p != null) ...[
-            const SizedBox(height: NexSpacing.sm),
-            _ForecastStatus(prediction: p, day: day),
-            if (conceive && _positiveTest != null)
-              Padding(
-                padding: const EdgeInsets.only(top: NexSpacing.xs),
-                child: Text(
-                  l10n.cyclePositiveTest(day(_positiveTest!)),
-                  key: const ValueKey('cycle-positive-test'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: teal),
+              Center(
+                child: TextButton(
+                  onPressed: () async {
+                    final picked = await _pickPastDay(
+                      first: bleeding ? open.start.local : null,
+                    );
+                    if (picked == null) return;
+                    if (bleeding) {
+                      await _endOn(picked);
+                    } else {
+                      await _startOn(picked);
+                    }
+                  },
+                  child: Text(l10n.cycleAnotherDay),
                 ),
               ),
-            if (forecast case final current?
-                when !current.fertile.end.isBefore(p.today))
-              Padding(
-                padding: const EdgeInsets.only(top: NexSpacing.xs),
+            ],
+            if (askEnded)
+              CycleEndCheck(
+                days: openFor,
+                onEnded: () => unawaited(_confirmEnded(open, usualPeriod)),
+                onStill: () => setState(() => _stillGoingOn = _today),
+              ),
+            if (p != null && p.stage != CycleStage.unknown)
+              CycleTipCard(stage: p.stage, today: p.today),
+            for (final alert in p?.alerts ?? const <CycleAlert>{})
+              CycleCard(
+                margin: const EdgeInsets.only(bottom: NexSpacing.sm),
+                tint: scheme.secondary,
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.spa_outlined, size: 16, color: teal),
-                    const SizedBox(width: NexSpacing.xs),
-                    Flexible(
+                    Icon(Icons.favorite_border, color: scheme.secondary),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
                       child: Text(
-                        '${l10n.cycleFertileNow}: ${day(current.fertile.start)} – ${day(current.fertile.end)}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: teal),
+                        '${cycleAlertText(l10n, alert)} ${l10n.cycleNotAdvice}',
+                        style: theme.textTheme.bodyMedium,
                       ),
                     ),
                   ],
                 ),
               ),
-          ],
-          if (pregnancy == null) ...[
-            const SizedBox(height: NexSpacing.md),
-            CycleBloomButton(
-              key: const ValueKey('cycle-primary'),
-              onPressed: () =>
-                  unawaited(bleeding ? _endOn(_today) : _startOn(_today)),
-              icon: Icon(
-                bleeding
-                    ? Icons.check_circle_outline
-                    : Icons.water_drop_outlined,
-              ),
-              label: Text(
-                bleeding ? l10n.cyclePeriodEnded : l10n.cyclePeriodStarted,
-              ),
+            const SizedBox(height: NexSpacing.sm),
+            _TodayLogCard(
+              log: _todayLog,
+              onOpen: () => _openDay(_today),
+              onMood: (mood) => unawaited(_quickMood(mood)),
+              onFlow: (flow) => unawaited(_quickFlow(flow)),
             ),
-            Center(
-              child: TextButton(
-                onPressed: () async {
-                  final picked = await _pickPastDay(
-                    first: bleeding ? open.start.local : null,
-                  );
-                  if (picked == null) return;
-                  if (bleeding) {
-                    await _endOn(picked);
-                  } else {
-                    await _startOn(picked);
-                  }
-                },
-                child: Text(l10n.cycleAnotherDay),
-              ),
-            ),
-          ],
-          if (askEnded)
-            CycleEndCheck(
-              days: openFor,
-              onEnded: () => unawaited(_confirmEnded(open, usualPeriod)),
-              onStill: () => setState(() => _stillGoingOn = _today),
-            ),
-          if (p != null && p.stage != CycleStage.unknown)
-            CycleTipCard(stage: p.stage, today: p.today),
-          for (final alert in p?.alerts ?? const <CycleAlert>{})
             CycleCard(
-              margin: const EdgeInsets.only(bottom: NexSpacing.sm),
-              tint: scheme.secondary,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.all(NexSpacing.sm),
+              child: Padding(
+                padding: EdgeInsets.zero,
+                child: CycleCalendar(
+                  periods: _periods,
+                  prediction: p,
+                  logged: _logged,
+                  solar: _solar,
+                  today: _today,
+                  onDay: _openDay,
+                ),
+              ),
+            ),
+            if (p != null) ...[
+              CycleSectionTitle(l10n.cycleInsights),
+              Row(
                 children: [
-                  Icon(Icons.favorite_border, color: scheme.secondary),
+                  _Stat(
+                    label: l10n.cycleAverageCycle,
+                    value: digits(l10n.cycleDays(p.averageCycle)),
+                  ),
                   const SizedBox(width: NexSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      '${cycleAlertText(l10n, alert)} ${l10n.cycleNotAdvice}',
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                  _Stat(
+                    label: l10n.cycleLegendPeriod,
+                    value: digits(l10n.cycleDays(p.averagePeriod)),
+                  ),
+                  const SizedBox(width: NexSpacing.sm),
+                  _Stat(
+                    label: l10n.cycleCyclesCounted,
+                    value: digits(p.cyclesUsed),
                   ),
                 ],
               ),
-            ),
-          const SizedBox(height: NexSpacing.sm),
-          _TodayLogCard(
-            log: _todayLog,
-            onOpen: () => _openDay(_today),
-            onMood: (mood) => unawaited(_quickMood(mood)),
-            onFlow: (flow) => unawaited(_quickFlow(flow)),
-          ),
-          CycleCard(
-            padding: const EdgeInsets.all(NexSpacing.sm),
-            child: Padding(
-              padding: EdgeInsets.zero,
-              child: CycleCalendar(
-                periods: _periods,
-                prediction: p,
-                logged: _logged,
-                solar: _solar,
-                today: _today,
-                onDay: _openDay,
-              ),
-            ),
-          ),
-          if (p != null) ...[
-            CycleSectionTitle(l10n.cycleInsights),
-            Row(
-              children: [
-                _Stat(
-                  label: l10n.cycleAverageCycle,
-                  value: digits(l10n.cycleDays(p.averageCycle)),
+              if (intervals.length >= 2)
+                CycleCard(
+                  key: const ValueKey('cycle-length-bars'),
+                  child: CycleLengthBars(lengths: intervals),
                 ),
-                const SizedBox(width: NexSpacing.sm),
-                _Stat(
-                  label: l10n.cycleLegendPeriod,
-                  value: digits(l10n.cycleDays(p.averagePeriod)),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                _Stat(
-                  label: l10n.cycleCyclesCounted,
-                  value: digits(p.cyclesUsed),
-                ),
-              ],
-            ),
-            if (intervals.length >= 2)
-              CycleCard(
-                key: const ValueKey('cycle-length-bars'),
-                child: CycleLengthBars(lengths: intervals),
-              ),
-            const SizedBox(height: NexSpacing.md),
-          ],
-          CycleSectionTitle(l10n.cyclePatterns),
-          CycleCard(
-            child: _patterns.isEmpty
-                ? Text(
-                    l10n.cyclePatternsEmpty,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                : Column(
-                    children: [
-                      for (final (i, pattern) in _patterns.take(6).indexed)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            top: i == 0 ? 0 : NexSpacing.sm,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.auto_awesome, size: 18, color: teal),
-                              const SizedBox(width: NexSpacing.sm),
-                              Expanded(
-                                child: Text(cyclePatternText(context, pattern)),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-          CycleCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              key: const ValueKey('cycle-report'),
-              leading: const _Bud(icon: Icons.picture_as_pdf_outlined),
-              title: Text(l10n.cycleReport),
-              trailing: Icon(cycleChevronEnd(context)),
-              onTap: () => Navigator.push(
-                context,
-                NexPageRoute<void>(
-                  builder: (_) => CycleReportScreen(
-                    services: _services,
-                    preferences: widget.preferences,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (_periods.isNotEmpty) ...[
-            CycleSectionTitle(l10n.cycleHistory),
+              const SizedBox(height: NexSpacing.md),
+            ],
+            CycleSectionTitle(l10n.cyclePatterns),
             CycleCard(
-              padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
-              child: Column(
-                children: [
-                  for (final period in _periods.reversed.take(12))
-                    ListTile(
-                      key: ValueKey('cycle-period-${period.id}'),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: NexSpacing.md,
-                      ),
-                      leading: Icon(Icons.water_drop, color: rose, size: 20),
-                      title: Text(
-                        period.end == null
-                            ? '${day(period.start)} – ${l10n.cycleOngoing}'
-                            : '${day(period.start)} – ${day(period.end!)}',
-                      ),
-                      subtitle: period.length == null
-                          ? null
-                          : Text(digits(l10n.cycleDays(period.length!))),
-                      trailing: Icon(
-                        Icons.edit_outlined,
-                        size: 18,
+              child: _patterns.isEmpty
+                  ? Text(
+                      l10n.cyclePatternsEmpty,
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
-                      onTap: () => _editPeriod(period),
+                    )
+                  : Column(
+                      children: [
+                        for (final (i, pattern) in _patterns.take(6).indexed)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: i == 0 ? 0 : NexSpacing.sm,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.auto_awesome, size: 18, color: teal),
+                                const SizedBox(width: NexSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    cyclePatternText(context, pattern),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+            ),
+            CycleCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                key: const ValueKey('cycle-report'),
+                leading: const _Bud(icon: Icons.picture_as_pdf_outlined),
+                title: Text(l10n.cycleReport),
+                trailing: Icon(cycleChevronEnd(context)),
+                onTap: () => Navigator.push(
+                  context,
+                  NexPageRoute<void>(
+                    builder: (_) => CycleReportScreen(
+                      services: _services,
+                      preferences: widget.preferences,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ],
-          _Footnote(
-            icon: Icons.health_and_safety_outlined,
-            text: l10n.cycleDisclaimer,
-          ),
-          if (pregnancy != null)
+            if (_periods.isNotEmpty) ...[
+              CycleSectionTitle(l10n.cycleHistory),
+              CycleCard(
+                padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
+                child: Column(
+                  children: [
+                    for (final period in _periods.reversed.take(12))
+                      ListTile(
+                        key: ValueKey('cycle-period-${period.id}'),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: NexSpacing.md,
+                        ),
+                        leading: Icon(Icons.water_drop, color: rose, size: 20),
+                        title: Text(
+                          period.end == null
+                              ? '${day(period.start)} – ${l10n.cycleOngoing}'
+                              : '${day(period.start)} – ${day(period.end!)}',
+                        ),
+                        subtitle: period.length == null
+                            ? null
+                            : Text(digits(l10n.cycleDays(period.length!))),
+                        trailing: Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        onTap: () => _editPeriod(period),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             _Footnote(
-              icon: Icons.child_friendly_outlined,
-              text: l10n.cyclePregnancyNote,
+              icon: Icons.health_and_safety_outlined,
+              text: l10n.cycleDisclaimer,
             ),
-          _Footnote(icon: Icons.lock_outline, text: l10n.cyclePrivacy),
-        ],
+            if (pregnancy != null)
+              _Footnote(
+                icon: Icons.child_friendly_outlined,
+                text: l10n.cyclePregnancyNote,
+              ),
+            _Footnote(icon: Icons.lock_outline, text: l10n.cyclePrivacy),
+          ],
+        ),
       ),
     );
   }

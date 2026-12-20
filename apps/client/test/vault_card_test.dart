@@ -8,6 +8,7 @@ import 'package:nex_client/platform/vault_banks.dart';
 import 'package:nex_client/platform/vault_session.dart';
 import 'package:nex_client/platform/vault_store.dart';
 import 'package:nex_client/screens/vault_screen.dart';
+import 'package:nex_ui/nex_ui.dart';
 
 class _Auth extends AppLockService {
   @override
@@ -156,6 +157,7 @@ void main() {
   ) async {
     await VaultStore().save(card());
     await unlock(tester);
+    expect(find.byType(NexScrollFrame), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('vault-item-a')),
@@ -166,6 +168,7 @@ void main() {
     await tester.tap(find.text('Edit item'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('vault-field-title')), findsOneWidget);
+    expect(find.byType(NexScrollFrame), findsNothing);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

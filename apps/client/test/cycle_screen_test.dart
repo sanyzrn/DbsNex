@@ -8,6 +8,7 @@ import 'package:nex_client/screens/cycle/cycle_ring.dart';
 import 'package:nex_client/screens/cycle_screen.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
 
@@ -76,6 +77,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cycle-welcome-begin')));
     await tester.pumpAndSettle();
     expect(harness.preferences.cycleSetUp, isTrue);
+    final frame = tester.widget<NexScrollFrame>(find.byType(NexScrollFrame));
+    expect(frame.cardRadius, NexRadius.xl);
     expect(find.text('Period started'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('cycle-primary')));

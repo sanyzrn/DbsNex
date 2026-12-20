@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -265,9 +266,8 @@ class _LocalModelScreenState extends State<LocalModelScreen> {
       _install.start(
         store,
         _model,
-        noticeTitle: AppLocalizations.of(
-          context,
-        ).localModelNoticeTitle(_model.name),
+        noticeTitle: AppLocalizations.of(context)
+            .localModelNoticeTitle(_model.name),
         warmUp: widget.search ? () => _activateSearch(store) : null,
       ),
     );
@@ -362,109 +362,112 @@ class _LocalModelScreenState extends State<LocalModelScreen> {
       // an unsupported device renders its reason with no store at all.
       body: support == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.lg,
-                NexSpacing.md,
-                NexSpacing.lg,
-                NexSpacing.lg,
-              ),
-              children: [
-                Text(
-                  widget.search
-                      ? l10n.searchModelExplained
-                      : l10n.localModelExplained,
-                  style: theme.textTheme.bodyMedium,
+          : NexScrollFrame(
+              cardInset: NexSpacing.lg,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  NexSpacing.lg,
+                  NexSpacing.md,
+                  NexSpacing.lg,
+                  NexSpacing.lg,
                 ),
-                const SizedBox(height: NexSpacing.sm),
-                // Said before the download, not after it. This model runs on
-                // the phone's own processor, and a two-gigabyte download that
-                // then answers a sentence a minute — or will not load at all —
-                // reads as a broken app rather than as a device that cannot
-                // carry it. The blockers below refuse the cases that can be
-                // detected; speed is not one of them, so it is said out loud.
-                // So is quality, for the chat model: a phone-sized model set
-                // beside a cloud one is judged against it, and should be
-                // known to be weaker before two gigabytes are spent on it.
-                if (!widget.search) ...[
+                children: [
                   Text(
-                    l10n.localModelQualityCaveat,
+                    widget.search
+                        ? l10n.searchModelExplained
+                        : l10n.localModelExplained,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: NexSpacing.sm),
+                  // Said before the download, not after it. This model runs on
+                  // the phone's own processor, and a two-gigabyte download that
+                  // then answers a sentence a minute — or will not load at all —
+                  // reads as a broken app rather than as a device that cannot
+                  // carry it. The blockers below refuse the cases that can be
+                  // detected; speed is not one of them, so it is said out loud.
+                  // So is quality, for the chat model: a phone-sized model set
+                  // beside a cloud one is judged against it, and should be
+                  // known to be weaker before two gigabytes are spent on it.
+                  if (!widget.search) ...[
+                    Text(
+                      l10n.localModelQualityCaveat,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: NexSpacing.xs),
+                  ],
+                  Text(
+                    l10n.localModelDeviceCaveat,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: NexSpacing.xs),
-                ],
-                Text(
-                  l10n.localModelDeviceCaveat,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: NexSpacing.lg),
-                if (!widget.search &&
-                    store != null &&
-                    NexModels.all.length > 1) ...[
-                  _ModelPicker(
-                    store: store,
-                    selected: _model,
-                    // One download at a time, and it is for the model
-                    // shown: switching mid-way would show its progress
-                    // under the other model's name.
-                    enabled: !_install.isRunning,
-                    onPick: (model) => unawaited(_pick(model)),
-                  ),
                   const SizedBox(height: NexSpacing.lg),
-                ],
-                if (!support.supported || store == null)
-                  _Blocked(
-                    blocker: support.blocker ?? LocalAiBlocker.storage,
-                    model: _model,
-                  )
-                else if (store.isInstalled(_model)) ...[
-                  _Installed(
-                    bytes: store.installedBytes(_model),
-                    onDelete: () => unawaited(_delete()),
-                    onRetry: () => unawaited(_retry(store)),
-                    loading:
-                        _retrying ||
-                        (_install.phase == ModelInstallPhase.loading &&
-                            _install.model?.id == _model.id),
-                  ),
-                  // The one place the runtime's own words are shown. A model
-                  // that downloaded perfectly and then would not start is the
-                  // failure most likely to be mistaken for the app being
-                  // broken, and the three things that cause it — wrong file,
-                  // no OpenCL, not enough memory — are indistinguishable
-                  // without this string.
-                  if ((_install.loadError ?? _searchError)
-                      case final failure?) ...[
+                  if (!widget.search &&
+                      store != null &&
+                      NexModels.all.length > 1) ...[
+                    _ModelPicker(
+                      store: store,
+                      selected: _model,
+                      // One download at a time, and it is for the model
+                      // shown: switching mid-way would show its progress
+                      // under the other model's name.
+                      enabled: !_install.isRunning,
+                      onPick: (model) => unawaited(_pick(model)),
+                    ),
                     const SizedBox(height: NexSpacing.lg),
-                    _LoadFailure(detail: failure),
                   ],
-                ] else ...[
-                  _License(
-                    model: _model,
-                    accepted: _accepted,
-                    onAccept: () => unawaited(_accept()),
-                  ),
-                  const SizedBox(height: NexSpacing.lg),
-                  _InstallControls(
-                    model: _model,
-                    // A paused download of the other model is not this one's
-                    // to resume; its parts wait on disk until it is picked.
-                    install:
-                        _install.model == null ||
-                            _install.model!.id == _model.id
-                        ? _install
-                        : null,
-                    enabled: _accepted,
-                    onStart: _start,
-                    onPause: _install.pause,
-                    onStop: () => unawaited(_confirmStop()),
-                  ),
+                  if (!support.supported || store == null)
+                    _Blocked(
+                      blocker: support.blocker ?? LocalAiBlocker.storage,
+                      model: _model,
+                    )
+                  else if (store.isInstalled(_model)) ...[
+                    _Installed(
+                      bytes: store.installedBytes(_model),
+                      onDelete: () => unawaited(_delete()),
+                      onRetry: () => unawaited(_retry(store)),
+                      loading:
+                          _retrying ||
+                          (_install.phase == ModelInstallPhase.loading &&
+                              _install.model?.id == _model.id),
+                    ),
+                    // The one place the runtime's own words are shown. A model
+                    // that downloaded perfectly and then would not start is the
+                    // failure most likely to be mistaken for the app being
+                    // broken, and the three things that cause it — wrong file,
+                    // no OpenCL, not enough memory — are indistinguishable
+                    // without this string.
+                    if ((_install.loadError ?? _searchError)
+                        case final failure?) ...[
+                      const SizedBox(height: NexSpacing.lg),
+                      _LoadFailure(detail: failure),
+                    ],
+                  ] else ...[
+                    _License(
+                      model: _model,
+                      accepted: _accepted,
+                      onAccept: () => unawaited(_accept()),
+                    ),
+                    const SizedBox(height: NexSpacing.lg),
+                    _InstallControls(
+                      model: _model,
+                      // A paused download of the other model is not this one's
+                      // to resume; its parts wait on disk until it is picked.
+                      install:
+                          _install.model == null ||
+                              _install.model!.id == _model.id
+                          ? _install
+                          : null,
+                      enabled: _accepted,
+                      onStart: _start,
+                      onPause: _install.pause,
+                      onStop: () => unawaited(_confirmStop()),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
     );
   }

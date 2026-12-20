@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Consistent rounded scroll edges.** On Home, cards keep a rounded scroll edge before tags stick; once they stick, the curve sits below the tags without cutting them off. More settings and module pages now use the same style, with their controls kept in place.
+
 ## v2.12.21
 
 - **Word by Word is quicker to use.** See meanings and examples in the list, add a missing word straight from search, and keep Save within reach. Returning to the same search restores its draft without replacing your existing draft.

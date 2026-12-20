@@ -113,157 +113,161 @@ extension _MedicineScreenBody on _MedicineScreenState {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.sm,
-                NexSpacing.md,
-                NexSpacing.xl,
-              ),
-              children: [
-                NexModuleHero(
-                  key: const ValueKey('medicine-hero'),
-                  moduleId: 'medicine',
-                  icon: Icons.medication_outlined,
-                  eyebrow: strings(context, 'heroEyebrow'),
-                  headline: nexDigits(
-                    strings(
-                      context,
-                      active.length == 1 ? 'heroOne' : 'heroCount',
-                      {'count': active.length},
-                    ),
-                    persian: NexModuleStrings.persian(context),
-                  ),
-                  caption: strings(context, 'heroCaption'),
+          : NexScrollFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.sm,
+                  NexSpacing.md,
+                  NexSpacing.xl,
                 ),
-                const SizedBox(height: NexSpacing.md),
-                if (anyToday) ...[
-                  _summaryCard(
-                    context,
-                    cardKey: const ValueKey('medicine-today-card'),
-                    icon: openToday > 0
-                        ? Icons.checklist_outlined
-                        : Icons.task_alt_outlined,
-                    message: openToday > 0
-                        ? strings(
-                            context,
-                            openToday == 1 ? 'todayOne' : 'todayDoses',
-                            {'count': openToday},
-                          )
-                        : strings(context, 'todayAllDone'),
-                    action: strings(context, 'openToday'),
-                    onTap: () => unawaited(_openToday()),
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                ],
-                if (expiringCount > 0) ...[
-                  _summaryCard(
-                    context,
-                    cardKey: const ValueKey('medicine-expiry-card'),
-                    icon: Icons.event_busy_outlined,
-                    message: strings(
-                      context,
-                      expiringCount == 1 ? 'heroOneExpiry' : 'expiryCardCount',
-                      {'count': expiringCount},
-                    ),
-                    action: strings(context, 'expiryCard'),
-                    onTap: () => unawaited(_openExpiry()),
-                    warn: true,
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                ],
-                if (showMeChip || people.isNotEmpty) ...[
-                  Wrap(
-                    spacing: NexSpacing.sm,
-                    runSpacing: NexSpacing.xs,
-                    children: [
-                      ChoiceChip(
-                        key: const ValueKey('medicine-person-all'),
-                        label: Text(strings(context, 'allPeople')),
-                        selected:
-                            !(_onlyMe && showMeChip) && _peopleFilter == null,
-                        onSelected: (_) => _paint(() {
-                          _onlyMe = false;
-                          _peopleFilter = null;
-                        }),
+                children: [
+                  NexModuleHero(
+                    key: const ValueKey('medicine-hero'),
+                    moduleId: 'medicine',
+                    icon: Icons.medication_outlined,
+                    eyebrow: strings(context, 'heroEyebrow'),
+                    headline: nexDigits(
+                      strings(
+                        context,
+                        active.length == 1 ? 'heroOne' : 'heroCount',
+                        {'count': active.length},
                       ),
-                      if (showMeChip)
+                      persian: NexModuleStrings.persian(context),
+                    ),
+                    caption: strings(context, 'heroCaption'),
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                  if (anyToday) ...[
+                    _summaryCard(
+                      context,
+                      cardKey: const ValueKey('medicine-today-card'),
+                      icon: openToday > 0
+                          ? Icons.checklist_outlined
+                          : Icons.task_alt_outlined,
+                      message: openToday > 0
+                          ? strings(
+                              context,
+                              openToday == 1 ? 'todayOne' : 'todayDoses',
+                              {'count': openToday},
+                            )
+                          : strings(context, 'todayAllDone'),
+                      action: strings(context, 'openToday'),
+                      onTap: () => unawaited(_openToday()),
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                  ],
+                  if (expiringCount > 0) ...[
+                    _summaryCard(
+                      context,
+                      cardKey: const ValueKey('medicine-expiry-card'),
+                      icon: Icons.event_busy_outlined,
+                      message: strings(
+                        context,
+                        expiringCount == 1
+                            ? 'heroOneExpiry'
+                            : 'expiryCardCount',
+                        {'count': expiringCount},
+                      ),
+                      action: strings(context, 'expiryCard'),
+                      onTap: () => unawaited(_openExpiry()),
+                      warn: true,
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                  ],
+                  if (showMeChip || people.isNotEmpty) ...[
+                    Wrap(
+                      spacing: NexSpacing.sm,
+                      runSpacing: NexSpacing.xs,
+                      children: [
                         ChoiceChip(
-                          key: const ValueKey('medicine-person-me'),
-                          label: Text(strings(context, 'me')),
-                          selected: _onlyMe,
+                          key: const ValueKey('medicine-person-all'),
+                          label: Text(strings(context, 'allPeople')),
+                          selected:
+                              !(_onlyMe && showMeChip) && _peopleFilter == null,
                           onSelected: (_) => _paint(() {
-                            _onlyMe = true;
+                            _onlyMe = false;
                             _peopleFilter = null;
                           }),
                         ),
-                      for (final person in people)
-                        ChoiceChip(
-                          key: ValueKey('medicine-person-$person'),
-                          label: Text(person),
-                          selected:
-                              !(_onlyMe && showMeChip) &&
-                              _peopleFilter == person,
-                          onSelected: (_) => _paint(() {
-                            _onlyMe = false;
-                            _peopleFilter = person;
-                          }),
+                        if (showMeChip)
+                          ChoiceChip(
+                            key: const ValueKey('medicine-person-me'),
+                            label: Text(strings(context, 'me')),
+                            selected: _onlyMe,
+                            onSelected: (_) => _paint(() {
+                              _onlyMe = true;
+                              _peopleFilter = null;
+                            }),
+                          ),
+                        for (final person in people)
+                          ChoiceChip(
+                            key: ValueKey('medicine-person-$person'),
+                            label: Text(person),
+                            selected:
+                                !(_onlyMe && showMeChip) &&
+                                _peopleFilter == person,
+                            onSelected: (_) => _paint(() {
+                              _onlyMe = false;
+                              _peopleFilter = person;
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                  ],
+                  for (final record in shown)
+                    _MedicineRow(
+                      record: record,
+                      progress: progress[record.id],
+                      onOpen: () => unawaited(_openDetail(record)),
+                    ),
+                  if (shown.isEmpty && active.isNotEmpty)
+                    Text(
+                      strings(context, 'noMedicinesFor'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (archived.isNotEmpty) ...[
+                    const SizedBox(height: NexSpacing.md),
+                    Center(
+                      child: TextButton.icon(
+                        key: const ValueKey('medicine-archived-toggle'),
+                        onPressed: () {
+                          _paint(() => _showArchived = !_showArchived);
+                        },
+                        icon: Icon(
+                          _showArchived ? Icons.expand_less : Icons.expand_more,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                ],
-                for (final record in shown)
-                  _MedicineRow(
-                    record: record,
-                    progress: progress[record.id],
-                    onOpen: () => unawaited(_openDetail(record)),
-                  ),
-                if (shown.isEmpty && active.isNotEmpty)
-                  Text(
-                    strings(context, 'noMedicinesFor'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                if (archived.isNotEmpty) ...[
-                  const SizedBox(height: NexSpacing.md),
-                  Center(
-                    child: TextButton.icon(
-                      key: const ValueKey('medicine-archived-toggle'),
-                      onPressed: () {
-                        _paint(() => _showArchived = !_showArchived);
-                      },
-                      icon: Icon(
-                        _showArchived ? Icons.expand_less : Icons.expand_more,
-                      ),
-                      label: Text(
-                        strings(
-                          context,
-                          _showArchived ? 'hideArchived' : 'showArchived',
+                        label: Text(
+                          strings(
+                            context,
+                            _showArchived ? 'hideArchived' : 'showArchived',
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (_showArchived)
-                    for (final record in archived)
-                      _ArchivedRow(
-                        record: record,
-                        onUnarchive: () => unawaited(_unarchive(record)),
-                        onOpen: () => unawaited(_openDetail(record)),
+                    if (_showArchived)
+                      for (final record in archived)
+                        _ArchivedRow(
+                          record: record,
+                          onUnarchive: () => unawaited(_unarchive(record)),
+                          onOpen: () => unawaited(_openDetail(record)),
+                        ),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.md),
+                    child: Text(
+                      strings(context, 'safetyNote'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
-                ],
-                Padding(
-                  padding: const EdgeInsets.only(top: NexSpacing.md),
-                  child: Text(
-                    strings(context, 'safetyNote'),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
       floatingActionButton: _loading || _loadFailed || _medicines.isEmpty
           ? null

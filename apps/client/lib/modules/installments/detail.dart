@@ -666,128 +666,130 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage>
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.md,
-          NexSpacing.md,
-          NexSpacing.xl + nexBottomInset(context),
-        ),
-        children: [
-          DetailSummaryPanel(
-            record: record,
-            remaining: remaining,
-            today: _today,
-            ownsDebt: _ownsDebt,
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.xl + nexBottomInset(context),
           ),
-          const SizedBox(height: NexSpacing.md),
-          Wrap(
-            spacing: NexSpacing.sm,
-            children: [
-              if (next case final nextRow? when !record.archived) ...[
-                FilledButton.icon(
-                  key: const ValueKey('installments-detail-pay'),
-                  onPressed: () => _pay(nextRow.row.id),
-                  icon: const Icon(Icons.payments_outlined),
-                  label: Text(s(context, 'recordPayment')),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('installments-detail-adjust'),
-                  onPressed: () => _adjust(nextRow.row.id),
-                  icon: const Icon(Icons.tune_outlined),
-                  label: Text(s(context, 'adjust')),
-                ),
+          children: [
+            DetailSummaryPanel(
+              record: record,
+              remaining: remaining,
+              today: _today,
+              ownsDebt: _ownsDebt,
+            ),
+            const SizedBox(height: NexSpacing.md),
+            Wrap(
+              spacing: NexSpacing.sm,
+              children: [
+                if (next case final nextRow? when !record.archived) ...[
+                  FilledButton.icon(
+                    key: const ValueKey('installments-detail-pay'),
+                    onPressed: () => _pay(nextRow.row.id),
+                    icon: const Icon(Icons.payments_outlined),
+                    label: Text(s(context, 'recordPayment')),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('installments-detail-adjust'),
+                    onPressed: () => _adjust(nextRow.row.id),
+                    icon: const Icon(Icons.tune_outlined),
+                    label: Text(s(context, 'adjust')),
+                  ),
+                ],
+                if (record.kind == 'purchase' || _ownsDebt)
+                  OutlinedButton.icon(
+                    key: const ValueKey('installments-record-return'),
+                    onPressed: _recordReturn,
+                    icon: const Icon(Icons.assignment_return_outlined),
+                    label: Text(s(context, 'recordReturn')),
+                  ),
+                if (_countedStatement case final statement?)
+                  TextButton.icon(
+                    onPressed: () => _openRecord(statement),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: Text(s(context, 'returnOpenStatement')),
+                  ),
               ],
-              if (record.kind == 'purchase' || _ownsDebt)
-                OutlinedButton.icon(
-                  key: const ValueKey('installments-record-return'),
-                  onPressed: _recordReturn,
-                  icon: const Icon(Icons.assignment_return_outlined),
-                  label: Text(s(context, 'recordReturn')),
+            ),
+            if (_linked.isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.md),
+              NexShelfHeading(
+                icon: Icons.link_outlined,
+                title: s(context, 'linkedDetails'),
+              ),
+              const SizedBox(height: NexSpacing.xs),
+              Text(
+                s(context, 'linkedDetailsHint'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-              if (_countedStatement case final statement?)
-                TextButton.icon(
-                  onPressed: () => _openRecord(statement),
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  label: Text(s(context, 'returnOpenStatement')),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              for (final purchase in _linked)
+                InstallmentRecordTile(
+                  key: ValueKey('installments-linked-${purchase.id}'),
+                  record: purchase,
+                  today: _today,
+                  onTap: () => _openRecord(purchase),
                 ),
             ],
-          ),
-          if (_linked.isNotEmpty) ...[
             const SizedBox(height: NexSpacing.md),
             NexShelfHeading(
-              icon: Icons.link_outlined,
-              title: s(context, 'linkedDetails'),
+              icon: Icons.view_list_outlined,
+              title: s(context, 'scheduleTitle'),
             ),
-            const SizedBox(height: NexSpacing.xs),
-            Text(
-              s(context, 'linkedDetailsHint'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            for (final (index, standing) in standings.indexed)
+              DetailRowTile(
+                key: ValueKey('installments-detail-row-${standing.row.id}'),
+                record: record,
+                standing: standing,
+                index: index,
+                onPay: () => _pay(standing.row.id),
+                onAdjust: () => _adjust(standing.row.id),
+                onConfirm: _confirm,
+                onDiscard: _discard,
               ),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            for (final purchase in _linked)
-              InstallmentRecordTile(
-                key: ValueKey('installments-linked-${purchase.id}'),
-                record: purchase,
-                today: _today,
-                onTap: () => _openRecord(purchase),
+            const SizedBox(height: NexSpacing.md),
+            if (_ownsDebt)
+              InstallmentReminderFields(
+                remind: _remind,
+                days: _days,
+                remindDeadline: _remindDeadline,
+                privateAlert: _privateAlert,
+                onChanged: () {},
+                onRemind: (v) => _queueReminder('remind', v),
+                onDays: (v) => _queueReminder('reminderDays', _sortedDays(v)),
+                onDeadline: (v) => _queueReminder('remindDeadline', v),
+                onPrivate: (v) => _queueReminder('privateAlert', v),
+              )
+            else if (record.valid)
+              Text(
+                s(
+                  context,
+                  record.isStatement
+                      ? 'remindersReconcileOnly'
+                      : 'remindersLinkedPurchase',
+                ),
+                style: theme.textTheme.bodySmall,
+              ),
+            const SizedBox(height: NexSpacing.md),
+            NexShelfHeading(icon: Icons.history, title: s(context, 'history')),
+            if (record.events.isEmpty) Text(s(context, 'noHistory')),
+            for (final event in record.events.reversed)
+              DetailEventTile(
+                key: ValueKey('installments-event-${event.id}'),
+                record: record,
+                event: event,
+                onReverse: () => _reverse(event.id),
+                onCorrect: event.kind == 'payment' && event.confirmed
+                    ? () => _correctPayment(event)
+                    : null,
               ),
           ],
-          const SizedBox(height: NexSpacing.md),
-          NexShelfHeading(
-            icon: Icons.view_list_outlined,
-            title: s(context, 'scheduleTitle'),
-          ),
-          for (final (index, standing) in standings.indexed)
-            DetailRowTile(
-              key: ValueKey('installments-detail-row-${standing.row.id}'),
-              record: record,
-              standing: standing,
-              index: index,
-              onPay: () => _pay(standing.row.id),
-              onAdjust: () => _adjust(standing.row.id),
-              onConfirm: _confirm,
-              onDiscard: _discard,
-            ),
-          const SizedBox(height: NexSpacing.md),
-          if (_ownsDebt)
-            InstallmentReminderFields(
-              remind: _remind,
-              days: _days,
-              remindDeadline: _remindDeadline,
-              privateAlert: _privateAlert,
-              onChanged: () {},
-              onRemind: (v) => _queueReminder('remind', v),
-              onDays: (v) => _queueReminder('reminderDays', _sortedDays(v)),
-              onDeadline: (v) => _queueReminder('remindDeadline', v),
-              onPrivate: (v) => _queueReminder('privateAlert', v),
-            )
-          else if (record.valid)
-            Text(
-              s(
-                context,
-                record.isStatement
-                    ? 'remindersReconcileOnly'
-                    : 'remindersLinkedPurchase',
-              ),
-              style: theme.textTheme.bodySmall,
-            ),
-          const SizedBox(height: NexSpacing.md),
-          NexShelfHeading(icon: Icons.history, title: s(context, 'history')),
-          if (record.events.isEmpty) Text(s(context, 'noHistory')),
-          for (final event in record.events.reversed)
-            DetailEventTile(
-              key: ValueKey('installments-event-${event.id}'),
-              record: record,
-              event: event,
-              onReverse: () => _reverse(event.id),
-              onCorrect: event.kind == 'payment' && event.confirmed
-                  ? () => _correctPayment(event)
-                  : null,
-            ),
-        ],
+        ),
       ),
     );
   }

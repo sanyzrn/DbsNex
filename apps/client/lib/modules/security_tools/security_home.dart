@@ -158,101 +158,107 @@ class _SecurityHomeState extends State<SecurityHome> {
                 child: Text(s(context, 'retry')),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl * 4 + nexBottomInset(context),
-              ),
-              children: [
-                NexModuleHero(
-                  moduleId: 'security_tools',
-                  icon: Icons.shield_outlined,
-                  headline: s(
-                    context,
-                    done == 1 ? 'confirmedOne' : 'confirmed',
-                    {'n': done},
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl * 4 + nexBottomInset(context),
+                ),
+                children: [
+                  NexModuleHero(
+                    moduleId: 'security_tools',
+                    icon: Icons.shield_outlined,
+                    headline: s(
+                      context,
+                      done == 1 ? 'confirmedOne' : 'confirmed',
+                      {'n': done},
+                    ),
+                    caption: s(context, 'selfReport'),
                   ),
-                  caption: s(context, 'selfReport'),
-                ),
-                const SizedBox(height: NexSpacing.md),
-                _tool(
-                  'codecTitle',
-                  'codecAbout',
-                  Icons.transform,
-                  const SecurityCodecScreen(),
-                ),
-                _tool(
-                  'generator',
-                  'generatorAbout',
-                  Icons.key_outlined,
-                  const SecurityGenerator(),
-                ),
-                _tool(
-                  'linkTool',
-                  'linkAbout',
-                  Icons.link_outlined,
-                  const SecurityLinkScreen(),
-                ),
-                _tool(
-                  'incident',
-                  'incidentAbout',
-                  Icons.support_outlined,
-                  const SecurityIncidentScreen(),
-                ),
-                const SizedBox(height: NexSpacing.md),
-                NexShelfHeading(
-                  icon: Icons.manage_accounts_outlined,
-                  title: s(context, 'accounts'),
-                ),
-                if (_accounts.isEmpty)
-                  NexEmptyState(
-                    icon: Icons.mail_outline,
-                    message: s(context, 'empty'),
+                  const SizedBox(height: NexSpacing.md),
+                  _tool(
+                    'codecTitle',
+                    'codecAbout',
+                    Icons.transform,
+                    const SecurityCodecScreen(),
                   ),
-                for (final a in _accounts)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-                    child: NexPanel(
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: NexTextDirection(
-                          text: a.label,
-                          child: Text(
-                            a.label.isEmpty ? s(context, 'untitled') : a.label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        subtitle: Text(
-                          !a.valid
-                              ? s(context, 'invalid')
-                              : a.next == null
-                              ? s(context, 'reviewed')
-                              : '${s(context, 'progress', {'n': a.done, 'total': a.reviewable})} · ${s(context, 'next', {'item': s(context, a.next!)})}',
-                        ),
-                        onTap: _busy ? null : () => _edit(a),
-                        trailing: NexPopupMenuButton<String>(
-                          tooltip: s(context, 'more'),
-                          enabled: !_busy,
-                          icon: const Icon(Icons.more_horiz),
-                          onSelected: (v) {
-                            if (!_busy && v == 'delete') unawaited(_delete(a));
-                          },
-                          itemBuilder: (c) => [
-                            nexMenuItem(
-                              value: 'delete',
-                              icon: Icons.delete_outline,
-                              label: s(c, 'delete'),
-                              destructive: true,
+                  _tool(
+                    'generator',
+                    'generatorAbout',
+                    Icons.key_outlined,
+                    const SecurityGenerator(),
+                  ),
+                  _tool(
+                    'linkTool',
+                    'linkAbout',
+                    Icons.link_outlined,
+                    const SecurityLinkScreen(),
+                  ),
+                  _tool(
+                    'incident',
+                    'incidentAbout',
+                    Icons.support_outlined,
+                    const SecurityIncidentScreen(),
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                  NexShelfHeading(
+                    icon: Icons.manage_accounts_outlined,
+                    title: s(context, 'accounts'),
+                  ),
+                  if (_accounts.isEmpty)
+                    NexEmptyState(
+                      icon: Icons.mail_outline,
+                      message: s(context, 'empty'),
+                    ),
+                  for (final a in _accounts)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                      child: NexPanel(
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: NexTextDirection(
+                            text: a.label,
+                            child: Text(
+                              a.label.isEmpty
+                                  ? s(context, 'untitled')
+                                  : a.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ],
+                          ),
+                          subtitle: Text(
+                            !a.valid
+                                ? s(context, 'invalid')
+                                : a.next == null
+                                ? s(context, 'reviewed')
+                                : '${s(context, 'progress', {'n': a.done, 'total': a.reviewable})} · ${s(context, 'next', {'item': s(context, a.next!)})}',
+                          ),
+                          onTap: _busy ? null : () => _edit(a),
+                          trailing: NexPopupMenuButton<String>(
+                            tooltip: s(context, 'more'),
+                            enabled: !_busy,
+                            icon: const Icon(Icons.more_horiz),
+                            onSelected: (v) {
+                              if (!_busy && v == 'delete') {
+                                unawaited(_delete(a));
+                              }
+                            },
+                            itemBuilder: (c) => [
+                              nexMenuItem(
+                                value: 'delete',
+                                icon: Icons.delete_outline,
+                                label: s(c, 'delete'),
+                                destructive: true,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
     );
   }

@@ -157,207 +157,212 @@ class _JournalsReviewPageState extends State<JournalsReviewPage> {
                   from.subtract(const Duration(days: 1)),
                 );
           final marks = journalRangeMarks(pages, templates, from, to);
-          return ListView(
-            key: const ValueKey('journals-review'),
-            padding: EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl + nexBottomInset(context),
-            ),
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    key: const ValueKey('journals-review-prev'),
-                    tooltip: words(context, 'earlierPeriod'),
-                    onPressed: () => setState(() => _shift--),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Expanded(
-                    child: Text(
-                      _title(context, now, solar: solar, words: words),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleSmall,
+          return NexScrollFrame(
+            child: ListView(
+              key: const ValueKey('journals-review'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.xl + nexBottomInset(context),
+              ),
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('journals-review-prev'),
+                      tooltip: words(context, 'earlierPeriod'),
+                      onPressed: () => setState(() => _shift--),
+                      icon: const Icon(Icons.chevron_left),
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('journals-review-next'),
-                    tooltip: words(context, 'laterPeriod'),
-                    onPressed: () => setState(() => _shift++),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-              const SizedBox(height: NexSpacing.xs),
-              NexAdaptiveSegments<bool>(
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    icon: const Icon(Icons.date_range_outlined),
-                    label: Text(words(context, 'weekWord')),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    icon: const Icon(Icons.calendar_month_outlined),
-                    label: Text(words(context, 'monthWord')),
-                  ),
-                ],
-                selected: {_month},
-                onSelectionChanged: (choice) => setState(() {
-                  _month = choice.first;
-                  _shift = 0;
-                }),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              if (review.entries == 0)
-                NexEmptyState(
-                  key: const ValueKey('journals-review-empty'),
-                  icon: Icons.auto_stories_outlined,
-                  message: words(context, 'reviewEmpty'),
-                )
-              else ...[
-                _JournalsReviewStats(
-                  words: words,
-                  review: review,
-                  before: before,
-                  monthWord: words(context, _month ? 'monthWord' : 'weekWord'),
+                    Expanded(
+                      child: Text(
+                        _title(context, now, solar: solar, words: words),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('journals-review-next'),
+                      tooltip: words(context, 'laterPeriod'),
+                      onPressed: () => setState(() => _shift++),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NexSpacing.xs),
+                NexAdaptiveSegments<bool>(
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      icon: const Icon(Icons.date_range_outlined),
+                      label: Text(words(context, 'weekWord')),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(words(context, 'monthWord')),
+                    ),
+                  ],
+                  selected: {_month},
+                  onSelectionChanged: (choice) => setState(() {
+                    _month = choice.first;
+                    _shift = 0;
+                  }),
                 ),
                 const SizedBox(height: NexSpacing.md),
-                // The period as it was felt: a week as its own strip of
-                // days, a month as the same marks the home's calendar
-                // shows — the window being reviewed, and nothing else.
-                if (_month)
-                  JournalMoodGrid(
-                    month: month,
-                    marks: marks,
-                    levelOf: (dayMarks) => dayMarks.mood,
-                    accent: nexModuleAccent(context, widget.module.id),
-                    today: now,
-                    onDay: null,
+                if (review.entries == 0)
+                  NexEmptyState(
+                    key: const ValueKey('journals-review-empty'),
+                    icon: Icons.auto_stories_outlined,
+                    message: words(context, 'reviewEmpty'),
                   )
-                else
-                  Row(
-                    key: const ValueKey('journals-review-week-strip'),
-                    children: [
-                      for (final day in [
-                        for (var offset = 0; offset < span; offset++)
-                          from.add(Duration(days: offset)),
-                      ])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              end: NexSpacing.xs,
-                            ),
-                            child: JournalMoodCell(
-                              day: day,
-                              dayMarks: marks[notebookDateText(day)],
-                              levelOf: (dayMarks) => dayMarks.mood,
-                              accent: nexModuleAccent(
-                                context,
-                                widget.module.id,
+                else ...[
+                  _JournalsReviewStats(
+                    words: words,
+                    review: review,
+                    before: before,
+                    monthWord: words(
+                      context,
+                      _month ? 'monthWord' : 'weekWord',
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                  // The period as it was felt: a week as its own strip of
+                  // days, a month as the same marks the home's calendar
+                  // shows — the window being reviewed, and nothing else.
+                  if (_month)
+                    JournalMoodGrid(
+                      month: month,
+                      marks: marks,
+                      levelOf: (dayMarks) => dayMarks.mood,
+                      accent: nexModuleAccent(context, widget.module.id),
+                      today: now,
+                      onDay: null,
+                    )
+                  else
+                    Row(
+                      key: const ValueKey('journals-review-week-strip'),
+                      children: [
+                        for (final day in [
+                          for (var offset = 0; offset < span; offset++)
+                            from.add(Duration(days: offset)),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: NexSpacing.xs,
                               ),
-                              isToday:
-                                  day.year == now.year &&
-                                  day.month == now.month &&
-                                  day.day == now.day,
-                              onDay: null,
+                              child: JournalMoodCell(
+                                day: day,
+                                dayMarks: marks[notebookDateText(day)],
+                                levelOf: (dayMarks) => dayMarks.mood,
+                                accent: nexModuleAccent(
+                                  context,
+                                  widget.module.id,
+                                ),
+                                isToday:
+                                    day.year == now.year &&
+                                    day.month == now.month &&
+                                    day.day == now.day,
+                                onDay: null,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                const SizedBox(height: NexSpacing.md),
-                if (review.tags.isNotEmpty) ...[
+                      ],
+                    ),
+                  const SizedBox(height: NexSpacing.md),
+                  if (review.tags.isNotEmpty) ...[
+                    Text(
+                      words(context, 'topTags'),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: NexSpacing.xs),
+                    Wrap(
+                      spacing: NexSpacing.sm,
+                      runSpacing: NexSpacing.xs,
+                      children: [
+                        for (final (:tag, :count) in review.tags.take(10))
+                          InputChip(
+                            key: ValueKey('journals-review-tag-$tag'),
+                            avatar: Icon(
+                              Icons.sell_outlined,
+                              size: 14,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                            label: Text(
+                              words(context, 'tagChip', {
+                                'tag': tag,
+                                'count': count,
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: NexSpacing.md),
+                  ],
                   Text(
-                    words(context, 'topTags'),
+                    words(context, 'highlights'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: NexSpacing.xs),
-                  Wrap(
-                    spacing: NexSpacing.sm,
-                    runSpacing: NexSpacing.xs,
+                  for (final entry in review.highlights)
+                    _JournalsHighlight(
+                      words: words,
+                      templates: templates,
+                      entry: entry,
+                      onOpen: () => NotebookShelfModule.pushNotebookPage<void>(
+                        context,
+                        widget.module.pagesScreen(
+                          widget.store,
+                          template: notebookText(entry.body['template']),
+                          record: entry.id,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: NexSpacing.sm),
+                  Row(
                     children: [
-                      for (final (:tag, :count) in review.tags.take(10))
-                        InputChip(
-                          key: ValueKey('journals-review-tag-$tag'),
-                          avatar: Icon(
-                            Icons.sell_outlined,
-                            size: 14,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                          label: Text(
-                            words(context, 'tagChip', {
-                              'tag': tag,
-                              'count': count,
-                            }),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            key: const ValueKey('journals-review-copy'),
+                            onPressed: () => _handOver(
+                              context,
+                              _reviewText(
+                                context,
+                                review,
+                                templates,
+                                words,
+                                solar,
+                              ),
+                            ),
+                            icon: const Icon(Icons.copy_outlined),
+                            label: Text(words(context, 'copyReview')),
                           ),
                         ),
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('journals-review-share'),
+                        onPressed: () => _share(
+                          context,
+                          _reviewText(context, review, templates, words, solar),
+                        ),
+                        icon: const Icon(Icons.north_east_outlined),
+                        label: Text(words(context, 'shareReview')),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: NexSpacing.md),
                 ],
-                Text(
-                  words(context, 'highlights'),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: NexSpacing.xs),
-                for (final entry in review.highlights)
-                  _JournalsHighlight(
-                    words: words,
-                    templates: templates,
-                    entry: entry,
-                    onOpen: () => NotebookShelfModule.pushNotebookPage<void>(
-                      context,
-                      widget.module.pagesScreen(
-                        widget.store,
-                        template: notebookText(entry.body['template']),
-                        record: entry.id,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: NexSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          key: const ValueKey('journals-review-copy'),
-                          onPressed: () => _handOver(
-                            context,
-                            _reviewText(
-                              context,
-                              review,
-                              templates,
-                              words,
-                              solar,
-                            ),
-                          ),
-                          icon: const Icon(Icons.copy_outlined),
-                          label: Text(words(context, 'copyReview')),
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      key: const ValueKey('journals-review-share'),
-                      onPressed: () => _share(
-                        context,
-                        _reviewText(context, review, templates, words, solar),
-                      ),
-                      icon: const Icon(Icons.north_east_outlined),
-                      label: Text(words(context, 'shareReview')),
-                    ),
-                  ],
-                ),
               ],
-            ],
+            ),
           );
         },
       ),

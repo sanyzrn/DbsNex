@@ -29,50 +29,52 @@ class _SecurityIncidentScreenState extends State<SecurityIncidentScreen> {
     };
     return Scaffold(
       appBar: NexAppBar(title: Text(s(context, 'incident'))),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          NexSpacing.md,
-          NexSpacing.md,
-          NexSpacing.md,
-          NexSpacing.xl + nexBottomInset(context),
-        ),
-        children: [
-          Text(s(context, 'incidentIntro')),
-          const SizedBox(height: NexSpacing.md),
-          Wrap(
-            spacing: NexSpacing.sm,
-            runSpacing: NexSpacing.sm,
-            children: [
-              for (final key in [
-                'sharedPassword',
-                'sharedCode',
-                'openedOnly',
-                'simTakeover',
-              ])
-                ChoiceChip(
-                  label: Text(s(context, key)),
-                  selected: _case == key,
-                  onSelected: (_) => setState(() => _case = key),
-                ),
-            ],
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.xl + nexBottomInset(context),
           ),
-          const SizedBox(height: NexSpacing.md),
-          for (final (i, key) in steps.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: NexSpacing.md),
-              child: NexPanel(
-                title:
-                    '${nexDigits('${i + 1}', persian: NexModuleStrings.persian(context))}. ${s(context, key)}',
-                icon: Icons.arrow_forward_outlined,
-                child: Text(
-                  s(
-                    context,
-                    key == 'trustedRoute' ? 'trustedRouteBody' : '${key}Body',
+          children: [
+            Text(s(context, 'incidentIntro')),
+            const SizedBox(height: NexSpacing.md),
+            Wrap(
+              spacing: NexSpacing.sm,
+              runSpacing: NexSpacing.sm,
+              children: [
+                for (final key in [
+                  'sharedPassword',
+                  'sharedCode',
+                  'openedOnly',
+                  'simTakeover',
+                ])
+                  ChoiceChip(
+                    label: Text(s(context, key)),
+                    selected: _case == key,
+                    onSelected: (_) => setState(() => _case = key),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NexSpacing.md),
+            for (final (i, key) in steps.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                child: NexPanel(
+                  title:
+                      '${nexDigits('${i + 1}', persian: NexModuleStrings.persian(context))}. ${s(context, key)}',
+                  icon: Icons.arrow_forward_outlined,
+                  child: Text(
+                    s(
+                      context,
+                      key == 'trustedRoute' ? 'trustedRouteBody' : '${key}Body',
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

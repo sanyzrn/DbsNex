@@ -253,233 +253,237 @@ class _JournalsHomeState extends State<JournalsHome> {
                       : b.updatedAt.compareTo(a.updatedAt);
                 }))
               : const <ModuleRecord>[];
-          return ListView(
-            key: const ValueKey('journals-home'),
-            padding: EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              (singleTemplate != null ? NexSpacing.xl * 3 : NexSpacing.xl) +
-                  nexBottomInset(context),
-            ),
-            children: [
-              NexModuleHero(
-                icon: widget.module.icon,
-                moduleId: widget.module.id,
-                eyebrow: _word(context, 'title'),
-                headline: streak > 0
-                    ? _word(context, 'streakHeadline', {'n': streak})
-                    : review.entries > 0
-                    ? _word(context, 'monthHeadline', {'n': review.entries})
-                    : _word(context, 'pageCount', {'count': active}),
-                caption: _word(context, 'tagline'),
-                chips: [
-                  if (review.entries > 0)
-                    _word(context, 'monthEntries', {'n': review.entries}),
-                  if (review.mood != null)
-                    _word(context, 'moodOf', {
-                      'x': (review.mood! * 10).round() / 10,
-                    }),
-                ],
+          return NexScrollFrame(
+            child: ListView(
+              key: const ValueKey('journals-home'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                (singleTemplate != null ? NexSpacing.xl * 3 : NexSpacing.xl) +
+                    nexBottomInset(context),
               ),
-              const SizedBox(height: NexSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: _JournalsStatTile(
-                      strings: _strings,
-                      icon: Icons.local_fire_department_outlined,
-                      value: _strings(context, 'count', {'count': streak}),
-                      labelKey: 'streakStat',
-                    ),
-                  ),
-                  const SizedBox(width: NexSpacing.sm),
-                  Expanded(
-                    child: _JournalsStatTile(
-                      strings: _strings,
-                      icon: Icons.edit_note_outlined,
-                      value: _strings(context, 'count', {
-                        'count': review.entries,
+              children: [
+                NexModuleHero(
+                  icon: widget.module.icon,
+                  moduleId: widget.module.id,
+                  eyebrow: _word(context, 'title'),
+                  headline: streak > 0
+                      ? _word(context, 'streakHeadline', {'n': streak})
+                      : review.entries > 0
+                      ? _word(context, 'monthHeadline', {'n': review.entries})
+                      : _word(context, 'pageCount', {'count': active}),
+                  caption: _word(context, 'tagline'),
+                  chips: [
+                    if (review.entries > 0)
+                      _word(context, 'monthEntries', {'n': review.entries}),
+                    if (review.mood != null)
+                      _word(context, 'moodOf', {
+                        'x': (review.mood! * 10).round() / 10,
                       }),
-                      labelKey: 'monthStat',
-                    ),
-                  ),
-                  const SizedBox(width: NexSpacing.sm),
-                  Expanded(
-                    child: _JournalsStatTile(
-                      strings: _strings,
-                      icon: Icons.event_available_outlined,
-                      value: _strings(context, 'count', {'count': review.days}),
-                      labelKey: 'daysStat',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: NexSpacing.md),
-              // The notebooks themselves — the shelf of doors the shared
-              // landing offered, kept first because every page still lives
-              // in one of them.
-              nexShelfPairs([
-                for (final template in templates)
-                  NexShelfTile(
-                    key: ValueKey('notebook-template-${template.key}'),
-                    title: template.label.inContext(context),
-                    subtitle: [
-                      _strings(context, 'pagesCount', {
-                        'count': counts[template.key] ?? 0,
-                        'noun': template.noun.count.inContext(context),
-                      }),
-                      if (latest[template.key] case final day?)
-                        _strings(context, 'latestLine', {
-                          'date': nexModuleDateLabel(context, day),
-                        }),
-                    ].join('\n'),
-                    icon: template.icon,
-                    hue: widget.module.hue,
-                    onTap: () => _openNotebook(template.key),
-                  ),
-              ]),
-              const SizedBox(height: NexSpacing.md),
-              _JournalsMoodSection(
-                strings: _strings,
-                month: month,
-                marks: marks,
-                energy: _energy,
-                onToggle: (value) => setState(() => _energy = value),
-                onShift: (by) => setState(() => _monthShift += by),
-                onDay: (day) => _openDay(day, pages, templates),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              _JournalsPromptCard(
-                strings: _strings,
-                promptText: NexModuleStrings.persian(context)
-                    ? prompt.fa
-                    : prompt.en,
-                onWrite: _writeToday,
-              ),
-              if (review.tags.isNotEmpty) ...[
-                const SizedBox(height: NexSpacing.md),
-                Text(
-                  _word(context, 'tagsHeading'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: NexSpacing.xs),
-                Wrap(
-                  spacing: NexSpacing.sm,
-                  runSpacing: NexSpacing.xs,
-                  children: [
-                    for (final (:tag, :count) in review.tags.take(8))
-                      InputChip(
-                        key: ValueKey('journals-tag-$tag'),
-                        avatar: Icon(
-                          Icons.sell_outlined,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        label: Text(
-                          _strings(context, 'tagChip', {
-                            'tag': tag,
-                            'count': count,
-                          }),
-                        ),
-                        onPressed: () => _openSearch(tag),
-                      ),
                   ],
                 ),
-              ],
-              if (singleMode && recentEntries.isNotEmpty) ...[
                 const SizedBox(height: NexSpacing.md),
-                Text(
-                  _word(context, 'recentEntries'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _JournalsStatTile(
+                        strings: _strings,
+                        icon: Icons.local_fire_department_outlined,
+                        value: _strings(context, 'count', {'count': streak}),
+                        labelKey: 'streakStat',
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: _JournalsStatTile(
+                        strings: _strings,
+                        icon: Icons.edit_note_outlined,
+                        value: _strings(context, 'count', {
+                          'count': review.entries,
+                        }),
+                        labelKey: 'monthStat',
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(
+                      child: _JournalsStatTile(
+                        strings: _strings,
+                        icon: Icons.event_available_outlined,
+                        value: _strings(context, 'count', {
+                          'count': review.days,
+                        }),
+                        labelKey: 'daysStat',
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: NexSpacing.xs),
-                for (final (i, entry) in recentEntries.take(3).indexed)
-                  NexGroupedRow(
-                    index: i,
-                    count: recentEntries.length.clamp(0, 3),
-                    child: InkWell(
-                      key: ValueKey('journals-recent-entry-${entry.id}'),
-                      onTap: () => _openNotebookEntry(entry),
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: NexSpacing.md,
-                          vertical: NexSpacing.sm,
+                const SizedBox(height: NexSpacing.md),
+                // The notebooks themselves — the shelf of doors the shared
+                // landing offered, kept first because every page still lives
+                // in one of them.
+                nexShelfPairs([
+                  for (final template in templates)
+                    NexShelfTile(
+                      key: ValueKey('notebook-template-${template.key}'),
+                      title: template.label.inContext(context),
+                      subtitle: [
+                        _strings(context, 'pagesCount', {
+                          'count': counts[template.key] ?? 0,
+                          'noun': template.noun.count.inContext(context),
+                        }),
+                        if (latest[template.key] case final day?)
+                          _strings(context, 'latestLine', {
+                            'date': nexModuleDateLabel(context, day),
+                          }),
+                      ].join('\n'),
+                      icon: template.icon,
+                      hue: widget.module.hue,
+                      onTap: () => _openNotebook(template.key),
+                    ),
+                ]),
+                const SizedBox(height: NexSpacing.md),
+                _JournalsMoodSection(
+                  strings: _strings,
+                  month: month,
+                  marks: marks,
+                  energy: _energy,
+                  onToggle: (value) => setState(() => _energy = value),
+                  onShift: (by) => setState(() => _monthShift += by),
+                  onDay: (day) => _openDay(day, pages, templates),
+                ),
+                const SizedBox(height: NexSpacing.md),
+                _JournalsPromptCard(
+                  strings: _strings,
+                  promptText: NexModuleStrings.persian(context)
+                      ? prompt.fa
+                      : prompt.en,
+                  onWrite: _writeToday,
+                ),
+                if (review.tags.isNotEmpty) ...[
+                  const SizedBox(height: NexSpacing.md),
+                  Text(
+                    _word(context, 'tagsHeading'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.xs),
+                  Wrap(
+                    spacing: NexSpacing.sm,
+                    runSpacing: NexSpacing.xs,
+                    children: [
+                      for (final (:tag, :count) in review.tags.take(8))
+                        InputChip(
+                          key: ValueKey('journals-tag-$tag'),
+                          avatar: Icon(
+                            Icons.sell_outlined,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          label: Text(
+                            _strings(context, 'tagChip', {
+                              'tag': tag,
+                              'count': count,
+                            }),
+                          ),
+                          onPressed: () => _openSearch(tag),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    journalEcho(
-                                          byKey[entry.body['template']],
-                                          entry.body,
-                                        ).isEmpty
-                                        ? _word(context, 'dayEchoBlank')
-                                        : journalEcho(
+                    ],
+                  ),
+                ],
+                if (singleMode && recentEntries.isNotEmpty) ...[
+                  const SizedBox(height: NexSpacing.md),
+                  Text(
+                    _word(context, 'recentEntries'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.xs),
+                  for (final (i, entry) in recentEntries.take(3).indexed)
+                    NexGroupedRow(
+                      index: i,
+                      count: recentEntries.length.clamp(0, 3),
+                      child: InkWell(
+                        key: ValueKey('journals-recent-entry-${entry.id}'),
+                        onTap: () => _openNotebookEntry(entry),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: NexSpacing.md,
+                            vertical: NexSpacing.sm,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      journalEcho(
                                             byKey[entry.body['template']],
                                             entry.body,
-                                          ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium,
-                                  ),
-                                  if (journalEntryDay(
-                                        byKey[entry.body['template']],
-                                        entry.body,
-                                      )
-                                      case final entryDay?)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Text(
-                                        nexModuleDateLabel(context, entryDay),
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
+                                          ).isEmpty
+                                          ? _word(context, 'dayEchoBlank')
+                                          : journalEcho(
+                                              byKey[entry.body['template']],
+                                              entry.body,
                                             ),
-                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium,
                                     ),
-                                ],
+                                    if (journalEntryDay(
+                                          byKey[entry.body['template']],
+                                          entry.body,
+                                        )
+                                        case final entryDay?)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Text(
+                                          nexModuleDateLabel(context, entryDay),
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Icon(
-                              Icons.chevron_right,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ],
+                              Icon(
+                                Icons.chevron_right,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
+                ],
+                const SizedBox(height: NexSpacing.md),
+                nexShelfPairs([
+                  NexShelfTile(
+                    key: const ValueKey('journals-review-door'),
+                    title: _word(context, 'reviewTitle'),
+                    subtitle: _word(context, 'reviewTile'),
+                    icon: Icons.insights_outlined,
+                    hue: widget.module.hue,
+                    onTap: _openReview,
                   ),
+                  NexShelfTile(
+                    key: const ValueKey('journals-search-door'),
+                    title: _word(context, 'searchTitle'),
+                    subtitle: _word(context, 'searchTile'),
+                    icon: Icons.manage_search_outlined,
+                    hue: widget.module.hue,
+                    onTap: () => _openSearch(),
+                  ),
+                ]),
               ],
-              const SizedBox(height: NexSpacing.md),
-              nexShelfPairs([
-                NexShelfTile(
-                  key: const ValueKey('journals-review-door'),
-                  title: _word(context, 'reviewTitle'),
-                  subtitle: _word(context, 'reviewTile'),
-                  icon: Icons.insights_outlined,
-                  hue: widget.module.hue,
-                  onTap: _openReview,
-                ),
-                NexShelfTile(
-                  key: const ValueKey('journals-search-door'),
-                  title: _word(context, 'searchTitle'),
-                  subtitle: _word(context, 'searchTile'),
-                  icon: Icons.manage_search_outlined,
-                  hue: widget.module.hue,
-                  onTap: () => _openSearch(),
-                ),
-              ]),
-            ],
+            ),
           );
         },
       ),

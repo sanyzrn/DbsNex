@@ -83,80 +83,82 @@ class _LensProductPageState extends State<LensProductPage> {
                 child: Text(s(context, 'productsTab')),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.all(NexSpacing.md),
-              children: [
-                if (latest != null) ...[
-                  NexModuleHero(
-                    moduleId: 'price_lens',
-                    icon: Icons.receipt_long_outlined,
-                    eyebrow: s(context, 'latestKnown'),
-                    headline: lensMoney(
-                      context,
-                      latest.exactPaid,
-                      latest.currency,
+          : NexScrollFrame(
+              child: ListView(
+                padding: const EdgeInsets.all(NexSpacing.md),
+                children: [
+                  if (latest != null) ...[
+                    NexModuleHero(
+                      moduleId: 'price_lens',
+                      icon: Icons.receipt_long_outlined,
+                      eyebrow: s(context, 'latestKnown'),
+                      headline: lensMoney(
+                        context,
+                        latest.exactPaid,
+                        latest.currency,
+                      ),
+                      caption:
+                          '${memoryQuantity(context, latest)}${lensSep(context)}${lensFullDate(context, latest.date)}',
                     ),
-                    caption:
-                        '${memoryQuantity(context, latest)}${lensSep(context)}${lensFullDate(context, latest.date)}',
-                  ),
-                  const SizedBox(height: NexSpacing.md),
-                  NexPanel(
-                    title: s(context, 'unitTrend'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          '${lensMoney(context, memoryUnitPrice(latest, product.common), product.currency)} / ${unitWordOf(context, product.common.key)}',
-                        ),
-                        Text(
-                          lensAmountsHidden(context)
-                              ? '••••'
-                              : memoryChangeLabel(context, product, today),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (product.previousDay(latest) case final previous?)
-                          if (memoryQuantity(
-                                context,
-                                previous,
-                                inUnit: product.common,
-                              ) !=
-                              memoryQuantity(
-                                context,
-                                latest,
-                                inUnit: product.common,
-                              ))
-                            Text(
-                              s(context, 'packChanged', {
-                                'before': memoryQuantity(
+                    const SizedBox(height: NexSpacing.md),
+                    NexPanel(
+                      title: s(context, 'unitTrend'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '${lensMoney(context, memoryUnitPrice(latest, product.common), product.currency)} / ${unitWordOf(context, product.common.key)}',
+                          ),
+                          Text(
+                            lensAmountsHidden(context)
+                                ? '••••'
+                                : memoryChangeLabel(context, product, today),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (product.previousDay(latest) case final previous?)
+                            if (memoryQuantity(
                                   context,
                                   previous,
                                   inUnit: product.common,
-                                ),
-                                'after': memoryQuantity(
+                                ) !=
+                                memoryQuantity(
                                   context,
                                   latest,
                                   inUnit: product.common,
-                                ),
-                              }),
-                            ),
-                        Text(s(context, 'priceComparisonNote')),
-                      ],
+                                ))
+                              Text(
+                                s(context, 'packChanged', {
+                                  'before': memoryQuantity(
+                                    context,
+                                    previous,
+                                    inUnit: product.common,
+                                  ),
+                                  'after': memoryQuantity(
+                                    context,
+                                    latest,
+                                    inUnit: product.common,
+                                  ),
+                                }),
+                              ),
+                          Text(s(context, 'priceComparisonNote')),
+                        ],
+                      ),
                     ),
+                  ],
+                  const SizedBox(height: NexSpacing.md),
+                  NexShelfHeading(
+                    icon: Icons.history,
+                    title: s(context, 'priceHistory'),
                   ),
+                  for (final memory in product.prices.reversed)
+                    _HistoryPriceRow(
+                      memory: memory,
+                      controller: c,
+                      future: priceDay(memory.date).isAfter(priceDay(today)),
+                    ),
+                  const SizedBox(height: kMinInteractiveDimension * 2),
                 ],
-                const SizedBox(height: NexSpacing.md),
-                NexShelfHeading(
-                  icon: Icons.history,
-                  title: s(context, 'priceHistory'),
-                ),
-                for (final memory in product.prices.reversed)
-                  _HistoryPriceRow(
-                    memory: memory,
-                    controller: c,
-                    future: priceDay(memory.date).isAfter(priceDay(today)),
-                  ),
-                const SizedBox(height: kMinInteractiveDimension * 2),
-              ],
+              ),
             ),
     );
   }

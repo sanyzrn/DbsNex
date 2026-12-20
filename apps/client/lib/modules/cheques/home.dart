@@ -179,70 +179,74 @@ class _ChequeHomeState extends State<ChequeHome> with WidgetsBindingObserver {
 
   Widget _all(DateTime today) {
     final s = chequeStrings, rows = _filtered(today);
-    return ListView(
-      key: const PageStorageKey('cheque-all'),
-      controller: _scroll[1],
-      padding: EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.xl + nexBottomInset(context) + kMinInteractiveDimension * 2,
-      ),
-      children: [
-        NexSearchField(
-          fieldKey: const ValueKey('cheque-search'),
-          controller: _search,
-          hintText: s(context, 'search'),
-          onChanged: (_) => setState(() {}),
+    return NexScrollFrame(
+      child: ListView(
+        key: const PageStorageKey('cheque-all'),
+        controller: _scroll[1],
+        padding: EdgeInsets.fromLTRB(
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.xl +
+              nexBottomInset(context) +
+              kMinInteractiveDimension * 2,
         ),
-        const SizedBox(height: NexSpacing.sm),
-        ChequeChoices(
-          values: const ['any', 'incoming', 'outgoing'],
-          value: _direction,
-          onChanged: (v) => setState(() => _direction = v),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        ChequeChoices(
-          values: const [
-            'any',
-            'openOnly',
-            'closedOnly',
-            'overdueOnly',
-            'needsReview',
-          ],
-          value: _filter,
-          onChanged: (v) => setState(() => _filter = v),
-        ),
-        Wrap(
-          spacing: NexSpacing.sm,
-          children: [
-            TextButton(
-              onPressed: () => _range(true),
-              child: Text(
-                '${s(context, 'from')}: ${_from == null ? s(context, 'any') : nexModuleDateLabel(context, _from!)}',
-              ),
-            ),
-            TextButton(
-              onPressed: () => _range(false),
-              child: Text(
-                '${s(context, 'to')}: ${_to == null ? s(context, 'any') : nexModuleDateLabel(context, _to!)}',
-              ),
-            ),
-            if (_from != null || _to != null)
+        children: [
+          NexSearchField(
+            fieldKey: const ValueKey('cheque-search'),
+            controller: _search,
+            hintText: s(context, 'search'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          ChequeChoices(
+            values: const ['any', 'incoming', 'outgoing'],
+            value: _direction,
+            onChanged: (v) => setState(() => _direction = v),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          ChequeChoices(
+            values: const [
+              'any',
+              'openOnly',
+              'closedOnly',
+              'overdueOnly',
+              'needsReview',
+            ],
+            value: _filter,
+            onChanged: (v) => setState(() => _filter = v),
+          ),
+          Wrap(
+            spacing: NexSpacing.sm,
+            children: [
               TextButton(
-                onPressed: () => setState(() {
-                  _from = null;
-                  _to = null;
-                }),
-                child: Text(s(context, 'clearRange')),
+                onPressed: () => _range(true),
+                child: Text(
+                  '${s(context, 'from')}: ${_from == null ? s(context, 'any') : nexModuleDateLabel(context, _from!)}',
+                ),
               ),
-          ],
-        ),
-        const SizedBox(height: NexSpacing.md),
-        if (rows.isEmpty) Text(s(context, 'noResults')),
-        for (final c in rows)
-          ChequeTile(cheque: c, today: today, onTap: () => _open(c)),
-      ],
+              TextButton(
+                onPressed: () => _range(false),
+                child: Text(
+                  '${s(context, 'to')}: ${_to == null ? s(context, 'any') : nexModuleDateLabel(context, _to!)}',
+                ),
+              ),
+              if (_from != null || _to != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _from = null;
+                    _to = null;
+                  }),
+                  child: Text(s(context, 'clearRange')),
+                ),
+            ],
+          ),
+          const SizedBox(height: NexSpacing.md),
+          if (rows.isEmpty) Text(s(context, 'noResults')),
+          for (final c in rows)
+            ChequeTile(cheque: c, today: today, onTap: () => _open(c)),
+        ],
+      ),
     );
   }
 
@@ -260,38 +264,42 @@ class _ChequeHomeState extends State<ChequeHome> with WidgetsBindingObserver {
         upcoming.add(c);
       }
     }
-    return ListView(
-      key: const PageStorageKey('cheque-follow'),
-      controller: _scroll[0],
-      padding: EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.xl + nexBottomInset(context) + kMinInteractiveDimension * 2,
-      ),
-      children: [
-        if (rows.isNotEmpty) ...[
-          NexModuleHero(
-            moduleId: 'cheques',
-            icon: Icons.receipt_long_outlined,
-            headline: s(context, 'followCount', {'n': rows.length}),
-            caption: s(context, 'followHint'),
-          ),
-          const SizedBox(height: NexSpacing.md),
-        ],
-        if (rows.isEmpty && invalid.isEmpty) Text(s(context, 'noResults')),
-        for (final (items, title, icon) in [
-          (urgent, 'urgent', Icons.warning_amber_outlined),
-          (sayad, 'sayadPending', Icons.fact_check_outlined),
-          (upcoming, 'upcoming', Icons.event_outlined),
-          (invalid, 'needsReview', Icons.error_outline),
-        ])
-          if (items.isNotEmpty) ...[
-            NexShelfHeading(icon: icon, title: s(context, title)),
-            for (final c in items)
-              ChequeTile(cheque: c, today: today, onTap: () => _open(c)),
+    return NexScrollFrame(
+      child: ListView(
+        key: const PageStorageKey('cheque-follow'),
+        controller: _scroll[0],
+        padding: EdgeInsets.fromLTRB(
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.xl +
+              nexBottomInset(context) +
+              kMinInteractiveDimension * 2,
+        ),
+        children: [
+          if (rows.isNotEmpty) ...[
+            NexModuleHero(
+              moduleId: 'cheques',
+              icon: Icons.receipt_long_outlined,
+              headline: s(context, 'followCount', {'n': rows.length}),
+              caption: s(context, 'followHint'),
+            ),
+            const SizedBox(height: NexSpacing.md),
           ],
-      ],
+          if (rows.isEmpty && invalid.isEmpty) Text(s(context, 'noResults')),
+          for (final (items, title, icon) in [
+            (urgent, 'urgent', Icons.warning_amber_outlined),
+            (sayad, 'sayadPending', Icons.fact_check_outlined),
+            (upcoming, 'upcoming', Icons.event_outlined),
+            (invalid, 'needsReview', Icons.error_outline),
+          ])
+            if (items.isNotEmpty) ...[
+              NexShelfHeading(icon: icon, title: s(context, title)),
+              for (final c in items)
+                ChequeTile(cheque: c, today: today, onTap: () => _open(c)),
+            ],
+        ],
+      ),
     );
   }
 

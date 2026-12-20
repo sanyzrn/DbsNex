@@ -260,128 +260,130 @@ class _OccasionDetailScreenState extends State<OccasionDetailScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          NexSpacing.md,
-          NexSpacing.sm,
-          NexSpacing.md,
-          NexSpacing.lg + nexBottomInset(context),
-        ),
-        children: [
-          if (next != null)
-            OccasionHeroCard(
-              occasion: occasion,
-              next: next,
-              today: today,
-              eyebrow: [
-                occasionKindLabel(context, occasion.kind),
-                if (occasion.favorite) '★',
-              ].join(' '),
-              actions: days == 0 && occasion.kind != OccasionKind.memorial
-                  ? OccasionGreetingActions(occasion: occasion)
-                  : null,
-            )
-          else
-            NexPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    strings(context, 'invalidTitle'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  Text(
-                    strings(context, 'fixDate'),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          if (next != null) ...[
-            const SizedBox(height: NexSpacing.md),
-            NexPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _CalendarDay(
-                          label: strings(context, 'jalali'),
-                          text: occasionDateText(
-                            context,
-                            next.date,
-                            solar: true,
-                          ),
-                          own: ownSolar,
-                        ),
-                      ),
-                      const SizedBox(width: NexSpacing.sm),
-                      Expanded(
-                        child: _CalendarDay(
-                          label: strings(context, 'gregorian'),
-                          text: occasionDateText(
-                            context,
-                            next.date,
-                            solar: false,
-                          ),
-                          own: !ownSolar,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: NexSpacing.sm),
-                  Text(
-                    strings(context, 'repeatsOn', {
-                      'date': nexDigits(
-                        '${occasion.day} ${nexModuleMonthName(context, solar: ownSolar, month: occasion.month)}',
-                        persian: persian,
-                      ),
-                      'calendar': strings(
-                        context,
-                        ownSolar ? 'jalali' : 'gregorian',
-                      ),
-                    }),
-                    key: const ValueKey('occasion-both-calendars'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+      body: NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.md,
+            NexSpacing.lg + nexBottomInset(context),
+          ),
+          children: [
+            if (next != null)
+              OccasionHeroCard(
+                occasion: occasion,
+                next: next,
+                today: today,
+                eyebrow: [
+                  occasionKindLabel(context, occasion.kind),
+                  if (occasion.favorite) '★',
+                ].join(' '),
+                actions: days == 0 && occasion.kind != OccasionKind.memorial
+                    ? OccasionGreetingActions(occasion: occasion)
+                    : null,
+              )
+            else
+              NexPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      strings(context, 'invalidTitle'),
+                      style: theme.textTheme.titleMedium,
                     ),
-                  ),
-                  const Divider(height: NexSpacing.lg),
-                  Row(
-                    children: [
-                      Icon(
-                        occasion.remindDays == null || occasion.muted
-                            ? Icons.notifications_off_outlined
-                            : Icons.notifications_active_outlined,
-                        size: 20,
+                    const SizedBox(height: NexSpacing.sm),
+                    Text(
+                      strings(context, 'fixDate'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+            if (next != null) ...[
+              const SizedBox(height: NexSpacing.md),
+              NexPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _CalendarDay(
+                            label: strings(context, 'jalali'),
+                            text: occasionDateText(
+                              context,
+                              next.date,
+                              solar: true,
+                            ),
+                            own: ownSolar,
+                          ),
+                        ),
+                        const SizedBox(width: NexSpacing.sm),
+                        Expanded(
+                          child: _CalendarDay(
+                            label: strings(context, 'gregorian'),
+                            text: occasionDateText(
+                              context,
+                              next.date,
+                              solar: false,
+                            ),
+                            own: !ownSolar,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    Text(
+                      strings(context, 'repeatsOn', {
+                        'date': nexDigits(
+                          '${occasion.day} ${nexModuleMonthName(context, solar: ownSolar, month: occasion.month)}',
+                          persian: persian,
+                        ),
+                        'calendar': strings(
+                          context,
+                          ownSolar ? 'jalali' : 'gregorian',
+                        ),
+                      }),
+                      key: const ValueKey('occasion-both-calendars'),
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
-                      const SizedBox(width: NexSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          reminderLine(),
-                          key: const ValueKey('occasion-reminder-line'),
-                          style: theme.textTheme.bodyMedium,
+                    ),
+                    const Divider(height: NexSpacing.lg),
+                    Row(
+                      children: [
+                        Icon(
+                          occasion.remindDays == null || occasion.muted
+                              ? Icons.notifications_off_outlined
+                              : Icons.notifications_active_outlined,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: NexSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            reminderLine(),
+                            key: const ValueKey('occasion-reminder-line'),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-          if (occasion.note.trim().isNotEmpty) ...[
+            ],
+            if (occasion.note.trim().isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.md),
+              NexPanel(
+                icon: Icons.notes_outlined,
+                child: NexTextSurface(occasion.note, selectable: true),
+              ),
+            ],
             const SizedBox(height: NexSpacing.md),
-            NexPanel(
-              icon: Icons.notes_outlined,
-              child: NexTextSurface(occasion.note, selectable: true),
-            ),
+            OccasionGreetingPanel(occasion: occasion),
           ],
-          const SizedBox(height: NexSpacing.md),
-          OccasionGreetingPanel(occasion: occasion),
-        ],
+        ),
       ),
     );
   }

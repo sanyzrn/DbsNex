@@ -179,137 +179,139 @@ extension _ParkingScreenBody on _ParkingScreenState {
     bool searching,
     List<ModuleRecord> favourites,
     List<ModuleRecord> recentPlaces,
-  ) => ListView(
-    padding: const EdgeInsets.fromLTRB(
-      NexSpacing.md,
-      NexSpacing.sm,
-      NexSpacing.md,
-      NexSpacing.xl,
-    ),
-    children: [
-      if (!searching) ...[
-        NexModuleHero(
-          key: const ValueKey('parking-hero'),
-          moduleId: 'parking',
-          icon: Icons.local_parking_outlined,
-          eyebrow: strings(context, 'heroEyebrow'),
-          headline: active.isEmpty
-              ? strings(context, 'heroNone')
-              : strings(context, 'heroParked', {'count': active.length}),
-          caption: strings(context, 'heroCaption'),
-        ),
-        const SizedBox(height: NexSpacing.md),
-      ],
-      if (_searching && _queries.isNotEmpty) ...[
-        NexShelfHeading(
-          icon: Icons.manage_search,
-          title: strings(context, 'searchHistory'),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        Wrap(
-          spacing: NexSpacing.sm,
-          children: [
-            for (final record in _queries.take(
-              ParkingModels.searchHistoryLimit,
-            ))
-              ActionChip(
-                label: Text(ParkingModels.readString(record.body, 'query')),
-                onPressed: () {
-                  _paint(
-                    () => _query.text = ParkingModels.readString(
-                      record.body,
-                      'query',
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: NexSpacing.md),
-      ],
-      for (final record in active)
-        Padding(
-          padding: const EdgeInsets.only(bottom: NexSpacing.md),
-          child: ParkingActiveCard(
-            key: ValueKey('parking-active-${record.id}'),
-            store: widget.store,
-            record: record,
-            onFound: () => unawaited(_foundCar(record)),
-            onEdit: () => unawaited(_editParking(record)),
+  ) => NexScrollFrame(
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(
+        NexSpacing.md,
+        NexSpacing.sm,
+        NexSpacing.md,
+        NexSpacing.xl,
+      ),
+      children: [
+        if (!searching) ...[
+          NexModuleHero(
+            key: const ValueKey('parking-hero'),
+            moduleId: 'parking',
+            icon: Icons.local_parking_outlined,
+            eyebrow: strings(context, 'heroEyebrow'),
+            headline: active.isEmpty
+                ? strings(context, 'heroNone')
+                : strings(context, 'heroParked', {'count': active.length}),
+            caption: strings(context, 'heroCaption'),
           ),
-        ),
-      if (!searching && favourites.isNotEmpty) ...[
-        NexShelfHeading(
-          icon: Icons.star_outline,
-          title: strings(context, 'favouritePlaces'),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        for (final place in favourites.take(6))
-          ParkingPlaceRow(
-            record: place,
-            onTap: () => unawaited(_newParking(place)),
-            onFavourite: (value) => unawaited(_toggleFavourite(place, value)),
+          const SizedBox(height: NexSpacing.md),
+        ],
+        if (_searching && _queries.isNotEmpty) ...[
+          NexShelfHeading(
+            icon: Icons.manage_search,
+            title: strings(context, 'searchHistory'),
           ),
-        const SizedBox(height: NexSpacing.md),
-      ],
-      if (!searching && recentPlaces.isNotEmpty) ...[
-        NexShelfHeading(
-          icon: Icons.bookmark_outline,
-          title: strings(context, 'recentPlaces'),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        for (final place in recentPlaces.take(6))
-          ParkingPlaceRow(
-            record: place,
-            onTap: () => unawaited(_newParking(place)),
-            onFavourite: (value) => unawaited(_toggleFavourite(place, value)),
+          const SizedBox(height: NexSpacing.sm),
+          Wrap(
+            spacing: NexSpacing.sm,
+            children: [
+              for (final record in _queries.take(
+                ParkingModels.searchHistoryLimit,
+              ))
+                ActionChip(
+                  label: Text(ParkingModels.readString(record.body, 'query')),
+                  onPressed: () {
+                    _paint(
+                      () => _query.text = ParkingModels.readString(
+                        record.body,
+                        'query',
+                      ),
+                    );
+                  },
+                ),
+            ],
           ),
-        const SizedBox(height: NexSpacing.md),
-      ],
-      if (!searching && _places.isNotEmpty) ...[
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('parking-places-all'),
-            onPressed: _busy ? null : () => unawaited(_openPlaces()),
-            icon: const Icon(Icons.tune),
-            label: Text(strings(context, 'allPlaces')),
-          ),
-        ),
-        const SizedBox(height: NexSpacing.xs),
-      ],
-      if (history.isNotEmpty) ...[
-        NexShelfHeading(
-          icon: Icons.history,
-          title: strings(context, 'history'),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-      ],
-      if (searching && active.isEmpty && history.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: NexSpacing.md),
-          child: Text(
-            strings(context, 'noMatches', {'query': _query.text.trim()}),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          const SizedBox(height: NexSpacing.md),
+        ],
+        for (final record in active)
+          Padding(
+            padding: const EdgeInsets.only(bottom: NexSpacing.md),
+            child: ParkingActiveCard(
+              key: ValueKey('parking-active-${record.id}'),
+              store: widget.store,
+              record: record,
+              onFound: () => unawaited(_foundCar(record)),
+              onEdit: () => unawaited(_editParking(record)),
             ),
           ),
-        ),
-      for (final record in history)
-        ParkingHistoryRow(
-          record: record,
-          onTap: () => unawaited(
-            Navigator.of(context).push(
-              NexPageRoute(
-                builder: (_) => ParkingDetailPage(
-                  store: widget.store,
-                  sessionId: record.id,
+        if (!searching && favourites.isNotEmpty) ...[
+          NexShelfHeading(
+            icon: Icons.star_outline,
+            title: strings(context, 'favouritePlaces'),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          for (final place in favourites.take(6))
+            ParkingPlaceRow(
+              record: place,
+              onTap: () => unawaited(_newParking(place)),
+              onFavourite: (value) => unawaited(_toggleFavourite(place, value)),
+            ),
+          const SizedBox(height: NexSpacing.md),
+        ],
+        if (!searching && recentPlaces.isNotEmpty) ...[
+          NexShelfHeading(
+            icon: Icons.bookmark_outline,
+            title: strings(context, 'recentPlaces'),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          for (final place in recentPlaces.take(6))
+            ParkingPlaceRow(
+              record: place,
+              onTap: () => unawaited(_newParking(place)),
+              onFavourite: (value) => unawaited(_toggleFavourite(place, value)),
+            ),
+          const SizedBox(height: NexSpacing.md),
+        ],
+        if (!searching && _places.isNotEmpty) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('parking-places-all'),
+              onPressed: _busy ? null : () => unawaited(_openPlaces()),
+              icon: const Icon(Icons.tune),
+              label: Text(strings(context, 'allPlaces')),
+            ),
+          ),
+          const SizedBox(height: NexSpacing.xs),
+        ],
+        if (history.isNotEmpty) ...[
+          NexShelfHeading(
+            icon: Icons.history,
+            title: strings(context, 'history'),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+        ],
+        if (searching && active.isEmpty && history.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: NexSpacing.md),
+            child: Text(
+              strings(context, 'noMatches', {'query': _query.text.trim()}),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        for (final record in history)
+          ParkingHistoryRow(
+            record: record,
+            onTap: () => unawaited(
+              Navigator.of(context).push(
+                NexPageRoute(
+                  builder: (_) => ParkingDetailPage(
+                    store: widget.store,
+                    sessionId: record.id,
+                  ),
                 ),
               ),
             ),
+            onDelete: () => unawaited(_delete(record)),
           ),
-          onDelete: () => unawaited(_delete(record)),
-        ),
-    ],
+      ],
+    ),
   );
 }

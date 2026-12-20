@@ -109,55 +109,57 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   ),
                 ),
               )
-            : ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.lg + nexBottomInset(context),
-                ),
-                children: [
-                  for (final (index, habit) in _archived.indexed)
-                    NexGroupedRow(
-                      index: index,
-                      count: _archived.length,
-                      child: ListTile(
-                        onTap: () => unawaited(
-                          Navigator.push(
-                            context,
-                            NexPageRoute<void>(
-                              builder: (_) => HabitDetailScreen(
-                                store: widget.store,
-                                habitId: habit.id,
+            : NexScrollFrame(
+                child: ListView(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.lg + nexBottomInset(context),
+                  ),
+                  children: [
+                    for (final (index, habit) in _archived.indexed)
+                      NexGroupedRow(
+                        index: index,
+                        count: _archived.length,
+                        child: ListTile(
+                          onTap: () => unawaited(
+                            Navigator.push(
+                              context,
+                              NexPageRoute<void>(
+                                builder: (_) => HabitDetailScreen(
+                                  store: widget.store,
+                                  habitId: habit.id,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        title: Text(
-                          habit.name.isEmpty
-                              ? strings(context, 'untitled')
-                              : habit.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          strings(context, 'archivedHint'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          title: Text(
+                            habit.name.isEmpty
+                                ? strings(context, 'untitled')
+                                : habit.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            strings(context, 'archivedHint'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            key: ValueKey('unarchive-${habit.id}'),
+                            tooltip: strings(context, 'unarchive'),
+                            icon: const Icon(Icons.unarchive_outlined),
+                            onPressed: _writing
+                                ? null
+                                : () => unawaited(_unarchive(habit)),
                           ),
                         ),
-                        trailing: IconButton(
-                          key: ValueKey('unarchive-${habit.id}'),
-                          tooltip: strings(context, 'unarchive'),
-                          icon: const Icon(Icons.unarchive_outlined),
-                          onPressed: _writing
-                              ? null
-                              : () => unawaited(_unarchive(habit)),
-                        ),
                       ),
-                    ),
-                  const SizedBox(height: NexSpacing.xl),
-                ],
+                    const SizedBox(height: NexSpacing.xl),
+                  ],
+                ),
               ),
         () => unawaited(_load()),
       ),

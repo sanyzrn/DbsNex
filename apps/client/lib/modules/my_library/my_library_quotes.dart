@@ -114,37 +114,39 @@ class _MyLibraryQuotesPageState extends State<MyLibraryQuotesPage> {
               message: words(context, 'quotesEmpty'),
             );
           }
-          return ListView(
-            key: const ValueKey('library-quotes'),
-            padding: EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl + nexBottomInset(context),
-            ),
-            children: [
-              for (final MapEntry(:key, value: lines) in byBook.entries)
-                Padding(
-                  key: ValueKey('library-quotes-book-$key'),
-                  padding: const EdgeInsetsDirectional.only(
-                    bottom: NexSpacing.md,
-                  ),
-                  child: _MyLibraryBookQuotes(
-                    words: words,
-                    lines: lines,
-                    onHand: () => _handOver(context, lines.first.book.body),
-                    onShare: () => _share(context, lines.first.book.body),
-                    onOpen: () => NotebookShelfModule.pushNotebookPage<void>(
-                      context,
-                      widget.module.pagesScreen(
-                        widget.store,
-                        template: 'books',
-                        record: key,
+          return NexScrollFrame(
+            child: ListView(
+              key: const ValueKey('library-quotes'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.xl + nexBottomInset(context),
+              ),
+              children: [
+                for (final MapEntry(:key, value: lines) in byBook.entries)
+                  Padding(
+                    key: ValueKey('library-quotes-book-$key'),
+                    padding: const EdgeInsetsDirectional.only(
+                      bottom: NexSpacing.md,
+                    ),
+                    child: _MyLibraryBookQuotes(
+                      words: words,
+                      lines: lines,
+                      onHand: () => _handOver(context, lines.first.book.body),
+                      onShare: () => _share(context, lines.first.book.body),
+                      onOpen: () => NotebookShelfModule.pushNotebookPage<void>(
+                        context,
+                        widget.module.pagesScreen(
+                          widget.store,
+                          template: 'books',
+                          record: key,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           );
         },
       ),

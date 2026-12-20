@@ -86,23 +86,25 @@ class LoanListBody extends StatelessWidget {
       // «nothing matches that» after tapping Overdue, with no search typed,
       // blamed the person for a list that is simply empty.
       final searching = query.trim().isNotEmpty;
-      return ListView(
-        padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-        children: [
-          LoanSummaryCard(
-            summary: summary,
-            owedToMe: direction == LoanDirection.lent,
-            unit: unit,
-          ),
-          NexEmptyState(
-            icon: !searching && filter == LoanFilter.settled
-                ? Icons.task_alt_outlined
-                : !searching
-                ? Icons.event_available_outlined
-                : Icons.search_off_outlined,
-            message: _emptyMessage(context, searching: searching),
-          ),
-        ],
+      return NexScrollFrame(
+        child: ListView(
+          padding: const EdgeInsetsDirectional.all(NexSpacing.md),
+          children: [
+            LoanSummaryCard(
+              summary: summary,
+              owedToMe: direction == LoanDirection.lent,
+              unit: unit,
+            ),
+            NexEmptyState(
+              icon: !searching && filter == LoanFilter.settled
+                  ? Icons.task_alt_outlined
+                  : !searching
+                  ? Icons.event_available_outlined
+                  : Icons.search_off_outlined,
+              message: _emptyMessage(context, searching: searching),
+            ),
+          ],
+        ),
       );
     }
     // Newest saved first within a rank: the store's own order, kept stable
@@ -143,40 +145,42 @@ class LoanListBody extends StatelessWidget {
       const _Gap(NexSpacing.xl),
     ];
 
-    return ListView.builder(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.sm,
-        NexSpacing.md,
-        // Room for the floating New button, so the last settled row is not
-        // read through it.
-        NexSpacing.xl * 3 + nexBottomInset(context),
-      ),
-      itemCount: slots.length,
-      itemBuilder: (context, index) {
-        final slot = slots[index];
-        return switch (slot) {
-          _Summary() => LoanSummaryCard(
-            summary: summary,
-            owedToMe: direction == LoanDirection.lent,
-            unit: unit,
-          ),
-          _Heading(:final icon, :final title) => NexShelfHeading(
-            icon: icon,
-            title: title,
-          ),
-          _Gap(:final height) => SizedBox(height: height),
-          _Row(loan: final loan, index: final rowIndex, count: final count) =>
-            LoanRow(
-              index: rowIndex,
-              count: count,
-              loan: loan,
-              standing: standings[loan.id]!,
-              store: store,
+    return NexScrollFrame(
+      child: ListView.builder(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          NexSpacing.md,
+          NexSpacing.sm,
+          NexSpacing.md,
+          // Room for the floating New button, so the last settled row is not
+          // read through it.
+          NexSpacing.xl * 3 + nexBottomInset(context),
+        ),
+        itemCount: slots.length,
+        itemBuilder: (context, index) {
+          final slot = slots[index];
+          return switch (slot) {
+            _Summary() => LoanSummaryCard(
+              summary: summary,
+              owedToMe: direction == LoanDirection.lent,
               unit: unit,
             ),
-        };
-      },
+            _Heading(:final icon, :final title) => NexShelfHeading(
+              icon: icon,
+              title: title,
+            ),
+            _Gap(:final height) => SizedBox(height: height),
+            _Row(loan: final loan, index: final rowIndex, count: final count) =>
+              LoanRow(
+                index: rowIndex,
+                count: count,
+                loan: loan,
+                standing: standings[loan.id]!,
+                store: store,
+                unit: unit,
+              ),
+          };
+        },
+      ),
     );
   }
 

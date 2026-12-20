@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart' show NexBriefStyle;
 import 'package:nex_client/platform/nex_services.dart';
@@ -26,7 +29,46 @@ void main() {
       await h.services.captureText('Scroll note $i');
     }
     await h.services.refreshTimeline();
-    await tester.pumpWidget(h.app());
+    const shot = ValueKey('home-frame-shot');
+    final shotDir = Platform.environment['NEX_HOME_FRAME_SHOTS'];
+    if (shotDir != null) {
+      await h.preferences.setLocale('fa');
+      await tester.runAsync(() async {
+        for (final (family, path) in [
+          ('Vazirmatn', 'assets/fonts/VazirmatnVariable.ttf'),
+          ('DastkhatBar', 'assets/fonts/DastkhatBar-Regular.ttf'),
+        ]) {
+          await (FontLoader(family)..addFont(rootBundle.load(path))).load();
+        }
+        final flutter = Platform.environment['FLUTTER_ROOT']!;
+        await (FontLoader('MaterialIcons')..addFont(
+              File(
+                '$flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+              ).readAsBytes().then((bytes) => ByteData.sublistView(bytes)),
+            ))
+            .load();
+      });
+    }
+    await tester.pumpWidget(RepaintBoundary(key: shot, child: h.app()));
+    Future<void> capture(String name) async {
+      if (shotDir == null) return;
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(shot),
+      );
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        try {
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          ))!;
+          File('$shotDir/$name.png')
+              .writeAsBytesSync(bytes.buffer.asUint8List());
+        } finally {
+          image.dispose();
+        }
+      });
+    }
+
     await tester.pumpAndSettle();
 
     final backing = find.byKey(const ValueKey('filter-header-background'));
@@ -37,12 +79,6 @@ void main() {
     BoxDecoration decoration() =>
         tester.widget<DecoratedBox>(backing).decoration as BoxDecoration;
 
-    expect(decoration().color, isNull);
-    expect(decoration().gradient, isNull);
-    expect(edge, findsNothing);
-    scroll.jumpTo(500);
-    await tester.pumpAndSettle();
-
     final frame = find.byKey(const ValueKey('timeline-viewport-frame'));
     final clipFinder = find
         .descendant(of: frame, matching: find.byType(ClipPath))
@@ -52,6 +88,30 @@ void main() {
         .widget<ClipPath>(clipFinder)
         .clipper!
         .getClip(tester.getSize(clipFinder));
+    expect(decoration().color, isNull);
+    expect(decoration().gradient, isNull);
+    expect(edge, findsNothing);
+    final corner = Offset(NexSpacing.md + 1, 5);
+    expect(viewportClip().contains(corner), isFalse);
+    expect(viewportClip().contains(Offset(size.width / 2, 5)), isTrue);
+    final tagTop = tester.getTopLeft(backing).dy - tester.getTopLeft(frame).dy;
+    expect(tagTop, greaterThan(40));
+    // The recap/greeting can pass below the app bar before the tags arrive.
+    scroll.jumpTo(tagTop - 40);
+    await tester.pumpAndSettle();
+    expect(edge, findsNothing);
+    expect(viewportClip().contains(corner), isFalse);
+    await capture('Nex-Home-Before-Sticky');
+    // When the tag row approaches the opening, its own area stays visible
+    // while content above it is still rounded.
+    scroll.jumpTo(tagTop - 12);
+    await tester.pumpAndSettle();
+    expect(edge, findsNothing);
+    expect(viewportClip().contains(corner), isFalse);
+    expect(viewportClip().contains(const Offset(2, 14)), isTrue);
+    scroll.jumpTo(500);
+    await tester.pumpAndSettle();
+
     // The tags occupy both outer shoulders when pinned. Only the edge
     // below the tags should follow the cards, not the top of the tags.
     for (final x in [NexSpacing.md + 1, size.width - NexSpacing.md - 1]) {
@@ -59,6 +119,7 @@ void main() {
       expect(viewportClip().contains(Offset(x, size.height - 2)), isFalse);
     }
 
+    await capture('Nex-Home-Sticky-Tags');
     final surface = Theme.of(tester.element(backing)).colorScheme.surface;
     expect(decoration().color, surface);
     expect(decoration().gradient, isNull);
@@ -108,5 +169,6 @@ void main() {
     );
     expect(edge, findsNothing);
     expect(tester.takeException(), isNull);
+    await capture('Nex-Home-No-Tags');
   });
 }

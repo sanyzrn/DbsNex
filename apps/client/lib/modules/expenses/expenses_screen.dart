@@ -306,187 +306,206 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   child: Text(s(context, 'retry')),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.xl,
-                ),
-                children: [
-                  if (_searching) ...[
-                    NexSearchField(
-                      fieldKey: const ValueKey('expenses-search'),
-                      controller: _search,
-                      hintText: s(context, 'searchHint'),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    ExpensesRangeFilter(
-                      min: _min,
-                      max: _max,
-                      unit: unit,
-                      onChanged: () => setState(() {}),
-                      onClear: () => setState(() {
-                        _search.clear();
-                        _min.clear();
-                        _max.clear();
-                        _categoryFilter = null;
-                      }),
-                    ),
-                    const SizedBox(height: NexSpacing.md),
-                  ],
-                  _allTime
-                      ? ExpensesAllTimeHeader(onBack: _toCurrentMonth)
-                      : ExpensesMonthNav(
-                          month: month,
-                          offset: _offset,
-                          onPrevious: _previousMonth,
-                          onNext: _nextMonth,
-                          onPickMonth: () => unawaited(
-                            _pickMonth(
-                              NexModuleMonth.of(_openedAt, solar: solar),
+            : NexScrollFrame(
+                child: ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.xl,
+                  ),
+                  children: [
+                    if (_searching) ...[
+                      NexSearchField(
+                        fieldKey: const ValueKey('expenses-search'),
+                        controller: _search,
+                        hintText: s(context, 'searchHint'),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      ExpensesRangeFilter(
+                        min: _min,
+                        max: _max,
+                        unit: unit,
+                        onChanged: () => setState(() {}),
+                        onClear: () => setState(() {
+                          _search.clear();
+                          _min.clear();
+                          _max.clear();
+                          _categoryFilter = null;
+                        }),
+                      ),
+                      const SizedBox(height: NexSpacing.md),
+                    ],
+                    _allTime
+                        ? ExpensesAllTimeHeader(onBack: _toCurrentMonth)
+                        : ExpensesMonthNav(
+                            month: month,
+                            offset: _offset,
+                            onPrevious: _previousMonth,
+                            onNext: _nextMonth,
+                            onPickMonth: () => unawaited(
+                              _pickMonth(
+                                NexModuleMonth.of(_openedAt, solar: solar),
+                              ),
                             ),
+                            onAllTime: _allTimeView,
+                            onCurrent: _toCurrentMonth,
                           ),
-                          onAllTime: _allTimeView,
-                          onCurrent: _toCurrentMonth,
-                        ),
-                  const SizedBox(height: NexSpacing.md),
-                  if (controller.txs.any((tx) => !tx.valid))
-                    TextButton(
-                      key: const ValueKey('expenses-incomplete'),
-                      onPressed: _allTimeView,
-                      child: Text(s(context, 'incompleteRecord')),
-                    ),
-                  // The true empty state: nothing anywhere, ever. A month
-                  // with no records is not this — it shows the overview with
-                  // its quiet "nothing in this view".
-                  if (empty)
-                    NexEmptyState(
-                      icon: Icons.account_balance_wallet_outlined,
-                      message: s(context, 'noRecords'),
-                      action: FilledButton(
-                        key: const ValueKey('expenses-add'),
-                        onPressed: () => unawaited(_add()),
-                        child: Text(s(context, 'addFirst')),
+                    const SizedBox(height: NexSpacing.md),
+                    if (controller.txs.any((tx) => !tx.valid))
+                      TextButton(
+                        key: const ValueKey('expenses-incomplete'),
+                        onPressed: _allTimeView,
+                        child: Text(s(context, 'incompleteRecord')),
                       ),
-                    )
-                  else ...[
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        bottom: NexSpacing.md,
-                      ),
-                      child: ExpensesTotalsPanel(
-                        totals: totals,
-                        unit: unit,
-                        change: change,
-                        hidden: hidden,
-                      ),
-                    ),
-                    if (offers.isNotEmpty)
-                      ExpensesDuePanel(
-                        offers: offers,
-                        unit: unit,
-                        hidden: hidden,
-                        onLog: (offer) => unawaited(_log(offer)),
-                      ),
-                    if (budgets.isNotEmpty || hasLastMonthBudgets) ...[
-                      ExpensesBudgetsPanel(
-                        statuses: budgets,
-                        categoryName: _categoryName,
-                        unit: unit,
-                        hidden: hidden,
-                        hasPrevious: hasLastMonthBudgets,
-                        onAdd: () => unawaited(
-                          showExpensesBudgetEditor(
-                            context,
-                            controller: controller,
-                            month: month,
-                          ),
-                        ),
-                        onCopyLastMonth: () => unawaited(_copyBudgets(month)),
-                        onEdit: (status) => unawaited(
-                          showExpensesBudgetEditor(
-                            context,
-                            controller: controller,
-                            month: month,
-                            existing: status.budget,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: NexSpacing.md),
-                    ],
-                    if (slices.isNotEmpty) ...[
-                      ExpensesBreakdownPanel(
-                        slices: slices,
-                        budgets: budgets,
-                        canCompare: change != null,
-                        expenseTotal: totals.expense,
-                        unit: unit,
-                        hidden: hidden,
-                        categoryName: _categoryName,
-                        onCategory: (id) => setState(
-                          () => _categoryFilter = id == _categoryFilter
-                              ? null
-                              : id,
-                        ),
-                      ),
-                      const SizedBox(height: NexSpacing.md),
-                    ],
-                    if (trend.any((point) => point.spent > BigInt.zero)) ...[
-                      ExpensesTrendPanel(
-                        key: const ValueKey('expenses-trend'),
-                        points: trend,
-                        unit: unit,
-                        hidden: hidden,
-                      ),
-                      const SizedBox(height: NexSpacing.md),
-                    ],
-                    ExpensesFilterChips(
-                      categories: categoriesInScope(
-                        scope,
-                        selected: _categoryFilter,
-                      ),
-                      selected: _categoryFilter,
-                      categoryName: _categoryName,
-                      onSelect: (id) => setState(() => _categoryFilter = id),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    if (visible.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: NexSpacing.xl,
-                        ),
-                        child: Text(
-                          // An empty month and an empty search are different
-                          // facts, said differently.
-                          scope.isEmpty
-                              ? s(context, 'nothingSpent')
-                              : s(context, 'noResults'),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
+                    // The true empty state: nothing anywhere, ever. A month
+                    // with no records is not this — it shows the overview with
+                    // its quiet "nothing in this view".
+                    if (empty)
+                      NexEmptyState(
+                        icon: Icons.account_balance_wallet_outlined,
+                        message: s(context, 'noRecords'),
+                        action: FilledButton(
+                          key: const ValueKey('expenses-add'),
+                          onPressed: () => unawaited(_add()),
+                          child: Text(s(context, 'addFirst')),
                         ),
                       )
                     else ...[
-                      Text(
-                        s(context, 'recordsTitle'),
-                        style: theme.textTheme.titleSmall,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          bottom: NexSpacing.md,
+                        ),
+                        child: ExpensesTotalsPanel(
+                          totals: totals,
+                          unit: unit,
+                          change: change,
+                          hidden: hidden,
+                        ),
                       ),
-                      const SizedBox(height: NexSpacing.xs),
-                      if (_allTime)
-                        for (final section in monthSections) ...[
-                          ExpensesMonthHeader(
-                            key: ValueKey(
-                              'expenses-month-section-'
-                              '${section.month == null ? 'undated' : monthStartIso(section.month!)}',
+                      if (offers.isNotEmpty)
+                        ExpensesDuePanel(
+                          offers: offers,
+                          unit: unit,
+                          hidden: hidden,
+                          onLog: (offer) => unawaited(_log(offer)),
+                        ),
+                      if (budgets.isNotEmpty || hasLastMonthBudgets) ...[
+                        ExpensesBudgetsPanel(
+                          statuses: budgets,
+                          categoryName: _categoryName,
+                          unit: unit,
+                          hidden: hidden,
+                          hasPrevious: hasLastMonthBudgets,
+                          onAdd: () => unawaited(
+                            showExpensesBudgetEditor(
+                              context,
+                              controller: controller,
+                              month: month,
                             ),
-                            month: section.month,
-                            totals: section.totals,
-                            unit: unit,
-                            hidden: hidden,
-                            showTotal: !filtering,
                           ),
-                          for (final group in section.days) ...[
+                          onCopyLastMonth: () => unawaited(_copyBudgets(month)),
+                          onEdit: (status) => unawaited(
+                            showExpensesBudgetEditor(
+                              context,
+                              controller: controller,
+                              month: month,
+                              existing: status.budget,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: NexSpacing.md),
+                      ],
+                      if (slices.isNotEmpty) ...[
+                        ExpensesBreakdownPanel(
+                          slices: slices,
+                          budgets: budgets,
+                          canCompare: change != null,
+                          expenseTotal: totals.expense,
+                          unit: unit,
+                          hidden: hidden,
+                          categoryName: _categoryName,
+                          onCategory: (id) => setState(
+                            () => _categoryFilter = id == _categoryFilter
+                                ? null
+                                : id,
+                          ),
+                        ),
+                        const SizedBox(height: NexSpacing.md),
+                      ],
+                      if (trend.any((point) => point.spent > BigInt.zero)) ...[
+                        ExpensesTrendPanel(
+                          key: const ValueKey('expenses-trend'),
+                          points: trend,
+                          unit: unit,
+                          hidden: hidden,
+                        ),
+                        const SizedBox(height: NexSpacing.md),
+                      ],
+                      ExpensesFilterChips(
+                        categories: categoriesInScope(
+                          scope,
+                          selected: _categoryFilter,
+                        ),
+                        selected: _categoryFilter,
+                        categoryName: _categoryName,
+                        onSelect: (id) => setState(() => _categoryFilter = id),
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      if (visible.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: NexSpacing.xl,
+                          ),
+                          child: Text(
+                            // An empty month and an empty search are different
+                            // facts, said differently.
+                            scope.isEmpty
+                                ? s(context, 'nothingSpent')
+                                : s(context, 'noResults'),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        )
+                      else ...[
+                        Text(
+                          s(context, 'recordsTitle'),
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: NexSpacing.xs),
+                        if (_allTime)
+                          for (final section in monthSections) ...[
+                            ExpensesMonthHeader(
+                              key: ValueKey(
+                                'expenses-month-section-'
+                                '${section.month == null ? 'undated' : monthStartIso(section.month!)}',
+                              ),
+                              month: section.month,
+                              totals: section.totals,
+                              unit: unit,
+                              hidden: hidden,
+                              showTotal: !filtering,
+                            ),
+                            for (final group in section.days) ...[
+                              ExpensesDayHeader(
+                                key: ValueKey(
+                                  'expenses-day-'
+                                  '${group.day == null ? 'undated' : isoDay(group.day!)}',
+                                ),
+                                day: group.day,
+                                totals: group.totals,
+                                now: _openedAt,
+                                unit: unit,
+                                hidden: hidden,
+                                showTotal: !filtering,
+                              ),
+                              for (final tx in group.txs)
+                                _txRow(tx, unit, hidden),
+                            ],
+                          ]
+                        else
+                          for (final group in dayGroups) ...[
                             ExpensesDayHeader(
                               key: ValueKey(
                                 'expenses-day-'
@@ -502,26 +521,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                             for (final tx in group.txs)
                               _txRow(tx, unit, hidden),
                           ],
-                        ]
-                      else
-                        for (final group in dayGroups) ...[
-                          ExpensesDayHeader(
-                            key: ValueKey(
-                              'expenses-day-'
-                              '${group.day == null ? 'undated' : isoDay(group.day!)}',
-                            ),
-                            day: group.day,
-                            totals: group.totals,
-                            now: _openedAt,
-                            unit: unit,
-                            hidden: hidden,
-                            showTotal: !filtering,
-                          ),
-                          for (final tx in group.txs) _txRow(tx, unit, hidden),
-                        ],
+                      ],
                     ],
                   ],
-                ],
+                ),
               ),
       ),
     );

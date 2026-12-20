@@ -405,12 +405,14 @@ class NexPanel extends StatelessWidget {
     this.title,
     this.icon,
     this.padding = const EdgeInsets.all(NexSpacing.md),
+    this.radius = NexRadius.lg,
   });
 
   final Widget child;
   final String? title;
   final IconData? icon;
   final EdgeInsetsGeometry padding;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -419,7 +421,7 @@ class NexPanel extends StatelessWidget {
     final title = this.title;
     return NexSurface(
       color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(NexRadius.lg),
+      borderRadius: BorderRadius.circular(radius),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: padding,
