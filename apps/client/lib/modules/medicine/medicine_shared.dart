@@ -17,6 +17,10 @@ class MedicineShared {
   final List<ModuleRecord> doses;
   final List<ModuleRecord> boxes;
 
+  /// A scheduled HH:MM slot stays current for the entire local minute.
+  static DateTime slotMinute(DateTime at) =>
+      DateTime(at.year, at.month, at.day, at.hour, at.minute);
+
   /// The single moment each log answers, as `medicineId|day|HH:MM` keys.
   /// An explicit slot takes precedence; only a slotless log falls back to
   /// its own clock time, so one log cannot answer two routine moments. A log whose action is neither taken nor skipped answers

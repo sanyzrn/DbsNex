@@ -164,6 +164,30 @@ void main() {
     expect(find.text('lantern'), findsOneWidget);
   });
 
+  testWidgets('search keeps the keyboard when the review panel changes', (
+    tester,
+  ) async {
+    final store = await seed();
+    await tester.pumpWidget(
+      host(WordsScreen(store: store), locale: const Locale('fa')),
+    );
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('words-search'));
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    final focus = FocusManager.instance.primaryFocus;
+    // Unlike tester.enterText, the keyboard cannot refocus a replaced field.
+    for (final query in ['ت', 'تا', '', 'r', 're']) {
+      tester.testTextInput.enterText(query);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      expect(tester.widget<TextField>(search).controller!.text, query);
+    }
+    expect(find.text('resilient'), findsOneWidget);
+    expect(find.text('lantern'), findsNothing);
+  });
+
   testWidgets('a search with no result offers to add that word', (
     tester,
   ) async {

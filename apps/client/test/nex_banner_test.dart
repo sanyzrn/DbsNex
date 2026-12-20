@@ -506,6 +506,50 @@ void main() {
     },
   );
 
+  testWidgets('queued previews absorb touches only inside their bounds', (
+    tester,
+  ) async {
+    var taps = 0;
+    final actions = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => taps++,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    for (var n = 1; n <= 3; n++) {
+      nexShowBanner(
+        context,
+        message: 'Removed #$n',
+        actionLabel: 'Undo',
+        haptics: false,
+        onAction: () => actions.add(n),
+      );
+    }
+    await tester.pumpAndSettle();
+    final undo = find.text('Undo');
+    for (final i in [1, 2]) {
+      await tester.tapAt(tester.getCenter(undo.at(i)));
+      await tester.pump();
+    }
+    expect(taps, 0);
+    expect(actions, isEmpty);
+    await tester.tapAt(Offset(24, tester.getCenter(undo.at(1)).dy));
+    expect(taps, 1);
+    await tester.tap(undo.hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(undo.hitTestable());
+    await tester.pumpAndSettle();
+    expect(actions, [1, 2]);
+    expect(taps, 1);
+  });
+
   testWidgets('queued capsules move up continuously and reveal the fourth', (
     tester,
   ) async {

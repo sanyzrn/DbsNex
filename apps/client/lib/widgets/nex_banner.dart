@@ -383,7 +383,9 @@ class _NexBannerState extends State<_NexBanner>
             ),
           ),
           for (var index = 0; index < previews.length; index++)
-            IgnorePointer(
+            // A preview owns its painted area, but only the front capsule
+            // can run an action. Leave the gaps open to the page below.
+            AbsorbPointer(
               key: ObjectKey(previews[index]),
               child: ExcludeSemantics(
                 child: ExcludeFocus(

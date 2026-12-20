@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/modules/medicine/medicine_glance.dart';
 import 'package:nex_client/modules/medicine/medicine_models.dart';
 import 'package:nex_client/modules/medicine/medicine_repository.dart';
+import 'package:nex_client/modules/medicine/medicine_screen.dart';
 import 'package:nex_client/modules/medicine/medicine_shared.dart';
 import 'package:nex_client/modules/medicine/medicine_today_page.dart';
 import 'package:nex_client/modules/module_api.dart';
@@ -23,6 +25,43 @@ void main() {
   };
   final morningPanel = find.byKey(
     const ValueKey('medicine-today-panel-2026-11-27-m1-08:00'),
+  );
+
+  testWidgets(
+    'cabinet, glance and Today agree throughout the scheduled minute',
+    (tester) async {
+      final h = await upgradeHarness();
+      final store = NexModuleStore(h.services, 'medicine');
+      await store.put('medicine', 'm1', routine);
+      for (final (offset, time) in [
+        (const Duration(seconds: 30), '08:00'),
+        (const Duration(minutes: 1), '18:00'),
+      ]) {
+        final now = planned.add(offset);
+        await pumpMedicine(
+          tester,
+          MedicineScreen(store: store, clock: () => now),
+        );
+        expect(find.text('Next at $time'), findsOneWidget);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(MedicineScreen)),
+        );
+        expect(
+          (await medicineGlance(store, l10n, now))?.detail,
+          'Next at $time',
+        );
+        await tester.tap(find.byKey(const ValueKey('medicine-today-button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('medicine-today-next')),
+            matching: find.text(time),
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
   );
 
   testWidgets('a double tap logs once and the receipt undoes that dose', (
