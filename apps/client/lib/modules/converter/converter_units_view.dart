@@ -3,6 +3,7 @@ import 'package:nex_client/modules/module_api.dart';
 
 import 'converter_format.dart';
 import 'converter_strings.dart';
+import 'converter_result.dart';
 import 'converter_units.dart';
 import 'converter_widgets.dart';
 
@@ -39,135 +40,100 @@ class ConverterUnitsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = converterStrings;
     final units = converterUnitsIn(category);
-    return NexPanel(
-      icon: _iconFor(category),
-      title: strings(context, _categoryKey(category)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: NexSpacing.sm,
-            runSpacing: NexSpacing.sm,
-            children: [
-              for (final value in UnitCategory.values)
-                ChoiceChip(
-                  key: ValueKey('converter-category-${value.name}'),
-                  label: Text(strings(context, _categoryKey(value))),
-                  selected: value == category,
-                  onSelected: (_) => onCategory(value),
-                ),
-            ],
+    final items = {
+      for (final unit in units) unit.id: converterUnitLabel(context, unit),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('converter-value'),
+          controller: controller,
+          onChanged: onChanged,
+          style: Theme.of(context).textTheme.titleLarge,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
           ),
-          const SizedBox(height: NexSpacing.md),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final from = ConverterDropdown(
-                key: const ValueKey('converter-from'),
-                label: strings(context, 'fromLabel'),
-                value: fromId,
-                items: _items(context, units),
-                onChanged: (value) {
-                  if (value != null) onFrom(value);
-                },
-              );
-              final to = ConverterDropdown(
-                key: const ValueKey('converter-to'),
-                label: strings(context, 'toLabel'),
-                value: toId,
-                items: _items(context, units),
-                onChanged: (value) {
-                  if (value != null) onTo(value);
-                },
-              );
-              // A phone gives two side-by-side fields too little room for
-              // names like Kilogram and Pound, so the pair stacks with Swap
-              // beside it. A wide page still reads from left to right.
-              if (constraints.maxWidth < 380) {
-                return Row(
+          textDirection: TextDirection.ltr,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => FocusScope.of(context).unfocus(),
+          decoration: converterInput(
+            context,
+            strings(context, 'valueLabel'),
+            error: errorText,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ConverterGroup(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          from,
-                          const SizedBox(height: NexSpacing.sm),
-                          to,
-                        ],
-                      ),
+                    ConverterPicker(
+                      key: const ValueKey('converter-from'),
+                      label: strings(context, 'fromLabel'),
+                      value: fromId,
+                      items: items,
+                      onChanged: onFrom,
                     ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: NexSpacing.xs,
-                      ),
-                      child: IconButton(
-                        key: const ValueKey('converter-swap'),
-                        tooltip: strings(context, 'swapLabel'),
-                        icon: const Icon(Icons.swap_vert_rounded),
-                        onPressed: onSwap,
-                      ),
+                    const ConverterDivider(),
+                    ConverterPicker(
+                      key: const ValueKey('converter-to'),
+                      label: strings(context, 'toLabel'),
+                      value: toId,
+                      items: items,
+                      onChanged: onTo,
                     ),
                   ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(child: from),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: NexSpacing.xs,
-                    ),
-                    child: IconButton(
-                      key: const ValueKey('converter-swap'),
-                      tooltip: strings(context, 'swapLabel'),
-                      icon: const Icon(Icons.swap_horiz_rounded),
-                      onPressed: onSwap,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: IconButton.filledTonal(
+                  key: const ValueKey('converter-swap'),
+                  tooltip: strings(context, 'swapLabel'),
+                  style: IconButton.styleFrom(
+                    foregroundColor: converterInk(context),
+                    backgroundColor: converterInk(context)
+                        .withValues(alpha: .12),
+                    minimumSize: const Size.square(48),
+                  ),
+                  icon: const Icon(Icons.swap_vert_rounded),
+                  onPressed: onSwap,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: NexSpacing.md),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+            final columns = (width / (100 * scale)).floor().clamp(1, 3);
+            return Wrap(
+              runSpacing: 4,
+              children: [
+                for (final value in UnitCategory.values)
+                  SizedBox(
+                    width: width / columns,
+                    child: ConverterChoice(
+                      key: ValueKey('converter-category-${value.name}'),
+                      label: strings(context, _categoryKey(value)),
+                      icon: _iconFor(value),
+                      selected: value == category,
+                      onTap: () => onCategory(value),
                     ),
                   ),
-                  Expanded(child: to),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: NexSpacing.md),
-          TextField(
-            key: const ValueKey('converter-value'),
-            controller: controller,
-            onChanged: onChanged,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-              signed: true,
-            ),
-            // A quantity is a number: left to right in both languages, while
-            // the digits around it follow the reader.
-            textDirection: TextDirection.ltr,
-            textInputAction: TextInputAction.done,
-            // Done puts the keyboard away: the answer it was covering has
-            // been on the screen since the first keystroke.
-            onSubmitted: (_) => FocusScope.of(context).unfocus(),
-            decoration: InputDecoration(
-              labelText: strings(context, 'valueLabel'),
-              errorText: errorText,
-            ),
-          ),
-        ],
-      ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
-
-  List<DropdownMenuItem<String>> _items(
-    BuildContext context,
-    List<ConverterUnit> units,
-  ) => [
-    for (final unit in units)
-      DropdownMenuItem<String>(
-        value: unit.id,
-        child: Text(
-          converterUnitLabel(context, unit),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-  ];
 
   IconData _iconFor(UnitCategory category) => switch (category) {
     UnitCategory.length => Icons.straighten,

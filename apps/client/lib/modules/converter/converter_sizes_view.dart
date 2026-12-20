@@ -43,99 +43,80 @@ class ConverterSizesView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NexPanel(
-          title: strings(context, 'chartLabel'),
-          icon: _iconFor(chart.id),
+        ConverterGroup(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConverterDropdown(
+              ConverterPicker(
                 key: const ValueKey('converter-chart'),
+                icon: _iconFor(chart.id),
                 label: strings(context, 'chartLabel'),
                 value: chart.id,
-                items: [
+                items: {
                   for (final value in converterSizeCharts)
-                    DropdownMenuItem<String>(
-                      value: value.id,
-                      child: Text(
-                        strings(context, value.titleKey),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) onChart(value);
+                    value.id: strings(context, value.titleKey),
                 },
+                onChanged: onChart,
               ),
-              const SizedBox(height: NexSpacing.sm),
-              ConverterDropdown(
+              const ConverterDivider(),
+              ConverterPicker(
                 key: const ValueKey('converter-size-system'),
+                icon: Icons.language_rounded,
                 label: strings(context, 'sizeSystemLabel'),
                 value: system.id,
-                items: [
+                items: {
                   for (final value in chart.systems)
-                    DropdownMenuItem<String>(
-                      value: value.id,
-                      child: Text(
-                        strings(context, value.labelKey),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) onSystem(value);
+                    value.id: strings(context, value.labelKey),
                 },
+                onChanged: onSystem,
               ),
-              const SizedBox(height: NexSpacing.sm),
-              ConverterDropdown(
+              const ConverterDivider(),
+              ConverterPicker(
                 key: const ValueKey('converter-size'),
+                icon: Icons.straighten_rounded,
                 label: strings(context, 'sizeLabel'),
                 value: '$selected',
-                items: [
+                items: {
                   for (final index in rows)
-                    DropdownMenuItem<String>(
-                      value: '$index',
-                      child: Text(
-                        _sizeItem(context, chart.rows[index], system),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  final index = int.tryParse(value ?? '');
-                  if (index != null) onRow(index);
+                    '$index': _sizeItem(context, chart.rows[index], system),
                 },
+                onChanged: (value) => onRow(int.parse(value)),
               ),
             ],
           ),
         ),
-        const SizedBox(height: NexSpacing.md),
-        NexPanel(
+        const SizedBox(height: NexSpacing.lg),
+        NexShelfHeading(
           title: strings(context, 'sizeAllSystems'),
           icon: Icons.straighten,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final value in chart.systems)
-                ConverterInfoRow(
-                  label: strings(context, value.labelKey),
-                  value: converterSizeText(
-                    context,
-                    row.sizeIn(value.id) ?? '—',
+        ),
+        const SizedBox(height: NexSpacing.sm),
+        ConverterGroup(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final value in chart.systems)
+                  ConverterInfoRow(
+                    label: strings(context, value.labelKey),
+                    value: converterSizeText(
+                      context,
+                      row.sizeIn(value.id) ?? '—',
+                    ),
+                    emphasised: value.id == system.id,
                   ),
-                  emphasised: value.id == system.id,
-                ),
-              if (row.measures.isNotEmpty)
-                Divider(
-                  height: NexSpacing.lg,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              for (final measure in row.measures)
-                ConverterInfoRow(
-                  label: converterMeasureName(context, measure.key),
-                  value: converterMeasureText(context, measure),
-                ),
-            ],
+                if (row.measures.isNotEmpty)
+                  Divider(
+                    height: NexSpacing.lg,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                for (final measure in row.measures)
+                  ConverterInfoRow(
+                    label: converterMeasureName(context, measure.key),
+                    value: converterMeasureText(context, measure),
+                  ),
+              ],
+            ),
           ),
         ),
         ConverterNote(text: strings(context, 'sizeNote')),
