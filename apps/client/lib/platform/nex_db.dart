@@ -143,7 +143,7 @@ abstract interface class NexDb {
   Future<void> toggleChecklistItem(String id, int index);
 
   Future<bool> pinNote(String id);
-  Future<void> setUrgent(String id, bool urgent);
+  Future<void> setNoteEmoji(String id, String? emoji);
 
   Future<void> unpinNote(String id);
 

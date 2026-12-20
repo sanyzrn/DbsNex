@@ -121,7 +121,7 @@ void main() {
       // The urgency flag is local-only metadata: nothing else about the
       // row moves, so this is exactly the change a field-blind comparison
       // would have swallowed.
-      await harness.services.setUrgent(noteId, true);
+      await harness.services.setNoteEmoji(noteId, '🔥');
       await tester.pumpAndSettle();
 
       var cardRebuilds = 0;
@@ -205,7 +205,7 @@ void main() {
       );
       chip.onPressed!();
       await waitFor(tester, find.byType(ThreadScreen));
-      await harness.services.setUrgent(noteId, true);
+      await harness.services.setNoteEmoji(noteId, '🔥');
       var sheetRebuilds = 0;
       debugOnRebuildDirtyWidget = (element, _) {
         if (element.widget is NoteDetailSheet) sheetRebuilds++;

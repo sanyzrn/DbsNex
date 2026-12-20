@@ -20,7 +20,7 @@ void main() {
               type: NoteType.text,
               content: body,
               caption: caption,
-              isUrgent: true,
+              emoji: '🔥',
               pinnedAt: now,
               dueAt: now.add(const Duration(hours: 1)),
               attachmentCount: 2,
@@ -55,11 +55,11 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text(body), findsOneWidget);
             expect(find.text(caption), findsOneWidget);
-            final flame = find.byKey(const ValueKey('note-urgent-mark'));
+            final flame = find.byKey(const ValueKey('note-emoji-badge'));
             expect(flame, findsOneWidget);
             final marks = find.byKey(const ValueKey('note-status-marks'));
             expect(marks, findsOneWidget);
-            expect(find.descendant(of: marks, matching: flame), findsOneWidget);
+            expect(find.descendant(of: marks, matching: flame), findsNothing);
             expect(
               find.descendant(
                 of: marks,
@@ -79,7 +79,7 @@ void main() {
               greaterThanOrEqualTo(tester.getRect(find.text(body)).bottom),
             );
             expect(note.displayText, body);
-            expect(note.isUrgent, isTrue);
+            expect(note.hasFireMark, isTrue);
             expect(note.pinnedAt, isNotNull);
             expect(tester.takeException(), isNull);
           },

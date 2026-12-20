@@ -732,6 +732,9 @@ extension _TimelineBody on TimelineScreenState {
                         ),
                   onAction: (action) => unawaited(_runSwipe(action, note)),
                   child: NoteContextMenu(
+                    emoji: note.emoji,
+                    onEmoji: (emoji) =>
+                        unawaited(widget.services.setNoteEmoji(note.id, emoji)),
                     cardInsets: nexCardInsetsFor(context),
                     cardRadius: wide ? NexRadius.xl : NexRadius.lg,
                     entriesBuilder: (menuContext, width) =>

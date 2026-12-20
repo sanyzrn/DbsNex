@@ -137,6 +137,9 @@ extension _TimelineGrid on TimelineScreenState {
         child: NexTapGuarded(
           controller: _guard,
           child: NoteContextMenu(
+            emoji: note.emoji,
+            onEmoji: (emoji) =>
+                unawaited(widget.services.setNoteEmoji(note.id, emoji)),
             key: ValueKey('grid-menu-${note.id}'),
             cardRadius: NexRadius.xl,
             entriesBuilder: (menuContext, width) =>

@@ -348,8 +348,8 @@ class InProcessDb implements NexDb {
       _repo.nudgeSnapshot(_commitments.list());
 
   @override
-  Future<void> setUrgent(String id, bool urgent) async =>
-      _repo.setUrgent(id, urgent);
+  Future<void> setNoteEmoji(String id, String? emoji) async =>
+      _repo.setNoteEmoji(id, emoji);
 
   @override
   Future<void> unpinNote(String id) async => _repo.unpinNote(id);

@@ -30,7 +30,7 @@ void main() {
       rev: 1,
       syncState: SyncState.pending,
       dueAt: due == null ? null : now.add(due),
-      isUrgent: urgent,
+      emoji: urgent ? '🔥' : null,
       tags: [
         for (final name in tags) Tag(id: name, name: name, createdAt: now),
       ],
@@ -121,7 +121,7 @@ void main() {
 
   test('an urgency change invalidates the source fingerprint', () {
     final ordinary = note(id: 'one', content: 'the same note');
-    final urgent = ordinary.copyWith(isUrgent: true);
+    final urgent = ordinary.copyWith(emoji: '🔥');
     expect(
       nexRecapSource([ordinary], now: now, forFingerprint: true),
       isNot(nexRecapSource([urgent], now: now, forFingerprint: true)),

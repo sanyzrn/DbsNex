@@ -38,7 +38,6 @@ class NexCardStrings {
     this.durationLabel,
     this.attachedShort = _defaultAttachedShort,
     this.attachedLabel = _defaultAttachedLabel,
-    this.urgentLabel = 'Urgent',
     this.selectLabel = 'Select',
     this.checklistProgress,
     this.playLabel,
@@ -105,7 +104,6 @@ class NexCardStrings {
   /// hand. A bell with no time beside it says a reminder exists and nothing
   /// else, which was the report this parameter exists to answer.
   final String Function(DateTime due, NoteRepeat repeat)? dueLabel;
-  final String urgentLabel;
 
   /// What the card's icon does when it can be tapped on its own: pick the
   /// note, as in a mail app's list.
@@ -137,8 +135,7 @@ bool nexNoteCanExpand(
   final density = NexCardDensity.of(context);
   final large = timelinePreview && density == NexCardDensity.readable;
   final separateCaption = timelinePreview && density != NexCardDensity.compact;
-  final marked =
-      note.dueAt != null || note.isUrgent || note.attachmentCount > 0;
+  final marked = note.dueAt != null || note.attachmentCount > 0;
   final captioned =
       note.type == NoteType.text && note.caption?.trim().isNotEmpty == true;
   final width =
@@ -393,18 +390,21 @@ class NoteCard extends StatelessWidget {
           // individual tag, or the preview separately — a long undifferentiated
           // announcement with nothing inside it to navigate to.
           explicitChildNodes: true,
-          child: _CardBody(
-            note: note,
-            onTap: onTap,
-            onLeadingTap: onLeadingTap,
-            previewOverride: previewOverride,
-            strings: strings,
-            showDue: showDue,
-            expanded: expanded,
-            selected: selected,
-            ringing: ringing,
-            timelinePreview: timelinePreview,
-            onToggleChecklistItem: onToggleChecklistItem,
+          child: NexNoteEmojiBadge(
+            emoji: note.emoji,
+            child: _CardBody(
+              note: note,
+              onTap: onTap,
+              onLeadingTap: onLeadingTap,
+              previewOverride: previewOverride,
+              strings: strings,
+              showDue: showDue,
+              expanded: expanded,
+              selected: selected,
+              ringing: ringing,
+              timelinePreview: timelinePreview,
+              onToggleChecklistItem: onToggleChecklistItem,
+            ),
           ),
         ),
       ),
@@ -423,7 +423,6 @@ class NoteCard extends StatelessWidget {
     // version of the card showing its own source.
     NexMarkdownText.preview(note.displayText ?? ''),
     if (note.attachmentCount > 0) strings.attachedLabel(note.attachmentCount),
-    if (note.isUrgent) strings.urgentLabel,
     if (note.type == NoteType.text && note.caption?.trim().isNotEmpty == true)
       NexMarkdownText.preview(note.caption!),
     strings.relativeTime(nexRelativeTimeOf(note.createdAt)),
@@ -1217,9 +1216,7 @@ class NexNoteMarkerOrbit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasStatuses =
-        (showDue && note.dueAt != null) ||
-        note.attachmentCount > 0 ||
-        note.isUrgent;
+        (showDue && note.dueAt != null) || note.attachmentCount > 0;
     return SizedBox.square(
       key: const ValueKey('note-leading-orbit'),
       dimension: side,
@@ -1428,4 +1425,61 @@ class _ThreadPainter extends CustomPainter {
       old.offset != offset ||
       old.direction != direction ||
       old.color != color;
+}
+
+/// Anchor the reaction in the trailing bottom gutter, outside the clipped
+/// material. The footprint, swipe hit area and selection targets stay fixed.
+class NexNoteEmojiBadge extends StatelessWidget {
+  const NexNoteEmojiBadge({
+    super.key,
+    required this.emoji,
+    required this.child,
+  });
+  static const overhang = 6.0;
+  final String? emoji;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        if (emoji case final value?)
+          PositionedDirectional(
+            end: NexSpacing.lg,
+            bottom: -overhang,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                key: const ValueKey('note-emoji-badge'),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.surfaceContainerLowest,
+                  border: Border.all(color: scheme.outlineVariant),
+                  boxShadow: [
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: .12),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: SizedBox.square(
+                  dimension: 22,
+                  child: Center(
+                    child: Text(
+                      value,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 15, height: 1),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

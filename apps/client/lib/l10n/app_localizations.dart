@@ -10808,23 +10808,29 @@ abstract class AppLocalizations {
   /// **'Untagged'**
   String get filterUntagged;
 
-  /// No description provided for @markUrgent.
+  /// No description provided for @noteEmoji.
   ///
   /// In en, this message translates to:
-  /// **'Mark as urgent'**
-  String get markUrgent;
+  /// **'Emoji'**
+  String get noteEmoji;
 
-  /// No description provided for @removeUrgent.
+  /// No description provided for @noteEmojiMore.
   ///
   /// In en, this message translates to:
-  /// **'Remove urgent mark'**
-  String get removeUrgent;
+  /// **'More emoji'**
+  String get noteEmojiMore;
 
-  /// No description provided for @urgent.
+  /// No description provided for @noteEmojiRemove.
   ///
   /// In en, this message translates to:
-  /// **'Urgent'**
-  String get urgent;
+  /// **'Remove emoji'**
+  String get noteEmojiRemove;
+
+  /// No description provided for @noteEmojiPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Only 🔥 gets priority in recap and Daily Nudge.'**
+  String get noteEmojiPriority;
 
   /// No description provided for @commitmentMarkOccurrence.
   ///

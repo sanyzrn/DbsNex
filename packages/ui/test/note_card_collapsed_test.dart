@@ -21,7 +21,7 @@ void main() {
     caption: caption,
     dueAt: mask & 1 != 0 ? at : null,
     attachmentCount: mask & 2 != 0 ? 3 : 0,
-    isUrgent: mask & 4 != 0,
+    emoji: mask & 4 != 0 ? '🔥' : null,
     createdAt: at,
     updatedAt: at,
     deviceId: 'test',
@@ -133,9 +133,12 @@ void main() {
           expect(find.text('2d'), findsNothing);
           expect(find.text('+3'), findsNothing);
           expect(find.byType(ShaderMask), findsNothing);
+          expect(
+            find.byKey(const ValueKey('note-emoji-badge')),
+            mask & 4 != 0 ? findsOneWidget : findsNothing,
+          );
           final ids = [
             if (mask & 2 != 0) 'attachment',
-            if (mask & 4 != 0) 'urgent',
             if (mask & 1 != 0) 'reminder',
           ];
           final orb = tester.getRect(
@@ -243,7 +246,7 @@ void main() {
         );
         expect(circle.width, closeTo(density.leading, 0.03));
         expect(circle.height, closeTo(density.leading, 0.03));
-        for (final id in ['attachment', 'urgent', 'reminder']) {
+        for (final id in ['attachment', 'reminder']) {
           final mark = tester.getRect(badge(id));
           expect(
             (mark.center - circle.center).distance,
@@ -323,7 +326,7 @@ void main() {
         );
         expect((dot.decoration! as BoxDecoration).color, cardColor);
       }
-      for (final id in ['attachment', 'urgent', 'reminder']) {
+      for (final id in ['attachment', 'reminder']) {
         final mark = tester.widget<Container>(badge(id));
         expect((mark.decoration! as BoxDecoration).color, cardColor);
       }
@@ -375,11 +378,11 @@ void main() {
   ) async {
     await pump(tester, note(7), ringing: true);
     expect(find.byIcon(Icons.notifications_active_rounded), findsOneWidget);
-    expect(badge('urgent'), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-badge')), findsOneWidget);
     await pump(tester, note(7), selected: true, ringing: true);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byIcon(Icons.notifications_active_rounded), findsNothing);
-    expect(badge('urgent'), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-badge')), findsOneWidget);
     expect(badge('reminder'), findsOneWidget);
     expect(find.byType(ShaderMask), findsNothing);
     await pump(tester, note(7), selected: false);
@@ -397,7 +400,7 @@ void main() {
           .colorScheme
           .onSurfaceVariant,
     );
-    for (final id in ['reminder', 'attachment', 'urgent']) {
+    for (final id in ['reminder', 'attachment']) {
       expect(badge(id), findsNothing);
     }
   });

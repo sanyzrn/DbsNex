@@ -79,7 +79,7 @@ List<NexBriefLine> nexBriefReportLines(
       );
   final urgentTitles = {
     for (final note in notes)
-      if (note.deletedAt == null && note.isUrgent)
+      if (note.deletedAt == null && note.hasFireMark)
         note.displayText?.trim() ?? '',
   };
   final reminderTitles = {
@@ -165,7 +165,7 @@ List<NexBriefLine> nexBriefReportLines(
     final words = text.replaceAll(RegExp(r'\s+'), ' ').split(' ');
     final excerpt = words.take(maxWords).join(' ');
     add(
-      '${note.isUrgent ? '🔥' : '📝'} $excerpt${words.length > maxWords ? '…' : ''}',
+      '${note.hasFireMark ? '🔥' : '📝'} $excerpt${words.length > maxWords ? '…' : ''}',
       text,
       note.id,
     );

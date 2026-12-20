@@ -61,6 +61,10 @@ extension _TimelineDesktop on TimelineScreenState {
                         tile: NexTapGuarded(
                           controller: _guard,
                           child: NoteContextMenu(
+                            emoji: note.emoji,
+                            onEmoji: (emoji) => unawaited(
+                              widget.services.setNoteEmoji(note.id, emoji),
+                            ),
                             key: ValueKey('menu-${note.id}'),
                             cardRadius: NexRadius.md,
                             entriesBuilder: (menuContext, width) =>

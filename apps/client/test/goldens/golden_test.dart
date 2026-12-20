@@ -89,7 +89,7 @@ void main() {
                           ).copyWith(
                             dueAt: DateTime.utc(2099),
                             attachmentCount: 3,
-                            isUrgent: true,
+                            emoji: '🔥',
                           ),
                       onTap: () {},
                     ),
@@ -143,7 +143,7 @@ void main() {
                   ).copyWith(
                     dueAt: DateTime.utc(2099),
                     attachmentCount: 2,
-                    isUrgent: true,
+                    emoji: '🔥',
                     tags: [
                       for (var i = 0; i < 3; i++)
                         Tag(
@@ -206,6 +206,7 @@ void main() {
             dark: dark,
             child: Builder(
               builder: (context) => NoteContextMenu(
+                onEmoji: (_) {},
                 cardInsets: nexCardInsetsFor(context),
                 entries: [
                   for (final action in [

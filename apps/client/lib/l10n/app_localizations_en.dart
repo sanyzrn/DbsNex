@@ -6938,13 +6938,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterUntagged => 'Untagged';
 
   @override
-  String get markUrgent => 'Mark as urgent';
+  String get noteEmoji => 'Emoji';
 
   @override
-  String get removeUrgent => 'Remove urgent mark';
+  String get noteEmojiMore => 'More emoji';
 
   @override
-  String get urgent => 'Urgent';
+  String get noteEmojiRemove => 'Remove emoji';
+
+  @override
+  String get noteEmojiPriority =>
+      'Only 🔥 gets priority in recap and Daily Nudge.';
 
   @override
   String get commitmentMarkOccurrence => 'Mark this occurrence done';

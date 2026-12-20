@@ -198,6 +198,7 @@ void main() {
           body: Align(
             alignment: Alignment.bottomCenter,
             child: NoteContextMenu(
+              onEmoji: (_) {},
               entries: [
                 for (final action in NexHoldAction.values)
                   NoteMenuEntry(

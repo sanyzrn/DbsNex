@@ -25,7 +25,7 @@ void main() {
     id: id,
     type: type,
     content: text,
-    isUrgent: urgent,
+    emoji: urgent ? '🔥' : null,
     dueAt: dueAt,
     createdAt: (updatedAt ?? at).subtract(const Duration(days: 2)),
     updatedAt: updatedAt ?? at,
