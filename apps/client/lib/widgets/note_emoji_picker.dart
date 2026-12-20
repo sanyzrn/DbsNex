@@ -24,8 +24,6 @@ class NoteEmojiStrip extends StatelessWidget {
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       color: colors.surfaceContainerHigh,
-      shadowColor: nexMenuShadow,
-      elevation: nexMenuElevation,
       child: SizedBox(
         width: (NoteEmoji.quick.length + 1) * nexMinTapTarget,
         height: nexMinTapTarget,
