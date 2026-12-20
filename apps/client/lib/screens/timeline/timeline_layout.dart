@@ -310,11 +310,7 @@ extension _TimelineLayout on TimelineScreenState {
                             ? _tagRowTopInViewport
                             : null,
                         reclip: showTagRow && !_searching ? _scroll : null,
-                        gridMotion:
-                            (widget.preferences.timelineGrid || desktop) &&
-                                !_searching
-                            ? _gridMotion
-                            : null,
+                        gridMotion: _searching ? null : _gridMotion,
                         child: _wrapInRefresh(
                           cardInset: cardInset,
                           cardRadius: cardRadius,

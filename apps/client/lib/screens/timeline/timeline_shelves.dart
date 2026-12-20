@@ -24,8 +24,11 @@ extension _TimelineShelves on TimelineScreenState {
     );
   }
 
-  /// Only filtering replaces the collection. Layout changes take the live
-  /// cards with them and are handled once per build by [_CardMorph].
+  Widget _listMotion(String group, String id, Widget child) =>
+      _GridMotionTile(motion: _gridMotion, identity: (group, id), tile: child);
+
+  /// Filtering moves surviving cards. Layout changes are still handled by
+  /// [_CardMorph]; desktop keeps its previous transition.
   void _fadeOnViewChange() {
     final view = [
       _model.onlyCode ? 'code' : _model.selectedType?.name,
@@ -37,8 +40,9 @@ extension _TimelineShelves on TimelineScreenState {
     _rowsCache.view = view;
     if (before != null && before != view && !_searching) {
       _cardMorph.reset();
+      if (_gridMotion.reflowFilter(_rowsCache._notes, _model.notes)) return;
       _gridMotion.reset();
-      // The old view stays, as a picture, while the new one comes (2.8.2).
+      // Desktop keeps its original whole-view transition.
       _dissolve.capture(context, _stickyLine);
       _fadeInBody();
     }

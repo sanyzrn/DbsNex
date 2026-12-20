@@ -9,6 +9,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **A more vivid Damavand.** Tilt your Android phone gently to see nearby trees move against the peak. Sunlight and moonlight shimmer on the lake, and a band of stars crosses the clear night sky.
 - **Smoother theme changes and note details.** Switching between Light, Dark, Night and patterned themes does less work during the transition. The detail panel reuses its contents as it moves, and bright photos no longer show thin light lines at the edges while scrolling.
 
+- **Home cards move into place.** Changing filters, archiving items and bringing them back now move the visible cards rather than replacing the whole view.
+- **Consistent depth behind item details.** The page or panel behind an item now recedes when you open it from places like Search, Archive or Calendar.
+
 ## v2.12.23
 
 - **Frame your profile photo before saving.** Rotate or mirror the photo without losing your zoom or position. The Save button sits beside both tools.

@@ -622,7 +622,11 @@ extension _TimelineBody on TimelineScreenState {
             screen: this,
             group: group,
             folds: _groupFoldPulse,
-            heading: () => _groupHeading(group, groups, l10n),
+            heading: () => _listMotion(
+              group.key,
+              '#heading',
+              _groupHeading(group, groups, l10n),
+            ),
             body: () => _listSliver(group, l10n, cardStrings),
           ),
       ],
@@ -649,12 +653,10 @@ extension _TimelineBody on TimelineScreenState {
     AppLocalizations l10n,
     NexCardStrings cardStrings,
   ) => _TimelineList(
-    // Filtering already crossfades a snapshot of the old rows. Mount the
-    // new filtered list directly rather than splicing every row through
-    // SliverAnimatedList, which briefly builds both sets of cards.
     key: ValueKey(_homeFilterKey),
     rows: group.rows,
-    preservePinPosition: _cardMorph.preservingPins,
+    preservePinPosition:
+        _cardMorph.preservingPins || _gridMotion.animatingListCollection,
     canAnimatePinDeparture: (row) {
       final anchor = _cardMorph.anchor;
       final id = row.note?.id;
@@ -680,7 +682,7 @@ extension _TimelineBody on TimelineScreenState {
     builder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
       final note = row.note!;
-      return _rowWidget(
+      final tile = _rowWidget(
         note,
         group: group,
         primary: row.primary,
@@ -745,6 +747,7 @@ extension _TimelineBody on TimelineScreenState {
           );
         },
       );
+      return _listMotion(group.key, note.id, tile);
     },
   );
 

@@ -435,7 +435,7 @@ Future<void> nexOpenNoteFromCollection(
   required NexPreferences? preferences,
   required Note note,
 }) async {
-  final result = await nexShowSheet<DetailResult>(
+  final result = await nexShowNoteDepthSheet<DetailResult>(
     context: context,
     builder: (_) => NoteDetailSheet(
       services: services,

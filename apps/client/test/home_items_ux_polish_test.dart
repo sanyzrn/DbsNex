@@ -31,6 +31,45 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final grid in [false, true]) {
+    testWidgets('filter and archive reflow survivors (grid $grid)', (
+      tester,
+    ) async {
+      final h = await createHarness(tester);
+      await h.preferences.setTimelineGrid(grid);
+      final keep = (await h.services.captureText('Keep this'))!;
+      final tag = await h.services.addTag(noteId: keep.id, name: 'Work');
+      final remove = (await h.services.captureText('Remove this'))!;
+      await h.services.refreshTimeline();
+      await pumpApp(tester, h);
+      final timeline = tester.state<TimelineScreenState>(
+        find.byType(TimelineScreen),
+      );
+      Offset position() => tester.getTopLeft(find.text('Keep this'));
+      Future<void> check(Future<void> Function() mutate) async {
+        final before = position();
+        await mutate();
+        await tester.pump();
+        await tester.pump();
+        expect((position() - before).distance, lessThan(1.0));
+        await tester.pump(const Duration(milliseconds: 150));
+        final intermediate = position();
+        await tester.pumpAndSettle();
+        final after = position();
+        expect((after - before).distance, greaterThan(8.0));
+        expect((intermediate - before).distance, greaterThan(1.0));
+        expect((after - intermediate).distance, greaterThan(1.0));
+      }
+
+      await check(() => timeline.model.selectTags({tag.id}));
+      await check(timeline.model.clearFilters);
+      await check(() async {
+        await h.services.setAside(remove.id);
+      });
+      await check(() => h.services.bringBack(remove.id));
+    });
+  }
+
   testWidgets('the first and last tag update Home chrome on a tag-only read', (
     tester,
   ) async {

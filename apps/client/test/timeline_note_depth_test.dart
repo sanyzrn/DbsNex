@@ -3,13 +3,66 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
-import 'package:nex_client/widgets/nex_dialog.dart' show NexSheetHandle;
+import 'package:nex_client/widgets/nex_dialog.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
 
 void main() {
+  testWidgets('only the immediately preceding sheet recedes', (tester) async {
+    tester.view.physicalSize = const Size(412, 880);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NexNoteDepthSurface(
+          transformKey: const ValueKey('test-home-depth'),
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => nexShowSheet<void>(
+                  context: context,
+                  builder: (context) => TextButton(
+                    onPressed: () => nexShowNoteDepthSheet<void>(
+                      context: context,
+                      builder: (_) => const Text('A detail'),
+                    ),
+                    child: const Text('Open detail'),
+                  ),
+                ),
+                child: const Text('Open parent'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final home = find.byKey(const ValueKey('test-home-depth'));
+    final parent = find.ancestor(
+      of: find.text('Open detail'),
+      matching: find.byKey(const ValueKey('note-depth-source')),
+    );
+    double scale(Finder finder) =>
+        tester.widget<Transform>(finder).transform.entry(0, 0);
+
+    await tester.tap(find.text('Open parent'));
+    await tester.pumpAndSettle();
+    expect(scale(home), 1);
+    expect(scale(parent), 1);
+    await tester.tap(find.text('Open detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(scale(home), 1);
+    expect(scale(parent), inExclusiveRange(.965, 1));
+    await tester.pumpAndSettle();
+    expect(scale(parent), closeTo(.965, .0001));
+    Navigator.of(tester.element(find.text('A detail'))).pop();
+    await tester.pumpAndSettle();
+    expect(scale(parent), 1);
+    expect(scale(home), 1);
+  });
+
   for (final (reduce, grid) in [
     (false, false),
     (true, false),

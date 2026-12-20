@@ -32,7 +32,7 @@ Future<bool> nexOpenArchiveNote(
     noteId: id,
     initialNote: note,
   );
-  final result = await nexShowSheet<DetailResult>(
+  final result = await nexShowNoteDepthSheet<DetailResult>(
     context: context,
     builder: (_) => details,
   );

@@ -10,6 +10,7 @@ class _GridDeparture {
     required this.scrollOrigin,
     this.startOpacity = 1,
     this.startScale = 1,
+    this.fixedViewport = false,
   });
 
   final String id;
@@ -19,6 +20,7 @@ class _GridDeparture {
   double baseProgress = 0;
   final double startOpacity;
   final double startScale;
+  final bool fixedViewport;
   bool clampPending = true;
 }
 
@@ -26,7 +28,37 @@ class _GridDeparture {
 /// grids. SliverGrid keeps doing its normal lazy layout; only mounted tiles'
 /// paint positions are interpolated while departing snapshots fade behind them.
 class _GridMotion extends ChangeNotifier {
-  _GridMotion(this.screen);
+  _GridMotion(this.screen) {
+    _archiveSubscription = screen.widget.services.archiveTimelineChanges.listen(
+      (change) {
+        _archivePending.addAll({
+          for (final id in change.ids) id: change.visible,
+        });
+      },
+    );
+  }
+
+  late final StreamSubscription<({List<String> ids, bool visible})>
+  _archiveSubscription;
+  final _archivePending = <String, bool>{};
+  bool _collectionMotion = false;
+  bool _filterMotion = false;
+  bool get animatingListCollection =>
+      !_gridActive && _collectionMotion && progress < 1;
+
+  bool reflowFilter(List<Note>? before, List<Note> after) {
+    if (before == null || NexDesktopScope.isDesktop(screen.context)) {
+      return false;
+    }
+    final oldIds = {for (final note in before) note.id};
+    final newIds = {for (final note in after) note.id};
+    final changes = {
+      for (final id in oldIds.difference(newIds)) id: false,
+      for (final id in newIds.difference(oldIds)) id: true,
+    };
+    _animateChanges(changes, collection: true, filter: true);
+    return true;
+  }
 
   static const double _departSpan = 0.55;
   static const double _departScaleEnd = 0.94;
@@ -139,7 +171,9 @@ class _GridMotion extends ChangeNotifier {
   }
 
   void notesChanged() {
-    if (_pending.isEmpty || !screen.mounted) return;
+    if ((_pending.isEmpty && _archivePending.isEmpty) || !screen.mounted) {
+      return;
+    }
     final available = {
       for (final note in screen._model.all ?? const <Note>[]) note.id,
     };
@@ -148,11 +182,17 @@ class _GridMotion extends ChangeNotifier {
         if (available.contains(entry.key) == entry.value)
           entry.key: entry.value,
     };
-    if (changed.isEmpty) return;
+    final archive = {
+      for (final entry in _archivePending.entries)
+        if (available.contains(entry.key) == entry.value)
+          entry.key: entry.value,
+    };
+    _archivePending.clear();
+    if (changed.isEmpty && archive.isEmpty) return;
     for (final id in changed.keys) {
       _pending.remove(id);
     }
-    _animateChanges(changed);
+    _animateChanges({...changed, ...archive}, collection: archive.isNotEmpty);
   }
 
   /// The original tiles leave like a delete, while the pinned copies have
@@ -174,13 +214,17 @@ class _GridMotion extends ChangeNotifier {
     _animateChanges({for (final id in pinned) id: false}, before: before);
   }
 
-  void _animateChanges(Map<String, bool> changed, {List<_NoteGroup>? before}) {
+  void _animateChanges(
+    Map<String, bool> changed, {
+    List<_NoteGroup>? before,
+    bool collection = false,
+    bool filter = false,
+  }) {
     final context = screen.context;
     final duration = NexMotion.of(context, NexMotion.morph);
     if (duration == Duration.zero ||
         screen._searching ||
-        tiles.isEmpty ||
-        !_gridActive) {
+        (!collection && (tiles.isEmpty || !_gridActive))) {
       reset();
       return;
     }
@@ -194,7 +238,14 @@ class _GridMotion extends ChangeNotifier {
         break;
       }
     }
+    final marker = screen._stickyLine.currentContext?.findRenderObject();
+    if (viewport == null && marker != null && marker.attached) {
+      final Object? candidate = RenderAbstractViewport.maybeOf(marker);
+      if (candidate is RenderBox && candidate.hasSize) viewport = candidate;
+    }
     if (viewport == null) return;
+    _collectionMotion = collection;
+    _filterMotion = filter;
 
     if (_departures.isNotEmpty &&
         _viewportWidth != null &&
@@ -270,7 +321,9 @@ class _GridMotion extends ChangeNotifier {
       if (tileViewport is! RenderBox || !tileViewport.hasSize) continue;
       final origin = tile.localToGlobal(tile.shift);
       if (!origin.isFinite) continue;
-      _origins[key] = origin;
+      final topLeft = tileViewport.globalToLocal(origin);
+      if (!topLeft.isFinite) continue;
+      if (!filter || view.overlaps(topLeft & tile.size)) _origins[key] = origin;
 
       final isDeletedNote = changed[key.$2] == false;
       final isEmptiedHeading =
@@ -278,8 +331,6 @@ class _GridMotion extends ChangeNotifier {
       if (!isDeletedNote && !isEmptiedHeading) continue;
       if (isDeletedNote && screen._deleteDust.covers(key)) continue;
 
-      final topLeft = tileViewport.globalToLocal(origin);
-      if (!topLeft.isFinite) continue;
       final rect = topLeft & tile.size;
       if (!view.overlaps(rect) || _departures.length >= _maxDepartures) {
         continue;
@@ -297,6 +348,7 @@ class _GridMotion extends ChangeNotifier {
                 rect: rect,
                 image: image,
                 scrollOrigin: currentScroll,
+                fixedViewport: filter,
                 startOpacity: startOpacity,
                 startScale: tile.currentScale,
               ),
@@ -346,6 +398,7 @@ class _GridMotion extends ChangeNotifier {
 
   @override
   void dispose() {
+    unawaited(_archiveSubscription.cancel());
     _clock?.dispose();
     _clearFrames();
     super.dispose();
@@ -495,6 +548,19 @@ class _RenderGridMotionTile extends rendering.RenderProxyBox {
         motion._invalidateRanks();
       }
     }
+    // A filter restores/jumps the scroll after the first layout. Rebase the
+    // old origin onto the new destination rather than jumping it.
+    if (motion._filterMotion && motion.progress < 1) {
+      final origin = motion._origins[identity];
+      final destination = localToGlobal(Offset.zero);
+      if (origin != null &&
+          destination.isFinite &&
+          destination != _destination) {
+        _destination = destination;
+        _delta = origin - destination;
+        motion._invalidateRanks();
+      }
+    }
     if (motion.progress == 1) {
       _delta = Offset.zero;
       _hadArrival = false;
@@ -615,7 +681,9 @@ class _GridDeparturePainter extends CustomPainter {
         _GridMotion._departScaleEnd,
         eased,
       )!;
-      final dy = hasScroll ? frame.scrollOrigin - currentScroll : 0.0;
+      final dy = hasScroll && !frame.fixedViewport
+          ? frame.scrollOrigin - currentScroll
+          : 0.0;
       final base = frame.rect.translate(0, dy);
       final rect = Rect.fromCenter(
         center: base.center,

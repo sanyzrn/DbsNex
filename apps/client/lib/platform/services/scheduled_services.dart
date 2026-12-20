@@ -3,6 +3,9 @@ part of '../nex_services.dart';
 /// Scheduled notes: held back until their time. Split out of NexServices
 /// (REL-10).
 extension NexScheduledServices on NexServices {
+  Stream<({List<String> ids, bool visible})> get archiveTimelineChanges =>
+      _archiveTimelineChanges.stream;
+
   /// Takes the note being written out of every view until [releaseAt] —
   /// the capture sheet's held Send. Its reminder, if it had one, goes: it
   /// was set on a note that is not arriving.
@@ -203,14 +206,32 @@ extension NexScheduledServices on NexServices {
   /// brought back. The service owns the timeline refresh — every caller
   /// already did it, and the one that forgets is the one that used to leave
   /// the home holding a note that was not on it.
-  Future<bool> setAside(String id, {DateTime? until}) =>
-      _afterLibraryWrite(worker.setAside(id, until: until));
+  Future<bool> setAside(String id, {DateTime? until}) => _afterLibraryWrite(
+    worker.setAside(id, until: until).then((saved) {
+      if (saved && !_archiveTimelineChanges.isClosed) {
+        _archiveTimelineChanges.add((ids: [id], visible: false));
+      }
+      return saved;
+    }),
+  );
 
-  Future<void> bringBack(String id) => _afterLibraryWrite(worker.bringBack(id));
+  Future<void> bringBack(String id) => _afterLibraryWrite(
+    worker.bringBack(id).then((_) {
+      if (!_archiveTimelineChanges.isClosed) {
+        _archiveTimelineChanges.add((ids: [id], visible: true));
+      }
+    }),
+  );
 
   Future<List<Note>> listSetAside() => worker.listSetAside();
 
   Future<int> setAsideCount() => worker.setAsideCount();
 
-  Future<List<String>> releaseDueSetAside() => worker.releaseDueSetAside();
+  Future<List<String>> releaseDueSetAside() async {
+    final ids = await worker.releaseDueSetAside();
+    if (ids.isNotEmpty && !_archiveTimelineChanges.isClosed) {
+      _archiveTimelineChanges.add((ids: ids, visible: true));
+    }
+    return ids;
+  }
 }

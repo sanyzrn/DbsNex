@@ -170,6 +170,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(dot, findsOneWidget);
       expect(find.descendant(of: settings, matching: dot), findsOneWidget);
+      for (final width in [320.0, 420.0]) {
+        tester.view.physicalSize = Size(width, 640);
+        await tester.pumpAndSettle();
+        final gear = tester.getRect(
+          find.descendant(
+            of: settings,
+            matching: find.byIcon(Icons.settings_outlined),
+          ),
+        );
+        final mark = tester.getCenter(dot);
+        final end = language == 'fa' ? gear.left : gear.right;
+        expect(mark.dx, closeTo(end, 4));
+        expect(mark.dy, closeTo(gear.top, 4));
+      }
       expect(
         find.descendant(of: homeProfileMenu(tester), matching: dot),
         findsNothing,

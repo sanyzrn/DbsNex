@@ -1451,6 +1451,14 @@ Sure, here you go:
       await tester.tap(chip);
       await tester.pumpAndSettle();
       expect(find.byType(NoteDetailSheet), findsOneWidget);
+      final assistantDepth = find.ancestor(
+        of: find.byType(AiChatSheet),
+        matching: find.byKey(const ValueKey('note-depth-source')),
+      );
+      expect(
+        tester.widget<Transform>(assistantDepth).transform.entry(0, 0),
+        closeTo(.965, .0001),
+      );
     });
 
     testWidgets('the notes matching a question reach the model (W2.4)', (

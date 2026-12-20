@@ -686,17 +686,18 @@ extension _TimelineNoteActions on TimelineScreenState {
       ),
     );
     Future<Object?>? closed;
-    final homeBehind = !_searching && !NexDesktopScope.isDesktop(context);
-    final result = await nexShowSheet<DetailResult>(
+    final prefs = widget.preferences;
+    final result = await nexShowNoteDepthSheet<DetailResult>(
       context: context,
-      barrierColor: homeBehind ? _noteScrim(context) : null,
+      source: _noteDepth.currentState,
+      customAccent:
+          prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
       builder: (sheetContext) {
         // ModalRoute.of observes route status. Reuse the sheet when another
         // route covers it or goes away so an unchanged note stays untouched.
         if (closed == null) {
           final route = ModalRoute.of(sheetContext);
           closed = route?.completed;
-          if (homeBehind && route != null) _trackNoteDepth(route);
         }
         return details;
       },

@@ -146,15 +146,17 @@ class AiChatSheet extends StatefulWidget {
     // No liquid drop out of the capture button any more: its colour, which
     // was the button's rather than the sheet's, was taken out at the owner's
     // request. The coloured light along the edge stays.
-    builder: (context) => AiChatSheet(
-      preferences: preferences,
-      services: services,
-      history: history,
-      resume: resume,
-      focus: focus,
-      scope: scope,
-      scopeLabel: scopeLabel,
-      client: client,
+    builder: (context) => NexNoteDepthSurface(
+      child: AiChatSheet(
+        preferences: preferences,
+        services: services,
+        history: history,
+        resume: resume,
+        focus: focus,
+        scope: scope,
+        scopeLabel: scopeLabel,
+        client: client,
+      ),
     ),
   );
 
