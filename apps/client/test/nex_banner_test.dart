@@ -444,6 +444,100 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+    'background time advances the queue without playing its actions',
+    (tester) async {
+      final handles = <NexBannerHandle>[];
+      final closed = <int>[];
+      final actions = <int>[];
+      await tester.pumpWidget(
+        host(
+          onTap: (context) {
+            for (var n = 1; n <= 10; n++) {
+              final handle = nexShowBanner(
+                context,
+                message: 'Removed #$n',
+                actionLabel: 'Undo',
+                onAction: () => actions.add(n),
+                duration: const Duration(seconds: 2),
+                haptics: false,
+              )!;
+              handles.add(handle);
+              handle.closed.then((_) => closed.add(n));
+            }
+          },
+        ),
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      handles[0].hide();
+      await tester.pumpAndSettle();
+      handles[1].hide();
+      await tester.pumpAndSettle();
+      expect(handles[2].isShowing, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 10500));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(handles[7].isShowing, isTrue);
+      expect(find.text('Removed #8'), findsOneWidget);
+      expect(closed, [1, 2, 3, 4, 5, 6, 7]);
+      expect(actions, isEmpty);
+
+      // Eight already used half a second while we were away, not a fresh 2s.
+      await tester.pump(const Duration(milliseconds: 1499));
+      expect(handles[7].isShowing, isTrue);
+      await tester.pump(const Duration(milliseconds: 2));
+      await tester.pumpAndSettle();
+      expect(handles[8].isShowing, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(const Duration(seconds: 20));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(handles.any((handle) => handle.isShowing), isFalse);
+      expect(closed, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(actions, isEmpty);
+    },
+  );
+
+  testWidgets('background time does not expire accessible Undo', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    var undone = false;
+    await tester.pumpWidget(
+      host(
+        onTap: (context) => nexShowBanner(
+          context,
+          message: 'Removed',
+          actionLabel: 'Undo',
+          onAction: () => undone = true,
+          haptics: false,
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(const Duration(minutes: 1));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Removed'), findsOneWidget);
+    expect(undone, isFalse);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(undone, isTrue);
+  });
+
   testWidgets('the action button is a full-height target', (tester) async {
     // Undo is the most time-critical touch in the app and it used to sit at
     // forty pixels — under the app's own 48dp floor.

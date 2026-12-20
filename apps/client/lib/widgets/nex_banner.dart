@@ -126,7 +126,6 @@ class _NexBanner extends StatefulWidget {
     required this.actionLabel,
     required this.onAction,
     this.actionKey,
-    this.duration,
     required this.haptics,
     required this.onGone,
     required this.pendingCount,
@@ -143,7 +142,6 @@ class _NexBanner extends StatefulWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final Key? actionKey;
-  final Duration? duration;
   final bool haptics;
   final VoidCallback onGone;
 
@@ -178,9 +176,25 @@ class _NexBannerState extends State<_NexBanner>
   /// starting it over.
   int _lifeMs = 0;
 
-  /// How much of [_lifeMs] has run. Read only when a finger pauses the
-  /// banner; the countdown itself is one timer, not a poll.
-  final Stopwatch _clock = Stopwatch();
+  /// A deadline also lets the queue measure the remaining time without
+  /// asking an animation ticker to advance.
+  DateTime? _deadline;
+
+  Duration? get _remainingLife {
+    if (_leaving) return Duration.zero;
+    if (_keepActionUntilDismissed) return null;
+    if (_holding) return Duration(milliseconds: _lifeMs);
+    final deadline = _deadline;
+    if (deadline == null) return _life;
+    final left = deadline.difference(_bannerNow());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  void _suspend() {
+    _leaving = true;
+    _timer?.cancel();
+    _controller.stop();
+  }
 
   /// How long the banner stays. Given outright by callers who know better —
   /// a module's retry window — and otherwise earned: 45ms a character, so a
@@ -189,13 +203,7 @@ class _NexBannerState extends State<_NexBanner>
   /// the screen. An actionable banner gets two more seconds: noticing a
   /// delete, deciding against it and reaching the Undo takes longer than
   /// reading "Saved".
-  Duration get _life {
-    final given = widget.duration;
-    if (given != null) return given;
-    final read = (1200 + 45 * widget.message.length).clamp(2200, 6500);
-    final reach = widget.actionLabel == null ? 0 : 2000;
-    return Duration(milliseconds: read + reach);
-  }
+  Duration get _life => widget.session.request.lifetime;
 
   @override
   void initState() {
@@ -208,13 +216,13 @@ class _NexBannerState extends State<_NexBanner>
     // called mid-entrance never reaches it, and a replaced banner has no
     // life left to start.
     _controller.addStatusListener(_onStatus);
-    _controller.forward();
+    if (!widget.session.resuming) _controller.forward();
     // The vibration is half of what makes this read as an arrival rather than
     // as something that was always there. Gated on the same preference as
     // every other haptic in the app, and in the tier vocabulary (F-03): a
     // plain arrival is a bump — something happened — and only a failure,
     // the one the person may need to act on, is a thud.
-    if (widget.haptics) {
+    if (widget.haptics && !widget.session.resuming) {
       widget.kind == NexBannerKind.failed ? nexThud() : nexBump();
     }
   }
@@ -237,8 +245,9 @@ class _NexBannerState extends State<_NexBanner>
 
   void _startLife() {
     if (_leaving || !mounted) return;
+    final remaining = widget.session.takeRestoredLife();
     if (_keepActionUntilDismissed) return;
-    _scheduleLife(_life);
+    _scheduleLife(remaining ?? _life);
   }
 
   /// One timer for the whole lifetime, not a 100 ms poll.
@@ -255,9 +264,7 @@ class _NexBannerState extends State<_NexBanner>
       unawaited(_dismiss());
       return;
     }
-    _clock
-      ..reset()
-      ..start();
+    _deadline = _bannerNow().add(remaining);
     _timer = Timer(Duration(milliseconds: _lifeMs), () {
       _timer = null;
       if (mounted && !_leaving) unawaited(_dismiss());
@@ -266,11 +273,10 @@ class _NexBannerState extends State<_NexBanner>
 
   void _pauseLife() {
     if (_holding) return;
+    _lifeMs = _remainingLife?.inMilliseconds ?? 0;
     _holding = true;
     _timer?.cancel();
     _timer = null;
-    _lifeMs = math.max(0, _lifeMs - _clock.elapsedMilliseconds);
-    _clock.stop();
   }
 
   void _resumeLife() {
@@ -288,9 +294,12 @@ class _NexBannerState extends State<_NexBanner>
       _timer?.cancel();
       _timer = null;
     }
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still) {
       _controller.duration = Duration.zero;
       _controller.reverseDuration = Duration.zero;
+    }
+    if ((still || widget.session.resuming) && !_leaving) {
       _controller.value = 1;
     }
   }
@@ -309,9 +318,8 @@ class _NexBannerState extends State<_NexBanner>
 
   @override
   void dispose() {
-    widget.session.state = null;
+    if (identical(widget.session.state, this)) widget.session.state = null;
     _timer?.cancel();
-    _clock.stop();
     _controller.dispose();
     super.dispose();
   }

@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **In-app messages don’t replay after a break.** When you return to Nex, only messages whose time hasn’t passed can still appear.
+
 - **Pulling a photo down reveals the previous screen.** See where you’re returning as you drag a full-screen photo down.
 
 - **The card dissolve works from the hold menu.** Deleting a note from that menu now dissolves the card itself, just like deleting it from the selection bar.
