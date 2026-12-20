@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Quick captures stay in order.** When two notes are saved within the same millisecond, the newer one appears first on Home and in filtered lists.
 - **A quieter notice queue.** A slim edge represents the third notice until it moves up to show its message.
 - **Photos glide back** if you let go before closing them. The background darkens as the photo returns.
 - **Home recedes gently when you open a note.** Rounded corners, soft blur and a tint that follows your accent colour keep the note in focus.

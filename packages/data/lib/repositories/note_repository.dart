@@ -974,6 +974,17 @@ WHERE id = ?
     return found;
   }
 
+  // Home and filter-only search share this order with idx_notes_timeline.
+  // Dart omits zero microseconds, so '.123Z' sorts above the later
+  // '.123024Z' as plain text. Pad both UTC fractions before comparing.
+  static const _timelineOrder = '''
+ORDER BY
+  (n.pinned_at IS NOT NULL) DESC,
+  substr(replace(n.pinned_at, 'Z', '000000'), 1, 26) DESC,
+  substr(replace(n.updated_at, 'Z', '000000'), 1, 26) DESC,
+  n.rowid DESC
+''';
+
   /// Timeline page, most recently touched first (FR-2.2 / FR-2.5).
   ///
   /// Ordered by `updated_at`, not `created_at`: editing a note's content,
@@ -1007,15 +1018,6 @@ WHERE id = ?
     // on Windows and passed on rerun: Windows' clock ticks coarsely enough that
     // two captures a line apart often share a timestamp.
     final nowIso = DateTime.now().toUtc().toIso8601String();
-    // Dart omits zero microseconds: .123Z sorts above the later .123024Z
-    // as plain text. Pad UTC fractions for ordering, including existing pins.
-    const order = '''
-ORDER BY
-  (pinned_at IS NOT NULL) DESC,
-  substr(replace(pinned_at, 'Z', '000000'), 1, 26) DESC,
-  updated_at DESC,
-  n.rowid DESC
-''';
     final rows = tagId == null
         ? _db.selectCached(
             // Aliased like the tagged query below, because the tie-break has
@@ -1029,7 +1031,7 @@ SELECT n.* FROM notes n
 WHERE deleted_at IS NULL
   AND $_notSetAside
   AND $_notWaiting
-$order
+$_timelineOrder
 LIMIT ? OFFSET ?
 ''',
             [nowIso, nowIso, limit, offset],
@@ -1041,7 +1043,7 @@ INNER JOIN note_tags nt ON nt.note_id = n.id
 WHERE n.deleted_at IS NULL AND nt.tag_id = ?
   AND $_notSetAside
   AND $_notWaiting
-$order
+$_timelineOrder
 LIMIT ? OFFSET ?
 ''',
             [tagId, nowIso, nowIso, limit, offset],
@@ -2892,24 +2894,11 @@ LIMIT ?
         filters.types.isEmpty &&
         filters.createdFrom == null &&
         filters.createdTo == null;
-    // The timeline's own order, not `created_at`: the comment above has
-    // promised it since search moved onto the timeline, and the two lists
-    // sit in the same scroll view — a note edited today but written last
-    // month was at the top of one and pages deep in the other. Pinned first,
-    // then most recently changed, with the same padded-fraction pin order
-    // `listTimeline` uses.
-    const order = '''
-ORDER BY
-  (n.pinned_at IS NOT NULL) DESC,
-  substr(replace(n.pinned_at, 'Z', '000000'), 1, 26) DESC,
-  n.updated_at DESC,
-  n.rowid DESC
-''';
     final sql =
         '''
 SELECT n.* FROM notes n
 WHERE ${where.join(' AND ')}
-$order
+$_timelineOrder
 ${filters.pageSize != null
             ? 'LIMIT ${filters.pageSize!.clamp(1, 500)} OFFSET ${filters.offset < 0 ? 0 : filters.offset}'
             : unnarrowed
