@@ -4,25 +4,19 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Quick captures stay in order.** When two notes are saved within the same millisecond, the newer one appears first on Home and in filtered lists.
-- **A quieter notice queue.** A slim edge represents the third notice until it moves up to show its message.
-- **Photos glide back** if you let go before closing them. The background darkens as the photo returns.
-- **Home recedes gently when you open a note.** Rounded corners, soft blur and a tint that follows your accent colour keep the note in focus.
-- **Word by Word keeps the keyboard open** as the review panel slides away during a search and returns when you clear it.
-- **Queued notices block taps** on controls underneath them. Undo is available when a notice reaches the front.
-- **Medicine shows the same next dose** in the cabinet, quick view and Today throughout the scheduled minute.
+<!-- Add user-facing changes here. -->
 
 ## v2.12.22
 
-- **Home gently recedes behind note details.** It moves back as the sheet opens and returns to its original size as you close it.
+- **Home recedes gently when you open a note.** Rounded corners, soft blur and a tint that follows your accent colour keep the note in focus. Home returns to its normal size when you close the sheet.
 
 - **Frame your profile photo before saving.** Pinch and drag inside a circular guide, or rotate and mirror the picture before replacing your avatar.
 
-- **In-app messages now move up as a stack.** See the next two messages behind the current one. As it leaves, the remaining messages slide forward.
+- **In-app alerts move up as a stack.** The next alert is smaller and dimmer, and the third shows only a slim edge. As the front alert leaves, the others slide forward. Only the front alert is interactive, and taps on the previews don’t reach the screen underneath.
 
 - **In-app messages don’t replay after a break.** When you return to Nex, only messages whose time hasn’t passed can still appear.
 
-- **Pulling a photo down reveals the previous screen.** See where you’re returning as you drag a full-screen photo down.
+- **Pulling a photo down reveals the previous screen.** If you let go before closing it, the background darkens smoothly as the photo returns.
 
 - **The card dissolve works from the hold menu.** Deleting a note from that menu now dissolves the card itself, just like deleting it from the selection bar.
 
@@ -33,6 +27,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 - **In-app messages are more compact.** The alert capsules are shorter and no longer cast a shadow.
 
 - **Recap refresh feedback is shorter.** If the recap cannot refresh, Nex says so in one line and leaves the existing recap visible.
+
+- **Quick captures stay in order.** When two notes are saved within the same millisecond, the newer one appears first on Home and in filtered lists.
+
+- **Word by Word keeps the keyboard open** as the review panel slides away during a search and returns when you clear it.
+
+- **Medicine shows the same next dose** in the cabinet, quick view and Today throughout the scheduled minute.
 
 ## v2.12.21
 
