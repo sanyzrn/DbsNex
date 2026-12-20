@@ -25,6 +25,7 @@ export '../platform/display_date.dart'
         nexPersianDate,
         nexPersianMonthDays,
         nexReadableDate;
+export '../widgets/landscape/landscape.dart' show Damavand, Season, Weather;
 export '../widgets/nex_banner.dart'
     show nexShowBanner, nexHideBanner, NexBannerKind, NexBannerHost;
 export '../widgets/nex_dialog.dart'
