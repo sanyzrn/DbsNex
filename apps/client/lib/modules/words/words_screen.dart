@@ -111,16 +111,18 @@ class _WordsScreenState extends State<WordsScreen>
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     const SizedBox(height: NexSpacing.md),
-                    // Nothing yet: no hero — only the empty state's own button.
-                    // While a search is typed the review panel steps aside, so
-                    // the results sit under the search box, not below the fold.
-                    if (_cards.isNotEmpty && !searching) ...[
-                      _reviewPanel(context, due, fresh),
-                      const SizedBox(height: NexSpacing.md),
+                    // Keep the search field at the same list index so the
+                    // keyboard stays connected when the panel comes and goes.
+                    if (_cards.isNotEmpty) ...[
+                      if (searching)
+                        const SizedBox.shrink()
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                          child: _reviewPanel(context, due, fresh),
+                        ),
+                      _searchAndFilters(context, theme),
                     ],
-                    // No words yet means nothing to search or filter: the
-                    // page stays as quiet as the empty state deserves.
-                    if (_cards.isNotEmpty) _searchAndFilters(context, theme),
                     if (_cards.isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: NexSpacing.xl),

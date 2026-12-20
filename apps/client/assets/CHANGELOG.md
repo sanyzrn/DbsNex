@@ -4,6 +4,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Word by Word keeps the keyboard open** when you start typing or clear a search.
+- **Queued notices block taps** on controls underneath them. Undo is available when a notice reaches the front.
+- **Medicine shows the same next dose** in the cabinet, quick view and Today throughout the scheduled minute.
+
 ## v2.12.22
 
 - **Home gently recedes behind note details.** It moves back as the sheet opens and returns to its original size as you close it.

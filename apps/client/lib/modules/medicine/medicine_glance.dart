@@ -31,7 +31,10 @@ Future<ModuleGlance?> medicineGlance(
       .where((d) => d.kind == 'expiry')
       .toList();
   final taken = doses.where((d) => d.done).length;
-  final next = doses.where((d) => !d.done && !d.at.isBefore(now)).firstOrNull;
+  final minute = MedicineShared.slotMinute(now);
+  final next = doses
+      .where((d) => !d.done && !d.at.isBefore(minute))
+      .firstOrNull;
   String clock(DateTime at) => nexDigits(
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
     persian: l10n.localeName.startsWith('fa'),

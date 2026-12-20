@@ -87,7 +87,17 @@ void main() {
       {clients!.single.id},
     );
 
-    await tester.tap(find.byKey(const ValueKey('notebook-client-history')));
+    // Queued notices can cover History after the two saves. Advance the
+    // test clock until the button itself can receive a tap.
+    final history = find.byKey(const ValueKey('notebook-client-history'));
+    expect(history, findsOneWidget);
+    final target = history.hitTestable();
+    for (var i = 0; i < 10 && target.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+    expect(target, findsOneWidget);
+    await tester.tap(target);
     await settleNotebook(tester);
     await tester.tap(find.text('علي'));
     await settleNotebook(tester);

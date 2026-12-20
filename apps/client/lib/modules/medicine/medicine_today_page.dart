@@ -70,9 +70,6 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
 
   DateTime get _now => (widget.clock?.call() ?? DateTime.now()).toLocal();
 
-  static DateTime _minuteOf(DateTime at) =>
-      DateTime(at.year, at.month, at.day, at.hour, at.minute);
-
   /// The moments a write is in flight for, as `day|medicine|time`. Only
   /// those rows’ buttons wait; the rest of the page stays usable, so
   /// logging a morning’s doses is one tap after another.
@@ -112,7 +109,8 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
     _minuteTick?.cancel();
     if (widget.clock != null) return;
     final now = _now;
-    final nextMinute = _minuteOf(now).add(const Duration(minutes: 1));
+    final nextMinute = MedicineShared.slotMinute(now)
+        .add(const Duration(minutes: 1));
     _minuteTick = Timer(nextMinute.difference(now), () {
       setState(() {});
       _armMinuteTick();
@@ -327,7 +325,7 @@ class _MedicineTodayPageState extends State<MedicineTodayPage>
     final strings = medicineStrings;
     final theme = Theme.of(context);
     final now = _now;
-    final minute = _minuteOf(now);
+    final minute = MedicineShared.slotMinute(now);
     final today = _slotsFor(now, yesterday: false);
     final yesterday = _slotsFor(
       DateTime(now.year, now.month, now.day - 1),

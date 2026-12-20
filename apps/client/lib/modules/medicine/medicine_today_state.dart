@@ -22,9 +22,7 @@ class MedicineTodayProgress {
   /// The ones no log answers yet.
   final int open;
 
-  /// The first open moment still at or after [DateTime.now] when this was
-  /// computed, or null when every open moment has already passed (or none
-  /// is open). Shown as the thing to act on next.
+  /// The first open moment in the current minute or later today, if any.
   final DateTime? next;
 
   /// The day's routine is fully logged: something was due, and nothing is
@@ -63,6 +61,7 @@ class MedicineTodayProgress {
     final answered = MedicineShared.answeredKeys(
       MedicineLogic.dosesFor(doses, record.id),
     );
+    final minute = MedicineShared.slotMinute(now);
     var open = 0;
     DateTime? next;
     for (final at in moments) {
@@ -73,7 +72,7 @@ class MedicineTodayProgress {
         continue;
       }
       open++;
-      if (next == null && !at.isBefore(now)) {
+      if (next == null && !at.isBefore(minute)) {
         next = at;
       }
     }
