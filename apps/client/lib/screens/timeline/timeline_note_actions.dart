@@ -681,12 +681,17 @@ extension _TimelineNoteActions on TimelineScreenState {
       initialNote: note,
     );
     Future<Object?>? closed;
+    final homeBehind = !_searching && !NexDesktopScope.isDesktop(context);
     final result = await nexShowSheet<DetailResult>(
       context: context,
       builder: (sheetContext) {
         // ModalRoute.of observes route status. Reuse the sheet when another
         // route covers it or goes away so an unchanged note stays untouched.
-        closed ??= ModalRoute.of(sheetContext)?.completed;
+        if (closed == null) {
+          final route = ModalRoute.of(sheetContext);
+          closed = route?.completed;
+          if (homeBehind && route != null) _trackNoteDepth(route);
+        }
         return details;
       },
     );

@@ -146,6 +146,7 @@ part 'timeline/timeline_capture.dart';
 part 'timeline/timeline_note_actions.dart';
 part 'timeline/timeline_navigation.dart';
 part 'timeline/timeline_layout.dart';
+part 'timeline/timeline_note_depth.dart';
 part 'timeline/timeline_home_chrome.dart';
 part 'timeline/timeline_dock_slot.dart';
 part 'timeline/timeline_scroll.dart';
@@ -199,7 +200,8 @@ class TimelineScreen extends StatefulWidget {
   State<TimelineScreen> createState() => TimelineScreenState();
 }
 
-class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
+class TimelineScreenState extends _TimelineStateBase
+    with _HomeScrollMemory, _TimelineNoteDepth {
   late final TimelineModel _model = TimelineModel(
     services: widget.services,
     preferences: widget.preferences,
@@ -779,9 +781,7 @@ class TimelineScreenState extends _TimelineStateBase with _HomeScrollMemory {
     super.dispose();
   }
 
-  /// Notes already asked about, so one capture is never offered twice.
   final _threadOffered = <String>{};
-
   @override
   Widget build(BuildContext context) => NexRouteProbe(
     onRoute: _onRoute,

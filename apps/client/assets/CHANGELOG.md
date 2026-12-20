@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Home gently recedes behind note details.** It moves back as the sheet opens and returns to its original size as you close it.
+
 - **Frame your profile photo before saving.** Pinch and drag inside a circular guide, or rotate and mirror the picture before replacing your avatar.
 
 - **In-app messages now move up as a stack.** See the next two messages behind the current one. As it leaves, the remaining messages slide forward.
