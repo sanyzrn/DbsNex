@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Pulling a photo down reveals the previous screen.** See where you’re returning as you drag a full-screen photo down.
+
 - **The card dissolve works from the hold menu.** Deleting a note from that menu now dissolves the card itself, just like deleting it from the selection bar.
 
 - **Unpinning in Home closes the gap smoothly.** The next cards fill the space, even when removing the final pinned card. Your place stays put when the shelf is offscreen.

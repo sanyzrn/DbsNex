@@ -57,6 +57,7 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
   );
   late int _at = widget.initial.clamp(0, widget.photos.length - 1);
   bool _zoomed = false;
+  bool _draggingToClose = false;
 
   @override
   void dispose() {
@@ -72,7 +73,7 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
     final caption = photo.caption?.trim() ?? '';
     final many = widget.photos.length > 1;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: _draggingToClose ? Colors.transparent : Colors.black,
       extendBodyBehindAppBar: true,
       appBar: NexAppBar(
         backgroundColor: Colors.transparent,
@@ -108,6 +109,11 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
               key: ValueKey(widget.photos[index].path),
               image: FileImage(File(widget.photos[index].path)),
               framed: false,
+              onDraggingToClose: (dragging) {
+                if (index == _at && dragging != _draggingToClose) {
+                  setState(() => _draggingToClose = dragging);
+                }
+              },
               onZoomed: (zoomed) {
                 if (index == _at && zoomed != _zoomed) {
                   setState(() => _zoomed = zoomed);
@@ -115,49 +121,50 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
               },
             ),
           ),
-          PositionedDirectional(
-            start: 0,
-            end: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: AnimatedSwitcher(
-                duration: NexMotion.of(context, NexMotion.standard),
-                child: caption.isEmpty || _zoomed
-                    ? const SizedBox.shrink()
-                    : DecoratedBox(
-                        key: ValueKey(_at),
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [Color(0xCC000000), Color(0x00000000)],
-                          ),
-                        ),
-                        child: SafeArea(
-                          top: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              NexSpacing.lg,
-                              NexSpacing.xl,
-                              NexSpacing.lg,
-                              NexSpacing.lg,
+          if (!_draggingToClose)
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: AnimatedSwitcher(
+                  duration: NexMotion.of(context, NexMotion.standard),
+                  child: caption.isEmpty || _zoomed
+                      ? const SizedBox.shrink()
+                      : DecoratedBox(
+                          key: ValueKey(_at),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [Color(0xCC000000), Color(0x00000000)],
                             ),
-                            child: Text(
-                              caption,
-                              textDirection: nexDirectionOf(caption),
-                              maxLines: 4,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: Colors.white,
-                                height: 1.45,
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NexSpacing.lg,
+                                NexSpacing.xl,
+                                NexSpacing.lg,
+                                NexSpacing.lg,
+                              ),
+                              child: Text(
+                                caption,
+                                textDirection: nexDirectionOf(caption),
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: Colors.white,
+                                  height: 1.45,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -170,6 +177,7 @@ class _PhotoViewer extends StatefulWidget {
     required this.image,
     this.framed = true,
     this.onZoomed,
+    this.onDraggingToClose,
   });
 
   final ImageProvider image;
@@ -181,6 +189,7 @@ class _PhotoViewer extends StatefulWidget {
   /// Told when the photo is zoomed in or back to fit, so a gallery can stop
   /// turning pages under a pan.
   final ValueChanged<bool>? onZoomed;
+  final ValueChanged<bool>? onDraggingToClose;
 
   @override
   State<_PhotoViewer> createState() => _FullScreenPhotoState();
@@ -265,7 +274,7 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
     _zoomDrive.stop();
     _zoomTween = null;
     _dragDx = 0;
-    if (_dragDy != 0) setState(() => _dragDy = 0);
+    _setDragDy(0);
   }
 
   /// A one-finger drag means two different things depending on the zoom, and
@@ -282,16 +291,13 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
   void _onInteractionUpdate(ScaleUpdateDetails details) {
     if (details.pointerCount != 1 || _zoomedIn) {
       _dragDx = 0;
-      if (_dragDy != 0) setState(() => _dragDy = 0);
+      _setDragDy(0);
       return;
     }
     _dragDx += details.focalPointDelta.dx;
-    setState(() {
-      _dragDy = (_dragDy + details.focalPointDelta.dy).clamp(
-        0.0,
-        double.infinity,
-      );
-    });
+    _setDragDy(
+      (_dragDy + details.focalPointDelta.dy).clamp(0.0, double.infinity),
+    );
   }
 
   void _onInteractionEnd(ScaleEndDetails details) {
@@ -303,7 +309,27 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
       return;
     }
     _dragDx = 0;
-    if (_dragDy != 0) setState(() => _dragDy = 0);
+    _setDragDy(0);
+  }
+
+  void _setDragDy(double value) {
+    if (_dragDy == value) return;
+    final wasDragging = _dragDy > 0;
+    setState(() => _dragDy = value);
+    final dragging = value > 0;
+    if (dragging == wasDragging) return;
+
+    // A transparent Scaffold alone would uncover the Navigator's backing,
+    // because NexPageRoute normally stops painting the route underneath.
+    final route = ModalRoute.of(context);
+    if (route is NexPageRoute) {
+      if (dragging) {
+        route.revealPrevious();
+      } else {
+        route.coverPrevious();
+      }
+    }
+    widget.onDraggingToClose?.call(dragging);
   }
 
   /// Zoom without a pinch — the affordance most people reach for first, and
@@ -332,7 +358,6 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
 
   @override
   Widget build(BuildContext context) {
-    final progress = (_dragDy / _dismissDistance).clamp(0.0, 1.0);
     // Only a double tap out here, and it is safe where a drag was not: a
     // double-tap recognizer needs two taps in quick succession, so it never
     // competes with a pinch or a pan for the same pointers.
@@ -402,11 +427,9 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
         ),
       ),
     );
-    if (!widget.framed) {
-      return Opacity(opacity: 1 - progress * 0.6, child: body);
-    }
+    if (!widget.framed) return body;
     return Scaffold(
-      backgroundColor: Color.lerp(Colors.black, Colors.transparent, progress),
+      backgroundColor: _dragDy > 0 ? Colors.transparent : Colors.black,
       appBar: NexAppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
