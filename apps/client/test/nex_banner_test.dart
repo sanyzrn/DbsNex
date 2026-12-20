@@ -534,10 +534,9 @@ void main() {
     }
     await tester.pumpAndSettle();
     final undo = find.text('Undo');
-    final edge = find.byKey(const ValueKey('nex-banner-edge'));
-    expect(undo, findsNWidgets(2));
-    expect(find.text('Removed #3'), findsNothing);
-    for (final preview in [undo.at(1), edge]) {
+    expect(undo, findsNWidgets(3));
+    expect(find.text('Removed #3'), findsOneWidget);
+    for (final preview in [undo.at(1), undo.at(2)]) {
       await tester.tapAt(tester.getCenter(preview));
       await tester.pump();
     }
@@ -553,7 +552,7 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('the edge becomes a preview and the next edge stays text-free', (
+  testWidgets('two smaller previews move forward as the queue advances', (
     tester,
   ) async {
     final actions = <int>[];
@@ -577,24 +576,12 @@ void main() {
     Finder item(int n) => find.text('Removed #$n');
     final first = tester.getRect(item(1));
     final second = tester.getRect(item(2));
-    final edge = find.byKey(const ValueKey('nex-banner-edge'));
-    final third = tester.getRect(edge);
-    expect(item(3), findsNothing);
-    expect(third.height, lessThanOrEqualTo(8));
-    expect(
-      find.descendant(of: edge, matching: find.byType(Text)),
-      findsNothing,
-    );
-    expect(second.top, greaterThan(first.top));
-    expect(third.top, greaterThan(second.top));
+    final third = tester.getRect(item(3));
+    expect(second.top, greaterThan(first.bottom));
+    expect(third.top, greaterThan(second.bottom));
     expect(second.width, lessThan(first.width));
-    expect(
-      third.center.dx,
-      closeTo(
-        tester.view.physicalSize.width / tester.view.devicePixelRatio / 2,
-        .01,
-      ),
-    );
+    expect(third.width, lessThan(second.width));
+    expect(item(3).hitTestable(), findsNothing);
     expect(item(2).hitTestable(), findsNothing);
     expect(item(4), findsNothing);
     expect(find.text('Undo').hitTestable(), findsOneWidget);
@@ -607,8 +594,9 @@ void main() {
     expect(moving.top, lessThan(second.top));
     expect(moving.top, greaterThan(first.top));
     expect(moving.width, greaterThan(second.width));
-    expect(item(3), findsOneWidget);
-    expect(item(4), findsNothing);
+    final advancing = tester.getRect(item(3));
+    expect(advancing.top, lessThan(third.top));
+    expect(advancing.width, greaterThan(third.width));
     expect(item(5), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 185));
@@ -617,9 +605,8 @@ void main() {
     expect(item(1), findsNothing);
     expect(tester.getRect(item(2)).top, closeTo(first.top, 1));
     expect(tester.getRect(item(2)).top, closeTo(almost.top, 1));
-    expect(item(3), findsOneWidget);
-    expect(item(4), findsNothing);
-    expect(edge, findsOneWidget);
+    expect(tester.getRect(item(3)).top, closeTo(second.top, 1));
+    expect(tester.getRect(item(4)).top, closeTo(third.top, 1));
     expect(item(5), findsNothing);
     await tester.tap(find.text('Undo').hitTestable());
     await tester.pumpAndSettle();
