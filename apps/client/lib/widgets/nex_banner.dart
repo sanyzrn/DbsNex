@@ -376,7 +376,6 @@ class _NexBannerState extends State<_NexBanner>
           animation: _controller,
           leaving: _leaving,
           exitFrom: _exitFrom,
-          keepEdge: widget.pendingCount > 2,
         ),
         children: [
           GestureDetector(
@@ -398,20 +397,9 @@ class _NexBannerState extends State<_NexBanner>
               live: true,
             ),
           ),
-          if (previews.isNotEmpty) _preview(previews.first, 1, lift),
-          if (previews.length >= 2) ...[
-            AbsorbPointer(
-              key: const ValueKey('nex-banner-edge'),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  borderRadius: BorderRadius.circular(NexRadius.pill),
-                ),
-                child: const SizedBox(height: NexSpacing.sm),
-              ),
-            ),
-            if (_leaving) _preview(previews[1], 2, lift),
-          ],
+          // Only build the incoming third capsule during promotion.
+          for (var i = 0; i < previews.length && (i < 2 || _leaving); i++)
+            _preview(previews[i], i + 1, lift),
         ],
       ),
     );

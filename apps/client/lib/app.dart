@@ -568,8 +568,10 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       locale: prefs.locale,
       themeMode: prefs.themeMode,
-      themeAnimationDuration: NexMotion.slow,
-      themeAnimationCurve: NexMotion.curve,
+      // NexThemeReveal owns this transition. Install the destination once:
+      // tweening ThemeData underneath invalidates every Theme.of dependency
+      // and the texture cache on every frame of the reveal.
+      themeAnimationStyle: AnimationStyle.noAnimation,
       theme: _light,
       darkTheme: _dark,
       localizationsDelegates: const [

@@ -108,7 +108,7 @@ class NexGridMetrics {
 ///
 /// A soft wash of the note kind's own colour — the accent's fan that tints the
 /// list's icons — fading across the tile; the kind's round mark and the
-/// note's marks (urgent, attached, pinned) at the top; then as much of the
+/// note's marks (urgent, attached) at the top; then as much of the
 /// note as fits: its words, the open items of a checklist, the photo itself,
 /// a voice note's length, a link's site; and at the foot the reminder with
 /// its time, and when it was last touched.
@@ -394,8 +394,6 @@ class _Top extends StatelessWidget {
         : <Widget>[
             if (note.attachmentCount > 0)
               Icon(Icons.attach_file, size: 15, color: muted),
-            if (note.pinnedAt != null)
-              Icon(Icons.push_pin, size: 15, color: muted),
             // The list card's own urgent mark, so urgency looks the same in both
             // views.
             if (note.isUrgent)

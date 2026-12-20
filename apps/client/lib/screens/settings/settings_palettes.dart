@@ -80,10 +80,10 @@ class _PaletteGalleryState extends State<_PaletteGallery> {
                     // A palette arrives with its own accent. A custom accent
                     // picked earlier would otherwise keep overriding it, and
                     // choosing "Forest" would leave a blue caret behind.
-                    onTap: () async {
-                      await preferences.setAccentSeed(null);
-                      await preferences.setThemePreset(preset.id);
-                    },
+                    onTap: () => preferences.setThemePreset(
+                      preset.id,
+                      resetAccent: true,
+                    ),
                   ),
                 ),
             ],

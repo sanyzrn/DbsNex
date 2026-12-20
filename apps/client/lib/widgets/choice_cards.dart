@@ -177,13 +177,24 @@ class NexThemeSwatch extends StatelessWidget {
   final String preset;
   final Color? accent;
 
+  // The System swatch and the mode choices share these exact schemes.
+  // Keep a small bound even when the user experiments with custom accents.
+  static final _previews =
+      <(NexAppearanceMode, String, Color?, bool), ColorScheme>{};
+
   Widget _preview(BuildContext context, NexAppearanceMode appearance) {
-    final scheme = nexThemeForAppearance(
-      appearance,
-      preset: preset,
-      accent: accent,
-      comfortMode: comfort,
-    ).colorScheme;
+    final scheme = _previews.putIfAbsent(
+      (appearance, preset, accent, comfort),
+      () {
+        return nexThemeForAppearance(
+          appearance,
+          preset: preset,
+          accent: accent,
+          comfortMode: comfort,
+        ).colorScheme;
+      },
+    );
+    if (_previews.length > 12) _previews.remove(_previews.keys.first);
     return Container(
       width: 46,
       height: 34,

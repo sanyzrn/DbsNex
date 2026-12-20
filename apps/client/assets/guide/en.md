@@ -197,7 +197,7 @@ Reading recurring items or Recently Deleted for an assistant answer waits for yo
 
 ## Tools and private vault
 
-**Damavand.** In Modules, add Damavand and open it. Tap play to move through one day in a minute, or drag the clock. Select a season, sky and wind strength. Switching cities shows the same simulated instant at a different local time. Tap the landscape to enlarge it. The scene uses no live weather or location.
+**Damavand.** In Modules, add Damavand and open it. Tap play to move through one day in a minute, or drag the clock. Select a season, sky and wind strength. Switching cities shows the same simulated instant at a different local time. Tap the landscape to enlarge it. With motion on, gently tilt your Android phone to shift the view. You can also drag the scene sideways. The scene uses no live weather or location.
 
 Private tool shortcuts lead the row below Smart Recap in one compact capsule. Its small lock shows whether your vault is open. Pinned modules follow. Swipe sideways to see more. Open **Private vault** and tap **Private tool shortcuts** to pin, unpin, or drag private tools into order. You can still hold a card in the Vault or on Home to pin or unpin it. Use **Module settings** to arrange modules independently. Private shortcuts never show the contents of your vault. Module cards show the module name with local facts, such as habits done today or words waiting for review. Tap a module to see its details and upcoming dates. Tap an actionable date to open it, or use **Open** to go to the full module. Cycle and Pause open directly. The Asset book stays covered. A portrait being rewritten stays visible until its replacement arrives.
 

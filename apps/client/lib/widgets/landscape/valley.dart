@@ -3,26 +3,58 @@ part of 'landscape.dart';
 /// Silhouettes, needle clusters and meadow contours are stable between frames.
 class _Terrain {
   final grove = _Grove();
+  final air = _Air();
+  final dapple = Path(), pineLight = Path(), crownLight = Path();
   final ridges = <Path>[], pine = Path(), crowns = Path(), grass = Path();
   _Terrain() {
     final r = Random(472);
+    final detail = Random(24);
+    for (int i = 0; i < 278; i++) {
+      final x = 366 + detail.nextDouble() * 566;
+      final y = 507 - (x - 366) * .25 - detail.nextDouble() * 112;
+      final w = 3 + detail.nextDouble() * 23;
+      dapple
+        ..moveTo(x, y)
+        ..relativeLineTo(w, -w * .25)
+        ..relativeLineTo(-w * .77, w * .09)
+        ..close();
+    }
     void fir(Path p, double x, double y, double h, {int tiers = 5}) {
       p.addRect(Rect.fromLTWH(x - h * .012, y - h, h * .024, h * 1.03));
       for (int i = 0; i < tiers; i++) {
         final u = (i + 1) / tiers;
         final w = h * (.024 + .155 * u) * (.86 + r.nextDouble() * .32);
         final b = y - h + u * h * .89;
-        p.moveTo(x, b - h * (.14 + .15 * u));
-        for (int s in [-1, 1]) {
-          if (s == 1) p.moveTo(x, b - h * (.14 + .15 * u));
-          p.lineTo(x + s * w * .56, b - h * .078);
-          p.lineTo(x + s * w * .39, b - h * .086);
-          p.lineTo(x + s * w, b);
-          p.lineTo(x + s * w * .39, b - h * .025);
-          p.lineTo(x + s * w * .51, b + h * .012);
-          p.lineTo(x, b - h * .022);
-          p.close();
+        final highlight = identical(p, pine) ? pineLight : crownLight;
+        final peak = b - h * (.14 + .14 * u);
+        final taper = h * (.026 + u * .04);
+        p.moveTo(x, peak);
+        for (final s in [1, -1]) {
+          final a = s * w * (.82 + detail.nextDouble() * .32);
+          final tip = b - detail.nextDouble() * taper * .64;
+          final branch = [
+            Offset(x + a * .48, b - taper * 1.65),
+            Offset(x + a * .41, b - taper * 1.78),
+            Offset(x + a * .77, b - taper * .76),
+            Offset(x + a * .64, b - taper),
+            Offset(x + a, tip),
+            Offset(x + a * .75, tip - taper * .2),
+            Offset(x + a * .8, tip + taper * .13),
+            Offset(x + a * .37, b - taper * .34),
+            Offset(x + a * .53, b),
+          ];
+          for (final pt in s == 1 ? branch : branch.reversed) {
+            p.lineTo(pt.dx, pt.dy);
+          }
+          if (s == 1) p.lineTo(x, b - taper * .34);
+          highlight
+            ..moveTo(x + a * .19, b - taper * 1.83)
+            ..lineTo(x + a * .64, b - taper)
+            ..lineTo(x + a, tip)
+            ..lineTo(x + a * .42, tip - taper * .42)
+            ..close();
         }
+        p.close();
       }
     }
 
@@ -117,11 +149,11 @@ class _Terrain {
 
 extension _Valley on _Scene {
   void valley() {
-    final deep = tone(0x091632, 0x164355, 0x292a48);
-    final haze = tone(0x486287, 0xb0cfd5, 0xea9a8b);
-    final green = _blend(_c(0x548a57), _c(0x94a14e), summer);
+    final deep = tone(0x0c2043, 0x0c4350, 0x242342);
+    final haze = tone(0x49659f, 0xb5dcd9, 0xffaa8d);
+    final green = _blend(_c(0x67ad56), _c(0xb7b946), summer);
     final ground = _blend(
-      _blend(green, _c(0xc16b37), fall),
+      _blend(green, _c(0xe37a2d), fall),
       _c(0xe3ecf0),
       frost,
     );
@@ -130,17 +162,16 @@ extension _Valley on _Scene {
       _blend(_c(0xc6713b), _c(0xe5ada2), frost),
       gold * .61,
     );
-    final front = tone(0x050d20, 0x092e39, 0x161a32);
+    final front = tone(0x060b25, 0x062938, 0x18152e);
     final pine = _blend(deep, front, .32);
     for (int i = 0; i < 5; i++) {
       c.save();
-      c.translate(f.pan * (i + 1) * 2, 0);
+      depth(4 + i * 1.5);
       final col = _blend(haze, deep, [.17, .32, .49, .72, .89][i]);
       gradient(200 + i * 21, 320 + i * 13, [
         _blend(col, deep, .18),
         _blend(col, haze, .24),
       ], path: land.ridges[i]);
-      c.restore();
       if (i == 1 || i == 3) {
         gradient(210 + i * 19, 346, [
           _fade(haze, 0),
@@ -159,54 +190,40 @@ extension _Valley on _Scene {
           );
         }
       }
+      c.restore();
     }
-    // The lake is narrow at the far shore. Hatching breaks up the light path.
-    final water = tone(0x3b537e, 0x6eb9ce, 0xed9282);
-    final lake = Path()
-      ..moveTo(32, 361)
-      ..quadraticBezierTo(380, 346, 748, 361)
-      ..lineTo(820, 486)
-      ..lineTo(30, 490)
-      ..close();
+    lake(haze, deep);
+    final r = Random(26);
     c.save();
-    c.clipPath(lake);
-    gradient(
-      354,
-      461,
-      [_blend(haze, horizon, .32), water, deep],
-      stops: [0, .27, 1],
-    );
-    final r = Random(6);
-    for (int j = 0; j < 185; j++) {
-      final x = r.nextDouble() * 664 + 121,
-          y = 354 + pow(r.nextDouble(), 2) * 94;
-      final shimmer = .5 + .5 * sin(t * (.55 + r.nextDouble() * .54) + j);
-      final ray = exp(-pow((x - 365 - (sunX - 450) * .24) / 75, 2));
-      final color = _blend(horizon, _c(0xffefa5), gold);
-      final w = 2 + r.nextDouble() * 22;
-      line(
-        x - w * shimmer,
-        y.toDouble(),
-        x + w,
-        y.toDouble(),
-        .35 + shimmer * 1.32,
-        _fade(color, (.08 + .42 * ray) * shimmer),
-      );
-    }
-    c.restore();
-    c.save();
-    c.translate(f.pan * 13, 0);
+    depth(13);
     gradient(343, 412, [_blend(meadow, pine, .29), deep], path: land.ridges[5]);
     gradient(326, 492, [
       meadow,
-      _blend(deep, meadow, .43),
+      _blend(deep, meadow, .54),
       deep,
     ], path: land.ridges[6]);
+    c.save();
+    c.clipPath(land.ridges[6]);
+    gradient(363, 508, [_fade(horizon, .14 + gold * .19), _fade(horizon, 0)]);
+    c.drawPath(land.dapple, ink(_fade(deep, .23)));
+    c.restore();
     pathToCabin(meadow, horizon);
+    final rim = _blend(
+      tone(0x30517d, 0x759364, 0xff9254),
+      _c(0xe4f7ff),
+      frost * (.37 + .63 * light),
+    );
     c.drawPath(land.pine, ink(pine));
+    c.drawPath(land.pineLight, ink(_fade(rim, .28 + .51 * frost)));
     // The far bank has a thin, luminous waterline.
-    line(236, 376, 302, 382, 1.2, _fade(horizon, .53));
-    line(326, 386, 370, 394, 1, _fade(horizon, .32));
+    c.drawPath(
+      Path()
+        ..moveTo(175, 372)
+        ..quadraticBezierTo(287, 373, 370, 395),
+      ink(_fade(horizon, .52))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
     cottage();
     meadowLife();
     c.restore();
@@ -230,13 +247,19 @@ extension _Valley on _Scene {
       }
     }
     c.save();
-    c.translate(f.pan * 20, 0);
+    depth(20);
     gradient(371, 510, [
       _blend(meadow, deep, .33),
       front,
     ], path: land.ridges[7]);
+    c.save();
+    c.clipPath(land.ridges[7]);
+    c.translate(-400, 18);
+    c.drawPath(land.dapple, ink(_fade(front, .35)));
+    c.restore();
     grove(front);
     c.drawPath(land.crowns, ink(front));
+    c.drawPath(land.crownLight, ink(_fade(rim, .18 + .52 * frost)));
     c.drawPath(land.grass, ink(front));
     for (int i = 0; i < 113; i++) {
       final x = r.nextDouble() * 975 - 36,
@@ -265,6 +288,58 @@ extension _Valley on _Scene {
       );
     }
     c.restore();
+    c.save();
+    depth(24);
+    wildflowers(front, meadow);
+    c.restore();
+  }
+
+  // Wild tulips at the edge of the frame. The stems bend with the breeze,
+  // while all flower heads stay attached to their own stems.
+  void wildflowers(Color front, Color meadow) {
+    final bloom = _unit(spring + summer * .65 + fall * .38) * (1 - frost);
+    if (bloom < .01) return;
+    final r = Random(378);
+    final stem = _fade(_blend(front, meadow, .26), bloom);
+    for (int i = 0; i < 53; i++) {
+      final left = i.isEven;
+      final edge = r.nextDouble() * 248;
+      final x = left ? edge - 24 : 924 - edge;
+      final y = 486 + edge * .19 + r.nextDouble() * 21;
+      final h = 17 + r.nextDouble() * 39;
+      final dx = (5 + 2.5 * sin(d * 1.5 + x * .02) + 6 * blow) * h / 46;
+      final w = 1.6 + r.nextDouble() * 3;
+      c.save();
+      c.translate(x, y);
+      c.drawPath(
+        Path()
+          ..moveTo(-1, 0)
+          ..quadraticBezierTo(-3, -h * .58, dx, -h)
+          ..quadraticBezierTo(-1, -h * .58, 1.5, 0)
+          ..close(),
+        ink(stem),
+      );
+      c.translate(dx, -h);
+      c.rotate(.28 * sin(i + t * .85));
+      final petal = _blend(
+        _c(i % 3 == 0 ? 0xffc054 : 0xf03b22),
+        _c(0xff9f33),
+        fall,
+      );
+      final color = _fade(_blend(front, petal, .18 + light * .82), bloom);
+      c.drawPath(
+        Path()
+          ..moveTo(0, 1)
+          ..quadraticBezierTo(-w, 0, -w, -w * 1.45)
+          ..lineTo(-w * .25, -w)
+          ..lineTo(0, -w * 1.6)
+          ..lineTo(w * .4, -w)
+          ..lineTo(w, -w * 1.35)
+          ..quadraticBezierTo(w, 0, 0, 1),
+        ink(color),
+      );
+      c.restore();
+    }
   }
 
   void cottage() {
@@ -283,6 +358,11 @@ extension _Valley on _Scene {
         _fade(_c(0xede4e0), (.055 + .12 * winter) * (1 - a)),
       );
     }
+    c.save();
+    c.translate(-15, 5);
+    c.scale(1, .34);
+    glow(0, 0, 78, _fade(_c(0xff9b3c), lightOn * .64));
+    c.restore();
     ellipse(0, 0, 58, 6, _fade(dark, .56));
     rect(19, -48, 7, 24, dark);
     rect(18, -50, 9, 3, dark);
@@ -320,7 +400,7 @@ extension _Valley on _Scene {
     for (int i = 0; i < 8; i++) {
       final x = -171.0 + i * 21, y = 29 - i * 3.0 + 2 * sin(i * 1.0);
       line(x, y, x, y - 7, 1.6, dark);
-      glow(x, y - 7, 8, _fade(_c(0xffac36), lightOn * .49));
+      glow(x, y - 7, 15, _fade(_c(0xffac36), lightOn * .49));
       disc(x, y - 7, 1.4, _fade(_c(0xffdc8a), lightOn));
     }
     c.restore();

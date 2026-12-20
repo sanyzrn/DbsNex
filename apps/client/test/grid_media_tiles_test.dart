@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nex_client/l10n/app_localizations.dart';
@@ -358,6 +360,97 @@ void main() {
       expect(find.text('For work'), findsOneWidget);
     },
   );
+
+  testWidgets('bright photos stay shaded at both fractional tile edges', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('grid_edge_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final white = img.Image(width: 30, height: 60);
+    img.fill(white, color: img.ColorRgb8(255, 255, 255));
+    final file = File('${dir.path}/white.png')
+      ..writeAsBytesSync(img.encodePng(white));
+    final key = GlobalKey();
+    final offset = ValueNotifier<double>(0);
+    addTearDown(offset.dispose);
+    await host(tester, [
+      Center(
+        child: RepaintBoundary(
+          key: key,
+          child: ColoredBox(
+            color: Colors.black,
+            child: SizedBox(
+              width: 210,
+              height: 208,
+              child: ValueListenableBuilder<double>(
+                valueListenable: offset,
+                child: NexNoteGridCard(
+                  note: note('bright', NoteType.photo, uri: file.path),
+                  strings: NexCardStrings.fallback,
+                  onTap: () {},
+                ),
+                builder: (_, dy, child) => Stack(
+                  children: [
+                    Positioned(
+                      left: 5,
+                      top: 4 + dy,
+                      width: 200,
+                      height: 199.5,
+                      child: child!,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+    final picture = find.byType(NexParallaxImage);
+    final raw = find.descendant(of: picture, matching: find.byType(RawImage));
+    for (var attempt = 0; attempt < 80; attempt++) {
+      if (raw.evaluate().isNotEmpty &&
+          tester.widget<RawImage>(raw).image != null) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(tester.widget<RawImage>(raw).image, isNotNull);
+    await tester.pumpAndSettle();
+    for (final dy in [.0, .25, .5, .75]) {
+      offset.value = dy;
+      await tester.pump();
+      await tester.runAsync(() async {
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final im = await boundary.toImage();
+        try {
+          final pixels = (await im.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          int red(int y) => pixels.getUint8(4 * (y * im.width + 105));
+          expect(
+            red(76),
+            greaterThan(240),
+            reason: 'the white photo has loaded',
+          );
+          // A white source under the 40% and 82% black scrims is roughly
+          // 153 and 46. Allow for the sloping gradient and the tile border.
+          for (int y = 3; y <= 6; y++) {
+            expect(red(y), lessThan(175), reason: 'top y=$y offset=$dy');
+          }
+          for (int y = 201; y <= 205; y++) {
+            expect(red(y), lessThan(60), reason: 'bottom y=$y offset=$dy');
+          }
+        } finally {
+          im.dispose();
+        }
+      });
+    }
+  });
 
   testWidgets('a photo fills its tile and drifts by painting, rebuilding '
       'nothing as the list scrolls', (tester) async {

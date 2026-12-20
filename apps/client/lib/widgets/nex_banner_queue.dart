@@ -272,7 +272,7 @@ class _BannerQueue with WidgetsBindingObserver {
         repetitions: request.repetitions,
         pendingCount: identical(_active, session) ? _waiting.length : 0,
         previews: identical(_active, session)
-            ? _waiting.take(2).toList()
+            ? _waiting.take(3).toList()
             : const [],
         onGone: () {
           if (identical(session.entry, entry)) _gone(session, promoted: true);

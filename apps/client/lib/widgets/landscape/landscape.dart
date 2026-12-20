@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -5,9 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'tilt.dart';
+
 part 'sky.dart';
+part 'light.dart';
 part 'birch.dart';
 part 'valley.dart';
+part 'water.dart';
 part 'wildlife.dart';
 
 enum Season { spring, summer, autumn, winter }
@@ -80,7 +85,21 @@ class _DamavandState extends State<Damavand>
   late final paints = LandscapePainter(frame, repaint: frame);
   late final Ticker ticker = createTicker(tick);
   Duration? last;
-  bool active = true, reduce = false, visible = true;
+  final tilt = LandscapeTilt();
+  StreamSubscription<dynamic>? samples;
+  Offset pose = Offset.zero;
+
+  void stopTilt() {
+    unawaited(samples?.cancel());
+    samples = null;
+    tilt.reset();
+    pose = Offset.zero;
+  }
+
+  bool active =
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool reduce = false, visible = true;
   @override
   void initState() {
     super.initState();
@@ -127,6 +146,7 @@ class _DamavandState extends State<Damavand>
         !reduce &&
         widget.motionScale > 0;
     if (!play) {
+      stopTilt();
       if (ticker.isActive) ticker.stop();
       last = null;
       frame.update(
@@ -135,10 +155,14 @@ class _DamavandState extends State<Damavand>
         widget.season,
         widget.weather,
         widget.wind,
-        widget.parallax,
+        reduce ? 0 : widget.parallax,
         snap: true,
       );
     } else if (!ticker.isActive) {
+      samples = landscapeSamples.listen(
+        tilt.sample,
+        onError: (Object _) => tilt.reset(),
+      );
       ticker.start();
     }
   }
@@ -146,19 +170,25 @@ class _DamavandState extends State<Damavand>
   void tick(Duration d) {
     final delta = last == null ? 0.0 : (d - last!).inMicroseconds / 1e6;
     last = d;
+    // Keep the response independent of the ambient animation speed.
+    final elapsed = min(.07, delta);
+    pose = Offset.lerp(pose, tilt.target, 1 - exp(-elapsed * 13))!;
     frame.update(
-      min(.07, delta) * widget.motionScale,
+      elapsed * widget.motionScale,
       widget.hour,
       widget.season,
       widget.weather,
       widget.wind,
-      widget.parallax,
+      widget.parallax + pose.dx * .76,
+      vertical: pose.dy,
+      motionDelta: elapsed,
     );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    stopTilt();
     ticker.dispose();
     frame.dispose();
     super.dispose();
@@ -181,7 +211,7 @@ class LandscapeFrame extends ChangeNotifier {
     weather[w.index] = 1;
   }
   List<ui.Image> plates = [];
-  double hour, wind, seconds = 0, travel = 0, pan = 0, rainbow = 0;
+  double hour, wind, seconds = 0, travel = 0, pan = 0, pitch = 0, rainbow = 0;
   final seasons = List<double>.filled(4, 0),
       weather = List<double>.filled(Weather.values.length, 0);
   double wetMemory = 0;
@@ -209,6 +239,8 @@ class LandscapeFrame extends ChangeNotifier {
     double breeze,
     double offset, {
     bool snap = false,
+    double vertical = 0,
+    double? motionDelta,
   }) {
     final f = snap ? 1.0 : 1 - exp(-dt * 2.4);
     void adjust(List<double> a, int to) {
@@ -225,7 +257,9 @@ class LandscapeFrame extends ChangeNotifier {
             ((target - hour + 12) % 24 - 12) * (snap ? 1 : 1 - exp(-dt * 11))) %
         24;
     wind = _mix(wind, _unit(breeze), f);
-    pan = _mix(pan, offset.clamp(-1.0, 1.0), snap ? 1 : 1 - exp(-dt * 9));
+    final response = snap ? 1.0 : 1 - exp(-(motionDelta ?? dt) * 9);
+    pan = _mix(pan, offset.clamp(-1.0, 1.0), response);
+    pitch = _mix(pitch, vertical.clamp(-1.0, 1.0), response);
     seconds += dt;
     travel += dt * (.45 + wind * 1.9 + weather[5] * 1.7 + weather[7] * 1.5);
     final rain = weather[3] + weather[7];
@@ -284,8 +318,8 @@ class _Scene {
   late final gold =
       exp(-pow(((hour - 12).abs() - 5.98) / 1.16, 2)) * (1 - over * .93);
   late final side = _ease((hour - 10) / 4);
-  late final sunX = 380 + 265 * sin((hour - 12) * pi / 12) * -1;
-  late final sunY = 172 - 125 * cos((hour - 12) * pi / 12);
+  late final sunX = 380 + 292 * sin((hour - 12) * pi / 12) * -1;
+  late final sunY = 159 - 110 * cos((hour - 12) * pi / 12);
   late final brightness = _unit(day + gold * .42);
   late final light = _unit(brightness * (1 - over * .57));
   final p = Paint()..isAntiAlias = true;
@@ -360,15 +394,23 @@ class _Scene {
 
   Color tone(int night, int noon, int sunset, {double warmth = 1}) =>
       _blend(_blend(_c(night), _c(noon), light), _c(sunset), gold * warmth);
+  void depth(double amount) =>
+      c.translate(f.pan * amount, f.pitch * amount * .42);
+
   void draw() {
     sky();
-    clouds(false);
     c.save();
-    c.translate(f.pan * 3, 0);
+    depth(1.5);
+    clouds(false);
+    depth(1.5);
     peak();
     c.restore();
+    c.save();
+    depth(5);
     clouds(true);
+    depth(3);
     birds();
+    c.restore();
     valley();
     atmosphere();
   }

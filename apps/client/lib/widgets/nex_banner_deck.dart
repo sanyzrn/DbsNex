@@ -1,24 +1,23 @@
 part of 'nex_banner.dart';
 
-/// The front notice, one readable preview and a text-free edge. Only
-/// during handoff do we need to lay out the next preview behind them.
+/// The front notice and two progressively smaller, fainter previews.
 class _BannerDeckFlow extends FlowDelegate {
   _BannerDeckFlow({
     required this.animation,
     required this.leaving,
     required this.exitFrom,
-    required this.keepEdge,
   }) : super(repaint: animation);
 
   final Animation<double> animation;
   final bool leaving;
   final double exitFrom;
-  final bool keepEdge;
 
   static const _previewScale = .83;
-  static const _edgeScale = .67;
+  static const _rearScale = .67;
+  static const _previewOpacity = .61;
+  static const _rearOpacity = .38;
   static const _gap = 15.0;
-  static const _edgeGap = (NexSpacing.sm + NexSpacing.xs) / 2;
+  static const _rearGap = (NexSpacing.sm + NexSpacing.xs) / 2;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) {
@@ -40,14 +39,14 @@ class _BannerDeckFlow extends FlowDelegate {
         : NexMotion.moveCurve.transform(
             (1 - animation.value / exitFrom).clamp(0.0, 1.0),
           );
-    void paint(int i, double y, double scale, double opacity, {double? width}) {
+    void paint(int i, double y, double scale, double opacity) {
       final size = context.getChildSize(i)!;
-      final w = width ?? size.width * scale;
+      final w = size.width * scale;
       if (size.width == 0 || opacity == 0) return;
       context.paintChild(
         i,
         opacity: opacity,
-        transform: Matrix4.diagonal3Values(w / size.width, scale, 1)
+        transform: Matrix4.diagonal3Values(scale, scale, 1)
           ..setEntry(0, 3, (context.size.width - w) / 2)
           ..setEntry(1, 3, y),
       );
@@ -60,36 +59,33 @@ class _BannerDeckFlow extends FlowDelegate {
       final y = distance * (1 - progress);
       final scale = ui.lerpDouble(_previewScale, 1, progress)!;
       if (count > 2) {
-        final next = count > 3 ? context.getChildSize(3) : null;
-        final edgeY = distance + preview.height * _previewScale + _edgeGap;
-        final nextY = preview.height + _gap;
-        // Fade the old edge before the incoming text crosses it. If more
-        // notices are waiting, their edge follows below the new preview.
-        if (progress < .25) {
+        final rearY =
+            y +
+            preview.height * scale +
+            ui.lerpDouble(_rearGap, _gap, progress)!;
+        final rearScale = ui.lerpDouble(_rearScale, _previewScale, progress)!;
+        if (count > 3 && progress > .5) {
+          final rear = context.getChildSize(2)!;
           paint(
-            2,
-            edgeY,
-            1,
-            .24 * arrival * (1 - 4 * progress),
-            width: preview.width * _edgeScale,
+            3,
+            rearY + rear.height * rearScale + _rearGap,
+            _rearScale,
+            _rearOpacity * (2 * progress - 1),
           );
         }
-        if (next != null) {
-          final top = ui.lerpDouble(edgeY, nextY, progress)!;
-          final nextScale = ui.lerpDouble(_edgeScale, _previewScale, progress)!;
-          if (keepEdge && progress > .5) {
-            paint(
-              2,
-              top + next.height * nextScale + _edgeGap,
-              1,
-              .24 * (2 * progress - 1),
-              width: next.width * _edgeScale,
-            );
-          }
-          paint(3, top, nextScale, .61 * progress);
-        }
+        paint(
+          2,
+          rearY,
+          rearScale,
+          ui.lerpDouble(_rearOpacity, _previewOpacity, progress)! * arrival,
+        );
       }
-      paint(1, y, scale, ui.lerpDouble(.61, 1, progress)! * arrival);
+      paint(
+        1,
+        y,
+        scale,
+        ui.lerpDouble(_previewOpacity, 1, progress)! * arrival,
+      );
     }
     paint(0, count > 1 ? -distance * progress : 0, 1, 1);
   }
@@ -98,8 +94,7 @@ class _BannerDeckFlow extends FlowDelegate {
   bool shouldRepaint(_BannerDeckFlow oldDelegate) =>
       oldDelegate.animation != animation ||
       oldDelegate.leaving != leaving ||
-      oldDelegate.exitFrom != exitFrom ||
-      oldDelegate.keepEdge != keepEdge;
+      oldDelegate.exitFrom != exitFrom;
 }
 
 class _BannerCapsule extends StatelessWidget {

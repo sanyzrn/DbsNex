@@ -406,7 +406,7 @@ void main() {
     await h.preferences.setTimelineGrid(true);
     await tester.pumpAndSettle();
     final gridPinned = find.byKey(ValueKey('grid-${short.id}'));
-    expect(inside(gridPinned, find.byIcon(Icons.push_pin)), findsOneWidget);
+    expect(inside(gridPinned, find.byIcon(Icons.push_pin)), findsNothing);
     expect(
       inside(gridPinned, find.byKey(const ValueKey('note-leading-orbit'))),
       findsNothing,
