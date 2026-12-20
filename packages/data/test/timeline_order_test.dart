@@ -55,6 +55,30 @@ void main() {
     );
   });
 
+  test('updates within one millisecond keep their order across pages', () {
+    final tag = repo.upsertTag(name: 'Both');
+    final earlier = at.add(const Duration(milliseconds: 123));
+    final later = earlier.add(const Duration(microseconds: 24));
+    // Insert the newer one first so a rounded timestamp and rowid alone
+    // would give the wrong answer. Tagging also touches updated_at.
+    for (final (id, time) in [('new', later), ('old', earlier)]) {
+      repo.insert(note(id, id));
+      repo.attachTag(noteId: id, tagId: tag.id);
+      db.db.execute('UPDATE notes SET updated_at = ? WHERE id = ?', [
+        time.toIso8601String(),
+        id,
+      ]);
+    }
+
+    for (final tagId in [null, tag.id]) {
+      expect(repo.listTimeline(tagId: tagId, limit: 1).single.id, 'new');
+      expect(repo.listTimeline(tagId: tagId, offset: 1).single.id, 'old');
+    }
+    final filtered = repo.search(SearchFilters(tagIds: [tag.id]));
+    expect(filtered.map((n) => n.id), ['new', 'old']);
+    expect(filtered.map((n) => n.updatedAt), [later, earlier]);
+  });
+
   test(
     'pins with millisecond and microsecond timestamps stay chronological',
     () {

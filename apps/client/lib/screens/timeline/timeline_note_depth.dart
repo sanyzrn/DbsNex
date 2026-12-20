@@ -6,6 +6,22 @@ part of '../timeline_screen.dart';
 mixin _TimelineNoteDepth on State<TimelineScreen> {
   final _noteDepth = ValueNotifier<Animation<double>?>(null);
 
+  // Keep the demo navy on the default palette. Custom accents retain
+  // their hue without increasing the brightness or tinting neutral greys.
+  Color _noteScrim(BuildContext context) {
+    const navy = Color(0x5C051730);
+    final prefs = widget.preferences;
+    if (prefs.accentSeed == null && prefs.effectiveThemePreset == 'classic') {
+      return navy;
+    }
+    final accent = HSLColor.fromColor(Theme.of(context).colorScheme.primary);
+    final tone = HSLColor.fromColor(navy);
+    return tone
+        .withHue(accent.hue)
+        .withSaturation(math.min(accent.saturation, tone.saturation))
+        .toColor();
+  }
+
   void _trackNoteDepth(ModalRoute<dynamic> route) {
     final animation = route.animation;
     if (animation == null) return;
@@ -37,12 +53,32 @@ mixin _TimelineNoteDepth on State<TimelineScreen> {
             : NexMotion.moveCurve.transform(animation?.value ?? 0);
         final scale = 1 - .035 * t;
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
-        return Transform(
-          key: const ValueKey('home-note-depth'),
-          alignment: Alignment.topCenter,
-          transform: Matrix4.diagonal3Values(scale, scale, 1)
-            ..setEntry(1, 3, offset * t),
-          child: child,
+        const corner = (NexRadius.xl + NexRadius.pill) / 2;
+        final blur = 2.5 * t;
+        // A little contrast behind Home keeps its corners visible on flat
+        // themes. Leave the filter and clipping disabled while at rest.
+        return ColoredBox(
+          color: Theme.of(context).colorScheme.onSurface
+              .withValues(alpha: .12 * t),
+          child: Transform(
+            key: const ValueKey('home-note-depth'),
+            alignment: Alignment.topCenter,
+            transform: Matrix4.diagonal3Values(scale, scale, 1)
+              ..setEntry(1, 3, offset * t),
+            child: ClipRRect(
+              clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
+              borderRadius: BorderRadius.circular(corner * t),
+              child: ImageFiltered(
+                enabled: t > 0,
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: blur,
+                  sigmaY: blur,
+                  tileMode: ui.TileMode.clamp,
+                ),
+                child: child,
+              ),
+            ),
+          ),
         );
       },
     ),

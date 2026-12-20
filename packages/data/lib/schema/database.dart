@@ -296,13 +296,16 @@ WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL
     const timelineIndex =
         'CREATE INDEX IF NOT EXISTS idx_notes_timeline ON notes('
         "deleted_at, (pinned_at IS NOT NULL), "
-        "substr(replace(pinned_at, 'Z', '000000'), 1, 26), updated_at);";
+        "substr(replace(pinned_at, 'Z', '000000'), 1, 26), "
+        "substr(replace(updated_at, 'Z', '000000'), 1, 26));";
     final previousTimelineIndex = db.select(
       "SELECT sql FROM sqlite_master WHERE name = 'idx_notes_timeline'",
     );
     if (previousTimelineIndex.isNotEmpty &&
-        !(previousTimelineIndex.first['sql']! as String).contains('substr')) {
-      // Match the padded-fraction pin order without adding a sort to each
+        !(previousTimelineIndex.first['sql']! as String).contains(
+          'substr(replace(updated_at,',
+        )) {
+      // Match both padded timestamps without adding a sort to each
       // timeline page. Rebuild the old index once, atomically.
       db.together(() {
         db.execute('DROP INDEX idx_notes_timeline');
