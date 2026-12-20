@@ -408,7 +408,7 @@ class _NexBannerState extends State<_NexBanner>
 /// spreads sideways into it; the thread thins and lets go of the island. The
 /// exit is the same film run backwards, so the capsule is drawn back up into
 /// the edge it came from. The gooey pass runs only while that is happening;
-/// at rest this is one rounded rectangle and a shadow.
+/// at rest this is one rounded rectangle.
 class _CapsulePainter extends CustomPainter {
   _CapsulePainter({
     required this.t,
@@ -430,7 +430,6 @@ class _CapsulePainter extends CustomPainter {
     final radius = Radius.circular(math.min(size.height / 2, 28));
     final full = RRect.fromRectAndRadius(Offset.zero & size, radius);
     if (t >= 1) {
-      canvas.drawShadow(Path()..addRRect(full), Colors.black, 6, false);
       canvas.drawRRect(full, Paint()..color = color);
       if (hairline.a > 0) {
         canvas.drawRRect(

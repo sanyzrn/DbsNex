@@ -164,9 +164,9 @@ class _BannerCapsule extends StatelessWidget {
     final content = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         10,
-        NexSpacing.sm,
+        (NexSpacing.sm + NexSpacing.xs) / 2,
         14,
-        NexSpacing.sm,
+        (NexSpacing.sm + NexSpacing.xs) / 2,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
