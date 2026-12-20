@@ -416,7 +416,8 @@ class NexAppBackground extends StatelessWidget {
         pixelRatio: MediaQuery.devicePixelRatioOf(context),
       ),
     };
-    if (painter == null) return ColoredBox(color: base, child: child);
+    // Switching between Classic and a motif must not detach the Navigator
+    // and all its routes. Only the background paint changes.
     return ColoredBox(
       color: base,
       child: NexRouteBackground(
@@ -427,9 +428,10 @@ class NexAppBackground extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              IgnorePointer(
-                child: RepaintBoundary(child: CustomPaint(painter: painter)),
-              ),
+              if (painter != null)
+                IgnorePointer(
+                  child: RepaintBoundary(child: CustomPaint(painter: painter)),
+                ),
               child,
             ],
           ),

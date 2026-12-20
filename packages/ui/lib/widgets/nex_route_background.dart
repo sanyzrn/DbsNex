@@ -14,7 +14,7 @@ class NexRouteBackground extends InheritedWidget {
 
   final BuildContext anchor;
   final Color base;
-  final CustomPainter painter;
+  final CustomPainter? painter;
 
   static Widget surface(
     BuildContext context, {
@@ -41,7 +41,7 @@ class NexRouteBackground extends InheritedWidget {
       anchor != oldWidget.anchor ||
       base != oldWidget.base ||
       painter.runtimeType != oldWidget.painter.runtimeType ||
-      painter.shouldRepaint(oldWidget.painter);
+      (painter?.shouldRepaint(oldWidget.painter!) ?? false);
 }
 
 class _RouteBackgroundSurface extends SingleChildRenderObjectWidget {
@@ -94,7 +94,7 @@ class _RenderRouteBackground extends RenderProxyBox {
       // The page moves across the backdrop, but samples the same screen
       // coordinates as the already-mounted background below both routes.
       canvas.translate(offset.dx - origin.dx, offset.dy - origin.dy);
-      _background.painter.paint(canvas, anchor.size);
+      _background.painter?.paint(canvas, anchor.size);
       canvas.restore();
     }
     super.paint(context, offset);

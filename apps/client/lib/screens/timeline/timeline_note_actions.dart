@@ -672,13 +672,18 @@ extension _TimelineNoteActions on TimelineScreenState {
     bool edit = false,
     NexHoldAction? run,
   }) async {
-    final details = NoteDetailSheet(
-      editOnOpen: edit,
-      runOnOpen: run,
-      services: widget.services,
-      preferences: widget.preferences,
-      noteId: id,
-      initialNote: note,
+    // The modal route changes the sheet offset every frame. Keep the
+    // contents in their own layer through the rise, drag and reversal.
+    final details = RepaintBoundary(
+      key: const ValueKey('note-detail-paint'),
+      child: NoteDetailSheet(
+        editOnOpen: edit,
+        runOnOpen: run,
+        services: widget.services,
+        preferences: widget.preferences,
+        noteId: id,
+        initialNote: note,
+      ),
     );
     Future<Object?>? closed;
     final homeBehind = !_searching && !NexDesktopScope.isDesktop(context);

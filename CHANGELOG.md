@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Smoother theme changes and note details.** Switching between Light, Dark, Night and patterned themes does less work during the transition. The detail panel reuses its contents as it moves, and bright photos no longer show thin light lines at the edges while scrolling.
+
 ## v2.12.23
 
 - **Frame your profile photo before saving.** Rotate or mirror the photo without losing your zoom or position. The Save button sits beside both tools.

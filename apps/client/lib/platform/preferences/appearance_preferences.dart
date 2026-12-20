@@ -60,8 +60,15 @@ mixin _AppearancePreferences on _PreferencesStore {
     return nexThemePresets.any((p) => p.id == id) ? id : 'classic';
   }
 
-  Future<void> setThemePreset(String value) async {
-    await _prefs.setString('appearance.theme_preset', value);
+  Future<void> setThemePreset(String value, {bool resetAccent = false}) async {
+    final clear = resetAccent && accentSeed != null;
+    if (value == themePreset && !clear) return;
+    // The gallery chooses a palette and its own accent as a single look.
+    // Do both writes before notifying the app, avoiding a second reveal.
+    await Future.wait([
+      if (clear) _prefs.remove('appearance.accent_seed'),
+      _prefs.setString('appearance.theme_preset', value),
+    ]);
     _notifyNow();
   }
 

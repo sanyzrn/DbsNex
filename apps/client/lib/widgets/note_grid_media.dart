@@ -272,7 +272,11 @@ class _MediaTileState extends State<_MediaTile> {
         ? ''
         : NexMarkdownText.preview(caption).replaceAll(RegExp(r'\s+'), ' ');
     const radius = BorderRadius.all(Radius.circular(NexRadius.xl));
+    // Composite the photo and scrim before antialiasing the outer edge.
+    // Applying fractional clip coverage separately to the two layers lets
+    // bright pixels through. Only this media tile needs an offscreen layer.
     final tile = ClipRRect(
+      clipBehavior: Clip.antiAliasWithSaveLayer,
       borderRadius: radius,
       child: Material(
         type: MaterialType.transparency,
@@ -280,25 +284,43 @@ class _MediaTileState extends State<_MediaTile> {
           onTap: widget.onTap,
           onHighlightChanged: (down) => _pressed.value = down,
           child: Stack(
+            // Clip only at the rounded tile above. A second rectangular clip
+            // would cut off the scrim's bleed at fractional scroll positions.
+            clipBehavior: Clip.none,
             fit: StackFit.expand,
             children: [
               ColoredBox(color: widget.tint.withValues(alpha: 0.18)),
               NexCardPart.media.wrap(context, picture),
               // A fall-off at the top for the mark and a deeper one at the
               // foot for the words: legible on a white page or a bright sky.
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0, 0.28, 0.42, 0.78, 1],
-                    colors: [
-                      Colors.black.withValues(alpha: lightPicture ? 0.3 : 0.4),
-                      Colors.black.withValues(alpha: 0),
-                      Colors.black.withValues(alpha: 0),
-                      Colors.black.withValues(alpha: lightPicture ? 0.72 : 0.6),
-                      Colors.black.withValues(alpha: lightPicture ? 0.9 : 0.82),
-                    ],
+              // The drifting photo is taller than its tile. At fractional
+              // offsets, an exactly tile-sized gradient can leave a bright
+              // row of the photo unshaded. Extend it under the outer clip.
+              Positioned.fill(
+                top: -1,
+                bottom: -1,
+                left: -1,
+                right: -1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, 0.28, 0.42, 0.78, 1],
+                      colors: [
+                        Colors.black.withValues(
+                          alpha: lightPicture ? 0.3 : 0.4,
+                        ),
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(
+                          alpha: lightPicture ? 0.72 : 0.6,
+                        ),
+                        Colors.black.withValues(
+                          alpha: lightPicture ? 0.9 : 0.82,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

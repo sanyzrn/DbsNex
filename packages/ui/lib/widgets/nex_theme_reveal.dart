@@ -60,13 +60,17 @@ class _NexThemeRevealState extends State<NexThemeReveal>
   void didUpdateWidget(NexThemeReveal old) {
     super.didUpdateWidget(old);
     if (old.signature == widget.signature) return;
+    // A second choice supersedes the first, even if capture fails or
+    // accessibility settings changed while the first reveal was running.
+    _reveal.stop();
+    _old?.dispose();
+    _old = null;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
     // Taken now, while this is being rebuilt and before anything below it
     // has been told about the new theme: what is on the layer is still the
     // old one.
     final picture = _capture();
     if (picture == null) return;
-    _old?.dispose();
     final size = MediaQuery.maybeSizeOf(context) ?? Size.zero;
     final recent =
         DateTime.now().difference(_lastTouchAt) < const Duration(seconds: 3);
@@ -76,7 +80,7 @@ class _NexThemeRevealState extends State<NexThemeReveal>
         : size.center(Offset.zero);
     unawaited(
       _reveal.forward(from: 0).whenComplete(() {
-        if (!mounted) return;
+        if (!mounted || !identical(picture, _old)) return;
         setState(() {
           _old?.dispose();
           _old = null;
@@ -89,8 +93,13 @@ class _NexThemeRevealState extends State<NexThemeReveal>
     final boundary = _boundary.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary || !boundary.hasSize) return null;
     try {
-      final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
-      return boundary.toImageSync(pixelRatio: ratio);
+      final size = boundary.size;
+      if (size.isEmpty) return null;
+      final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+      // Bound the *outgoing* snapshot to ~6 MiB of RGBA. The incoming
+      // surface is live and always painted at the device resolution.
+      final limit = math.sqrt(1500000 / (size.width * size.height));
+      return boundary.toImageSync(pixelRatio: math.min(ratio, limit));
     } catch (_) {
       // Nothing painted yet, or the layer is mid-change: no effect this time,
       // and the theme still changes.
@@ -121,11 +130,14 @@ class _NexThemeRevealState extends State<NexThemeReveal>
           if (old != null)
             Positioned.fill(
               child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _RevealPainter(
-                    image: old,
-                    origin: _origin ?? Offset.zero,
-                    progress: _eased,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    willChange: true,
+                    painter: _RevealPainter(
+                      image: old,
+                      origin: _origin ?? Offset.zero,
+                      progress: _eased,
+                    ),
                   ),
                 ),
               ),
@@ -158,15 +170,24 @@ class _RevealPainter extends CustomPainter {
     ].map((corner) => (corner - origin).distance).reduce(math.max);
     final radius = reach * progress.value;
     final bounds = Offset.zero & size;
-    canvas.saveLayer(bounds, Paint());
+    // Clip the outgoing snapshot directly instead of compositing another
+    // full-screen saveLayer and clearing its centre on every frame.
+    canvas.save();
+    if (radius > 0) {
+      canvas.clipPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(bounds)
+          ..addOval(Rect.fromCircle(center: origin, radius: radius)),
+      );
+    }
     paintImage(
       canvas: canvas,
       rect: bounds,
       image: image,
       fit: BoxFit.fill,
-      filterQuality: FilterQuality.medium,
+      filterQuality: FilterQuality.low,
     );
-    canvas.drawCircle(origin, radius, Paint()..blendMode = BlendMode.clear);
     canvas.restore();
   }
 

@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/nex_dialog.dart' show NexSheetHandle;
+import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
 
 void main() {
-  for (final reduce in [false, true]) {
-    testWidgets('opening a note moves only Home; reduced motion=$reduce', (
-      tester,
-    ) async {
+  for (final (reduce, grid) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
+    testWidgets('Home depth grid=$grid reduced=$reduce', (tester) async {
       tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(disableAnimations: reduce);
       addTearDown(
@@ -21,7 +26,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final harness = await NexTestHarness.create(
-        preferences: {'appearance.timeline_grid': false},
+        preferences: {'appearance.timeline_grid': grid},
       );
       addTearDown(harness.dispose);
       final note = (await harness.services.captureText('A quiet afternoon'))!;
@@ -31,7 +36,9 @@ void main() {
 
       final depth = find.byKey(const ValueKey('home-note-depth'));
       final card = find.byWidgetPredicate(
-        (widget) => widget is NoteCard && widget.note.id == note.id,
+        (widget) => grid
+            ? widget is NexNoteGridCard && widget.note.id == note.id
+            : widget is NoteCard && widget.note.id == note.id,
       );
       final sheet = find.byType(NoteDetailSheet);
       double scale() => tester.widget<Transform>(depth).transform.entry(0, 0);
@@ -49,6 +56,16 @@ void main() {
       if (!reduce) {
         expect(scale(), lessThan(1));
         expect(scale(), greaterThan(.965));
+        // A change in the route's offset can reuse the detail display list.
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('note-detail-paint')),
+        );
+        final recorded = boundary.debugLayer!.firstChild;
+        expect(recorded, isNotNull);
+        final mid = scale();
+        await tester.pump(const Duration(milliseconds: 24));
+        expect(scale(), lessThan(mid));
+        expect(boundary.debugLayer!.firstChild, same(recorded));
       } else {
         expect(scale(), 1);
       }
@@ -58,7 +75,7 @@ void main() {
       expect(offset(), closeTo(reduce ? 0 : 6, .0001));
       expect(
         tester.getRect(sheet).width,
-        closeTo(before.width, 40),
+        closeTo(tester.getSize(depth).width, 40),
         reason: 'the detail sheet is not part of the transformed Home layer',
       );
 

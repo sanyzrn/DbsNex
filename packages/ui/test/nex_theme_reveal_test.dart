@@ -39,6 +39,22 @@ void main() {
     expect(overlay(), findsNothing, reason: 'nothing left over the app');
   });
 
+  testWidgets(
+    'rapid choices keep only the latest reveal, including motion off',
+    (tester) async {
+      await tester.pumpWidget(app('light', Colors.white));
+      await tester.pumpWidget(app('dark', Colors.blueGrey));
+      await tester.pump(const Duration(milliseconds: 170));
+      await tester.pumpWidget(app('night', Colors.black));
+      await tester.pump(const Duration(milliseconds: 510));
+      expect(overlay(), findsOneWidget);
+      await tester.pumpWidget(app('paper', Colors.amber, reduceMotion: true));
+      expect(overlay(), findsNothing);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('the same look again changes nothing', (tester) async {
     await tester.pumpWidget(app('light', Colors.white));
     await tester.pumpWidget(app('light', Colors.white));
