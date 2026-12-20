@@ -1439,47 +1439,74 @@ class NexNoteEmojiBadge extends StatelessWidget {
   final String? emoji;
   final Widget child;
 
+  static Widget _transition(Widget child, Animation<double> animation) {
+    final scale = animation.drive(CurveTween(curve: NexMotion.popCurve));
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: animation.drive(
+          Tween(begin: const Offset(0, -.32), end: Offset.zero),
+        ),
+        child: ScaleTransition(
+          scale: scale.drive(Tween(begin: .5, end: 1.0)),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final value = emoji;
     return Stack(
       fit: StackFit.passthrough,
       clipBehavior: Clip.none,
       children: [
         child,
-        if (emoji case final value?)
-          PositionedDirectional(
-            end: NexSpacing.lg,
-            bottom: -overhang,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                key: const ValueKey('note-emoji-badge'),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.surfaceContainerLowest,
-                  border: Border.all(color: scheme.outlineVariant),
-                  boxShadow: [
-                    BoxShadow(
-                      color: scheme.shadow.withValues(alpha: .12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
+        PositionedDirectional(
+          end: NexSpacing.lg,
+          bottom: -overhang,
+          child: IgnorePointer(
+            child: AnimatedSwitcher(
+              duration: NexMotion.of(context, NexMotion.pop),
+              reverseDuration: NexMotion.of(context, NexMotion.standard),
+              transitionBuilder: _transition,
+              child: value == null
+                  ? null
+                  : KeyedSubtree(
+                      key: ValueKey(value),
+                      child: _badge(Theme.of(context).colorScheme, value),
                     ),
-                  ],
-                ),
-                child: SizedBox.square(
-                  dimension: 22,
-                  child: Center(
-                    child: Text(
-                      value,
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(fontSize: 15, height: 1),
-                    ),
-                  ),
-                ),
-              ),
             ),
           ),
+        ),
       ],
     );
   }
+
+  Widget _badge(ColorScheme scheme, String value) => DecoratedBox(
+    key: const ValueKey('note-emoji-badge'),
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: scheme.surfaceContainerLowest,
+      border: Border.all(color: scheme.outlineVariant),
+      boxShadow: [
+        BoxShadow(
+          color: scheme.shadow.withValues(alpha: .12),
+          blurRadius: 4,
+          offset: const Offset(0, 1),
+        ),
+      ],
+    ),
+    child: SizedBox.square(
+      dimension: 22,
+      child: Center(
+        child: Text(
+          value,
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(fontSize: 15, height: 1),
+        ),
+      ),
+    ),
+  );
 }

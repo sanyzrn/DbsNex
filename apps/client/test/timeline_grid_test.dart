@@ -277,8 +277,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('note-emoji-quick-❤️')), findsOneWidget);
     expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-quick-👍')), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-emoji-quick-😂')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('note-emoji-more')));
     await tester.pumpAndSettle();
+    for (final emoji in NoteEmoji.all) {
+      expect(find.byKey(ValueKey('note-emoji-pick-$emoji')), findsOneWidget);
+    }
     await tester.tap(find.byKey(const ValueKey('note-emoji-pick-😊')));
     await tester.pumpAndSettle();
     expect(find.text('😊'), findsOneWidget);

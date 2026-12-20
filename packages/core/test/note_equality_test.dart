@@ -9,10 +9,10 @@ import 'package:test/test.dart';
 /// collection row can draw — above all the AI-derived ones, which the
 /// database does not always announce with `rev` or `updatedAt`.
 void main() {
-  test('the quick row is a subset of 100 distinct marks', () {
-    expect(NoteEmoji.quick.length, 6);
-    expect(NoteEmoji.all.length, 100);
-    expect(NoteEmoji.all.toSet(), hasLength(100));
+  test('the quick row is a subset of 20 distinct marks', () {
+    expect(NoteEmoji.quick, ['🔥', '❤️', '👍']);
+    expect(NoteEmoji.all.length, 20);
+    expect(NoteEmoji.all.toSet(), hasLength(20));
     expect(NoteEmoji.all, containsAll(NoteEmoji.quick));
     for (final emoji in NoteEmoji.all) {
       expect(NoteEmoji.accepts(emoji), isTrue);

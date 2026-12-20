@@ -4,6 +4,57 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 void main() {
+  testWidgets(
+    'emoji settles on change, fades out and respects reduced motion',
+    (tester) async {
+      Future<void> show(String? emoji, {bool reduced = false}) =>
+          tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(disableAnimations: reduced),
+                child: Center(
+                  child: NexNoteEmojiBadge(
+                    emoji: emoji,
+                    child: const SizedBox(width: 200, height: 72),
+                  ),
+                ),
+              ),
+            ),
+          );
+      final badge = find.byKey(const ValueKey('note-emoji-badge'));
+      double opacity() => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(of: badge, matching: find.byType(FadeTransition))
+                .first,
+          )
+          .opacity
+          .value;
+      await show(null);
+      await show('🔥');
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(opacity(), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(badge);
+      await show('👍');
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.text('🔥'), findsOneWidget);
+      expect(find.text('👍'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(badge), rect);
+      await show(null);
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(opacity(), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(badge, findsNothing);
+      await show('❤️', reduced: true);
+      expect(opacity(), 1);
+      await show(null, reduced: true);
+      await tester.pump();
+      expect(badge, findsNothing);
+    },
+  );
+
   for (final rtl in [false, true]) {
     for (final dark in [false, true]) {
       for (final density in NexCardDensity.values) {

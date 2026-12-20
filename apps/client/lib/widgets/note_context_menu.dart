@@ -117,7 +117,11 @@ class _NoteContextMenuState extends State<NoteContextMenu>
 
   void _close([VoidCallback? action]) => _dismiss(action);
 
-  void _dismiss(VoidCallback? action, {bool afterCardPaint = false}) {
+  void _dismiss(
+    VoidCallback? action, {
+    bool afterCardPaint = false,
+    VoidCallback? afterReturn,
+  }) {
     final motion = _motion;
     if (!_portal.isShowing ||
         motion == null ||
@@ -131,6 +135,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
         _portal.hide();
         _previewCard = null;
       });
+      afterReturn?.call();
     }
 
     if (afterCardPaint) {
@@ -201,10 +206,15 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   void _more() {
     final select = widget.onEmoji!;
     final current = widget.emoji;
-    _dismiss(() async {
-      final picked = await showNoteEmojiPicker(context, current);
-      if (picked != null && mounted) select(picked == current ? null : picked);
-    }, afterCardPaint: true);
+    _dismiss(
+      null,
+      afterReturn: () async {
+        final picked = await showNoteEmojiPicker(context, current);
+        if (picked != null && mounted) {
+          select(picked == current ? null : picked);
+        }
+      },
+    );
   }
 
   Widget _overlay(BuildContext context) {
@@ -242,6 +252,12 @@ class _NoteContextMenuState extends State<NoteContextMenu>
       ),
     );
     final onEmoji = widget.onEmoji;
+    // Keep the action list at its natural width. The capsule has its own
+    // four 48dp targets, even when the labels need a wider menu.
+    final compactActions = ConstrainedBox(
+      constraints: nexMenuConstraints,
+      child: actions,
+    );
     final strip = NoteEmojiStrip(
       selected: widget.emoji,
       onSelect: _choose,
@@ -257,18 +273,17 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                     children: [
                       strip,
                       const SizedBox(height: NexSpacing.sm),
-                      actions,
+                      compactActions,
                     ],
                   ),
                 );
               }
               return Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   strip,
                   const SizedBox(height: NexSpacing.sm),
-                  Flexible(child: actions),
+                  Flexible(child: compactActions),
                 ],
               );
             },
@@ -302,7 +317,6 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                       safe: safe,
                       above: above,
                       direction: direction,
-                      withEmoji: onEmoji != null,
                       pointerX: _pointerX,
                       progress: progress,
                     ),

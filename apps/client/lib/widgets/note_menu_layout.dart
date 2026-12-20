@@ -32,7 +32,6 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     required this.safe,
     required this.above,
     required this.direction,
-    required this.withEmoji,
     required this.pointerX,
     required this.progress,
   });
@@ -42,7 +41,6 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
   final Rect safe;
   final bool above;
   final TextDirection direction;
-  final bool withEmoji;
   final double? pointerX;
   final double progress;
 
@@ -53,12 +51,9 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     final reserve = math.min(card.height, height / 3);
     final menu = layoutChild(
       _Part.menu,
-      (withEmoji
-              ? nexMenuConstraints.copyWith(maxWidth: 7 * nexMinTapTarget)
-              : nexMenuConstraints)
-          .enforce(
-            BoxConstraints(maxWidth: safe.width, maxHeight: height - reserve),
-          ),
+      nexMenuConstraints.enforce(
+        BoxConstraints(maxWidth: safe.width, maxHeight: height - reserve),
+      ),
     );
     final scale = math.min(
       1.0,
@@ -101,7 +96,6 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
       safe != oldDelegate.safe ||
       above != oldDelegate.above ||
       direction != oldDelegate.direction ||
-      withEmoji != oldDelegate.withEmoji ||
       pointerX != oldDelegate.pointerX ||
       progress != oldDelegate.progress;
 }

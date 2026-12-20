@@ -4,6 +4,7 @@ import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/hold_menu.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/note_context_menu.dart';
+import 'package:nex_client/widgets/note_emoji_picker.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -65,6 +66,12 @@ void main() {
           await tester.longPress(anchor);
           await tester.pumpAndSettle();
           expect(find.text(l10n.copy), findsOneWidget);
+          final panel = tester.getRect(find.byType(NexMenuPanel));
+          final strip = tester.getRect(find.byType(NoteEmojiStrip));
+          expect(panel.width, inInclusiveRange(180, 198));
+          expect(strip.width, 192);
+          expect(strip.center.dx, closeTo(panel.center.dx, .01));
+          expect(strip.bottom, lessThan(panel.top));
           expect(tester.element(child), same(element));
           separated(
             tester,
