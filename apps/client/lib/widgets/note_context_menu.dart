@@ -17,10 +17,15 @@ class NoteMenuEntry {
     this.label,
     this.icon,
     this.subtitle,
+    this.afterCardPaint = false,
   });
 
   final NexHoldAction action;
   final VoidCallback onPressed;
+
+  /// Run after the lifted card has painted back in its original slot.
+  /// Only actions that need to sample that slot should opt in.
+  final bool afterCardPaint;
 
   /// Overrides for a line whose words depend on the note — Unpin for a
   /// pinned note, Collapse for an expanded card.
@@ -105,7 +110,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     motion.forward(from: 0);
   }
 
-  void _close([VoidCallback? action]) {
+  void _close([VoidCallback? action]) => _dismiss(action);
+
+  void _dismiss(VoidCallback? action, {bool afterCardPaint = false}) {
     final motion = _motion;
     if (!_portal.isShowing ||
         motion == null ||
@@ -121,6 +128,16 @@ class _NoteContextMenuState extends State<NoteContextMenu>
       });
     }
 
+    if (afterCardPaint) {
+      // The portal replaces the in-list card with a placeholder. Finish it
+      // now and paint the restored card before an action samples the list.
+      motion.stop();
+      finish();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) action?.call();
+      });
+      return;
+    }
     if (motion.reverseDuration == Duration.zero || motion.isDismissed) {
       finish();
     } else {
@@ -149,7 +166,8 @@ class _NoteContextMenuState extends State<NoteContextMenu>
         : theme.colorScheme.onSurface;
     return MenuItemButton(
       overflowAxis: Axis.vertical,
-      onPressed: () => _close(entry.onPressed),
+      onPressed: () =>
+          _dismiss(entry.onPressed, afterCardPaint: entry.afterCardPaint),
       style: MenuItemButton.styleFrom(
         foregroundColor: tint,
         iconColor: tint,

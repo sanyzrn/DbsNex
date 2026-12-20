@@ -53,6 +53,79 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final grid in [false, true]) {
+    testWidgets('hold-menu delete uses the actual card pixels, grid=$grid', (
+      tester,
+    ) async {
+      final h = await NexTestHarness.create(
+        preferences: {'appearance.timeline_grid': grid},
+      );
+      addTearDown(h.dispose);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await h.preferences.setShowGreeting(false);
+      await h.preferences.setShowDaySummary(false);
+      await h.services.captureText('Keep this note');
+      await h.services.captureText('Delete this note');
+      await tester.pumpWidget(h.app());
+      await tester.pumpAndSettle();
+
+      final note = find.text('Delete this note');
+      final dust = find.byKey(const ValueKey('timeline-delete-dust'));
+      Future<int> dustColors() async {
+        for (var i = 0; i < 80 && dust.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 5));
+        }
+        expect(dust, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 125));
+        final canvas = _ParticleCanvas();
+        tester
+            .widget<CustomPaint>(dust)
+            .painter!
+            .paint(canvas, tester.getSize(dust));
+        final image = canvas.atlases.single;
+        return (await tester.runAsync(() async {
+          final data = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          return {
+            for (var i = 0; i < data.lengthInBytes; i += 4) data.getUint32(i),
+          }.length;
+        }))!;
+      }
+
+      // Reproduce the phone's select → delete → Undo → hold → delete flow.
+      await tester.longPress(note);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('selection-bar')),
+          matching: find.byTooltip('Delete'),
+        ),
+      );
+      expect(await dustColors(), greaterThan(8));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(note, findsOneWidget);
+
+      await tester.longPress(note);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Delete'));
+      // A placeholder draws particles too, but its atlas has only one
+      // color. Assert that the painter actually receives card pixels.
+      expect(await dustColors(), greaterThan(8));
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+      expect(find.text('Keep this note'), findsOneWidget);
+      expect(dust, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('a second deletion preserves the first particle animation', (
     tester,
   ) async {
@@ -158,6 +231,7 @@ List<List<Color>> _drawnParticles(WidgetTester tester, Finder dust) {
 
 class _ParticleCanvas extends Fake implements Canvas {
   final colors = <List<Color>>[];
+  final atlases = <ui.Image>[];
 
   @override
   void save() {}
@@ -183,5 +257,6 @@ class _ParticleCanvas extends Fake implements Canvas {
     Paint paint,
   ) {
     this.colors.add(colors!);
+    atlases.add(atlas);
   }
 }

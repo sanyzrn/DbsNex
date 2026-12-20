@@ -388,6 +388,11 @@ extension _TimelineNoteActions on TimelineScreenState {
       NexHoldAction.delete => NoteMenuEntry(
         action,
         () => unawaited(deleteWithUndo(note)),
+        afterCardPaint:
+            !NexDesktopScope.isDesktop(menuContext) &&
+            !MediaQuery.disableAnimationsOf(menuContext) &&
+            !_searching &&
+            !widget.locked,
       ),
     };
     return [
