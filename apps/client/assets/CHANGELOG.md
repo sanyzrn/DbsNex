@@ -4,7 +4,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Word by Word keeps the keyboard open** when you start typing or clear a search.
+- **A quieter notice queue.** A slim edge represents the third notice until it moves up to show its message.
+- **Photos glide back** if you let go before closing them. The background darkens as the photo returns.
+- **Home moves back more subtly** when you open a note.
+- **Word by Word keeps the keyboard open** as the review panel slides away during a search and returns when you clear it.
 - **Queued notices block taps** on controls underneath them. Undo is available when a notice reaches the front.
 - **Medicine shows the same next dose** in the cabinet, quick view and Today throughout the scheduled minute.
 

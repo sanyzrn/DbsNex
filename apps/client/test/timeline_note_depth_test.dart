@@ -35,6 +35,7 @@ void main() {
       );
       final sheet = find.byType(NoteDetailSheet);
       double scale() => tester.widget<Transform>(depth).transform.entry(0, 0);
+      double offset() => tester.widget<Transform>(depth).transform.entry(1, 3);
       final before = tester.getRect(card);
       expect(scale(), 1);
       await tester.tap(card);
@@ -42,13 +43,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 125));
       if (!reduce) {
         expect(scale(), lessThan(1));
-        expect(scale(), greaterThan(.95));
+        expect(scale(), greaterThan(.965));
       } else {
         expect(scale(), 1);
       }
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
-      expect(scale(), closeTo(reduce ? 1 : .95, .0001));
+      expect(scale(), closeTo(reduce ? 1 : .965, .0001));
+      expect(offset(), closeTo(reduce ? 0 : 6, .0001));
       expect(
         tester.getRect(sheet).width,
         closeTo(before.width, 40),
@@ -63,11 +65,11 @@ void main() {
         await gesture.moveBy(const Offset(0, 36));
         await gesture.moveBy(const Offset(0, 35));
         await tester.pump();
-        expect(scale(), greaterThan(.95));
+        expect(scale(), greaterThan(.965));
         await tester.pump(const Duration(milliseconds: 350));
         await gesture.up();
         await tester.pumpAndSettle();
-        expect(scale(), closeTo(.95, .0001));
+        expect(scale(), closeTo(.965, .0001));
         expect(sheet, findsOneWidget);
       }
 
@@ -75,7 +77,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       if (!reduce) {
-        expect(scale(), greaterThan(.95));
+        expect(scale(), greaterThan(.965));
         expect(scale(), lessThan(1));
       } else {
         expect(scale(), 1);
@@ -83,6 +85,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
       expect(scale(), 1);
+      expect(offset(), 0);
       expect(tester.getRect(card), before);
     });
   }

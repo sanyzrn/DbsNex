@@ -15,7 +15,7 @@ void main() {
 
   for (final gallery in [false, true]) {
     testWidgets(
-      '${gallery ? 'gallery' : 'single photo'} reveals the actual route only while dragging',
+      '${gallery ? 'gallery' : 'single photo'} restores the backdrop and photo together on cancel',
       (tester) async {
         final root = GlobalKey();
         final navigator = GlobalKey<NavigatorState>();
@@ -71,6 +71,8 @@ void main() {
         expect(route.opaque, isTrue);
         expect(await topPixel(), Colors.black);
 
+        double photoY() => tester.getTopLeft(find.byType(InteractiveViewer)).dy;
+        final resting = photoY();
         final short = await tester.startGesture(const Offset(360, 250));
         await short.moveBy(const Offset(0, 40));
         await short.moveBy(const Offset(0, 25));
@@ -80,11 +82,42 @@ void main() {
 
         // A slow release below the threshold cancels the gesture.
         await tester.pump(const Duration(milliseconds: 350));
+        final dragged = photoY();
+        expect(dragged, greaterThan(resting));
         await short.up();
+        await tester.pump();
+        expect(photoY(), closeTo(dragged, .01));
+        expect(await topPixel(), underlay);
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(route.opaque, isFalse);
+        expect(photoY(), inExclusiveRange(resting, dragged));
+        final midway = await topPixel();
+        expect(midway.g, inExclusiveRange(0.0, underlay.g));
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(photoY(), closeTo(resting, .01));
         await tester.pumpAndSettle();
         expect(route.opaque, isTrue);
         expect(await topPixel(), Colors.black);
         expect(navigator.currentState!.canPop(), isTrue);
+
+        tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpAndSettle();
+        final reduced = await tester.startGesture(const Offset(360, 250));
+        await reduced.moveBy(const Offset(0, 40));
+        await reduced.moveBy(const Offset(0, 25));
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(photoY(), greaterThan(resting));
+        await reduced.up();
+        await tester.pump();
+        expect(photoY(), closeTo(resting, .01));
+        expect(route.opaque, isTrue);
+        expect(await topPixel(), Colors.black);
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue();
+        await tester.pumpAndSettle();
 
         final dismissal = await tester.startGesture(const Offset(360, 250));
         await dismissal.moveBy(const Offset(0, 45));
