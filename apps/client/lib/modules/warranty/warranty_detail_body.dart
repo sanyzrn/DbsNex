@@ -122,262 +122,264 @@ extension _WarrantyDetailBody on _WarrantyDetailPageState {
     String value(String key) => WarrantyModels.readString(body, key);
     final archived = WarrantyModels.readArchived(body);
 
-    return ListView(
-      key: const ValueKey('warranty-detail-scroll'),
-      padding: EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.xl + nexBottomInset(context),
-      ),
-      children: [
-        _WarrantyStatusCard(end: end),
-        if (archived) ...[
-          const SizedBox(height: NexSpacing.xs),
-          Text(
-            strings(context, 'archived'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: NexSpacing.lg),
-        NexShelfHeading(
-          icon: Icons.shopping_bag_outlined,
-          title: strings(context, 'identityTitle'),
+    return NexScrollFrame(
+      child: ListView(
+        key: const ValueKey('warranty-detail-scroll'),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.xl + nexBottomInset(context),
         ),
-        const SizedBox(height: NexSpacing.sm),
-        // What the product is, first: a desk asks for the brand and the
-        // model before anything else, and they were typed in the editor.
-        if (value('brand').isNotEmpty)
-          _row(
-            context,
-            Icons.local_offer_outlined,
-            strings(context, 'brand'),
-            Text(value('brand'), style: theme.textTheme.bodyLarge),
-          ),
-        if (value('model').isNotEmpty)
-          _row(
-            context,
-            Icons.devices_outlined,
-            strings(context, 'model'),
-            WarrantyFields.ltr(
-              value('model'),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        if (value('category').isNotEmpty)
-          _row(
-            context,
-            Icons.category_outlined,
-            strings(context, 'category'),
-            Text(value('category'), style: theme.textTheme.bodyLarge),
-          ),
-        if (purchased != null)
-          _row(
-            context,
-            Icons.calendar_today_outlined,
-            strings(context, 'purchasedLabel'),
+        children: [
+          _WarrantyStatusCard(end: end),
+          if (archived) ...[
+            const SizedBox(height: NexSpacing.xs),
             Text(
-              WarrantyFields.dayLabel(context, purchased),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        if (value('merchant').isNotEmpty)
-          _row(
-            context,
-            Icons.storefront_outlined,
-            strings(context, 'merchantLabel'),
-            Text(value('merchant'), style: theme.textTheme.bodyLarge),
-          ),
-        if (value('receiptRef').isNotEmpty)
-          _row(
-            context,
-            Icons.receipt_long_outlined,
-            strings(context, 'receiptLabel'),
-            WarrantyFields.ltr(
-              value('receiptRef'),
-              style: theme.textTheme.bodyLarge,
-            ),
-            trailing: _copyValue(
-              context,
-              'warranty-copy-receipt',
-              value('receiptRef'),
-            ),
-          ),
-        if (amount != null)
-          _row(
-            context,
-            Icons.payments_outlined,
-            strings(context, 'amountLabel'),
-            Text(
-              WarrantyFields.money(context, amount),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        if (value('note').isNotEmpty)
-          _row(
-            context,
-            Icons.notes_outlined,
-            strings(context, 'noteLabel'),
-            Text(value('note'), style: theme.textTheme.bodyLarge),
-          ),
-        const SizedBox(height: NexSpacing.lg),
-        NexShelfHeading(
-          icon: Icons.verified_user_outlined,
-          title: strings(context, 'supportTitle'),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        if (end != null)
-          _row(
-            context,
-            Icons.event_available_outlined,
-            strings(context, 'endsLabel'),
-            Text(
-              WarrantyFields.dayLabel(context, end),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        // A zero can only come from a record this version never wrote;
-        // a coverage of "0 months" is not a fact worth showing.
-        if (months != null && months > 0)
-          _row(
-            context,
-            Icons.timelapse_outlined,
-            strings(context, 'durationLabel'),
-            Text(
-              months == 1
-                  ? strings(context, 'oneMonth')
-                  : strings(context, 'monthCount', {'count': months}),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        if (kind.isNotEmpty)
-          _row(
-            context,
-            Icons.workspace_premium_outlined,
-            strings(context, 'kindLabel'),
-            Text(
-              WarrantyFields.coverKind(context, kind),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        if (value('company').isNotEmpty)
-          _row(
-            context,
-            Icons.business_outlined,
-            strings(context, 'companyLabel'),
-            Text(value('company'), style: theme.textTheme.bodyLarge),
-          ),
-        if (phone.isNotEmpty)
-          _row(
-            context,
-            Icons.support_agent_outlined,
-            strings(context, 'phoneLabel'),
-            WarrantyFields.ltr(phone, style: theme.textTheme.bodyLarge),
-            trailing: IconButton(
-              key: const ValueKey('warranty-copy-phone'),
-              tooltip: strings(context, 'copyPhone'),
-              icon: const Icon(Icons.copy_outlined),
-              onPressed: () => unawaited(_copyPhone(phone)),
-            ),
-          ),
-        if (value('cardNumber').isNotEmpty)
-          _row(
-            context,
-            Icons.credit_card_outlined,
-            strings(context, 'cardLabel'),
-            WarrantyFields.ltr(
-              value('cardNumber'),
-              style: theme.textTheme.bodyLarge,
-            ),
-            trailing: _copyValue(
-              context,
-              'warranty-copy-card',
-              value('cardNumber'),
-            ),
-          ),
-        if (value('serial').isNotEmpty)
-          _row(
-            context,
-            Icons.qr_code_2_outlined,
-            strings(context, 'serialLabel'),
-            WarrantyFields.ltr(
-              value('serial'),
-              style: theme.textTheme.bodyLarge,
-            ),
-            trailing: _copyValue(
-              context,
-              'warranty-copy-serial',
-              value('serial'),
-            ),
-          ),
-        if (registry.isNotEmpty)
-          _row(
-            context,
-            Icons.badge_outlined,
-            strings(context, 'registryValue'),
-            Text(
-              WarrantyFields.registry(context, registry),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ),
-        if (value('coverageType').isNotEmpty)
-          _row(
-            context,
-            Icons.label_outline,
-            strings(context, 'typeLabel'),
-            Text(value('coverageType'), style: theme.textTheme.bodyLarge),
-          ),
-        if (value('receiptRef').trim().isEmpty &&
-            value('serial').trim().isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: NexSpacing.sm),
-            child: Text(
-              strings(context, 'noProof'),
-              key: const ValueKey('warranty-no-proof'),
+              strings(context, 'archived'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
-        if (!archived) ...[
+          ],
           const SizedBox(height: NexSpacing.lg),
-          Text(
-            strings(context, 'reminderNote'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          NexShelfHeading(
+            icon: Icons.shopping_bag_outlined,
+            title: strings(context, 'identityTitle'),
           ),
-          // Opt-in: an OS alert for the end of the cover or a claim
-          // deadline. Wired to this record, so the platform cancels it when
-          // the purchase is deleted or archived. The alert names the
-          // purchase and its day — "you have a reminder" says nothing a
-          // person can act on — and the picker opens on the end date,
-          // because that is the day worth choosing around.
-          NexModuleReminderControl(
-            key: const ValueKey('warranty-reminders'),
-            store: widget.store,
-            sourceKind: WarrantyModels.warranty,
-            sourceId: widget.record.id,
-            initial: end,
-            body: end == null
-                ? null
-                : warrantyStrings(context, 'reminderBody', {
-                    'name': value('product').trim().isEmpty
-                        ? strings(context, 'detailsTitle')
-                        : value('product').trim(),
-                    'date': WarrantyFields.dayLabel(context, end),
-                  }),
+          const SizedBox(height: NexSpacing.sm),
+          // What the product is, first: a desk asks for the brand and the
+          // model before anything else, and they were typed in the editor.
+          if (value('brand').isNotEmpty)
+            _row(
+              context,
+              Icons.local_offer_outlined,
+              strings(context, 'brand'),
+              Text(value('brand'), style: theme.textTheme.bodyLarge),
+            ),
+          if (value('model').isNotEmpty)
+            _row(
+              context,
+              Icons.devices_outlined,
+              strings(context, 'model'),
+              WarrantyFields.ltr(
+                value('model'),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          if (value('category').isNotEmpty)
+            _row(
+              context,
+              Icons.category_outlined,
+              strings(context, 'category'),
+              Text(value('category'), style: theme.textTheme.bodyLarge),
+            ),
+          if (purchased != null)
+            _row(
+              context,
+              Icons.calendar_today_outlined,
+              strings(context, 'purchasedLabel'),
+              Text(
+                WarrantyFields.dayLabel(context, purchased),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          if (value('merchant').isNotEmpty)
+            _row(
+              context,
+              Icons.storefront_outlined,
+              strings(context, 'merchantLabel'),
+              Text(value('merchant'), style: theme.textTheme.bodyLarge),
+            ),
+          if (value('receiptRef').isNotEmpty)
+            _row(
+              context,
+              Icons.receipt_long_outlined,
+              strings(context, 'receiptLabel'),
+              WarrantyFields.ltr(
+                value('receiptRef'),
+                style: theme.textTheme.bodyLarge,
+              ),
+              trailing: _copyValue(
+                context,
+                'warranty-copy-receipt',
+                value('receiptRef'),
+              ),
+            ),
+          if (amount != null)
+            _row(
+              context,
+              Icons.payments_outlined,
+              strings(context, 'amountLabel'),
+              Text(
+                WarrantyFields.money(context, amount),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          if (value('note').isNotEmpty)
+            _row(
+              context,
+              Icons.notes_outlined,
+              strings(context, 'noteLabel'),
+              Text(value('note'), style: theme.textTheme.bodyLarge),
+            ),
+          const SizedBox(height: NexSpacing.lg),
+          NexShelfHeading(
+            icon: Icons.verified_user_outlined,
+            title: strings(context, 'supportTitle'),
+          ),
+          const SizedBox(height: NexSpacing.sm),
+          if (end != null)
+            _row(
+              context,
+              Icons.event_available_outlined,
+              strings(context, 'endsLabel'),
+              Text(
+                WarrantyFields.dayLabel(context, end),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          // A zero can only come from a record this version never wrote;
+          // a coverage of "0 months" is not a fact worth showing.
+          if (months != null && months > 0)
+            _row(
+              context,
+              Icons.timelapse_outlined,
+              strings(context, 'durationLabel'),
+              Text(
+                months == 1
+                    ? strings(context, 'oneMonth')
+                    : strings(context, 'monthCount', {'count': months}),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          if (kind.isNotEmpty)
+            _row(
+              context,
+              Icons.workspace_premium_outlined,
+              strings(context, 'kindLabel'),
+              Text(
+                WarrantyFields.coverKind(context, kind),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          if (value('company').isNotEmpty)
+            _row(
+              context,
+              Icons.business_outlined,
+              strings(context, 'companyLabel'),
+              Text(value('company'), style: theme.textTheme.bodyLarge),
+            ),
+          if (phone.isNotEmpty)
+            _row(
+              context,
+              Icons.support_agent_outlined,
+              strings(context, 'phoneLabel'),
+              WarrantyFields.ltr(phone, style: theme.textTheme.bodyLarge),
+              trailing: IconButton(
+                key: const ValueKey('warranty-copy-phone'),
+                tooltip: strings(context, 'copyPhone'),
+                icon: const Icon(Icons.copy_outlined),
+                onPressed: () => unawaited(_copyPhone(phone)),
+              ),
+            ),
+          if (value('cardNumber').isNotEmpty)
+            _row(
+              context,
+              Icons.credit_card_outlined,
+              strings(context, 'cardLabel'),
+              WarrantyFields.ltr(
+                value('cardNumber'),
+                style: theme.textTheme.bodyLarge,
+              ),
+              trailing: _copyValue(
+                context,
+                'warranty-copy-card',
+                value('cardNumber'),
+              ),
+            ),
+          if (value('serial').isNotEmpty)
+            _row(
+              context,
+              Icons.qr_code_2_outlined,
+              strings(context, 'serialLabel'),
+              WarrantyFields.ltr(
+                value('serial'),
+                style: theme.textTheme.bodyLarge,
+              ),
+              trailing: _copyValue(
+                context,
+                'warranty-copy-serial',
+                value('serial'),
+              ),
+            ),
+          if (registry.isNotEmpty)
+            _row(
+              context,
+              Icons.badge_outlined,
+              strings(context, 'registryValue'),
+              Text(
+                WarrantyFields.registry(context, registry),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          if (value('coverageType').isNotEmpty)
+            _row(
+              context,
+              Icons.label_outline,
+              strings(context, 'typeLabel'),
+              Text(value('coverageType'), style: theme.textTheme.bodyLarge),
+            ),
+          if (value('receiptRef').trim().isEmpty &&
+              value('serial').trim().isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: NexSpacing.sm),
+              child: Text(
+                strings(context, 'noProof'),
+                key: const ValueKey('warranty-no-proof'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (!archived) ...[
+            const SizedBox(height: NexSpacing.lg),
+            Text(
+              strings(context, 'reminderNote'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            // Opt-in: an OS alert for the end of the cover or a claim
+            // deadline. Wired to this record, so the platform cancels it when
+            // the purchase is deleted or archived. The alert names the
+            // purchase and its day — "you have a reminder" says nothing a
+            // person can act on — and the picker opens on the end date,
+            // because that is the day worth choosing around.
+            NexModuleReminderControl(
+              key: const ValueKey('warranty-reminders'),
+              store: widget.store,
+              sourceKind: WarrantyModels.warranty,
+              sourceId: widget.record.id,
+              initial: end,
+              body: end == null
+                  ? null
+                  : warrantyStrings(context, 'reminderBody', {
+                      'name': value('product').trim().isEmpty
+                          ? strings(context, 'detailsTitle')
+                          : value('product').trim(),
+                      'date': WarrantyFields.dayLabel(context, end),
+                    }),
+            ),
+          ],
+          const SizedBox(height: NexSpacing.lg),
+          WarrantyClaimsSection(
+            claims: _claims,
+            onAdd: _addClaim,
+            onDeleteClaim: _deleteClaim,
           ),
         ],
-        const SizedBox(height: NexSpacing.lg),
-        WarrantyClaimsSection(
-          claims: _claims,
-          onAdd: _addClaim,
-          onDeleteClaim: _deleteClaim,
-        ),
-      ],
+      ),
     );
   }
 }

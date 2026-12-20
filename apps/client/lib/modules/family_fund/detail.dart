@@ -210,22 +210,24 @@ class _FundDetailState extends State<FundDetail> {
             Expanded(
               child: AbsorbPointer(
                 absorbing: busy,
-                child: ListView(
-                  controller: scroll,
-                  padding: const EdgeInsets.all(NexSpacing.md),
-                  children: [
-                    NexSegmentSwap(
-                      selection: tab,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: switch (tab) {
-                          0 => monthView(),
-                          1 => membersView(),
-                          _ => loansView(),
-                        },
+                child: NexScrollFrame(
+                  child: ListView(
+                    controller: scroll,
+                    padding: const EdgeInsets.all(NexSpacing.md),
+                    children: [
+                      NexSegmentSwap(
+                        selection: tab,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: switch (tab) {
+                            0 => monthView(),
+                            1 => membersView(),
+                            _ => loansView(),
+                          },
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

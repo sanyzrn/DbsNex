@@ -175,54 +175,56 @@ class _FamilyFundsScreenState extends State<FamilyFundsScreen> {
             ),
           })
         : s(context, 'glanceNoMembers');
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.xl + NexSpacing.lg,
-      ),
-      children: [
-        if (funds.isNotEmpty)
-          NexModuleHero(
-            moduleId: 'family_fund',
-            icon: Icons.groups_outlined,
-            headline: headline,
-            caption: s(context, 'tagline'),
-            chips: [
-              s(context, 'fundsCount', {'n': funds.length}),
-              s(context, 'membersCount', {'n': members}),
-            ],
-            semanticsLabel: '$headline. ${s(context, 'tagline')}',
-          ),
-        if (unreadable > 0) ...[
-          const SizedBox(height: NexSpacing.md),
-          NexPanel(
-            title: s(context, 'loadError'),
-            icon: Icons.error_outline,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s(context, 'unreadable', {'n': unreadable})),
-                TextButton(
-                  onPressed: () => load(spinner: true),
-                  child: Text(s(context, 'retry')),
-                ),
+    return NexScrollFrame(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.xl + NexSpacing.lg,
+        ),
+        children: [
+          if (funds.isNotEmpty)
+            NexModuleHero(
+              moduleId: 'family_fund',
+              icon: Icons.groups_outlined,
+              headline: headline,
+              caption: s(context, 'tagline'),
+              chips: [
+                s(context, 'fundsCount', {'n': funds.length}),
+                s(context, 'membersCount', {'n': members}),
               ],
+              semanticsLabel: '$headline. ${s(context, 'tagline')}',
             ),
-          ),
+          if (unreadable > 0) ...[
+            const SizedBox(height: NexSpacing.md),
+            NexPanel(
+              title: s(context, 'loadError'),
+              icon: Icons.error_outline,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s(context, 'unreadable', {'n': unreadable})),
+                  TextButton(
+                    onPressed: () => load(spinner: true),
+                    child: Text(s(context, 'retry')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (funds.isNotEmpty) const SizedBox(height: NexSpacing.md),
+          for (final fund in funds)
+            Padding(
+              padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+              child: _FundCard(
+                fund: fund,
+                month: month,
+                onTap: () => unawaited(open(fund)),
+              ),
+            ),
         ],
-        if (funds.isNotEmpty) const SizedBox(height: NexSpacing.md),
-        for (final fund in funds)
-          Padding(
-            padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-            child: _FundCard(
-              fund: fund,
-              month: month,
-              onTap: () => unawaited(open(fund)),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }

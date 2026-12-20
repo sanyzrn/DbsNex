@@ -108,45 +108,47 @@ class _PeopleScreenState extends State<PeopleScreen>
                             icon: Icons.search_off_outlined,
                             message: strings(context, 'noMatches'),
                           )
-                        : ListView.builder(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                              NexSpacing.md,
-                              NexSpacing.sm,
-                              NexSpacing.md,
-                              NexSpacing.lg + nexBottomInset(context),
-                            ),
-                            itemCount: shown.length,
-                            itemBuilder: (context, index) {
-                              final person = shown[index];
-                              return NexGroupedRow(
-                                index: index,
-                                count: shown.length,
-                                child: _PersonTile(
-                                  person: person,
-                                  unit: _unit,
-                                  onMessage: () => unawaited(
-                                    showPersonMessageSheet(
-                                      context,
-                                      widget.store,
-                                      person: person.name,
-                                      unit: _unit,
+                        : NexScrollFrame(
+                            child: ListView.builder(
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                NexSpacing.md,
+                                NexSpacing.sm,
+                                NexSpacing.md,
+                                NexSpacing.lg + nexBottomInset(context),
+                              ),
+                              itemCount: shown.length,
+                              itemBuilder: (context, index) {
+                                final person = shown[index];
+                                return NexGroupedRow(
+                                  index: index,
+                                  count: shown.length,
+                                  child: _PersonTile(
+                                    person: person,
+                                    unit: _unit,
+                                    onMessage: () => unawaited(
+                                      showPersonMessageSheet(
+                                        context,
+                                        widget.store,
+                                        person: person.name,
+                                        unit: _unit,
+                                      ),
                                     ),
-                                  ),
-                                  onTap: () => unawaited(
-                                    Navigator.push(
-                                      context,
-                                      NexPageRoute<void>(
-                                        builder: (_) => PersonScreen(
-                                          store: widget.store,
-                                          personKey: person.key,
-                                          unit: _unit,
+                                    onTap: () => unawaited(
+                                      Navigator.push(
+                                        context,
+                                        NexPageRoute<void>(
+                                          builder: (_) => PersonScreen(
+                                            store: widget.store,
+                                            personKey: person.key,
+                                            unit: _unit,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
                   ),
                 ],

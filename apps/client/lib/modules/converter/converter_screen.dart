@@ -605,75 +605,80 @@ class _ConverterScreenState extends State<ConverterScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl + nexBottomInset(context),
-              ),
-              children: [
-                if (outcome != null) ...[
-                  NexModuleHero(
-                    key: const ValueKey('converter-hero'),
-                    moduleId: 'converter',
-                    icon: Icons.swap_horiz_rounded,
-                    eyebrow: outcome.eyebrow,
-                    headline: outcome.headline,
-                    caption: outcome.caption,
-                    chips: outcome.chips,
-                    // The headline alone — a number, a date — does not say
-                    // what it is; this does, once, to a screen reader.
-                    semanticsLabel: '${outcome.eyebrow}: ${outcome.headline}',
-                  ),
-                  if (outcome.note != null) ConverterNote(text: outcome.note!),
-                  const SizedBox(height: NexSpacing.md),
-                ] else if (emptyInput) ...[
-                  ConverterWaiting(
-                    key: const ValueKey('converter-waiting'),
-                    icon: _tab == ConverterTab.dates
-                        ? Icons.event_outlined
-                        : Icons.swap_horiz_rounded,
-                    message: strings(
-                      context,
-                      _tab == ConverterTab.dates ? 'dateEmpty' : 'unitEmpty',
-                    ),
-                  ),
-                  const SizedBox(height: NexSpacing.md),
-                ],
-                // Dates, units or sizes: one fades into the next (2.8.2),
-                // its height easing to the new one rather than jumping — the
-                // tabs are of very different heights. Their fields belong
-                // to this screen, so nothing typed goes with the view that
-                // leaves.
-                NexSegmentSwap(
-                  selection: _tab,
-                  resize: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _content(context),
-                  ),
+            child: NexScrollFrame(
+              cardRadius: NexRadius.xl,
+              child: ListView(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl + nexBottomInset(context),
                 ),
-                const SizedBox(height: NexSpacing.lg),
-                if (_failed)
-                  NexEmptyState(
-                    icon: Icons.error_outline,
-                    message: strings(context, 'loadError'),
-                    action: TextButton(
-                      onPressed: () => unawaited(_loadHistory()),
-                      child: Text(strings(context, 'retry')),
+                children: [
+                  if (outcome != null) ...[
+                    NexModuleHero(
+                      key: const ValueKey('converter-hero'),
+                      moduleId: 'converter',
+                      icon: Icons.swap_horiz_rounded,
+                      eyebrow: outcome.eyebrow,
+                      headline: outcome.headline,
+                      caption: outcome.caption,
+                      chips: outcome.chips,
+                      // The headline alone — a number, a date — does not say
+                      // what it is; this does, once, to a screen reader.
+                      semanticsLabel: '${outcome.eyebrow}: ${outcome.headline}',
                     ),
-                  )
-                else
-                  ConverterHistory(
-                    tab: _tab,
-                    recents: _recents,
-                    favorites: _favorites,
-                    onOpen: _restore,
-                    onRemove: (entry) => unawaited(_remove(entry)),
-                    onStar: (entry, star) => unawaited(_starEntry(entry, star)),
+                    if (outcome.note != null)
+                      ConverterNote(text: outcome.note!),
+                    const SizedBox(height: NexSpacing.md),
+                  ] else if (emptyInput) ...[
+                    ConverterWaiting(
+                      key: const ValueKey('converter-waiting'),
+                      icon: _tab == ConverterTab.dates
+                          ? Icons.event_outlined
+                          : Icons.swap_horiz_rounded,
+                      message: strings(
+                        context,
+                        _tab == ConverterTab.dates ? 'dateEmpty' : 'unitEmpty',
+                      ),
+                    ),
+                    const SizedBox(height: NexSpacing.md),
+                  ],
+                  // Dates, units or sizes: one fades into the next (2.8.2),
+                  // its height easing to the new one rather than jumping — the
+                  // tabs are of very different heights. Their fields belong
+                  // to this screen, so nothing typed goes with the view that
+                  // leaves.
+                  NexSegmentSwap(
+                    selection: _tab,
+                    resize: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _content(context),
+                    ),
                   ),
-              ],
+                  const SizedBox(height: NexSpacing.lg),
+                  if (_failed)
+                    NexEmptyState(
+                      icon: Icons.error_outline,
+                      message: strings(context, 'loadError'),
+                      action: TextButton(
+                        onPressed: () => unawaited(_loadHistory()),
+                        child: Text(strings(context, 'retry')),
+                      ),
+                    )
+                  else
+                    ConverterHistory(
+                      tab: _tab,
+                      recents: _recents,
+                      favorites: _favorites,
+                      onOpen: _restore,
+                      onRemove: (entry) => unawaited(_remove(entry)),
+                      onStar: (entry, star) =>
+                          unawaited(_starEntry(entry, star)),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

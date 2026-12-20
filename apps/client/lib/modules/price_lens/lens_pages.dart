@@ -121,38 +121,40 @@ class _LensMemoryPageState extends State<LensMemoryPage> {
                   ),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.xl,
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      bottom: NexSpacing.md,
-                    ),
-                    child: Text(
-                      s(context, 'memoryHint'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+            : NexScrollFrame(
+                child: ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.xl,
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: NexSpacing.md,
+                      ),
+                      child: Text(
+                        s(context, 'memoryHint'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                  for (final row in widget.controller.invalidMemories)
-                    LensInvalidRow(
-                      controller: widget.controller,
-                      record: row,
-                      kind: 'memory',
-                    ),
-                  for (final memory in memories)
-                    _MemoryRow(
-                      memory: memory,
-                      persian: persian,
-                      onDelete: () => _delete(memory),
-                    ),
-                ],
+                    for (final row in widget.controller.invalidMemories)
+                      LensInvalidRow(
+                        controller: widget.controller,
+                        record: row,
+                        kind: 'memory',
+                      ),
+                    for (final memory in memories)
+                      _MemoryRow(
+                        memory: memory,
+                        persian: persian,
+                        onDelete: () => _delete(memory),
+                      ),
+                  ],
+                ),
               ),
       ),
     );

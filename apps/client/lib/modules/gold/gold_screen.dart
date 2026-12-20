@@ -250,129 +250,131 @@ class _GoldScreenState extends State<GoldScreen> {
                 ),
                 icon: const Icon(Icons.save_outlined),
               ),
-        body: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-          children: [
-            const SizedBox(height: NexSpacing.md),
-            GoldWorkspace(
-              selected: _tab,
-              onChanged: (tab) {
-                if (tab == _tab) return;
-                FocusManager.instance.primaryFocus?.unfocus();
-                setState(() => _tab = tab);
-              },
-            ),
-            // Buy, and selling or melted gold, in place (2.8.2): both kept as
-            // they were left, the one chosen fading in.
-            GoldKeptTabs(
-              index: _tab == 0 ? 0 : 1,
-              builders: [
-                (context) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: NexSpacing.sm),
-                    Wrap(
-                      spacing: NexSpacing.sm,
-                      children: [
-                        IconButton(
-                          key: const ValueKey('gold-open-guide'),
-                          tooltip: strings(context, 'openGuideTip'),
-                          onPressed: () => Navigator.of(context).push(
-                            NexPageRoute<void>(
-                              builder: (_) => const GoldGuidePage(),
+        body: NexScrollFrame(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+            children: [
+              const SizedBox(height: NexSpacing.md),
+              GoldWorkspace(
+                selected: _tab,
+                onChanged: (tab) {
+                  if (tab == _tab) return;
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  setState(() => _tab = tab);
+                },
+              ),
+              // Buy, and selling or melted gold, in place (2.8.2): both kept as
+              // they were left, the one chosen fading in.
+              GoldKeptTabs(
+                index: _tab == 0 ? 0 : 1,
+                builders: [
+                  (context) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: NexSpacing.sm),
+                      Wrap(
+                        spacing: NexSpacing.sm,
+                        children: [
+                          IconButton(
+                            key: const ValueKey('gold-open-guide'),
+                            tooltip: strings(context, 'openGuideTip'),
+                            onPressed: () => Navigator.of(context).push(
+                              NexPageRoute<void>(
+                                builder: (_) => const GoldGuidePage(),
+                              ),
                             ),
+                            icon: const Icon(Icons.help_outline),
                           ),
-                          icon: const Icon(Icons.help_outline),
+                        ],
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      GoldForm(
+                        key: _formKey,
+                        initialQuote: widget.editing,
+                        store: widget.store,
+                        metadata: {
+                          'title': _title,
+                          'shop': _shop,
+                          'quoteDate': _quoteDate,
+                          'notes': _notes,
+                        },
+                        recordId: _recordId,
+                        busy: () => _saving,
+                        receipt: input != null && result != null
+                            ? GoldReceipt(
+                                input: input,
+                                result: result,
+                                showRials: _showRials,
+                                quoteDate: _quoteDate.text.trim(),
+                              )
+                            : null,
+                        onInputChanged: (input) {
+                          if (mounted) setState(() => _input = input);
+                        },
+                      ),
+                      if (!editing && !_saved)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            key: const ValueKey('gold-discard-draft'),
+                            onPressed:
+                                _saving ||
+                                    _formKey.currentState?.canDiscard != true
+                                ? null
+                                : _discard,
+                            icon: const Icon(Icons.restart_alt),
+                            label: Text(strings(context, 'discardDraft')),
+                          ),
+                        ),
+                      if (editing || _saved) ...[
+                        const SizedBox(height: NexSpacing.sm),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            key: const ValueKey('gold-new-estimate'),
+                            onPressed: () => Navigator.of(context).push(
+                              NexPageRoute<void>(
+                                builder: (_) => GoldScreen(store: widget.store),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add),
+                            label: Text(strings(context, 'newEstimate')),
+                          ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    GoldForm(
-                      key: _formKey,
-                      initialQuote: widget.editing,
-                      store: widget.store,
-                      metadata: {
-                        'title': _title,
-                        'shop': _shop,
-                        'quoteDate': _quoteDate,
-                        'notes': _notes,
-                      },
-                      recordId: _recordId,
-                      busy: () => _saving,
-                      receipt: input != null && result != null
-                          ? GoldReceipt(
-                              input: input,
-                              result: result,
-                              showRials: _showRials,
-                              quoteDate: _quoteDate.text.trim(),
-                            )
-                          : null,
-                      onInputChanged: (input) {
-                        if (mounted) setState(() => _input = input);
-                      },
-                    ),
-                    if (!editing && !_saved)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          key: const ValueKey('gold-discard-draft'),
-                          onPressed:
-                              _saving ||
-                                  _formKey.currentState?.canDiscard != true
-                              ? null
-                              : _discard,
-                          icon: const Icon(Icons.restart_alt),
-                          label: Text(strings(context, 'discardDraft')),
-                        ),
+                      const SizedBox(height: NexSpacing.md),
+                      GoldHowCalculated(
+                        open: _howOpen,
+                        onToggle: () => setState(() => _howOpen = !_howOpen),
                       ),
-                    if (editing || _saved) ...[
-                      const SizedBox(height: NexSpacing.sm),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          key: const ValueKey('gold-new-estimate'),
-                          onPressed: () => Navigator.of(context).push(
-                            NexPageRoute<void>(
-                              builder: (_) => GoldScreen(store: widget.store),
+                      const SizedBox(height: NexSpacing.md),
+                      if (input == null)
+                        Padding(
+                          padding: const EdgeInsets.all(NexSpacing.md),
+                          child: Text(
+                            strings(context, 'fixFields'),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          icon: const Icon(Icons.add),
-                          label: Text(strings(context, 'newEstimate')),
                         ),
-                      ),
                     ],
-                    const SizedBox(height: NexSpacing.md),
-                    GoldHowCalculated(
-                      open: _howOpen,
-                      onToggle: () => setState(() => _howOpen = !_howOpen),
-                    ),
-                    const SizedBox(height: NexSpacing.md),
-                    if (input == null)
-                      Padding(
-                        padding: const EdgeInsets.all(NexSpacing.md),
-                        child: Text(
-                          strings(context, 'fixFields'),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                (context) => Padding(
-                  padding: const EdgeInsets.only(top: NexSpacing.md),
-                  child: GoldMarketPanel(
-                    key: _marketKey,
-                    store: widget.store,
-                    mode: _tab == 0 ? 1 : _tab,
-                    showRials: _showRials,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: NexSpacing.xl * 2),
-          ],
+                  (context) => Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.md),
+                    child: GoldMarketPanel(
+                      key: _marketKey,
+                      store: widget.store,
+                      mode: _tab == 0 ? 1 : _tab,
+                      showRials: _showRials,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: NexSpacing.xl * 2),
+            ],
+          ),
         ),
       ),
     );

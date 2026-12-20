@@ -130,132 +130,138 @@ extension _WarrantyScreenBody on _WarrantyScreenState {
               .where((r) => WarrantyLogic.matchesQuery(r.body, query))
               .toList();
 
-    return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.sm,
-        NexSpacing.md,
-        NexSpacing.xl,
-      ),
-      children: [
-        NexModuleHero(
-          key: const ValueKey('warranty-hero'),
-          moduleId: 'warranty',
-          icon: Icons.verified_outlined,
-          eyebrow: strings(context, 'heroEyebrow'),
-          headline: split.covered.length + split.expiring.length == 0
-              ? strings(context, 'heroNoneCovered')
-              : strings(context, 'heroCovered', {
-                  'count': split.covered.length + split.expiring.length,
+    return NexScrollFrame(
+      child: ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          NexSpacing.md,
+          NexSpacing.sm,
+          NexSpacing.md,
+          NexSpacing.xl,
+        ),
+        children: [
+          NexModuleHero(
+            key: const ValueKey('warranty-hero'),
+            moduleId: 'warranty',
+            icon: Icons.verified_outlined,
+            eyebrow: strings(context, 'heroEyebrow'),
+            headline: split.covered.length + split.expiring.length == 0
+                ? strings(context, 'heroNoneCovered')
+                : strings(context, 'heroCovered', {
+                    'count': split.covered.length + split.expiring.length,
+                  }),
+            chips: [
+              if (split.expiring.isNotEmpty)
+                strings(context, 'heroExpiring', {
+                  'count': split.expiring.length,
                 }),
-          chips: [
-            if (split.expiring.isNotEmpty)
-              strings(context, 'heroExpiring', {
+              if (split.expired.isNotEmpty)
+                strings(context, 'heroExpired', {
+                  'count': split.expired.length,
+                }),
+            ],
+          ),
+          const SizedBox(height: NexSpacing.md),
+          // The 30-day list comes first: it is the reason the module exists,
+          // and it used to sit under every comfortable purchase.
+          if (split.expiring.isNotEmpty)
+            WarrantySection(
+              key: const ValueKey('warranty-section-expiring'),
+              icon: Icons.schedule_outlined,
+              title: strings(context, 'expiringTitle'),
+              note: strings(context, 'expiringNote', {
                 'count': split.expiring.length,
               }),
-            if (split.expired.isNotEmpty)
-              strings(context, 'heroExpired', {'count': split.expired.length}),
-          ],
-        ),
-        const SizedBox(height: NexSpacing.md),
-        // The 30-day list comes first: it is the reason the module exists,
-        // and it used to sit under every comfortable purchase.
-        if (split.expiring.isNotEmpty)
-          WarrantySection(
-            key: const ValueKey('warranty-section-expiring'),
-            icon: Icons.schedule_outlined,
-            title: strings(context, 'expiringTitle'),
-            note: strings(context, 'expiringNote', {
-              'count': split.expiring.length,
-            }),
-            records: split.expiring,
-            onOpen: _openDetail,
-          ),
-        if (split.covered.isNotEmpty)
-          WarrantySection(
-            key: const ValueKey('warranty-section-active'),
-            icon: Icons.verified_outlined,
-            title: strings(context, 'active'),
-            records: split.covered,
-            onOpen: _openDetail,
-          ),
-        if (split.expired.isNotEmpty) ...[
-          NexShelfHeading(
-            icon: Icons.event_busy_outlined,
-            title: strings(context, 'expired'),
-          ),
-          const SizedBox(height: NexSpacing.sm),
-          for (final record in split.expired)
-            WarrantyRow(
-              key: ValueKey('warranty-row-${record.id}'),
-              record: record,
-              onOpen: () => unawaited(_openDetail(record)),
+              records: split.expiring,
+              onOpen: _openDetail,
             ),
-          const SizedBox(height: NexSpacing.md),
-        ],
-        if (split.unknown.isNotEmpty)
-          WarrantySection(
-            icon: Icons.help_outline,
-            title: strings(context, 'unknownDate'),
-            records: split.unknown,
-            onOpen: _openDetail,
-          ),
-        if (archivedMatches.isNotEmpty) ...[
-          NexShelfHeading(
-            icon: Icons.inventory_2_outlined,
-            title: strings(context, 'archived'),
-          ),
-          const SizedBox(height: NexSpacing.sm),
-          for (final record in archivedMatches)
-            WarrantyArchivedRow(
-              key: ValueKey('warranty-archived-${record.id}'),
-              record: record,
-              onUnarchive: () => unawaited(_unarchive(record)),
-              onOpen: () => unawaited(_openDetail(record)),
+          if (split.covered.isNotEmpty)
+            WarrantySection(
+              key: const ValueKey('warranty-section-active'),
+              icon: Icons.verified_outlined,
+              title: strings(context, 'active'),
+              records: split.covered,
+              onOpen: _openDetail,
             ),
-          const SizedBox(height: NexSpacing.md),
-        ],
-        if (query.isEmpty && archived.isNotEmpty) ...[
-          Center(
-            child: TextButton.icon(
-              key: const ValueKey('warranty-archived-toggle'),
-              onPressed: () {
-                _paint(() => _showArchived = !_showArchived);
-              },
-              icon: Icon(_showArchived ? Icons.expand_less : Icons.expand_more),
-              label: Text(
-                strings(
-                  context,
-                  _showArchived ? 'hideArchived' : 'showArchived',
-                  {'count': archived.length},
-                ),
+          if (split.expired.isNotEmpty) ...[
+            NexShelfHeading(
+              icon: Icons.event_busy_outlined,
+              title: strings(context, 'expired'),
+            ),
+            const SizedBox(height: NexSpacing.sm),
+            for (final record in split.expired)
+              WarrantyRow(
+                key: ValueKey('warranty-row-${record.id}'),
+                record: record,
+                onOpen: () => unawaited(_openDetail(record)),
               ),
+            const SizedBox(height: NexSpacing.md),
+          ],
+          if (split.unknown.isNotEmpty)
+            WarrantySection(
+              icon: Icons.help_outline,
+              title: strings(context, 'unknownDate'),
+              records: split.unknown,
+              onOpen: _openDetail,
             ),
-          ),
-          if (_showArchived)
-            for (final record in archived)
+          if (archivedMatches.isNotEmpty) ...[
+            NexShelfHeading(
+              icon: Icons.inventory_2_outlined,
+              title: strings(context, 'archived'),
+            ),
+            const SizedBox(height: NexSpacing.sm),
+            for (final record in archivedMatches)
               WarrantyArchivedRow(
                 key: ValueKey('warranty-archived-${record.id}'),
                 record: record,
                 onUnarchive: () => unawaited(_unarchive(record)),
                 onOpen: () => unawaited(_openDetail(record)),
               ),
-        ],
-        if (query.isNotEmpty &&
-            visible
-                .where((r) => !WarrantyModels.readArchived(r.body))
-                .isEmpty &&
-            archivedMatches.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: NexSpacing.md),
-            child: Text(
-              strings(context, 'noResults'),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            const SizedBox(height: NexSpacing.md),
+          ],
+          if (query.isEmpty && archived.isNotEmpty) ...[
+            Center(
+              child: TextButton.icon(
+                key: const ValueKey('warranty-archived-toggle'),
+                onPressed: () {
+                  _paint(() => _showArchived = !_showArchived);
+                },
+                icon: Icon(
+                  _showArchived ? Icons.expand_less : Icons.expand_more,
+                ),
+                label: Text(
+                  strings(
+                    context,
+                    _showArchived ? 'hideArchived' : 'showArchived',
+                    {'count': archived.length},
+                  ),
+                ),
               ),
             ),
-          ),
-      ],
+            if (_showArchived)
+              for (final record in archived)
+                WarrantyArchivedRow(
+                  key: ValueKey('warranty-archived-${record.id}'),
+                  record: record,
+                  onUnarchive: () => unawaited(_unarchive(record)),
+                  onOpen: () => unawaited(_openDetail(record)),
+                ),
+          ],
+          if (query.isNotEmpty &&
+              visible
+                  .where((r) => !WarrantyModels.readArchived(r.body))
+                  .isEmpty &&
+              archivedMatches.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: NexSpacing.md),
+              child: Text(
+                strings(context, 'noResults'),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

@@ -548,140 +548,142 @@ class _HabitsScreenState extends State<HabitsScreen>
           ),
         );
       }
-      return ListView(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          NexSpacing.md,
-          NexSpacing.sm,
-          NexSpacing.md,
-          NexSpacing.xl * 3 + nexBottomInset(context),
-        ),
-        children: [
-          HabitsDayCard(
-            key: const ValueKey('habits-hero'),
-            now: now,
-            pieces: [
-              for (final row in heroToday)
-                (
-                  color: Color.lerp(
-                    habitHueOf(row.habit).base,
-                    Colors.white,
-                    0.25,
-                  )!,
-                  progress: row.habit.counted
-                      ? row.standing.todayAmount / row.habit.goal
-                      : row.standing.todayDone
-                      ? 1.0
-                      : 0.0,
-                ),
-            ],
-            done: allSections.done.length,
-            due: heroToday.length,
-            resting: allSections.resting.length + allSections.paused.length,
-            best: best,
+      return NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            NexSpacing.md,
+            NexSpacing.sm,
+            NexSpacing.md,
+            NexSpacing.xl * 3 + nexBottomInset(context),
           ),
-          if (_returnFlow.pending case final back?) ...[
-            const SizedBox(height: NexSpacing.md),
-            HabitReturnSection(
-              store: widget.store,
-              info: back,
-              onRestDone: () => setState(_returnFlow.clear),
-              onFresh: () =>
-                  setState(() => _returnFlow.startFresh(DateTime.now())),
-            ),
-          ],
-          if (_newBadges.isNotEmpty) ...[
-            const SizedBox(height: NexSpacing.md),
-            HabitNewBadgeCard(
-              badges: _newBadges,
-              onDismiss: () => setState(() => _newBadges = const []),
-            ),
-          ],
-          if (_showCelebration) ...[
-            const SizedBox(height: NexSpacing.md),
-            HabitCelebrationCard(
-              onDismiss: () => setState(() => _showCelebration = false),
-            ),
-          ],
-          const SizedBox(height: NexSpacing.md),
-          if (active.length >= 2 || filterActive) ...[
-            filterBar,
-            const SizedBox(height: NexSpacing.sm),
-          ],
-          if (filterActive && visibleRows.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: NexSpacing.xl),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.search_off_rounded,
-                    size: 36,
-                    color: Theme.of(context).colorScheme.outline,
+          children: [
+            HabitsDayCard(
+              key: const ValueKey('habits-hero'),
+              now: now,
+              pieces: [
+                for (final row in heroToday)
+                  (
+                    color: Color.lerp(
+                      habitHueOf(row.habit).base,
+                      Colors.white,
+                      0.25,
+                    )!,
+                    progress: row.habit.counted
+                        ? row.standing.todayAmount / row.habit.goal
+                        : row.standing.todayDone
+                        ? 1.0
+                        : 0.0,
                   ),
-                  const SizedBox(height: NexSpacing.sm),
-                  Text(
-                    strings(context, 'filterEmpty'),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: NexSpacing.xs),
-                  TextButton(
-                    key: const ValueKey('habits-filter-empty-clear'),
-                    onPressed: _clearFilters,
-                    child: Text(strings(context, 'filterClear')),
-                  ),
-                ],
+              ],
+              done: allSections.done.length,
+              due: heroToday.length,
+              resting: allSections.resting.length + allSections.paused.length,
+              best: best,
+            ),
+            if (_returnFlow.pending case final back?) ...[
+              const SizedBox(height: NexSpacing.md),
+              HabitReturnSection(
+                store: widget.store,
+                info: back,
+                onRestDone: () => setState(_returnFlow.clear),
+                onFresh: () =>
+                    setState(() => _returnFlow.startFresh(DateTime.now())),
               ),
-            ),
-          if (sections.todo.isNotEmpty) ...[
-            NexShelfHeading(
-              icon: Icons.radio_button_unchecked_rounded,
-              title: strings(context, 'toDo'),
-              note: strings(context, 'todaySummary', {
-                'done': allSections.done.length,
-                'total': heroToday.length,
-              }),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            for (final row in sections.todo) tile(row),
+            ],
+            if (_newBadges.isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.md),
+              HabitNewBadgeCard(
+                badges: _newBadges,
+                onDismiss: () => setState(() => _newBadges = const []),
+              ),
+            ],
+            if (_showCelebration) ...[
+              const SizedBox(height: NexSpacing.md),
+              HabitCelebrationCard(
+                onDismiss: () => setState(() => _showCelebration = false),
+              ),
+            ],
+            const SizedBox(height: NexSpacing.md),
+            if (active.length >= 2 || filterActive) ...[
+              filterBar,
+              const SizedBox(height: NexSpacing.sm),
+            ],
+            if (filterActive && visibleRows.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: NexSpacing.xl),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.search_off_rounded,
+                      size: 36,
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    Text(
+                      strings(context, 'filterEmpty'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: NexSpacing.xs),
+                    TextButton(
+                      key: const ValueKey('habits-filter-empty-clear'),
+                      onPressed: _clearFilters,
+                      child: Text(strings(context, 'filterClear')),
+                    ),
+                  ],
+                ),
+              ),
+            if (sections.todo.isNotEmpty) ...[
+              NexShelfHeading(
+                icon: Icons.radio_button_unchecked_rounded,
+                title: strings(context, 'toDo'),
+                note: strings(context, 'todaySummary', {
+                  'done': allSections.done.length,
+                  'total': heroToday.length,
+                }),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              for (final row in sections.todo) tile(row),
+            ],
+            if (sections.paused.isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.sm),
+              NexShelfHeading(
+                icon: Icons.pause_circle_outline_rounded,
+                title: strings(context, 'pauseTitle'),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              for (final row in sections.paused) tile(row),
+            ],
+            if (sections.done.isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.sm),
+              HabitSectionToggle(
+                key: const ValueKey('habits-done-toggle'),
+                icon: Icons.check_circle_rounded,
+                title: strings(context, 'doneToday'),
+                count: sections.done.length,
+                open: _showDone,
+                onTap: () => setState(() => _showDone = !_showDone),
+              ),
+              if (_showDone)
+                for (final row in sections.done) tile(row),
+            ],
+            if (sections.resting.isNotEmpty) ...[
+              const SizedBox(height: NexSpacing.sm),
+              HabitSectionToggle(
+                key: const ValueKey('habits-resting-toggle'),
+                icon: Icons.bedtime_outlined,
+                title: strings(context, 'notToday'),
+                count: sections.resting.length,
+                open: _showResting,
+                onTap: () => setState(() => _showResting = !_showResting),
+              ),
+              if (_showResting)
+                for (final row in sections.resting) tile(row),
+            ],
           ],
-          if (sections.paused.isNotEmpty) ...[
-            const SizedBox(height: NexSpacing.sm),
-            NexShelfHeading(
-              icon: Icons.pause_circle_outline_rounded,
-              title: strings(context, 'pauseTitle'),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            for (final row in sections.paused) tile(row),
-          ],
-          if (sections.done.isNotEmpty) ...[
-            const SizedBox(height: NexSpacing.sm),
-            HabitSectionToggle(
-              key: const ValueKey('habits-done-toggle'),
-              icon: Icons.check_circle_rounded,
-              title: strings(context, 'doneToday'),
-              count: sections.done.length,
-              open: _showDone,
-              onTap: () => setState(() => _showDone = !_showDone),
-            ),
-            if (_showDone)
-              for (final row in sections.done) tile(row),
-          ],
-          if (sections.resting.isNotEmpty) ...[
-            const SizedBox(height: NexSpacing.sm),
-            HabitSectionToggle(
-              key: const ValueKey('habits-resting-toggle'),
-              icon: Icons.bedtime_outlined,
-              title: strings(context, 'notToday'),
-              count: sections.resting.length,
-              open: _showResting,
-              onTap: () => setState(() => _showResting = !_showResting),
-            ),
-            if (_showResting)
-              for (final row in sections.resting) tile(row),
-          ],
-        ],
+        ),
       );
     }
 

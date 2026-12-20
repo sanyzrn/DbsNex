@@ -239,63 +239,68 @@ class _PlansPageState extends State<PlansPage> {
                 child: Text(s(context, 'retry')),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl + kMinInteractiveDimension * 2,
-              ),
-              children: [
-                if (rows.isEmpty)
-                  Text(
-                    s(context, widget.planId == null ? 'noPlans' : 'noResults'),
-                  ),
-                for (final p in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.md),
-                    child: NexPanel(
-                      title: p.title,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!p.valid)
-                            Text(s(context, 'invalid'))
-                          else ...[
-                            Text(
-                              '${s(context, 'plan_total')}: ${chequeMoney(context, p.total!, unit: 'rial')} ${s(context, 'rial')}',
-                            ),
-                            Text(
-                              s(context, 'planProgress', {
-                                'paid': p.paidCount,
-                                'total': p.count,
-                              }),
-                            ),
-                            TextButton(
-                              onPressed: busy ? null : () => edit(p),
-                              child: Text(s(context, 'editPlan')),
-                            ),
-                            if (widget.instalmentIndex case final int i
-                                when i >= 0 && i < p.count) ...[
-                              NexShelfHeading(
-                                icon: Icons.event_outlined,
-                                title: s(context, 'instalmentSelected'),
-                              ),
-                              _instalment(p, i, selected: true),
-                            ],
-                            for (var i = 0; i < p.count; i++)
-                              if (i != widget.instalmentIndex)
-                                _instalment(p, i),
-                          ],
-                          TextButton(
-                            onPressed: busy ? null : () => remove(p),
-                            child: Text(s(context, 'deletePlanAction')),
-                          ),
-                        ],
+          : NexScrollFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl + kMinInteractiveDimension * 2,
+                ),
+                children: [
+                  if (rows.isEmpty)
+                    Text(
+                      s(
+                        context,
+                        widget.planId == null ? 'noPlans' : 'noResults',
                       ),
                     ),
-                  ),
-              ],
+                  for (final p in rows)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NexSpacing.md),
+                      child: NexPanel(
+                        title: p.title,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!p.valid)
+                              Text(s(context, 'invalid'))
+                            else ...[
+                              Text(
+                                '${s(context, 'plan_total')}: ${chequeMoney(context, p.total!, unit: 'rial')} ${s(context, 'rial')}',
+                              ),
+                              Text(
+                                s(context, 'planProgress', {
+                                  'paid': p.paidCount,
+                                  'total': p.count,
+                                }),
+                              ),
+                              TextButton(
+                                onPressed: busy ? null : () => edit(p),
+                                child: Text(s(context, 'editPlan')),
+                              ),
+                              if (widget.instalmentIndex case final int i
+                                  when i >= 0 && i < p.count) ...[
+                                NexShelfHeading(
+                                  icon: Icons.event_outlined,
+                                  title: s(context, 'instalmentSelected'),
+                                ),
+                                _instalment(p, i, selected: true),
+                              ],
+                              for (var i = 0; i < p.count; i++)
+                                if (i != widget.instalmentIndex)
+                                  _instalment(p, i),
+                            ],
+                            TextButton(
+                              onPressed: busy ? null : () => remove(p),
+                              child: Text(s(context, 'deletePlanAction')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
     );
   }

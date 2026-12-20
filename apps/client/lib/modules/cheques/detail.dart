@@ -251,147 +251,153 @@ class _ChequeDetailState extends State<ChequeDetail> {
               padding: const EdgeInsets.all(NexSpacing.md),
               child: Text(s(context, 'invalid')),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl + nexBottomInset(context),
-              ),
-              children: [
-                NexPanel(
-                  title: s(context, 'status_${c.status}'),
-                  icon: Icons.receipt_long_outlined,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '${s(context, c.direction)} · ${s(context, c.purpose)}',
-                      ),
-                      const SizedBox(height: NexSpacing.md),
-                      _money(c, 'amount', c.face!),
-                      _money(c, 'paid', c.paid),
-                      _money(c, 'remaining', c.remaining),
-                      if (c.actionDay != null)
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl + nexBottomInset(context),
+                ),
+                children: [
+                  NexPanel(
+                    title: s(context, 'status_${c.status}'),
+                    icon: Icons.receipt_long_outlined,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         Text(
-                          '${s(context, c.purpose == 'guarantee' ? 'followUp' : 'due')}: ${nexModuleDateLabel(context, c.actionDay!)}',
+                          '${s(context, c.direction)} · ${s(context, c.purpose)}',
                         ),
-                      for (final key in [
-                        'bank',
-                        'account',
-                        'number',
-                        'sayad',
-                        'note',
-                      ])
-                        if (c.text(key).isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: NexSpacing.sm),
-                            child: NexTextDirection(
-                              text: c.text(key),
-                              child: Text('${s(context, key)}: ${c.text(key)}'),
-                            ),
-                          ),
-                      const SizedBox(height: NexSpacing.md),
-                      Text(
-                        '${s(context, 'sayadState')}: ${s(context, 'sayad_${c.text('sayadState')}')}',
-                      ),
-                      if (chequeDay(c.raw['sayadCheckedDay'])
-                          case final DateTime checked)
-                        Text(nexModuleDateLabel(context, checked)),
-                      Text(
-                        s(context, 'sayadNotice'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: NexSpacing.md),
-                if (c.events.length < 500) ...[
-                  if (!c.closed &&
-                      c.purpose == 'payment' &&
-                      c.remaining > BigInt.zero)
-                    FilledButton.icon(
-                      key: const ValueKey('cheque-settle'),
-                      onPressed: _busy
-                          ? null
-                          : () => Navigator.of(context).push<void>(
-                              NexPageRoute(
-                                builder: (_) => chequePrivateRoute(
-                                  context,
-                                  ChequeEventEditor(
-                                    repo: widget.repo,
-                                    cheque: c,
-                                    payment: true,
-                                  ),
-                                ),
-                              ),
-                            ),
-                      icon: const Icon(Icons.payments_outlined),
-                      label: Text(s(context, 'settle')),
-                    ),
-                  if (c.remaining > BigInt.zero)
-                    TextButton.icon(
-                      key: const ValueKey('cheque-status'),
-                      onPressed: _busy
-                          ? null
-                          : () => Navigator.of(context).push<void>(
-                              NexPageRoute(
-                                builder: (_) => chequePrivateRoute(
-                                  context,
-                                  ChequeEventEditor(
-                                    repo: widget.repo,
-                                    cheque: c,
-                                    payment: false,
-                                  ),
-                                ),
-                              ),
-                            ),
-                      icon: const Icon(Icons.swap_horiz),
-                      label: Text(s(context, 'statusChange')),
-                    ),
-                ] else
-                  Text(s(context, 'eventLimit')),
-                const SizedBox(height: NexSpacing.md),
-                NexShelfHeading(
-                  icon: Icons.history,
-                  title: s(context, 'history'),
-                ),
-                if (c.events.isEmpty) Text(s(context, 'noHistory')),
-                if (c.locked)
-                  TextButton.icon(
-                    onPressed: _busy ? null : () => _reverse(c),
-                    icon: const Icon(Icons.undo),
-                    label: Text(s(context, 'reverse')),
-                  ),
-                for (final e in c.events.reversed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-                    child: NexPanel(
-                      title:
-                          '${e['kind'] == 'payment' ? s(context, 'paymentEvent') : s(context, 'status_${e['next']}')}${e['voided'] == true ? ' · ${s(context, 'voided')}' : ''}',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                        const SizedBox(height: NexSpacing.md),
+                        _money(c, 'amount', c.face!),
+                        _money(c, 'paid', c.paid),
+                        _money(c, 'remaining', c.remaining),
+                        if (c.actionDay != null)
                           Text(
-                            nexModuleDateLabel(context, chequeDay(e['day'])!),
+                            '${s(context, c.purpose == 'guarantee' ? 'followUp' : 'due')}: ${nexModuleDateLabel(context, c.actionDay!)}',
                           ),
-                          if (e['kind'] == 'payment')
-                            Text(
-                              '${chequeMoney(context, chequeAmount(e['amountRial'])!, unit: c.unit)} ${s(context, c.unit)}',
+                        for (final key in [
+                          'bank',
+                          'account',
+                          'number',
+                          'sayad',
+                          'note',
+                        ])
+                          if (c.text(key).isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: NexSpacing.sm,
+                              ),
+                              child: NexTextDirection(
+                                text: c.text(key),
+                                child: Text(
+                                  '${s(context, key)}: ${c.text(key)}',
+                                ),
+                              ),
                             ),
-                          if (e['target'] is String &&
-                              (e['target'] as String).isNotEmpty)
-                            Text(e['target'] as String),
-                          if ((e['note'] as String).isNotEmpty)
-                            NexTextDirection(
-                              text: e['note'] as String,
-                              child: Text(e['note'] as String),
-                            ),
-                        ],
-                      ),
+                        const SizedBox(height: NexSpacing.md),
+                        Text(
+                          '${s(context, 'sayadState')}: ${s(context, 'sayad_${c.text('sayadState')}')}',
+                        ),
+                        if (chequeDay(c.raw['sayadCheckedDay'])
+                            case final DateTime checked)
+                          Text(nexModuleDateLabel(context, checked)),
+                        Text(
+                          s(context, 'sayadNotice'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
-              ],
+                  const SizedBox(height: NexSpacing.md),
+                  if (c.events.length < 500) ...[
+                    if (!c.closed &&
+                        c.purpose == 'payment' &&
+                        c.remaining > BigInt.zero)
+                      FilledButton.icon(
+                        key: const ValueKey('cheque-settle'),
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                NexPageRoute(
+                                  builder: (_) => chequePrivateRoute(
+                                    context,
+                                    ChequeEventEditor(
+                                      repo: widget.repo,
+                                      cheque: c,
+                                      payment: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                        icon: const Icon(Icons.payments_outlined),
+                        label: Text(s(context, 'settle')),
+                      ),
+                    if (c.remaining > BigInt.zero)
+                      TextButton.icon(
+                        key: const ValueKey('cheque-status'),
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                NexPageRoute(
+                                  builder: (_) => chequePrivateRoute(
+                                    context,
+                                    ChequeEventEditor(
+                                      repo: widget.repo,
+                                      cheque: c,
+                                      payment: false,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                        icon: const Icon(Icons.swap_horiz),
+                        label: Text(s(context, 'statusChange')),
+                      ),
+                  ] else
+                    Text(s(context, 'eventLimit')),
+                  const SizedBox(height: NexSpacing.md),
+                  NexShelfHeading(
+                    icon: Icons.history,
+                    title: s(context, 'history'),
+                  ),
+                  if (c.events.isEmpty) Text(s(context, 'noHistory')),
+                  if (c.locked)
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _reverse(c),
+                      icon: const Icon(Icons.undo),
+                      label: Text(s(context, 'reverse')),
+                    ),
+                  for (final e in c.events.reversed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                      child: NexPanel(
+                        title:
+                            '${e['kind'] == 'payment' ? s(context, 'paymentEvent') : s(context, 'status_${e['next']}')}${e['voided'] == true ? ' · ${s(context, 'voided')}' : ''}',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              nexModuleDateLabel(context, chequeDay(e['day'])!),
+                            ),
+                            if (e['kind'] == 'payment')
+                              Text(
+                                '${chequeMoney(context, chequeAmount(e['amountRial'])!, unit: c.unit)} ${s(context, c.unit)}',
+                              ),
+                            if (e['target'] is String &&
+                                (e['target'] as String).isNotEmpty)
+                              Text(e['target'] as String),
+                            if ((e['note'] as String).isNotEmpty)
+                              NexTextDirection(
+                                text: e['note'] as String,
+                                child: Text(e['note'] as String),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
     );
   }

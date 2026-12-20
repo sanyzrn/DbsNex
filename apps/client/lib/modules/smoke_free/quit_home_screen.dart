@@ -123,57 +123,59 @@ class _QuitHomeScreenState extends State<QuitHomeScreen>
                   ),
                 ],
               )
-            : ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.xl * 3 + nexBottomInset(context),
+            : NexScrollFrame(
+                child: ListView(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.xl * 3 + nexBottomInset(context),
+                  ),
+                  children: [
+                    if (running.isNotEmpty) ...[
+                      _QuitHero(running: running, store: widget.store),
+                      const SizedBox(height: NexSpacing.md),
+                      NexShelfHeading(
+                        icon: Icons.self_improvement_outlined,
+                        title: strings(context, 'activeHeading'),
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      for (final (i, a) in running.indexed)
+                        NexGroupedRow(
+                          index: i,
+                          count: running.length,
+                          child: _HabitTile(attempt: a, store: widget.store),
+                        ),
+                    ],
+                    if (planned.isNotEmpty) ...[
+                      const SizedBox(height: NexSpacing.md),
+                      NexShelfHeading(
+                        icon: Icons.event_outlined,
+                        title: strings(context, 'plannedHeading'),
+                      ),
+                      for (final (i, a) in planned.indexed)
+                        NexGroupedRow(
+                          index: i,
+                          count: planned.length,
+                          child: _HabitTile(attempt: a, store: widget.store),
+                        ),
+                    ],
+                    if (ended.isNotEmpty) ...[
+                      const SizedBox(height: NexSpacing.lg),
+                      NexShelfHeading(
+                        icon: Icons.history_outlined,
+                        title: strings(context, 'endedHeading'),
+                      ),
+                      const SizedBox(height: NexSpacing.sm),
+                      for (final (i, a) in ended.indexed)
+                        NexGroupedRow(
+                          index: i,
+                          count: ended.length,
+                          child: _HabitTile(attempt: a, store: widget.store),
+                        ),
+                    ],
+                  ],
                 ),
-                children: [
-                  if (running.isNotEmpty) ...[
-                    _QuitHero(running: running, store: widget.store),
-                    const SizedBox(height: NexSpacing.md),
-                    NexShelfHeading(
-                      icon: Icons.self_improvement_outlined,
-                      title: strings(context, 'activeHeading'),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    for (final (i, a) in running.indexed)
-                      NexGroupedRow(
-                        index: i,
-                        count: running.length,
-                        child: _HabitTile(attempt: a, store: widget.store),
-                      ),
-                  ],
-                  if (planned.isNotEmpty) ...[
-                    const SizedBox(height: NexSpacing.md),
-                    NexShelfHeading(
-                      icon: Icons.event_outlined,
-                      title: strings(context, 'plannedHeading'),
-                    ),
-                    for (final (i, a) in planned.indexed)
-                      NexGroupedRow(
-                        index: i,
-                        count: planned.length,
-                        child: _HabitTile(attempt: a, store: widget.store),
-                      ),
-                  ],
-                  if (ended.isNotEmpty) ...[
-                    const SizedBox(height: NexSpacing.lg),
-                    NexShelfHeading(
-                      icon: Icons.history_outlined,
-                      title: strings(context, 'endedHeading'),
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    for (final (i, a) in ended.indexed)
-                      NexGroupedRow(
-                        index: i,
-                        count: ended.length,
-                        child: _HabitTile(attempt: a, store: widget.store),
-                      ),
-                  ],
-                ],
               ),
         () => unawaited(_load()),
       ),

@@ -97,8 +97,7 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Resumed the next morning: reread the day. The armed midnight stays
-    // armed; a date change alone never reschedules it.
+    // Refresh on resume without rescheduling the armed midnight timer.
     if (state == AppLifecycleState.resumed) {
       _dayClock?.checkNow();
     }
@@ -669,62 +668,64 @@ class _InstallmentsHomeState extends State<InstallmentsHome>
           : Builder(
               builder: (context) {
                 final solar = widget.store.solarCalendar;
-                return ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    NexSpacing.md,
-                    NexSpacing.md,
-                    NexSpacing.md,
-                    NexSpacing.xl +
-                        nexBottomInset(context) +
-                        kMinInteractiveDimension * 2,
-                  ),
-                  children: [
-                    _hero(totals.next, totals.overdue),
-                    const SizedBox(height: NexSpacing.md),
-                    instalmentHomeSummary(
-                      context,
-                      totals,
-                      _settings.irrUnit.key,
+                return NexScrollFrame(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      NexSpacing.md,
+                      NexSpacing.md,
+                      NexSpacing.md,
+                      NexSpacing.xl +
+                          nexBottomInset(context) +
+                          kMinInteractiveDimension * 2,
                     ),
-                    const SizedBox(height: NexSpacing.md),
-                    _filterRow(s, solar),
-                    const SizedBox(height: NexSpacing.md),
-                    if (_view == 'timeline') ...[
-                      if (visible.isEmpty && others.isEmpty)
-                        Text(s(context, 'noMatches')),
-                      ..._grouped(visible),
-                    ] else ...[
-                      if (visiblePlans.isEmpty && others.isEmpty)
-                        Text(s(context, 'noMatches')),
-                      for (final plan in visiblePlans)
-                        InstallmentPlanCard(
-                          key: ValueKey(
-                            'installments-plan-${plan.record.kind}-${plan.record.id}',
-                          ),
-                          plan: plan,
-                          onTap: () => _openRecord(plan.record),
-                          onPay: plan.next == null
-                              ? null
-                              : () => _payPlan(plan),
-                        ),
-                    ],
-                    if (others.isNotEmpty) ...[
+                    children: [
+                      _hero(totals.next, totals.overdue),
                       const SizedBox(height: NexSpacing.md),
-                      NexShelfHeading(
-                        icon: Icons.folder_outlined,
-                        title: s(context, 'otherRecords'),
+                      instalmentHomeSummary(
+                        context,
+                        totals,
+                        _settings.irrUnit.key,
                       ),
-                      for (final record in others)
-                        InstallmentRecordTile(
-                          key: ValueKey(
-                            'installments-record-${record.kind}-${record.id}',
+                      const SizedBox(height: NexSpacing.md),
+                      _filterRow(s, solar),
+                      const SizedBox(height: NexSpacing.md),
+                      if (_view == 'timeline') ...[
+                        if (visible.isEmpty && others.isEmpty)
+                          Text(s(context, 'noMatches')),
+                        ..._grouped(visible),
+                      ] else ...[
+                        if (visiblePlans.isEmpty && others.isEmpty)
+                          Text(s(context, 'noMatches')),
+                        for (final plan in visiblePlans)
+                          InstallmentPlanCard(
+                            key: ValueKey(
+                              'installments-plan-${plan.record.kind}-${plan.record.id}',
+                            ),
+                            plan: plan,
+                            onTap: () => _openRecord(plan.record),
+                            onPay: plan.next == null
+                                ? null
+                                : () => _payPlan(plan),
                           ),
-                          record: record,
-                          today: _today,
-                          onTap: () => _openRecord(record),
+                      ],
+                      if (others.isNotEmpty) ...[
+                        const SizedBox(height: NexSpacing.md),
+                        NexShelfHeading(
+                          icon: Icons.folder_outlined,
+                          title: s(context, 'otherRecords'),
                         ),
+                        for (final record in others)
+                          InstallmentRecordTile(
+                            key: ValueKey(
+                              'installments-record-${record.kind}-${record.id}',
+                            ),
+                            record: record,
+                            today: _today,
+                            onTap: () => _openRecord(record),
+                          ),
+                      ],
                     ],
-                  ],
+                  ),
                 );
               },
             ),

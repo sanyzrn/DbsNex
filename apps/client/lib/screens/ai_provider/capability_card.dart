@@ -76,7 +76,7 @@ class _CapabilityCard extends StatelessWidget {
       key: const ValueKey('ai-capability-card'),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(_providerCardRadius),
       ),
       padding: const EdgeInsets.all(NexSpacing.md),
       child: Column(

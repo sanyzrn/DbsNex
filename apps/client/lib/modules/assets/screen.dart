@@ -308,54 +308,56 @@ class _AssetsScreenState extends State<AssetsScreen>
     ),
   );
 
-  Widget privacy() => ListView(
-    padding: const EdgeInsets.all(NexSpacing.md),
-    children: [
-      NexModuleHero(
-        moduleId: 'assets',
-        icon: Icons.lock_outline,
-        headline: s('privateTitle'),
-        caption: s(
-          ready
-              ? 'privateHint'
-              : secureFailed
-              ? 'secureError'
-              : 'securing',
-        ),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FilledButton.icon(
-            key: const ValueKey('assets-reveal'),
-            onPressed: ready
-                ? reveal
+  Widget privacy() => NexScrollFrame(
+    child: ListView(
+      padding: const EdgeInsets.all(NexSpacing.md),
+      children: [
+        NexModuleHero(
+          moduleId: 'assets',
+          icon: Icons.lock_outline,
+          headline: s('privateTitle'),
+          caption: s(
+            ready
+                ? 'privateHint'
                 : secureFailed
-                ? () {
-                    setState(() => secureFailed = false);
-                    unawaited(protect());
-                  }
-                : null,
-            icon: ready
-                ? const Icon(Icons.visibility_outlined)
-                : secureFailed
-                ? const Icon(Icons.refresh)
-                : const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-            label: Text(
-              s(
-                ready
-                    ? 'reveal'
-                    : secureFailed
-                    ? 'retry'
-                    : 'securingShort',
+                ? 'secureError'
+                : 'securing',
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              key: const ValueKey('assets-reveal'),
+              onPressed: ready
+                  ? reveal
+                  : secureFailed
+                  ? () {
+                      setState(() => secureFailed = false);
+                      unawaited(protect());
+                    }
+                  : null,
+              icon: ready
+                  ? const Icon(Icons.visibility_outlined)
+                  : secureFailed
+                  ? const Icon(Icons.refresh)
+                  : const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+              label: Text(
+                s(
+                  ready
+                      ? 'reveal'
+                      : secureFailed
+                      ? 'retry'
+                      : 'securingShort',
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   Widget workspace() {
@@ -385,20 +387,22 @@ class _AssetsScreenState extends State<AssetsScreen>
             absorbing: writing,
             child: NexSegmentSwap(
               selection: tab,
-              child: ListView(
-                key: PageStorageKey(tab),
-                padding: const EdgeInsets.all(NexSpacing.md),
-                children: [
-                  if (ledger.damaged) ...[
-                    damagedNotice(),
-                    const SizedBox(height: NexSpacing.md),
+              child: NexScrollFrame(
+                child: ListView(
+                  key: PageStorageKey(tab),
+                  padding: const EdgeInsets.all(NexSpacing.md),
+                  children: [
+                    if (ledger.damaged) ...[
+                      damagedNotice(),
+                      const SizedBox(height: NexSpacing.md),
+                    ],
+                    ...switch (tab) {
+                      0 => holdingsView(),
+                      1 => pricesView(),
+                      _ => goalsView(),
+                    },
                   ],
-                  ...switch (tab) {
-                    0 => holdingsView(),
-                    1 => pricesView(),
-                    _ => goalsView(),
-                  },
-                ],
+                ),
               ),
             ),
           ),

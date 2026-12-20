@@ -260,10 +260,14 @@ class _WhatsNewScreenState extends State<WhatsNewScreen>
                 }),
         ),
     ];
-    return ListView.builder(
-      padding: EdgeInsets.only(bottom: NexSpacing.xl + nexBottomInset(context)),
-      itemCount: rows.length,
-      itemBuilder: (context, i) => rows[i](),
+    return NexScrollFrame(
+      child: ListView.builder(
+        padding: EdgeInsets.only(
+          bottom: NexSpacing.xl + nexBottomInset(context),
+        ),
+        itemCount: rows.length,
+        itemBuilder: (context, i) => rows[i](),
+      ),
     );
   }
 

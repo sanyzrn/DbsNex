@@ -186,41 +186,43 @@ class _MedicineExpiryPageState extends State<MedicineExpiryPage> {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl,
-              ),
-              children: [
-                Text(
-                  strings(context, 'expiryIntro'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+          : NexScrollFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl,
                 ),
-                const SizedBox(height: NexSpacing.md),
-                if (expired.isNotEmpty) ...[
+                children: [
                   Text(
-                    strings(context, 'expiredSection'),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.error,
+                    strings(context, 'expiryIntro'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  for (final entry in expired)
-                    _row(context, entry, expired: true),
                   const SizedBox(height: NexSpacing.md),
+                  if (expired.isNotEmpty) ...[
+                    Text(
+                      strings(context, 'expiredSection'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                    for (final entry in expired)
+                      _row(context, entry, expired: true),
+                    const SizedBox(height: NexSpacing.md),
+                  ],
+                  if (soon.isNotEmpty) ...[
+                    Text(
+                      strings(context, 'soonSection'),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    for (final entry in soon)
+                      _row(context, entry, expired: false),
+                  ],
                 ],
-                if (soon.isNotEmpty) ...[
-                  Text(
-                    strings(context, 'soonSection'),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  for (final entry in soon)
-                    _row(context, entry, expired: false),
-                ],
-              ],
+              ),
             ),
     );
   }

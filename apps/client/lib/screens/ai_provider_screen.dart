@@ -30,6 +30,8 @@ part 'ai_provider/provider_widgets.dart';
 /// capabilities that had nothing behind them: the only adapters were a no-op
 /// and a local heuristic, so "Summarization: on" changed nothing a user could
 /// see. A provider makes those switches mean something.
+const _providerCardRadius = NexRadius.lg;
+
 class AiProviderScreen extends StatefulWidget {
   const AiProviderScreen({
     super.key,
@@ -330,7 +332,7 @@ class _AiProviderScreenState extends State<AiProviderScreen> {
       ),
       body: NexScrollFrame(
         cardInset: NexSpacing.lg,
-        cardRadius: NexRadius.md,
+        cardRadius: _providerCardRadius,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             NexSpacing.lg,

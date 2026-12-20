@@ -37,129 +37,131 @@ extension _ParkingDetailBody on _ParkingDetailPageState {
           ? const Center(child: CircularProgressIndicator())
           : _loadFailed || body == null
           ? _readError()
-          : ListView(
-              padding: const EdgeInsets.all(NexSpacing.md),
-              children: [
-                NexPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _row(
-                        context,
-                        Icons.place_outlined,
-                        strings(context, 'placeLabel'),
-                        ParkingModels.readString(body, 'place'),
-                      ),
-                      _row(
-                        context,
-                        Icons.directions_car_outlined,
-                        strings(context, 'vehicleLabel'),
-                        ParkingModels.readString(body, 'vehicle'),
-                      ),
-                      _row(
-                        context,
-                        Icons.layers_outlined,
-                        strings(context, 'floorLabel'),
-                        ParkingModels.readString(body, 'floor'),
-                      ),
-                      _row(
-                        context,
-                        Icons.grid_on_outlined,
-                        strings(context, 'spotLabel'),
-                        ParkingModels.readString(body, 'spot'),
-                      ),
-                      _row(
-                        context,
-                        Icons.flag_outlined,
-                        strings(context, 'landmarkLabel'),
-                        ParkingModels.readString(body, 'landmark'),
-                      ),
-                      _row(
-                        context,
-                        Icons.my_location_outlined,
-                        strings(context, 'coordinatesLabel'),
-                        _coordinates(body),
-                      ),
-                      _row(
-                        context,
-                        Icons.schedule,
-                        strings(context, 'startedLabel'),
-                        _when(body, 'startedAt', context),
-                      ),
-                      _row(
-                        context,
-                        Icons.event_available,
-                        strings(context, 'foundLabel'),
-                        _when(body, 'foundAt', context),
-                      ),
-                      _row(
-                        context,
-                        Icons.timelapse,
-                        strings(context, 'durationLabel'),
-                        !ParkingLogic.knownDuration(body)
-                            ? strings(context, 'unknownDate')
-                            : ParkingFields.duration(
-                                context,
-                                strings,
-                                ParkingLogic.elapsedOf(body, DateTime.now()),
-                              ),
-                      ),
-                      if (ParkingModels.readDate(body, 'expiresAt') != null)
+          : NexScrollFrame(
+              child: ListView(
+                padding: const EdgeInsets.all(NexSpacing.md),
+                children: [
+                  NexPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         _row(
                           context,
-                          Icons.timer_outlined,
-                          strings(context, 'expiryLabel'),
-                          _when(body, 'expiresAt', context),
+                          Icons.place_outlined,
+                          strings(context, 'placeLabel'),
+                          ParkingModels.readString(body, 'place'),
                         ),
-                    ],
-                  ),
-                ),
-                if (active) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: NexSpacing.md),
-                    child: FilledButton.icon(
-                      key: const ValueKey('parking-found'),
-                      onPressed: () => unawaited(_found()),
-                      icon: const Icon(Icons.directions_car_outlined),
-                      label: Text(strings(context, 'foundMyCar')),
+                        _row(
+                          context,
+                          Icons.directions_car_outlined,
+                          strings(context, 'vehicleLabel'),
+                          ParkingModels.readString(body, 'vehicle'),
+                        ),
+                        _row(
+                          context,
+                          Icons.layers_outlined,
+                          strings(context, 'floorLabel'),
+                          ParkingModels.readString(body, 'floor'),
+                        ),
+                        _row(
+                          context,
+                          Icons.grid_on_outlined,
+                          strings(context, 'spotLabel'),
+                          ParkingModels.readString(body, 'spot'),
+                        ),
+                        _row(
+                          context,
+                          Icons.flag_outlined,
+                          strings(context, 'landmarkLabel'),
+                          ParkingModels.readString(body, 'landmark'),
+                        ),
+                        _row(
+                          context,
+                          Icons.my_location_outlined,
+                          strings(context, 'coordinatesLabel'),
+                          _coordinates(body),
+                        ),
+                        _row(
+                          context,
+                          Icons.schedule,
+                          strings(context, 'startedLabel'),
+                          _when(body, 'startedAt', context),
+                        ),
+                        _row(
+                          context,
+                          Icons.event_available,
+                          strings(context, 'foundLabel'),
+                          _when(body, 'foundAt', context),
+                        ),
+                        _row(
+                          context,
+                          Icons.timelapse,
+                          strings(context, 'durationLabel'),
+                          !ParkingLogic.knownDuration(body)
+                              ? strings(context, 'unknownDate')
+                              : ParkingFields.duration(
+                                  context,
+                                  strings,
+                                  ParkingLogic.elapsedOf(body, DateTime.now()),
+                                ),
+                        ),
+                        if (ParkingModels.readDate(body, 'expiresAt') != null)
+                          _row(
+                            context,
+                            Icons.timer_outlined,
+                            strings(context, 'expiryLabel'),
+                            _when(body, 'expiresAt', context),
+                          ),
+                      ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: NexSpacing.xs),
-                    child: Text(
-                      strings(context, 'reminderNote'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  if (active) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: NexSpacing.md),
+                      child: FilledButton.icon(
+                        key: const ValueKey('parking-found'),
+                        onPressed: () => unawaited(_found()),
+                        icon: const Icon(Icons.directions_car_outlined),
+                        label: Text(strings(context, 'foundMyCar')),
                       ),
                     ),
-                  ),
-                  // The same opt-in device alert as the open parking's card,
-                  // offered here too because search is the one way a person
-                  // reaches this page while the parking is still open. With
-                  // a paid time it counts back from the end; without one it
-                  // asks for a moment.
-                  if (ParkingModels.readDate(body, 'expiresAt')
-                      case final expiresAt?
-                      when ParkingAlarm.minutesOf(body) != null ||
-                          ParkingLogic.canRemind(expiresAt, DateTime.now()))
-                    ParkingQuickReminder(
-                      key: const ValueKey('parking-quick-reminder'),
-                      store: widget.store,
-                      recordId: widget.sessionId,
-                      expiresAt: expiresAt,
-                      place: ParkingModels.readString(body, 'place'),
-                      floor: ParkingModels.readString(body, 'floor'),
-                      minutes: ParkingAlarm.minutesOf(body),
-                    )
-                  else if (ParkingModels.readDate(body, 'expiresAt') == null)
-                    NexModuleReminderControl(
-                      key: const ValueKey('parking-reminders'),
-                      store: widget.store,
-                      sourceKind: ParkingModels.session,
-                      sourceId: widget.sessionId,
+                    Padding(
+                      padding: const EdgeInsets.only(top: NexSpacing.xs),
+                      child: Text(
+                        strings(context, 'reminderNote'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
+                    // The same opt-in device alert as the open parking's card,
+                    // offered here too because search is the one way a person
+                    // reaches this page while the parking is still open. With
+                    // a paid time it counts back from the end; without one it
+                    // asks for a moment.
+                    if (ParkingModels.readDate(body, 'expiresAt')
+                        case final expiresAt?
+                        when ParkingAlarm.minutesOf(body) != null ||
+                            ParkingLogic.canRemind(expiresAt, DateTime.now()))
+                      ParkingQuickReminder(
+                        key: const ValueKey('parking-quick-reminder'),
+                        store: widget.store,
+                        recordId: widget.sessionId,
+                        expiresAt: expiresAt,
+                        place: ParkingModels.readString(body, 'place'),
+                        floor: ParkingModels.readString(body, 'floor'),
+                        minutes: ParkingAlarm.minutesOf(body),
+                      )
+                    else if (ParkingModels.readDate(body, 'expiresAt') == null)
+                      NexModuleReminderControl(
+                        key: const ValueKey('parking-reminders'),
+                        store: widget.store,
+                        sourceKind: ParkingModels.session,
+                        sourceId: widget.sessionId,
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
     );
   }

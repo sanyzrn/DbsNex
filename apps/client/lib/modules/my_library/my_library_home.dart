@@ -226,97 +226,99 @@ class _MyLibraryHomeState extends State<MyLibraryHome> {
                     notebookText(page.body['state']) == 'queued',
               )
               .length;
-          return ListView(
-            key: const ValueKey('library-home'),
-            padding: EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl * 3 + nexBottomInset(context),
-            ),
-            children: [
-              NexModuleHero(
-                icon: widget.module.icon,
-                moduleId: widget.module.id,
-                eyebrow: _word(context, 'title'),
-                headline: _word(context, 'shelfHeadline', {'count': active}),
-                caption: _word(context, 'tagline'),
-                chips: [
-                  if (year.finished > 0)
-                    _word(context, 'glanceFinishedYear', {
-                      'count': year.finished,
-                    }),
-                  if (year.wishlist > 0)
-                    _word(context, 'wishlistNudge', {'count': year.wishlist}),
-                ],
+          return NexScrollFrame(
+            child: ListView(
+              key: const ValueKey('library-home'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.xl * 3 + nexBottomInset(context),
               ),
-              const SizedBox(height: NexSpacing.md),
-              // The year's quiet numbers, one row: each says what the
-              // records themselves hold, and nothing else does.
-              _MyLibraryStats(
-                strings: _strings,
-                finished: year.finished,
-                pages: year.pages,
-                quotes: year.quotes,
-              ),
-              const SizedBox(height: NexSpacing.md),
-              _MyLibraryReading(
-                strings: _strings,
-                books: reading,
-                emptyLibrary: active == 0,
-                onOpen: _openBooks,
-                onUpdate: _updatePage,
-                onFinished: (book) =>
-                    _writePage(book, null, finish: true, useTotal: true),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              _MyLibraryShelfRow(
-                strings: _strings,
-                reading: reading.length,
-                toRead: toRead,
-                wishlist: year.wishlist,
-                read: read,
-                onOpen: () => _openBooks(),
-                onSelectShelf: (status) => _openBooks(null, status),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              if (quotes.isNotEmpty) ...[
-                Text(
-                  _word(context, 'quotesTitle'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+              children: [
+                NexModuleHero(
+                  icon: widget.module.icon,
+                  moduleId: widget.module.id,
+                  eyebrow: _word(context, 'title'),
+                  headline: _word(context, 'shelfHeadline', {'count': active}),
+                  caption: _word(context, 'tagline'),
+                  chips: [
+                    if (year.finished > 0)
+                      _word(context, 'glanceFinishedYear', {
+                        'count': year.finished,
+                      }),
+                    if (year.wishlist > 0)
+                      _word(context, 'wishlistNudge', {'count': year.wishlist}),
+                  ],
                 ),
-                const SizedBox(height: NexSpacing.xs),
-                for (final (:book, :row, :page) in quotes.take(3))
-                  _MyLibraryQuoteRow(
-                    strings: _strings,
-                    persian: persian,
-                    book: book,
-                    row: row,
-                    page: page,
-                    onTap: () => _openBooks(book),
-                  ),
-                TextButton.icon(
-                  key: const ValueKey('library-all-quotes'),
-                  onPressed: _openQuotes,
-                  icon: const Icon(Icons.format_quote_outlined),
-                  label: Text(_word(context, 'allQuotes')),
+                const SizedBox(height: NexSpacing.md),
+                // The year's quiet numbers, one row: each says what the
+                // records themselves hold, and nothing else does.
+                _MyLibraryStats(
+                  strings: _strings,
+                  finished: year.finished,
+                  pages: year.pages,
+                  quotes: year.quotes,
                 ),
-              ],
-              if (quotes.isEmpty && active > 0)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    bottom: NexSpacing.sm,
-                  ),
-                  child: Text(
-                    _word(context, 'quotesQuiet'),
-                    style: theme.textTheme.bodySmall?.copyWith(
+                const SizedBox(height: NexSpacing.md),
+                _MyLibraryReading(
+                  strings: _strings,
+                  books: reading,
+                  emptyLibrary: active == 0,
+                  onOpen: _openBooks,
+                  onUpdate: _updatePage,
+                  onFinished: (book) =>
+                      _writePage(book, null, finish: true, useTotal: true),
+                ),
+                const SizedBox(height: NexSpacing.md),
+                _MyLibraryShelfRow(
+                  strings: _strings,
+                  reading: reading.length,
+                  toRead: toRead,
+                  wishlist: year.wishlist,
+                  read: read,
+                  onOpen: () => _openBooks(),
+                  onSelectShelf: (status) => _openBooks(null, status),
+                ),
+                const SizedBox(height: NexSpacing.md),
+                if (quotes.isNotEmpty) ...[
+                  Text(
+                    _word(context, 'quotesTitle'),
+                    style: theme.textTheme.titleSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-            ],
+                  const SizedBox(height: NexSpacing.xs),
+                  for (final (:book, :row, :page) in quotes.take(3))
+                    _MyLibraryQuoteRow(
+                      strings: _strings,
+                      persian: persian,
+                      book: book,
+                      row: row,
+                      page: page,
+                      onTap: () => _openBooks(book),
+                    ),
+                  TextButton.icon(
+                    key: const ValueKey('library-all-quotes'),
+                    onPressed: _openQuotes,
+                    icon: const Icon(Icons.format_quote_outlined),
+                    label: Text(_word(context, 'allQuotes')),
+                  ),
+                ],
+                if (quotes.isEmpty && active > 0)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      bottom: NexSpacing.sm,
+                    ),
+                    child: Text(
+                      _word(context, 'quotesQuiet'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),

@@ -81,54 +81,60 @@ class ChequeOutlook extends StatelessWidget {
         ],
       ],
     );
-    return ListView(
-      key: const PageStorageKey('cheque-outlook'),
-      controller: controller,
-      padding: EdgeInsets.fromLTRB(
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.md,
-        NexSpacing.xl + nexBottomInset(context) + kMinInteractiveDimension * 2,
-      ),
-      children: [
-        NexModuleHero(
-          moduleId: 'cheques',
-          icon: Icons.account_balance_wallet_outlined,
-          headline: '${chequeMoney(context, total)} ${s(context, 'toman')}',
-          caption: s(context, 'outlookHeadline'),
+    return NexScrollFrame(
+      child: ListView(
+        key: const PageStorageKey('cheque-outlook'),
+        controller: controller,
+        padding: EdgeInsets.fromLTRB(
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.md,
+          NexSpacing.xl +
+              nexBottomInset(context) +
+              kMinInteractiveDimension * 2,
         ),
-        const SizedBox(height: NexSpacing.md),
-        Text(s(context, 'outlookHint')),
-        const SizedBox(height: NexSpacing.sm),
-        Text(s(context, 'pastDueHint')),
-        const SizedBox(height: NexSpacing.md),
-        for (final w in windows)
-          Padding(
-            padding: const EdgeInsets.only(bottom: NexSpacing.md),
-            child: NexPanel(
-              title:
-                  '${nexModuleDateLabel(context, w.from)} — ${nexModuleDateLabel(context, DateTime(w.to.year, w.to.month, w.to.day - 1))}',
-              child: InkWell(
-                onTap: () => _window(context, w),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      bar('outgoingTotal', w.outgoing),
-                      const SizedBox(height: NexSpacing.md),
-                      bar('incomingTotal', w.incoming),
-                      TextButton(
-                        onPressed: () => _window(context, w),
-                        child: Text(s(context, 'windowDetails')),
-                      ),
-                    ],
+        children: [
+          NexModuleHero(
+            moduleId: 'cheques',
+            icon: Icons.account_balance_wallet_outlined,
+            headline: '${chequeMoney(context, total)} ${s(context, 'toman')}',
+            caption: s(context, 'outlookHeadline'),
+          ),
+          const SizedBox(height: NexSpacing.md),
+          Text(s(context, 'outlookHint')),
+          const SizedBox(height: NexSpacing.sm),
+          Text(s(context, 'pastDueHint')),
+          const SizedBox(height: NexSpacing.md),
+          for (final w in windows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: NexSpacing.md),
+              child: NexPanel(
+                title:
+                    '${nexModuleDateLabel(context, w.from)} — ${nexModuleDateLabel(context, DateTime(w.to.year, w.to.month, w.to.day - 1))}',
+                child: InkWell(
+                  onTap: () => _window(context, w),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: NexSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        bar('outgoingTotal', w.outgoing),
+                        const SizedBox(height: NexSpacing.md),
+                        bar('incomingTotal', w.incoming),
+                        TextButton(
+                          onPressed: () => _window(context, w),
+                          child: Text(s(context, 'windowDetails')),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

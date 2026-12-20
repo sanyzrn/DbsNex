@@ -310,6 +310,16 @@ void main() {
       expect(find.text('For calm'), findsOneWidget);
       expect(find.text('5.5 · 5.5 s · 10 breaths · 1:50'), findsOneWidget);
 
+      final frame = find.byType(NexScrollFrame);
+      expect(frame, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('pause-modes')),
+          matching: frame,
+        ),
+        findsOneWidget,
+      );
+
       // Swiped to the next card, as a person would.
       await tester.drag(
         find.byKey(const ValueKey('pause-modes')),

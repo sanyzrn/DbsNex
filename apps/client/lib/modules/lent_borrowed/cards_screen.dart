@@ -111,27 +111,29 @@ class _CardsScreenState extends State<CardsScreen>
                   label: Text(strings(context, 'cardNew')),
                 ),
               )
-            : ListView(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  // Clear of the floating button.
-                  NexSpacing.xl * 3 + nexBottomInset(context),
-                ),
-                children: [
-                  for (final (index, card) in _cards.indexed)
-                    NexGroupedRow(
-                      index: index,
-                      count: _cards.length,
-                      child: _CardTile(
-                        card: card,
-                        onCopy: _copy,
-                        onEdit: () => unawaited(_add(existing: card)),
-                        onDelete: () => unawaited(_delete(card)),
+            : NexScrollFrame(
+                child: ListView(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    // Clear of the floating button.
+                    NexSpacing.xl * 3 + nexBottomInset(context),
+                  ),
+                  children: [
+                    for (final (index, card) in _cards.indexed)
+                      NexGroupedRow(
+                        index: index,
+                        count: _cards.length,
+                        child: _CardTile(
+                          card: card,
+                          onCopy: _copy,
+                          onEdit: () => unawaited(_add(existing: card)),
+                          onDelete: () => unawaited(_delete(card)),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
         () => unawaited(_load()),
       ),

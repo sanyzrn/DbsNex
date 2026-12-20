@@ -78,6 +78,41 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
   });
 
+  testWidgets('the rounded result viewport stays below the fixed tabs', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(390, 470));
+    final frame = find.byType(NexScrollFrame);
+    final tabs = find.byType(NexModuleTabs<ConverterTab>);
+    expect(frame, findsOneWidget);
+    expect(tabs, findsOneWidget);
+    final frameRect = tester.getRect(frame);
+    final tabsRect = tester.getRect(tabs);
+    expect(frameRect.top, greaterThanOrEqualTo(tabsRect.bottom));
+    final clipFinder = find
+        .descendant(of: frame, matching: find.byType(ClipPath))
+        .first;
+    final clip = tester.widget<ClipPath>(clipFinder).clipper!;
+    final size = tester.getSize(clipFinder);
+    final opening = clip.getClip(size);
+    expect(opening.contains(const Offset(NexSpacing.md + 1, 2)), isFalse);
+    expect(
+      opening.contains(Offset(NexSpacing.md + 1, size.height - 2)),
+      isFalse,
+    );
+    expect(opening.contains(Offset(size.width / 2, 2)), isTrue);
+    final scroll = find
+        .descendant(of: frame, matching: find.byType(Scrollable))
+        .first;
+    final position = tester.state<ScrollableState>(scroll).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(frame), frameRect);
+    expect(tester.getRect(tabs), tabsRect);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a date in one calendar shows the other two and the weekday', (
     tester,
   ) async {

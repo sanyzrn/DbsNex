@@ -257,39 +257,41 @@ class _GoldQuotesPageState extends State<GoldQuotesPage>
                 label: Text(strings(context, 'backToCalculator')),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-              children: [
-                const SizedBox(height: NexSpacing.md),
-                if (_comparing)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      bottom: NexSpacing.sm,
-                    ),
-                    child: Text(
-                      strings(context, 'comparePick'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+          : NexScrollFrame(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+                children: [
+                  const SizedBox(height: NexSpacing.md),
+                  if (_comparing)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: NexSpacing.sm,
+                      ),
+                      child: Text(
+                        strings(context, 'comparePick'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                for (var i = 0; i < _quotes.length; i++)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      bottom: NexSpacing.sm,
+                  for (var i = 0; i < _quotes.length; i++)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: NexSpacing.sm,
+                      ),
+                      child: _QuoteRow(
+                        quote: _quotes[i],
+                        showRials: widget.showRials,
+                        comparing: _comparing,
+                        picked: _picked.contains(_quotes[i].id),
+                        onTap: () => _comparing
+                            ? _pick(_quotes[i])
+                            : unawaited(_openQuote(_quotes[i])),
+                      ),
                     ),
-                    child: _QuoteRow(
-                      quote: _quotes[i],
-                      showRials: widget.showRials,
-                      comparing: _comparing,
-                      picked: _picked.contains(_quotes[i].id),
-                      onTap: () => _comparing
-                          ? _pick(_quotes[i])
-                          : unawaited(_openQuote(_quotes[i])),
-                    ),
-                  ),
-                const SizedBox(height: NexSpacing.xl),
-              ],
+                  const SizedBox(height: NexSpacing.xl),
+                ],
+              ),
             ),
     );
   }

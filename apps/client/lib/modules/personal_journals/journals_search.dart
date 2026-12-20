@@ -174,32 +174,34 @@ class _JournalsSearchPageState extends State<JournalsSearchPage> {
                             ? words(context, 'searchQuiet')
                             : words(context, 'searchEmpty'),
                       )
-                    : ListView.builder(
-                        key: const ValueKey('journals-search-results'),
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                          NexSpacing.md,
-                          0,
-                          NexSpacing.md,
-                          NexSpacing.xl + nexBottomInset(context),
-                        ),
-                        itemCount: matches.length,
-                        itemBuilder: (context, index) => _JournalsSearchRow(
-                          words: words,
-                          templates: templates,
-                          entry: matches[index],
-                          index: index,
-                          count: matches.length,
-                          onOpen: () =>
-                              NotebookShelfModule.pushNotebookPage<void>(
-                                context,
-                                widget.module.pagesScreen(
-                                  widget.store,
-                                  template: notebookText(
-                                    matches[index].body['template'],
+                    : NexScrollFrame(
+                        child: ListView.builder(
+                          key: const ValueKey('journals-search-results'),
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                            NexSpacing.md,
+                            0,
+                            NexSpacing.md,
+                            NexSpacing.xl + nexBottomInset(context),
+                          ),
+                          itemCount: matches.length,
+                          itemBuilder: (context, index) => _JournalsSearchRow(
+                            words: words,
+                            templates: templates,
+                            entry: matches[index],
+                            index: index,
+                            count: matches.length,
+                            onOpen: () =>
+                                NotebookShelfModule.pushNotebookPage<void>(
+                                  context,
+                                  widget.module.pagesScreen(
+                                    widget.store,
+                                    template: notebookText(
+                                      matches[index].body['template'],
+                                    ),
+                                    record: matches[index].id,
                                   ),
-                                  record: matches[index].id,
                                 ),
-                              ),
+                          ),
                         ),
                       ),
               ),

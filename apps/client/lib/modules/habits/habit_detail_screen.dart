@@ -449,147 +449,152 @@ class _HabitDetailScreenState extends State<HabitDetailScreen>
         ],
       ),
       body: recordsBody(
-        ListView(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            NexSpacing.md,
-            NexSpacing.sm,
-            NexSpacing.md,
-            NexSpacing.lg + nexBottomInset(context),
-          ),
-          children: [
-            HabitHero(habit: habit, standing: standing, firstDay: _firstDay),
-            const SizedBox(height: NexSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    key: ValueKey('habit-toggle-${habit.id}'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      backgroundColor: color,
+        NexScrollFrame(
+          child: ListView(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.md,
+              NexSpacing.lg + nexBottomInset(context),
+            ),
+            children: [
+              HabitHero(habit: habit, standing: standing, firstDay: _firstDay),
+              const SizedBox(height: NexSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: ValueKey('habit-toggle-${habit.id}'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: color,
+                      ),
+                      onPressed: _writing
+                          ? null
+                          : () => unawaited(_toggleToday()),
+                      icon: Icon(
+                        habit.counted
+                            ? Icons.tune
+                            : standing.todayDone
+                            ? Icons.undo
+                            : Icons.check_rounded,
+                      ),
+                      label: Text(
+                        habit.counted
+                            ? strings(context, 'logAmount', {
+                                'amount': standing.todayAmount,
+                                'goal': habit.goal,
+                              })
+                            : strings(
+                                context,
+                                standing.todayDone ? 'undoCheckIn' : 'checkIn',
+                              ),
+                      ),
                     ),
-                    onPressed: _writing
-                        ? null
-                        : () => unawaited(_toggleToday()),
-                    icon: Icon(
-                      habit.counted
-                          ? Icons.tune
-                          : standing.todayDone
-                          ? Icons.undo
-                          : Icons.check_rounded,
-                    ),
-                    label: Text(
-                      habit.counted
-                          ? strings(context, 'logAmount', {
-                              'amount': standing.todayAmount,
-                              'goal': habit.goal,
-                            })
-                          : strings(
-                              context,
-                              standing.todayDone ? 'undoCheckIn' : 'checkIn',
+                  ),
+                  if (habit.counted) ...[
+                    const SizedBox(width: NexSpacing.sm),
+                    IconButton.filledTonal(
+                      key: const ValueKey('habit-add-one'),
+                      tooltip: strings(context, 'addOne'),
+                      onPressed: _writing
+                          ? null
+                          : () => unawaited(
+                              _toggleDay(
+                                dateKeyOf(DateTime.now()),
+                                addOne: true,
+                              ),
                             ),
+                      icon: const Icon(Icons.add),
                     ),
-                  ),
-                ),
-                if (habit.counted) ...[
-                  const SizedBox(width: NexSpacing.sm),
-                  IconButton.filledTonal(
-                    key: const ValueKey('habit-add-one'),
-                    tooltip: strings(context, 'addOne'),
-                    onPressed: _writing
-                        ? null
-                        : () => unawaited(
-                            _toggleDay(dateKeyOf(DateTime.now()), addOne: true),
-                          ),
-                    icon: const Icon(Icons.add),
-                  ),
+                  ],
                 ],
-              ],
-            ),
-            if (habit.pauseOn(DateTime.now()) != null) ...[
-              const SizedBox(height: NexSpacing.md),
-              HabitPauseBanner(
-                habit: habit,
-                color: color,
-                onEnd: () =>
-                    unawaited(habitEndRest(context, widget.store, habit)),
               ),
-            ],
-            const SizedBox(height: NexSpacing.md),
-            HabitTodayNoteCard(
-              note: _notes[dateKeyOf(DateTime.now())],
-              store: widget.store,
-              color: color,
-              onTap: () => unawaited(_openNote(dateKeyOf(DateTime.now()))),
-            ),
-            const SizedBox(height: NexSpacing.md),
-            HabitStatTiles(
-              habit: habit,
-              standing: standing,
-              dateKeys: amounts.keys.toList(),
-              amounts: amounts,
-              firstDay: _firstDay,
-              color: color,
-            ),
-            const SizedBox(height: NexSpacing.md),
-            HabitSeasonPanel(
-              habit: habit,
-              logged: logged,
-              color: color,
-              firstDay: _firstDay,
-            ),
-            if (amounts.isNotEmpty) ...[
+              if (habit.pauseOn(DateTime.now()) != null) ...[
+                const SizedBox(height: NexSpacing.md),
+                HabitPauseBanner(
+                  habit: habit,
+                  color: color,
+                  onEnd: () =>
+                      unawaited(habitEndRest(context, widget.store, habit)),
+                ),
+              ],
               const SizedBox(height: NexSpacing.md),
-              HabitRatePanel(
+              HabitTodayNoteCard(
+                note: _notes[dateKeyOf(DateTime.now())],
+                store: widget.store,
+                color: color,
+                onTap: () => unawaited(_openNote(dateKeyOf(DateTime.now()))),
+              ),
+              const SizedBox(height: NexSpacing.md),
+              HabitStatTiles(
                 habit: habit,
-                dateKeys: amounts.keys,
+                standing: standing,
+                dateKeys: amounts.keys.toList(),
                 amounts: amounts,
                 firstDay: _firstDay,
-              ),
-            ],
-            const SizedBox(height: NexSpacing.md),
-            HabitCalendarPanel(
-              // The rate panel can appear above the calendar on check-in.
-              // Keep the month the reader was browsing as the list changes.
-              key: ValueKey(habit.id),
-              habit: habit,
-              logged: logged,
-              color: color,
-              firstDay: _firstDay,
-              busy: _writing,
-              onToggle: (day) => unawaited(_toggleDay(day)),
-              paperMarks: _paperMarks,
-              onPaperMark: (day) => unawaited(_markPaperDay(day)),
-            ),
-            if (habit.note.isNotEmpty) ...[
-              const SizedBox(height: NexSpacing.md),
-              HabitNotePanel(note: habit.note),
-            ],
-            if (!habit.archived) ...[
-              const SizedBox(height: NexSpacing.md),
-              HabitReminderTile(
-                store: widget.store,
-                habit: habit,
                 color: color,
               ),
+              const SizedBox(height: NexSpacing.md),
+              HabitSeasonPanel(
+                habit: habit,
+                logged: logged,
+                color: color,
+                firstDay: _firstDay,
+              ),
+              if (amounts.isNotEmpty) ...[
+                const SizedBox(height: NexSpacing.md),
+                HabitRatePanel(
+                  habit: habit,
+                  dateKeys: amounts.keys,
+                  amounts: amounts,
+                  firstDay: _firstDay,
+                ),
+              ],
+              const SizedBox(height: NexSpacing.md),
+              HabitCalendarPanel(
+                // The rate panel can appear above the calendar on check-in.
+                // Keep the month the reader was browsing as the list changes.
+                key: ValueKey(habit.id),
+                habit: habit,
+                logged: logged,
+                color: color,
+                firstDay: _firstDay,
+                busy: _writing,
+                onToggle: (day) => unawaited(_toggleDay(day)),
+                paperMarks: _paperMarks,
+                onPaperMark: (day) => unawaited(_markPaperDay(day)),
+              ),
+              if (habit.note.isNotEmpty) ...[
+                const SizedBox(height: NexSpacing.md),
+                HabitNotePanel(note: habit.note),
+              ],
+              if (!habit.archived) ...[
+                const SizedBox(height: NexSpacing.md),
+                HabitReminderTile(
+                  store: widget.store,
+                  habit: habit,
+                  color: color,
+                ),
+              ],
+              const SizedBox(height: NexSpacing.lg),
+              NexShelfHeading(
+                icon: Icons.history_outlined,
+                title: strings(context, 'history'),
+                note: habitStartedLine(context, habit),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              HabitHistory(
+                habit: habit,
+                checks: _checks,
+                color: color,
+                notes: _notes,
+                store: widget.store,
+                onEditNote: (day) => unawaited(_openNote(day)),
+              ),
+              const SizedBox(height: NexSpacing.xl),
             ],
-            const SizedBox(height: NexSpacing.lg),
-            NexShelfHeading(
-              icon: Icons.history_outlined,
-              title: strings(context, 'history'),
-              note: habitStartedLine(context, habit),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            HabitHistory(
-              habit: habit,
-              checks: _checks,
-              color: color,
-              notes: _notes,
-              store: widget.store,
-              onEditNote: (day) => unawaited(_openNote(day)),
-            ),
-            const SizedBox(height: NexSpacing.xl),
-          ],
+          ),
         ),
         () => unawaited(_load()),
       ),

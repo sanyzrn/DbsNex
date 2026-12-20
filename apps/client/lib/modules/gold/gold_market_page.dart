@@ -48,28 +48,30 @@ class _GoldMarketPageState extends State<GoldMarketPage> {
         ),
       ],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(NexSpacing.md),
-      children: [
-        GoldWorkspace(
-          selected: _mode,
-          onChanged: (value) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            if (value == 0) {
-              Navigator.of(context).maybePop();
-            } else {
-              setState(() => _mode = value);
-            }
-          },
-        ),
-        const SizedBox(height: NexSpacing.md),
-        GoldMarketPanel(
-          store: widget.store,
-          mode: _mode,
-          showRials: _rials,
-          guardExit: true,
-        ),
-      ],
+    body: NexScrollFrame(
+      child: ListView(
+        padding: const EdgeInsets.all(NexSpacing.md),
+        children: [
+          GoldWorkspace(
+            selected: _mode,
+            onChanged: (value) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              if (value == 0) {
+                Navigator.of(context).maybePop();
+              } else {
+                setState(() => _mode = value);
+              }
+            },
+          ),
+          const SizedBox(height: NexSpacing.md),
+          GoldMarketPanel(
+            store: widget.store,
+            mode: _mode,
+            showRials: _rials,
+            guardExit: true,
+          ),
+        ],
+      ),
     ),
   );
 }

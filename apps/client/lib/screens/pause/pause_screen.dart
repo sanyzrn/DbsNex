@@ -119,154 +119,164 @@ class _PauseScreenState extends State<PauseScreen> {
         builder: (context, _) => Focus(
           autofocus: true,
           onKeyEvent: _onKey,
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: NexSpacing.xl),
-            children: [
-              const SizedBox(height: NexSpacing.lg),
-              SizedBox(
-                height: 230,
-                child: PageView.builder(
-                  key: const ValueKey('pause-modes'),
-                  controller: _pages,
-                  itemCount: PauseMode.values.length,
-                  onPageChanged: _select,
-                  itemBuilder: (context, index) {
-                    final mode = PauseMode.values[index];
-                    final chosen = mode == _mode;
-                    return AnimatedScale(
-                      scale: chosen ? 1 : 0.86,
-                      duration: NexMotion.of(context, NexMotion.standard),
-                      curve: NexMotion.curve,
-                      child: AnimatedOpacity(
-                        opacity: chosen ? 1 : 0.6,
+          child: NexScrollFrame(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: NexSpacing.xl),
+              children: [
+                const SizedBox(height: NexSpacing.lg),
+                SizedBox(
+                  height: 230,
+                  child: PageView.builder(
+                    key: const ValueKey('pause-modes'),
+                    controller: _pages,
+                    itemCount: PauseMode.values.length,
+                    onPageChanged: _select,
+                    itemBuilder: (context, index) {
+                      final mode = PauseMode.values[index];
+                      final chosen = mode == _mode;
+                      return AnimatedScale(
+                        scale: chosen ? 1 : 0.86,
                         duration: NexMotion.of(context, NexMotion.standard),
-                        child: Center(
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: _ModeCard(
-                              mode: mode,
-                              name: _name(l10n, mode),
-                              onTap: () =>
-                                  chosen ? unawaited(_start()) : _pageTo(index),
+                        curve: NexMotion.curve,
+                        child: AnimatedOpacity(
+                          opacity: chosen ? 1 : 0.6,
+                          duration: NexMotion.of(context, NexMotion.standard),
+                          child: Center(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: _ModeCard(
+                                mode: mode,
+                                name: _name(l10n, mode),
+                                onTap: () => chosen
+                                    ? unawaited(_start())
+                                    : _pageTo(index),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.lg),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.lg),
-                child: AnimatedSwitcher(
-                  duration: NexMotion.of(context, NexMotion.standard),
-                  child: Column(
-                    key: ValueKey(_mode),
-                    children: [
-                      Text(
-                        _forName(l10n, _mode),
-                        style: theme.textTheme.titleMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: NexSpacing.xs),
-                      Text(
-                        l10n.pauseRhythm(
-                          nexDigits(_mode.rhythm, persian: persian),
-                          nexDigits('$rounds', persian: persian),
-                          pauseLength(
-                            _length.durationOf(_mode),
-                            persian: persian,
+                const SizedBox(height: NexSpacing.lg),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.lg,
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: NexMotion.of(context, NexMotion.standard),
+                    child: Column(
+                      key: ValueKey(_mode),
+                      children: [
+                        Text(
+                          _forName(l10n, _mode),
+                          style: theme.textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: NexSpacing.xs),
+                        Text(
+                          l10n.pauseRhythm(
+                            nexDigits(_mode.rhythm, persian: persian),
+                            nexDigits('$rounds', persian: persian),
+                            pauseLength(
+                              _length.durationOf(_mode),
+                              persian: persian,
+                            ),
                           ),
+                          key: const ValueKey('pause-rhythm'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                        key: const ValueKey('pause-rhythm'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                        const SizedBox(height: NexSpacing.xs),
+                        Text(
+                          _about(l10n, _mode),
+                          style: muted,
+                          textAlign: TextAlign.center,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: NexSpacing.xs),
-                      Text(
-                        _about(l10n, _mode),
-                        style: muted,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: NexSpacing.md),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final mode in PauseMode.values)
-                    AnimatedContainer(
-                      duration: NexMotion.of(context, NexMotion.standard),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: mode == _mode ? 18 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: mode == _mode
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(NexRadius.pill),
-                      ),
+                      ],
                     ),
-                ],
-              ),
-              const SizedBox(height: NexSpacing.lg),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-                child: Center(
-                  child: NexAdaptiveSegments<PauseLength>(
-                    key: const ValueKey('pause-length'),
-                    segments: [
-                      for (final length in PauseLength.values)
-                        ButtonSegment(
-                          value: length,
-                          label: Text(_lengthName(l10n, length)),
-                        ),
-                    ],
-                    selected: {_length},
-                    onSelectionChanged: (choice) => _pickLength(choice.single),
                   ),
                 ),
-              ),
-              const SizedBox(height: NexSpacing.lg),
-              Center(
-                child: FilledButton.icon(
-                  key: const ValueKey('pause-start'),
-                  onPressed: () => unawaited(_start()),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(l10n.pauseStart),
-                ),
-              ),
-              const SizedBox(height: NexSpacing.xl),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-                child: NexSettingsGroup(
-                  title: l10n.settings,
+                const SizedBox(height: NexSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    NexSwitchTile(
-                      key: const ValueKey('pause-sound-setting'),
-                      secondary: const Icon(Icons.music_note_outlined),
-                      title: Text(l10n.pauseSound),
-                      subtitle: Text(l10n.pauseSoundAbout),
-                      value: widget.preferences.pauseSound,
-                      onChanged: widget.preferences.setPauseSound,
-                    ),
-                    NexSwitchTile(
-                      key: const ValueKey('pause-haptics-setting'),
-                      secondary: const Icon(Icons.vibration),
-                      title: Text(l10n.pauseHaptics),
-                      subtitle: Text(l10n.pauseHapticsAbout),
-                      value: widget.preferences.pauseHaptics,
-                      onChanged: widget.preferences.setPauseHaptics,
-                    ),
+                    for (final mode in PauseMode.values)
+                      AnimatedContainer(
+                        duration: NexMotion.of(context, NexMotion.standard),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: mode == _mode ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: mode == _mode
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(NexRadius.pill),
+                        ),
+                      ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: NexSpacing.lg),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.md,
+                  ),
+                  child: Center(
+                    child: NexAdaptiveSegments<PauseLength>(
+                      key: const ValueKey('pause-length'),
+                      segments: [
+                        for (final length in PauseLength.values)
+                          ButtonSegment(
+                            value: length,
+                            label: Text(_lengthName(l10n, length)),
+                          ),
+                      ],
+                      selected: {_length},
+                      onSelectionChanged: (choice) =>
+                          _pickLength(choice.single),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.lg),
+                Center(
+                  child: FilledButton.icon(
+                    key: const ValueKey('pause-start'),
+                    onPressed: () => unawaited(_start()),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(l10n.pauseStart),
+                  ),
+                ),
+                const SizedBox(height: NexSpacing.xl),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.md,
+                  ),
+                  child: NexSettingsGroup(
+                    title: l10n.settings,
+                    children: [
+                      NexSwitchTile(
+                        key: const ValueKey('pause-sound-setting'),
+                        secondary: const Icon(Icons.music_note_outlined),
+                        title: Text(l10n.pauseSound),
+                        subtitle: Text(l10n.pauseSoundAbout),
+                        value: widget.preferences.pauseSound,
+                        onChanged: widget.preferences.setPauseSound,
+                      ),
+                      NexSwitchTile(
+                        key: const ValueKey('pause-haptics-setting'),
+                        secondary: const Icon(Icons.vibration),
+                        title: Text(l10n.pauseHaptics),
+                        subtitle: Text(l10n.pauseHapticsAbout),
+                        value: widget.preferences.pauseHaptics,
+                        onChanged: widget.preferences.setPauseHaptics,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

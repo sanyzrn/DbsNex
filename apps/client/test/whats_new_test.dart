@@ -109,12 +109,16 @@ An opening paragraph.
         }
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        final frame = find.byType(NexScrollFrame);
+        expect(frame, findsOneWidget);
+        final before = tester.getRect(frame);
         await tester.scrollUntilVisible(
           find.byKey(const ValueKey('whats-new-0.9.1')),
           1500,
           maxScrolls: 400,
           scrollable: find.byType(Scrollable).first,
         );
+        expect(tester.getRect(frame), before);
         await tester.tap(find.byKey(const ValueKey('whats-new-0.9.1')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

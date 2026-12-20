@@ -233,69 +233,44 @@ class _OccasionsScreenState extends State<OccasionsScreen>
             ),
           )
         : month != null
-        ? ListView(
-            padding: const EdgeInsetsDirectional.all(NexSpacing.md),
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: InputChip(
-                  label: Text(month.title(context)),
-                  onPressed: _pickMonth,
-                  onDeleted: () => setState(() => _month = null),
+        ? NexScrollFrame(
+            child: ListView(
+              padding: const EdgeInsetsDirectional.all(NexSpacing.md),
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: InputChip(
+                    label: Text(month.title(context)),
+                    onPressed: _pickMonth,
+                    onDeleted: () => setState(() => _month = null),
+                  ),
                 ),
-              ),
-              if (_searching)
-                NexSearchField(
-                  fieldKey: const ValueKey('occasions-search'),
-                  controller: _search,
-                  hintText: strings(context, 'searchHint'),
-                ),
-              if (searching ? found.isEmpty : dated.isEmpty)
-                NexEmptyState(
-                  icon: Icons.event_outlined,
-                  message: strings(context, 'emptyMonth'),
-                )
-              else
-                list(searching ? found : dated),
-            ],
+                if (_searching)
+                  NexSearchField(
+                    fieldKey: const ValueKey('occasions-search'),
+                    controller: _search,
+                    hintText: strings(context, 'searchHint'),
+                  ),
+                if (searching ? found.isEmpty : dated.isEmpty)
+                  NexEmptyState(
+                    icon: Icons.event_outlined,
+                    message: strings(context, 'emptyMonth'),
+                  )
+                else
+                  list(searching ? found : dated),
+              ],
+            ),
           )
         : searching
-        ? ListView(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl * 3 + nexBottomInset(context),
-            ),
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: NexSpacing.sm,
-                ),
-                child: NexSearchField(
-                  fieldKey: const ValueKey('occasions-search'),
-                  controller: _search,
-                  hintText: strings(context, 'searchHint'),
-                ),
+        ? NexScrollFrame(
+            child: ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.xl * 3 + nexBottomInset(context),
               ),
-              if (found.isEmpty)
-                NexEmptyState(
-                  icon: Icons.search_off_outlined,
-                  message: strings(context, 'noResults', {'query': query}),
-                )
-              else
-                list(found),
-            ],
-          )
-        : ListView(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              NexSpacing.md,
-              NexSpacing.sm,
-              NexSpacing.md,
-              NexSpacing.xl * 3 + nexBottomInset(context),
-            ),
-            children: [
-              if (_searching)
+              children: [
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
                     bottom: NexSpacing.sm,
@@ -306,97 +281,130 @@ class _OccasionsScreenState extends State<OccasionsScreen>
                     hintText: strings(context, 'searchHint'),
                   ),
                 ),
-              if (upcoming != null)
-                OccasionHeroCard(
-                  key: const ValueKey('occasions-hero'),
-                  occasion: upcoming.$1,
-                  next: upcoming.$2,
-                  today: today,
-                  eyebrow: daysUntil(today, upcoming.$2.date) == 0
-                      ? strings(context, 'heroTodayEyebrow')
-                      : strings(context, 'heroEyebrow'),
-                  onTap: () => _open(upcoming.$1),
-                  actions:
-                      daysUntil(today, upcoming.$2.date) == 0 &&
-                          upcoming.$1.kind != OccasionKind.memorial
-                      ? OccasionGreetingActions(occasion: upcoming.$1)
-                      : null,
-                )
-              else
-                NexModuleHero(
-                  key: const ValueKey('occasions-hero'),
-                  moduleId: 'occasions',
-                  icon: Icons.cake_outlined,
-                  eyebrow: strings(context, 'heroEyebrow'),
-                  headline: strings(context, 'heroNone'),
-                ),
-              if (sections[1].$2.isNotEmpty || sections[0].$2.length > 1)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    top: NexSpacing.sm,
-                    start: NexSpacing.xs,
-                  ),
-                  child: Text(
-                    [
-                      if (sections[0].$2.length > 1)
-                        strings(context, 'heroToday', {
-                          'n': sections[0].$2.length,
-                        }),
-                      if (sections[1].$2.isNotEmpty)
-                        strings(context, 'heroWeek', {
-                          'n': sections[1].$2.length,
-                        }),
-                    ].join(' · '),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                if (found.isEmpty)
+                  NexEmptyState(
+                    icon: Icons.search_off_outlined,
+                    message: strings(context, 'noResults', {'query': query}),
+                  )
+                else
+                  list(found),
+              ],
+            ),
+          )
+        : NexScrollFrame(
+            child: ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                NexSpacing.md,
+                NexSpacing.sm,
+                NexSpacing.md,
+                NexSpacing.xl * 3 + nexBottomInset(context),
+              ),
+              children: [
+                if (_searching)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      bottom: NexSpacing.sm,
+                    ),
+                    child: NexSearchField(
+                      fieldKey: const ValueKey('occasions-search'),
+                      controller: _search,
+                      hintText: strings(context, 'searchHint'),
                     ),
                   ),
-                ),
-              const SizedBox(height: NexSpacing.md),
-              for (final (key, rows) in sections)
-                if (rows.isNotEmpty) ...[
+                if (upcoming != null)
+                  OccasionHeroCard(
+                    key: const ValueKey('occasions-hero'),
+                    occasion: upcoming.$1,
+                    next: upcoming.$2,
+                    today: today,
+                    eyebrow: daysUntil(today, upcoming.$2.date) == 0
+                        ? strings(context, 'heroTodayEyebrow')
+                        : strings(context, 'heroEyebrow'),
+                    onTap: () => _open(upcoming.$1),
+                    actions:
+                        daysUntil(today, upcoming.$2.date) == 0 &&
+                            upcoming.$1.kind != OccasionKind.memorial
+                        ? OccasionGreetingActions(occasion: upcoming.$1)
+                        : null,
+                  )
+                else
+                  NexModuleHero(
+                    key: const ValueKey('occasions-hero'),
+                    moduleId: 'occasions',
+                    icon: Icons.cake_outlined,
+                    eyebrow: strings(context, 'heroEyebrow'),
+                    headline: strings(context, 'heroNone'),
+                  ),
+                if (sections[1].$2.isNotEmpty || sections[0].$2.length > 1)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: NexSpacing.sm,
+                      start: NexSpacing.xs,
+                    ),
+                    child: Text(
+                      [
+                        if (sections[0].$2.length > 1)
+                          strings(context, 'heroToday', {
+                            'n': sections[0].$2.length,
+                          }),
+                        if (sections[1].$2.isNotEmpty)
+                          strings(context, 'heroWeek', {
+                            'n': sections[1].$2.length,
+                          }),
+                      ].join(' · '),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: NexSpacing.md),
+                for (final (key, rows) in sections)
+                  if (rows.isNotEmpty) ...[
+                    NexShelfHeading(
+                      icon: key == 'sectionToday'
+                          ? Icons.today_outlined
+                          : Icons.event_outlined,
+                      title: strings(context, key),
+                    ),
+                    const SizedBox(height: NexSpacing.sm),
+                    list([for (final (o, d) in rows) (o, d)]),
+                    const SizedBox(height: NexSpacing.md),
+                  ],
+                if (undated.isNotEmpty) ...[
                   NexShelfHeading(
-                    icon: key == 'sectionToday'
-                        ? Icons.today_outlined
-                        : Icons.event_outlined,
-                    title: strings(context, key),
+                    icon: Icons.edit_calendar_outlined,
+                    title: strings(context, 'sectionFix'),
                   ),
                   const SizedBox(height: NexSpacing.sm),
-                  list([for (final (o, d) in rows) (o, d)]),
+                  list([for (final o in undated) (o, null)]),
                   const SizedBox(height: NexSpacing.md),
                 ],
-              if (undated.isNotEmpty) ...[
-                NexShelfHeading(
-                  icon: Icons.edit_calendar_outlined,
-                  title: strings(context, 'sectionFix'),
-                ),
-                const SizedBox(height: NexSpacing.sm),
-                list([for (final o in undated) (o, null)]),
-                const SizedBox(height: NexSpacing.md),
-              ],
-              if (archived.isNotEmpty) ...[
-                TextButton.icon(
-                  key: const ValueKey('occasions-archived-toggle'),
-                  onPressed: () =>
-                      setState(() => _showArchived = !_showArchived),
-                  icon: Icon(
-                    _showArchived ? Icons.expand_less : Icons.archive_outlined,
+                if (archived.isNotEmpty) ...[
+                  TextButton.icon(
+                    key: const ValueKey('occasions-archived-toggle'),
+                    onPressed: () =>
+                        setState(() => _showArchived = !_showArchived),
+                    icon: Icon(
+                      _showArchived
+                          ? Icons.expand_less
+                          : Icons.archive_outlined,
+                    ),
+                    label: Text(
+                      _showArchived
+                          ? strings(context, 'hideArchived')
+                          : strings(context, 'showArchived', {
+                              'n': archived.length,
+                            }),
+                    ),
                   ),
-                  label: Text(
-                    _showArchived
-                        ? strings(context, 'hideArchived')
-                        : strings(context, 'showArchived', {
-                            'n': archived.length,
-                          }),
-                  ),
-                ),
-                if (_showArchived)
-                  list([
-                    for (final o in archived)
-                      (o, displayedOccasionDay(o, today)),
-                  ]),
+                  if (_showArchived)
+                    list([
+                      for (final o in archived)
+                        (o, displayedOccasionDay(o, today)),
+                    ]),
+                ],
               ],
-            ],
+            ),
           );
 
     return Scaffold(

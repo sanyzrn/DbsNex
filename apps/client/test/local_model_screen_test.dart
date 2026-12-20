@@ -7,6 +7,7 @@ import 'package:nex_client/platform/local_ai_support.dart';
 import 'package:nex_client/platform/model_store.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/screens/local_model_screen.dart';
+import 'package:nex_ui/nex_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -35,6 +36,9 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    final frame = tester.widget<NexScrollFrame>(find.byType(NexScrollFrame));
+    expect(frame.cardInset, NexSpacing.lg);
+    expect(frame.cardRadius, NexRadius.lg);
   });
 
   testWidgets('the search model has its own screen, with no chat picker', (

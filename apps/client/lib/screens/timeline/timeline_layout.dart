@@ -2,6 +2,22 @@ part of '../timeline_screen.dart';
 
 /// The screen's frame: app bar, list and bottom bar.
 extension _TimelineLayout on TimelineScreenState {
+  double? _tagRowTopInViewport() {
+    final tagRow = _stickyLine.currentContext?.findRenderObject();
+    final viewport = _dissolve.boundary.currentContext?.findRenderObject();
+    if (tagRow is! rendering.RenderBox ||
+        viewport is! rendering.RenderBox ||
+        !tagRow.attached ||
+        !viewport.attached ||
+        !tagRow.hasSize ||
+        !viewport.hasSize) {
+      return null;
+    }
+    final rowTop = tagRow.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    if (!rowTop.isFinite) return null;
+    return rowTop <= 0 ? 0 : rowTop;
+  }
+
   bool get _showsTagRow =>
       !NexDesktopScope.isDesktop(context) &&
       widget.preferences.showTagRow &&
@@ -288,9 +304,12 @@ extension _TimelineLayout on TimelineScreenState {
                         fade: _searchFade,
                         cardInset: cardInset,
                         cardRadius: cardRadius,
-                        // A visible tag header owns the top curve beneath
-                        // the pills. Do not clip the pills at the app bar.
-                        roundViewportTop: !showTagRow || _searching,
+                        // The opening stays round above the tags until
+                        // their actual top reaches the clipping shoulders.
+                        topRevealFrom: showTagRow && !_searching
+                            ? _tagRowTopInViewport
+                            : null,
+                        reclip: showTagRow && !_searching ? _scroll : null,
                         gridMotion:
                             (widget.preferences.timelineGrid || desktop) &&
                                 !_searching

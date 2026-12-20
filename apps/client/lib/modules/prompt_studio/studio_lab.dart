@@ -448,198 +448,204 @@ class _StudioLabState extends State<StudioLab> {
               icon: Icons.history,
               message: s(context, 'labMissing'),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl * 3 + nexBottomInset(context),
-              ),
-              children: [
-                NexModuleHero(
-                  moduleId: 'prompt_studio',
-                  icon: Icons.science_outlined,
-                  eyebrow: s(context, 'lab'),
-                  headline: entry.title.isEmpty
-                      ? s(context, 'untitled')
-                      : entry.title,
-                  caption: entry.uses == 0 && lastUsed == null
-                      ? s(context, 'labNeverUsed')
-                      : s(context, 'labUses', {
-                          'n': entry.uses,
-                          if (lastUsed != null)
-                            'date': _dateLabel(
-                              context,
-                              lastUsed.toIso8601String(),
-                            ),
-                        }),
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl * 3 + nexBottomInset(context),
                 ),
-                const SizedBox(height: NexSpacing.md),
-                AbsorbPointer(
-                  absorbing: _busy,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      NexShelfHeading(
-                        icon: Icons.history_edu,
-                        title: s(context, 'versionsSheet'),
-                      ),
-                      const SizedBox(height: NexSpacing.sm),
-                      if (versions.length == 1)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: NexSpacing.sm,
-                          ),
-                          child: Text(
-                            s(context, 'labNoHistory'),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        )
-                      else
-                        for (final version in versions)
-                          ListTile(
-                            key: ValueKey('studio-lab-version-${version.key}'),
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              version.isCurrent
-                                  ? Icons.edit_note
-                                  : Icons.history,
+                children: [
+                  NexModuleHero(
+                    moduleId: 'prompt_studio',
+                    icon: Icons.science_outlined,
+                    eyebrow: s(context, 'lab'),
+                    headline: entry.title.isEmpty
+                        ? s(context, 'untitled')
+                        : entry.title,
+                    caption: entry.uses == 0 && lastUsed == null
+                        ? s(context, 'labNeverUsed')
+                        : s(context, 'labUses', {
+                            'n': entry.uses,
+                            if (lastUsed != null)
+                              'date': _dateLabel(
+                                context,
+                                lastUsed.toIso8601String(),
+                              ),
+                          }),
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                  AbsorbPointer(
+                    absorbing: _busy,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        NexShelfHeading(
+                          icon: Icons.history_edu,
+                          title: s(context, 'versionsSheet'),
+                        ),
+                        const SizedBox(height: NexSpacing.sm),
+                        if (versions.length == 1)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: NexSpacing.sm,
                             ),
-                            title: Text(
-                              _versionLabel(context, version),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Text(
+                              s(context, 'labNoHistory'),
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
-                            subtitle: NexTextDirection(
-                              text: version.body.split('\n').first,
-                              child: Text(
-                                version.body.split('\n').first,
+                          )
+                        else
+                          for (final version in versions)
+                            ListTile(
+                              key: ValueKey(
+                                'studio-lab-version-${version.key}',
+                              ),
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                version.isCurrent
+                                    ? Icons.edit_note
+                                    : Icons.history,
+                              ),
+                              title: Text(
+                                _versionLabel(context, version),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            trailing: versions.length > 1
-                                ? IconButton(
-                                    key: ValueKey(
-                                      'studio-lab-compare-${version.key}',
-                                    ),
-                                    tooltip: s(context, 'compare'),
-                                    icon: const Icon(Icons.difference_outlined),
-                                    onPressed: () =>
-                                        unawaited(_compare(version)),
-                                  )
-                                : null,
-                          ),
-                      const Divider(),
-                      NexShelfHeading(
-                        icon: Icons.fact_check_outlined,
-                        title: s(context, 'runsTitle'),
-                      ),
-                      const SizedBox(height: NexSpacing.sm),
-                      if (runs.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: NexSpacing.sm,
-                          ),
-                          child: Text(
-                            s(context, 'noRuns'),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        )
-                      else
-                        for (final run in runs)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: NexSpacing.sm,
-                            ),
-                            child: NexPanel(
-                              key: ValueKey('studio-lab-run-${run.id}'),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        _verdictIcon(run.verdict),
-                                        size: 18,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
+                              subtitle: NexTextDirection(
+                                text: version.body.split('\n').first,
+                                child: Text(
+                                  version.body.split('\n').first,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              trailing: versions.length > 1
+                                  ? IconButton(
+                                      key: ValueKey(
+                                        'studio-lab-compare-${version.key}',
                                       ),
-                                      const SizedBox(width: NexSpacing.xs),
-                                      Expanded(
-                                        child: Text(
-                                          _verdictLabel(context, run.verdict),
+                                      tooltip: s(context, 'compare'),
+                                      icon: const Icon(
+                                        Icons.difference_outlined,
+                                      ),
+                                      onPressed: () =>
+                                          unawaited(_compare(version)),
+                                    )
+                                  : null,
+                            ),
+                        const Divider(),
+                        NexShelfHeading(
+                          icon: Icons.fact_check_outlined,
+                          title: s(context, 'runsTitle'),
+                        ),
+                        const SizedBox(height: NexSpacing.sm),
+                        if (runs.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: NexSpacing.sm,
+                            ),
+                            child: Text(
+                              s(context, 'noRuns'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          )
+                        else
+                          for (final run in runs)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: NexSpacing.sm,
+                              ),
+                              child: NexPanel(
+                                key: ValueKey('studio-lab-run-${run.id}'),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          _verdictIcon(run.verdict),
+                                          size: 18,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: NexSpacing.xs),
+                                        Expanded(
+                                          child: Text(
+                                            _verdictLabel(context, run.verdict),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge,
+                                          ),
+                                        ),
+                                        Text(
+                                          _dateLabel(context, run.at),
                                           style: Theme.of(context)
                                               .textTheme
-                                              .labelLarge,
+                                              .bodySmall,
                                         ),
-                                      ),
+                                        const SizedBox(width: NexSpacing.xs),
+                                        NexPopupMenuButton<String>(
+                                          tooltip: s(context, 'more'),
+                                          icon: const Icon(Icons.more_horiz),
+                                          onSelected: (v) {
+                                            if (v == 'delete') {
+                                              unawaited(_deleteRun(run));
+                                            }
+                                          },
+                                          itemBuilder: (c) => [
+                                            nexMenuItem(
+                                              value: 'delete',
+                                              icon: Icons.delete_outline,
+                                              label: s(c, 'delete'),
+                                              destructive: true,
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    if (run.version.isNotEmpty) ...[
+                                      const SizedBox(height: NexSpacing.xs),
                                       Text(
-                                        _dateLabel(context, run.at),
+                                        '${s(context, 'runVersion')}: '
+                                        '${_runVersionLabel(context, versions, run.version)}',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,
-                                      ),
-                                      const SizedBox(width: NexSpacing.xs),
-                                      NexPopupMenuButton<String>(
-                                        tooltip: s(context, 'more'),
-                                        icon: const Icon(Icons.more_horiz),
-                                        onSelected: (v) {
-                                          if (v == 'delete') {
-                                            unawaited(_deleteRun(run));
-                                          }
-                                        },
-                                        itemBuilder: (c) => [
-                                          nexMenuItem(
-                                            value: 'delete',
-                                            icon: Icons.delete_outline,
-                                            label: s(c, 'delete'),
-                                            destructive: true,
-                                          ),
-                                        ],
                                       ),
                                     ],
-                                  ),
-                                  if (run.version.isNotEmpty) ...[
-                                    const SizedBox(height: NexSpacing.xs),
-                                    Text(
-                                      '${s(context, 'runVersion')}: '
-                                      '${_runVersionLabel(context, versions, run.version)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                  ],
-                                  const SizedBox(height: NexSpacing.xs),
-                                  NexTextDirection(
-                                    text: run.output,
-                                    child: Text(
-                                      run.output,
-                                      maxLines: 4,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (run.note.trim().isNotEmpty) ...[
                                     const SizedBox(height: NexSpacing.xs),
                                     NexTextDirection(
-                                      text: run.note,
+                                      text: run.output,
                                       child: Text(
-                                        run.note,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                        run.output,
+                                        maxLines: 4,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
+                                    if (run.note.trim().isNotEmpty) ...[
+                                      const SizedBox(height: NexSpacing.xs),
+                                      NexTextDirection(
+                                        text: run.note,
+                                        child: Text(
+                                          run.note,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
     );
   }

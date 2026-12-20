@@ -134,94 +134,96 @@ class _MaintenanceScreenState extends State<MaintenanceScreen>
                   child: Text(s(context, 'retry')),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.xl * 3,
-                ),
-                children: [
-                  if (controller.assets.isEmpty)
-                    NexEmptyState(
-                      icon: Icons.handyman_outlined,
-                      message: s(context, 'noAssets'),
-                      action: FilledButton.icon(
-                        key: const ValueKey('maintenance-add-asset'),
-                        onPressed: () => unawaited(
-                          showAssetEditor(context, controller: controller),
-                        ),
-                        icon: const Icon(Icons.add),
-                        label: Text(s(context, 'addAsset')),
-                        // Material's default caps a filled button at 40 px
-                        // tall, which a 2× text scale cannot fit into; let it
-                        // grow with the words instead of clipping them.
-                        style: const ButtonStyle(
-                          maximumSize: WidgetStatePropertyAll<Size?>(
-                            Size(double.infinity, double.infinity),
+            : NexScrollFrame(
+                child: ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.xl * 3,
+                  ),
+                  children: [
+                    if (controller.assets.isEmpty)
+                      NexEmptyState(
+                        icon: Icons.handyman_outlined,
+                        message: s(context, 'noAssets'),
+                        action: FilledButton.icon(
+                          key: const ValueKey('maintenance-add-asset'),
+                          onPressed: () => unawaited(
+                            showAssetEditor(context, controller: controller),
+                          ),
+                          icon: const Icon(Icons.add),
+                          label: Text(s(context, 'addAsset')),
+                          // Material's default caps a filled button at 40 px
+                          // tall, which a 2× text scale cannot fit into; let it
+                          // grow with the words instead of clipping them.
+                          style: const ButtonStyle(
+                            maximumSize: WidgetStatePropertyAll<Size?>(
+                              Size(double.infinity, double.infinity),
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  else ...[
-                    NexModuleHero(
-                      key: const ValueKey('maintenance-hero'),
-                      moduleId: 'maintenance',
-                      icon: Icons.handyman_outlined,
-                      eyebrow: s(context, 'heroEyebrow'),
-                      headline: (groups[AssetGroup.dueNow]?.length ?? 0) > 0
-                          ? s(context, 'heroDue', {
-                              'count': groups[AssetGroup.dueNow]!.length,
-                            })
-                          : s(context, 'heroAllGood'),
-                      chips: [
-                        if ((groups[AssetGroup.comingUp]?.length ?? 0) > 0)
-                          s(context, 'heroComing', {
-                            'count': groups[AssetGroup.comingUp]!.length,
+                      )
+                    else ...[
+                      NexModuleHero(
+                        key: const ValueKey('maintenance-hero'),
+                        moduleId: 'maintenance',
+                        icon: Icons.handyman_outlined,
+                        eyebrow: s(context, 'heroEyebrow'),
+                        headline: (groups[AssetGroup.dueNow]?.length ?? 0) > 0
+                            ? s(context, 'heroDue', {
+                                'count': groups[AssetGroup.dueNow]!.length,
+                              })
+                            : s(context, 'heroAllGood'),
+                        chips: [
+                          if ((groups[AssetGroup.comingUp]?.length ?? 0) > 0)
+                            s(context, 'heroComing', {
+                              'count': groups[AssetGroup.comingUp]!.length,
+                            }),
+                          s(context, 'heroAssets', {
+                            'count': controller.assets.length,
                           }),
-                        s(context, 'heroAssets', {
-                          'count': controller.assets.length,
-                        }),
-                      ],
-                    ),
-                    const SizedBox(height: NexSpacing.md),
-                    Text(
-                      s(context, 'noReminders'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: NexSpacing.md),
-                    for (final group in ordered)
-                      if (groups[group]?.isNotEmpty == true) ...[
-                        _GroupHeading(
-                          group: group,
-                          count: groups[group]!.length,
-                          now: _openedAt,
+                      const SizedBox(height: NexSpacing.md),
+                      Text(
+                        s(context, 'noReminders'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        for (final asset in groups[group]!)
-                          _AssetCard(
-                            asset: asset,
+                      ),
+                      const SizedBox(height: NexSpacing.md),
+                      for (final group in ordered)
+                        if (groups[group]?.isNotEmpty == true) ...[
+                          _GroupHeading(
                             group: group,
-                            standing: standings[asset.id] ?? const [],
+                            count: groups[group]!.length,
                             now: _openedAt,
-                            onTap: () => unawaited(
-                              Navigator.push(
-                                context,
-                                NexPageRoute(
-                                  builder: (_) => AssetPage(
-                                    store: widget.store,
-                                    assetId: asset.id,
+                          ),
+                          for (final asset in groups[group]!)
+                            _AssetCard(
+                              asset: asset,
+                              group: group,
+                              standing: standings[asset.id] ?? const [],
+                              now: _openedAt,
+                              onTap: () => unawaited(
+                                Navigator.push(
+                                  context,
+                                  NexPageRoute(
+                                    builder: (_) => AssetPage(
+                                      store: widget.store,
+                                      assetId: asset.id,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        const SizedBox(height: NexSpacing.md),
-                      ],
+                          const SizedBox(height: NexSpacing.md),
+                        ],
+                    ],
                   ],
-                ],
+                ),
               ),
       ),
     );

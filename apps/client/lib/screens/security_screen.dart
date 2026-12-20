@@ -9,6 +9,8 @@ import '../platform/nex_preferences.dart';
 import '../widgets/nex_banner.dart';
 import '../widgets/nex_shelf.dart';
 
+const _securityCardRadius = NexRadius.xl;
+
 class SecurityScreen extends StatefulWidget {
   const SecurityScreen({super.key, required this.preferences, this.lock});
 
@@ -166,6 +168,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.securityTitle)),
       body: NexScrollFrame(
+        cardRadius: _securityCardRadius,
         child: AnimatedBuilder(
           animation: widget.preferences,
           builder: (context, _) {
@@ -190,6 +193,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 ),
                 const SizedBox(height: NexSpacing.md),
                 NexPanel(
+                  radius: _securityCardRadius,
                   padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs),
                   child: Column(
                     children: [
@@ -229,6 +233,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 if (on) ...[
                   const SizedBox(height: NexSpacing.md),
                   NexPanel(
+                    radius: _securityCardRadius,
                     title: l10n.securityLockWhen,
                     icon: Icons.timer_outlined,
                     child: Column(
@@ -341,7 +346,7 @@ class _LockState extends StatelessWidget {
       padding: const EdgeInsets.all(NexSpacing.md),
       decoration: BoxDecoration(
         color: on ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.xl),
+        borderRadius: BorderRadius.circular(_securityCardRadius),
       ),
       child: Row(
         children: [

@@ -97,7 +97,7 @@ class _ProviderTile extends StatelessWidget {
       label: name,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(NexRadius.md),
+        borderRadius: BorderRadius.circular(_providerCardRadius),
         child: AnimatedContainer(
           duration: NexMotion.standard,
           curve: NexMotion.curve,
@@ -107,7 +107,7 @@ class _ProviderTile extends StatelessWidget {
             vertical: NexSpacing.sm,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(NexRadius.md),
+            borderRadius: BorderRadius.circular(_providerCardRadius),
             color: selected
                 ? accent.withValues(alpha: 0.08)
                 : theme.colorScheme.surfaceContainerHighest,
@@ -199,7 +199,7 @@ class _ResultBanner extends StatelessWidget {
         color: result.success
             ? Color.alphaBlend(color.withValues(alpha: 0.12), scheme.surface)
             : null,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(_providerCardRadius),
         border: Border.all(color: color),
       ),
       child: Row(
@@ -248,9 +248,9 @@ class _ManageModelRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(NexRadius.lg),
+      borderRadius: BorderRadius.circular(_providerCardRadius),
       child: InkWell(
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(_providerCardRadius),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(NexSpacing.md),

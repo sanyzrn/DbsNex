@@ -35,91 +35,93 @@ extension _MedicineDetailBody on _MedicineDetailSheetState {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(NexSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(name, style: theme.textTheme.headlineSmall),
-                ),
-                NexPopupMenuButton<String>(
-                  key: const ValueKey('medicine-detail-menu'),
-                  tooltip: AppLocalizations.of(context).moreActions,
-                  onSelected: (value) => unawaited(_runAction(value)),
-                  itemBuilder: (menuContext) => [
-                    nexMenuItem(
-                      value: 'edit',
-                      icon: Icons.edit_outlined,
-                      label: AppLocalizations.of(menuContext).edit,
-                    ),
-                    if (MedicineModels.readArchived(body))
+      body: NexScrollFrame(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(NexSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(name, style: theme.textTheme.headlineSmall),
+                  ),
+                  NexPopupMenuButton<String>(
+                    key: const ValueKey('medicine-detail-menu'),
+                    tooltip: AppLocalizations.of(context).moreActions,
+                    onSelected: (value) => unawaited(_runAction(value)),
+                    itemBuilder: (menuContext) => [
                       nexMenuItem(
-                        value: 'unarchive',
-                        icon: Icons.unarchive_outlined,
-                        label: medicineStrings(menuContext, 'unarchive'),
-                      )
-                    else
-                      nexMenuItem(
-                        value: 'archive',
-                        icon: Icons.archive_outlined,
-                        label: medicineStrings(menuContext, 'archived'),
+                        value: 'edit',
+                        icon: Icons.edit_outlined,
+                        label: AppLocalizations.of(menuContext).edit,
                       ),
-                    nexMenuItem(
-                      value: 'delete',
-                      icon: Icons.delete_outline,
-                      label: AppLocalizations.of(menuContext).delete,
-                      destructive: true,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            if (strength.isNotEmpty)
-              Text(strength, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: NexSpacing.md),
-            MedicineInfoSection(body: body),
-            _hardToFindRow(context, body),
-            _reminderBlock(context, body),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    key: const ValueKey('medicine-taken'),
-                    onPressed: MedicineModels.readArchived(body)
-                        ? null
-                        : () => unawaited(_log(MedicineModels.taken)),
-                    icon: const Icon(Icons.check_outlined),
-                    label: Text(strings(context, 'taken')),
+                      if (MedicineModels.readArchived(body))
+                        nexMenuItem(
+                          value: 'unarchive',
+                          icon: Icons.unarchive_outlined,
+                          label: medicineStrings(menuContext, 'unarchive'),
+                        )
+                      else
+                        nexMenuItem(
+                          value: 'archive',
+                          icon: Icons.archive_outlined,
+                          label: medicineStrings(menuContext, 'archived'),
+                        ),
+                      nexMenuItem(
+                        value: 'delete',
+                        icon: Icons.delete_outline,
+                        label: AppLocalizations.of(menuContext).delete,
+                        destructive: true,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('medicine-skipped'),
-                    onPressed: MedicineModels.readArchived(body)
-                        ? null
-                        : () => unawaited(_log(MedicineModels.skipped)),
-                    icon: const Icon(Icons.remove_outlined),
-                    label: Text(strings(context, 'skipped')),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: NexSpacing.lg),
-            MedicineHistorySection(doses: _doses, onDelete: _deleteDose),
-            const SizedBox(height: NexSpacing.md),
-            _boxesAndPlaces(context),
-            const SizedBox(height: NexSpacing.sm),
-            Text(
-              strings(context, 'safetyNote'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+                ],
               ),
-            ),
-          ],
+              if (strength.isNotEmpty)
+                Text(strength, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: NexSpacing.md),
+              MedicineInfoSection(body: body),
+              _hardToFindRow(context, body),
+              _reminderBlock(context, body),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const ValueKey('medicine-taken'),
+                      onPressed: MedicineModels.readArchived(body)
+                          ? null
+                          : () => unawaited(_log(MedicineModels.taken)),
+                      icon: const Icon(Icons.check_outlined),
+                      label: Text(strings(context, 'taken')),
+                    ),
+                  ),
+                  const SizedBox(width: NexSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('medicine-skipped'),
+                      onPressed: MedicineModels.readArchived(body)
+                          ? null
+                          : () => unawaited(_log(MedicineModels.skipped)),
+                      icon: const Icon(Icons.remove_outlined),
+                      label: Text(strings(context, 'skipped')),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: NexSpacing.lg),
+              MedicineHistorySection(doses: _doses, onDelete: _deleteDose),
+              const SizedBox(height: NexSpacing.md),
+              _boxesAndPlaces(context),
+              const SizedBox(height: NexSpacing.sm),
+              Text(
+                strings(context, 'safetyNote'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

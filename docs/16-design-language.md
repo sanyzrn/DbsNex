@@ -67,7 +67,14 @@ form that is not a whole page.
   card geometry, fixed headers and bottom controls, gestures and padding.
   Do not add a per-card clip that depends on the scroll offset or add
   scrolling to a short page just to get the frame. Home uses the same fixed
-  shape around its live contents and transition overlays.
+  shape around its live contents and transition overlays. Before the tag row
+  sticks, content above it uses the app bar's rounded opening. Reveal only
+  the portion of the opening occupied by the approaching tag row; when it
+  sticks, keep the pills intact and round the edge below the row instead.
+- Audit comparable full-page vertical scrollers, including module routes.
+  Keep editors, horizontal carousels, and scrollers inside sheets or nested
+  controls out of the page frame. A screen that fits still needs no forced
+  scroll or filler just to show a frame.
 
 ### Preserve the reading position during content changes
 

@@ -466,184 +466,189 @@ class _StudioHomeState extends State<StudioHome> {
                 child: Text(s(context, 'retry')),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.md,
-                NexSpacing.xl * 4 + nexBottomInset(context),
-              ),
-              children: [
-                NexModuleHero(
-                  moduleId: 'prompt_studio',
-                  icon: Icons.auto_fix_high_outlined,
-                  eyebrow: s(context, 'library'),
-                  headline: s(context, 'savedCount', {'n': _items.length}),
-                  caption: s(context, 'heroCaption'),
+          : NexScrollFrame(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.md,
+                  NexSpacing.xl * 4 + nexBottomInset(context),
                 ),
-                const SizedBox(height: NexSpacing.md),
-                NexSearchField(
-                  controller: _search,
-                  fieldKey: const ValueKey('studio-search'),
-                  hintText: s(context, 'search'),
-                  onChanged: (_) {
-                    _searchDelay?.cancel();
-                    _searchDelay = Timer(const Duration(milliseconds: 160), () {
-                      if (mounted) setState(() {});
-                    });
-                  },
-                ),
-                const SizedBox(height: NexSpacing.md),
-                NexModuleTabs<int>(
-                  tabs: [
-                    for (final (i, key) in [
-                      'library',
-                      'favorites',
-                      'blocks',
-                    ].indexed)
-                      ButtonSegment(value: i, label: Text(s(context, key))),
-                  ],
-                  selected: _filter,
-                  onChanged: (value) => setState(() => _filter = value),
-                ),
-                if (_items.isNotEmpty) ...[
-                  const SizedBox(height: NexSpacing.md),
-                  Row(
-                    children: [
-                      NexPopupMenuButton<int>(
-                        key: const ValueKey('studio-sort'),
-                        tooltip: s(context, 'sortTitle'),
-                        initialValue: _sort,
-                        onSelected: (v) => setState(() => _sort = v),
-                        itemBuilder: (c) => [
-                          for (final (i, key) in _sortKeys.indexed)
-                            nexMenuItem(
-                              value: i,
-                              icon: i == 0
-                                  ? Icons.update
-                                  : i == 1
-                                  ? Icons.sort_by_alpha
-                                  : i == 2
-                                  ? Icons.trending_up
-                                  : Icons.schedule,
-                              label: s(c, key),
-                            ),
-                        ],
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.sort, size: 18),
-                            const SizedBox(width: NexSpacing.xs),
-                            Text(
-                              '${s(context, 'sortTitle')}: '
-                              '${s(context, _sortKeys[_sort])}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                children: [
+                  NexModuleHero(
+                    moduleId: 'prompt_studio',
+                    icon: Icons.auto_fix_high_outlined,
+                    eyebrow: s(context, 'library'),
+                    headline: s(context, 'savedCount', {'n': _items.length}),
+                    caption: s(context, 'heroCaption'),
                   ),
-                ],
-                if (_tagsInView.isNotEmpty && !_loading) ...[
-                  const SizedBox(height: NexSpacing.sm),
-                  SizedBox(
-                    height: 40,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      key: const ValueKey('studio-tag-row'),
+                  const SizedBox(height: NexSpacing.md),
+                  NexSearchField(
+                    controller: _search,
+                    fieldKey: const ValueKey('studio-search'),
+                    hintText: s(context, 'search'),
+                    onChanged: (_) {
+                      _searchDelay?.cancel();
+                      _searchDelay = Timer(
+                        const Duration(milliseconds: 160),
+                        () {
+                          if (mounted) setState(() {});
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(height: NexSpacing.md),
+                  NexModuleTabs<int>(
+                    tabs: [
+                      for (final (i, key) in [
+                        'library',
+                        'favorites',
+                        'blocks',
+                      ].indexed)
+                        ButtonSegment(value: i, label: Text(s(context, key))),
+                    ],
+                    selected: _filter,
+                    onChanged: (value) => setState(() => _filter = value),
+                  ),
+                  if (_items.isNotEmpty) ...[
+                    const SizedBox(height: NexSpacing.md),
+                    Row(
                       children: [
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: NexSpacing.sm,
-                          ),
-                          child: FilterChip(
-                            key: const ValueKey('studio-tag-clear'),
-                            label: Text(s(context, 'clearTags')),
-                            selected: _tag == null,
-                            onSelected: (_) => setState(() => _tag = null),
+                        NexPopupMenuButton<int>(
+                          key: const ValueKey('studio-sort'),
+                          tooltip: s(context, 'sortTitle'),
+                          initialValue: _sort,
+                          onSelected: (v) => setState(() => _sort = v),
+                          itemBuilder: (c) => [
+                            for (final (i, key) in _sortKeys.indexed)
+                              nexMenuItem(
+                                value: i,
+                                icon: i == 0
+                                    ? Icons.update
+                                    : i == 1
+                                    ? Icons.sort_by_alpha
+                                    : i == 2
+                                    ? Icons.trending_up
+                                    : Icons.schedule,
+                                label: s(c, key),
+                              ),
+                          ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.sort, size: 18),
+                              const SizedBox(width: NexSpacing.xs),
+                              Text(
+                                '${s(context, 'sortTitle')}: '
+                                '${s(context, _sortKeys[_sort])}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
                         ),
-                        for (final tag in _tagsInView)
+                      ],
+                    ),
+                  ],
+                  if (_tagsInView.isNotEmpty && !_loading) ...[
+                    const SizedBox(height: NexSpacing.sm),
+                    SizedBox(
+                      height: 40,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        key: const ValueKey('studio-tag-row'),
+                        children: [
                           Padding(
                             padding: const EdgeInsetsDirectional.only(
                               end: NexSpacing.sm,
                             ),
                             child: FilterChip(
-                              key: ValueKey('studio-tag-$tag'),
-                              label: Text(tag),
-                              selected: _tag == tag,
-                              onSelected: (on) =>
-                                  setState(() => _tag = on ? tag : null),
+                              key: const ValueKey('studio-tag-clear'),
+                              label: Text(s(context, 'clearTags')),
+                              selected: _tag == null,
+                              onSelected: (_) => setState(() => _tag = null),
                             ),
                           ),
+                          for (final tag in _tagsInView)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: NexSpacing.sm,
+                              ),
+                              child: FilterChip(
+                                key: ValueKey('studio-tag-$tag'),
+                                label: Text(tag),
+                                selected: _tag == tag,
+                                onSelected: (on) =>
+                                    setState(() => _tag = on ? tag : null),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: NexSpacing.md),
+                  // Library, favourites or blocks: the list fades from one to
+                  // the other (2.8.2).
+                  NexSegmentSwap(
+                    selection: _filter,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (visible.isEmpty)
+                          NexEmptyState(
+                            icon: Icons.edit_note,
+                            message: s(
+                              context,
+                              _items.isEmpty ? 'empty' : 'noMatches',
+                            ),
+                          ),
+                        for (final entry in visible) _tile(entry),
+                        if (_filter != 2 && _search.text.isEmpty) ...[
+                          if (dupes.isNotEmpty) ...[
+                            const SizedBox(height: NexSpacing.md),
+                            NexShelfHeading(
+                              icon: Icons.content_copy_outlined,
+                              title: s(context, 'dupesFound', {
+                                'n': dupes.length,
+                              }),
+                            ),
+                            const SizedBox(height: NexSpacing.sm),
+                            for (final e in dupes) _tile(e),
+                          ],
+                          const SizedBox(height: NexSpacing.md),
+                          NexShelfHeading(
+                            icon: Icons.lightbulb_outline,
+                            title: s(context, 'starters'),
+                          ),
+                          Wrap(
+                            spacing: NexSpacing.sm,
+                            runSpacing: NexSpacing.sm,
+                            children: [
+                              for (final (label, body) in [
+                                ('starterBrief', 'briefBody'),
+                                ('starterCode', 'codeBody'),
+                                ('starterImage', 'imageBody'),
+                              ])
+                                ActionChip(
+                                  label: Text(s(context, label)),
+                                  avatar: const Icon(Icons.add),
+                                  onPressed: () => _edit(
+                                    draftKey:
+                                        '$body:${NexModuleStrings.persian(context)}',
+                                    seed: {
+                                      'title': s(context, label),
+                                      'body': s(context, body),
+                                      'block': false,
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ],
-                const SizedBox(height: NexSpacing.md),
-                // Library, favourites or blocks: the list fades from one to
-                // the other (2.8.2).
-                NexSegmentSwap(
-                  selection: _filter,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (visible.isEmpty)
-                        NexEmptyState(
-                          icon: Icons.edit_note,
-                          message: s(
-                            context,
-                            _items.isEmpty ? 'empty' : 'noMatches',
-                          ),
-                        ),
-                      for (final entry in visible) _tile(entry),
-                      if (_filter != 2 && _search.text.isEmpty) ...[
-                        if (dupes.isNotEmpty) ...[
-                          const SizedBox(height: NexSpacing.md),
-                          NexShelfHeading(
-                            icon: Icons.content_copy_outlined,
-                            title: s(context, 'dupesFound', {
-                              'n': dupes.length,
-                            }),
-                          ),
-                          const SizedBox(height: NexSpacing.sm),
-                          for (final e in dupes) _tile(e),
-                        ],
-                        const SizedBox(height: NexSpacing.md),
-                        NexShelfHeading(
-                          icon: Icons.lightbulb_outline,
-                          title: s(context, 'starters'),
-                        ),
-                        Wrap(
-                          spacing: NexSpacing.sm,
-                          runSpacing: NexSpacing.sm,
-                          children: [
-                            for (final (label, body) in [
-                              ('starterBrief', 'briefBody'),
-                              ('starterCode', 'codeBody'),
-                              ('starterImage', 'imageBody'),
-                            ])
-                              ActionChip(
-                                label: Text(s(context, label)),
-                                avatar: const Icon(Icons.add),
-                                onPressed: () => _edit(
-                                  draftKey:
-                                      '$body:${NexModuleStrings.persian(context)}',
-                                  seed: {
-                                    'title': s(context, label),
-                                    'body': s(context, body),
-                                    'block': false,
-                                  },
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
     );
   }
