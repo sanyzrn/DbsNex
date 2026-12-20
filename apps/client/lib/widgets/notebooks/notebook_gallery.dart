@@ -322,8 +322,9 @@ class _NotebookGalleryPhoto extends StatelessWidget {
     if (path == null) return picture;
     return InkWell(
       borderRadius: BorderRadius.circular(NexRadius.md),
-      onTap: () => Navigator.of(context)
-          .push(NexPageRoute<void>(builder: (_) => NexPhotoViewer.file(path))),
+      onTap: () =>
+          Navigator.of(context)
+              .push(NexPhotoRoute(builder: (_) => NexPhotoViewer.file(path))),
       child: picture,
     );
   }

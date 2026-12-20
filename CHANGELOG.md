@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Swipe down to close a photo.** The photo continues straight down as the previous screen comes into view. Opening a photo or tapping Back uses a gentle fade.
+
 - **Item details open more smoothly.** Opening photos, videos and long notes takes less work as the panel slides up.
 
 ## v2.12.22

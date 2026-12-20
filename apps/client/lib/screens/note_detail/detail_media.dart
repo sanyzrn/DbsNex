@@ -164,12 +164,8 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
       onTap();
       return;
     }
-    Navigator.of(context).push(
-      NexPageRoute<void>(
-        builder: (_) => NexPhotoViewer.file(widget.path),
-        swipeBackEnabled: false,
-      ),
-    );
+    Navigator.of(context)
+        .push(NexPhotoRoute(builder: (_) => NexPhotoViewer.file(widget.path)));
   }
 
   @override

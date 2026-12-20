@@ -441,10 +441,7 @@ class _ReceiptThumb extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => Navigator.of(context).push(
-                  NexPageRoute<void>(
-                    builder: (_) => NexPhotoViewer.file(path),
-                    swipeBackEnabled: false,
-                  ),
+                  NexPhotoRoute(builder: (_) => NexPhotoViewer.file(path)),
                 ),
                 child: Image.file(
                   File(path),

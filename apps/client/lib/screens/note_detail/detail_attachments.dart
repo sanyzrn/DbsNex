@@ -445,12 +445,11 @@ extension _DetailAttachments on _NoteDetailSheetState {
       return;
     }
     await Navigator.of(context).push(
-      NexPageRoute<void>(
+      NexPhotoRoute(
         builder: (_) => NexPhotoGallery(
           photos: photos,
           initial: math.max(0, photos.indexWhere((p) => p.path == at)),
         ),
-        swipeBackEnabled: false,
       ),
     );
   }

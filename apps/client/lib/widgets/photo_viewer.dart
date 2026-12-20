@@ -7,6 +7,59 @@ import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 
+/// Keep the underlying page still. A normal page slide would also paint
+/// an opaque route surface across the part the drag has already revealed.
+class NexPhotoRoute extends NexPageRoute<void> {
+  NexPhotoRoute({required super.builder}) : super(swipeBackEnabled: false);
+
+  double? _remaining;
+  double _releaseAt = 1;
+  late final _fade = animation!.drive(CurveTween(curve: NexMotion.moveCurve));
+
+  @override
+  bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
+
+  void _dismissDown(double fraction) {
+    if (!isCurrent || _remaining != null) return;
+    // A quick swipe can finish before the entrance has settled.
+    _releaseAt = animation!.value;
+    _remaining = (1 - fraction).clamp(0.0, 1.0);
+    navigator!.pop();
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    // Use the route's reverse clock so the exit cannot race a second pop.
+    // Keep the same widget tree and the same zoom/page state at release.
+    final remaining = _remaining;
+    var travel = 0.0;
+    if (remaining != null && _releaseAt > 0) {
+      final progress = (animation.value / _releaseAt).clamp(0.0, 1.0);
+      travel = remaining * (1 - NexMotion.exitCurve.transform(progress));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FractionalTranslation(
+          translation: Offset(0, travel),
+          child: FadeTransition(
+            opacity: remaining == null || _releaseAt < 1
+                ? _fade
+                : kAlwaysCompleteAnimation,
+            child: child,
+          ),
+        ),
+        if (!NexDesktopScope.isDesktop(context)) const NexBottomGestureShield(),
+      ],
+    );
+  }
+}
+
 /// A photo full screen: pinch or double-tap to zoom around where you
 /// touched, drag down at 1× to close. The one viewer for a note's photo and
 /// a private message's alike, so a photo behaves the same wherever it is.
@@ -57,10 +110,11 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
   );
   late int _at = widget.initial.clamp(0, widget.photos.length - 1);
   bool _zoomed = false;
-  double _backdropOpacity = 1;
+  final _backdrop = ValueNotifier<double>(1);
 
   @override
   void dispose() {
+    _backdrop.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -72,27 +126,19 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
     final photo = widget.photos[_at];
     final caption = photo.caption?.trim() ?? '';
     final many = widget.photos.length > 1;
-    return Scaffold(
-      backgroundColor: Colors.black.withValues(alpha: _backdropOpacity),
-      extendBodyBehindAppBar: true,
-      appBar: NexAppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        title: many
-            ? Text(
-                nexDigits(
-                  '${_at + 1} / ${widget.photos.length}',
-                  persian: persian,
-                ),
-                key: const ValueKey('gallery-position'),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: Colors.white,
-                ),
-              )
-            : null,
-      ),
+    return _photoFrame(
+      backdrop: _backdrop,
+      gallery: true,
+      title: many
+          ? Text(
+              nexDigits(
+                '${_at + 1} / ${widget.photos.length}',
+                persian: persian,
+              ),
+              key: const ValueKey('gallery-position'),
+              style: theme.textTheme.titleSmall?.copyWith(color: Colors.white),
+            )
+          : null,
       body: Stack(
         children: [
           PageView.builder(
@@ -102,6 +148,7 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
                 : const PageScrollPhysics(),
             itemCount: widget.photos.length,
             onPageChanged: (index) => setState(() {
+              _backdrop.value = 1;
               _at = index;
               _zoomed = false;
             }),
@@ -110,9 +157,7 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
               image: FileImage(File(widget.photos[index].path)),
               framed: false,
               onBackdropChanged: (opacity) {
-                if (index == _at && opacity != _backdropOpacity) {
-                  setState(() => _backdropOpacity = opacity);
-                }
+                if (index == _at) _backdrop.value = opacity;
               },
               onZoomed: (zoomed) {
                 if (index == _at && zoomed != _zoomed) {
@@ -121,57 +166,99 @@ class _NexPhotoGalleryState extends State<NexPhotoGallery> {
               },
             ),
           ),
-          if (_backdropOpacity > 0)
-            PositionedDirectional(
-              start: 0,
-              end: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: Opacity(
-                  opacity: _backdropOpacity,
-                  child: AnimatedSwitcher(
-                    duration: NexMotion.of(context, NexMotion.standard),
-                    child: caption.isEmpty || _zoomed
-                        ? const SizedBox.shrink()
-                        : DecoratedBox(
-                            key: ValueKey(_at),
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [Color(0xCC000000), Color(0x00000000)],
-                              ),
+          PositionedDirectional(
+            start: 0,
+            end: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: _photoChrome(
+                _backdrop,
+                AnimatedSwitcher(
+                  duration: NexMotion.of(context, NexMotion.standard),
+                  child: caption.isEmpty || _zoomed
+                      ? const SizedBox.shrink()
+                      : DecoratedBox(
+                          key: ValueKey(_at),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [Color(0xCC000000), Color(0x00000000)],
                             ),
-                            child: SafeArea(
-                              top: false,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  NexSpacing.lg,
-                                  NexSpacing.xl,
-                                  NexSpacing.lg,
-                                  NexSpacing.lg,
-                                ),
-                                child: Text(
-                                  caption,
-                                  textDirection: nexDirectionOf(caption),
-                                  maxLines: 4,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: Colors.white,
-                                    height: 1.45,
-                                  ),
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NexSpacing.lg,
+                                NexSpacing.xl,
+                                NexSpacing.lg,
+                                NexSpacing.lg,
+                              ),
+                              child: Text(
+                                caption,
+                                textDirection: nexDirectionOf(caption),
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: Colors.white,
+                                  height: 1.45,
                                 ),
                               ),
                             ),
                           ),
-                  ),
+                        ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
   }
+}
+
+// Update the shade and controls without rebuilding the gallery, Scaffold
+// or image on every pointer event. Hide the arrow as well as the caption.
+Widget _photoChrome(ValueNotifier<double> backdrop, Widget child) =>
+    ValueListenableBuilder<double>(
+      valueListenable: backdrop,
+      child: child,
+      builder: (_, opacity, child) => IgnorePointer(
+        ignoring: opacity < 1,
+        child: Opacity(opacity: opacity, child: child),
+      ),
+    );
+
+Widget _photoFrame({
+  required ValueNotifier<double> backdrop,
+  required Widget body,
+  bool gallery = false,
+  Widget? title,
+}) {
+  final bar = NexAppBar(
+    backgroundColor: Colors.transparent,
+    foregroundColor: Colors.white,
+    elevation: 0,
+    centerTitle: true,
+    title: title,
+  );
+  return ValueListenableBuilder<double>(
+    valueListenable: backdrop,
+    builder: (_, opacity, child) => ColoredBox(
+      color: Colors.black.withValues(alpha: opacity),
+      child: child,
+    ),
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: gallery,
+      appBar: PreferredSize(
+        preferredSize: bar.preferredSize,
+        child: _photoChrome(backdrop, bar),
+      ),
+      body: body,
+    ),
+  );
 }
 
 class _PhotoViewer extends StatefulWidget {
@@ -200,14 +287,15 @@ class _PhotoViewer extends StatefulWidget {
 
 class _FullScreenPhotoState extends State<_PhotoViewer>
     with TickerProviderStateMixin {
-  double _dragDy = 0;
-  double _dragDx = 0;
-  double _backdropOpacity = 1;
+  final _translation = ValueNotifier<double>(0);
+  double get _dragDy => _translation.value;
+  Offset _pull = Offset.zero;
+  final _backdrop = ValueNotifier<double>(1);
   double _returnFrom = 0;
   late final AnimationController _returnDrive = AnimationController(vsync: this)
     ..addListener(() {
       final t = NexMotion.curve.transform(_returnDrive.value);
-      _setDragDy(_returnFrom * (1 - t), opacity: t);
+      _setDragDy(_returnFrom * (1 - t));
     });
 
   /// The zoom. Owned here so dismissal and double-tap can inspect the current
@@ -270,6 +358,8 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
   @override
   void dispose() {
     _returnDrive.dispose();
+    _translation.dispose();
+    _backdrop.dispose();
     _zoomDrive.dispose();
     _zoom.dispose();
     super.dispose();
@@ -286,7 +376,7 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
     _zoomTween = null;
     // A new drag takes over where the interrupted return left the photo.
     _returnDrive.stop();
-    _dragDx = 0;
+    _pull = Offset(0, _dragDy);
   }
 
   /// A one-finger drag means two different things depending on the zoom, and
@@ -302,25 +392,37 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
   /// direction, so which one won was a coin toss.
   void _onInteractionUpdate(ScaleUpdateDetails details) {
     if (details.pointerCount != 1 || _zoomedIn) {
-      _dragDx = 0;
+      _pull = Offset.zero;
       _setDragDy(0);
       return;
     }
-    _dragDx += details.focalPointDelta.dx;
-    _setDragDy(
-      (_dragDy + details.focalPointDelta.dy).clamp(0.0, double.infinity),
-    );
+    _pull += details.focalPointDelta;
+    if (_pull.dy < 0) _pull = Offset(_pull.dx, 0);
+    // Compare total travel on both axes, including small pointer deltas.
+    if (_dragDy == 0 && _pull.dx.abs() > _pull.dy) return;
+    _setDragDy(_pull.dy);
   }
 
   void _onInteractionEnd(ScaleEndDetails details) {
     final velocity = details.velocity.pixelsPerSecond;
     final downwardFling = velocity.dy > 800 && velocity.dy > velocity.dx.abs();
-    final downwardDrag = _dragDy > _dismissDistance && _dragDy > _dragDx.abs();
-    if (!_zoomedIn && (downwardDrag || (downwardFling && _dragDy > 0))) {
-      Navigator.of(context).pop();
-      return;
+    final downwardDrag = _dragDy > _dismissDistance && _dragDy > _pull.dx.abs();
+    final upwardFling = velocity.dy < -800;
+    if (!_zoomedIn &&
+        _dragDy > 0 &&
+        !upwardFling &&
+        (downwardDrag || downwardFling)) {
+      final route = ModalRoute.of(context);
+      if (route != null && route.isCurrent && !route.isFirst) {
+        if (route is NexPhotoRoute) {
+          route._dismissDown(_dragDy / MediaQuery.sizeOf(context).height);
+        } else {
+          Navigator.of(context).pop();
+        }
+        return;
+      }
     }
-    _dragDx = 0;
+    _pull = Offset.zero;
     if (_dragDy == 0) return;
     final duration = NexMotion.of(context, NexMotion.standard);
     if (duration == Duration.zero) {
@@ -333,16 +435,17 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
       ..forward(from: 0);
   }
 
-  void _setDragDy(double value, {double opacity = 0}) {
-    final black = value == 0 ? 1.0 : opacity;
-    if (_dragDy == value && _backdropOpacity == black) return;
+  void _setDragDy(double value) {
+    // Derive the shade from distance in both directions. A new finger
+    // interrupting the return therefore picks up at exactly the same shade.
+    final reveal = (value / (_dismissDistance / 2)).clamp(0.0, 1.0);
+    final black = 1 - NexMotion.curve.transform(reveal);
     final wasDragging = _dragDy > 0;
-    final backdropChanged = _backdropOpacity != black;
-    setState(() {
-      _dragDy = value;
-      _backdropOpacity = black;
-    });
-    if (backdropChanged) widget.onBackdropChanged?.call(black);
+    _translation.value = value;
+    if (_backdrop.value != black) {
+      _backdrop.value = black;
+      widget.onBackdropChanged?.call(black);
+    }
     final dragging = value > 0;
     if (dragging == wasDragging) return;
 
@@ -375,10 +478,15 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
         : (Matrix4.diagonal3Values(_tapScale, _tapScale, 1)
             ..setEntry(0, 3, (1 - _tapScale) * _tapAt.dx)
             ..setEntry(1, 3, (1 - _tapScale) * _tapAt.dy));
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _zoomTween = null;
+      _zoom.value = target;
+      return;
+    }
     _zoomTween = Matrix4Tween(
       begin: _zoom.value,
       end: target,
-    ).animate(CurvedAnimation(parent: _zoomDrive, curve: NexMotion.curve));
+    ).animate(_zoomDrive.drive(CurveTween(curve: NexMotion.curve)));
     _zoomDrive.forward(from: 0);
   }
 
@@ -396,8 +504,10 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
       // Outside the viewer, not inside it. A transform *inside* moves the
       // child out from under the matrix the viewer is maintaining, which is
       // the other half of why this felt like it was fighting back.
-      child: Transform.translate(
-        offset: Offset(0, _dragDy),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _translation,
+        builder: (_, dy, child) =>
+            Transform.translate(offset: Offset(0, dy), child: child),
         child: InteractiveViewer(
           transformationController: _zoom,
           // Keep panning within the scaled image. An infinite margin lets
@@ -454,14 +564,6 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
       ),
     );
     if (!widget.framed) return body;
-    return Scaffold(
-      backgroundColor: Colors.black.withValues(alpha: _backdropOpacity),
-      appBar: NexAppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: body,
-    );
+    return _photoFrame(backdrop: _backdrop, body: body);
   }
 }
