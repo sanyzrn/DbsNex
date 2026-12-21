@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Gestures and menus.** Swipe, flick and hold settings now have separate cards. Preview both shortcuts on the + button and the menu that opens when you hold a note.
+
 - **Conversations and drafts.** Nex asks before deleting a conversation or replacing your edits with a habit template or a saved set in Prompt Studio.
 
 - **Finding what you need.** Habit filters reveal matches in folded sections. Module search makes its scope clear, and journal statistics name the month you selected.

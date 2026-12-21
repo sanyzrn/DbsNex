@@ -325,6 +325,11 @@ class _HoldMenuChoices extends StatelessWidget {
             ),
           ),
           const SizedBox(height: NexSpacing.sm),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
+            child: _HoldPreview(actions: preferences.holdMenuActions),
+          ),
+          const SizedBox(height: NexSpacing.sm),
           Wrap(
             spacing: NexSpacing.xs,
             children: [
@@ -430,6 +435,11 @@ class _CaptureFlickChoices extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
           const SizedBox(height: NexSpacing.md),
+          _FlickPreview(
+            left: preferences.captureFlickLeft,
+            right: preferences.captureFlickRight,
+          ),
+          const SizedBox(height: NexSpacing.md),
           side(left: true, arrow: Icons.west, label: l10n.captureFlickLeft),
           const SizedBox(height: NexSpacing.md),
           side(left: false, arrow: Icons.east, label: l10n.captureFlickRight),
@@ -442,3 +452,241 @@ class _CaptureFlickChoices extends StatelessWidget {
 /// Shared with the swipe's label and perimeter feedback.
 Color _shortcutColor(BuildContext context, CaptureShortcut shortcut) =>
     captureShortcutColor(context, shortcut);
+
+/// The two flicks are physical directions, even in a Persian interface.
+class _FlickPreview extends StatelessWidget {
+  const _FlickPreview({required this.left, required this.right});
+
+  final CaptureShortcut left;
+  final CaptureShortcut right;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context);
+    final duration = NexMotion.of(context, NexMotion.standard);
+
+    Widget target(CaptureShortcut action, String side) {
+      final color = _shortcutColor(context, action);
+      return Expanded(
+        child: AnimatedSwitcher(
+          key: ValueKey('flick-preview-$side'),
+          duration: duration,
+          switchInCurve: NexMotion.curve,
+          child: Column(
+            key: ValueKey(action),
+            children: [
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: Color.alphaBlend(
+                  color.withValues(alpha: 0.14),
+                  scheme.surface,
+                ),
+                child: Icon(
+                  action == CaptureShortcut.none
+                      ? Icons.block
+                      : captureShortcutIcon(action),
+                  size: 21,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: NexSpacing.xs),
+              Text(
+                captureShortcutLabel(l, action),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget arrow(CaptureShortcut action, IconData icon) => AnimatedOpacity(
+      duration: duration,
+      opacity: action == CaptureShortcut.none ? 0 : 1,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 9),
+        child: Icon(icon, size: 20, color: _shortcutColor(context, action)),
+      ),
+    );
+
+    return ExcludeSemantics(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Positioned(
+                top: 9,
+                left: NexSpacing.md,
+                right: NexSpacing.md,
+                child: Container(
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(NexRadius.pill),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: NexSpacing.xs),
+                child: Row(
+                  textDirection: TextDirection.ltr,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    target(left, 'left'),
+                    arrow(left, Icons.west),
+                    const SizedBox(width: NexSpacing.sm),
+                    CircleAvatar(
+                      radius: 19,
+                      backgroundColor: scheme.primary,
+                      child: Icon(
+                        Icons.add_rounded,
+                        color: scheme.onPrimary,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.sm),
+                    arrow(right, Icons.east),
+                    target(right, 'right'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A miniature note with the vertical menu opening at the point of contact.
+/// Select is always first. Keep the last action visible even on a long menu.
+class _HoldPreview extends StatelessWidget {
+  const _HoldPreview({required this.actions});
+
+  final List<NexHoldAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = [NexHoldAction.select, ...actions];
+    Widget row(NexHoldAction action) {
+      final color = action == NexHoldAction.delete
+          ? scheme.error
+          : scheme.onSurface;
+      return Row(
+        children: [
+          Icon(action.icon, color: color, size: 13),
+          const SizedBox(width: NexSpacing.sm),
+          Expanded(
+            child: Text(
+              action.label(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: color),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ExcludeSemantics(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 310),
+          child: Stack(
+            key: const ValueKey('hold-preview'),
+            alignment: AlignmentDirectional.centerEnd,
+            children: [
+              Container(
+                width: double.infinity,
+                height: 68,
+                padding: const EdgeInsetsDirectional.only(start: NexSpacing.md),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(NexRadius.md),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: NexSpacing.sm,
+                  children: [
+                    for (final width in [0.22, 0.26, 0.16])
+                      FractionallySizedBox(
+                        widthFactor: width,
+                        child: Container(
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.22,
+                            ),
+                            borderRadius: BorderRadius.circular(NexRadius.sm),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              FractionallySizedBox(
+                widthFactor: 0.7,
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: scheme.primary.withValues(alpha: 0.13),
+                      child: Icon(
+                        Icons.touch_app_rounded,
+                        size: 21,
+                        color: scheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: NexSpacing.xs),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NexSpacing.md,
+                          vertical: NexSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          border: Border.all(color: scheme.outlineVariant),
+                          borderRadius: BorderRadius.circular(NexRadius.md),
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: NexMotion.of(context, NexMotion.fast),
+                          child: Column(
+                            key: ValueKey(Object.hashAll(items)),
+                            spacing: 2,
+                            children: [
+                              if (items.length <= 7)
+                                for (final action in items) row(action)
+                              else ...[
+                                for (final action in items.take(5)) row(action),
+                                Icon(
+                                  Icons.more_horiz,
+                                  size: 14,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                row(items.last),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

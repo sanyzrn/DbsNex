@@ -381,6 +381,7 @@ class SettingsSheet extends StatelessWidget {
     ),
     _Section(
       id: 'gestures',
+      separateCards: true,
       icon: Icons.swipe_outlined,
       title: l10n.settingsGesturesAndMenus,
       summary:

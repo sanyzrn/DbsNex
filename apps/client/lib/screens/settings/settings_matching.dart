@@ -78,6 +78,10 @@ extension _SettingsMatching on SettingsSheet {
           ),
         ),
       );
+      if (group.separateCards) {
+        out.addAll(rows.map((item) => _SettingsCard(children: [item])));
+        continue;
+      }
       out.add(
         NexSurface(
           color: theme.colorScheme.surfaceContainerHighest,

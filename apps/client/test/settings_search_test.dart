@@ -48,6 +48,61 @@ void main() {
 
   Finder searchField() => find.byType(TextField).first;
 
+  for (final locale in ['en', 'fa']) {
+    testWidgets('separate gesture cards and live previews in $locale', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: locale == 'fa');
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await open(tester, locale: locale);
+      tester.view.physicalSize = const Size(320, 3200);
+      await tester.pumpAndSettle();
+      Finder key(String id) => find.byKey(ValueKey(id));
+      await tester.tap(key('settings-category-gestures'));
+      await tester.pumpAndSettle();
+      final left = key('flick-preview-left');
+      final right = key('flick-preview-right');
+      final hold = key('hold-preview');
+      Widget card(Finder control) => tester.widget(
+        find.ancestor(of: control, matching: find.byType(NexSurface)).first,
+      );
+      expect({
+        card(key('swipe-leading-none')),
+        card(left),
+        card(hold),
+      }, hasLength(3));
+      expect(tester.getCenter(left).dx, lessThan(tester.getCenter(right).dx));
+      await tester.tap(key('flick-left-file'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: left,
+          matching: find.byIcon(Icons.insert_drive_file_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: right,
+          matching: find.byIcon(Icons.photo_camera_outlined),
+        ),
+        findsOneWidget,
+      );
+      final pin = find.descendant(
+        of: hold,
+        matching: find.byIcon(Icons.push_pin_outlined),
+      );
+      expect(pin, findsOneWidget);
+      await tester.tap(key('hold-action-pin'));
+      await tester.pumpAndSettle();
+      expect(pin, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a word from inside a page finds the row that opens it', (
     tester,
   ) async {
