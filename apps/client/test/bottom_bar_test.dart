@@ -435,6 +435,8 @@ void main() {
     );
     await open(tester);
 
+    await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+    await tester.pumpAndSettle();
     final brief = find.byKey(const ValueKey('timeline-recap'));
     expect(brief, findsOneWidget);
 

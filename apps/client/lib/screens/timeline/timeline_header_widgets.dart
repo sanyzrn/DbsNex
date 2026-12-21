@@ -172,7 +172,12 @@ class _GreetingLine extends StatelessWidget {
 /// not. The dot is the accent's, the same mark the onboarding's miniature
 /// timeline puts beside "Today".
 class _TodayLine extends StatelessWidget {
-  const _TodayLine({required this.solar, required this.now});
+  const _TodayLine({
+    required this.solar,
+    required this.now,
+    this.scenic = false,
+  });
+  final bool scenic;
 
   final bool solar;
   final DateTime now;
@@ -207,20 +212,21 @@ class _TodayLine extends StatelessWidget {
         ? '${_faDays[local.weekday - 1]}، $date'
         : '${_enDays[local.weekday - 1]}, $date';
     final style = theme.textTheme.labelLarge?.copyWith(
-      color: scheme.onSurfaceVariant,
+      color: scenic ? scheme.onSurface : scheme.onSurfaceVariant,
       letterSpacing: 0.2,
     );
     return Row(
       children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            shape: BoxShape.circle,
+        if (!scenic)
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              shape: BoxShape.circle,
+            ),
           ),
-        ),
-        const SizedBox(width: NexSpacing.sm),
+        if (!scenic) const SizedBox(width: NexSpacing.sm),
         Flexible(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -261,8 +267,7 @@ class _TodayLine extends StatelessWidget {
 ///     leading somewhere, and the fold is remembered;
 ///   * a line the app wrote from a note opens that note — the brief used to
 ///     be something to read and then go looking for;
-///   * nothing here refreshes it. That is the pull, and it is the pull's
-///     only job.
+///   * holding a model recap refreshes it without a pull gesture.
 class _AiDaySummaryPanel extends StatelessWidget {
   const _AiDaySummaryPanel({
     super.key,
@@ -273,6 +278,7 @@ class _AiDaySummaryPanel extends StatelessWidget {
     required this.semanticLabel,
     required this.toggleTooltip,
     required this.onToggle,
+    this.refresh,
     required this.title,
     required this.byModel,
     this.updatedAt,
@@ -300,6 +306,7 @@ class _AiDaySummaryPanel extends StatelessWidget {
   final String semanticLabel;
   final String toggleTooltip;
   final VoidCallback onToggle;
+  final VoidCallback? refresh;
 
   /// The note a line was written from, when the app wrote it from one.
   final String? Function(String line)? noteFor;
@@ -334,6 +341,7 @@ class _AiDaySummaryPanel extends StatelessWidget {
           borderRadius: BorderRadius.all(Radius.circular(NexRadius.lg)),
         ),
         onTap: onToggle,
+        onLongPress: refresh,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: NexSpacing.cardInset,

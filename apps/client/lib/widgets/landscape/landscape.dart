@@ -42,22 +42,25 @@ class Damavand extends StatefulWidget {
     this.parallax = 0,
     this.running = true,
     this.motionScale = 1,
+    this.home = false,
   });
   final double hour, wind, parallax, motionScale;
   final Season season;
   final Weather weather;
   final bool running;
+  final bool home;
   @override
   State<Damavand> createState() => _DamavandState();
 }
 
-Future<List<ui.Image>> loadRelief() async {
+Future<List<ui.Image>> loadRelief({int? width}) async {
   final plates = <ui.Image>[];
   try {
     for (int i = 0; i < 6; i++) {
       final data = await rootBundle.load('assets/damavand/$i.png');
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        targetWidth: width,
       );
       try {
         plates.add((await codec.getNextFrame()).image);
@@ -82,7 +85,12 @@ class _DamavandState extends State<Damavand>
     widget.weather,
     wind: widget.wind,
   );
-  late final paints = LandscapePainter(frame, repaint: frame);
+  late final paints = LandscapePainter(
+    frame,
+    repaint: frame,
+    home: widget.home,
+  );
+  Timer? ambient;
   late final Ticker ticker = createTicker(tick);
   Duration? last;
   final tilt = LandscapeTilt();
@@ -108,7 +116,15 @@ class _DamavandState extends State<Damavand>
   }
 
   Future<void> load() async {
-    final plates = await loadRelief();
+    final List<ui.Image> plates;
+    try {
+      plates = await loadRelief(width: widget.home ? 1024 : null);
+    } catch (error) {
+      // A damaged plate must not prevent the rest of Home from rendering.
+      if (!widget.home) rethrow;
+      debugPrint('Damavand relief unavailable: $error');
+      return;
+    }
     if (!mounted) {
       for (final p in plates) {
         p.dispose();
@@ -147,8 +163,13 @@ class _DamavandState extends State<Damavand>
         widget.motionScale > 0;
     if (!play) {
       stopTilt();
+      ambient?.cancel();
+      ambient = null;
       if (ticker.isActive) ticker.stop();
       last = null;
+      // Freeze the current pose behind a sheet. On return let the tilt
+      // settle from there, avoiding a sudden jump to the centre.
+      if (widget.home && !reduce && !widget.running) return;
       frame.update(
         0,
         widget.hour,
@@ -158,12 +179,24 @@ class _DamavandState extends State<Damavand>
         reduce ? 0 : widget.parallax,
         snap: true,
       );
-    } else if (!ticker.isActive) {
+    } else if (!ticker.isActive && ambient == null) {
       samples = landscapeSamples.listen(
         tilt.sample,
         onError: (Object _) => tilt.reset(),
       );
-      ticker.start();
+      if (widget.home) {
+        // Home paints only the scene, at most 30 times a second even on a
+        // 120 Hz device. Use elapsed ticks so a busy frame never queues work.
+        const interval = Duration(
+          microseconds: Duration.microsecondsPerSecond ~/ 30,
+        );
+        ambient = Timer.periodic(
+          interval,
+          (timer) => tick(interval * timer.tick),
+        );
+      } else {
+        ticker.start();
+      }
     }
   }
 
@@ -189,7 +222,9 @@ class _DamavandState extends State<Damavand>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     stopTilt();
+    ambient?.cancel();
     ticker.dispose();
+    paints.release();
     frame.dispose();
     super.dispose();
   }
@@ -270,9 +305,48 @@ class LandscapeFrame extends ChangeNotifier {
 }
 
 class LandscapePainter extends CustomPainter {
-  LandscapePainter(this.frame, {super.repaint});
+  LandscapePainter(this.frame, {super.repaint, this.home = false});
+  final bool home;
   final LandscapeFrame frame;
   final _land = _Terrain();
+  // Only tilt changes the mountain's position. Its six masks and lighting
+  // are identical between clock updates, so retain one composited texture.
+  ui.Image? _peak;
+  (int, int, int)? _lighting;
+  List<ui.Image>? _plates;
+  void release() {
+    _peak?.dispose();
+    _peak = null;
+    _plates = null;
+  }
+
+  ui.Image? _relief() {
+    if (!home || frame.plates.isEmpty) return null;
+    final lighting = (
+      (frame.hour * 60).round(),
+      frame.seasons.indexWhere((weight) => weight > .95),
+      frame.weather.indexWhere((weight) => weight > .95),
+    );
+    if (_lighting != lighting || !identical(frame.plates, _plates)) {
+      release();
+      final recorder = ui.PictureRecorder();
+      const bounds = _Sky.bounds;
+      final canvas = Canvas(recorder)
+        ..scale(1024 / bounds.width, 348 / bounds.height)
+        ..translate(-bounds.left, -bounds.top);
+      _Scene(canvas, frame, _land, true).rockFace();
+      final picture = recorder.endRecording();
+      try {
+        _peak = picture.toImageSync(1024, 348);
+      } finally {
+        picture.dispose();
+      }
+      _plates = frame.plates;
+      _lighting = lighting;
+    }
+    return _peak;
+  }
+
   @override
   bool shouldRepaint(LandscapePainter old) => old.frame != frame;
   @override
@@ -280,15 +354,27 @@ class LandscapePainter extends CustomPainter {
     if (size.isEmpty) return;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.scale(size.width / 900, size.height / 500);
-    final scene = _Scene(canvas, frame, _land);
-    scene.draw();
+    if (home) {
+      // Leave clear sky behind the toolbar. Uniform scale preserves the
+      // mountain silhouette, including on narrow handsets.
+      final scale = max(size.width / 900, size.height / 540);
+      canvas.translate(
+        (size.width - 900 * scale) * .5,
+        size.height * .32 - 60 * scale,
+      );
+      canvas.scale(scale);
+    } else {
+      canvas.scale(size.width / 900, size.height / 500);
+    }
+    final scene = _Scene(canvas, frame, _land, home);
+    scene.draw(_relief());
     canvas.restore();
   }
 }
 
 class _Scene {
-  _Scene(this.c, this.f, this.land);
+  _Scene(this.c, this.f, this.land, this.home);
+  final bool home;
   final Canvas c;
   final LandscapeFrame f;
   final _Terrain land;
@@ -318,7 +404,10 @@ class _Scene {
   late final gold =
       exp(-pow(((hour - 12).abs() - 5.98) / 1.16, 2)) * (1 - over * .93);
   late final side = _ease((hour - 10) / 4);
-  late final sunX = 380 + 292 * sin((hour - 12) * pi / 12) * -1;
+  // On Home the right side of the canvas is reserved for the greeting.
+  // The entire scene mirrors for left-to-right languages.
+  late final sunX =
+      (home ? 284 : 380) - (home ? 170 : 292) * sin((hour - 12) * pi / 12);
   late final sunY = 159 - 110 * cos((hour - 12) * pi / 12);
   late final brightness = _unit(day + gold * .42);
   late final light = _unit(brightness * (1 - over * .57));
@@ -397,13 +486,13 @@ class _Scene {
   void depth(double amount) =>
       c.translate(f.pan * amount, f.pitch * amount * .42);
 
-  void draw() {
+  void draw(ui.Image? relief) {
     sky();
     c.save();
     depth(1.5);
     clouds(false);
     depth(1.5);
-    peak();
+    peak(relief);
     c.restore();
     c.save();
     depth(5);
@@ -412,6 +501,6 @@ class _Scene {
     birds();
     c.restore();
     valley();
-    atmosphere();
+    if (!home) atmosphere();
   }
 }

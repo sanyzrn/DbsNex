@@ -98,6 +98,60 @@ abstract class AppLocalizations {
     Locale('fa'),
   ];
 
+  /// No description provided for @homeDamavand.
+  ///
+  /// In en, this message translates to:
+  /// **'Damavand'**
+  String get homeDamavand;
+
+  /// No description provided for @homeTools.
+  ///
+  /// In en, this message translates to:
+  /// **'My tools'**
+  String get homeTools;
+
+  /// No description provided for @homeDueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} due'**
+  String homeDueCount(String count);
+
+  /// No description provided for @homeHi.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello'**
+  String get homeHi;
+
+  /// No description provided for @homeMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get homeMorning;
+
+  /// No description provided for @homeEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get homeEvening;
+
+  /// No description provided for @homeNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Good night'**
+  String get homeNight;
+
+  /// No description provided for @homeHey.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi'**
+  String get homeHey;
+
+  /// No description provided for @homeRefreshBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh recap'**
+  String get homeRefreshBrief;
+
   /// No description provided for @planOccasionsTitle.
   ///
   /// In en, this message translates to:

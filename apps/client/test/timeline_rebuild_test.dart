@@ -18,7 +18,6 @@ import 'package:nex_client/widgets/nex_pull_refresh.dart';
 import 'package:nex_client/app.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/backup_policy.dart';
-import 'package:nex_client/platform/nex_greeting_text.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/commit_receipt.dart';
@@ -92,20 +91,13 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(TimelineScreen)),
       );
-      final greetings = [
-        l10n.greetingMorning,
-        l10n.greetingMorningB,
-        l10n.greetingMorningC,
-        l10n.greetingAfternoon,
-        l10n.greetingAfternoonB,
-        l10n.greetingAfternoonC,
-        l10n.greetingEvening,
-        l10n.greetingEveningB,
-        l10n.greetingEveningC,
-        l10n.greetingNight,
-        l10n.greetingNightB,
-        l10n.greetingNightC,
-      ].map(nexUnnamedGreeting).toSet();
+      final greetings = {
+        l10n.homeHi,
+        l10n.homeHey,
+        l10n.homeMorning,
+        l10n.homeEvening,
+        l10n.homeNight,
+      };
       expect(
         tester
             .widgetList<Text>(find.byType(Text))
@@ -194,7 +186,7 @@ void main() {
     // 2.1.7: spreading two fingers up and down at the top of the timeline
     // moved one of them down, which the list took for a pull, and a refresh
     // started under the pinch.
-    // Pull-to-refresh exists only while there is a brief to refresh.
+    // Even when a model recap is available, neither gesture asks for one.
     await preferences.setAiEnabled(true);
     await preferences.setAiProvider(
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'k'),
@@ -233,14 +225,15 @@ void main() {
     await upper.up();
     expect(await refreshing(), isFalse);
 
-    // One finger pulling the same distance is still a refresh.
+    // A one-finger pull is disabled too.
     final pull = await tester.startGesture(top, pointer: 13);
     for (var i = 1; i <= 10; i++) {
       await pull.moveTo(top + Offset(0, i * 25.0));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await pull.up();
-    expect(await refreshing(), isTrue);
+    expect(await refreshing(), isFalse);
+    expect(find.byType(NexPullRefresh), findsNothing);
   });
 
   testWidgets('a cold launch with notes never flashes the onboarding screen', (
@@ -1178,6 +1171,9 @@ void main() {
   );
 
   testWidgets('the search header follows a theme change', (tester) async {
+    await preferences.setShowDamavand(
+      false,
+    ); // Opaque bar in the classic layout.
     // The strip around the field used to keep the previous theme's colour.
     await services.captureText('a note');
     await services.refreshTimeline();

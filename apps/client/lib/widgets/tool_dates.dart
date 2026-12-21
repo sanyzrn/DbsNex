@@ -117,12 +117,14 @@ class NexToolDates extends StatefulWidget {
     required this.services,
     required this.preferences,
     this.hidden = false,
+    this.compactBuilder,
     this.clock,
   });
 
   final NexServices services;
   final NexPreferences preferences;
   final bool hidden;
+  final Widget Function(int count)? compactBuilder;
   final DateTime Function()? clock;
 
   /// Lines shown while the card is folded, like the recap's two (2.8.6).
@@ -382,6 +384,13 @@ class _NexToolDatesState extends State<NexToolDates>
       Localizations.maybeLocaleOf(context) ?? const Locale('en'),
       now,
     );
+    if (widget.compactBuilder case final compact?) {
+      return NexAnimatedSize(
+        child: lines.isEmpty
+            ? const SizedBox.shrink()
+            : compact(lines.fold<int>(0, (sum, item) => sum + item.count)),
+      );
+    }
     return NexAnimatedSize(
       duration: NexMotion.standard,
       reverseDuration: NexMotion.standard,
@@ -501,6 +510,23 @@ class _NexToolDatesState extends State<NexToolDates>
     final label = line.grouped || line.count > 1
         ? l10n.toolDatesCount(line.title, line.count)
         : line.title;
+    final title = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        label,
+        textDirection: nexDirectionOf(label),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyMedium,
+      ),
+    );
+    final date = Text(
+      _when(l10n, line.at, today),
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: late ? scheme.error : scheme.onSurfaceVariant,
+        fontWeight: late ? FontWeight.w600 : null,
+      ),
+    );
     return InkWell(
       key: ValueKey('tool-date-${line.id}'),
       onTap: () => _open(line.module),
@@ -516,23 +542,24 @@ class _NexToolDatesState extends State<NexToolDates>
               Icon(line.module.icon, size: 18, color: accent),
               const SizedBox(width: NexSpacing.sm),
               Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    label,
-                    textDirection: nexDirectionOf(label),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ),
-              ),
-              const SizedBox(width: NexSpacing.sm),
-              Text(
-                _when(l10n, line.at, today),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: late ? scheme.error : scheme.onSurfaceVariant,
-                  fontWeight: late ? FontWeight.w600 : null,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    if (box.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(180)) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [title, date],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: title),
+                        const SizedBox(width: NexSpacing.sm),
+                        Flexible(child: date),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],

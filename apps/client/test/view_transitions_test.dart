@@ -427,6 +427,8 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+    await tester.pumpAndSettle();
     final recap = find.byKey(const ValueKey('timeline-recap'));
     final last = find.descendant(
       of: recap,

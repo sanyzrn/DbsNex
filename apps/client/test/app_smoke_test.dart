@@ -1691,7 +1691,7 @@ void main() {
     expect(find.textContaining('Sany'), findsNothing);
   });
 
-  testWidgets('the greeting takes at most two words of a longer name', (
+  testWidgets('Damavand uses only the first name and keeps the full profile', (
     tester,
   ) async {
     await preferences.setDisplayName('Sany   Karimi Nezhad');
@@ -1700,9 +1700,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Stored in full — the profile row has room for it. Only the greeting,
-    // which shares a line with a mark, is cut.
     expect(preferences.displayName, 'Sany   Karimi Nezhad');
+    expect(find.textContaining('Sany'), findsOneWidget);
+    expect(find.textContaining('Karimi'), findsNothing);
+    await preferences.setShowDamavand(false);
+    await tester.pumpAndSettle();
     expect(find.textContaining('Sany Karimi'), findsOneWidget);
     expect(find.textContaining('Nezhad'), findsNothing);
   });
@@ -1824,9 +1826,8 @@ void main() {
     },
   );
 
-  testWidgets('the greeting is centred, not aligned to one edge', (
-    tester,
-  ) async {
+  testWidgets('the classic greeting remains centred', (tester) async {
+    await preferences.setShowDamavand(false);
     await preferences.setDisplayName('Sany');
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),

@@ -36,7 +36,11 @@ extension _LayoutOptions on _LayoutKey {
   static const _scales = [0.9, 1.0, 1.15, 1.3];
   static const _scaleMarks = ['A−', 'A', 'A+', 'A⁺⁺'];
 
-  List<_Choice> choices(NexPreferences p, AppLocalizations l) {
+  List<_Choice> choices(
+    NexPreferences p,
+    AppLocalizations l,
+    BuildContext context,
+  ) {
     _Choice toggle(
       String key,
       String label,
@@ -60,6 +64,14 @@ extension _LayoutOptions on _LayoutKey {
           p.showGreeting,
           p.setShowGreeting,
         ),
+        if (!NexDesktopScope.isDesktop(context))
+          toggle(
+            'damavand',
+            l.homeDamavand,
+            Icons.landscape_outlined,
+            p.showDamavand,
+            p.setShowDamavand,
+          ),
         toggle(
           'summary',
           l.layoutDaySummary,
@@ -188,7 +200,8 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
       final theme = Theme.of(context);
       final open = _open;
       final options = {
-        for (final k in _LayoutKey.values) k: k.choices(widget.preferences, l),
+        for (final k in _LayoutKey.values)
+          k: k.choices(widget.preferences, l, context),
       };
       final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
 
@@ -409,8 +422,8 @@ class _ChoiceWell extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: theme.textTheme.labelLarge),
-            const SizedBox(height: NexSpacing.xs),
+            if (!sections) Text(title, style: theme.textTheme.labelLarge),
+            if (!sections) const SizedBox(height: NexSpacing.xs),
             LayoutBuilder(
               builder: (context, constraints) {
                 const gap = NexSpacing.xs;

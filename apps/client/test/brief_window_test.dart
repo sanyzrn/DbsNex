@@ -9,7 +9,7 @@ import 'package:nex_client/platform/nex_services.dart';
 
 import 'support/nex_harness.dart';
 
-/// The brief against the timeline's window, and the pull against the brief's
+/// The brief against the timeline's window, and the manual refresh against the brief's
 /// flights. Both are contracts about *reach*: what the brief is allowed to
 /// see, and what a gesture is allowed to expect.
 void main() {
@@ -61,7 +61,7 @@ void main() {
   });
 
   testWidgets(
-    'a pull shares the flight in progress and still forces a fresh one after',
+    'a hold shares the flight in progress and still forces a fresh one after',
     (tester) async {
       final previousHttp = HttpOverrides.current;
       HttpOverrides.global = null;
@@ -128,9 +128,9 @@ void main() {
         'the automatic brief request',
       );
 
-      // A pull while that request is still held joins it. It must not start a
-      // second one: the flight in progress is the refresh the pull waits for.
-      await _pullDown(tester);
+      // A hold while that request is still held joins it. It must not start a
+      // second one: the flight in progress is the refresh the hold waits for.
+      await tester.longPress(find.byKey(const ValueKey('brief-fold-arrow')));
       await tester.runAsync(() async {
         gates.first.complete();
       });
@@ -142,13 +142,13 @@ void main() {
       expect(requests, hasLength(1));
       await tester.pumpAndSettle();
 
-      // Nothing has changed and the hour is nowhere near up. A pull is a
+      // Nothing has changed and the hour is nowhere near up. A hold is a
       // gesture, not a delivery: it asks anyway.
-      await _pullDown(tester);
+      await tester.longPress(find.byKey(const ValueKey('brief-fold-arrow')));
       await _until(
         tester,
         () => requests.length == 2,
-        'the pulled brief request',
+        'the second brief request',
       );
       await tester.runAsync(() async {
         gates[1].complete();
@@ -156,7 +156,7 @@ void main() {
       await _until(
         tester,
         () => h.preferences.lastRecap?.contains('the brief number 2') == true,
-        'the pulled flight to land',
+        'the requested flight to land',
       );
       expect(requests, hasLength(2));
       await tester.pumpAndSettle();
@@ -282,17 +282,4 @@ Future<void> _until(
     await tester.pump(const Duration(milliseconds: 50));
   }
   expect(condition(), isTrue, reason: 'timed out waiting for $what');
-}
-
-/// The pull-to-refresh gesture, as a finger performs it.
-Future<void> _pullDown(WidgetTester tester) async {
-  final list = find.byType(CustomScrollView).first;
-  final top = tester.getTopLeft(list) + const Offset(200, 160);
-  final gesture = await tester.startGesture(top);
-  for (var i = 1; i <= 10; i++) {
-    await gesture.moveTo(top + Offset(0, i * 25.0));
-    await tester.pump(const Duration(milliseconds: 16));
-  }
-  await gesture.up();
-  await tester.pump(const Duration(milliseconds: 100));
 }
