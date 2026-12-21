@@ -6,7 +6,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+## v2.13.0
+
 - **Smoother interactions.** Note details open with more coordinated motion. Long notes, file previews, photos, search, library collections, the profile and the assistant also need less processing while you use the app.
+
+- **Simpler gesture settings.** Removed the mock preview from Hold menu settings. The menu and its customization still work as before.
 
 ## v2.12.24
 
