@@ -104,12 +104,10 @@ extension _ChatContext on _AiChatSheetState {
         limit: 6000,
         fileText: await _fileText(focused),
       );
-      final images = _imagesFor(focused);
       _remember([focused]);
       if (mounted) {
         _rebuild(() {
           if (line != null) _notesContext = line;
-          _attachments = images;
         });
       }
       return;
@@ -304,12 +302,9 @@ extension _ChatContext on _AiChatSheetState {
   /// answers well; the note somebody opened the assistant *on* is the one
   /// they are asking about.
   ///
-  /// The read stays synchronous on purpose: bounded by the size check below
-  /// and done once, at open. An awaited read was tried and reverted — real
-  /// file IO cannot complete inside a pumping test zone, and the
-  /// determinism of "the attachment is there the moment the capability
-  /// flips" is worth more than the frame it saves.
-  List<NexChatAttachment> _imagesFor(Note note) {
+  /// Read on demand when sending, so opening the conversation never allocates
+  /// the full picture. Large pictures read without blocking the UI isolate.
+  Future<List<NexChatAttachment>> _imagesFor(Note note) async {
     if (!widget.preferences.effectiveAiCapabilities.ocr ||
         !widget.preferences.aiProvider.supportsImages) {
       return const [];
@@ -325,10 +320,13 @@ extension _ChatContext on _AiChatSheetState {
       if (!file.existsSync()) return const [];
       // Providers reject a base64 image past a few megabytes, and a photo
       // that big says nothing a smaller one does not.
-      if (file.lengthSync() > 8 * 1024 * 1024) return const [];
+      final size = file.lengthSync();
+      if (size > 8 * 1024 * 1024) return const [];
       return [
         NexChatAttachment(
-          bytes: file.readAsBytesSync(),
+          bytes: size <= 8 * 1024
+              ? file.readAsBytesSync()
+              : await file.readAsBytes(),
           mimeType: note.mimeType?.startsWith('image/') ?? false
               ? note.mimeType!
               : 'image/jpeg',
@@ -339,7 +337,7 @@ extension _ChatContext on _AiChatSheetState {
     }
   }
 
-  AiChatOptions get _options => AiChatOptions(
+  AiChatOptions _options(List<NexChatAttachment> attachments) => AiChatOptions(
     creativity: widget.preferences.aiCreativity,
     length: widget.preferences.aiAnswerLength,
     notesOnly: widget.preferences.aiNotesOnly,
@@ -358,7 +356,7 @@ extension _ChatContext on _AiChatSheetState {
     gentle: _gentle,
     notesContext: _context,
     attachments: widget.preferences.effectiveAiCapabilities.ocr
-        ? _attachments
+        ? attachments
         : const [],
     // Acting needs ids to act on. With no notes in context every id the model
     // could produce would be invented, which is the one thing the prompt

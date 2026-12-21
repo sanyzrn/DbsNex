@@ -285,6 +285,14 @@ void main() {
     // Right after mounting: the sheet is rising at its final height with
     // the table's place held, not the table itself.
     expect(find.byType(Table), findsNothing);
+    // The parser now runs in a real isolate while the sheet opens. Give
+    // that isolate time to return before asserting the rendered rows.
+    for (var i = 0; i < 1000 && find.byType(Table).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
     expect(find.byType(Table), findsOneWidget);
     expect(find.textContaining('Showing the first 200'), findsOneWidget);

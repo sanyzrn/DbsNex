@@ -332,10 +332,14 @@ class _Body extends StatelessWidget {
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(NexRadius.sm),
-              child: Image.file(
-                File(uri),
+              child: Image(
+                image: ResizeImage(
+                  FileImage(File(uri)),
+                  width: 600,
+                  height: 2400,
+                  policy: ResizeImagePolicy.fit,
+                ),
                 fit: BoxFit.cover,
-                cacheWidth: 600,
                 errorBuilder: (_, _, _) => ColoredBox(
                   color: scheme.surfaceContainerHighest,
                   child: Icon(Icons.image_outlined, color: scheme.outline),

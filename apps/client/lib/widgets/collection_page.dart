@@ -263,68 +263,69 @@ class NexCollectionTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 4, color: edge.withValues(alpha: 0.75)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    NexSpacing.md,
-                    NexSpacing.md,
-                    NexSpacing.sm,
-                    NexSpacing.md,
-                  ),
-                  child: Row(
+        // The stripe follows the card's final height as a painted border.
+        // A separate stretched row needed an intrinsic pass over every label.
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(
+                width: NexSpacing.xs,
+                color: edge.withValues(alpha: 0.75),
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              NexSpacing.md + NexSpacing.xs,
+              NexSpacing.md,
+              NexSpacing.sm,
+              NexSpacing.md,
+            ),
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: NexSpacing.md),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      leading,
-                      const SizedBox(width: NexSpacing.md),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            DefaultTextStyle.merge(
-                              style: theme.textTheme.bodyLarge,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              child: title,
-                            ),
-                            if (meta.isNotEmpty) ...[
-                              const SizedBox(height: NexSpacing.xs + 2),
-                              Wrap(
-                                spacing: NexSpacing.xs,
-                                runSpacing: NexSpacing.xs,
-                                children: meta,
-                              ),
-                            ],
-                            if (progress case final value?) ...[
-                              const SizedBox(height: NexSpacing.sm),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  NexRadius.xs,
-                                ),
-                                child: LinearProgressIndicator(
-                                  value: value.clamp(0.0, 1.0),
-                                  minHeight: 3,
-                                  color: edge,
-                                  backgroundColor: edge.withValues(alpha: 0.12),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                      DefaultTextStyle.merge(
+                        style: theme.textTheme.bodyLarge,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        child: title,
                       ),
-                      if (trailing != null) ...[
-                        const SizedBox(width: NexSpacing.xs),
-                        trailing!,
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: NexSpacing.xs + 2),
+                        Wrap(
+                          spacing: NexSpacing.xs,
+                          runSpacing: NexSpacing.xs,
+                          children: meta,
+                        ),
+                      ],
+                      if (progress case final value?) ...[
+                        const SizedBox(height: NexSpacing.sm),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(NexRadius.xs),
+                          child: LinearProgressIndicator(
+                            value: value.clamp(0.0, 1.0),
+                            minHeight: 3,
+                            color: edge,
+                            backgroundColor: edge.withValues(alpha: 0.12),
+                          ),
+                        ),
                       ],
                     ],
                   ),
                 ),
-              ),
-            ],
+                if (trailing != null) ...[
+                  const SizedBox(width: NexSpacing.xs),
+                  trailing!,
+                ],
+              ],
+            ),
           ),
         ),
       ),

@@ -103,20 +103,20 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
               ),
             )
           : NexScrollFrame(
-              child: ListView(
+              child: ListView.builder(
                 padding: EdgeInsets.only(
                   bottom: NexSpacing.sm + nexBottomInset(context),
                 ),
-                children: [
-                  NexCollectionHero(
-                    icon: Icons.timeline_outlined,
-                    color: NexHue.teal.on(context),
-                    count: threads.length,
-                    title: l10n.threads,
-                    hint: l10n.threadsHint,
-                  ),
-                  for (final thread in threads) _card(thread, l10n),
-                ],
+                itemCount: threads.length + 1,
+                itemBuilder: (context, index) => index == 0
+                    ? NexCollectionHero(
+                        icon: Icons.timeline_outlined,
+                        color: NexHue.teal.on(context),
+                        count: threads.length,
+                        title: l10n.threads,
+                        hint: l10n.threadsHint,
+                      )
+                    : _card(threads[index - 1], l10n),
               ),
             ),
     );

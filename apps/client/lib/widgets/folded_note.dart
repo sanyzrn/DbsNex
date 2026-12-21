@@ -70,6 +70,7 @@ class _FoldedNoteState extends State<FoldedNote> {
   /// as long as a note is open — a file is the kind of file it is — but it
   /// is part of what the cached widgets render, so it belongs in the key.
   bool? _preparedMarkdown;
+  bool? _preparedCustomBody;
   bool _long = false;
   String _foldedText = '';
 
@@ -193,16 +194,22 @@ class _FoldedNoteState extends State<FoldedNote> {
   void _prepare() {
     final text = widget.text;
     final markdown = widget.markdown;
-    if (_preparedFor == text && _preparedMarkdown == markdown) return;
+    final customBody = widget.contentBuilder != null;
+    if (_preparedFor == text &&
+        _preparedMarkdown == markdown &&
+        _preparedCustomBody == customBody) {
+      return;
+    }
     _preparedFor = text;
     _preparedMarkdown = markdown;
+    _preparedCustomBody = customBody;
     final preview = _preview(text);
     _long = preview != null;
     _foldedText = preview ?? text;
     _literalHtml = widget.contentBuilder == null && _isHtmlDocument(text);
-    // One selection delegate preserves the exact line breaks and copied
-    // source, including a selection over several paragraphs.
-    _sliceTexts = _literalHtml ? [text] : _splitSlices(text);
+    // The folded page only needs its excerpt and rendering style. Preparing
+    // all the slices here scans and copies the entire document on opening.
+    _sliceTexts = const [];
     _sliceWidgets.clear();
     _sliceMarkdown =
         !_literalHtml && (widget.markdown ?? nexLooksLikeMarkdown(text));
@@ -213,7 +220,18 @@ class _FoldedNoteState extends State<FoldedNote> {
               : nexDirectionOf(text));
     // An edit that arrived while the page was open shows in full at once:
     // this page grew by hand once already.
-    _revealed = expanded ? _sliceTexts.length : 0;
+    _revealed = 0;
+    if (expanded && _long && widget.contentBuilder == null) {
+      _prepareSlices();
+      _revealed = _sliceTexts.length;
+    }
+  }
+
+  void _prepareSlices() {
+    if (_sliceTexts.isNotEmpty || widget.contentBuilder != null) return;
+    // One selection delegate preserves the exact line breaks and copied
+    // source, including a selection over several paragraphs.
+    _sliceTexts = _literalHtml ? [widget.text] : _splitSlices(widget.text);
   }
 
   /// Cuts [source] into slices at boundaries between top-level blocks —
@@ -464,10 +482,11 @@ class _FoldedNoteState extends State<FoldedNote> {
           _revealed = 0;
         } else {
           expanded = true;
+          _prepareSlices();
           // One slice in the tap's own frame: the page is visibly open the
           // moment the tap lands, and the rest arrives over the frames that
           // follow.
-          _revealed = 1;
+          _revealed = _sliceTexts.isEmpty ? 0 : 1;
         }
       });
       _revealNextFrame();

@@ -137,10 +137,14 @@ class _MediaTileState extends State<_MediaTile> {
   }
 
   Widget _photo(String path, {bool drift = true, double share = 1}) {
-    final image = ResizeImage.resizeIfNeeded(
-      _cacheWidthFor(share),
-      null,
+    final width = _cacheWidthFor(share);
+    final image = ResizeImage(
       FileImage(File(path)),
+      width: width,
+      // Ordinary portraits keep their full tile resolution. Extremely long
+      // screenshots can't allocate a texture many screens high for one tile.
+      height: math.min(width * 4, 4096),
+      policy: ResizeImagePolicy.fit,
     );
     Widget broken(BuildContext context, Object error, StackTrace? stack) =>
         ColoredBox(

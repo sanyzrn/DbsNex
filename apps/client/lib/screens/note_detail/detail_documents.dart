@@ -9,8 +9,8 @@ part of '../note_detail_sheet.dart';
 /// preview is that it is still loading — which is exactly the part that was
 /// never in doubt. Tests swap in a same-isolate reader; nothing else does.
 @visibleForTesting
-Future<NexDocxText?> Function(List<int> bytes) nexDocxReader = (bytes) =>
-    Isolate.run(() => NexDocx.read(bytes));
+Future<NexDocxText?> Function(String path) nexDocxReader = (path) =>
+    Isolate.run(() => NexDocx.read(File(path).readAsBytesSync()));
 
 /// A `.docx`, read into Markdown and rendered like any other document in a
 /// note.
@@ -76,21 +76,16 @@ class _DocumentBodyState extends State<_DocumentBody> {
         if (file.lengthSync() > NexDocx.maxBytes) {
           tooLarge = true;
         } else {
-          // Read synchronously, parsed elsewhere. The read is bounded by
-          // the cap just checked and costs what the other previews' reads
-          // cost; the parse is the expensive half, and it is the half that
-          // leaves the main thread. See the class comment: a `.docx` is
-          // compressed, so its size on disk says little about the work of
-          // opening it.
-          final bytes = file.readAsBytesSync();
           try {
-            read = await nexDocxReader(bytes);
+            // Read the file in the same isolate as the parser. Opening a
+            // document should never block drawing on a multi-megabyte read.
+            read = await nexDocxReader(path);
           } on Object {
             // Spawning an isolate can fail for reasons that have nothing to
             // do with this document. That is a reason to do the work here and
             // wear the pause, not a reason to refuse to show the file — the
             // parse itself reports its own failures by returning null.
-            read = NexDocx.read(bytes);
+            read = NexDocx.read(await file.readAsBytes());
           }
         }
       }

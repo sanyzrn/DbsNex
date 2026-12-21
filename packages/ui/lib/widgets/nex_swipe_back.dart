@@ -118,7 +118,7 @@ class NexPageRoute<T> extends PageRoute<T> {
     // A desktop page fades in; the slide and the edge swipe are a thumb's.
     if (desktop) {
       return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: NexMotion.curve),
+        opacity: animation.drive(CurveTween(curve: NexMotion.curve)),
         child: child,
       );
     }

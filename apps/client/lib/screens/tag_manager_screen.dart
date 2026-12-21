@@ -60,6 +60,7 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final loaded = tags;
+    final most = loaded?.fold<int>(1, (m, t) => t.count > m ? t.count : m) ?? 1;
     return Scaffold(
       appBar: NexAppBar(title: Text(l10n.tags)),
       // The screen could rename, merge and delete tags but had no way to create
@@ -84,20 +85,20 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
               ),
             )
           : NexScrollFrame(
-              child: ListView(
+              child: ListView.builder(
                 // Clear of the add button at the bottom, as well as the
                 // system's own strip.
                 padding: EdgeInsets.only(bottom: 88 + nexBottomInset(context)),
-                children: [
-                  NexCollectionHero(
-                    icon: Icons.sell_outlined,
-                    color: NexHue.violet.on(context),
-                    count: loaded.length,
-                    title: l10n.tags,
-                    hint: l10n.tagsHint,
-                  ),
-                  for (final value in loaded) _card(value, loaded, l10n),
-                ],
+                itemCount: loaded.length + 1,
+                itemBuilder: (context, index) => index == 0
+                    ? NexCollectionHero(
+                        icon: Icons.sell_outlined,
+                        color: NexHue.violet.on(context),
+                        count: loaded.length,
+                        title: l10n.tags,
+                        hint: l10n.tagsHint,
+                      )
+                    : _card(loaded[index - 1], loaded, most, l10n),
               ),
             ),
     );
@@ -105,10 +106,14 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
 
   /// A tag as its own card: its colour down the edge and as a dot, how many
   /// notes carry it, and a bar for its share of the busiest tag's count.
-  Widget _card(TagUsage value, List<TagUsage> all, AppLocalizations l10n) {
+  Widget _card(
+    TagUsage value,
+    List<TagUsage> all,
+    int most,
+    AppLocalizations l10n,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final colour = nexParseTagColor(value.tag.color);
-    final most = all.fold<int>(1, (m, t) => t.count > m ? t.count : m);
     return NexCollectionTile(
       key: ValueKey('tag-${value.tag.id}'),
       accent: colour ?? scheme.outline,

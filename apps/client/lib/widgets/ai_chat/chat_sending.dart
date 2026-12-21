@@ -665,7 +665,12 @@ extension _ChatSending on _AiChatSheetState {
       // Stop may arrive while local context is being refreshed, before an
       // HTTP request exists to abort. Never start that cancelled request.
       if (!mounted || generation != _sendGeneration) return null;
-      var reply = await _adapter.chat(turns, options: _options);
+      final focused = widget.focus;
+      final attachments = focused == null || !_imageAccess
+          ? const <NexChatAttachment>[]
+          : await (_focusedImages ??= _imagesFor(focused));
+      if (!mounted || generation != _sendGeneration) return null;
+      var reply = await _adapter.chat(turns, options: _options(attachments));
       if (reply != null && hasInvalidAssistantAction(reply)) {
         if (!mounted || generation != _sendGeneration) return null;
         reply = await _adapter.chat([
@@ -678,7 +683,7 @@ extension _ChatSending on _AiChatSheetState {
                 'For counts only use {"action":"search","query":""}. '
                 'Do not show internal protocol to the user.',
           ),
-        ], options: _options);
+        ], options: _options(attachments));
         if (reply != null && hasInvalidAssistantAction(reply)) return null;
       }
       return reply;

@@ -389,6 +389,7 @@ abstract interface class NexDb {
     required String mediaRoot,
   });
 
+  Future<LibraryShelfCounts> libraryShelfCounts();
   Future<List<Note>> deletedNotes({int limit});
 
   /// Whether a sync server is paired decides what a purge may take: with

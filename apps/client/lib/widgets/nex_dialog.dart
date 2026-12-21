@@ -79,6 +79,8 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
     super.themes,
   });
 
+  CurvedAnimation? _eased;
+
   @override
   Duration get transitionDuration => NexMotion.enter;
 
@@ -93,11 +95,17 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
     Widget child,
   ) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
-    final eased = CurvedAnimation(
-      parent: animation,
-      curve: NexMotion.curve,
-      reverseCurve: NexMotion.exitCurve,
-    );
+    // Keep the direction-aware curve for the route's lifetime. Each new
+    // CurvedAnimation subscribes to its parent, including on rebuilds.
+    if (_eased?.parent != animation) {
+      _eased?.dispose();
+      _eased = CurvedAnimation(
+        parent: animation,
+        curve: NexMotion.curve,
+        reverseCurve: NexMotion.exitCurve,
+      );
+    }
+    final eased = _eased!;
     return FadeTransition(
       opacity: eased,
       child: SlideTransition(
@@ -111,6 +119,12 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _eased?.dispose();
+    super.dispose();
   }
 }
 

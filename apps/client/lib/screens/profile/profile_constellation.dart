@@ -102,14 +102,16 @@ class _ProfileConstellationState extends State<ProfileConstellation>
           child: child,
         ),
       ),
-      child: CustomPaint(
+      child: RepaintBoundary(
         key: ValueKey(name),
-        size: Size.infinite,
-        painter: ConstellationPainter(
-          seed: ProfileConstellation.seedOf(name),
-          stars: ProfileConstellation.starsFor(name),
-          color: widget.color,
-          sky: _sky,
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: ConstellationPainter(
+            seed: ProfileConstellation.seedOf(name),
+            stars: ProfileConstellation.starsFor(name),
+            color: widget.color,
+            sky: _sky,
+          ),
         ),
       ),
     );
@@ -133,6 +135,9 @@ class ConstellationPainter extends CustomPainter {
   /// Sparks per turn of the sky, and how much of a turn each one takes.
   static const _sparks = 3;
   static const _sparkSpan = 0.22;
+
+  late final _rest = _layout();
+  late final _connections = _connect();
 
   /// The stars where they rest, as fractions of the canvas, with what makes
   /// each one its own: size, how it drifts and when it twinkles.
@@ -164,11 +169,38 @@ class ConstellationPainter extends CustomPainter {
     ];
   }
 
+  // Neighbours and spark paths depend only on the name, so sorting and
+  // walking the graph on every animation frame is unnecessary.
+  ({Set<(int, int)> edges, List<List<int>> paths}) _connect() {
+    final edges = <(int, int)>{};
+    final neighbours = List.generate(stars, (_) => <int>[]);
+    for (var a = 0; a < stars; a++) {
+      final order = List.generate(stars, (i) => i)
+        ..sort(
+          (x, y) => (_rest[x].at - _rest[a].at).distance.compareTo(
+            (_rest[y].at - _rest[a].at).distance,
+          ),
+        );
+      for (final b in order.skip(1).take(2)) {
+        edges.add(a < b ? (a, b) : (b, a));
+        neighbours[a].add(b);
+        neighbours[b].add(a);
+      }
+    }
+    return (
+      edges: edges,
+      paths: [
+        for (var s = 0; s < _sparks; s++)
+          _walk(neighbours, (seed + s * 7) % stars, 4),
+      ],
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || stars == 0) return;
     final t = sky.value;
-    final rest = _layout();
+    final rest = _rest;
     final points = [
       for (final star in rest)
         Offset(star.at.dx * size.width, star.at.dy * size.height) +
@@ -178,22 +210,7 @@ class ConstellationPainter extends CustomPainter {
             ),
     ];
 
-    // Each star to its two nearest, once per pair.
-    final edges = <(int, int)>{};
-    final neighbours = List.generate(stars, (_) => <int>[]);
-    for (var a = 0; a < stars; a++) {
-      final order = List.generate(stars, (i) => i)
-        ..sort(
-          (x, y) => (rest[x].at - rest[a].at).distance.compareTo(
-            (rest[y].at - rest[a].at).distance,
-          ),
-        );
-      for (final b in order.skip(1).take(2)) {
-        edges.add(a < b ? (a, b) : (b, a));
-        neighbours[a].add(b);
-        neighbours[b].add(a);
-      }
-    }
+    final (edges: edges, paths: paths) = _connections;
     final longest = size.shortestSide * 0.6;
     final line = Paint()
       ..strokeWidth = 1
@@ -212,7 +229,7 @@ class ConstellationPainter extends CustomPainter {
       final start = s / _sparks;
       final u = (t - start) / _sparkSpan;
       if (u <= 0 || u >= 1) continue;
-      final path = _walk(neighbours, (seed + s * 7) % stars, 4);
+      final path = paths[s];
       if (path.length < 2) continue;
       final along = Curves.easeInOutSine.transform(u) * (path.length - 1);
       final leg = along.floor().clamp(0, path.length - 2);

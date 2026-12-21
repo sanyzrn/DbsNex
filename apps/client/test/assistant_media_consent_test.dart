@@ -26,7 +26,8 @@ void main() {
         const AiProviderConfig(provider: AiProvider.openai, apiKey: 'test'),
       );
       await h.preferences.setAiCapabilities(AiCapabilities(ocr: allowed));
-      final file = File('${h.mediaDir}/photo.jpg')..writeAsBytesSync([1, 2, 3]);
+      final file = File('${h.mediaDir}/photo.jpg')
+        ..writeAsBytesSync(List.filled(16 * 1024, 3));
       final now = DateTime.now().toUtc();
       final note = Note(
         id: 'photo',
@@ -75,16 +76,29 @@ void main() {
         of: find.byType(AiChatSheet),
         matching: nexInputs(),
       );
-      await enterNexText(tester, field, 'Describe it');
-      await tester.tap(find.byKey(const ValueKey('send')));
-      await tester.pumpAndSettle();
+      Future<void> send(String text) async {
+        final previous = requests.length;
+        await enterNexText(tester, field, text);
+        await tester.tap(find.byKey(const ValueKey('send')));
+        // A large image is read asynchronously on send. Let real IO complete
+        // before waiting for the thinking animation to settle.
+        await tester.pump();
+        for (var i = 0; i < 1000 && requests.length == previous; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(requests.length, greaterThan(previous));
+        await tester.pumpAndSettle();
+      }
+
+      await send('Describe it');
       expect(requests, isNotEmpty);
       expect(requests.last.contains('image_url'), allowed);
       if (allowed) {
         await h.preferences.setAiCapabilities(const AiCapabilities(ocr: false));
-        await enterNexText(tester, field, 'Again');
-        await tester.tap(find.byKey(const ValueKey('send')));
-        await tester.pumpAndSettle();
+        await send('Again');
         expect(
           requests.last,
           isNot(contains('image_url')),
@@ -92,9 +106,7 @@ void main() {
         );
       } else {
         await h.preferences.setAiCapabilities(const AiCapabilities(ocr: true));
-        await enterNexText(tester, field, 'Read the picture now');
-        await tester.tap(find.byKey(const ValueKey('send')));
-        await tester.pumpAndSettle();
+        await send('Read the picture now');
         expect(
           requests.last,
           contains('image_url'),

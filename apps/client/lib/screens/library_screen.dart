@@ -45,7 +45,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   late final Future<StorageSnapshot> _storage = widget.services.storage();
 
   /// How much each shelf holds, said on its tile; null until counted.
-  ({int tags, int threads, int deleted, int aside, int scheduled})? _counts;
+  LibraryShelfCounts? _counts;
   int? _followingCount;
 
   NexServices get services => widget.services;
@@ -60,20 +60,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> _count() async {
     try {
-      final (tags, threads, deleted, aside, scheduled) = await (
-        services.listTags(),
-        services.threads(),
-        services.deletedNotes(),
-        services.setAsideCount(),
-        services.scheduledNotes(),
-      ).wait;
-      final counts = (
-        tags: tags.length,
-        threads: threads.length,
-        deleted: deleted.length,
-        aside: aside,
-        scheduled: scheduled.length,
-      );
+      final counts = await services.worker.libraryShelfCounts();
       if (!mounted) return;
       // A sub-page that closed without a change must not repaint these
       // tiles mid pop-transition; equal records need no second reading.

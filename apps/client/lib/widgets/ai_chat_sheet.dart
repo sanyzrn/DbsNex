@@ -230,10 +230,9 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
   /// does not carry yesterday's answer.
   bool _gentle = false;
 
-  /// The focused note's own picture, when there is one and the provider can
-  /// look at it. Loaded once with the context and re-sent with every
-  /// question — see [NexChatAttachment].
-  List<NexChatAttachment> _attachments = const [];
+  /// The focused picture is loaded on the first send and shared by later
+  /// questions, until image access changes.
+  Future<List<NexChatAttachment>>? _focusedImages;
   bool _imageAccess = false;
 
   /// Every note this conversation has shown the assistant or that an answer
@@ -295,10 +294,7 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
     _rebuild(() {
       if (allowed != _imageAccess) {
         _imageAccess = allowed;
-        final focused = widget.focus;
-        _attachments = allowed && focused != null
-            ? _imagesFor(focused)
-            : const [];
+        _focusedImages = null;
       }
     });
   }
