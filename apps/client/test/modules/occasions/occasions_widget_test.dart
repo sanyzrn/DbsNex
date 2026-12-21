@@ -312,7 +312,10 @@ void main() {
       await openMoreDetails(tester, 'occasion-more-toggle');
       await tester.tap(find.byKey(const ValueKey('occasion-save')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('occasion-day-error')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('occasion-day-error')).hitTestable(),
+        findsOneWidget,
+      );
       expect(await store.list('occasion'), isEmpty);
 
       // A real day, but a year that has not come.

@@ -1,6 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import '../l10n/app_localizations.dart';
+import '../widgets/nex_dialog.dart';
+
+/// Wait for inline errors (and any reopened details) to be laid out.
+void nexRevealFormError(GlobalKey field) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = field.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.35,
+      duration: NexMotion.of(context, NexMotion.standard),
+      curve: NexMotion.curve,
+    );
+  });
+}
+
+Future<bool> nexConfirmReplacement(BuildContext context, String message) async {
+  final l = AppLocalizations.of(context);
+  final result = await nexShowDialog<bool>(
+    context: context,
+    builder: (c) => NexAlertDialog(
+      title: Text(l.replaceValuesTitle),
+      content: NexDialogBody(child: Text(message)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: Text(l.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(l.replaceValuesAction),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
+
 /// The "everything else" of a form, behind one button.
 ///
 /// A form asks for the minimum first — what it is, and when — and keeps what

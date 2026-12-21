@@ -18,22 +18,28 @@ extension _SettingsMatching on SettingsSheet {
     }
 
     final out = <Widget>[];
+    final modules = finds('${l10n.modulesTitle} modules ماژول');
     // Modules are added and removed in Tools → Modules, not here; searching
     // for one still finds the way there.
-    if (finds(
-      '${l10n.modulesTitle} ${l10n.cycleTitle} Cycle period module چرخه پریود قاعدگی ماژول',
-    )) {
+    if (modules ||
+        finds(
+          '${l10n.modulesTitle} ${l10n.cycleTitle} Cycle period module چرخه پریود قاعدگی ماژول',
+        )) {
       out.add(
         NexSurface(
           color: theme.colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(NexRadius.lg),
           clipBehavior: Clip.antiAlias,
           child: KeyedSubtree(
-            key: const ValueKey('settings-search-cycle'),
+            key: ValueKey(
+              modules ? 'settings-search-modules' : 'settings-search-cycle',
+            ),
             child: _Row(
-              icon: Icons.water_drop_outlined,
-              title: l10n.cycleTitle,
-              value: l10n.cycleInModules,
+              icon: modules
+                  ? Icons.grid_view_outlined
+                  : Icons.water_drop_outlined,
+              title: modules ? l10n.modulesTitle : l10n.cycleTitle,
+              value: modules ? null : l10n.cycleInModules,
               onTap: () => Navigator.push(
                 context,
                 NexPageRoute<void>(

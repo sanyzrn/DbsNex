@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
 
 import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_ui/widgets/nex_note_depth.dart';
 
+import '../l10n/app_localizations.dart';
 import 'dismiss_on_overscroll.dart';
 
 export 'package:nex_ui/widgets/nex_note_depth.dart';
 
 export 'package:nex_ui/nex_ui.dart' show NexAlertDialog;
+
+part 'name_prompt.dart';
 
 /// Wraps dialog content at a stable width.
 ///

@@ -209,6 +209,8 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
                       leading: const Icon(Icons.add),
                       title: Text(
                         _query.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         textDirection: nexDirectionOf(_query.trim()),
                       ),
                       subtitle: Text(l10n.createTag),
@@ -251,10 +253,7 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
                                   (_full && !_chosen.contains(tag.id)),
                               onTap: () => _toggle(tag),
                             ),
-                          // A name typed and entered: on the note's card as a
-                          // ticked pill of its own, so what Add will do is
-                          // all on screen. Its ✕-free removal is a second
-                          // tap on it.
+                          // Pending names can still be removed before Add.
                           for (final name in _toCreate)
                             _PendingTagOption(
                               name: name,
@@ -393,16 +392,20 @@ class _TagOption extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: NexSpacing.contentGap),
-              Text(
-                nexTagLabel(tag, AppLocalizations.of(context)),
-                textDirection: nexDirectionOf(
+              Flexible(
+                child: Text(
                   nexTagLabel(tag, AppLocalizations.of(context)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: nexDirectionOf(
+                    nexTagLabel(tag, AppLocalizations.of(context)),
+                  ),
+                  style: alreadyOn
+                      ? theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        )
+                      : theme.textTheme.bodyMedium,
                 ),
-                style: alreadyOn
-                    ? theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      )
-                    : theme.textTheme.bodyMedium,
               ),
             ],
           ),
@@ -413,8 +416,7 @@ class _TagOption extends StatelessWidget {
   }
 }
 
-/// A name typed this visit, ticked and waiting for Add: the pill a tag that
-/// does not exist yet gets to wear so the whole choice is on screen.
+/// A typed name awaiting Add.
 class _PendingTagOption extends StatelessWidget {
   const _PendingTagOption({required this.name, required this.onTap});
 
@@ -425,34 +427,42 @@ class _PendingTagOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHighest,
-      shape: StadiumBorder(
-        side: BorderSide(color: scheme.outline, style: BorderStyle.solid),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: NexSpacing.md,
-              vertical: NexSpacing.sm,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.add, size: 16),
-                const SizedBox(width: NexSpacing.contentGap),
-                Text(
-                  name,
-                  textDirection: nexDirectionOf(name),
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(width: NexSpacing.contentGap),
-                Icon(Icons.check, size: 16, color: scheme.onSurfaceVariant),
-              ],
+    return Semantics(
+      button: true,
+      onTap: onTap,
+      excludeSemantics: true,
+      label: AppLocalizations.of(context).removePendingTag(name),
+      child: Material(
+        color: scheme.surfaceContainerHighest,
+        shape: StadiumBorder(
+          side: BorderSide(color: scheme.outline, style: BorderStyle.solid),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NexSpacing.md,
+                vertical: NexSpacing.sm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: nexDirectionOf(name),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  const SizedBox(width: NexSpacing.contentGap),
+                  Icon(Icons.close, size: 16, color: scheme.onSurfaceVariant),
+                ],
+              ),
             ),
           ),
         ),

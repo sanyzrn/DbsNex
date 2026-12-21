@@ -658,28 +658,40 @@ class _HabitsScreenState extends State<HabitsScreen>
             ],
             if (sections.done.isNotEmpty) ...[
               const SizedBox(height: NexSpacing.sm),
-              HabitSectionToggle(
-                key: const ValueKey('habits-done-toggle'),
-                icon: Icons.check_circle_rounded,
-                title: strings(context, 'doneToday'),
-                count: sections.done.length,
-                open: _showDone,
-                onTap: () => setState(() => _showDone = !_showDone),
-              ),
-              if (_showDone)
+              if (filterActive)
+                NexShelfHeading(
+                  icon: Icons.check_circle_rounded,
+                  title: strings(context, 'doneToday'),
+                )
+              else
+                HabitSectionToggle(
+                  key: const ValueKey('habits-done-toggle'),
+                  icon: Icons.check_circle_rounded,
+                  title: strings(context, 'doneToday'),
+                  count: sections.done.length,
+                  open: _showDone,
+                  onTap: () => setState(() => _showDone = !_showDone),
+                ),
+              if (filterActive || _showDone)
                 for (final row in sections.done) tile(row),
             ],
             if (sections.resting.isNotEmpty) ...[
               const SizedBox(height: NexSpacing.sm),
-              HabitSectionToggle(
-                key: const ValueKey('habits-resting-toggle'),
-                icon: Icons.bedtime_outlined,
-                title: strings(context, 'notToday'),
-                count: sections.resting.length,
-                open: _showResting,
-                onTap: () => setState(() => _showResting = !_showResting),
-              ),
-              if (_showResting)
+              if (filterActive)
+                NexShelfHeading(
+                  icon: Icons.bedtime_outlined,
+                  title: strings(context, 'notToday'),
+                )
+              else
+                HabitSectionToggle(
+                  key: const ValueKey('habits-resting-toggle'),
+                  icon: Icons.bedtime_outlined,
+                  title: strings(context, 'notToday'),
+                  count: sections.resting.length,
+                  open: _showResting,
+                  onTap: () => setState(() => _showResting = !_showResting),
+                ),
+              if (filterActive || _showResting)
                 for (final row in sections.resting) tile(row),
             ],
           ],

@@ -42,6 +42,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('split errors stay next to Save on a short screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final h = await harness();
+    final store = NexModuleStore(h.services, 'lent_borrowed');
+    await openSplits(tester, store);
+    await tester.tap(find.byKey(const ValueKey('splits-empty-add')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('split-save'));
+    final error = find.byKey(const ValueKey('split-error'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(error.hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomLeft(error).dy,
+      lessThan(tester.getTopLeft(save).dy),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('split-field-title')),
+      'Trip',
+    );
+    await tester.pumpAndSettle();
+    expect(error, findsNothing);
+    expect(await store.list('split'), isEmpty);
+  });
+
   testWidgets('a dinner split shows who pays whom, and records the loan', (
     tester,
   ) async {

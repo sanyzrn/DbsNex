@@ -78,6 +78,10 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
     _opened = _snapshot;
   }
 
+  void _clearError(String _) {
+    if (_error != null) setState(() => _error = null);
+  }
+
   @override
   void dispose() {
     _title.dispose();
@@ -94,6 +98,7 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
       return;
     }
     setState(() {
+      _error = null;
       _people.add(name);
       if (_me.isEmpty) _me = name;
       _person.clear();
@@ -161,7 +166,12 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
       unit: widget.unit,
       existing: null,
     );
-    if (cost != null && mounted) setState(() => _costs.add(cost));
+    if (cost != null && mounted) {
+      setState(() {
+        _error = null;
+        _costs.add(cost);
+      });
+    }
   }
 
   Future<void> _editCost(int index) async {
@@ -280,6 +290,7 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                       controller: _title,
                       builder: (context, _) => TextField(
                         key: const ValueKey('split-field-title'),
+                        onChanged: _clearError,
                         controller: _title,
                         decoration: InputDecoration(
                           labelText: strings(context, 'splitName'),
@@ -292,6 +303,7 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                       controller: _date,
                       child: TextField(
                         key: const ValueKey('split-field-date'),
+                        onChanged: _clearError,
                         controller: _date,
                         keyboardType: TextInputType.datetime,
                         textDirection: TextDirection.ltr,
@@ -383,19 +395,22 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                       onRemove: (index) =>
                           setState(() => _costs.removeAt(index)),
                     ),
-                    if (_error != null) ...[
-                      const SizedBox(height: NexSpacing.sm),
-                      Text(
-                        _error!,
-                        key: const ValueKey('split-error'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
+              if (_error != null) ...[
+                const SizedBox(height: NexSpacing.sm),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    key: const ValueKey('split-error'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: NexSpacing.md),
               Row(
                 children: [

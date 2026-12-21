@@ -15,6 +15,8 @@ const habitsStrings = NexModuleStrings(
     "tpl_screen": "Less screen time",
     "tpl_tidy": "Tidy up",
     "tpl_journal": "Write a few lines",
+    "replaceHabitBody":
+        "This will replace the habit name, schedule, goal and appearance.",
     "tpl_prayer": "Daily prayers",
     "tpl_quran": "Read the Quran",
     "tpl_charity": "Give to charity",
@@ -397,6 +399,8 @@ const habitsStrings = NexModuleStrings(
     "tpl_screen": "زمان کمتر با گوشی",
     "tpl_tidy": "مرتب‌کردن",
     "tpl_journal": "چند خط نوشتن",
+    "replaceHabitBody":
+        "نام، برنامه، هدف و ظاهر عادت با مقادیر قالب جایگزین می‌شوند.",
     "tpl_prayer": "نمازهای روزانه",
     "tpl_quran": "قرآن خواندن",
     "tpl_charity": "صدقه دادن",

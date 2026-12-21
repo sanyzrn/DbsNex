@@ -94,6 +94,37 @@ void main() {
     'future': true,
   };
 
+  testWidgets('a partial preset cannot silently clear an edited field', (
+    t,
+  ) async {
+    await store.put('entry', 'p', {
+      ...body(),
+      'body': 'Hello {{name}} in {{city}}',
+    });
+    await StudioRepository(store).putPreset('p', 'one', {
+      'name': 'Example set',
+      'values': {'name': 'Nex'},
+    });
+    await home(t);
+    await t.tap(find.text('My prompt'));
+    await settleStudio(t);
+    await enterNexText(t, find.byKey(const ValueKey('fill-city')), 'Tehran');
+    await settleStudio(t);
+    await t.tap(find.byTooltip('Saved value sets'));
+    await settleStudio(t);
+    await t.tap(find.text('Example set'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(fieldController(t, 'fill-city').text, 'Tehran');
+    await t.tap(find.text('Example set'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Replace'));
+    await settleStudio(t);
+    expect(fieldController(t, 'fill-city').text, isEmpty);
+    expect(fieldController(t, 'fill-name').text, 'Nex');
+  });
+
   testWidgets('Next blank focuses text, choices and invalid numbers', (
     t,
   ) async {

@@ -116,6 +116,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Show Cycle'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'module');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('settings-search-modules')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('settings-search-cycle')), findsNothing);
       await tester.enterText(find.byType(TextField).first, 'cycle');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-search-cycle')));

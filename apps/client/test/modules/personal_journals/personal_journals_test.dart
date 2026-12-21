@@ -395,6 +395,34 @@ void main() {
       );
     });
 
+    testWidgets('the month count follows the calendar arrows', (tester) async {
+      await pump(tester, const PersonalJournalsModule().screen(store));
+      final tile = find.byKey(const ValueKey('journals-stat-monthStat'));
+      final month = NexModuleMonth.of(
+        DateTime.now(),
+        solar: store.solarCalendar,
+      );
+      final previous = month.shift(-1).title(tester.element(tile));
+      expect(
+        find.descendant(of: tile, matching: find.text('2')),
+        findsOneWidget,
+      );
+      final arrow = find.byKey(const ValueKey('journals-month-prev'));
+      await tester.scrollUntilVisible(arrow, 180);
+      await tester.tap(arrow);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(tile, -180);
+      expect(
+        find.descendant(of: tile, matching: find.text(previous)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tile, matching: find.text('0')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('this month'), findsNothing);
+    });
+
     testWidgets('a marked day opens its pages, and a page its editor', (
       tester,
     ) async {

@@ -7562,11 +7562,47 @@ abstract class AppLocalizations {
   /// **'Add only the tools you want in your workspace.'**
   String get modulesDiscoverHint;
 
+  /// No description provided for @chatDeleteOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this conversation?'**
+  String get chatDeleteOne;
+
+  /// No description provided for @chatDeleteWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone.'**
+  String get chatDeleteWarning;
+
   /// No description provided for @modulesResults.
   ///
   /// In en, this message translates to:
-  /// **'Search results'**
+  /// **'Results across all modules'**
   String get modulesResults;
+
+  /// No description provided for @replaceValuesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace current values?'**
+  String get replaceValuesTitle;
+
+  /// No description provided for @replaceValuesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get replaceValuesAction;
+
+  /// No description provided for @enterName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get enterName;
+
+  /// Remove a typed tag before committing the selection
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from the selection'**
+  String removePendingTag(String name);
 
   /// No description provided for @modulesSettingsIntro.
   ///

@@ -1,4 +1,9 @@
+import 'package:flutter/material.dart';
+import 'package:nex_client/modules/module_api.dart';
+
 import 'habit_model.dart';
+import 'habit_visuals.dart';
+import 'habits_strings.dart';
 
 /// A ready idea to start a habit from (2.4.0). It only fills the editor;
 /// every field stays the person's to change. Names and units come from the
@@ -65,3 +70,34 @@ const habitTemplates = <HabitTemplate>[
   ),
   HabitTemplate(id: 'journal', icon: 'write', hue: 2),
 ];
+
+class HabitTemplatePicker extends StatelessWidget {
+  const HabitTemplatePicker({super.key, required this.onSelected});
+
+  final ValueChanged<HabitTemplate> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 40 + (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(0, 60),
+    child: ListView(
+      key: const ValueKey('habit-templates'),
+      scrollDirection: Axis.horizontal,
+      children: [
+        for (final template in habitTemplates)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
+            child: ActionChip(
+              key: ValueKey('habit-template-${template.id}'),
+              avatar: Icon(
+                habitIcons[template.icon],
+                size: 18,
+                color: habitHues[template.hue].base,
+              ),
+              label: Text(habitsStrings(context, 'tpl_${template.id}')),
+              onPressed: () => onSelected(template),
+            ),
+          ),
+      ],
+    ),
+  );
+}

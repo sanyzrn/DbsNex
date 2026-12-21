@@ -167,45 +167,25 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
 
   Future<void> _createTag() async {
     final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController();
+    final known = tags ?? await widget.services.tagUsage();
+    if (!mounted) return;
+    final names = {
+      for (final item in known) ...[
+        item.tag.name.toLowerCase(),
+        nexTagLabel(item.tag, l10n).toLowerCase(),
+      ],
+    };
     final name = await nexShowDialog<String>(
       context: context,
-      builder: (ctx) => NexAlertDialog(
-        title: Text(l10n.createTag),
-        content: NexDialogBody(
-          child: NexAutoDirection(
-            controller: controller,
-            builder: (context, direction) => TextField(
-              controller: controller,
-              selectionWidthStyle: BoxWidthStyle.tight,
-              contextMenuBuilder: nexReadingMenu,
-              autofocus: true,
-              // A tag is named in whichever language its notes are in, which
-              // is not necessarily the interface's.
-              textDirection: direction,
-              textAlign: TextAlign.start,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(hintText: l10n.tagName),
-              onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(l10n.addAction),
-          ),
-        ],
+      builder: (_) => NexNamePrompt(
+        title: l10n.createTag,
+        label: l10n.tagName,
+        action: l10n.addAction,
+        validate: (name) =>
+            names.contains(name.toLowerCase()) ? l10n.tagRenameNameTaken : null,
       ),
     );
-    controller.dispose();
-    if (name == null || name.isEmpty) return;
-    // upsertTag is idempotent on name, so re-adding an existing tag is a no-op
-    // rather than a duplicate.
+    if (name == null || !mounted) return;
     await widget.services.createTag(name);
     await reload();
   }

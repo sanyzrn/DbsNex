@@ -136,6 +136,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text(l10n.modulesSearchEmpty), findsOneWidget);
+        expect(find.text(l10n.modulesResults), findsOneWidget);
+        expect(find.byType(SegmentedButton<bool>), findsNothing);
         expect(card, findsNothing);
         final keyword = language == 'en'
             ? cycle.title(l10n).toUpperCase()
@@ -213,6 +215,16 @@ void main() {
     }
 
     await show();
+    expect(find.text('Nothing added yet'), findsOneWidget);
+    final search = find.byKey(const ValueKey('modules-search'));
+    final l10n = AppLocalizations.of(tester.element(search));
+    await tester.enterText(search, l10n.planDeviceInfoTitle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('plan-device-info')), findsOneWidget);
+    expect(find.text(l10n.modulesResults), findsOneWidget);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
     expect(find.text('Nothing added yet'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('modules-explore')));
     await tester.pumpAndSettle();

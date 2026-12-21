@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,9 +58,8 @@ void main() {
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: const TextScaler.linear(1.8)),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.8)),
                 child: child!,
               ),
               home: Scaffold(
@@ -91,6 +91,17 @@ void main() {
             hasLength(3),
             reason: 'opening the menu never deletes a conversation',
           );
+          await tester.tap(find.text(l.delete));
+          await tester.pumpAndSettle();
+          expect(find.text(l.chatDeleteOne), findsOneWidget);
+          expect(history.threads, hasLength(3));
+          await tester.tap(find.text(l.cancel));
+          await tester.pumpAndSettle();
+          expect(history.threads, hasLength(3));
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l.delete));
+          await tester.pumpAndSettle();
           await tester.tap(find.text(l.delete));
           await tester.pumpAndSettle();
           expect(history.threads.map((t) => t.id), ['yesterday', 'older']);
