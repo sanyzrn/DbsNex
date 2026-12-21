@@ -49,9 +49,7 @@ void main() {
   Finder searchField() => find.byType(TextField).first;
 
   for (final locale in ['en', 'fa']) {
-    testWidgets('separate gesture cards and live previews in $locale', (
-      tester,
-    ) async {
+    testWidgets('flick previews and hold choices in $locale', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(disableAnimations: locale == 'fa');
       addTearDown(
@@ -65,14 +63,14 @@ void main() {
       await tester.pumpAndSettle();
       final left = key('flick-preview-left');
       final right = key('flick-preview-right');
-      final hold = key('hold-preview');
+      final pin = key('hold-action-pin');
       Widget card(Finder control) => tester.widget(
         find.ancestor(of: control, matching: find.byType(NexSurface)).first,
       );
       expect({
         card(key('swipe-leading-none')),
         card(left),
-        card(hold),
+        card(pin),
       }, hasLength(3));
       expect(tester.getCenter(left).dx, lessThan(tester.getCenter(right).dx));
       await tester.tap(key('flick-left-file'));
@@ -91,14 +89,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      final pin = find.descendant(
-        of: hold,
-        matching: find.byIcon(Icons.push_pin_outlined),
-      );
-      expect(pin, findsOneWidget);
-      await tester.tap(key('hold-action-pin'));
+      expect(key('hold-preview'), findsNothing);
+      expect(preferences.holdMenuActions.any((a) => a.name == 'pin'), isTrue);
+      await tester.tap(pin);
       await tester.pumpAndSettle();
-      expect(pin, findsNothing);
+      expect(pin, findsOneWidget);
+      expect(preferences.holdMenuActions.any((a) => a.name == 'pin'), isFalse);
       expect(tester.takeException(), isNull);
     });
   }
