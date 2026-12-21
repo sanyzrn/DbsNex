@@ -4791,7 +4791,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add only the tools you want in your workspace.';
 
   @override
-  String get modulesResults => 'Search results';
+  String get chatDeleteOne => 'Delete this conversation?';
+
+  @override
+  String get chatDeleteWarning => 'This cannot be undone.';
+
+  @override
+  String get modulesResults => 'Results across all modules';
+
+  @override
+  String get replaceValuesTitle => 'Replace current values?';
+
+  @override
+  String get replaceValuesAction => 'Replace';
+
+  @override
+  String get enterName => 'Enter a name.';
+
+  @override
+  String removePendingTag(String name) {
+    return 'Remove $name from the selection';
+  }
 
   @override
   String get modulesSettingsIntro =>

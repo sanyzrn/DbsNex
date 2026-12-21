@@ -102,6 +102,9 @@ class _OccasionSheetState extends State<_OccasionSheet> {
 
   bool get _busy => _saving || _checkingDuplicate;
   late final String _recordId = widget.occasion?.id ?? widget.store.newId();
+  final _titleField = GlobalKey(),
+      _dayField = GlobalKey(),
+      _yearField = GlobalKey();
   String? _titleError, _dayError, _yearError;
 
   bool get _editing => widget.occasion != null;
@@ -271,7 +274,15 @@ class _OccasionSheetState extends State<_OccasionSheet> {
         _titleError = titleError;
         _dayError = dayError;
         _yearError = yearError;
+        if (yearError != null) _more = true;
       });
+      nexRevealFormError(
+        titleError != null
+            ? _titleField
+            : dayError != null
+            ? _dayField
+            : _yearField,
+      );
       return null;
     }
     final old = widget.occasion;
@@ -442,6 +453,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
                 ),
                 const SizedBox(height: NexSpacing.md),
                 NexAutoDirection(
+                  key: _titleField,
                   controller: _title,
                   builder: (context, _) => TextField(
                     key: const ValueKey('occasion-field-title'),
@@ -550,6 +562,7 @@ class _OccasionSheetState extends State<_OccasionSheet> {
                 ),
                 if (_dayError != null)
                   Padding(
+                    key: _dayField,
                     padding: const EdgeInsets.only(top: NexSpacing.xs),
                     child: Text(
                       _dayError!,
@@ -628,22 +641,25 @@ class _OccasionSheetState extends State<_OccasionSheet> {
                           }),
                         ),
                       if (!_yearUnknown)
-                        TextField(
-                          key: const ValueKey('occasion-field-year'),
-                          controller: _year,
-                          keyboardType: TextInputType.number,
-                          textDirection: TextDirection.ltr,
-                          onChanged: (_) {
-                            if (_yearError != null) {
-                              setState(() => _yearError = null);
-                            }
-                          },
-                          decoration: InputDecoration(
-                            labelText: strings(
-                              context,
-                              _annual ? 'yearLabel' : 'eventYear',
+                        KeyedSubtree(
+                          key: _yearField,
+                          child: TextField(
+                            key: const ValueKey('occasion-field-year'),
+                            controller: _year,
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.ltr,
+                            onChanged: (_) {
+                              if (_yearError != null) {
+                                setState(() => _yearError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: strings(
+                                context,
+                                _annual ? 'yearLabel' : 'eventYear',
+                              ),
+                              errorText: _yearError,
                             ),
-                            errorText: _yearError,
                           ),
                         ),
                       const SizedBox(height: NexSpacing.md),

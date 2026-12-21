@@ -18,6 +18,34 @@ void main() {
   );
   tearDown(() => harness.dispose());
 
+  testWidgets('a match outside today appears without changing the saved fold', (
+    tester,
+  ) async {
+    final store = await pumpHabits(tester, harness);
+    final now = DateTime.now();
+    await store.put('habit', 'daily', {
+      'name': 'Morning tea',
+      'schedule': 'daily',
+      'createdAt': now.toIso8601String(),
+    });
+    await store.put('habit', 'later', {
+      'name': 'Weekly hike',
+      'schedule': 'days',
+      'days': [now.weekday % 7 + 1],
+      'createdAt': now.toIso8601String(),
+    });
+    await settle(tester);
+    final search = find.byKey(const ValueKey('habits-search'));
+    expect(find.byKey(const ValueKey('habits-resting-toggle')), findsOneWidget);
+    expect(find.text('Weekly hike'), findsNothing);
+    await tester.enterText(search, 'hike');
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly hike'), findsOneWidget);
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly hike'), findsNothing);
+  });
+
   testWidgets('tabs, search, tag filters, sort and Manage pin work', (
     tester,
   ) async {

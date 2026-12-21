@@ -408,25 +408,28 @@ class _ModulesScreenState extends State<ModulesScreen>
                   onChanged: (text) => setState(() => _query = text),
                 ),
                 const SizedBox(height: NexSpacing.sm),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      label: Text('${l10n.modulesMine}  ${count(addedCount)}'),
-                      icon: const Icon(Icons.grid_view),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text(
-                        '${l10n.modulesExplore}  ${count(everyAvailable.length - addedCount)}',
+                if (!searching)
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(
+                          '${l10n.modulesMine}  ${count(addedCount)}',
+                        ),
+                        icon: const Icon(Icons.grid_view),
                       ),
-                      icon: const Icon(Icons.explore_outlined),
-                    ),
-                  ],
-                  selected: {_explore},
-                  onSelectionChanged: (values) => _selectTab(values.first),
-                ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(
+                          '${l10n.modulesExplore}  ${count(everyAvailable.length - addedCount)}',
+                        ),
+                        icon: const Icon(Icons.explore_outlined),
+                      ),
+                    ],
+                    selected: {_explore},
+                    onSelectionChanged: (values) => _selectTab(values.first),
+                  ),
                 const SizedBox(height: NexSpacing.lg),
                 if (!catalog) ...[
                   NexShelfHeading(

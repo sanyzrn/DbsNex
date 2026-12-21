@@ -65,6 +65,23 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
   late final FormDraft _draft;
   bool _restoring = true;
   late final String _recordId = widget.habit?.id ?? widget.store.newId();
+  final _nameField = GlobalKey(),
+      _daysField = GlobalKey(),
+      _tagField = GlobalKey();
+  // Only these fields can be overwritten by a template. A note or tag survives it.
+  Record get _templateFields => (
+    _name.text,
+    _unit.text,
+    _plan,
+    _target,
+    _every,
+    (_days.toList()..sort()).join(','),
+    _counted,
+    _goal,
+    _icon,
+    _hue,
+  );
+  late Record _templateBaseline;
   String? _nameError;
   String? _daysError;
 
@@ -88,6 +105,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     _tags = [...?habit?.tags];
     _pinned = habit?.pinned ?? false;
     _tagInput = TextEditingController();
+    _templateBaseline = _templateFields;
     _draft = FormDraft(
       widget.store,
       'habit:${widget.habit?.id ?? 'new'}',
@@ -164,10 +182,12 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     if (value.isEmpty) return;
     if (value.length > 30) {
       setState(() => _tagError = strings(context, 'tagTooLong'));
+      nexRevealFormError(_tagField);
       return;
     }
     if (_tags.length >= 8) {
       setState(() => _tagError = strings(context, 'tagTooMany'));
+      nexRevealFormError(_tagField);
       return;
     }
     if (_tags.any(
@@ -186,7 +206,15 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     });
   }
 
-  void _useTemplate(HabitTemplate template) {
+  Future<void> _useTemplate(HabitTemplate template) async {
+    if (_templateFields != _templateBaseline &&
+        !await nexConfirmReplacement(
+          context,
+          habitsStrings(context, 'replaceHabitBody'),
+        )) {
+      return;
+    }
+    if (!mounted) return;
     final strings = habitsStrings;
     setState(() {
       _name.text = strings(context, 'tpl_${template.id}');
@@ -203,6 +231,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
       } else {
         _unit.clear();
       }
+      _templateBaseline = _templateFields;
       _nameError = null;
       _daysError = null;
     });
@@ -213,15 +242,18 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     final name = _name.text.trim();
     if (name.isEmpty) {
       setState(() => _nameError = strings(context, 'nameRequired'));
+      nexRevealFormError(_nameField);
       return;
     }
     if (_plan == HabitPlan.days && _days.isEmpty) {
       setState(() => _daysError = strings(context, 'daysRequired'));
+      nexRevealFormError(_daysField);
       return;
     }
     final pendingTag = _tagInput.text.trim();
     if (pendingTag.length > 30) {
       setState(() => _tagError = strings(context, 'tagTooLong'));
+      nexRevealFormError(_tagField);
       return;
     }
     final tags = readHabitTags([
@@ -230,6 +262,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
     ]);
     if (tags.length > 8) {
       setState(() => _tagError = strings(context, 'tagTooMany'));
+      nexRevealFormError(_tagField);
       return;
     }
     if (_saving) return;
@@ -366,38 +399,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
                 ),
                 if (!_editing) ...[
                   section('ideas'),
-                  SizedBox(
-                    height:
-                        40 +
-                        (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
-                          0,
-                          60,
-                        ),
-                    child: ListView(
-                      key: const ValueKey('habit-templates'),
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final template in habitTemplates)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              end: NexSpacing.sm,
-                            ),
-                            child: ActionChip(
-                              key: ValueKey('habit-template-${template.id}'),
-                              avatar: Icon(
-                                habitIcons[template.icon],
-                                size: 18,
-                                color: habitHues[template.hue].base,
-                              ),
-                              label: Text(
-                                strings(context, 'tpl_${template.id}'),
-                              ),
-                              onPressed: () => _useTemplate(template),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  HabitTemplatePicker(onSelected: _useTemplate),
                 ],
                 const SizedBox(height: NexSpacing.md),
                 Row(
@@ -421,6 +423,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
                       // A person's own words, one line: the direction
                       // follows the script they type, as everywhere in Nex.
                       child: NexAutoDirection(
+                        key: _nameField,
                         controller: _name,
                         builder: (context, _) => TextField(
                           key: const ValueKey('habit-field-name'),
@@ -596,6 +599,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
                       ),
                       if (_daysError != null)
                         Padding(
+                          key: _daysField,
                           padding: const EdgeInsets.only(top: NexSpacing.xs),
                           child: Text(
                             _daysError!,
@@ -695,6 +699,7 @@ class _HabitEditSheetState extends State<_HabitEditSheet> {
                   children: [
                     Expanded(
                       child: NexAutoDirection(
+                        key: _tagField,
                         controller: _tagInput,
                         builder: (context, _) => TextField(
                           key: const ValueKey('habit-field-tag'),

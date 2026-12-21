@@ -39,6 +39,36 @@ Future<void> _add(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'existing and pending long names fit a small screen and can be removed',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final existing = 'a' * 56;
+      final pending = 'ب' * 56;
+      await _open(tester, _harness((_) {}, tags: [_tag('1', existing)]));
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.byType(TextField), pending);
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(pending), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find
+              .ancestor(of: find.text(pending), matching: find.byType(InkWell))
+              .first,
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(pending), findsNothing);
+      expect(find.text(existing), findsOneWidget);
+    },
+  );
+
   testWidgets('tags lay out in a wrap, not one per row', (tester) async {
     await _open(
       tester,
@@ -147,7 +177,7 @@ void main() {
 
     // Off the create row and onto a pill of its own: everything Add will do
     // is on screen, and the search field is clear for another name.
-    expect(find.byIcon(Icons.add), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,

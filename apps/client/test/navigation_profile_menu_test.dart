@@ -102,7 +102,7 @@ void main() {
 
       final actions = find.byType(PopupMenuItem<HomeMenuAction>);
       expect(actions, findsNWidgets(3));
-      expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(2));
+      expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(4));
       final order = [l.profileTitle, l.toolsTitle, l.homeMenuLayout];
       expect(
         tester.getTopLeft(actions.first).dy,

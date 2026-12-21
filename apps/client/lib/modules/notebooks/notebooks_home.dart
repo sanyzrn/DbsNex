@@ -291,40 +291,19 @@ class _NotebooksHomeState extends State<NotebooksHome> {
   }
 
   Future<void> _renameBook(NotebookBook book) async {
-    final controller = TextEditingController(text: book.name);
     final fa = _persian;
     final nextName = await nexShowDialog<String>(
       context: context,
-      builder: (context) => NexAlertDialog(
-        title: Text(fa ? 'تغییر نام دفتر' : 'Rename notebook'),
-        content: NexDialogBody(
-          child: NexAutoDirection(
-            controller: controller,
-            builder: (context, direction) => TextField(
-              key: const ValueKey('notebook-rename-field'),
-              controller: controller,
-              textDirection: direction,
-              autofocus: true,
-              decoration: InputDecoration(labelText: fa ? 'نام دفتر' : 'Name'),
-              onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-          ),
-          FilledButton(
-            key: const ValueKey('notebook-rename-save'),
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: Text(fa ? 'ذخیره' : 'Save'),
-          ),
-        ],
+      builder: (_) => NexNamePrompt(
+        title: fa ? 'تغییر نام دفتر' : 'Rename notebook',
+        initial: book.name,
+        label: fa ? 'نام دفتر' : 'Name',
+        action: AppLocalizations.of(context).save,
+        fieldKey: const ValueKey('notebook-rename-field'),
+        saveKey: const ValueKey('notebook-rename-save'),
       ),
     );
-    controller.dispose();
-    if (nextName == null || nextName.isEmpty || nextName == book.name) return;
+    if (nextName == null || nextName == book.name) return;
     await renameNotebookBook(widget.store, book, nextName);
   }
 

@@ -51,6 +51,7 @@ class _StudioWorkbenchState extends State<StudioWorkbench> {
     for (final s in _template.slots.values.take(24))
       s.name: TextEditingController(text: s.defaultValue),
   };
+  late Map<String, String> _presetBaseline;
   late final _focusNodes = {for (final name in _fields.keys) name: FocusNode()};
   late final _draft = NexModuleFormDraft(
     widget.repo.store,
@@ -68,6 +69,7 @@ class _StudioWorkbenchState extends State<StudioWorkbench> {
   @override
   void initState() {
     super.initState();
+    _presetBaseline = _values;
     for (final f in _fields.values) {
       f.addListener(_changed);
     }
@@ -255,62 +257,19 @@ class _StudioWorkbenchState extends State<StudioWorkbench> {
       );
       return;
     }
-    final name = TextEditingController();
-    final confirmed = await nexShowSheet<bool>(
+    final presetName = await nexShowSheet<String>(
       context: context,
       dismissible: false,
       swipeToClose: true,
-      builder: (c) => SingleChildScrollView(
-        padding: const EdgeInsets.all(NexSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              studioStrings(c, 'presetSave'),
-              style: Theme.of(c).textTheme.titleLarge,
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            Text(
-              studioStrings(c, 'presetsHint'),
-              style: Theme.of(c).textTheme.bodySmall,
-            ),
-            const SizedBox(height: NexSpacing.md),
-            NexAutoDirection(
-              controller: name,
-              builder: (c, direction) => TextField(
-                controller: name,
-                autofocus: true,
-                textDirection: direction,
-                maxLength: 100,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  labelText: studioStrings(c, 'presetName'),
-                ),
-              ),
-            ),
-            const SizedBox(height: NexSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(c, false),
-                  child: Text(AppLocalizations.of(c).cancel),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                FilledButton(
-                  onPressed: () => Navigator.pop(c, true),
-                  child: Text(studioStrings(c, 'save')),
-                ),
-              ],
-            ),
-          ],
-        ),
+      builder: (c) => NexNamePrompt(
+        title: studioStrings(c, 'presetSave'),
+        label: studioStrings(c, 'presetName'),
+        action: studioStrings(c, 'save'),
+        maxLength: 100,
+        sheetHint: studioStrings(c, 'presetsHint'),
       ),
     );
-    final presetName = name.text.trim();
-    name.dispose();
-    if (confirmed != true || presetName.isEmpty || !mounted) return;
+    if (presetName == null || !mounted) return;
     try {
       final id = widget.repo.store.newId();
       await widget.repo.putPreset(widget.entry.id, id, {
@@ -336,12 +295,25 @@ class _StudioWorkbenchState extends State<StudioWorkbench> {
     }
   }
 
-  Future<void> _applyPreset(StudioPreset preset) async {
-    for (final e in _fields.entries) {
-      final value = preset.values[e.key];
-      e.value.text = value ?? '';
+  Future<void> _applyPreset(BuildContext sheet, StudioPreset preset) async {
+    final overwrites = _fields.entries.any(
+      (e) =>
+          e.value.text != _presetBaseline[e.key] &&
+          e.value.text != (preset.values[e.key] ?? ''),
+    );
+    if (overwrites &&
+        !await nexConfirmReplacement(
+          sheet,
+          studioStrings(sheet, 'replacePresetBody'),
+        )) {
+      return;
     }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted || !sheet.mounted) return;
+    for (final e in _fields.entries) {
+      e.value.text = preset.values[e.key] ?? '';
+    }
+    _presetBaseline = _values;
+    Navigator.of(sheet).pop();
   }
 
   Future<void> _deletePreset(StudioPreset preset) async {
@@ -420,7 +392,7 @@ class _StudioWorkbenchState extends State<StudioWorkbench> {
                     ),
                   ],
                 ),
-                onTap: () => unawaited(_applyPreset(preset)),
+                onTap: () => unawaited(_applyPreset(c, preset)),
               ),
         ],
       ),

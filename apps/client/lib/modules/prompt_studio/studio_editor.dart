@@ -418,64 +418,21 @@ class _StudioEditorState extends State<StudioEditor> {
       setState(() => _error = studioStrings(context, 'required'));
       return;
     }
-    final title = TextEditingController(
-      text: _fields['title']!.text.trim().isEmpty
-          ? ''
-          : _fields['title']!.text.trim(),
-    );
-    final confirmed = await nexShowSheet<bool>(
+    final blockTitle = await nexShowSheet<String>(
       context: context,
       dismissible: false,
       swipeToClose: true,
-      builder: (c) => SingleChildScrollView(
-        padding: const EdgeInsets.all(NexSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              studioStrings(c, 'saveAsBlock'),
-              style: Theme.of(c).textTheme.titleLarge,
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            Text(
-              studioStrings(c, 'statsChars', {'n': text.characters.length}),
-              style: Theme.of(c).textTheme.bodySmall,
-            ),
-            const SizedBox(height: NexSpacing.md),
-            NexAutoDirection(
-              controller: title,
-              builder: (c, direction) => TextField(
-                controller: title,
-                autofocus: true,
-                textDirection: direction,
-                decoration: InputDecoration(
-                  labelText: studioStrings(c, 'entryTitle'),
-                ),
-              ),
-            ),
-            const SizedBox(height: NexSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(c, false),
-                  child: Text(AppLocalizations.of(c).cancel),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                FilledButton(
-                  onPressed: () => Navigator.pop(c, true),
-                  child: Text(studioStrings(c, 'save')),
-                ),
-              ],
-            ),
-          ],
-        ),
+      builder: (c) => NexNamePrompt(
+        title: studioStrings(c, 'saveAsBlock'),
+        label: studioStrings(c, 'entryTitle'),
+        action: studioStrings(c, 'save'),
+        initial: _fields['title']!.text.trim(),
+        sheetHint: studioStrings(c, 'statsChars', {
+          'n': text.characters.length,
+        }),
       ),
     );
-    final blockTitle = title.text.trim();
-    title.dispose();
-    if (confirmed != true || blockTitle.isEmpty || !mounted) return;
+    if (blockTitle == null || !mounted) return;
     try {
       await widget.repo.save(widget.repo.store.newId(), null, {
         'title': blockTitle,

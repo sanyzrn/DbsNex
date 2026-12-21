@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart';
@@ -353,46 +352,19 @@ class _ThreadScreenState extends State<ThreadScreen> {
   }
 }
 
-/// Asks for a thread's name; null when cancelled or left empty.
-Future<String?> nexAskThreadName(
-  BuildContext context, {
-  String? initial,
-}) async {
-  final l10n = AppLocalizations.of(context);
-  final controller = TextEditingController(text: initial ?? '');
-  final name = await nexShowDialog<String>(
+/// A cancelled prompt leaves the thread untouched.
+Future<String?> nexAskThreadName(BuildContext context, {String? initial}) {
+  final l = AppLocalizations.of(context);
+  final action = initial == null ? l.threadNew : l.threadRename;
+  return nexShowDialog<String>(
     context: context,
-    builder: (context) => NexAlertDialog(
-      title: Text(initial == null ? l10n.threadNew : l10n.threadRename),
-      content: NexDialogBody(
-        child: NexAutoDirection(
-          controller: controller,
-          builder: (context, direction) => TextField(
-            controller: controller,
-            selectionWidthStyle: BoxWidthStyle.tight,
-            autofocus: true,
-            textDirection: direction,
-            textAlign: TextAlign.start,
-            decoration: InputDecoration(hintText: l10n.threadName),
-            onSubmitted: (value) => Navigator.pop(context, value),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, controller.text),
-          child: Text(initial == null ? l10n.threadNew : l10n.threadRename),
-        ),
-      ],
+    builder: (_) => NexNamePrompt(
+      title: action,
+      action: action,
+      initial: initial ?? '',
+      label: l.threadName,
     ),
   );
-  controller.dispose();
-  final trimmed = name?.trim();
-  return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
 }
 
 /// The threads a note is in, as a sheet of switches, with a way to start one.

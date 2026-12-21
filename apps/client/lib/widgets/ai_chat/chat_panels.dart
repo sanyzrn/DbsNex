@@ -55,6 +55,21 @@ class ChatHistorySheet extends StatelessWidget {
     if (confirmed == true) await history.clear();
   }
 
+  Future<void> _delete(BuildContext context, ChatThread thread) async {
+    final l = AppLocalizations.of(context);
+    final title = thread.title.replaceAll(RegExp(r'\s+'), ' ').characters;
+    final preview =
+        title.take(100).toString() + (title.length > 100 ? '…' : '');
+    if (await nexConfirmDestructive(
+      context,
+      title: l.chatDeleteOne,
+      body: '$preview\n\n${l.chatDeleteWarning}',
+      confirm: l.delete,
+    )) {
+      await history.remove(thread.id);
+    }
+  }
+
   String _group(ChatThread thread, DateTime today, AppLocalizations l10n) {
     final day = DateUtils.dateOnly(thread.updatedAt.toLocal());
     if (!day.isBefore(today)) return l10n.timelineGroupToday;
@@ -190,8 +205,7 @@ class ChatHistorySheet extends StatelessWidget {
                               context,
                               ChatHistoryChoice(thread),
                             ),
-                            onDelete: () =>
-                                unawaited(history.remove(thread.id)),
+                            onDelete: () => unawaited(_delete(context, thread)),
                           ),
                         );
                       },

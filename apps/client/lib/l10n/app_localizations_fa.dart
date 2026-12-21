@@ -4729,7 +4729,27 @@ class AppLocalizationsFa extends AppLocalizations {
   String get modulesDiscoverHint => 'فقط ماژول‌هایی که نیاز داری را اضافه کن.';
 
   @override
-  String get modulesResults => 'نتیجهٔ جست‌وجو';
+  String get chatDeleteOne => 'این گفت‌وگو حذف شود؟';
+
+  @override
+  String get chatDeleteWarning => 'این کار قابل واگرد نیست.';
+
+  @override
+  String get modulesResults => 'نتایج جست‌وجو در همهٔ ماژول‌ها';
+
+  @override
+  String get replaceValuesTitle => 'مقدارهای فعلی جایگزین شوند؟';
+
+  @override
+  String get replaceValuesAction => 'جایگزینی';
+
+  @override
+  String get enterName => 'نام را وارد کنید.';
+
+  @override
+  String removePendingTag(String name) {
+    return 'برداشتن $name از انتخاب‌ها';
+  }
 
   @override
   String get modulesSettingsIntro =>

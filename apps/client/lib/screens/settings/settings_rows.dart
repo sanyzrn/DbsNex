@@ -173,6 +173,7 @@ class _Section extends StatelessWidget {
     this.summary,
     this.badge = false,
     this.header,
+    this.separateCards = false,
   });
 
   final String id;
@@ -182,15 +183,19 @@ class _Section extends StatelessWidget {
   final bool badge;
   final List<Widget> children;
   final Widget? header;
+  final bool separateCards;
 
   @override
-  Widget build(BuildContext context) => header == null
+  Widget build(BuildContext context) => header == null && !separateCards
       ? _SettingsCard(children: children)
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            header!,
-            _SettingsCard(children: children),
+            ?header,
+            if (separateCards)
+              for (final item in children) _SettingsCard(children: [item])
+            else
+              _SettingsCard(children: children),
           ],
         );
 }

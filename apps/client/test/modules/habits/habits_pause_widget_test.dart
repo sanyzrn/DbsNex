@@ -90,6 +90,39 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'a template asks before replacing typed values and reveals a missing name',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpHabits(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('habits-new')));
+      await tester.pumpAndSettle();
+      final name = find.byKey(const ValueKey('habit-field-name'));
+      final template = find.byKey(const ValueKey('habit-template-prayer'));
+      await tapHabitControl(tester, find.byKey(const ValueKey('habit-save')));
+      await tester.pumpAndSettle();
+      expect(name.hitTestable(), findsOneWidget);
+      await tester.enterText(name, 'Walk after lunch');
+      await tapHabitControl(tester, template);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(name).controller!.text,
+        'Walk after lunch',
+      );
+      await tester.tap(template);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(name).controller!.text, 'Daily prayers');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('the ideas include the everyday Iranian ones, in Persian', (
     tester,
   ) async {

@@ -11,6 +11,8 @@ import 'templates.dart';
 
 export 'journals_mood_grid.dart' show JournalMoodCell, JournalMoodGrid;
 
+part 'journals_stat_tile.dart';
+
 /// The journals' own front page: the notebooks themselves first — a shelf
 /// of doors, exactly the reading the shared landing always offered — and
 /// around them the month as it was felt, the streak the days keep, the
@@ -253,6 +255,12 @@ class _JournalsHomeState extends State<JournalsHome> {
                       : b.updatedAt.compareTo(a.updatedAt);
                 }))
               : const <ModuleRecord>[];
+          final monthTitle = month.title(context);
+          final entries = _word(
+            context,
+            review.entries == 1 ? 'monthEntry' : 'monthEntries',
+            {'n': review.entries, 'month': monthTitle},
+          );
           return NexScrollFrame(
             child: ListView(
               key: const ValueKey('journals-home'),
@@ -271,12 +279,11 @@ class _JournalsHomeState extends State<JournalsHome> {
                   headline: streak > 0
                       ? _word(context, 'streakHeadline', {'n': streak})
                       : review.entries > 0
-                      ? _word(context, 'monthHeadline', {'n': review.entries})
+                      ? entries
                       : _word(context, 'pageCount', {'count': active}),
                   caption: _word(context, 'tagline'),
                   chips: [
-                    if (review.entries > 0)
-                      _word(context, 'monthEntries', {'n': review.entries}),
+                    if (streak > 0 && review.entries > 0) entries,
                     if (review.mood != null)
                       _word(context, 'moodOf', {
                         'x': (review.mood! * 10).round() / 10,
@@ -284,39 +291,42 @@ class _JournalsHomeState extends State<JournalsHome> {
                   ],
                 ),
                 const SizedBox(height: NexSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _JournalsStatTile(
-                        strings: _strings,
-                        icon: Icons.local_fire_department_outlined,
-                        value: _strings(context, 'count', {'count': streak}),
-                        labelKey: 'streakStat',
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _JournalsStatTile(
+                          label: _word(context, 'streakStat'),
+                          icon: Icons.local_fire_department_outlined,
+                          value: _strings(context, 'count', {'count': streak}),
+                          labelKey: 'streakStat',
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: NexSpacing.sm),
-                    Expanded(
-                      child: _JournalsStatTile(
-                        strings: _strings,
-                        icon: Icons.edit_note_outlined,
-                        value: _strings(context, 'count', {
-                          'count': review.entries,
-                        }),
-                        labelKey: 'monthStat',
+                      const SizedBox(width: NexSpacing.sm),
+                      Expanded(
+                        child: _JournalsStatTile(
+                          label: monthTitle,
+                          icon: Icons.edit_note_outlined,
+                          value: _strings(context, 'count', {
+                            'count': review.entries,
+                          }),
+                          labelKey: 'monthStat',
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: NexSpacing.sm),
-                    Expanded(
-                      child: _JournalsStatTile(
-                        strings: _strings,
-                        icon: Icons.event_available_outlined,
-                        value: _strings(context, 'count', {
-                          'count': review.days,
-                        }),
-                        labelKey: 'daysStat',
+                      const SizedBox(width: NexSpacing.sm),
+                      Expanded(
+                        child: _JournalsStatTile(
+                          label: _word(context, 'daysStat'),
+                          icon: Icons.event_available_outlined,
+                          value: _strings(context, 'count', {
+                            'count': review.days,
+                          }),
+                          labelKey: 'daysStat',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: NexSpacing.md),
                 // The notebooks themselves — the shelf of doors the shared
@@ -363,7 +373,7 @@ class _JournalsHomeState extends State<JournalsHome> {
                 if (review.tags.isNotEmpty) ...[
                   const SizedBox(height: NexSpacing.md),
                   Text(
-                    _word(context, 'tagsHeading'),
+                    _word(context, 'tagsHeading', {'month': monthTitle}),
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -491,54 +501,6 @@ class _JournalsHomeState extends State<JournalsHome> {
   }
 }
 
-/// One quiet figure of the journals' front row.
-class _JournalsStatTile extends StatelessWidget {
-  const _JournalsStatTile({
-    required this.strings,
-    required this.icon,
-    required this.value,
-    required this.labelKey,
-  });
-
-  final NexModuleStrings strings;
-  final IconData icon;
-  final String value;
-  final String labelKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      key: ValueKey('journals-stat-$labelKey'),
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: NexSpacing.sm,
-        vertical: NexSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-          const SizedBox(height: 2),
-          Text(value, style: theme.textTheme.titleMedium),
-          Text(
-            strings(context, labelKey),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The month as it was felt: one mark a day, coloured by the mood or the
 /// energy the day's pages state, the whole month readable before a single
 /// page is opened. A day with pages and no mood keeps a dot of its own —
@@ -655,7 +617,9 @@ class _JournalsMoodSection extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(top: NexSpacing.xs),
             child: Text(
               marks.isEmpty
-                  ? strings(context, 'moodQuiet')
+                  ? strings(context, 'moodQuiet', {
+                      'month': month.title(context),
+                    })
                   : strings(context, 'tapDayHint'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
