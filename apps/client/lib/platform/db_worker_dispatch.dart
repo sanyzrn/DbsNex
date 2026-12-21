@@ -434,6 +434,7 @@ class _Worker {
         archiveFile: File(arg('archivePath')! as String),
         mediaRoot: arg('mediaRoot')! as String,
       ),
+      _DbCommand.libraryShelfCounts => maintenance.shelfCounts(),
       _DbCommand.deletedNotes => maintenance.deletedNotes(
         limit: arg('limit')! as int,
       ),

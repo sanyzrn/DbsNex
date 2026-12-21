@@ -60,27 +60,35 @@ Future<NexCameraShot?> showNexCamera(
   // the shutter haptic plus the saved-photo receipt still confirm the
   // capture — nothing informational is lost.
   final still = MediaQuery.disableAnimationsOf(context);
-  final result = await Navigator.of(context).push<Object>(
-    PageRouteBuilder<Object>(
-      opaque: false,
-      barrierDismissible: true,
-      barrierColor: Colors.black38,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      transitionDuration: still ? Duration.zero : NexMotion.enter,
-      reverseTransitionDuration: still ? Duration.zero : NexMotion.exit,
-      pageBuilder: (_, _, _) => NexCameraSheet(cameras: found, video: video),
-      transitionsBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: animation,
-            curve: NexMotion.curve,
-            reverseCurve: NexMotion.exitCurve,
-          ),
-        ),
+  CurvedAnimation? eased;
+  final route = PageRouteBuilder<Object>(
+    opaque: false,
+    barrierDismissible: true,
+    barrierColor: Colors.black38,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    transitionDuration: still ? Duration.zero : NexMotion.enter,
+    reverseTransitionDuration: still ? Duration.zero : NexMotion.exit,
+    pageBuilder: (_, _, _) => NexCameraSheet(cameras: found, video: video),
+    transitionsBuilder: (_, animation, _, child) {
+      if (eased?.parent != animation) {
+        eased?.dispose();
+        eased = CurvedAnimation(
+          parent: animation,
+          curve: NexMotion.curve,
+          reverseCurve: NexMotion.exitCurve,
+        );
+      }
+      return SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 1),
+          end: Offset.zero,
+        ).animate(eased!),
         child: child,
-      ),
-    ),
+      );
+    },
   );
+  unawaited(route.completed.then<void>((_) => eased?.dispose()));
+  final result = await Navigator.of(context).push<Object>(route);
   if (result == _useSystemCamera) throw const NexCameraUnavailable();
   return result is NexCameraShot ? result : null;
 }

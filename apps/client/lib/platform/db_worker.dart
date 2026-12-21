@@ -87,6 +87,7 @@ enum _DbCommand {
   exportArchive,
   importArchive,
   // Library maintenance (trash, tag manager, storage breakdown).
+  libraryShelfCounts,
   deletedNotes,
   purgeDeletedBefore,
   sweepOrphanMedia,

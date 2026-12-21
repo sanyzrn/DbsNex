@@ -71,14 +71,15 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
       final progress = MediaQuery.disableAnimationsOf(context)
           ? 0.0
           : _animation?.value ?? 0.0;
-      // Start the vertical retreat with the sheet. Scale and focus settle
-      // together so a cancelled drag retraces the same path.
+      // Start the retreat on the sheet's ease-out curve, so its movement
+      // settles together with the panel. Keep focus gradual while most of
+      // the background is still exposed, when blur has the most work to do.
       final lift = NexMotion.curve.transform(progress);
-      final t = NexMotion.moveCurve.transform(progress);
-      final scale = 1 - .035 * t;
+      final focus = NexMotion.moveCurve.transform(progress);
+      final scale = 1 - .035 * lift;
       const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
       const corner = (NexRadius.xl + NexRadius.pill) / 2;
-      final blur = t > 0 && !MediaQuery.highContrastOf(context);
+      final blur = focus > 0 && !MediaQuery.highContrastOf(context);
       // Leave the theme's real backdrop exposed at the edges. Painting a
       // second wash here also tinted transparent pages below their app bar.
       return Transform(
@@ -87,7 +88,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         transform: Matrix4.diagonal3Values(scale, scale, 1)
           ..setEntry(1, 3, offset * lift),
         child: ClipRRect(
-          clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
+          clipBehavior: lift == 0 ? Clip.none : Clip.antiAlias,
           borderRadius: BorderRadius.circular(corner * lift),
           child: Stack(
             fit: StackFit.passthrough,
@@ -102,8 +103,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
                       child: BackdropFilter(
                         key: const ValueKey('note-depth-blur'),
                         filter: ui.ImageFilter.blur(
-                          sigmaX: 2.5 * t,
-                          sigmaY: 2.5 * t,
+                          sigmaX: 2.5 * focus,
+                          sigmaY: 2.5 * focus,
                           tileMode: ui.TileMode.clamp,
                         ),
                         child: const SizedBox.expand(),

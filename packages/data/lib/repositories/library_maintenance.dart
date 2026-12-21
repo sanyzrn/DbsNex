@@ -9,6 +9,14 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 import '../schema/write_lock.dart';
 import 'note_repository.dart';
 
+typedef LibraryShelfCounts = ({
+  int tags,
+  int threads,
+  int deleted,
+  int aside,
+  int scheduled,
+});
+
 /// Library maintenance: the trash view, the tag manager and the storage
 /// breakdown.
 ///
@@ -32,6 +40,24 @@ class LibraryMaintenance {
   /// Null (tests of the SQL behaviour only) keeps the old behaviour of rows
   /// without files.
   final String? mediaRoot;
+
+  /// Shelf badges need counts, not hydrated note, tag or thread objects.
+  LibraryShelfCounts shelfCounts() {
+    final row = repo.db.select('''
+SELECT (SELECT COUNT(*) FROM tags) AS tags,
+       (SELECT COUNT(*) FROM threads WHERE deleted_at IS NULL) AS threads,
+       (SELECT COUNT(*) FROM (SELECT 1 FROM notes WHERE deleted_at IS NOT NULL LIMIT 200)) AS deleted,
+       (SELECT COUNT(*) FROM scheduled_notes) +
+       (SELECT COUNT(*) FROM notes WHERE scheduled_until IS NOT NULL AND deleted_at IS NULL) AS scheduled
+''').single;
+    return (
+      tags: row['tags'] as int,
+      threads: row['threads'] as int,
+      deleted: row['deleted'] as int,
+      aside: repo.setAsideCount(),
+      scheduled: row['scheduled'] as int,
+    );
+  }
 
   List<Note> deletedNotes({int limit = 200}) {
     final rows = repo.db.select(
@@ -520,10 +546,14 @@ class LibraryMaintenance {
       _word.allMatches(folded).map((match) => match[0]!);
 
   static Set<String> _candidateWords(String text) {
-    // Whitespace already separates words. Deduplicate those chunks before
-    // the costlier Unicode word scan, especially for long repetitive notes.
-    final chunks = nexSearchFold(text).toLowerCase().split(_asciiWhitespace);
-    return {for (final chunk in chunks.toSet()) ..._searchWords(chunk)};
+    // Folding never changes ASCII whitespace boundaries. Deduplicate the raw
+    // chunks first so repeated Persian words need only one normalization and
+    // Unicode word scan, even in a long pasted document.
+    final chunks = text.split(_asciiWhitespace).toSet();
+    return {
+      for (final chunk in chunks)
+        ..._searchWords(nexSearchFold(chunk).toLowerCase()),
+    };
   }
 
   /// The best word of [haystack] for each word of [needle], blended half and

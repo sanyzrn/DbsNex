@@ -22,6 +22,7 @@ import 'package:nex_ui/nex_ui.dart';
 import 'package:super_editor/src/test/ime.dart';
 
 import '../support/nex_harness.dart';
+import '../support/home_menu_flows.dart';
 
 /// A frame-by-frame diagnostic for everything the home screen starts
 /// (W7.1): the same mixed library as the fold profile, but the interactions
@@ -649,9 +650,21 @@ void main() {
       await open(tester);
       await tester.pumpAndSettle();
 
+      final menu = await profile(
+        tester,
+        act: () async => tester.tap(homeProfileMenu(tester)),
+        responded: () =>
+            find.byKey(const ValueKey('quick-view-list')).evaluate().isNotEmpty,
+        frames: 40,
+      );
+      report('PROFILE menu/profile OPEN', menu);
+      expect(find.byKey(const ValueKey('quick-view-list')), findsOneWidget);
+
       final sheet = await profile(
         tester,
-        act: () async => tester.tap(find.byTooltip('Home layout')),
+        act: () async => tester.tap(
+          find.byIcon(Icons.dashboard_customize_outlined).hitTestable(),
+        ),
         responded: () => find.byType(HomeLayoutSheet).evaluate().isNotEmpty,
         frames: 40,
       );

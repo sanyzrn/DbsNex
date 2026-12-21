@@ -82,6 +82,9 @@ class AttachmentTile extends StatelessWidget {
         p.basename(attachment.mediaUri);
     final caption = attachment.caption?.trim() ?? '';
     final pictured = look == AttachmentLook.photo;
+    final pixels = (side * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 4096);
     final baseLabel = switch (look) {
       AttachmentLook.photo => l10n.photo,
       AttachmentLook.voice => l10n.attachVoice,
@@ -107,11 +110,14 @@ class AttachmentTile extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 switch (look) {
-                  AttachmentLook.photo => Image.file(
-                    File(attachment.mediaUri),
+                  AttachmentLook.photo => Image(
+                    image: ResizeImage(
+                      FileImage(File(attachment.mediaUri)),
+                      width: pixels,
+                      height: (pixels * 4).clamp(1, 4096),
+                      policy: ResizeImagePolicy.fit,
+                    ),
                     fit: BoxFit.cover,
-                    cacheWidth: (side * MediaQuery.devicePixelRatioOf(context))
-                        .round(),
                     errorBuilder: (_, _, _) {
                       if (onDecodeError case final report?) {
                         WidgetsBinding.instance.addPostFrameCallback(

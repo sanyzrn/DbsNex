@@ -106,9 +106,8 @@ class _NoteSpotlightState extends State<NoteSpotlight>
             child: Padding(
               padding: widget.insets ?? nexCardInsetsFor(context),
               child: FadeTransition(
-                opacity: CurvedAnimation(
-                  parent: _pulseController,
-                  curve: NexMotion.curve,
+                opacity: _pulseController.drive(
+                  CurveTween(curve: NexMotion.curve),
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(

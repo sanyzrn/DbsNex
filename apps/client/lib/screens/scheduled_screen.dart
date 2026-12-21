@@ -125,20 +125,20 @@ class _ScheduledScreenState extends State<ScheduledScreen>
           message: l10n.scheduledEmpty,
         ),
         _ => NexScrollFrame(
-          child: ListView(
+          child: ListView.builder(
             padding: EdgeInsets.only(
               bottom: NexSpacing.md + nexBottomInset(context),
             ),
-            children: [
-              NexCollectionHero(
-                icon: Icons.schedule_send_outlined,
-                color: hue,
-                count: notes.length,
-                title: l10n.scheduledTitle,
-                hint: l10n.scheduledSubtitle,
-              ),
-              for (final note in notes) _card(note, hue),
-            ],
+            itemCount: notes.length + 1,
+            itemBuilder: (context, index) => index == 0
+                ? NexCollectionHero(
+                    icon: Icons.schedule_send_outlined,
+                    color: hue,
+                    count: notes.length,
+                    title: l10n.scheduledTitle,
+                    hint: l10n.scheduledSubtitle,
+                  )
+                : _card(notes[index - 1], hue),
           ),
         ),
       },

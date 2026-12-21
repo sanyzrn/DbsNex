@@ -217,7 +217,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     if (widget.initialNote case final note? when note.id == widget.noteId) {
       _note = note;
     }
-    _reload();
+    final initialRead = _reload();
     _linkDetailsSub = widget.services.libraryRefreshes.listen((notes) {
       final current = _note;
       if (!mounted || current == null || current.type != NoteType.link) return;
@@ -237,7 +237,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     });
     if (widget.editOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _reload();
+        await initialRead;
         final note = _note;
         if (!mounted || note == null || note.isSetAside()) return;
         if (note.type == NoteType.text) {
@@ -255,7 +255,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     }
     if (widget.focusAddTag) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _reload();
+        await initialRead;
         final note = _note;
         if (!mounted || note == null || note.isSetAside()) return;
         await _addTag();
@@ -263,7 +263,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     }
     if (widget.runOnOpen case final action?) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _reload();
+        await initialRead;
         final note = _note;
         if (!mounted || note == null) return;
         // An archived note is read only (2.3.3): a hold action from search

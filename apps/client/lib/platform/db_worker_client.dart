@@ -559,6 +559,10 @@ mixin _DbClient implements NexDb {
   /* --------------------------------------------------- library maintenance */
 
   @override
+  Future<LibraryShelfCounts> libraryShelfCounts() =>
+      _send<LibraryShelfCounts>(_DbCommand.libraryShelfCounts);
+
+  @override
   Future<List<Note>> deletedNotes({int limit = 200}) =>
       _send<List<Note>>(_DbCommand.deletedNotes, {'limit': limit});
 

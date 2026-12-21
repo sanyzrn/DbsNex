@@ -177,8 +177,11 @@ class _RecurringAttachmentsState extends State<RecurringAttachments> {
   Future<void> _open(Note note) async {
     final result = await nexShowNoteDepthSheet<DetailResult>(
       context: context,
-      builder: (_) =>
-          NoteDetailSheet(services: widget.services, noteId: note.id),
+      builder: (_) => NoteDetailSheet(
+        services: widget.services,
+        noteId: note.id,
+        initialNote: note,
+      ),
     );
     // Delete inside the sheet is a request this side has to act on — the
     // collections learned this the hard way (see nexOpenNoteFromCollection):
@@ -443,10 +446,14 @@ class _ReceiptThumb extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(
                   NexPhotoRoute(builder: (_) => NexPhotoViewer.file(path)),
                 ),
-                child: Image.file(
-                  File(path),
+                child: Image(
+                  image: ResizeImage(
+                    FileImage(File(path)),
+                    width: 216,
+                    height: 864,
+                    policy: ResizeImagePolicy.fit,
+                  ),
                   fit: BoxFit.cover,
-                  cacheWidth: 216,
                   semanticLabel: nexLabel(context, 'Receipt', 'رسید'),
                   errorBuilder: (_, _, _) => Icon(
                     Icons.receipt_long_outlined,

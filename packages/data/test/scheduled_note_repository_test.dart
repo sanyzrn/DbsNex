@@ -36,6 +36,28 @@ void main() {
   final now = DateTime.utc(2026, 10, 5, 12);
   final later = DateTime.utc(2027, 1, 1, 9);
 
+  test('library badges match the visible collections', () {
+    final waiting = capture.submitTextCapture('waiting note')!;
+    final trash = capture.submitTextCapture('removed note')!;
+    final live = capture.submitTextCapture('live note')!;
+    notes.upsertTag(name: 'one tag');
+    final threads = SqliteThreadRepository(db, notes, localDeviceId: 'd');
+    threads.create('live thread', noteIds: [live.id]);
+    final deleted = threads.create('deleted thread');
+    threads.delete(deleted.id);
+    notes.softDelete(trash.id);
+    scheduled.schedule(waiting.id, later);
+
+    final maintenance = LibraryMaintenance(notes);
+    expect(maintenance.shelfCounts(), (
+      tags: notes.listTags().length,
+      threads: threads.list().length,
+      deleted: maintenance.deletedNotes().length,
+      aside: notes.setAsideCount(),
+      scheduled: scheduled.pending().length,
+    ));
+  });
+
   test('scheduled, the note is in no view until its time', () {
     final note = capture.submitTextCapture('open this on new year')!;
     final tag = notes.upsertTag(name: 'future');

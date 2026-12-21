@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Smoother interactions.** Note details open with more coordinated motion. Long notes, file previews, photos, search, library collections, the profile and the assistant also need less processing while you use the app.
+
 ## v2.12.24
 
 - **Gestures and menus.** Swipe, flick and hold settings now have separate cards. Preview both shortcuts on the + button and the menu that opens when you hold a note.

@@ -450,14 +450,10 @@ class _FileBody extends StatelessWidget {
 /// The words are not in the note. A file note stores its filename and a path,
 /// so this is the one place in the app that reads a note's media back as text.
 ///
-/// The read is synchronous, and in [initState] rather than in `build`. Both
-/// halves are deliberate. Synchronous because [maxBytes] bounds it: half a
-/// megabyte off local storage costs a fraction of a frame, and the sheet
-/// around it already calls `existsSync` and `lengthSync` to print the file's
-/// size. In `initState` because this sheet rebuilds on every action taken in
-/// it — captioning, tagging, pinning — and re-reading the file each time would
-/// turn a cheap read into a repeated one. A table is parsed there too, for the
-/// same reason.
+/// Text files supply their folded preview in the opening frame. Large tables
+/// already reserve their final height while the sheet rises. Read and parse
+/// those in a worker isolate so this work cannot block the movement. The
+/// result is retained across ordinary sheet rebuilds.
 ///
 /// Three outcomes, all of them said out loud. A file too large is named but
 /// not rendered, and says why. A file that cannot be read reports the
@@ -475,46 +471,76 @@ class _FileTextBody extends StatefulWidget {
   /// acquires a heading nobody typed.
   final NexFileKind kind;
 
-  /// Past this, the file is named but not rendered. Generous for prose —
-  /// roughly a quarter of a million characters — and small enough that both
-  /// reading it and building it stay inside a frame.
+  /// Past this, the file is named but not rendered.
   static const maxBytes = 512 * 1024;
 
-  /// Past this many rows a table is drawn short and says so. The byte cap
-  /// alone does not bound the widget count: half a megabyte of two-column CSV
-  /// is tens of thousands of rows, and every one of them would be built.
+  /// Past this many rows a table is drawn short and says so.
   static const maxRows = 200;
 
   @override
   State<_FileTextBody> createState() => _FileTextBodyState();
 }
 
-class _FileTextBodyState extends State<_FileTextBody> {
-  String? _text;
-  String? _error;
-  bool _tooLarge = false;
-  List<List<String>> _rows = const [];
-  int _omittedRows = 0;
+class _FileTextPreview {
+  const _FileTextPreview({
+    this.text,
+    this.error,
+    this.tooLarge = false,
+    this.missing = false,
+    this.rows = const [],
+    this.omittedRows = 0,
+  });
 
-  /// Whether the table is drawn only once the sheet has finished rising.
-  ///
-  /// A table's first frame is the whole table — up to [maxRows] rows of
-  /// intrinsic column widths, every one of them laid out before anything
-  /// shows — so a big one rises as a sheet of its final height and its rows
-  /// fade in when the movement is done.
-  ///
-  /// Text does not wait, and used to. The deferral was written when the
-  /// first frame was the whole document; since the preview folds (see
-  /// [FoldedNote]) the first frame is one bounded first page, and the wait
-  /// had nothing left to pay for except its own delay: the sheet rose, the
-  /// route opened, the text faded in — near half a second of empty sheet
-  /// for a preview that was cheap to draw all along. A small text file never
-  /// waited; a large one now does not either.
-  bool _missing = false;
+  final String? text;
+  final String? error;
+  final bool tooLarge;
+  final bool missing;
+  final List<List<String>> rows;
+  final int omittedRows;
+}
+
+_FileTextPreview _readFileText(String path, NexFileKind kind) {
+  try {
+    final file = File(path);
+    if (!file.existsSync()) return const _FileTextPreview(missing: true);
+    if (file.lengthSync() > _FileTextBody.maxBytes) {
+      return const _FileTextPreview(tooLarge: true);
+    }
+    final text = file.readAsStringSync();
+    if (kind != NexFileKind.table) return _FileTextPreview(text: text);
+    final rows = NexDelimitedText.parse(
+      text,
+      delimiter: NexDelimitedText.delimiterFor(NexFileKinds.extensionOf(path)),
+    );
+    return _FileTextPreview(
+      text: text,
+      rows: rows.take(_FileTextBody.maxRows).toList(),
+      omittedRows: math.max(0, rows.length - _FileTextBody.maxRows),
+    );
+  } catch (error) {
+    return _FileTextPreview(error: '$error');
+  }
+}
+
+Future<_FileTextPreview> _readLargeFileText(
+  String path,
+  NexFileKind kind,
+) async {
+  try {
+    return await Isolate.run(() => _readFileText(path, kind));
+  } catch (error) {
+    return _FileTextPreview(error: '$error');
+  }
+}
+
+class _FileTextBodyState extends State<_FileTextBody> {
+  _FileTextPreview? _preview;
+  int _generation = 0;
   bool _deferred = false;
 
-  /// Past this many bytes a table waits for the opening animation.
-  static const _deferAbove = 8 * 1024;
+  /// Large tables are read out of the UI isolate, keeping their reserved
+  /// height until the opening animation has ended.
+  static const _workerAbove = 8 * 1024;
 
   @override
   void initState() {
@@ -529,70 +555,38 @@ class _FileTextBodyState extends State<_FileTextBody> {
   }
 
   void _start() {
+    final generation = ++_generation;
+    final path = widget.path;
+    final kind = widget.kind;
+    _deferred = false;
     var size = 0;
     try {
-      size = File(widget.path).lengthSync();
+      size = File(path).lengthSync();
     } catch (_) {
-      // Missing or unreadable: [_load] says which.
+      // Missing or unreadable: the reader reports which.
     }
-    // Only tables defer — see [_deferred] for why text stopped.
-    if (widget.kind != NexFileKind.table || size <= _deferAbove) {
-      _deferred = false;
-      _load();
+    if (size > _FileTextBody.maxBytes) {
+      _preview = const _FileTextPreview(tooLarge: true);
       return;
     }
+    if (kind != NexFileKind.table || size <= _workerAbove) {
+      _preview = _readFileText(path, kind);
+      return;
+    }
+    _preview = null;
     _deferred = true;
-    _text = null;
-    final path = widget.path;
+    final read = _readLargeFileText(path, kind);
+    // Start the read now, but wait for the route for the expensive layout.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       await nexRouteOpened(context);
-      if (!mounted || widget.path != path) return;
+      final result = await read;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _deferred = false;
-        _load();
+        _preview = result;
       });
     });
-  }
-
-  void _load() {
-    _text = null;
-    _error = null;
-    _tooLarge = false;
-    _missing = false;
-    _rows = const [];
-    _omittedRows = 0;
-    try {
-      final file = File(widget.path);
-      if (!file.existsSync()) {
-        _missing = true;
-        return;
-      }
-      if (file.lengthSync() > _FileTextBody.maxBytes) {
-        _tooLarge = true;
-        return;
-      }
-      _text = file.readAsStringSync();
-    } catch (error) {
-      // Reached by a file that is not UTF-8 as much as by one that cannot be
-      // opened — `readAsStringSync` decodes, and a mislabelled binary lands
-      // here rather than rendering as mojibake.
-      _error = '$error';
-      return;
-    }
-    if (widget.kind != NexFileKind.table) return;
-    final parsed = NexDelimitedText.parse(
-      _text!,
-      delimiter: NexDelimitedText.delimiterFor(
-        NexFileKinds.extensionOf(widget.path),
-      ),
-    );
-    if (parsed.length > _FileTextBody.maxRows) {
-      _omittedRows = parsed.length - _FileTextBody.maxRows;
-      _rows = parsed.sublist(0, _FileTextBody.maxRows);
-    } else {
-      _rows = parsed;
-    }
   }
 
   @override
@@ -607,27 +601,28 @@ class _FileTextBodyState extends State<_FileTextBody> {
       // the sheet, so the sheet rises at the size it will stay.
       return SizedBox(height: MediaQuery.sizeOf(context).height);
     }
-    if (_missing) {
+    final preview = _preview!;
+    if (preview.missing) {
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
         child: Text(l10n.mediaUnavailable, style: quiet),
       );
     }
-    if (_tooLarge) {
+    if (preview.tooLarge) {
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
         child: Text(l10n.filePreviewTooLarge, style: quiet),
       );
     }
-    if (_error != null) {
+    if (preview.error != null) {
       return Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
-        child: Text(l10n.filePreviewUnreadable(_error!), style: quiet),
+        child: Text(l10n.filePreviewUnreadable(preview.error!), style: quiet),
       );
     }
     // Check meaningful content without altering the file's original text:
     // slicing relies on preserving leading/trailing whitespace and blank lines.
-    final text = _text ?? '';
+    final text = preview.text ?? '';
     if (text.trim().isEmpty) return const SizedBox.shrink();
     return _FadeIn(
       child: Padding(
@@ -641,9 +636,9 @@ class _FileTextBodyState extends State<_FileTextBody> {
                 unawaited(_showLinkMenu(context, href, at)),
             onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
           ),
-          NexFileKind.table when _rows.isNotEmpty => _DelimitedTable(
-            rows: _rows,
-            omitted: _omittedRows,
+          NexFileKind.table when preview.rows.isNotEmpty => _DelimitedTable(
+            rows: preview.rows,
+            omitted: preview.omittedRows,
           ),
           // A table whose parse produced nothing is still a text file, and
           // showing its source beats showing an empty frame.

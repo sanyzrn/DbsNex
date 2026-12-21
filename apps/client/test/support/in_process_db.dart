@@ -719,6 +719,10 @@ class InProcessDb implements NexDb {
       _repo.importArchive(archiveFile: File(archivePath), mediaRoot: mediaRoot);
 
   @override
+  Future<LibraryShelfCounts> libraryShelfCounts() async =>
+      _maintenance.shelfCounts();
+
+  @override
   Future<List<Note>> deletedNotes({int limit = 200}) async =>
       _maintenance.deletedNotes(limit: limit);
 

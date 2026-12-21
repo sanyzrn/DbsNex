@@ -259,20 +259,20 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
               message: l10n.recentlyDeletedEmpty,
             )
           : NexScrollFrame(
-              child: ListView(
+              child: ListView.builder(
                 padding: EdgeInsets.only(
                   bottom: NexSpacing.md + nexBottomInset(context),
                 ),
-                children: [
-                  NexCollectionHero(
-                    icon: Icons.delete_outline,
-                    color: NexHue.rose.on(context),
-                    count: loaded.length,
-                    title: l10n.trash,
-                    hint: l10n.trashRetention,
-                  ),
-                  for (final note in loaded) _card(note, l10n),
-                ],
+                itemCount: loaded.length + 1,
+                itemBuilder: (context, index) => index == 0
+                    ? NexCollectionHero(
+                        icon: Icons.delete_outline,
+                        color: NexHue.rose.on(context),
+                        count: loaded.length,
+                        title: l10n.trash,
+                        hint: l10n.trashRetention,
+                      )
+                    : _card(loaded[index - 1], l10n),
               ),
             ),
     );

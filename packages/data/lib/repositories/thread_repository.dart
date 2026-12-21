@@ -23,7 +23,11 @@ class SqliteThreadRepository {
   static String _now() => DateTime.now().toUtc().toIso8601String();
 
   /// Every live thread, the most recently active first.
-  List<NoteThread> list() {
+  List<NoteThread> list() => _list();
+
+  // Restrict the rows before computing their counts and last activity.
+  // A note detail only needs its own threads, often none at all.
+  List<NoteThread> _list({String where = '', List<Object?> args = const []}) {
     final now = _now();
     final rows = db.select(
       '''
@@ -35,30 +39,24 @@ SELECT t.*,
      WHERE nt.thread_id = t.id AND n.deleted_at IS NULL
        AND (n.scheduled_until IS NULL OR n.scheduled_until <= ?)) AS last_activity
 FROM threads t
-WHERE t.deleted_at IS NULL
+WHERE t.deleted_at IS NULL $where
 ORDER BY COALESCE(last_activity, t.updated_at) DESC, t.rowid DESC
 ''',
-      [now, now],
+      [now, now, ...args],
     );
     return [for (final row in rows) _fromRow(row)];
   }
 
   NoteThread? getById(String id) =>
-      list().where((thread) => thread.id == id).firstOrNull;
+      _list(where: 'AND t.id = ?', args: [id]).firstOrNull;
 
   /// The live threads [noteId] is in, by name.
   List<NoteThread> forNote(String noteId) {
-    final ids = {
-      for (final row in db.select(
-        'SELECT thread_id FROM note_threads WHERE note_id = ?',
-        [noteId],
-      ))
-        row['thread_id'] as String,
-    };
-    return [
-      for (final thread in list())
-        if (ids.contains(thread.id)) thread,
-    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return _list(
+      where:
+          'AND t.id IN (SELECT thread_id FROM note_threads WHERE note_id = ?)',
+      args: [noteId],
+    )..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
   /// The live notes in [threadId], oldest first: a thread reads as a story.

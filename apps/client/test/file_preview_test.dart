@@ -369,7 +369,8 @@ const template = `sample`;
       // for a same-isolate one. What is under test is the wiring either way:
       // that a `.docx` reaches the document reader and its Markdown reaches
       // the screen.
-      nexDocxReader = (bytes) async => NexDocx.read(bytes);
+      nexDocxReader = (path) async =>
+          NexDocx.read(File(path).readAsBytesSync());
       await openFile(
         tester,
         'plan.docx',
@@ -385,7 +386,8 @@ const template = `sample`;
     });
 
     testWidgets('long DOCX uses the same expandable preview', (tester) async {
-      nexDocxReader = (bytes) async => NexDocx.read(bytes);
+      nexDocxReader = (path) async =>
+          NexDocx.read(File(path).readAsBytesSync());
       await openFile(
         tester,
         'long.docx',
