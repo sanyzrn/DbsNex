@@ -118,6 +118,18 @@ void main() {
         );
   });
 
+  test('a language switch replaces stale reminder buttons only once', () async {
+    final notes = [upcoming('switch')];
+    await reminders.useLanguage(persian: false);
+    addTearDown(() => reminders.useLanguage(persian: false));
+    await reminders.syncFromLibrary(notes);
+    await reminders.useLanguage(persian: true);
+    await reminders.syncFromLibrary(notes);
+    await reminders.syncFromLibrary(notes);
+    expect(plugin.schedules, 2);
+    expect(plugin.pending, hasLength(1));
+  });
+
   test('the sweep reads the pending queue once for the prune and once for '
       'the whole batch of notes', () async {
     final notes = [for (var i = 0; i < 20; i++) upcoming('n$i')];

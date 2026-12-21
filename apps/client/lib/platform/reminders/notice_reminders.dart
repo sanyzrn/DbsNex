@@ -14,7 +14,7 @@ extension NexNoticeReminders on NexReminders {
       android: AndroidNotificationDetails(
         NexReminders._channelId,
         NexReminders._text.reminders,
-        styleInformation: nexNotificationStyle(null),
+        styleInformation: nexNotificationStyle(words.body),
         channelDescription: NexReminders._text.remindersAbout,
         importance: Importance.high,
         priority: Priority.high,
@@ -113,7 +113,7 @@ extension NexNoticeReminders on NexReminders {
           android: AndroidNotificationDetails(
             NexReminders._updateReadyChannelId,
             NexReminders._text.updates,
-            styleInformation: nexNotificationStyle(null),
+            styleInformation: nexNotificationStyle(words.body),
             channelDescription: NexReminders._text.updatesAbout,
             importance: Importance.high,
             priority: Priority.high,

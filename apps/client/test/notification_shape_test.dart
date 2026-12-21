@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/notification_text.dart';
 import 'package:nex_client/platform/reminders.dart';
+import 'package:nex_core/nex_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Stands in for the plugin and keeps exactly what it was handed — the only
@@ -47,13 +48,13 @@ void main() {
       expect(words.body, isNull);
     });
 
-    test('blank edges go, and doubled blank lines fold into one', () {
+    test('blank edges go, and only meaningful rows remain', () {
       final words = nexNotificationWords(
         '  Medicine  ',
         '\n\nOne tablet\n\n\n\n09:00\n\n',
       );
       expect(words.title, 'Medicine');
-      expect(words.body, 'One tablet\n\n09:00');
+      expect(words.body, 'One tablet\n09:00');
     });
 
     test('an empty or whitespace body is no body at all', () {
@@ -69,16 +70,34 @@ void main() {
   });
 
   group('expanded text', () {
-    test('blank edges are not drawn as blank lines', () {
-      final html = nexAndroidNotificationText('One tablet\n\n', phone: null);
-      expect(html, isNot(endsWith('<br>')));
-      expect(html.trim(), '\u200eOne tablet');
+    test('Persian on an English phone adds no space above the actions', () {
+      const title = 'حاجی ادامه بده';
+      const body = 'فقط نکته ۱ شاخه از main عقب افتاد، هماهنگش کن ۲';
+      final words = nexNotificationWords('  $title\r\n', '\n$body\n\n');
+      expect(nexAndroidNotificationText(words.title), '\u200f$title');
+      final style = nexNotificationStyle(words.body) as BigTextStyleInformation;
+      expect(style.bigText, '\u200f$body');
+      expect(style.htmlFormatTitle, isFalse);
+      expect(style.htmlFormatContent, isFalse);
+      expect(style.htmlFormatBigText, isFalse);
     });
 
-    test('markup is escaped once, not twice', () {
-      final html = nexAndroidNotificationText('<b> & ', phone: null);
-      expect(html, '\u200e&lt;b&gt; &amp;');
-    });
+    test(
+      'a compact preview and distinct expanded rows, even with pasted breaks',
+      () {
+        const text =
+            '\n  Nex را باز کن\r\n \t\r\n  Verify   <main>  &  test\u2029';
+        expect(
+          nexAndroidNotificationText(text, compact: true),
+          '\u200eNex را باز کن Verify <main> & test',
+        );
+        expect(
+          nexAndroidNotificationText(text),
+          '\u200fNex را باز کن\n\u200eVerify <main> & test',
+        );
+        expect(nexNotificationWords('یک\nدو', 'یک  دو').body, isNull);
+      },
+    );
 
     test('the style carries the same clean words', () {
       final style =
@@ -103,6 +122,45 @@ void main() {
       reminders = NexReminders(plugin: plugin);
     });
     tearDown(() => NexReminders.debugSupported = null);
+
+    test(
+      'a Persian note schedules a compact body and localized actions',
+      () async {
+        final now = DateTime.now().toUtc();
+        await reminders.useLanguage(persian: true);
+        addTearDown(() => reminders.useLanguage(persian: false));
+        await reminders.schedule(
+          Note(
+            id: 'mixed',
+            type: NoteType.text,
+            content:
+                'حاجی ادامه بده\n\nشاخه را با main هماهنگ کن\n\nبعد تست کن',
+            createdAt: now,
+            updatedAt: now,
+            deviceId: 'd',
+            rev: 1,
+            syncState: SyncState.synced,
+            dueAt: now.add(const Duration(hours: 2)),
+            dueRepeat: NoteRepeat.once,
+          ),
+        );
+        expect(plugin.last[#title], 'حاجی ادامه بده');
+        expect(plugin.last[#payload], 'mixed');
+        final details =
+            plugin.last[#notificationDetails] as NotificationDetails;
+        final android = details.android!;
+        expect(android.actions!.map((a) => a.title), [
+          'انجام شد',
+          'یک ساعت دیگر',
+        ]);
+        final style = android.styleInformation as BigTextStyleInformation;
+        expect(
+          style.bigText,
+          '\u200fشاخه را با main هماهنگ کن\n\u200fبعد تست کن',
+        );
+        expect(style.htmlFormatBigText, isFalse);
+      },
+    );
 
     test('a module reminder with a body expands to it', () async {
       await reminders.scheduleModule(
