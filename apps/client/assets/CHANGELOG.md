@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+## v2.12.24
+
 - **Gestures and menus.** Swipe, flick and hold settings now have separate cards. Preview both shortcuts on the + button and the menu that opens when you hold a note.
 
 - **Conversations and drafts.** Nex asks before deleting a conversation or replacing your edits with a habit template or a saved set in Prompt Studio.
@@ -16,9 +18,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 - **Home layout.** Tap your profile photo to switch between list and grid, group notes or change card size. The menu stays open so you can see each change on Home.
 
-- **Android notifications.** Reminders use a compact preview. Expand them to read separate list items without empty rows. Reminder buttons follow the app language when alarms refresh.
+- **Android notifications.** Reminders use a compact preview that expands into separate lines for lists, without extra blank rows. Reminder buttons follow the app language when reminders are refreshed. Text alignment also follows the reading direction in daily nudges, downloads and Quick Capture.
 
-- **Item details.** The page behind an item gently recedes and blurs again. The edges and header now blend with the page, and a check marks the selected symbol in the picker.
+- **Item details.** The page behind an item gently recedes and blurs again. The edges and the area under the Home logo blend with the page during the transition.
+
+- **Marks and grid.** A check identifies the selected mark in the picker. The outline of the last-viewed card stays behind its mark, and the grid icon is outlined to match the list icon.
 
 ## v2.12.23
 
