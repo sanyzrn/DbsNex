@@ -119,6 +119,9 @@ extension _TimelineGrid on TimelineScreenState {
         key: ValueKey('grid-${note.id}'),
         note: note,
         strings: strings,
+        cardOutline: group.echoes.contains(note.id)
+            ? null
+            : _viewedOutline(note, NexRadius.xl),
         onTap: () => _tapNote(note),
         onLeadingTap: () => _pickNote(note),
         selected: _selecting ? _selected.contains(note.id) : null,
@@ -174,12 +177,7 @@ extension _TimelineGrid on TimelineScreenState {
                 child: _morphCard(
                   group,
                   note,
-                  _pickShield(
-                    note,
-                    group.echoes.contains(note.id)
-                        ? card
-                        : _viewedCard(note, card, radius: NexRadius.xl),
-                  ),
+                  _pickShield(note, card),
                   grid: true,
                 ),
               ),

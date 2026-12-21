@@ -124,6 +124,7 @@ class NexNoteGridCard extends StatelessWidget {
     this.onLeadingTap,
     this.selected,
     this.ringing = false,
+    this.cardOutline,
     this.photos,
     this.previewWidth,
     this.listMarkers = false,
@@ -155,6 +156,7 @@ class NexNoteGridCard extends StatelessWidget {
   /// Null when nothing is being picked; otherwise whether this one is.
   final bool? selected;
   final bool ringing;
+  final Widget? cardOutline;
 
   static const listChecklistRows = 3;
 
@@ -332,6 +334,7 @@ class NexNoteGridCard extends StatelessWidget {
       explicitChildNodes: true,
       child: NexNoteEmojiBadge(
         emoji: note.emoji,
+        cardOutline: cardOutline,
         child: backdrop == NexTileBackdrop.none
             ? words(context)
             : _MediaTile(

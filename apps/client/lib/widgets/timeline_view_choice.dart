@@ -22,7 +22,7 @@ class NexTimelineViewPanel extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return NexPanel(
       title: l10n.timelineView,
-      icon: Icons.grid_view_rounded,
+      icon: Icons.grid_view_outlined,
       child: NexChoiceCards<bool>(
         selected: preferences.timelineGrid,
         onSelected: preferences.setTimelineGrid,

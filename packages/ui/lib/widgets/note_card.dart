@@ -279,6 +279,7 @@ class NoteCard extends StatelessWidget {
     this.threadAbove = false,
     this.threadBelow = false,
     this.ringing = false,
+    this.cardOutline,
     this.timelinePreview = false,
     this.onToggleChecklistItem,
   });
@@ -334,6 +335,7 @@ class NoteCard extends StatelessWidget {
   /// Whether this note's reminder has rung and is waiting to be looked at:
   /// a swinging bell takes the place of the type icon until it is opened.
   final bool ringing;
+  final Widget? cardOutline;
 
   /// Enables the content-sized large preview and separate standard caption
   /// on the phone timeline.
@@ -392,6 +394,7 @@ class NoteCard extends StatelessWidget {
           explicitChildNodes: true,
           child: NexNoteEmojiBadge(
             emoji: note.emoji,
+            cardOutline: cardOutline,
             child: _CardBody(
               note: note,
               onTap: onTap,
@@ -1433,10 +1436,14 @@ class NexNoteEmojiBadge extends StatelessWidget {
   const NexNoteEmojiBadge({
     super.key,
     required this.emoji,
+    this.cardOutline,
     required this.child,
   });
   static const overhang = 6.0;
   final String? emoji;
+
+  /// Paint the card's outline under the mark, including while it animates.
+  final Widget? cardOutline;
   final Widget child;
 
   static Widget _transition(Widget child, Animation<double> animation) {
@@ -1463,6 +1470,7 @@ class NexNoteEmojiBadge extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         child,
+        if (cardOutline case final edge?) Positioned.fill(child: edge),
         PositionedDirectional(
           end: NexSpacing.lg,
           bottom: -overhang,
@@ -1488,7 +1496,7 @@ class NexNoteEmojiBadge extends StatelessWidget {
     key: const ValueKey('note-emoji-badge'),
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: scheme.surfaceContainerLowest,
+      color: scheme.surfaceContainerLowest.withValues(alpha: 1),
       border: Border.all(color: scheme.outlineVariant),
       boxShadow: [
         BoxShadow(

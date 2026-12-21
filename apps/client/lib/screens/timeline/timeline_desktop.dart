@@ -47,6 +47,9 @@ extension _TimelineDesktop on TimelineScreenState {
                       final card = NexDesktopNoteCard(
                         note: note,
                         strings: strings,
+                        cardOutline: group.echoes.contains(note.id)
+                            ? null
+                            : _viewedOutline(note, NexRadius.md),
                         onTap: () => _tapNote(note),
                         selected: _selecting
                             ? _selected.contains(note.id)
@@ -70,9 +73,7 @@ extension _TimelineDesktop on TimelineScreenState {
                             entriesBuilder: (menuContext, width) =>
                                 _holdEntries(note, menuContext, width),
                             onHold: _selecting ? () => _pickNote(note) : null,
-                            child: group.echoes.contains(note.id)
-                                ? card
-                                : _viewedCard(note, card, radius: NexRadius.md),
+                            child: card,
                           ),
                         ),
                       );

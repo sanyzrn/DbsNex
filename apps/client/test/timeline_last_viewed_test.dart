@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
@@ -7,6 +10,59 @@ import 'package:nex_ui/nex_ui.dart';
 import 'support/nex_harness.dart';
 
 void main() {
+  testWidgets('the last-viewed edge stays behind the mark on a grid card', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create(
+      preferences: {
+        'appearance.timeline_grid': true,
+        'appearance.locale': 'fa',
+      },
+    );
+    addTearDown(h.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 900);
+    addTearDown(tester.view.reset);
+    final note = (await h.services.captureText('Marked item'))!;
+    await h.services.setNoteEmoji(note.id, '👀');
+    const frame = ValueKey('grid-frame');
+    await tester.pumpWidget(RepaintBoundary(key: frame, child: h.app()));
+    await tester.pumpAndSettle();
+    final tile = find.byKey(ValueKey('grid-${note.id}'));
+    final badge = find.byKey(const ValueKey('note-emoji-badge'));
+    // Sample the row where the bottom outline would cross the eyes.
+    Future<List<int>?> pixels() => tester.runAsync(() async {
+      final center = tester.getCenter(badge);
+      final edge = tester.getBottomLeft(tile).dy;
+      final image = await tester
+          .renderObject<RenderRepaintBoundary>(find.byKey(frame))
+          .toImage();
+      try {
+        final bytes = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        return [
+          for (int y = edge.floor() - 2; y <= edge.ceil(); y++)
+            for (int x = center.dx.floor() - 5; x <= center.dx.floor() + 5; x++)
+              bytes.getUint32((y * image.width + x) * 4),
+        ];
+      } finally {
+        image.dispose();
+      }
+    });
+    final before = await pixels();
+    expect(before, isNotEmpty);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('last-viewed-highlight-${note.id}')),
+      findsOneWidget,
+    );
+    expect(await pixels(), before);
+  });
+
   testWidgets(
     'only the last closed card gains the accent across timeline views',
     (tester) async {

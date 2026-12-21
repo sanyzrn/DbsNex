@@ -97,6 +97,13 @@ void main() {
       expect(_option('greeting'), findsNothing);
       expect(find.text(l.timelineViewList), findsOneWidget);
       expect(find.text(l.timelineViewGrid), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _option('view-grid'),
+          matching: find.byIcon(Icons.grid_view_outlined),
+        ),
+        findsOneWidget,
+      );
       final highlight = find.descendant(
         of: sheet,
         matching: find.byType(AnimatedPositionedDirectional),
@@ -118,7 +125,7 @@ void main() {
       expect(
         find.descendant(
           of: _key('view'),
-          matching: find.byIcon(Icons.grid_view_rounded),
+          matching: find.byIcon(Icons.grid_view_outlined),
         ),
         findsOneWidget,
       );
@@ -156,7 +163,7 @@ void main() {
       expect(
         find.descendant(
           of: _key('view'),
-          matching: find.byIcon(Icons.grid_view_rounded),
+          matching: find.byIcon(Icons.grid_view_outlined),
         ),
         findsOneWidget,
       );
