@@ -9,6 +9,8 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/timeline_shelves.dart';
 
+part 'home_layout_shortcuts.dart';
+
 enum _LayoutKey { sections, view, arrange, density, scale }
 
 typedef _Choice = ({
@@ -30,13 +32,11 @@ class HomeLayoutSheet extends StatefulWidget {
   State<HomeLayoutSheet> createState() => _HomeLayoutSheetState();
 }
 
-class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
+extension _LayoutOptions on _LayoutKey {
   static const _scales = [0.9, 1.0, 1.15, 1.3];
   static const _scaleMarks = ['A−', 'A', 'A+', 'A⁺⁺'];
-  _LayoutKey? _open;
 
-  List<_Choice> _choices(_LayoutKey key, AppLocalizations l) {
-    final p = widget.preferences;
+  List<_Choice> choices(NexPreferences p, AppLocalizations l) {
     _Choice toggle(
       String key,
       String label,
@@ -51,7 +51,7 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
       select: () => unawaited(set(!active)),
     );
 
-    return switch (key) {
+    return switch (this) {
       _LayoutKey.sections => [
         toggle(
           'greeting',
@@ -163,17 +163,21 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
     };
   }
 
-  String _caption(_LayoutKey key, AppLocalizations l) => switch (key) {
+  String caption(AppLocalizations l) => switch (this) {
     _LayoutKey.sections => l.layoutConsoleSections,
     _LayoutKey.view => l.timelineView,
     _LayoutKey.arrange => l.timelineArrange,
     _LayoutKey.density => l.cardDensity,
     _LayoutKey.scale => l.uiScale,
   };
+}
+
+class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
+  _LayoutKey? _open;
 
   String _fullCaption(_LayoutKey key, AppLocalizations l) => switch (key) {
     _LayoutKey.sections => l.layoutShowSection,
-    _ => _caption(key, l),
+    _ => key.caption(l),
   };
 
   @override
@@ -183,7 +187,9 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
       final l = AppLocalizations.of(context);
       final theme = Theme.of(context);
       final open = _open;
-      final options = {for (final k in _LayoutKey.values) k: _choices(k, l)};
+      final options = {
+        for (final k in _LayoutKey.values) k: k.choices(widget.preferences, l),
+      };
       final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
 
       final duration = NexMotion.of(context, NexMotion.standard);
@@ -318,7 +324,7 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
       _LayoutKey.sections => _ScaleMark(value),
       _ => active?.face ?? _ScaleMark(value),
     };
-    final label = _ConsoleLabel(_caption(key, l), centered: true);
+    final label = _ConsoleLabel(key.caption(l), centered: true);
     return _ConsoleButton(
       key: ValueKey('layout-console-${key.name}'),
       label: '${_fullCaption(key, l)}: $value',

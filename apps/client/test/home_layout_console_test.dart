@@ -29,6 +29,110 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   for (final locale in ['fa', 'en']) {
+    testWidgets('Profile layout shortcuts stay open and live in $locale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      final reduced = locale == 'fa';
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduced);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final harness = await pumpNexApp(
+        tester,
+        preferences: {'appearance.locale': locale},
+      );
+      final prefs = harness.preferences;
+      final note = (await harness.services.captureText('Quick layout'))!;
+      await harness.services.refreshTimeline();
+      await tester.pumpAndSettle();
+      await _tap(tester, homeProfileMenu(tester));
+
+      Finder quick(String name) => find.byKey(ValueKey('quick-$name'));
+      final shortcuts = find.byType(HomeLayoutShortcuts);
+      final panel = find.byType(NexMenuPanel);
+      final original = tester.getRect(panel);
+      expect(
+        find.descendant(of: shortcuts, matching: find.byType(Text)),
+        findsNothing,
+      );
+      final intrinsic = tester
+          .renderObject<RenderBox>(shortcuts)
+          .getMaxIntrinsicWidth(double.infinity);
+      expect(intrinsic, lessThanOrEqualTo(nexMenuConstraints.minWidth));
+      for (final name in [
+        'view-list',
+        'view-grid',
+        'arrange-time',
+        'arrange-type',
+        'arrange-tag',
+        'density-compact',
+        'density-standard',
+        'density-readable',
+      ]) {
+        final button = quick(name);
+        expect(button.hitTestable(), findsOneWidget);
+        expect(
+          tester.getSize(button).shortestSide,
+          greaterThanOrEqualTo(nexMinTapTarget),
+        );
+      }
+      final first = tester.getCenter(quick('view-list')).dx;
+      final last = tester.getCenter(quick('view-grid')).dx;
+      expect(first, locale == 'fa' ? greaterThan(last) : lessThan(last));
+      final tracks = find.descendant(
+        of: shortcuts,
+        matching: find.byType(TweenAnimationBuilder<Rect>),
+      );
+      expect(tracks, findsNWidgets(3));
+      final highlight = find.descendant(
+        of: tracks.first,
+        matching: find.byType(CustomPaint),
+      );
+      CustomPainter marker() => tester.widget<CustomPaint>(highlight).painter!;
+      final start = marker();
+      await tester.tap(quick('view-grid'));
+      await tester.pump();
+      await tester.pump(NexMotion.pop ~/ 2);
+      final middle = marker();
+      expect(middle.shouldRepaint(start), isTrue);
+      await tester.pumpAndSettle();
+      expect(marker().shouldRepaint(middle), !reduced);
+      expect(prefs.timelineGrid, isTrue);
+      expect(find.byKey(ValueKey('grid-${note.id}')), findsOneWidget);
+
+      await tester.tap(quick('arrange-tag'));
+      await tester.pump();
+      await tester.pump(NexMotion.pop ~/ 2);
+      expect(prefs.timelineArrangement, NexTimelineArrangement.tag);
+      await _tap(tester, quick('arrange-type'));
+      expect(prefs.timelineArrangement, NexTimelineArrangement.type);
+      await _tap(tester, quick('arrange-time'));
+      expect(prefs.timelineArrangement, NexTimelineArrangement.time);
+      for (final density in NexCardDensity.values) {
+        await _tap(tester, quick('density-${density.name}'));
+        expect(prefs.cardDensity, density);
+      }
+      await _tap(tester, quick('view-list'));
+      expect(prefs.timelineGrid, isFalse);
+      expect(tester.getRect(panel), original);
+      await tester.tap(find.byIcon(Icons.dashboard_customize_outlined));
+      await tester.pumpAndSettle();
+      expect(shortcuts, findsNothing);
+      expect(find.byType(HomeLayoutSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('density'),
+          matching: find.byIcon(Icons.density_large),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Home Layout console is compact and live in $locale', (
       tester,
     ) async {
