@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -22,6 +23,19 @@ class NexNoteDepthSurface extends StatefulWidget {
 
 class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
   Animation<double>? _animation;
+  Size _cover = Size.zero;
+
+  // A full-width detail hides the bottom of its source. Use the content
+  // alone as a conservative lower bound (excluding the handle and insets).
+  void updateCover(ModalRoute<dynamic> route, Size size) {
+    if (!mounted ||
+        _animation == null ||
+        route.animation != _animation ||
+        size == _cover) {
+      return;
+    }
+    setState(() => _cover = size);
+  }
 
   static NexNoteDepthSurfaceState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<NexNoteDepthSurfaceState>();
@@ -32,7 +46,12 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
     // The modal builds in the Navigator overlay, not in this surface.
     var completed = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !completed) setState(() => _animation = animation);
+      if (mounted && !completed) {
+        setState(() {
+          _animation = animation;
+          _cover = Size.zero;
+        });
+      }
     });
     unawaited(
       route.completed.then<void>((_) {
@@ -49,27 +68,76 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
     animation: _animation ?? kAlwaysDismissedAnimation,
     child: RepaintBoundary(child: widget.child),
     builder: (context, child) {
-      final t = MediaQuery.disableAnimationsOf(context)
+      final progress = MediaQuery.disableAnimationsOf(context)
           ? 0.0
-          : NexMotion.moveCurve.transform(_animation?.value ?? 0);
+          : _animation?.value ?? 0.0;
+      // Start the vertical retreat with the sheet. Scale and focus settle
+      // together so a cancelled drag retraces the same path.
+      final lift = NexMotion.curve.transform(progress);
+      final t = NexMotion.moveCurve.transform(progress);
       final scale = 1 - .035 * t;
       const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
       const corner = (NexRadius.xl + NexRadius.pill) / 2;
-      return ColoredBox(
-        color: Theme.of(context).colorScheme.onSurface
-            .withValues(alpha: .12 * t),
-        child: Transform(
-          key: widget.transformKey ?? const ValueKey('note-depth-source'),
-          alignment: Alignment.topCenter,
-          transform: Matrix4.diagonal3Values(scale, scale, 1)
-            ..setEntry(1, 3, offset * t),
-          child: ClipRRect(
-            clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
-            borderRadius: BorderRadius.circular(corner * t),
-            child: child,
+      final blur = t > 0 && !MediaQuery.highContrastOf(context);
+      // Leave the theme's real backdrop exposed at the edges. Painting a
+      // second wash here also tinted transparent pages below their app bar.
+      return Transform(
+        key: widget.transformKey ?? const ValueKey('note-depth-source'),
+        alignment: Alignment.topCenter,
+        transform: Matrix4.diagonal3Values(scale, scale, 1)
+          ..setEntry(1, 3, offset * lift),
+        child: ClipRRect(
+          clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
+          borderRadius: BorderRadius.circular(corner * lift),
+          child: Stack(
+            fit: StackFit.passthrough,
+            clipBehavior: Clip.none,
+            children: [
+              child!,
+              if (blur)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRect(
+                      clipper: _ExposedArea(_cover, progress, scale),
+                      child: BackdropFilter(
+                        key: const ValueKey('note-depth-blur'),
+                        filter: ui.ImageFilter.blur(
+                          sigmaX: 2.5 * t,
+                          sigmaY: 2.5 * t,
+                          tileMode: ui.TileMode.clamp,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       );
     },
   );
+}
+
+/// Keep a little overlap behind the sheet's rounded corners. During a drag
+/// the sheet follows raw route progress; on entry its ease-out travels at
+/// least that far. Never cut the visible side gutters of a narrow sheet.
+class _ExposedArea extends CustomClipper<Rect> {
+  const _ExposedArea(this.cover, this.progress, this.scale);
+  final Size cover;
+  final double progress;
+  final double scale;
+
+  @override
+  Rect getClip(Size size) {
+    final full = Offset.zero & size;
+    if (cover.width < size.width * scale) return full;
+    final bottom =
+        (size.height - cover.height * progress + NexRadius.xl) / scale;
+    return Rect.fromLTRB(0, 0, size.width, bottom.clamp(0, size.height));
+  }
+
+  @override
+  bool shouldReclip(_ExposedArea old) =>
+      old.cover != cover || old.progress != progress || old.scale != scale;
 }

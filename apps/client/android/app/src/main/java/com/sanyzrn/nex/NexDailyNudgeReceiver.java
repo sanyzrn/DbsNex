@@ -204,7 +204,7 @@ public final class NexDailyNudgeReceiver extends BroadcastReceiver {
      * appends after a paragraph: a {@code <div>} ends in two of them, and the
      * expanded notification drew them as empty lines under the text.
      */
-    private static CharSequence text(String html) {
+    private static String text(String html) {
         Spanned parsed = Build.VERSION.SDK_INT >= 24
             ? Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY) : Html.fromHtml(html);
         // A leading newline is drawn as a blank line above the words, and a
@@ -214,8 +214,7 @@ public final class NexDailyNudgeReceiver extends BroadcastReceiver {
         int end = parsed.length();
         while (start < end && Character.isWhitespace(parsed.charAt(start))) start++;
         while (end > start && Character.isWhitespace(parsed.charAt(end - 1))) end--;
-        return start == 0 && end == parsed.length()
-            ? parsed : parsed.subSequence(start, end);
+        return parsed.toString().substring(start, end);
     }
 
     private static void deliver(Context context, JSONObject plan, boolean retry) throws Exception {
@@ -312,15 +311,15 @@ public final class NexDailyNudgeReceiver extends BroadcastReceiver {
         if (icon == 0) icon = context.getApplicationInfo().icon;
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
-        CharSequence titleText = text(title);
-        CharSequence bodyText = text(body);
-        builder.setSmallIcon(icon).setContentTitle(titleText);
+        String titleText = text(title);
+        String bodyText = text(body);
+        builder.setSmallIcon(icon).setContentTitle(NexNotificationText.line(titleText));
         // The plan can hand the greeting and the recap the same sentence — a
         // fallback day with one line in it, say. Android draws both, one under
         // the other, so it is said once.
-        if (!bodyText.toString().contentEquals(titleText)) {
-            builder.setContentText(bodyText)
-                .setStyle(new Notification.BigTextStyle().bigText(bodyText));
+        if (!bodyText.isEmpty() && !bodyText.equals(titleText)) {
+            builder.setContentText(NexNotificationText.line(bodyText))
+                .setStyle(new Notification.BigTextStyle().bigText(NexNotificationText.aligned(bodyText)));
         }
         builder.setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(prefs.getBoolean("flutter.security.app_lock", false)

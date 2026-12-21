@@ -73,7 +73,10 @@ abstract final class NexReminderActions {
     // The body is length-prefixed: a body that is absent, one that is empty
     // and one that happens to read "3:null" are three different things for
     // the OS, and the signature has to keep them apart.
-    return '$time|${repeat.wireName}|${mode.name}|${secret ? 1 : 0}'
+    // Old Android alarms store the HTML template and the button labels.
+    // Replace those once on the next sweep, including after a locale switch.
+    final language = NexReminders._text == NexChannelText.fa ? 'fa' : 'en';
+    return 'plain1|$language|$time|${repeat.wireName}|${mode.name}|${secret ? 1 : 0}'
         '|$title\n${text?.length}:$text';
   }
 

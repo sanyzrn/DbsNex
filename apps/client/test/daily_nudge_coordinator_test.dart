@@ -101,6 +101,21 @@ void main() {
   });
 
   test(
+    'native plan escapes user words and adds no paragraph padding',
+    () async {
+      await NexDailyNudgeNative.configure({
+        'title': '  مرور\nامروز ',
+        'fallback': ['\n  A <tag> & B\r\n\n  متن فارسی  \n'],
+        'days': <String, Object?>{},
+      });
+      expect(plans.single['title'], '\u200fمرور امروز');
+      expect(plans.single['fallback'], [
+        '\u200eA &lt;tag&gt; &amp; B<br>\u200fمتن فارسی',
+      ]);
+    },
+  );
+
+  test(
     'off cancels daily alarms without building a plan or calling AI',
     () async {
       expect(await h.services.updateDailyNudge(), isNull);

@@ -767,26 +767,24 @@ class NexReminders {
 
   static int _idFor(String noteId) => idFor(noteId);
 
-  /// What a note's reminder says under its title: the rest of the note, or
-  /// nothing (2.8.1). It used to repeat the whole note, so a one-line note
-  /// read twice — and when its language ran against the phone's, the
-  /// alignment wrapper Android needs for the second copy left blank lines
-  /// between it and the buttons. A first line cut short for the title is
-  /// still said in full here.
+  /// Keep list rows distinct when expanded. Repeat the first line only
+  /// when the title could not hold it in full.
   @visibleForTesting
   static String? bodyBeyond(String title, String note) {
-    if (note.isEmpty) return null;
-    final lines = note.split('\n');
-    // The whole first line, as the title would have it had nothing been cut.
-    final first = lines.first.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final rest = first == title ? lines.skip(1).join('\n').trim() : note;
-    return rest.isEmpty ? null : _clamp(rest, 1200);
+    final clean = nexNotificationBody(note);
+    if (clean == null || clean == title) return null;
+    final body = clean.startsWith('$title\n')
+        ? clean.substring(title.length + 1)
+        : clean;
+    return _truncate(body, 1200);
   }
 
-  static String _clamp(String text, [int max = 60]) {
-    final one = text.replaceAll(RegExp(r'\s+'), ' ');
-    if (one.length <= max) return one;
-    final end = nexSnapGrapheme(one, max, upstream: true);
-    return '${one.substring(0, end)}…';
+  static String _clamp(String text, [int max = 60]) =>
+      _truncate(text.trim().replaceAll(RegExp(r'\s+'), ' '), max);
+
+  static String _truncate(String text, int max) {
+    if (text.length <= max) return text;
+    final end = nexSnapGrapheme(text, max, upstream: true);
+    return '${text.substring(0, end).trimRight()}…';
   }
 }

@@ -685,15 +685,13 @@ extension _TimelineBody on TimelineScreenState {
         l10n: l10n,
         build: (label) {
           final wide = _usesWideListTile(note);
-          final card = _listCard(note, cardStrings);
-          final viewed = row.primary
-              ? _viewedCard(
-                  note,
-                  card,
-                  radius: wide ? NexRadius.xl : NexRadius.lg,
-                  insets: nexCardInsetsFor(context),
-                )
-              : card;
+          final card = _listCard(
+            note,
+            cardStrings,
+            cardOutline: row.primary
+                ? _viewedOutline(note, wide ? NexRadius.xl : NexRadius.lg)
+                : null,
+          );
           return _DayMark(
             label: label,
             marks: _dayMarks,
@@ -738,7 +736,7 @@ extension _TimelineBody on TimelineScreenState {
                     entriesBuilder: (menuContext, width) =>
                         _holdEntries(note, menuContext, width),
                     onHold: _selecting ? () => _pickNote(note) : null,
-                    child: _morphCard(group, note, _pickShield(note, viewed)),
+                    child: _morphCard(group, note, _pickShield(note, card)),
                   ),
                 ),
               ),

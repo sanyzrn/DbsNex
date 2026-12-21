@@ -18,6 +18,13 @@ abstract final class NexDailyNudgeNative {
   /// accepted a request and kept nothing.
   static const notArmed = 'the system did not keep the daily alarm';
 
+  // Keep the receiver's escaped wire format compatible with stored plans.
+  // Alignment is applied as a native span, without wrapping words in blocks.
+  static String _planHtml(String text, {bool title = false}) =>
+      const HtmlEscape()
+          .convert(nexAndroidNotificationText(text, compact: title))
+          .replaceAll('\n', '<br>');
+
   /// Hands the plan over and answers whether an alarm was actually taken.
   ///
   /// The native side can refuse both `setExactAndAllowWhileIdle` and
@@ -27,22 +34,21 @@ abstract final class NexDailyNudgeNative {
   /// claims something the phone will never do.
   static Future<bool> configure(Map<String, Object?> plan) async {
     List<String> formatted(Object? bodies) => [
-      for (final text in bodies! as List)
-        nexAndroidNotificationText(text as String),
+      for (final text in bodies! as List) _planHtml(text as String),
     ];
     final days = plan['days']! as Map<String, Object?>;
     final armed = await channel.invokeMethod<bool>(
       'configure',
       jsonEncode({
         ...plan,
-        'title': nexAndroidNotificationText(plan['title']! as String),
+        'title': _planHtml(plan['title']! as String, title: true),
         'fallback': formatted(plan['fallback']),
         'days': {
           for (final entry in days.entries)
             entry.key: {
               ...entry.value! as Map,
               if ((entry.value! as Map)['title'] case final String title)
-                'title': nexAndroidNotificationText(title),
+                'title': _planHtml(title, title: true),
               'bodies': formatted((entry.value! as Map)['bodies']),
               'localBodies': formatted((entry.value! as Map)['localBodies']),
             },

@@ -13,7 +13,7 @@ void main() {
   test('a longer note says what comes after its first line', () {
     expect(
       NexReminders.bodyBeyond('Groceries', 'Groceries\nmilk\nbread'),
-      'milk bread',
+      'milk\nbread',
     );
   });
 

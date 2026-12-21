@@ -118,6 +118,7 @@ abstract final class NexHabitNotificationActions {
     final words = prefs.getString('reminders.language') == 'fa'
         ? NexChannelText.fa
         : NexChannelText.en;
+    final shown = nexNotificationWords(text[0], text[1]);
     tz_data.initializeTimeZones();
     final at = tz.TZDateTime.from(
       DateTime.now().toUtc().add(NexReminderActions.snoozeFor),
@@ -125,11 +126,11 @@ abstract final class NexHabitNotificationActions {
     );
     Future<void> arm(AndroidScheduleMode mode) => plugin.zonedSchedule(
       id: NexReminders.snoozeIdFor(target.payload),
-      title: nexNotificationText(text[0]),
-      body: nexNotificationText(text[1]),
+      title: nexNotificationText(shown.title),
+      body: nexNotificationText(shown.body),
       scheduledDate: at,
       notificationDetails: details(
-        body: text[1],
+        body: shown.body,
         counted: text[2] == '1',
         secret: text[3] == '1',
         text: words,

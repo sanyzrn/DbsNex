@@ -18,6 +18,7 @@ class NexDesktopNoteCard extends StatefulWidget {
     required this.onTap,
     this.selected,
     this.ringing = false,
+    this.cardOutline,
   });
 
   final Note note;
@@ -27,6 +28,7 @@ class NexDesktopNoteCard extends StatefulWidget {
   /// Null when nothing is being selected; otherwise whether this one is.
   final bool? selected;
   final bool ringing;
+  final Widget? cardOutline;
 
   /// The height every card in the grid has.
   static const height = 164.0;
@@ -59,6 +61,7 @@ class _NexDesktopNoteCardState extends State<NexDesktopNoteCard> {
     final content = nexSplitNoteText(note, widget.strings);
     return NexNoteEmojiBadge(
       emoji: note.emoji,
+      cardOutline: widget.cardOutline,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),

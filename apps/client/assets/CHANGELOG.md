@@ -6,6 +6,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Android notifications.** Reminders use a compact preview. Expand them to read separate list items without empty rows. Reminder buttons follow the app language when alarms refresh.
+
+- **Item details.** The page behind an item gently recedes and blurs again. The edges and header now blend with the page, and a check marks the selected symbol in the picker.
+
 ## v2.12.23
 
 - **Card marks.** Hold a card to pick a mark, or tap the arrow to open all 20 beside the card. In item details, use **More actions → Mark**. Pick the same mark again to remove it. Formerly urgent items now show 🔥.

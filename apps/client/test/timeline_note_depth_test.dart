@@ -1,7 +1,10 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/theme_presets.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/nex_dialog.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
@@ -10,6 +13,164 @@ import 'package:nex_ui/nex_ui.dart';
 import 'support/nex_harness.dart';
 
 void main() {
+  final blur = find.byKey(const ValueKey('note-depth-blur'));
+  for (final preset in ['classic', 'paper']) {
+    testWidgets('one even backdrop behind the header and page ($preset)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const frame = ValueKey('depth-frame');
+      final height = ValueNotifier<double>(270);
+      addTearDown(height.dispose);
+      final theme = nexApplyThemePreset(
+        nexLightTheme(transparentScaffold: preset == 'paper'),
+        preset,
+        null,
+      );
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: frame,
+          child: MaterialApp(
+            theme: theme,
+            builder: (_, child) => NexAppBackground(
+              pattern: NexBackgroundPattern.plain,
+              texture: nexThemeTexture(preset),
+              child: child!,
+            ),
+            home: NexNoteDepthSurface(
+              child: Scaffold(
+                appBar: const NexAppBar(),
+                body: Stack(
+                  children: [
+                    // A hard edge in the background to sample through the blur.
+                    const Positioned(
+                      left: 200,
+                      top: 80,
+                      child: ColoredBox(
+                        color: Colors.black,
+                        child: SizedBox(width: 70, height: 100),
+                      ),
+                    ),
+                    Center(
+                      child: Builder(
+                        builder: (context) => TextButton(
+                          onPressed: () => nexShowNoteDepthSheet<void>(
+                            context: context,
+                            customAccent: preset == 'paper',
+                            builder: (_) => ValueListenableBuilder<double>(
+                              valueListenable: height,
+                              builder: (_, value, _) => SizedBox(
+                                width: double.infinity,
+                                height: value,
+                              ),
+                            ),
+                          ),
+                          child: const Text('Open'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(blur, findsNothing);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(blur, findsOneWidget);
+      double filteredHeight() {
+        final clip = tester.renderObject<RenderClipRect>(
+          find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+        );
+        return clip.clipper!.getClip(clip.size).height;
+      }
+
+      final before = filteredHeight();
+      expect(before, lessThan(620));
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(frame),
+      );
+      final samples = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final data = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          List<int> rgb(int x, int y) => List.generate(
+            3,
+            (i) => data.getUint8(4 * (image.width * y + x) + i),
+          );
+          return [
+            rgb(2, 110),
+            rgb(90, 34),
+            rgb(90, 110),
+            rgb(198, 180),
+            rgb(220, 180),
+          ];
+        } finally {
+          image.dispose();
+        }
+      });
+      for (var i = 0; i < 3; i++) {
+        expect(samples![0][i], closeTo(samples[2][i], 2));
+        expect(samples[1][i], closeTo(samples[2][i], 2));
+        expect(
+          samples[3][i],
+          inExclusiveRange(samples[4][i] + 2, samples[2][i] - 2),
+        );
+      }
+      height.value = 500;
+      await tester.pumpAndSettle();
+      expect(filteredHeight(), lessThan(before - 190));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(blur, findsNothing);
+    });
+  }
+
+  testWidgets('high contrast keeps the depth transition sharp', (tester) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        FakeAccessibilityFeatures(highContrast: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NexNoteDepthSurface(
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => nexShowNoteDepthSheet<void>(
+                  context: context,
+                  builder: (_) =>
+                      const SizedBox(height: 200, child: Text('Detail')),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail'), findsOneWidget);
+    expect(blur, findsNothing);
+    expect(
+      tester
+          .widget<Transform>(
+            find.byKey(const ValueKey('note-depth-source')).first,
+          )
+          .transform
+          .entry(0, 0),
+      lessThan(1),
+    );
+  });
+
   testWidgets('only the immediately preceding sheet recedes', (tester) async {
     tester.view.physicalSize = const Size(412, 880);
     tester.view.devicePixelRatio = 1;
@@ -58,6 +219,8 @@ void main() {
     expect(scale(parent), inExclusiveRange(.965, 1));
     await tester.pumpAndSettle();
     expect(scale(parent), closeTo(.965, .0001));
+    expect(find.descendant(of: parent, matching: blur), findsOneWidget);
+    expect(find.descendant(of: home, matching: blur), findsNothing);
     final handle = find.byType(NexSheetHandle).last;
     final drag = await tester.startGesture(tester.getCenter(handle));
     await drag.moveBy(const Offset(0, 22));
@@ -138,6 +301,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
+      expect(blur, reduce ? findsNothing : findsOneWidget);
       expect(scale(), closeTo(reduce ? 1 : .965, .0001));
       expect(offset(), closeTo(reduce ? 0 : 6, .0001));
       expect(
@@ -173,6 +337,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
+      expect(blur, findsNothing);
       expect(scale(), 1);
       expect(offset(), 0);
       expect(tester.getRect(card), before);

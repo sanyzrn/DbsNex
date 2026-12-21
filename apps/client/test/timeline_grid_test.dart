@@ -263,7 +263,25 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('note-emoji-quick-🔥')), findsOneWidget);
+    final selected = find.byKey(const ValueKey('note-mark-selected'));
+    final fire = find.byKey(const ValueKey('note-emoji-quick-🔥'));
+    expect(find.descendant(of: fire, matching: selected), findsOneWidget);
+    expect(
+      find.descendant(of: selected, matching: find.byIcon(Icons.check_rounded)),
+      findsOneWidget,
+    );
+    expect(selected, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('note-emoji-more')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('note-emoji-pick-🔥')),
+        matching: selected,
+      ),
+      findsOneWidget,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.notifications_active), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
@@ -277,6 +295,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('note-emoji-quick-❤️')), findsOneWidget);
     expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+    expect(selected, findsNothing);
     expect(find.byKey(const ValueKey('note-emoji-quick-👍')), findsOneWidget);
     expect(find.byKey(const ValueKey('note-emoji-quick-😂')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('note-emoji-more')));

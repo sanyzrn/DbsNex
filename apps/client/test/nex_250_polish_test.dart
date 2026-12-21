@@ -253,40 +253,19 @@ void main() {
       }
     },
   );
-  test('notification paragraphs follow their content and escape HTML', () {
+  test('plain notification paragraphs follow the words on either phone', () {
     expect(
       nexAndroidNotificationText('🔔 ۱۲۳ یادآوری'),
-      contains('\u200f🔔 ۱۲۳ یادآوری'),
-    );
-    final body = nexAndroidNotificationText('English <tag> & text\nمتن فارسی');
-    expect(body, contains('text-align:start'));
-    expect(
-      body,
-      contains('\u200eEnglish &lt;tag&gt; &amp; text<br>\u200fمتن فارسی'),
+      '\u200f🔔 ۱۲۳ یادآوری',
     );
     expect(nexAndroidNotificationText(''), '');
-    // Text that reads the phone's way is left without a paragraph: Android
-    // ends a <div> with two line breaks, drawn as blank lines under the text.
-    expect(
-      nexAndroidNotificationText('Urgent\nToday', phone: TextDirection.ltr),
-      '\u200eUrgent<br>\u200eToday',
-    );
-    expect(
-      nexAndroidNotificationText('فوری', phone: TextDirection.ltr),
-      contains('text-align:start'),
-    );
-    expect(
-      nexAndroidNotificationText('فوری', phone: TextDirection.rtl),
-      '\u200fفوری',
-    );
-    final style = nexNotificationStyle('متن طولانی') as BigTextStyleInformation;
-    expect(
-      style.htmlFormatBigText &&
-          style.htmlFormatContent &&
-          style.htmlFormatTitle,
-      isTrue,
-    );
-    expect(style.bigText, contains('\u200fمتن طولانی'));
-    expect(nexNotificationStyle(null).htmlFormatTitle, isTrue);
+    expect(nexAndroidNotificationText('42%'), '42%');
+    const body = 'English <tag> & text\nمتن فارسی';
+    final style = nexNotificationStyle(body) as BigTextStyleInformation;
+    expect(style.bigText, '\u200eEnglish <tag> & text\n\u200fمتن فارسی');
+    expect(style.htmlFormatBigText, isFalse);
+    expect(style.htmlFormatContent, isFalse);
+    expect(style.htmlFormatTitle, isFalse);
+    expect(nexNotificationStyle(null).htmlFormatTitle, isFalse);
   });
 }

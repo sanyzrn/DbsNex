@@ -97,6 +97,7 @@ extension _TimelineListCards on TimelineScreenState {
     Note note,
     NexCardStrings strings, {
     bool interactive = true,
+    Widget? cardOutline,
   }) {
     final density = NexCardDensity.of(context);
     final expanded = widget.preferences.isNoteExpanded(note.id);
@@ -119,6 +120,7 @@ extension _TimelineListCards on TimelineScreenState {
             onLeadingTap: onPick,
             selected: selected,
             ringing: ringing,
+            cardOutline: cardOutline,
             photos: _tilePhotos,
             previewWidth: constraints.maxWidth,
             listMarkers: true,
@@ -138,6 +140,7 @@ extension _TimelineListCards on TimelineScreenState {
       note: note,
       strings: strings,
       timelinePreview: true,
+      cardOutline: cardOutline,
       expanded: expanded,
       selected: selected,
       previewOverride: playable

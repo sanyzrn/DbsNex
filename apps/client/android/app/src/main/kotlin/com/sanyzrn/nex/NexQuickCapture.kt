@@ -92,8 +92,8 @@ object NexQuickCapture {
         }
         val notification = builder
             .setSmallIcon(R.drawable.ic_stat_nex)
-            .setContentTitle(text.getString(R.string.quick_capture_title))
-            .setContentText(text.getString(R.string.quick_capture_text))
+            .setContentTitle(NexNotificationText.line(text.getString(R.string.quick_capture_title)))
+            .setContentText(NexNotificationText.line(text.getString(R.string.quick_capture_text)))
             .setContentIntent(launch(context, RC_SHEET, null))
             .setOngoing(true)
             .setShowWhen(false)

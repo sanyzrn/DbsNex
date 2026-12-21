@@ -37,12 +37,7 @@ class _LastViewed {
 }
 
 extension _TimelineViewedCard on TimelineScreenState {
-  Widget _viewedCard(
-    Note note,
-    Widget child, {
-    required double radius,
-    EdgeInsets insets = EdgeInsets.zero,
-  }) {
+  Widget _viewedOutline(Note note, double radius) {
     // Give selection and high-contrast borders their own, unobscured edge.
     final selected = _selecting && _selected.contains(note.id);
     final inside = selected
@@ -50,24 +45,14 @@ extension _TimelineViewedCard on TimelineScreenState {
         : MediaQuery.highContrastOf(context)
         ? 1.5
         : 0.0;
-    return Stack(
-      fit: StackFit.passthrough,
-      clipBehavior: Clip.none,
-      children: [
-        child,
-        Positioned.fill(
-          left: insets.left + inside,
-          top: insets.top + inside,
-          right: insets.right + inside,
-          bottom: insets.bottom + inside,
-          child: _LastViewedOutline(
-            key: ValueKey('last-viewed-outline-${note.id}'),
-            viewed: _lastViewed,
-            noteId: note.id,
-            radius: radius - inside,
-          ),
-        ),
-      ],
+    return Padding(
+      padding: EdgeInsets.all(inside),
+      child: _LastViewedOutline(
+        key: ValueKey('last-viewed-outline-${note.id}'),
+        viewed: _lastViewed,
+        noteId: note.id,
+        radius: radius - inside,
+      ),
     );
   }
 }

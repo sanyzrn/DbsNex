@@ -102,7 +102,7 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
             key: grid ? 'view-grid' : 'view-list',
             label: grid ? l.timelineViewGrid : l.timelineViewList,
             face: Icon(
-              grid ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
+              grid ? Icons.grid_view_outlined : Icons.view_agenda_outlined,
               size: 20,
             ),
             active: p.timelineGrid == grid,
@@ -311,7 +311,7 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
     final face = switch (key) {
       _LayoutKey.view => NexIconTurn(
         icon: widget.preferences.timelineGrid
-            ? Icons.grid_view_rounded
+            ? Icons.grid_view_outlined
             : Icons.view_agenda_outlined,
         size: 20,
       ),
