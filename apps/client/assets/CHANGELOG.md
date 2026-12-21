@@ -6,26 +6,29 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
-- **Card marks.** Hold a card to pick a mark or tap the arrow to see all 20. You can also choose **More actions → Mark** in item details. Pick the same mark again to remove it. Formerly urgent items now show 🔥.
-- **A more vivid Damavand.** Tilt your Android phone gently to see nearby trees move against the peak. Sunlight and moonlight shimmer on the lake, and a band of stars crosses the clear night sky.
-- **Smoother theme changes and note details.** Switching between Light, Dark, Night and patterned themes does less work during the transition. The detail panel reuses its contents as it moves, and bright photos no longer show thin light lines at the edges while scrolling.
-
-- **Home cards move into place.** Changing filters, archiving items and bringing them back now move the visible cards rather than replacing the whole view.
-- **Consistent depth behind item details.** The page or panel behind an item now recedes when you open it from places like Search, Archive or Calendar.
-
 ## v2.12.23
 
-- **Frame your profile photo before saving.** Rotate or mirror the photo without losing your zoom or position. The Save button sits beside both tools.
+- **Card marks.** Hold a card to pick a mark, or tap the arrow to open all 20 beside the card. In item details, use **More actions → Mark**. Pick the same mark again to remove it. Formerly urgent items now show 🔥.
 
-- **Swipe down to close a photo.** The photo continues straight down as the previous screen comes into view. Opening a photo or tapping Back uses a gentle fade.
+- **An animated Damavand, offline.** Explore times of day, four seasons and eight kinds of weather. Gently tilt an Android phone to see the foreground move against the peak; sunlight and moonlight shimmer on the lake.
 
-- **Item details open more smoothly.** Opening photos, videos and long notes takes less work as the panel slides up.
+- **A fresh look for the converter.** Dates, Units and Sizes put results first, with redesigned pickers and inputs that stay in reach when the keyboard opens.
 
-- **A day on Damavand.** In Modules, try the animated landscape at different times of day, in four seasons and eight weather conditions. The preview works offline.
+- **Home cards move into place.** When you filter, archive or bring back items, the cards move smoothly into their new positions while keeping your place when appropriate.
 
-- **Converter has a new layout.** Dates, Units and Sizes show the result more prominently, with redesigned pickers and inputs that stay in reach when the keyboard opens.
+- **Item details open more smoothly.** The page or panel just behind the item recedes, including when you open it from Search, Archive or Calendar. Opening photos, videos and long notes does less work as the panel rises.
 
-- **A warmer English welcome.** Home uses your name naturally inside the line, including in AI-written greetings.
+- **Smoother theme changes and photo-card edges.** Switching between Light, Dark, Night and patterned themes is smoother, and bright photos are less likely to show a thin line along their edges while scrolling.
+
+- **Three in-app notices, one stack.** The third notice is now a smaller, fainter capsule instead of just an edge. The stack slides forward as each notice leaves.
+
+- **Profile photos are easier to adjust.** Your framing stays in place when you rotate or mirror the photo, and Save is next to both tools.
+
+- **Smoother full-screen photo transitions.** Pulling down brings the previous screen into view; opening a photo or tapping Back uses a gentle fade.
+
+- **A warmer English welcome.** Your name fits naturally into the greeting, both in built-in lines and AI-written ones.
+
+- **Cleaner icons.** Pinned grid cards no longer repeat the pin icon, and the red update dot sits closer to the Settings gear.
 
 ## v2.12.22
 
