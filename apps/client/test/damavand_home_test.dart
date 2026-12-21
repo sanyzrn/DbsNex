@@ -36,7 +36,7 @@ void main() {
           text: List.generate(14, (i) => 'Review item $i').join('\n'),
           dateKey: NexPreferences.daySummaryDateKey(DateTime.now()),
         );
-        await h.preferences.setDaySummaryFolded(false);
+        await h.preferences.setDaySummaryFolded(true);
         final n = (await h.services.captureText('A tagged note'))!;
         await h.services.addTag(noteId: n.id, name: 'Design');
         for (int i = 0; i < 15; i++) {
@@ -65,13 +65,34 @@ void main() {
         expect(tester.getTopLeft(line).dy, lessThan(before - 40));
         expect(tester.getRect(tags), start);
         expect(tester.getRect(sky), scene);
+        expect(keyed('brief-fold-arrow'), findsNothing);
+        expect(keyed('brief-refresh').hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: keyed('timeline-recap'),
+            matching: find.byType(RawScrollbar),
+          ),
+          findsNothing,
+        );
+        final position = tester.getTopLeft(line).dy;
+        final home = tester.state<TimelineScreenState>(
+          find.byType(TimelineScreen),
+        );
+        final search = home.revealSearch();
+        await tester.pump();
+        await search;
+        await tester.pumpAndSettle();
+        expect(tester.widget<Damavand>(sky).running, isFalse);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(tester.state(sky), same(mountain));
+        expect(tester.widget<Damavand>(sky).running, isTrue);
+        expect(card.hitTestable(), findsOneWidget);
+        expect(tester.getTopLeft(line).dy, closeTo(position, 1));
         await tester.drag(card, -swipe);
         await tester.pumpAndSettle();
         expect(card.hitTestable(), findsNothing);
         expect(tester.getRect(tags), start);
-        final home = tester.state<TimelineScreenState>(
-          find.byType(TimelineScreen),
-        );
         final builds = home.debugRowBuilds;
         await tester.pump(const Duration(seconds: 1));
         expect(home.debugRowBuilds, builds);
@@ -89,15 +110,14 @@ void main() {
         scroll.jumpTo(0);
         await tester.pumpAndSettle();
         expect(tester.widget<Damavand>(sky).running, isTrue);
-        final search = home.revealSearch();
-        await tester.pump();
-        await search;
+        await h.preferences.setShowDaySummary(false);
         await tester.pumpAndSettle();
-        expect(tester.widget<Damavand>(sky).running, isFalse);
-        await tester.binding.handlePopRoute();
+        expect(keyed('home-pages'), findsNothing);
+        expect(keyed('home-page-switch'), findsNothing);
+        expect(card, findsNothing);
+        expect(tester.getRect(tags), start);
+        await h.preferences.setShowDaySummary(true);
         await tester.pumpAndSettle();
-        expect(tester.state(sky), same(mountain));
-        expect(tester.widget<Damavand>(sky).running, isTrue);
         await h.preferences.setShowDamavand(false);
         await tester.pumpAndSettle();
         expect(sky, findsNothing);
@@ -124,6 +144,7 @@ void main() {
       addTearDown(h.dispose);
       final now = DateTime.now();
       await h.preferences.setLocale('fa');
+      await h.preferences.setBriefStyle(NexBriefStyle.report);
       await h.preferences.setShowTips(true);
       await h.preferences.setTipState(
         NexTipState(
@@ -147,9 +168,22 @@ void main() {
         'insuranceExpiresAt': expires,
         'schema': 2,
       });
-      await h.services.captureText('Test');
+      final note = (await h.services.captureText('Test'))!;
+      await h.services.setDueAt(note.id, now.add(const Duration(hours: 1)));
       await tester.pumpWidget(h.app());
       await tester.pumpAndSettle();
+      await tester.tap(keyed('home-page-switch'));
+      await tester.pumpAndSettle();
+      final skySize = tester.getSize(keyed('home-damavand'));
+      await tester.tap(keyed('brief-refresh'));
+      await tester.pumpAndSettle();
+      expect(keyed('brief-updated-age'), findsOneWidget);
+      await tester.tap(keyed('brief-read-more'));
+      await tester.pumpAndSettle();
+      expect(find.text('مرور'), findsWidgets);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.getSize(keyed('home-damavand')), skySize);
       expect(keyed('home-tools').hitTestable(), findsOneWidget);
       expect(keyed('home-tips').hitTestable(), findsOneWidget);
       expect(keyed('home-dates').hitTestable(), findsOneWidget);

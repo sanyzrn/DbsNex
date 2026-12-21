@@ -131,6 +131,7 @@ class _DamavandState extends State<Damavand>
       }
       return;
     }
+    if (widget.home && !reduce && ambient != null) frame.reliefOpacity = 0;
     frame.replacePlates(plates);
   }
 
@@ -249,6 +250,7 @@ class LandscapeFrame extends ChangeNotifier {
   double hour, wind, seconds = 0, travel = 0, pan = 0, pitch = 0, rainbow = 0;
   final seasons = List<double>.filled(4, 0),
       weather = List<double>.filled(Weather.values.length, 0);
+  double reliefOpacity = 1;
   double wetMemory = 0;
   void replacePlates(List<ui.Image> images) {
     for (final p in plates) {
@@ -295,6 +297,7 @@ class LandscapeFrame extends ChangeNotifier {
     final response = snap ? 1.0 : 1 - exp(-(motionDelta ?? dt) * 9);
     pan = _mix(pan, offset.clamp(-1.0, 1.0), response);
     pitch = _mix(pitch, vertical.clamp(-1.0, 1.0), response);
+    reliefOpacity = snap ? 1 : min(1, reliefOpacity + dt / .42);
     seconds += dt;
     travel += dt * (.45 + wind * 1.9 + weather[5] * 1.7 + weather[7] * 1.5);
     final rain = weather[3] + weather[7];

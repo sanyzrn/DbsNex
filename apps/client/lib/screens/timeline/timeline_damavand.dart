@@ -231,9 +231,12 @@ extension _TimelineDamavand on TimelineScreenState {
   Widget _mountainHeader(AppLocalizations l, bool summary, double height) {
     final prefs = widget.preferences;
     final greeting = prefs.showGreeting;
+    if (!greeting || !summary) _mountainPage = 0;
     return SizedBox(
       height: height,
       child: _MountainPages(
+        initialPage: _mountainPage,
+        onPage: (value) => _mountainPage = value,
         greeting: greeting ? _mountainGreeting(l) : null,
         brief: summary ? _liveBrief(l, scenic: true) : null,
         actions: _mountainActions(l),
@@ -343,10 +346,14 @@ extension _TimelineDamavand on TimelineScreenState {
 
 class _MountainPages extends StatefulWidget {
   const _MountainPages({
+    required this.initialPage,
+    required this.onPage,
     required this.greeting,
     required this.brief,
     required this.actions,
   });
+  final int initialPage;
+  final ValueChanged<int> onPage;
   final Widget? greeting, brief;
   final Widget actions;
   @override
@@ -354,8 +361,11 @@ class _MountainPages extends StatefulWidget {
 }
 
 class _MountainPagesState extends State<_MountainPages> {
-  final controller = PageController(keepPage: false);
-  int page = 0;
+  late final controller = PageController(
+    initialPage: widget.initialPage,
+    keepPage: false,
+  );
+  late int page = widget.initialPage;
   @override
   void didUpdateWidget(_MountainPages old) {
     super.didUpdateWidget(old);
@@ -398,7 +408,9 @@ class _MountainPagesState extends State<_MountainPages> {
                   controller: controller,
                   allowImplicitScrolling: true,
                   onPageChanged: (value) {
-                    if (page != value) setState(() => page = value);
+                    if (page == value) return;
+                    widget.onPage(value);
+                    setState(() => page = value);
                   },
                   children: [widget.greeting!, widget.brief!],
                 )

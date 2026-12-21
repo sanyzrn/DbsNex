@@ -1446,7 +1446,9 @@ void main() {
     final card = tester.getRect(find.byType(NoteCard));
     expect(row.left, greaterThan(0));
     expect(row.width, lessThanOrEqualTo(760));
-    expect(row.left, closeTo(card.left, 1));
+    final gutter = nexCardInsetsFor(tester.element(find.byType(NoteCard))).left;
+    expect(row.left, closeTo(card.left + gutter, 1));
+    expect(row.right, closeTo(card.right - gutter, 1));
   });
 
   testWidgets('with no tags the filter button sits inside the search field', (

@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get homeReadBrief => 'Read full recap';
+
+  @override
   String get homeDamavand => 'Damavand';
 
   @override

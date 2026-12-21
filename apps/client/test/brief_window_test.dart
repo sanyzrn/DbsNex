@@ -61,7 +61,7 @@ void main() {
   });
 
   testWidgets(
-    'a hold shares the flight in progress and still forces a fresh one after',
+    'the refresh button shares the flight in progress and still forces a fresh one after',
     (tester) async {
       final previousHttp = HttpOverrides.current;
       HttpOverrides.global = null;
@@ -128,9 +128,9 @@ void main() {
         'the automatic brief request',
       );
 
-      // A hold while that request is still held joins it. It must not start a
-      // second one: the flight in progress is the refresh the hold waits for.
-      await tester.longPress(find.byKey(const ValueKey('brief-fold-arrow')));
+      // A tap while that request is still held joins it. It must not start a
+      // second one: the flight in progress is the refresh the tap waits for.
+      await tester.tap(find.byKey(const ValueKey('brief-refresh')));
       await tester.runAsync(() async {
         gates.first.complete();
       });
@@ -142,9 +142,9 @@ void main() {
       expect(requests, hasLength(1));
       await tester.pumpAndSettle();
 
-      // Nothing has changed and the hour is nowhere near up. A hold is a
+      // Nothing has changed and the hour is nowhere near up. A tap is a
       // gesture, not a delivery: it asks anyway.
-      await tester.longPress(find.byKey(const ValueKey('brief-fold-arrow')));
+      await tester.tap(find.byKey(const ValueKey('brief-refresh')));
       await _until(
         tester,
         () => requests.length == 2,

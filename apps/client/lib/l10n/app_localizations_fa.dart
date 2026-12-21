@@ -10,6 +10,9 @@ class AppLocalizationsFa extends AppLocalizations {
   AppLocalizationsFa([String locale = 'fa']) : super(locale);
 
   @override
+  String get homeReadBrief => 'ادامهٔ مرور';
+
+  @override
   String get homeDamavand => 'دماوند';
 
   @override

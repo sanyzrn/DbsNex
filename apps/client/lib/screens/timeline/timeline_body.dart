@@ -419,8 +419,13 @@ extension _TimelineBody on TimelineScreenState {
   );
 
   Future<void> _refreshBrief() async {
-    if (!_aiHeaderAvailable) return;
+    if (!_briefAvailable ||
+        !widget.preferences.showDaySummary ||
+        widget.locked) {
+      return;
+    }
     _tick();
+    _rebuild(() => _briefRefreshTurns++);
     await _loadAiSummary(force: true, manual: true);
   }
 

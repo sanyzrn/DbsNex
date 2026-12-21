@@ -121,6 +121,9 @@ extension _TimelineAiBrief on TimelineScreenState {
       if (mounted) {
         _rebuild(() {
           _aiSummaryLoading = false;
+          if (force || written != _aiSummaryText || _localBriefAt == null) {
+            _localBriefAt = widget.clock();
+          }
           _showBrief(written, includesHabits: includesHabits);
         });
       }

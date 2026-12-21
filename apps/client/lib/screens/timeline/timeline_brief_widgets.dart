@@ -15,6 +15,9 @@ class _BriefHeader extends StatelessWidget {
     required this.token,
     required this.collapsed,
     required this.hidden,
+    this.refresh,
+    this.turns = 0,
+    this.readMore,
     this.updatedAt,
     this.solarCalendar = false,
   });
@@ -28,6 +31,8 @@ class _BriefHeader extends StatelessWidget {
 
   /// Lines the folded card is not showing; none hides the count.
   final int hidden;
+  final VoidCallback? refresh, readMore;
+  final int turns;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +69,62 @@ class _BriefHeader extends StatelessWidget {
       ),
     );
     final at = updatedAt;
+    if (refresh != null) {
+      final large = MediaQuery.textScalerOf(context).scale(14) >= 21;
+      return Row(
+        children: [
+          if (!large) ...[mark, const SizedBox(width: NexSpacing.sm)],
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    title,
+                    style: label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (at != null) ...[
+                  const SizedBox(width: NexSpacing.xs),
+                  Flexible(
+                    flex: 3,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SummaryUpdatedTime(
+                        at: at,
+                        solarCalendar: solarCalendar,
+                        inline: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (readMore != null)
+            IconButton(
+              key: const ValueKey('brief-read-more'),
+              tooltip: l10n.homeReadBrief,
+              onPressed: readMore,
+              icon: const Icon(Icons.open_in_full_rounded, size: 17),
+            ),
+          IconButton(
+            key: const ValueKey('brief-refresh'),
+            tooltip: l10n.homeRefreshBrief,
+            onPressed: refresh,
+            color: scheme.primary,
+            icon: AnimatedRotation(
+              duration: NexMotion.of(context, NexMotion.slow),
+              curve: NexMotion.moveCurve,
+              turns: turns.toDouble(),
+              child: const Icon(Icons.refresh_rounded, size: 21),
+            ),
+          ),
+        ],
+      );
+    }
     // The time goes under the name, not beside the arrow (2.8.1). On one row
     // the name and the time split the width between them, so the time was
     // cut short on a phone, and the count folding in and out pushed both

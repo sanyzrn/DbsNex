@@ -6,7 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
-- **Damavand on Home** — Swipe across the mountain to switch between your greeting and recap. Scroll long recaps in place without moving your notes. Reach pinned tools, due dates and tips at the foot of the mountain. Hold an AI recap to refresh it.
+- **Damavand on Home** — Swipe across the mountain to switch between your greeting and recap. Scroll long recaps in place without moving your notes. Reach pinned tools, due dates and tips at the foot of the mountain. Tap refresh beside the last update time to get a new recap.
 
 ## v2.13.0
 

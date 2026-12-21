@@ -279,6 +279,8 @@ class _AiDaySummaryPanel extends StatelessWidget {
     required this.toggleTooltip,
     required this.onToggle,
     this.refresh,
+    required this.fixed,
+    required this.turns,
     required this.title,
     required this.byModel,
     this.updatedAt,
@@ -307,6 +309,8 @@ class _AiDaySummaryPanel extends StatelessWidget {
   final String toggleTooltip;
   final VoidCallback onToggle;
   final VoidCallback? refresh;
+  final bool fixed;
+  final int turns;
 
   /// The note a line was written from, when the app wrote it from one.
   final String? Function(String line)? noteFor;
@@ -326,6 +330,60 @@ class _AiDaySummaryPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final lines = _lines;
+    if (fixed) {
+      final large = MediaQuery.textScalerOf(context).scale(14) >= 21;
+      return Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: NexSpacing.md,
+                end: NexSpacing.xs,
+              ),
+              child: GestureDetector(
+                onLongPress: byModel ? refresh : null,
+                child: _BriefHeader(
+                  title: title,
+                  byModel: byModel,
+                  token: text,
+                  updatedAt: lines.isEmpty ? null : updatedAt,
+                  solarCalendar: solarCalendar,
+                  collapsed: false,
+                  hidden: 0,
+                  turns: turns,
+                  refresh: refresh,
+                  readMore: large && lines.isNotEmpty
+                      ? () => _readAll(context, lines)
+                      : null,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(scrollbars: false),
+                child: KeyedSubtree(
+                  key: const PageStorageKey('mountain-recap-position'),
+                  child: SingleChildScrollView(
+                    key: const ValueKey('home-brief-scroll'),
+                    primary: false,
+                    padding: const EdgeInsets.only(
+                      left: NexSpacing.md,
+                      right: NexSpacing.md,
+                      bottom: NexSpacing.sm,
+                    ),
+                    child: _words(context, theme, lines),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final hidden = lines.length - foldedLines;
     return Semantics(
       container: true,
@@ -368,36 +426,7 @@ class _AiDaySummaryPanel extends StatelessWidget {
                     hidden: hidden > 0 ? hidden : 0,
                   ),
                   const SizedBox(height: NexSpacing.xs),
-                  AnimatedSwitcher(
-                    duration: NexMotion.of(context, NexMotion.enter),
-                    reverseDuration: NexMotion.of(context, NexMotion.exit),
-                    switchInCurve: NexMotion.curve,
-                    switchOutCurve: NexMotion.exitCurve,
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: AlignmentDirectional.topStart,
-                      children: [
-                        for (final child in previous)
-                          ExcludeSemantics(child: IgnorePointer(child: child)),
-                        ?current,
-                      ],
-                    ),
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: animation.drive(
-                          Tween(
-                            begin: const Offset(0, 0.025),
-                            end: Offset.zero,
-                          ),
-                        ),
-                        child: child,
-                      ),
-                    ),
-                    child: KeyedSubtree(
-                      key: ValueKey(text),
-                      child: _body(context, theme, lines),
-                    ),
-                  ),
+                  _words(context, theme, lines),
                 ],
               ),
             ),
@@ -407,9 +436,62 @@ class _AiDaySummaryPanel extends StatelessWidget {
     );
   }
 
-  Widget _line(String line, {bool folded = false}) {
+  Widget _words(BuildContext context, ThemeData theme, List<String> lines) =>
+      AnimatedSwitcher(
+        duration: NexMotion.of(context, NexMotion.enter),
+        reverseDuration: NexMotion.of(context, NexMotion.exit),
+        switchInCurve: NexMotion.curve,
+        switchOutCurve: NexMotion.exitCurve,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: AlignmentDirectional.topStart,
+          children: [
+            for (final child in previous)
+              ExcludeSemantics(child: IgnorePointer(child: child)),
+            ?current,
+          ],
+        ),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: animation.drive(
+              Tween(begin: const Offset(0, 0.025), end: Offset.zero),
+            ),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(text),
+          child: _body(context, theme, lines),
+        ),
+      );
+
+  Future<void> _readAll(BuildContext context, List<String> lines) async {
+    final id = await nexShowSheet<String>(
+      context: context,
+      builder: (sheet) => SingleChildScrollView(
+        padding: const EdgeInsets.all(NexSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: Theme.of(sheet).textTheme.titleLarge),
+            const SizedBox(height: NexSpacing.sm),
+            for (final line in lines)
+              _line(line, openNote: (id) => Navigator.of(sheet).pop(id)),
+          ],
+        ),
+      ),
+    );
+    if (context.mounted && id != null) onOpenNote?.call(id);
+  }
+
+  Widget _line(
+    String line, {
+    bool folded = false,
+    ValueChanged<String>? openNote,
+  }) {
     final id = noteFor?.call(line);
-    final open = onOpenNote;
+    final open = openNote ?? onOpenNote;
     return _BriefLine(
       line,
       folded: folded,

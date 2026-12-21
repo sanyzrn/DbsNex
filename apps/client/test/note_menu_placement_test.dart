@@ -49,6 +49,15 @@ void main() {
         await tester.pumpWidget(h.app());
         await tester.pumpAndSettle();
 
+        // Move the scenic header away so the grid has cards on both sides
+        // of the midpoint, including at the short viewport used here.
+        if (grid) {
+          await tester.drag(
+            find.byType(CustomScrollView),
+            const Offset(0, -180),
+          );
+          await tester.pumpAndSettle();
+        }
         for (final above in [false, true]) {
           final visible = find.byType(NoteContextMenu).hitTestable();
           final anchor = above ? visible.last : visible.first;

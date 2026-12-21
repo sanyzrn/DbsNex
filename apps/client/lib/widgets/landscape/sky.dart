@@ -182,8 +182,39 @@ extension _Sky on _Scene {
   }
 
   static const bounds = Rect.fromLTWH(-128, 49, 894, 303.96);
+  // Sampled from the outline of mask zero, in the same scene coordinates.
+  static final _outline = Path()
+    ..moveTo(-128, 314)
+    ..lineTo(-44, 268)
+    ..lineTo(40, 229)
+    ..lineTo(96, 191)
+    ..lineTo(151, 163)
+    ..lineTo(179, 138)
+    ..lineTo(263, 102)
+    ..lineTo(291, 85)
+    ..lineTo(319, 65)
+    ..lineTo(347, 85)
+    ..lineTo(403, 113)
+    ..lineTo(459, 138)
+    ..lineTo(487, 162)
+    ..lineTo(515, 178)
+    ..lineTo(598, 211)
+    ..lineTo(626, 229)
+    ..lineTo(682, 251)
+    ..lineTo(766, 300)
+    ..lineTo(766, 353)
+    ..lineTo(-128, 353)
+    ..close();
+
   void peak(ui.Image? relief) {
-    if (f.plates.length != 6) return;
+    final ready = f.plates.length == 6;
+    if (home && (!ready || f.reliefOpacity < 1)) {
+      gradient(65, 305, [
+        tone(0x506295, 0xb7d2ea, 0xe8c5b8),
+        tone(0x101c41, 0x405e79, 0x473553),
+      ], path: _outline);
+    }
+    if (!ready) return;
     if (relief == null) {
       rockFace();
     } else {
@@ -191,7 +222,8 @@ extension _Sky on _Scene {
         relief,
         Rect.fromLTWH(0, 0, relief.width.toDouble(), relief.height.toDouble()),
         bounds,
-        ink(Colors.white)..filterQuality = FilterQuality.low,
+        ink(_fade(Colors.white, _ease(f.reliefOpacity)))
+          ..filterQuality = FilterQuality.low,
       );
     }
     final mist = tone(0x486689, 0xb8d8dc, 0xf0a297);

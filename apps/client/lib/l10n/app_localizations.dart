@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('fa'),
   ];
 
+  /// No description provided for @homeReadBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'Read full recap'**
+  String get homeReadBrief;
+
   /// No description provided for @homeDamavand.
   ///
   /// In en, this message translates to:

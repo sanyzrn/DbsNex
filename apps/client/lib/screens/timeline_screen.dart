@@ -356,6 +356,9 @@ class TimelineScreenState extends _TimelineStateBase
   bool _habitBriefDirty = false;
   bool _aiSummaryHasHabits = false;
   StreamSubscription<String>? _habitBriefChanges;
+  int _mountainPage = 0;
+  int _briefRefreshTurns = 0;
+  DateTime? _localBriefAt;
   bool _aiSummaryLoading = false;
 
   /// The brief's candidate set, read from the library itself on each pass

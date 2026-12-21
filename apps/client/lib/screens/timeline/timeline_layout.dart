@@ -479,7 +479,14 @@ extension _TimelineLayout on TimelineScreenState {
                                       ? NexTapGuarded(
                                           controller: _guard,
                                           child: _quietWhilePicking(
-                                            _notesToolbar(l10n),
+                                            Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: cardInset,
+                                              ),
+                                              child: ClipRect(
+                                                child: _notesToolbar(l10n),
+                                              ),
+                                            ),
                                           ),
                                         )
                                       : const SizedBox.shrink(),

@@ -213,6 +213,7 @@ void main() {
       text: 'A calm day ahead\nCall the plumber\nFinish the draft',
       dateKey: 'cached',
     );
+    await preferences.setShowDamavand(false);
     await preferences.setDaySummaryFolded(true);
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
@@ -241,9 +242,7 @@ void main() {
   // on a real, dragged 56. Since 2.8.0 it does not fold it at all: the fold
   // moved every card under a finger that was only trying to read them, and
   // the card now changes on a tap alone.
-  testWidgets('a scroll never folds the summary; only a tap does', (
-    tester,
-  ) async {
+  testWidgets('a scroll never folds the summary', (tester) async {
     await preferences.setAiDaySummary(
       text: 'A calm day ahead\nCall the plumber\nFinish the draft',
       dateKey: 'cached',
@@ -282,6 +281,7 @@ void main() {
       text: 'A calm day ahead\nCall the plumber\nFinish the draft\nRest',
       dateKey: 'cached',
     );
+    await preferences.setShowDamavand(false);
     await preferences.setDaySummaryFolded(true);
     await services.captureText('a note');
     await services.refreshTimeline();

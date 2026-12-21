@@ -5,12 +5,7 @@ part of '../timeline_screen.dart';
 /// timeline_layout.dart and timeline_ai_header.dart, which were at the size
 /// limit.
 extension _TimelineHomeChrome on TimelineScreenState {
-  static const _tagRowPadding = EdgeInsetsDirectional.fromSTEB(
-    NexSpacing.md,
-    NexSpacing.xs,
-    NexSpacing.md,
-    NexSpacing.xs,
-  );
+  static const _tagRowPadding = EdgeInsets.symmetric(vertical: NexSpacing.xs);
 
   Widget _profileMenu(AppLocalizations l10n) {
     final prefs = widget.preferences;
@@ -249,12 +244,8 @@ extension _TimelineHomeChrome on TimelineScreenState {
     // surface is the plain card it always was (2.8.2): the 2.8.1 wash of the
     // accent read as one more coloured panel on a screen of them.
     final highContrast = MediaQuery.highContrastOf(context);
-    Widget body(Widget panel) => scenic
-        ? ClipRRect(
-            borderRadius: corner,
-            child: _RecapViewport(child: panel),
-          )
-        : panel;
+    Widget body(Widget panel) =>
+        scenic ? ClipRRect(borderRadius: corner, child: panel) : panel;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: NexSpacing.md,
@@ -270,9 +261,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
         thickness: 0.6,
         laps: 1,
         strength: highContrast ? 0 : 0.4,
-        active: !_aiSummaryCollapsed && !highContrast,
+        active: !scenic && !_aiSummaryCollapsed && !highContrast,
         token: _aiSummaryExpansion,
-        playOnMount: _aiSummaryBeamPending && !highContrast,
+        playOnMount: !scenic && _aiSummaryBeamPending && !highContrast,
         onFinished: () => _aiSummaryBeamPending = false,
         // Only an explicit expansion earns a run; refreshed words do not.
         restsUnlit: true,
@@ -286,7 +277,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
           ),
           child: body(
             _AiDaySummaryPanel(
-              refresh: byModel ? _refreshBrief : null,
+              refresh: scenic || byModel ? _refreshBrief : null,
+              fixed: scenic,
+              turns: _briefRefreshTurns,
               // Keyed so a test can say "the brief is on screen" without
               // reaching for a glyph. It used to be found by its sparkle,
               // which is a thing any other surface could start wearing.
@@ -300,7 +293,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
               emptyLabel: _aiSummaryLoading
                   ? l10n.aiDaySummaryPreparing
                   : l10n.aiDaySummaryEmpty,
-              collapsed: _aiSummaryCollapsed,
+              collapsed: !scenic && _aiSummaryCollapsed,
               semanticLabel: byModel
                   ? '$semanticLabel. ${l10n.aiDaySummaryByModel}. ${l10n.homeRefreshBrief}'
                   : semanticLabel,
@@ -315,6 +308,8 @@ extension _TimelineHomeChrome on TimelineScreenState {
                       (!prefs.aiDaySummaryIncludesHabits ||
                           prefs.briefHabitsAllowed)
                   ? prefs.aiDaySummaryAt
+                  : scenic && !byModel
+                  ? _localBriefAt
                   : null,
               solarCalendar: widget.services.solarCalendar,
               noteFor: (line) => _briefLineNotes[line],
@@ -328,42 +323,4 @@ extension _TimelineHomeChrome on TimelineScreenState {
       ),
     );
   }
-}
-
-/// Show a slim thumb when more of the recap is tucked below the edge.
-/// This controller must never inherit the notes' scroll position.
-class _RecapViewport extends StatefulWidget {
-  const _RecapViewport({required this.child});
-  final Widget child;
-
-  @override
-  State<_RecapViewport> createState() => _RecapViewportState();
-}
-
-class _RecapViewportState extends State<_RecapViewport> {
-  final scroll = ScrollController(keepScrollOffset: false);
-
-  @override
-  void dispose() {
-    scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RawScrollbar(
-    controller: scroll,
-    interactive: false,
-    thumbVisibility: true,
-    thumbColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: .28),
-    radius: const Radius.circular(NexRadius.pill),
-    thickness: 2,
-    mainAxisMargin: NexSpacing.md,
-    crossAxisMargin: NexSpacing.xs,
-    child: SingleChildScrollView(
-      key: const ValueKey('home-brief-scroll'),
-      controller: scroll,
-      primary: false,
-      child: widget.child,
-    ),
-  );
 }

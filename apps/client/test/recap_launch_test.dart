@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,7 +91,9 @@ void main() {
     expect(find.text('something already here'), findsOneWidget);
     // The recap is what was missing. No model is reached for this: the cache
     // is filed under today, so the card is restored from it.
-    expect(find.text(recap), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text(recap).hitTestable(), findsOneWidget);
   });
 
   group('when the recap is worth asking for again', () {

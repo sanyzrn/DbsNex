@@ -29,7 +29,7 @@ void main() {
       },
     );
     testWidgets(
-      '$locale: the previous recap keeps its age aligned below the title',
+      '$locale: the previous recap keeps its age aligned beside the title',
       (tester) async {
         final h = await NexTestHarness.create();
         addTearDown(h.dispose);
@@ -55,16 +55,18 @@ void main() {
         );
         await tester.pumpWidget(h.app());
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+        await tester.pumpAndSettle();
         final age = find.byKey(const ValueKey('brief-updated-age'));
         final l = AppLocalizations.of(tester.element(age));
-        expect(find.text(l.briefUpdatedMinutes(20)), findsOneWidget);
+        expect(find.text('(${l.briefUpdatedMinutes(20)})'), findsOneWidget);
         final title = tester.getRect(find.text(l.aiDaySummaryPrevious));
         final timestamp = tester.getRect(age);
-        expect(timestamp.top, greaterThanOrEqualTo(title.bottom));
+        expect(timestamp.center.dy, closeTo(title.center.dy, 1));
         if (locale == 'fa') {
-          expect(timestamp.right, closeTo(title.right, 0.01));
+          expect(timestamp.right, lessThan(title.left));
         } else {
-          expect(timestamp.left, closeTo(title.left, 0.01));
+          expect(timestamp.left, greaterThan(title.right));
         }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
