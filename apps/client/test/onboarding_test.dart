@@ -335,12 +335,12 @@ void main() {
       // No name: the phrase on its own, with no dangling comma.
       expect(find.textContaining(RegExp(r'[,،]\s*$')), findsNothing);
 
+      // The opening varies by hour ("Morning, Saeed" or "Hey Saeed").
+      // Require a complete greeting around the typed name in both languages.
       await tester.enterText(find.byType(TextField).first, 'Saeed');
       await tester.pumpAndSettle();
-      expect(find.textContaining(', Saeed'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^.+ Saeed, .+$')), findsOneWidget);
 
-      // Persian places the name inside the greeting. Match the structure,
-      // not a particular time of day or punctuation before the name.
       await tester.enterText(find.byType(TextField).first, 'سعید');
       await tester.pumpAndSettle();
       expect(find.textContaining(RegExp(r'^.+سعید[، ]+.+$')), findsOneWidget);
