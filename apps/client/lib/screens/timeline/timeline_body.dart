@@ -578,13 +578,7 @@ extension _TimelineBody on TimelineScreenState {
     // used to replace the whole body whenever a filter matched nothing, taking
     // the filter row with it — so the filter that caused it could not be
     // cleared without restarting the app.
-    // Grouped by date — or, when the reader chose it, onto shelves by kind
-    // or tag (2.7.0, ADR-043). Never by hand: manual arrangement is gone (the
-    // repository's ORDER BY says why): a heading that says "Yesterday" has to
-    // be telling the truth about every row beneath it, and a hand-placed note
-    // lands wherever it was dropped. A shelf's order can move; a note's
-    // place inside it cannot.
-    //
+    // Grouped by date or arranged on type/tag shelves (ADR-043).
     final groups = _rowsCache.assemble(
       context,
       notes: _model.notes,
@@ -598,6 +592,8 @@ extension _TimelineBody on TimelineScreenState {
     final beforeLayout = _cardMorph._layout;
     final beforeGroups = _cardMorph._previousGroups;
     _cardMorph.prepare(groups, desktop: desktop);
+    final archive = _gridMotion._archiveLayoutPending;
+    _gridMotion._archiveLayoutPending = false;
     if (!desktop &&
         beforeLayout == _cardMorph._layout &&
         widget.preferences.timelineGrid &&
@@ -622,8 +618,12 @@ extension _TimelineBody on TimelineScreenState {
             screen: this,
             group: group,
             folds: _groupFoldPulse,
-            heading: () => _groupHeading(group, groups, l10n),
-            body: () => _listSliver(group, l10n, cardStrings),
+            heading: () => _listMotion(
+              group.key,
+              '#heading',
+              _groupHeading(group, groups, l10n),
+            ),
+            body: () => _listSliver(group, l10n, cardStrings, archive: archive),
           ),
       ],
       if (_model.notes.isEmpty)
@@ -647,14 +647,12 @@ extension _TimelineBody on TimelineScreenState {
   Widget _listSliver(
     _NoteGroup group,
     AppLocalizations l10n,
-    NexCardStrings cardStrings,
-  ) => _TimelineList(
-    // Filtering already crossfades a snapshot of the old rows. Mount the
-    // new filtered list directly rather than splicing every row through
-    // SliverAnimatedList, which briefly builds both sets of cards.
+    NexCardStrings cardStrings, {
+    required bool archive,
+  }) => _TimelineList(
     key: ValueKey(_homeFilterKey),
     rows: group.rows,
-    preservePinPosition: _cardMorph.preservingPins,
+    preservePinPosition: _cardMorph.preservingPins || archive,
     canAnimatePinDeparture: (row) {
       final anchor = _cardMorph.anchor;
       final id = row.note?.id;
@@ -680,7 +678,7 @@ extension _TimelineBody on TimelineScreenState {
     builder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
       final note = row.note!;
-      return _rowWidget(
+      final tile = _rowWidget(
         note,
         group: group,
         primary: row.primary,
@@ -748,6 +746,7 @@ extension _TimelineBody on TimelineScreenState {
           );
         },
       );
+      return _listMotion(group.key, note.id, tile);
     },
   );
 

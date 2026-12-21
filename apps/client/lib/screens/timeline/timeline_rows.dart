@@ -284,7 +284,6 @@ extension _TimelineRows on TimelineScreenState {
   /// refreshing) no longer rebuilds every card on screen with it.
   void _onModelChange() {
     if (!mounted) return;
-    _syncHomeScrollWithFilter();
     if (_selected.isNotEmpty && _model.all != null) {
       _selected.removeWhere((id) => _model.byId(id) == null);
     }
@@ -300,6 +299,8 @@ extension _TimelineRows on TimelineScreenState {
     if (kind == TimelineChange.notes || kind == TimelineChange.filters) {
       _fadeOnViewChange();
     }
+    // Capture the old card positions before moving to the new viewport.
+    _syncHomeScrollWithFilter();
     // The first notes of a launch arrive the way a search's results do —
     // eased in over the placeholders they replace, once — rather than being
     // there on one frame where grey bars were on the last.

@@ -49,8 +49,7 @@ class _CardMorph {
 
   void dispose() => _clock?.dispose();
 
-  // Make space for the next column slightly before the rows come together.
-  // Reversing runs the same path backwards. Both ends settle together.
+  // Make room for the next column slightly before the rows come together.
   static Rect path(Rect from, Rect to, double t) {
     final turn = (from.width - to.width).sign * t * (1 - t);
     final across = t + 0.85 * turn;
@@ -81,8 +80,7 @@ class _CardMorph {
       return false;
     }
 
-    // Only the small Pin shelf is inspected on unchanged membership.
-    // A pin or unpin moves an existing note, unlike an import or deletion.
+    // Pinning moves an existing note between groups.
     final previous = _pinsIn(oldGroups);
     final current = _pinsIn(groups);
     final added = current.difference(previous);
@@ -97,21 +95,17 @@ class _CardMorph {
     return newlyPinned.isNotEmpty || _unpin.ids.isNotEmpty;
   }
 
-  Set<String> _pinsIn(List<_NoteGroup> groups) {
-    for (final group in groups) {
-      if (group.key == 'pinned') return group.noteIndices.keys.toSet();
-    }
-    return const {};
-  }
+  Set<String> _pinsIn(List<_NoteGroup> groups) => {
+    for (final group in groups)
+      if (group.key == 'pinned') ...group.noteIndices.keys,
+  };
 
   void prepare(List<_NoteGroup> groups, {required bool desktop}) {
+    final archive = screen._gridMotion._archiveLayoutPending;
     final context = screen.context;
     final prefs = screen.widget.preferences;
-    final next = (
-      prefs.timelineGrid,
-      NexCardDensity.of(context),
-      prefs.timelineArrangement,
-    );
+    final density = NexCardDensity.of(context);
+    final next = (prefs.timelineGrid, density, prefs.timelineArrangement);
     final before = _layout;
     _layout = desktop ? null : next;
     final pinChanged = _pinsChanged(groups);
@@ -119,13 +113,10 @@ class _CardMorph {
     final reduce = MediaQuery.disableAnimationsOf(context);
     final keepUnpinMotion = !desktop && !reduce && !layoutChanged;
     _unpin.prepare(screen, groups, enabled: keepUnpinMotion);
+    if (reduce && screen._gridMotion.progress < 1) screen._gridMotion.reset();
     if ((desktop || reduce) && _moving.isNotEmpty) reset();
-    if (desktop ||
-        before == null ||
-        cards.isEmpty ||
-        (!layoutChanged && !pinChanged)) {
-      return;
-    }
+    if (desktop || before == null || cards.isEmpty) return;
+    if (!layoutChanged && !pinChanged && !archive) return;
     final animate = layoutChanged && !reduce;
 
     final line = screen._stickyLine.currentContext?.findRenderObject();
@@ -227,7 +218,15 @@ class _CardMorph {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       preservingPins = false;
       _collecting = false;
-      anchor = null;
+      // Even a zero-duration removal above the cache can update the
+      // SliverAnimatedList indices on the following frame.
+      if (archive && !prefs.timelineGrid && anchor != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (identical(anchor, reading)) anchor = null;
+        });
+      } else {
+        anchor = null;
+      }
       _indices = const {};
       _origins.clear();
       if (!screen.mounted) return;
@@ -249,8 +248,7 @@ class _CardMorph {
     return start;
   }
 
-  // Correct in the viewport's own layout loop, before even the first paint.
-  // A far-away row gets one estimate, then we use its actual laid-out top.
+  // Correct in layout before paint, estimating until the row is mounted.
   double? alignAnchor(_RenderGroupReveal body) {
     final a = anchor!;
     if (++_attempts > 3) return null;

@@ -208,7 +208,10 @@ class NexServices {
       _preferences.effectiveAiCapabilities.transcription &&
       _preferences.aiProvider.isUsable &&
       _preferences.aiProvider.supportsTranscription;
-
+  final _archiveTimelineChanges =
+      StreamController<({List<String> ids, bool visible})>.broadcast(
+        sync: true,
+      );
   final _timelineController =
       StreamController<({List<Note> notes, bool windowOnly})>.broadcast();
 
@@ -782,6 +785,7 @@ class NexServices {
       await flight.timeout(_disposeGrace, onTimeout: () {});
     }
     _scheduledTimer?.cancel();
+    await _archiveTimelineChanges.close();
     await _timelineController.close();
     await _cycleController.close();
     await _planController.close();

@@ -175,7 +175,7 @@ class _RecurringAttachmentsState extends State<RecurringAttachments> {
   }
 
   Future<void> _open(Note note) async {
-    final result = await nexShowSheet<DetailResult>(
+    final result = await nexShowNoteDepthSheet<DetailResult>(
       context: context,
       builder: (_) =>
           NoteDetailSheet(services: widget.services, noteId: note.id),

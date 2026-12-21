@@ -374,23 +374,24 @@ class _NexDockActionState extends State<NexDockAction> {
       child: Semantics(
         button: true,
         label: widget.tooltip,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: AnimatedScale(
-                scale: _pressed ? 0.86 : 1,
-                duration: NexMotion.of(
-                  context,
-                  _pressed ? NexMotion.fast : NexMotion.pop,
-                ),
-                curve: _pressed ? NexMotion.curve : NexMotion.popCurve,
-                child: Icon(widget.icon, size: 22),
-              ),
+        child: Center(
+          child: AnimatedScale(
+            scale: _pressed ? 0.86 : 1,
+            duration: NexMotion.of(
+              context,
+              _pressed ? NexMotion.fast : NexMotion.pop,
             ),
-            if (widget.badge case final mark?)
-              PositionedDirectional(top: 9, end: 9, child: mark),
-          ],
+            curve: _pressed ? NexMotion.curve : NexMotion.popCurve,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(widget.icon, size: 22),
+                // Anchor to the glyph, not the wider dock hit target.
+                if (widget.badge case final mark?)
+                  PositionedDirectional(top: -3, end: -3, child: mark),
+              ],
+            ),
+          ),
         ),
       ),
     ),

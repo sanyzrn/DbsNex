@@ -4,8 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:nex_ui/nex_ui.dart';
+import 'package:nex_ui/widgets/nex_note_depth.dart';
 
 import 'dismiss_on_overscroll.dart';
+
+export 'package:nex_ui/widgets/nex_note_depth.dart';
 
 export 'package:nex_ui/nex_ui.dart' show NexAlertDialog;
 
@@ -295,11 +298,46 @@ Future<T?> nexShowSheet<T>({
             padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
             child: MediaQuery(
               data: media.copyWith(viewInsets: EdgeInsets.zero),
-              child: framed,
+              child: NexNoteDepthSurface(child: framed),
             ),
           );
         },
       );
+
+/// A note detail only moves the surface it was opened from. All other
+/// sheets keep their current transitions, including desktop panels.
+Future<T?> nexShowNoteDepthSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  NexNoteDepthSurfaceState? source,
+  bool customAccent = false,
+}) {
+  final behind = NexDesktopScope.isDesktop(context)
+      ? null
+      : source ?? NexNoteDepthSurfaceState.maybeOf(context);
+  const navy = Color(0x5C051730);
+  final tone = HSLColor.fromColor(navy);
+  final accent = HSLColor.fromColor(Theme.of(context).colorScheme.primary);
+  final scrim = customAccent
+      ? tone
+            .withHue(accent.hue)
+            .withSaturation(math.min(accent.saturation, tone.saturation))
+            .toColor()
+      : navy;
+  ModalRoute<dynamic>? tracked;
+  return nexShowSheet<T>(
+    context: context,
+    barrierColor: behind == null ? null : scrim,
+    builder: (sheetContext) {
+      final route = ModalRoute.of(sheetContext);
+      if (route != null && !identical(route, tracked)) {
+        tracked = route;
+        behind?.follow(route);
+      }
+      return builder(sheetContext);
+    },
+  );
+}
 
 /// Runs the editor's existing PopScope handler. A swipe waits for this
 /// decision before either completing the exit or restoring the drag position.

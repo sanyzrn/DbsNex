@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../tokens/nex_tokens.dart';
 import 'nex_bottom_gesture_shield.dart';
 import 'nex_desktop_scope.dart';
+import 'nex_note_depth.dart';
 import 'nex_route_background.dart';
 
 /// A page route that keeps the route below paintable during a full-width
@@ -88,7 +89,8 @@ class NexPageRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final page = builder(context);
+    // Build under the scope so opening details can find the immediate page.
+    final page = NexNoteDepthSurface(child: Builder(builder: builder));
     // In a wide window a page keeps to a reading width (docs/27-desktop.md).
     final desktop = NexDesktopScope.maybeOf(context);
     return desktop == null

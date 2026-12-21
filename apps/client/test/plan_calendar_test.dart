@@ -432,13 +432,9 @@ void main() {
           await harness.preferences.setDailyNudge(true);
           await harness.preferences.setDailyNudgeMinutes(8 * 60);
 
-          await tester.pumpWidget(
-            MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: RecurringScreen(services: harness.services, asPlan: true),
-            ),
-          );
+          await tester.pumpWidget(harness.app());
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Plan'));
           await tester.pumpAndSettle();
 
           await selectPlanDay(tester, agendaTime, 4);
@@ -491,6 +487,14 @@ void main() {
           expect(find.text('Draft invoice'), findsOneWidget);
           await tapVisible(find.text('Draft invoice'));
           expect(find.byType(NoteDetailSheet), findsOneWidget);
+          final calendarDepth = find.ancestor(
+            of: find.byType(RecurringCalendar),
+            matching: find.byKey(const ValueKey('note-depth-source')),
+          );
+          expect(
+            tester.widget<Transform>(calendarDepth).transform.entry(0, 0),
+            closeTo(.965, .0001),
+          );
           expect((await harness.services.listSetAside()).length, 1);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
