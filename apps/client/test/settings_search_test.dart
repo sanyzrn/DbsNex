@@ -49,9 +49,7 @@ void main() {
   Finder searchField() => find.byType(TextField).first;
 
   for (final locale in ['en', 'fa']) {
-    testWidgets('flick previews and hold choices in $locale', (
-      tester,
-    ) async {
+    testWidgets('flick previews and hold choices in $locale', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(disableAnimations: locale == 'fa');
       addTearDown(
