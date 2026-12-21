@@ -135,6 +135,13 @@ void main() {
       expect(find.text(l.noteEmoji), findsOneWidget);
       await tester.tap(find.text(l.noteEmoji));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('note-emoji-pick-🔥')),
+          matching: find.byKey(const ValueKey('note-mark-selected')),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey('note-emoji-pick-🔥')));
       await tester.pumpAndSettle();
       expect((await h.services.getById(note.id))!.hasFireMark, isFalse);

@@ -325,16 +325,39 @@ Future<T?> nexShowNoteDepthSheet<T>({
             .toColor()
       : navy;
   ModalRoute<dynamic>? tracked;
+  final content = GlobalKey();
+  // Measure only after layout and when the content changes size (for
+  // example, a photo replaces its placeholder), never on animation ticks.
+  void measure(ModalRoute<dynamic> route) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = content.currentContext?.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) {
+        behind?.updateCover(route, box.size);
+      }
+    });
+  }
+
   return nexShowSheet<T>(
     context: context,
     barrierColor: behind == null ? null : scrim,
     builder: (sheetContext) {
       final route = ModalRoute.of(sheetContext);
-      if (route != null && !identical(route, tracked)) {
+      if (route == null || behind == null) return builder(sheetContext);
+      if (!identical(route, tracked)) {
         tracked = route;
-        behind?.follow(route);
+        behind.follow(route);
+        measure(route);
       }
-      return builder(sheetContext);
+      return NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (notification) {
+          measure(route);
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(
+          key: content,
+          child: builder(sheetContext),
+        ),
+      );
     },
   );
 }

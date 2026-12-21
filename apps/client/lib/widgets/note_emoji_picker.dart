@@ -281,6 +281,13 @@ class _ChoiceState extends State<_Choice> {
   @override
   Widget build(BuildContext context) {
     final selected = widget.selected;
+    final colors = Theme.of(context).colorScheme;
+    final useInk =
+        selected &&
+        (MediaQuery.highContrastOf(context) ||
+            nexContrastRatio(colors.primary, colors.surfaceContainerHigh) < 3 ||
+            nexContrastRatio(colors.primary, colors.onPrimary) < 3);
+    final accent = useInk ? colors.onSurface : colors.primary;
     return Semantics(
       button: true,
       selected: selected,
@@ -301,22 +308,50 @@ class _ChoiceState extends State<_Choice> {
                 : _pressed
                 ? .88
                 : 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected
-                    ? Theme.of(context).colorScheme.primaryContainer
-                    : null,
-              ),
-              child: SizedBox.square(
-                dimension: 40,
-                child: Center(
-                  child: Text(
+            child: SizedBox.square(
+              dimension: 40,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  if (selected)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: accent.withValues(alpha: .14),
+                          border: Border.all(color: accent, width: 1.5),
+                        ),
+                      ),
+                    ),
+                  Text(
                     widget.emoji,
                     textScaler: TextScaler.noScaling,
                     style: const TextStyle(fontSize: 24, height: 1.15),
                   ),
-                ),
+                  if (selected)
+                    PositionedDirectional(
+                      end: -1,
+                      bottom: -1,
+                      child: ExcludeSemantics(
+                        child: DecoratedBox(
+                          key: const ValueKey('note-mark-selected'),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: accent,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Icon(
+                              Icons.check_rounded,
+                              size: 12,
+                              color: useInk ? colors.surface : colors.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
