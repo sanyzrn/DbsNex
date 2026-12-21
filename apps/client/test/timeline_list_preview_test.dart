@@ -351,7 +351,7 @@ void main() {
       ]) {
         await h.db.addTag(noteId: note.id, name: name, color: color);
       }
-      await h.db.setUrgent(note.id, true);
+      await h.db.setNoteEmoji(note.id, '🔥');
       await h.db.setDueAt(note.id, due);
       await h.db.attachmentAdd(
         note.id,
@@ -371,7 +371,7 @@ void main() {
       return [
         for (var i = 0; i < 3; i++)
           rect('note-tag-dot-$i').shift(-circle.center),
-        for (final status in ['attachment', 'urgent', 'reminder'])
+        for (final status in ['attachment', 'reminder'])
           rect('note-status-orbit-$status').shift(-circle.center),
       ];
     }

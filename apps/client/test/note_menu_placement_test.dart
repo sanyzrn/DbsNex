@@ -4,6 +4,7 @@ import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/hold_menu.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/note_context_menu.dart';
+import 'package:nex_client/widgets/note_emoji_picker.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -65,12 +66,57 @@ void main() {
           await tester.longPress(anchor);
           await tester.pumpAndSettle();
           expect(find.text(l10n.copy), findsOneWidget);
+          final panel = tester.getRect(find.byType(NexMenuPanel));
+          final strip = tester.getRect(find.byType(NoteEmojiStrip));
+          expect(panel.width, inInclusiveRange(180, 198));
+          expect(strip.width, 192);
+          expect(strip.center.dx, closeTo(panel.center.dx, .01));
+          expect(strip.bottom, lessThan(panel.top));
           expect(tester.element(child), same(element));
           separated(
             tester,
             insets.deflateRect(tester.getRect(child)),
             above: above,
           );
+          final lifted = tester.getRect(child);
+          final more = find.byKey(const ValueKey('note-emoji-more'));
+          final fire = tester.getCenter(
+            find.byKey(const ValueKey('note-emoji-quick-🔥')),
+          );
+          await tester.tap(more);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 60));
+          final opening = tester.getRect(find.byType(NoteEmojiStrip));
+          expect(opening.topLeft, strip.topLeft);
+          expect(opening.height, greaterThan(strip.height));
+          await tester.pumpAndSettle();
+          final expanded = tester.getRect(find.byType(NoteEmojiStrip));
+          expect(expanded.topLeft, strip.topLeft);
+          expect(expanded.width, strip.width);
+          expect(expanded.height, 5 * nexMinTapTarget);
+          expect(
+            tester.getCenter(find.byKey(const ValueKey('note-emoji-pick-🔥'))),
+            fire,
+          );
+          expect(tester.getRect(child), lifted);
+          expect(tester.element(child), same(element));
+          expect(find.byType(BottomSheet), findsNothing);
+          expect(find.byType(MenuItemButton).hitTestable(), findsNothing);
+          expect(
+            find.byKey(const ValueKey('note-emoji-pick-🎉')).hitTestable(),
+            findsOneWidget,
+          );
+          if (above) {
+            await tester.binding.handlePopRoute();
+          } else {
+            // The faded menu should not dispatch the action underneath.
+            await tester.tapAt(Offset(panel.center.dx, panel.bottom - 24));
+          }
+          await tester.pumpAndSettle();
+          expect(tester.getRect(find.byType(NoteEmojiStrip)), strip);
+          expect(tester.getRect(find.byType(NexMenuPanel)), panel);
+          expect(more.hitTestable(), findsOneWidget);
+          expect(find.text(l10n.copy).hitTestable(), findsOneWidget);
           await tester.tapAt(const Offset(4, 350));
           await tester.pumpAndSettle();
           expect(find.byType(NexMenuPanel), findsNothing);
@@ -178,6 +224,53 @@ void main() {
     }
   }
 
+  testWidgets('a short menu scrolls all emoji in place with motion disabled', (
+    tester,
+  ) async {
+    phone(tester);
+    final picks = <String?>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Center(
+            child: NoteContextMenu(
+              onEmoji: picks.add,
+              emoji: '🎉',
+              entries: [
+                NoteMenuEntry(
+                  NexHoldAction.select,
+                  () => fail('hidden action'),
+                ),
+              ],
+              child: const Text('hold'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.longPress(find.text('hold'));
+    await tester.pumpAndSettle();
+    final strip = find.byType(NoteEmojiStrip);
+    final origin = tester.getTopLeft(strip);
+    await tester.tap(find.byKey(const ValueKey('note-emoji-more')));
+    await tester.pump();
+    expect(tester.getTopLeft(strip), origin);
+    expect(tester.widget<NoteEmojiStrip>(strip).progress, 1);
+    final last = find.byKey(const ValueKey('note-emoji-pick-🎉'));
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(picks, [null]);
+    expect(strip, findsNothing);
+  });
+
   testWidgets('oversized preview fits and all actions stay reachable at 2x', (
     tester,
   ) async {
@@ -198,6 +291,7 @@ void main() {
           body: Align(
             alignment: Alignment.bottomCenter,
             child: NoteContextMenu(
+              onEmoji: (_) {},
               entries: [
                 for (final action in NexHoldAction.values)
                   NoteMenuEntry(

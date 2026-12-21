@@ -16,7 +16,7 @@ Note _note(
   type: type,
   content: type == NoteType.text ? body ?? id : null,
   caption: caption,
-  isUrgent: urgent,
+  emoji: urgent ? '🔥' : null,
   createdAt: created,
   updatedAt: created,
   deletedAt: deleted,

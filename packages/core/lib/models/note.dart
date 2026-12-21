@@ -1,6 +1,7 @@
 import '../files/file_kind.dart';
 import '../text/code_snippet.dart';
 import 'checklist.dart';
+import 'note_emoji.dart';
 import 'tag.dart';
 
 /// Note types. Generic `file` ships in Phase 2 (ADR-008 deferred out of v1).
@@ -92,7 +93,7 @@ class Note {
     required this.syncState,
     this.tags = const [],
     this.pinnedAt,
-    this.isUrgent = false,
+    this.emoji,
     this.setAsideAt,
     this.setAsideUntil,
     this.dueAt,
@@ -153,8 +154,9 @@ class Note {
   /// that means anything to another device or survives a JSON export.
   final DateTime? pinnedAt;
 
-  /// A local importance mark. It never changes timeline ordering or Pin.
-  final bool isUrgent;
+  /// One local reaction. Only fire participates in recap and nudge priority.
+  final String? emoji;
+  bool get hasFireMark => emoji == NoteEmoji.fire;
 
   /// When this note was put to one side, or null.
   ///
@@ -440,7 +442,8 @@ class Note {
     SyncState? syncState,
     List<Tag>? tags,
     DateTime? pinnedAt,
-    bool? isUrgent,
+    String? emoji,
+    bool clearEmoji = false,
     bool clearPinnedAt = false,
     DateTime? setAsideAt,
     DateTime? setAsideUntil,
@@ -492,7 +495,7 @@ class Note {
       // reminder disappeared", days later, with no error and no diff to
       // point at.
       pinnedAt: clearPinnedAt ? null : (pinnedAt ?? this.pinnedAt),
-      isUrgent: isUrgent ?? this.isUrgent,
+      emoji: clearEmoji ? null : emoji ?? this.emoji,
       setAsideAt: clearSetAside ? null : (setAsideAt ?? this.setAsideAt),
       setAsideUntil: clearSetAside
           ? null
@@ -557,7 +560,11 @@ class Note {
       rev: row['rev']! as int,
       syncState: SyncState.fromWire(row['sync_state']! as String),
       tags: tags,
-      isUrgent: row['is_urgent'] == 1 || row['is_urgent'] == true,
+      emoji: row.containsKey('emoji')
+          ? row['emoji'] as String?
+          : (row['is_urgent'] == 1 || row['is_urgent'] == true
+                ? NoteEmoji.fire
+                : null),
       dueAt: (row['due_at'] as String?) != null
           ? DateTime.parse(row['due_at']! as String).toUtc()
           : null,
@@ -623,7 +630,7 @@ bool nexSameNote(Note a, Note b) {
       a.durationMs != b.durationMs ||
       a.mimeType != b.mimeType ||
       a.pinnedAt != b.pinnedAt ||
-      a.isUrgent != b.isUrgent ||
+      a.emoji != b.emoji ||
       a.setAsideAt != b.setAsideAt ||
       a.setAsideUntil != b.setAsideUntil ||
       a.dueAt != b.dueAt ||

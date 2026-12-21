@@ -19,7 +19,6 @@ NexCardStrings nexCardStrings(
 }) {
   final l10n = AppLocalizations.of(context);
   return NexCardStrings(
-    urgentLabel: l10n.urgent,
     selectLabel: l10n.selectNotes,
     checklistProgress: (done, total) => l10n.checklistProgress(done, total),
     playLabel: l10n.cardPlay,

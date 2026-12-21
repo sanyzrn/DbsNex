@@ -142,7 +142,7 @@ void main() {
           .releaseDue(now.add(const Duration(hours: 1)))
           .single;
       expect(arrived.title, 'A heading kept');
-      expect(arrived.isUrgent, isTrue);
+      expect(arrived.hasFireMark, isTrue);
       expect(arrived.summaryText, 'a model summary kept');
       expect(arrived.ocrText, 'words read off a photo');
       expect(arrived.transcriptText, 'words read out loud');

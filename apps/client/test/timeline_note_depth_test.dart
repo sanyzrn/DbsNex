@@ -26,7 +26,8 @@ void main() {
                   builder: (context) => TextButton(
                     onPressed: () => nexShowNoteDepthSheet<void>(
                       context: context,
-                      builder: (_) => const Text('A detail'),
+                      builder: (_) =>
+                          const SizedBox(height: 220, child: Text('A detail')),
                     ),
                     child: const Text('Open detail'),
                   ),
@@ -57,6 +58,19 @@ void main() {
     expect(scale(parent), inExclusiveRange(.965, 1));
     await tester.pumpAndSettle();
     expect(scale(parent), closeTo(.965, .0001));
+    final handle = find.byType(NexSheetHandle).last;
+    final drag = await tester.startGesture(tester.getCenter(handle));
+    await drag.moveBy(const Offset(0, 22));
+    await drag.moveBy(const Offset(0, 10));
+    await tester.pump();
+    expect(scale(parent), inExclusiveRange(.965, 1));
+    expect(scale(home), 1);
+    await tester.pump(const Duration(milliseconds: 350));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(find.text('A detail'), findsOneWidget);
+    expect(scale(parent), closeTo(.965, .0001));
+    expect(scale(home), 1);
     Navigator.of(tester.element(find.text('A detail'))).pop();
     await tester.pumpAndSettle();
     expect(scale(parent), 1);

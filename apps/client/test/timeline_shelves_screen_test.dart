@@ -341,20 +341,27 @@ void main() {
       expect(turns, isNot(contains(-0.25)));
     });
 
-    testWidgets('See all fades the shelf in instead of cutting to it', (
-      tester,
-    ) async {
-      await setUpLibrary();
-      await open(tester);
-      await tester.tap(find.byKey(const ValueKey('shelf-more-type:text')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 40));
-      final fades = tester
-          .widgetList<SliverFadeTransition>(find.byType(SliverFadeTransition))
-          .map((f) => f.opacity.value);
-      expect(fades.any((v) => v > 0 && v < 1), isTrue);
-      await tester.pumpAndSettle();
-      expect(heading('Links'), findsNothing);
-    });
+    testWidgets(
+      'See all brings in the extra cards while keeping the preview visible',
+      (tester) async {
+        await setUpLibrary();
+        await open(tester);
+        await tester.tap(find.byKey(const ValueKey('shelf-more-type:text')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        final extra = find.text('written 0');
+        final kept = find.text('written 7');
+        final arrivingWidth = tester.getRect(extra).width;
+        final keptWidth = tester.getRect(kept).width;
+        expect(
+          find.byKey(const ValueKey('timeline-view-dissolve')),
+          findsNothing,
+        );
+        await tester.pumpAndSettle();
+        expect(arrivingWidth, inExclusiveRange(0, tester.getRect(extra).width));
+        expect(keptWidth, closeTo(tester.getRect(kept).width, .01));
+        expect(heading('Links'), findsNothing);
+      },
+    );
   });
 }

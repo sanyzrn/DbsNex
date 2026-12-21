@@ -160,14 +160,8 @@ abstract final class NexDailyNudgeContent {
                 ? note.displayText!
                 : note.originalFilename ?? '');
       final title = quoted(titled.trim().isEmpty ? typeLabel : titled);
-      if (note.isUrgent) {
-        add(
-          0,
-          _Kind.urgent,
-          note.updatedAt,
-          note.id,
-          persian ? 'فوری: $title' : 'Urgent: $title',
-        );
+      if (note.hasFireMark) {
+        add(0, _Kind.urgent, note.updatedAt, note.id, '🔥 $title');
       }
       // **Done** answers this day's occurrence, not the reminder. [dueAt]
       // stays on the note, so a repeating reminder comes back at its own time
@@ -242,7 +236,7 @@ abstract final class NexDailyNudgeContent {
       for (final item in attention.ideas) {
         if (item.score <= 0 || item.noteId == null) continue;
         final note = notesById[item.noteId];
-        if (note == null || note.isUrgent) continue;
+        if (note == null || note.hasFireMark) continue;
         final text = item.title.trim();
         if (text.runes.length < 16) continue;
         add(
@@ -350,14 +344,14 @@ abstract final class NexDailyNudgeContent {
     final unfinished = count(_Kind.unfinished);
     final parts = persian
         ? [
-            if (urgent > 0) '${n(urgent)} فوری',
+            if (urgent > 0) '🔥 ${n(urgent)}',
             if (overdue > 0) '${n(overdue)} عقب‌افتاده',
             if (today > 0) '${n(today)} برای امروز',
             if (soon > 0 && today == 0) '${n(soon)} در راه',
             if (unfinished > 0) '${n(unfinished)} فهرست ناتمام',
           ]
         : [
-            if (urgent > 0) '${n(urgent)} urgent',
+            if (urgent > 0) '🔥 ${n(urgent)}',
             if (overdue > 0) '${n(overdue)} overdue',
             if (today > 0) '${n(today)} today',
             if (soon > 0 && today == 0) '${n(soon)} coming up',

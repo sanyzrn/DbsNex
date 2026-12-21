@@ -334,7 +334,7 @@ void main() {
           dateKey: '2026-11-03',
         );
         final note = (await h.db.captureText('urgent-plan'))!;
-        await h.db.setUrgent(note.id, true);
+        await h.db.setNoteEmoji(note.id, '🔥');
         await h.preferences.setDailyNudge(true);
         expect(await h.services.updateDailyNudge(), isNull);
         expect(plans, hasLength(1));
@@ -353,7 +353,7 @@ void main() {
           hasLength(1),
           reason: 'unchanged input does not reschedule',
         );
-        await h.services.setUrgent(note.id, false);
+        await h.services.setNoteEmoji(note.id, null);
         await h.services.updateDailyNudge();
         expect(plans, hasLength(2));
         expect(

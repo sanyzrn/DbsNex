@@ -370,18 +370,26 @@ extension TimelineCommands on TimelineScreenState {
       if (!wasActive) {
         _homeOffsetBeforeFilter = _scroll.hasClients ? _scroll.offset : 0;
       }
-      _jumpHomeScrollAfterFrame(0);
+      _positionFilter(0);
       return;
     }
     final restore = _homeOffsetBeforeFilter;
     _homeOffsetBeforeFilter = null;
-    if (wasActive && restore != null) _jumpHomeScrollAfterFrame(restore);
+    if (wasActive && restore != null) _positionFilter(restore);
   }
 
-  /// Jumps home after the rows for the new filter or view have been laid
-  /// out. Rows restored by clearing a filter arrive with a size animation,
-  /// so the list is still growing after the first frame: keep following the
-  /// same clamp until the extent reaches the saved place.
+  // Set the offset before the first layout, or a full frame of unrelated
+  // rows appears before the filter opens or returns to the saved place.
+  void _positionFilter(double offset) {
+    if (_scroll.positions.length != 1) return;
+    final position = _scroll.position;
+    if (position.userScrollDirection != ScrollDirection.idle) return;
+    _homeScrollJump++;
+    if ((position.pixels - offset).abs() > 0.5) position.jumpTo(offset);
+  }
+
+  /// Search replaces the scroll contents. Wait until Home has laid out
+  /// its rows and the saved position is reachable again.
   void _jumpHomeScrollAfterFrame(double offset) {
     final generation = ++_homeScrollJump;
     double? lastMaxExtent;

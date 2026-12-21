@@ -361,11 +361,13 @@ void main() {
     expect(tester.getTopLeft(face(noteId)).dy, closeTo(before, 5));
   });
 
-  testWidgets('a tag: a crossfade, onto the notes it narrows to', (
+  testWidgets('a tag moves survivors and fades only the outgoing cards', (
     tester,
   ) async {
     await open(tester);
     expect(find.byType(NoteCard), findsNWidgets(6));
+    final kept = face(ids[3]);
+    final before = tester.getTopLeft(kept);
     await tester.tap(
       find.descendant(
         of: find.byType(TagFilterRow),
@@ -373,23 +375,23 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    expect(dissolve, findsOneWidget);
-    // The picture represents the outgoing notes; do not keep live copies.
-    expect(find.byType(NoteCard), findsNWidgets(3));
-    final canvas = _DissolveCanvas();
-    tester
-        .widget<CustomPaint>(dissolve)
-        .painter!
-        .paint(canvas, tester.getSize(dissolve));
-    expect(canvas.pixels, lessThanOrEqualTo(602000));
-    expect(
-      canvas.destination.top,
-      greaterThan(0),
-      reason: 'crop the live header out of the picture',
-    );
-    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(kept), offsetMoreOrLessEquals(before));
+    await tester.pump(const Duration(milliseconds: 145));
+    final during = tester.getTopLeft(kept);
     expect(dissolve, findsNothing);
+    expect(bodyOpacity(tester), 1);
+    expect(find.byType(NoteCard), findsNWidgets(3));
+    final departures = find.byKey(const ValueKey('timeline-card-departures'));
+    final canvas = _DepartureCanvas();
+    tester
+        .widget<CustomPaint>(departures)
+        .painter!
+        .paint(canvas, tester.getSize(departures));
+    expect(canvas.pixels, inInclusiveRange(1, 602000));
+    expect(canvas.clip.top, greaterThan(0));
+    await tester.pumpAndSettle();
+    final after = tester.getTopLeft(kept);
+    expect(during.dy, inExclusiveRange(after.dy, before.dy));
     expect(find.byType(NoteCard), findsNWidgets(3));
   });
 
@@ -454,13 +456,25 @@ void main() {
   });
 }
 
-class _DissolveCanvas extends Fake implements Canvas {
-  late int pixels;
-  late Rect destination;
+class _DepartureCanvas extends Fake implements Canvas {
+  int pixels = 0;
+  late Rect clip;
+
+  @override
+  void save() {}
+  @override
+  void restore() {}
+  @override
+  void clipRect(
+    Rect rect, {
+    ui.ClipOp clipOp = ui.ClipOp.intersect,
+    bool doAntiAlias = true,
+  }) {
+    clip = rect;
+  }
 
   @override
   void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {
-    pixels = image.width * image.height;
-    destination = dst;
+    pixels += image.width * image.height;
   }
 }

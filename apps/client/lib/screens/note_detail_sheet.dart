@@ -1,6 +1,7 @@
 import '../platform/crash_reporter.dart';
 import '../widgets/card_audio.dart';
 import '../widgets/folded_note.dart';
+import '../widgets/note_emoji_picker.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -642,19 +643,14 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
                     // sheet — repeating them here duplicated an action that
                     // was never out of reach.
                     [
+                      _DetailAction(
+                        icon: Icons.emoji_emotions_outlined,
+                        label: l10n.noteEmoji,
+                        onPressed: _pickEmoji,
+                      ),
                       // An archived note is off the home screen: pinning it
                       // to the top of that screen, or opening its card up
                       // there, means nothing until it is back (2.3.0).
-                      // Filled while it is on, as Pin is (2.6.28).
-                      _DetailAction(
-                        icon: note.isUrgent
-                            ? Icons.local_fire_department
-                            : Icons.local_fire_department_outlined,
-                        label: note.isUrgent
-                            ? l10n.removeUrgent
-                            : l10n.markUrgent,
-                        onPressed: _toggleUrgent,
-                      ),
                       if (!note.isSetAside())
                         _DetailAction(
                           icon: note.pinnedAt != null

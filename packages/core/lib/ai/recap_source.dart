@@ -156,7 +156,7 @@ List<(String, String?)> _recapLines(
   // group, keep the existing date order rather than adding numeric weights.
   final urgent = [
     for (final note in live)
-      if (note.isUrgent) note,
+      if (note.hasFireMark) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
   // Separate passes rather than one sort with a composite key: the groups are
@@ -165,15 +165,15 @@ List<(String, String?)> _recapLines(
   // that is a comparator nobody can read.
   final due = [
     for (final note in live)
-      if (!note.isUrgent && note.dueAt != null) note,
+      if (!note.hasFireMark && note.dueAt != null) note,
   ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
   final open = [
     for (final note in live)
-      if (!note.isUrgent && note.dueAt == null && unfinished(note)) note,
+      if (!note.hasFireMark && note.dueAt == null && unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   final rest = [
     for (final note in live)
-      if (!note.isUrgent && note.dueAt == null && !unfinished(note)) note,
+      if (!note.hasFireMark && note.dueAt == null && !unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
   final pressing = <(String, String?)>[];
@@ -251,7 +251,7 @@ List<(String, String?)> _recapLines(
         ? '${note.id}|${note.dueAt?.toUtc().toIso8601String() ?? ''}|'
               '${waiting(note) ? '${note.dueAt!.toUtc().isBefore(at) ? 'overdue' : 'upcoming'}|${_dayGap(local, zoned(note.dueAt!))}' : ''}'
         : _when(note, local, zoned, due: waiting(note));
-    return '$when | ${note.isUrgent ? 'URGENT ' : ''}${_kind(note)}${_tags(note)} | $text';
+    return '$when | ${note.hasFireMark ? 'URGENT ' : ''}${_kind(note)}${_tags(note)} | $text';
   }
 
   pressing.insertAll(0, [

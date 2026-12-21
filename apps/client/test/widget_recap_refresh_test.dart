@@ -63,7 +63,7 @@ void main() {
     createdAt: now,
     updatedAt: now,
     dueAt: due,
-    isUrgent: true,
+    emoji: '🔥',
     deviceId: 'test',
     rev: 1,
     syncState: SyncState.pending,

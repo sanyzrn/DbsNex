@@ -18,7 +18,7 @@ Note note(
   id: id,
   type: type,
   content: items == null ? body ?? id : formatChecklist(items),
-  isUrgent: urgent,
+  emoji: urgent ? '🔥' : null,
   dueAt: due,
   dueRepeat: repeat,
   reminderAckedAt: acked,
@@ -69,9 +69,7 @@ void main() {
       expect(lines, hasLength(2));
       expect(
         lines.first,
-        fa
-            ? 'فوری: «\u2068urgent-plan\u2069»'
-            : 'Urgent: “\u2068urgent-plan\u2069”',
+        fa ? '🔥 «\u2068urgent-plan\u2069»' : '🔥 “\u2068urgent-plan\u2069”',
       );
       expect(
         lines.last,
@@ -108,8 +106,8 @@ void main() {
       expect(
         NexDailyNudgeContent.headline(source, now, persian: fa),
         fa
-            ? '۱ فوری · ۱ عقب‌افتاده · ۱ برای امروز'
-            : '1 urgent · 1 overdue · 1 today',
+            ? '🔥 ۱ · ۱ عقب‌افتاده · ۱ برای امروز'
+            : '🔥 1 · 1 overdue · 1 today',
       );
       expect(
         NexDailyNudgeContent.headline(

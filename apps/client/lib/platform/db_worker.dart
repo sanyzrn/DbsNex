@@ -63,7 +63,7 @@ enum _DbCommand {
   setLinkMetadata,
   toggleChecklistItem,
   pinNote,
-  setUrgent,
+  setNoteEmoji,
   nudgeSnapshot,
   unpinNote,
   pinnedNoteCount,

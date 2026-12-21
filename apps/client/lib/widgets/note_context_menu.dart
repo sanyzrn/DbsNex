@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../platform/hold_menu.dart';
+import 'note_emoji_picker.dart';
 
 part 'note_menu_layout.dart';
 
@@ -48,6 +49,8 @@ class NoteContextMenu extends StatefulWidget {
     this.entries = const [],
     this.entriesBuilder,
     this.onHold,
+    this.emoji,
+    this.onEmoji,
     this.cardRadius = NexRadius.lg,
     this.cardInsets = EdgeInsets.zero,
   });
@@ -59,6 +62,8 @@ class NoteContextMenu extends StatefulWidget {
   /// picked, a hold picks this one too (2.8.6): a menu of one note's
   /// actions in the middle of a selection acted on the wrong note.
   final VoidCallback? onHold;
+  final String? emoji;
+  final ValueChanged<String?>? onEmoji;
   final List<NoteMenuEntry> entries;
   final List<NoteMenuEntry> Function(BuildContext context, double width)?
   entriesBuilder;
@@ -76,6 +81,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   Widget? _previewCard;
   late List<NoteMenuEntry> _entries;
   double? _pointerX;
+  bool _expanded = false;
 
   @override
   void didChangeDependencies() {
@@ -102,7 +108,8 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     _previewCard = widget.child;
     _pointerX = pointer?.dx;
     nexTick();
-    _guard?.open(this, close: _close);
+    _expanded = false;
+    _guard?.open(this, close: () => _dismiss(null));
     final motion = _motion ??= AnimationController(vsync: this);
     motion.duration = NexMotion.of(context, NexMotion.enter);
     motion.reverseDuration = NexMotion.of(context, NexMotion.standard);
@@ -110,7 +117,13 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     motion.forward(from: 0);
   }
 
-  void _close([VoidCallback? action]) => _dismiss(action);
+  void _close() {
+    if (_expanded) {
+      setState(() => _expanded = false);
+    } else {
+      _dismiss(null);
+    }
+  }
 
   void _dismiss(VoidCallback? action, {bool afterCardPaint = false}) {
     final motion = _motion;
@@ -186,6 +199,87 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     );
   }
 
+  void _choose(String emoji) {
+    final select = widget.onEmoji!;
+    final next = emoji == widget.emoji ? null : emoji;
+    nexTick();
+    _dismiss(() => select(next));
+  }
+
+  void _more() {
+    if (_motion?.status == AnimationStatus.reverse || _expanded) return;
+    nexTick();
+    setState(() => _expanded = true);
+  }
+
+  // The original menu keeps measuring the overlay while it fades. This
+  // holds both the lifted card and the top of the strip in place, even
+  // above a card or with custom actions and long translated labels.
+  Widget _reactionMenu(BuildContext context, Widget actions) {
+    final list = ConstrainedBox(
+      constraints: nexMenuConstraints,
+      child: actions,
+    );
+    final slot = SizedBox(
+      width: NoteEmojiStrip.width,
+      height: nexMinTapTarget + NexSpacing.sm,
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: _expanded ? 1 : 0),
+      duration: NexMotion.of(
+        context,
+        _expanded ? NexMotion.pop : NexMotion.standard,
+      ),
+      curve: NexMotion.curve,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          if (bounds.maxHeight < nexMinTapTarget * 2 + NexSpacing.sm) {
+            return SingleChildScrollView(child: Column(children: [slot, list]));
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              slot,
+              Flexible(child: list),
+            ],
+          );
+        },
+      ),
+      builder: (context, progress, child) {
+        final inactive = _expanded || progress > 0;
+        return Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            IgnorePointer(
+              ignoring: inactive,
+              child: ExcludeFocus(
+                excluding: inactive,
+                child: ExcludeSemantics(
+                  excluding: inactive,
+                  child: Opacity(
+                    opacity: (1 - 2 * progress).clamp(0, 1),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: NoteEmojiStrip(
+                  selected: widget.emoji,
+                  onSelect: _choose,
+                  onMore: _more,
+                  progress: progress,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _overlay(BuildContext context) {
     final media = MediaQuery.of(Overlay.of(context).context);
     final direction = Directionality.of(context);
@@ -200,14 +294,18 @@ class _NoteContextMenuState extends State<NoteContextMenu>
           child: SizedBox.fromSize(
             size: _source.size,
             child: ClipRRect(
-              clipper: _CardClip(insets, widget.cardRadius),
+              clipper: _CardClip(
+                insets,
+                widget.cardRadius,
+                widget.emoji == null ? 0 : NexNoteEmojiBadge.overhang,
+              ),
               child: KeyedSubtree(key: _card, child: _previewCard!),
             ),
           ),
         ),
       ),
     );
-    final panel = Semantics(
+    final actions = Semantics(
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.menu,
@@ -216,6 +314,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
         children: [for (final entry in _entries) _item(context, entry)],
       ),
     );
+    final panel = widget.onEmoji == null
+        ? actions
+        : _reactionMenu(context, actions);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {

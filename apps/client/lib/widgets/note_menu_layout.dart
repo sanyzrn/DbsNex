@@ -102,17 +102,20 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
 
 /// Leave thread connectors and gutters behind with the rest of the list.
 class _CardClip extends CustomClipper<RRect> {
-  const _CardClip(this.insets, this.radius);
+  const _CardClip(this.insets, this.radius, this.overhang);
+  final double overhang;
   final EdgeInsets insets;
   final double radius;
 
   @override
   RRect getClip(Size size) => RRect.fromRectAndRadius(
-    insets.deflateRect(Offset.zero & size),
+    insets.deflateRect(Rect.fromLTWH(0, 0, size.width, size.height + overhang)),
     Radius.circular(radius),
   );
 
   @override
   bool shouldReclip(_CardClip oldClipper) =>
-      insets != oldClipper.insets || radius != oldClipper.radius;
+      insets != oldClipper.insets ||
+      radius != oldClipper.radius ||
+      overhang != oldClipper.overhang;
 }

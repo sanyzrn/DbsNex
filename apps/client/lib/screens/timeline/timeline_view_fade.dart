@@ -113,7 +113,10 @@ class _ViewDissolveLayer extends StatelessWidget {
         if (gridMotion case final motion?)
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(painter: _GridDeparturePainter(motion)),
+              child: CustomPaint(
+                key: const ValueKey('timeline-card-departures'),
+                painter: _GridDeparturePainter(motion),
+              ),
             ),
           ),
         _LastFrame(key: dissolve.boundary, child: child),

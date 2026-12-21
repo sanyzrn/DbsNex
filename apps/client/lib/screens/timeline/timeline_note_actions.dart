@@ -248,13 +248,6 @@ extension _TimelineNoteActions on TimelineScreenState {
         label: note.pinnedAt != null ? l10n.unpin : null,
         icon: note.pinnedAt != null ? Icons.push_pin : null,
       ),
-      NexHoldAction.urgent => NoteMenuEntry(
-        action,
-        () => unawaited(widget.services.setUrgent(note.id, !note.isUrgent)),
-        label: note.isUrgent ? l10n.removeUrgent : l10n.markUrgent,
-        // Filled while it is on, as Pin is (2.6.28).
-        icon: note.isUrgent ? Icons.local_fire_department : null,
-      ),
       NexHoldAction.copy =>
         words.isEmpty
             ? null
@@ -397,7 +390,6 @@ extension _TimelineNoteActions on TimelineScreenState {
     };
     return [
       entry(NexHoldAction.select)!,
-      entry(NexHoldAction.urgent)!,
       for (final action in prefs.holdMenuActions) ?entry(action),
     ];
   }
@@ -609,7 +601,7 @@ extension _TimelineNoteActions on TimelineScreenState {
         old.rev != fresh.rev ||
         old.syncState != fresh.syncState ||
         old.pinnedAt != fresh.pinnedAt ||
-        old.isUrgent != fresh.isUrgent ||
+        old.emoji != fresh.emoji ||
         old.setAsideAt != fresh.setAsideAt ||
         old.setAsideUntil != fresh.setAsideUntil ||
         old.dueAt != fresh.dueAt ||

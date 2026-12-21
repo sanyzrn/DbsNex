@@ -9,6 +9,16 @@ import 'package:test/test.dart';
 /// collection row can draw — above all the AI-derived ones, which the
 /// database does not always announce with `rev` or `updatedAt`.
 void main() {
+  test('the quick row is a subset of 20 distinct marks', () {
+    expect(NoteEmoji.quick, ['🔥', '❤️', '👍']);
+    expect(NoteEmoji.all.length, 20);
+    expect(NoteEmoji.all.toSet(), hasLength(20));
+    expect(NoteEmoji.all, containsAll(NoteEmoji.quick));
+    for (final emoji in NoteEmoji.all) {
+      expect(NoteEmoji.accepts(emoji), isTrue);
+    }
+  });
+
   // The same row, read twice: every field equal, nothing shared.
   Note note({
     String? content = 'the words',
@@ -29,7 +39,7 @@ void main() {
     summaryText: summary,
     transcriptText: transcript,
     ocrText: ocr,
-    isUrgent: urgent,
+    emoji: urgent ? '🔥' : null,
     pinnedAt: pinnedAt,
     dueAt: dueAt,
     tags: tags,

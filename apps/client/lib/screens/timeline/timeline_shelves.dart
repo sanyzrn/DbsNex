@@ -30,17 +30,12 @@ extension _TimelineShelves on TimelineScreenState {
   /// Filtering moves surviving cards. Layout changes are still handled by
   /// [_CardMorph]; desktop keeps its previous transition.
   void _fadeOnViewChange() {
-    final view = [
-      _model.onlyCode ? 'code' : _model.selectedType?.name,
-      (_model.selectedTagIds.toList()..sort()).join(','),
-      _model.onlyUntagged,
-      _model.onlyReminders,
-    ].join('|');
+    final view = _homeFilterKey;
     final before = _rowsCache.view;
     _rowsCache.view = view;
     if (before != null && before != view && !_searching) {
       _cardMorph.reset();
-      if (_gridMotion.reflowFilter(_rowsCache._notes, _model.notes)) return;
+      if (_gridMotion.reflowFilter(_rowsCache._groups, _model.notes)) return;
       _gridMotion.reset();
       // Desktop keeps its original whole-view transition.
       _dissolve.capture(context, _stickyLine);
@@ -187,11 +182,6 @@ extension _TimelineShelves on TimelineScreenState {
       case NexShelfKind.pinned:
         return;
     }
-    if (!mounted || !_scroll.hasClients) return;
-    // The shelf was somewhere down the screen; as the whole list it starts
-    // at the top. A jump, under the fade the new list comes in with — a
-    // scroll would run back through notes that are no longer the list.
-    _scroll.jumpTo(0);
   }
 
   /// Moves [group] a step among the [movable] shelves on screen.

@@ -175,7 +175,7 @@ void main() {
         id: 'n',
         type: NoteType.text,
         content: 'A long title that goes on and on for a while\nAnd a body that also goes on for quite a few words to fill two lines',
-        isUrgent: true,
+        emoji: '🔥',
         dueAt: DateTime(2030),
         createdAt: DateTime(2026),
         updatedAt: DateTime(2026),

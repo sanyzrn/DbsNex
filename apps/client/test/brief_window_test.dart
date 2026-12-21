@@ -34,7 +34,7 @@ void main() {
       if (i == 1) second = note!.id;
     }
     await h.db.setDueAt(oldest, DateTime.now().add(const Duration(days: 1)));
-    await h.db.setUrgent(second, true);
+    await h.db.setNoteEmoji(second, '🔥');
 
     await tester.pumpWidget(h.app());
     await tester.pumpAndSettle();

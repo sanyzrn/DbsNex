@@ -162,10 +162,9 @@ void main() {
         NoteType.photo,
         uri: picture(dir, 'photo.png').path,
         attachments: 1,
-      ).copyWith(isUrgent: true);
+      ).copyWith(emoji: '🔥');
       const icons = {
         'attachment': Icons.attach_file,
-        'urgent': Icons.local_fire_department_outlined,
         'reminder': Icons.notifications_active_outlined,
       };
       for (final theme in [
