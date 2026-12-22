@@ -127,12 +127,9 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    current =
-        ModalRoute.isCurrentOf(context) != false &&
-        TickerMode.valuesOf(context).enabled;
+  void _onRouteCurrent(bool next) {
+    if (current == next) return;
+    current = next;
     _sync();
   }
 
@@ -237,10 +234,11 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     if (!widget.enabled) {
       return ValueListenableBuilder<double>(
         valueListenable: travel,
-        builder: (_, _, _) => _LandscapeInk(
+        child: widget.child,
+        builder: (_, _, child) => _LandscapeInk(
           colors: null,
           amount: 0,
-          child: Stack(fit: StackFit.expand, children: [widget.child]),
+          child: Stack(fit: StackFit.expand, children: [child!]),
         ),
       );
     }
@@ -259,19 +257,29 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     final original = _LandscapeInk.on(base);
     final greeting = _LandscapeInk.on(light.greeting);
     final date = _LandscapeInk.on(light.date);
+    final canRun =
+        widget.enabled &&
+        !widget.searching &&
+        visible &&
+        foreground &&
+        !widget.locked &&
+        !scrolling;
     return ValueListenableBuilder<double>(
       valueListenable: travel,
       child: Transform.flip(
         flipX: !rtl,
-        child: landscape.Damavand(
-          key: ValueKey(widget.preview ? 'preview-damavand' : 'home-damavand'),
-          wind: config.wind,
-          motionScale: config.speed,
-          home: true,
-          running: active && !scrolling,
-          hour: hour,
-          season: season,
-          weather: weather,
+        child: _LandscapeRouteGate(
+          onCurrentChanged: _onRouteCurrent,
+          builder: (routeCurrent) => landscape.Damavand(
+            key: ValueKey(widget.preview ? 'preview-damavand' : 'home-damavand'),
+            wind: config.wind,
+            motionScale: config.speed,
+            home: true,
+            running: canRun && routeCurrent,
+            hour: hour,
+            season: season,
+            weather: weather,
+          ),
         ),
       ),
       builder: (context, offset, scene) {
@@ -333,6 +341,38 @@ class _HomeLandscapeState extends State<_HomeLandscape>
       },
     );
   }
+}
+
+/// Observes route/ticker activity only for the landscape canvas itself so
+/// opening a sheet over Home does not rebuild `_HomeLandscape` or its Scaffold.
+class _LandscapeRouteGate extends StatefulWidget {
+  const _LandscapeRouteGate({
+    required this.onCurrentChanged,
+    required this.builder,
+  });
+
+  final ValueChanged<bool> onCurrentChanged;
+  final Widget Function(bool routeCurrent) builder;
+
+  @override
+  State<_LandscapeRouteGate> createState() => _LandscapeRouteGateState();
+}
+
+class _LandscapeRouteGateState extends State<_LandscapeRouteGate> {
+  bool _routeCurrent = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next =
+        ModalRoute.isCurrentOf(context) != false &&
+        TickerMode.valuesOf(context).enabled;
+    _routeCurrent = next;
+    widget.onCurrentChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_routeCurrent);
 }
 
 extension _TimelineDamavand on TimelineScreenState {

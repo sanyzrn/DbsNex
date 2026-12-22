@@ -126,9 +126,13 @@ Future<bool> _canDecodeImageFile(String path) async {
 }
 
 class _ImageFileBody extends StatefulWidget {
-  const _ImageFileBody({required this.path, this.onTap});
+  const _ImageFileBody({required this.path, this.exists, this.onTap});
 
   final String path;
+
+  /// Pre-probed existence from the sheet, avoiding a duplicate `existsSync`
+  /// syscall on every build. Null falls back to checking [path].
+  final bool? exists;
 
   /// What tapping the picture does. By default it opens the single-photo
   /// viewer; a note with a gallery passes its own opener here so a broken
@@ -173,7 +177,7 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
     final path = widget.path;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    if (!File(path).existsSync() || _failed) {
+    if (!(widget.exists ?? File(path).existsSync()) || _failed) {
       // A missing picture and a file named `.png` that is not one are said
       // the same way: a plain message and no tap path into an empty viewer.
       // The row above still names the file.

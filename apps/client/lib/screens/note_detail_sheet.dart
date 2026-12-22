@@ -167,6 +167,14 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   List<NoteAttachment>? _attachmentBytesOf;
   int _attachmentBytesTotal = 0;
 
+  /// Cached stat/header result for the note's primary media path so `build()`
+  /// does not repeat synchronous `existsSync`/`lengthSync`/`openSync` syscalls
+  /// across the sheet and its child bodies.
+  String? _probedMediaUri;
+  bool _probedMediaExists = false;
+  int _probedMediaBytes = 0;
+  bool? _probedMediaIsImage;
+
   /// Whether the first read has come back, whatever it found.
   ///
   /// Separate from `_note != null`, because the interesting case is exactly
@@ -320,27 +328,32 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       widget.services.attachmentsFor(widget.noteId),
     ).wait;
     if (!mounted) return;
-    // Cache invalidation is a read's side effect and runs every time.
-    final String? source;
-    if (loaded == null) {
-      source = null;
-    } else {
+    // Cache invalidation is a read's side effect and runs only when a
+    // translation for this note exists in session memory or was requested.
+    String? source;
+    if (loaded != null &&
+        (_translationRequested || TranslateSheet.hasAnyFor(loaded.id))) {
       source = _translationSource(loaded);
       TranslateSheet.invalidate(loaded.id, source);
     }
     // Home supplies the note for the first frame. Avoid rebuilding its body
     // mid-transition if the database confirms it, including on the first
     // read. A missing note must still replace a skeleton or stale preview.
+    final hadPlaceholderStrip =
+        !_read && (_note?.attachmentCount ?? 0) > 0 && attachments.isEmpty;
+    final sameAttachments = _sameAttachments(_attachments, attachments);
     _read = true;
     final unchanged =
+        !hadPlaceholderStrip &&
         loaded != null &&
         _note != null &&
         nexSameNote(_note!, loaded) &&
         _sameThreads(_threads, threads) &&
-        _sameAttachments(_attachments, attachments) &&
+        sameAttachments &&
         !(_translationRequested && _translationText != source);
     if (!unchanged) {
       setState(() {
+        _probedMediaUri = null;
         _note = loaded;
         if (loaded != null) {
           if (_translationRequested && _translationText != source) {
@@ -350,7 +363,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
           }
         }
         _threads = threads;
-        _attachments = attachments;
+        if (!sameAttachments) _attachments = attachments;
       });
     }
     final note = _note;
@@ -436,6 +449,55 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   /// disposed with the sheet.
   ScrollController? _snippetScrollController;
 
+  ({bool exists, int bytes, bool isImage}) _probeMedia(
+    String? uri, {
+    required bool checkImageHeader,
+  }) {
+    if (uri == null || uri.isEmpty) {
+      _probedMediaUri = null;
+      _probedMediaExists = false;
+      _probedMediaBytes = 0;
+      _probedMediaIsImage = null;
+      return (exists: false, bytes: 0, isImage: false);
+    }
+    if (_probedMediaUri != uri) {
+      _probedMediaUri = uri;
+      _probedMediaIsImage = null;
+      try {
+        final stat = FileStat.statSync(uri);
+        _probedMediaExists = stat.type != FileSystemEntityType.notFound;
+        _probedMediaBytes = _probedMediaExists && stat.size > 0 ? stat.size : 0;
+      } catch (_) {
+        _probedMediaExists = false;
+        _probedMediaBytes = 0;
+      }
+    }
+    if (checkImageHeader && _probedMediaExists && _probedMediaIsImage == null) {
+      _probedMediaIsImage = _looksLikeImageFile(uri);
+    }
+    return (
+      exists: _probedMediaExists,
+      bytes: _probedMediaBytes,
+      isImage: _probedMediaIsImage ?? false,
+    );
+  }
+
+  bool _hasCopyableText(Note note, NexCodeSnippet? snippet) {
+    if (snippet != null) return _hasNonWhitespace(snippet.code);
+    return switch (note.type) {
+      NoteType.text || NoteType.checklist => _hasNonWhitespace(note.content),
+      NoteType.voice =>
+        _hasNonWhitespace(note.caption) ||
+            _hasNonWhitespace(note.transcriptText),
+      NoteType.photo =>
+        _hasNonWhitespace(note.caption) || _hasNonWhitespace(note.ocrText),
+      NoteType.file || NoteType.video =>
+        _hasNonWhitespace(note.caption) || _hasNonWhitespace(note.content),
+      NoteType.link =>
+        _hasNonWhitespace(note.content) || _hasNonWhitespace(note.caption),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -456,8 +518,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     // (2.3.3): what changes it, schedules it or asks AI about it waits.
     final archived = note.isSetAside();
     final isText = note.type == NoteType.text && !archived;
-    final hasMedia = note.mediaUri != null && File(note.mediaUri!).existsSync();
-    final copyable = _copyableText(note) != null;
+    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final isImageCandidate =
+        note.type == NoteType.photo ||
+        (note.type == NoteType.file &&
+            NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
+                NexFileKind.image);
+    final media = _probeMedia(
+      note.mediaUri,
+      checkImageHeader: isImageCandidate && !archived,
+    );
+    final hasMedia = media.exists;
+    final copyable = _hasCopyableText(note, snippet);
     // A text-only note exports the same source it copies. Generate the file
     // name and export content only when Save is actually pressed.
     final canSave = switch (note.type) {
@@ -465,13 +537,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       NoteType.checklist => (note.mediaUri?.isNotEmpty ?? false) || copyable,
       _ => nexSaveTargetFor(note) != null,
     };
-    final editableImage =
-        hasMedia &&
-        (note.type == NoteType.photo ||
-            (note.type == NoteType.file &&
-                NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
-                    NexFileKind.image)) &&
-        _looksLikeImageFile(note.mediaUri!);
+    final editableImage = hasMedia && isImageCandidate && media.isImage;
     final screenHeight = MediaQuery.sizeOf(context).height;
     // The sheet is as tall as what is in it, up to almost the whole screen.
     //
@@ -504,7 +570,15 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             // A long note's sheet is almost entirely content, so the handle
             // at the top was the only part of it that could be dragged shut.
             child: NexDismissOnOverscroll(
-              child: _detailScroll(context, note, l10n, archived: archived),
+              child: _detailScroll(
+                context,
+                note,
+                l10n,
+                archived: archived,
+                snippet: snippet,
+                mediaExists: hasMedia,
+                mediaBytes: media.bytes,
+              ),
             ),
           ),
           // The actions are pinned below the scroll rather than sitting at the
@@ -553,7 +627,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
                           primaryRank: 2,
                           onPressed: _share,
                         ),
-                      if (nexCanShare && _snippetFor(note) != null)
+                      if (nexCanShare && snippet != null)
                         _DetailAction(
                           icon: Icons.file_upload_outlined,
                           label: l10n.codeShareFile,
@@ -735,4 +809,31 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       ),
     );
   }
+}
+
+/// Checks whether [text] contains any non-whitespace character without
+/// allocating a trimmed copy of long notes.
+bool _hasNonWhitespace(String? text) {
+  if (text == null || text.isEmpty) return false;
+  for (var i = 0; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit > 0x20 && unit < 0x85) return true;
+    if (unit > 0xA0 && unit < 0x1680) return true;
+    if (unit > 0x3000 && unit != 0xFEFF) return true;
+    final space =
+        (unit >= 0x09 && unit <= 0x0D) ||
+        unit == 0x20 ||
+        unit == 0x85 ||
+        unit == 0xA0 ||
+        unit == 0x1680 ||
+        (unit >= 0x2000 && unit <= 0x200A) ||
+        unit == 0x2028 ||
+        unit == 0x2029 ||
+        unit == 0x202F ||
+        unit == 0x205F ||
+        unit == 0x3000 ||
+        unit == 0xFEFF;
+    if (!space) return true;
+  }
+  return false;
 }

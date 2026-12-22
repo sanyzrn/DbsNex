@@ -59,7 +59,27 @@ TextDirection? nexDominantDirectionOf(String? text) {
   var rightToLeft = 0;
   var leftToRight = 0;
   TextDirection? firstStrong;
-  for (final rune in value.runes) {
+  final length = value.length;
+  for (var i = 0; i < length; i++) {
+    final unit = value.codeUnitAt(i);
+    final int rune;
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      if (i + 1 < length) {
+        final low = value.codeUnitAt(i + 1);
+        if (low >= 0xDC00 && low <= 0xDFFF) {
+          rune = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+          i += 1;
+        } else {
+          continue;
+        }
+      } else {
+        continue;
+      }
+    } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+      continue;
+    } else {
+      rune = unit;
+    }
     final direction = _directionOfRune(rune);
     if (direction == null) continue;
     firstStrong ??= direction;

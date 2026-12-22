@@ -51,6 +51,13 @@ class TranslateSheet extends StatefulWidget {
   static bool availableFor(NexPreferences preferences) =>
       preferences.aiEnabled && aiTextAvailableWith(preferences.aiProvider);
 
+  /// Whether any translation for [noteId] is cached this session.
+  ///
+  /// Cheap O(1) guard when the cache is empty so opening a long note does not
+  /// trim and copy its full body just to discover nothing was translated.
+  static bool hasAnyFor(String noteId) =>
+      _memory.isNotEmpty && _memory.keys.any((key) => key.$2 == noteId);
+
   /// Whether [text] already has a translation this session, so its tab can
   /// come back with the note.
   static bool hasTranslation(

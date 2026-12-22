@@ -161,13 +161,17 @@ extension NexRingingServices on NexServices {
   /// through [reminderCleared]. [done] is **Done** in the shade; otherwise
   /// the card was opened and closed, which counts only once the reminder's
   /// time has come. Answers whether the note was moved.
-  Future<bool> clearAnswered(String noteId, {bool done = false}) async {
+  Future<bool> clearAnswered(
+    String noteId, {
+    bool done = false,
+    Note? note,
+  }) async {
     try {
-      final note = await worker.getById(noteId);
-      final due = note?.dueAt;
-      if (note == null ||
-          note.deletedAt != null ||
-          !note.dueClears ||
+      final current = note ?? await worker.getById(noteId);
+      final due = current?.dueAt;
+      if (current == null ||
+          current.deletedAt != null ||
+          !current.dueClears ||
           due == null ||
           (!done && due.isAfter(DateTime.now().toUtc()))) {
         return false;

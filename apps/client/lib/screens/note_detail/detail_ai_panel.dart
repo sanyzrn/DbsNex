@@ -349,7 +349,7 @@ extension _DetailAiPanel on _NoteDetailSheetState {
       ),
     if (widget.preferences case final preferences?
         when TranslateSheet.availableFor(preferences) &&
-            _translationSource(note).isNotEmpty)
+            _hasTranslationSource(note))
       _AiTool(
         icon: Icons.translate,
         label: l10n.translate,
@@ -389,6 +389,25 @@ extension _DetailAiPanel on _NoteDetailSheetState {
 
   String _translationSource(Note note) =>
       note.isImageMedia ? note.ocrText?.trim() ?? '' : _translatableText(note);
+
+  bool _hasTranslationSource(Note note) {
+    if (note.isImageMedia) return _hasNonWhitespace(note.ocrText);
+    if (note.isAudioMedia) return _hasNonWhitespace(note.transcriptText);
+    return switch (note.type) {
+      NoteType.text =>
+        _hasNonWhitespace(note.content) || _hasNonWhitespace(note.caption),
+      NoteType.checklist => _hasNonWhitespace(note.content),
+      NoteType.link =>
+        _hasNonWhitespace(note.content) ||
+            _hasNonWhitespace(note.linkExcerpt) ||
+            _hasNonWhitespace(note.caption),
+      NoteType.file || NoteType.video =>
+        _hasNonWhitespace(note.ocrText) ||
+            _hasNonWhitespace(note.transcriptText) ||
+            _hasNonWhitespace(note.caption),
+      _ => false,
+    };
+  }
 
   List<_AiResult> _derivedAiResults(Note note, AppLocalizations l10n) => [
     if (note.transcriptText?.trim().isNotEmpty == true)
@@ -451,19 +470,22 @@ extension _DetailAiPanel on _NoteDetailSheetState {
         _summarizing ||
         _loadingAi;
     // A translation made earlier this session comes back with the note, as
-    // a result of its own, without asking for it again.
-    final translationSource = _translationRequested
-        ? _translationText
-        : _translationSource(note);
-    final hasTranslation =
-        _translationRequested ||
-        (widget.preferences != null &&
-            translationSource.isNotEmpty &&
-            TranslateSheet.hasTranslation(
-              translationSource,
-              noteId: note.id,
-              preferences: widget.preferences,
-            ));
+    // a result of its own, without asking for it again. Skip building the
+    // trimmed source string when no translation exists for this note.
+    var translationSource = _translationRequested ? _translationText : '';
+    var hasTranslation = _translationRequested;
+    if (!hasTranslation &&
+        widget.preferences != null &&
+        TranslateSheet.hasAnyFor(note.id)) {
+      translationSource = _translationSource(note);
+      hasTranslation =
+          translationSource.isNotEmpty &&
+          TranslateSheet.hasTranslation(
+            translationSource,
+            noteId: note.id,
+            preferences: widget.preferences,
+          );
+    }
     final resultIds = {
       for (final result in derived) result.id,
       if (hasTranslation) 'translation',

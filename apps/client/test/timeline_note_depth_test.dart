@@ -343,4 +343,47 @@ void main() {
       expect(tester.getRect(card), before);
     });
   }
+
+  testWidgets('entry blur clip follows the sheet ease-out rise', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NexNoteDepthSurface(
+          child: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => nexShowNoteDepthSheet<void>(
+                    context: context,
+                    builder: (_) =>
+                        const SizedBox(width: double.infinity, height: 500),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    // Start the route, then advance into the ease-out portion of the 300ms
+    // sheet rise (t ≈ 0.25 -> easeOutCubic(0.25) ≈ 0.58).
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(blur, findsOneWidget);
+    final clip = tester.renderObject<RenderClipRect>(
+      find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+    );
+    final midHeight = clip.clipper!.getClip(clip.size).height;
+    // Linear progress (0.25) would keep the clip around ~700px; tracking
+    // ease-out lift trims the hidden area behind the rising sheet well below
+    // 600px while preserving the corner overlap.
+    expect(midHeight, lessThan(600));
+    await tester.pumpAndSettle();
+  });
 }
