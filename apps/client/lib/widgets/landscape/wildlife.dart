@@ -2,6 +2,10 @@ part of 'landscape.dart';
 
 extension _Wildlife on _Scene {
   void birds() {
+    if (day <= .001) return;
+    // Keep silhouettes in the open sky, clear of the Home lettering.
+    double visibility(double x) => home ? _ease((590 - x) / 130) : 1;
+
     final u = (t + 8) % 33 / 16;
     if (u < 1) {
       for (int i = 0; i < 5; i++) {
@@ -11,6 +15,7 @@ extension _Wildlife on _Scene {
                 51 * sin(u * pi) +
                 [0, 9, -6, 16, 22][i] +
                 7 * sin(3 * u + i);
+        if (visibility(x) == 0) continue;
         final wing = sin(t * 5 + i * 1.8) * .54 - .17;
         final w = (8 + i % 3 * 2) * (1 - u * .3);
         final path = Path()
@@ -19,7 +24,7 @@ extension _Wildlife on _Scene {
           ..quadraticBezierTo(x + w * .42, y - 4, x + w, y + w * wing);
         c.drawPath(
           path,
-          ink(_fade(_c(0x162441), day * (1 - storm) * .9))
+          ink(_fade(_c(0x162441), day * (1 - storm) * .9 * visibility(x)))
             ..strokeWidth = 1.9
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round,
@@ -29,7 +34,8 @@ extension _Wildlife on _Scene {
     final v = (t + 22) % 43 / 21;
     if (v < 1) {
       c.save();
-      c.translate(955 - v * 1040, 91 + 26 * sin(v * 8));
+      final x = 955 - v * 1040;
+      c.translate(x, 91 + 26 * sin(v * 8));
       c.rotate(.2 * cos(10 * v));
       poly([
         -20,
@@ -62,7 +68,7 @@ extension _Wildlife on _Scene {
         2,
         -12,
         -1,
-      ], _fade(_c(0x13263c), day * (1 - rain)));
+      ], _fade(_c(0x13263c), day * (1 - rain) * visibility(x)));
       c.restore();
     }
   }

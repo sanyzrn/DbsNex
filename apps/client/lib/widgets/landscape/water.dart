@@ -29,9 +29,8 @@ extension _Water on _Scene {
     c.drawPath(land.ridges[4], ink(_fade(deep, .31)));
     c.restore();
 
-    final moon = 526 - ((f.hour + 12) % 24 - 12) * 48;
     final daylight = _unit(day + gold);
-    final x = 373 + (_mix(moon, sunX, daylight) - 373) * .29;
+    final x = 373 + (_mix(moonX, sunX, daylight) - 373) * .29;
     final spark = _blend(
       _c(0xbdeaff),
       _blend(Colors.white, _c(0xffec96), gold),
@@ -44,11 +43,11 @@ extension _Water on _Scene {
     glow(0, 0, 92, _fade(spark, strength * .76));
     c.restore();
     final r = Random(524);
-    for (int j = 0; j < 146; j++) {
+    for (int j = 0; j < (home ? 52 : 146); j++) {
       final u = r.nextDouble();
       final wave = sin(t * (.9 + r.nextDouble() * .91) + j * 7);
       final y = 357 + u * u * 58 + wave * .43;
-      final center = j < 65;
+      final center = j < (home ? 24 : 65);
       final dx = (r.nextDouble() - .5) * (center ? 28 + u * 72 : 450);
       final px = (center ? x : 369) + dx + 4 * wave;
       final w = (1 + r.nextDouble() * 14) * (.9 + wave * .45);

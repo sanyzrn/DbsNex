@@ -258,7 +258,9 @@ extension TimelineCommands on TimelineScreenState {
       _homeOffsetBeforeSearch = _scroll.hasClients ? _scroll.offset : 0;
     }
     if (_scroll.hasClients && _scroll.offset > 0) {
-      final duration = NexMotion.of(context, NexMotion.standard);
+      final duration = _scenicHome
+          ? Duration.zero
+          : NexMotion.of(context, NexMotion.standard);
       if (duration == Duration.zero) {
         _scroll.jumpTo(0);
       } else {
@@ -278,7 +280,7 @@ extension TimelineCommands on TimelineScreenState {
     // until this setState puts it there, and a focus request aimed at a node
     // no widget has attached yet is simply dropped.
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted || !_searching || widget.locked) return;
     _searchFocus.requestFocus();
     unawaited(_search.run());
   }
@@ -295,7 +297,9 @@ extension TimelineCommands on TimelineScreenState {
     if (!_searching) {
       _homeOffsetBeforeSearch = _scroll.hasClients ? _scroll.offset : 0;
       if (_scroll.hasClients && _scroll.offset > 0) {
-        final duration = NexMotion.of(context, NexMotion.standard);
+        final duration = _scenicHome
+            ? Duration.zero
+            : NexMotion.of(context, NexMotion.standard);
         if (duration == Duration.zero) {
           _scroll.jumpTo(0);
         } else {
@@ -345,7 +349,16 @@ extension TimelineCommands on TimelineScreenState {
     // reader on the same note rather than at the top of what they were
     // reading — except when the exit is the first step of going somewhere
     // else (a tapped reminder), where [_spotlight] owns the scroll.
-    if (restorePosition && restore != null) _jumpHomeScrollAfterFrame(restore);
+    if (restorePosition && restore != null) {
+      // The scenic slot returns at full height on this layout. Position it
+      // before paint so a deep return never flashes the mountain for a frame.
+      if (_scenicHome &&
+          _scroll.positions.length == 1 &&
+          _scroll.offset != restore) {
+        _scroll.jumpTo(restore);
+      }
+      _jumpHomeScrollAfterFrame(restore);
+    }
   }
 
   /// The signature of the home filters that change which rows exist.

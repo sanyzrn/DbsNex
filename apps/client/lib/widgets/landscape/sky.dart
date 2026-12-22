@@ -1,60 +1,27 @@
 part of 'landscape.dart';
 
 extension _Sky on _Scene {
-  Color get horizon => _blend(
-    tone(0x44658c, 0xfff2cf, 0xffce92),
-    tone(0x384a65, 0xd9e9ee, 0xc7afae),
-    over,
-  );
   void sky() {
-    final morning = _blend(_c(0x428db5), _c(0x352654), side);
-    final top = _blend(
-      _blend(_c(0x030824), _blend(_c(0x1265a0), _c(0x5285a9), winter), day),
-      morning,
-      gold,
-    );
-    final mid = _blend(
-      _blend(_c(0x203974), _c(0x77c8e3), day),
-      _blend(_c(0xffb3a5), _c(0xff6968), side),
-      gold,
-    );
-    if (home) {
-      rect(
-        -45,
-        -250,
-        990,
-        251,
-        _blend(top, tone(0x101a30, 0x627e96, 0x575574), over),
-      );
-    }
-    gradient(
-      0,
-      323,
-      [
-        _blend(top, tone(0x101a30, 0x627e96, 0x575574), over),
-        _blend(mid, tone(0x2b3851, 0xaec5cf, 0x9b929e), over),
-        horizon,
-        _blend(horizon, _c(0xffb681), gold),
-      ],
-      stops: [0, .47, .76, 1],
-    );
+    final colors = skyColors;
+    if (home) rect(-45, -500, 990, 501, colors.first);
+    gradient(0, 323, colors, stops: [0, .47, .76, 1]);
     final night = (1 - day) * (1 - over) * (1 - gold);
     if (night > .01) {
       galaxy(night);
-      final r = Random(256);
-      for (int i = 0; i < 232; i++) {
-        final x = r.nextDouble() * 900, y = r.nextDouble() * 246;
+      final stars = land.air.stars;
+      for (var i = 0; i < stars.groups.length; i++) {
         final power =
             (.48 + .3 * sin(t * (.7 + i % 3 * .27) + i)) *
-            (1 - y / 340) *
+            (1 - (i ~/ 8 + .5) * 82 / 340) *
             night;
-        final radius = .34 + r.nextDouble() * .95;
-        disc(x, y, radius, _fade(_c(0xf1f5ff), power));
-        if (i % 23 == 0) {
-          glow(x, y, 9, _fade(_c(0x9dc3ff), power * .53));
-          line(x - 3, y, x + 3, y, .72, _fade(Colors.white, power));
-          line(x, y - 4, x, y + 4, .67, _fade(Colors.white, power));
-        }
+        c.drawPath(stars.groups[i], ink(_fade(_c(0xf1f5ff), power)));
+      }
+      for (final star in stars.bright) {
+        final x = star.dx, y = star.dy;
+        final power = (.48 + .3 * sin(t + x)) * (1 - y / 340) * night;
+        glow(x, y, 9, _fade(_c(0x9dc3ff), power * .53));
+        line(x - 3, y, x + 3, y, .72, _fade(Colors.white, power));
+        line(x, y - 4, x, y + 4, .67, _fade(Colors.white, power));
       }
       final u = (t + 9) % 19;
       if (u < 1.45) {
@@ -76,9 +43,7 @@ extension _Sky on _Scene {
       }
     }
     if (day < 1) {
-      final a = (f.hour % 24 + 12) % 24 - 12,
-          mx = home ? 165 - a * 15 : 526 - a * 48,
-          my = 74 + a * a * 3;
+      final a = (f.hour % 24 + 12) % 24 - 12, mx = moonX, my = 74 + a * a * 3;
       final strength = (1 - day) * (1 - over * .91) * (1 - _ease(gold * 1.55));
       glow(mx, my, 139, _fade(_c(0xabcfff), .28 * strength));
       glow(mx, my, 59, _fade(_c(0xfafeff), .31 * strength));

@@ -18,6 +18,9 @@ extension _TimelineLayout on TimelineScreenState {
     return rowTop <= 0 ? 0 : rowTop;
   }
 
+  bool get _scenicHome =>
+      widget.preferences.showDamavand && !NexDesktopScope.isDesktop(context);
+
   bool get _showsTagRow =>
       !NexDesktopScope.isDesktop(context) &&
       widget.preferences.showTagRow &&
@@ -36,7 +39,6 @@ extension _TimelineLayout on TimelineScreenState {
         ? NexRadius.xl
         : NexRadius.lg;
 
-    final glass = context.nexVisualStyle.liquidGlass;
     final summaryAvailable =
         _briefAvailable &&
         widget.preferences.showDaySummary &&
@@ -54,168 +56,22 @@ extension _TimelineLayout on TimelineScreenState {
     final showTagRow = _lastTagRowVisible = _showsTagRow;
     final sponsor = _sponsorCard();
     final emptyHome = !_searching && _model.all != null && _model.notes.isEmpty;
-    // On a phone the search field is the app bar's own (2.8.0): beside the
-    // wordmark, where it stays put however far the list has moved. A wide
-    // window keeps it as the list's first row, lined up with its grid.
-    final searchInBar =
-        !desktop && (widget.preferences.showSearchField || _searching);
-    final scenic =
-        !desktop &&
-        widget.preferences.showDamavand &&
-        (widget.preferences.showGreeting || summaryAvailable);
+    final scenic = _scenicHome;
     final showScene = scenic && !_searching;
     final height = _homeHeight(context);
     final screen = Scaffold(
       backgroundColor: showScene ? Colors.transparent : null,
-      appBar: NexAppBar(
-        // Transparent so the blur below has the list to work on rather than a
-        // fill of the bar's own — see [NexGlassBar]. Null keeps the theme's
-        // opaque colour everywhere else.
-        backgroundColor: glass || showScene ? Colors.transparent : null,
-        flexibleSpace: showScene
-            ? const SizedBox.expand()
-            : glass
-            ? const NexGlassBar()
-            : null,
-        centerTitle: false,
-        titleSpacing: NexSpacing.md,
-        title: desktop
-            ? null
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  // The mark gives its room to the field as search opens:
-                  // a query wants the whole width, and the screen is plainly
-                  // still Nex. It also steps aside on a bar too narrow to
-                  // hold both the mark and a usable field — a 320dp phone's
-                  // title row — so the field is never left with a handful of
-                  // pixels to type in. The field itself never drops.
-                  const minSearchField = 180.0;
-                  final markRoom =
-                      16 *
-                          NexBrand.wordBounds.width /
-                          NexBrand.wordBounds.height +
-                      NexSpacing.md +
-                      NexSpacing.xs;
-                  final markShown =
-                      !_searching &&
-                      (!searchInBar ||
-                          constraints.maxWidth >= markRoom + minSearchField);
-                  return Row(
-                    children: [
-                      NexInlineReveal(
-                        shown: markShown,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: NexSpacing.md,
-                          ),
-                          child: _WordmarkTile(onTap: _scrollToTop),
-                        ),
-                      ),
-                      if (searchInBar)
-                        Expanded(
-                          child: _quietWhilePicking(
-                            NexSearchTapRegion(
-                              searching: _searching,
-                              controller: _search.query,
-                              focusNode: _searchFocus,
-                              filterCount: _search.activeFilterCount,
-                              onClear: _clearOrExitSearch,
-                              child: NexSearchPill(
-                                anchor: _searchAnchor,
-                                controller: _search.query,
-                                focusNode: _searchFocus,
-                                searching: _searching,
-                                onTap: () => unawaited(revealSearch()),
-                                onChanged: (_) => _search.schedule(),
-                                onSubmitted: _submitSearch,
-                                onClear: _clearOrExitSearch,
-                                filterCount: _search.activeFilterCount,
-                                onShowFilters: () => unawaited(
-                                  nexShowSearchFilterSheet(
-                                    context,
-                                    search: _search,
-                                    preferences: widget.preferences,
-                                  ),
-                                ),
-                                // With no tag row to head, the timeline's own
-                                // filter lives inside the field's end.
-                                resting: showTagRow
-                                    ? null
-                                    : _FilterButton(
-                                        inField: true,
-                                        active: _model.filtering,
-                                        onPressed: () {
-                                          if (_claimedByOverlay()) return;
-                                          unawaited(_pickFilters());
-                                        },
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-        actions: [
-          // First, so it never moves. The icons after it come and go with
-          // settings — the search icon appears only when the field is off —
-          // and a control that locks the library is the wrong one to have
-          // slide under a thumb that was aiming at something else.
-          //
-          // None of them while searching: the field has the bar to itself.
-          if (!_searching &&
-              widget.preferences.appLockEnabled &&
-              widget.onLock != null)
-            IconButton(
-              tooltip: l10n.securityLockNow,
-              icon: const Icon(Icons.lock_outline),
-              onPressed: () {
-                if (widget.preferences.haptics) HapticFeedback.mediumImpact();
-                widget.onLock!.call();
-              },
-            ),
-          // The icon comes back exactly when the field it used to duplicate
-          // is not on screen. It was removed because it pointed at something
-          // already visible; with the field switched off, it is the only way
-          // to search at all.
-          if (!widget.preferences.showSearchField && !_searching)
-            IconButton(
-              tooltip: l10n.search,
-              icon: const Icon(Icons.search),
-              // Not in the middle of picking notes (2.8.6).
-              onPressed: _selecting ? null : () => unawaited(revealSearch()),
-            ),
-          // With both the search field and the tag row off, the app bar keeps
-          // filters and saved views reachable on both phone and desktop.
-          if (!widget.preferences.showSearchField && !_searching && !showTagRow)
-            _FilterButton(
-              buttonKey: const ValueKey('home-filter-in-bar'),
-              inField: true,
-              enabled: !_selecting,
-              active: desktop
-                  ? (otherFilters || _model.onlyUntagged)
-                  : _model.filtering,
-              onPressed: () {
-                if (_claimedByOverlay()) return;
-                unawaited(_pickFilters());
-              },
-            ),
-          if (!_searching)
-            if (desktop)
-              IconButton(
-                tooltip: l10n.layoutTitle,
-                icon: const Icon(Icons.dashboard_customize_outlined),
-                onPressed: _selecting
-                    ? null
-                    : () => unawaited(_openHomeLayout()),
-              )
-            else
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-                child: _profileMenu(l10n),
-              ),
-        ],
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: Builder(
+          builder: (context) => _homeAppBar(
+            context,
+            l10n,
+            desktop: desktop,
+            showTagRow: showTagRow,
+            otherFilters: otherFilters,
+          ),
+        ),
       ),
       // Android's back gesture leaves search before it leaves the screen.
       body: PopScope(
@@ -326,33 +182,35 @@ extension _TimelineLayout on TimelineScreenState {
                                 child: NexTapGuarded(
                                   controller: _guard,
                                   child: _quietWhilePicking(
-                                    NexAnimatedSize(
-                                      duration: NexMotion.slow,
-                                      child: _searching
-                                          ? const SizedBox(
-                                              width: double.infinity,
-                                            )
-                                          : scenic
-                                          ? _mountainHeader(
-                                              l10n,
-                                              showSummary,
-                                              height,
-                                            )
-                                          : desktop
-                                          ? Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal:
-                                                        _desktopGutter -
-                                                        NexSpacing.md,
+                                    scenic
+                                        ? _searching
+                                              ? const SizedBox.shrink()
+                                              : _mountainHeader(
+                                                  l10n,
+                                                  showSummary,
+                                                  height,
+                                                )
+                                        : NexAnimatedSize(
+                                            duration: NexMotion.slow,
+                                            child: _searching
+                                                ? const SizedBox(
+                                                    width: double.infinity,
+                                                  )
+                                                : desktop
+                                                ? Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal:
+                                                              _desktopGutter -
+                                                              NexSpacing.md,
+                                                        ),
+                                                    child: _header(l10n),
+                                                  )
+                                                : _HeroRecede(
+                                                    scroll: _scroll,
+                                                    child: _header(l10n),
                                                   ),
-                                              child: _header(l10n),
-                                            )
-                                          : _HeroRecede(
-                                              scroll: _scroll,
-                                              child: _header(l10n),
-                                            ),
-                                    ),
+                                          ),
                                   ),
                                 ),
                               ),
@@ -605,18 +463,16 @@ extension _TimelineLayout on TimelineScreenState {
             ),
     );
     return _withNoteDepth(
-      Stack(
-        fit: StackFit.expand,
-        children: [
-          if (scenic)
-            _HomeLandscape(
-              scroll: _scroll,
-              height: height,
-              clock: widget.clock,
-              locked: widget.locked || _searching,
-            ),
-          screen,
-        ],
+      _HomeLandscape(
+        enabled: scenic,
+        searching: _searching,
+        scroll: _scroll,
+        height: height,
+        // Keep the entire turn of the corner in the outer gutter.
+        radius: math.min(cardInset, cardRadius),
+        clock: widget.clock,
+        locked: widget.locked,
+        child: screen,
       ),
     );
   }

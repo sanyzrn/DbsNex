@@ -16,6 +16,7 @@ class NexAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.foregroundColor,
     this.elevation,
     this.flexibleSpace,
+    this.systemOverlayStyle,
     this.titleSpacing,
     this.bottom,
   });
@@ -24,6 +25,7 @@ class NexAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final bool? centerTitle;
   final Color? backgroundColor, foregroundColor;
+  final SystemUiOverlayStyle? systemOverlayStyle;
   final double? elevation;
   final double? titleSpacing;
   final PreferredSizeWidget? bottom;
@@ -49,13 +51,15 @@ class NexAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: glass ? Colors.transparent : null,
       // Transparent has no meaningful brightness. Keep system icons tied to
       // the actual glass palette instead of treating its alpha as black.
-      systemOverlayStyle: glass
-          ? (Theme.of(context).appBarTheme.systemOverlayStyle ??
-                    (Theme.of(context).brightness == Brightness.dark
-                        ? SystemUiOverlayStyle.light
-                        : SystemUiOverlayStyle.dark))
-                .copyWith(statusBarColor: Colors.transparent)
-          : null,
+      systemOverlayStyle:
+          systemOverlayStyle ??
+          (glass
+              ? (Theme.of(context).appBarTheme.systemOverlayStyle ??
+                        (Theme.of(context).brightness == Brightness.dark
+                            ? SystemUiOverlayStyle.light
+                            : SystemUiOverlayStyle.dark))
+                    .copyWith(statusBarColor: Colors.transparent)
+              : null),
       forceMaterialTransparency: glass,
       flexibleSpace: flexibleSpace ?? (glass ? const NexGlassBar() : null),
     );

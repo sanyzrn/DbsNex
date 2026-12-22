@@ -252,6 +252,7 @@ class ProfileAvatar extends StatelessWidget {
     this.badge,
     this.onTap,
     this.size = 112,
+    this.ring,
   });
 
   final File? photo;
@@ -260,6 +261,7 @@ class ProfileAvatar extends StatelessWidget {
   final IconData? badge;
   final VoidCallback? onTap;
   final double size;
+  final BorderSide? ring;
 
   String get _initials {
     final words = name
@@ -284,7 +286,7 @@ class ProfileAvatar extends StatelessWidget {
           Positioned.fill(
             child: Material(
               shape: CircleBorder(
-                side: BorderSide(color: scheme.surface, width: 4),
+                side: ring ?? BorderSide(color: scheme.surface, width: 4),
               ),
               color: scheme.secondaryContainer,
               clipBehavior: Clip.antiAlias,

@@ -94,6 +94,7 @@ extension _Birch on _Scene {
       ..cubicTo(772, 392, 652, 393, 668, 372)
       ..close();
     gradient(372, 500, [_fade(haze, .56), _fade(earth, .22)], path: trail);
+    if (home) return;
     final random = Random(229);
     for (int i = 0; i < 110; i++) {
       final x = 432 + random.nextDouble() * 455;

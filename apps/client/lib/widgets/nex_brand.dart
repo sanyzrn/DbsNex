@@ -309,8 +309,11 @@ class NexLivingLogotype extends StatefulWidget {
     required this.height,
     this.onTap,
     this.tapHint,
+    this.ink,
+    this.accent,
   });
 
+  final Color? ink, accent;
   final double height;
   final VoidCallback? onTap;
   final String? tapHint;
@@ -357,8 +360,8 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
             widget.height,
           ),
           painter: _LivingLogotypePainter(
-            ink: NexBrand.ink(theme.brightness),
-            accent: theme.colorScheme.primary,
+            ink: widget.ink ?? NexBrand.ink(theme.brightness),
+            accent: widget.accent ?? theme.colorScheme.primary,
             t: _motion.value,
           ),
         ),
