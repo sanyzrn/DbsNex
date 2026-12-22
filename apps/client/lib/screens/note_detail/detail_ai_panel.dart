@@ -390,27 +390,6 @@ extension _DetailAiPanel on _NoteDetailSheetState {
   String _translationSource(Note note) =>
       note.isImageMedia ? note.ocrText?.trim() ?? '' : _translatableText(note);
 
-  bool _hasTranslationSource(Note note) {
-    if (note.isImageMedia) return _hasNonWhitespace(note.ocrText);
-    if (note.isAudioMedia) return _hasNonWhitespace(note.transcriptText);
-    return switch (note.type) {
-      NoteType.text =>
-        _hasNonWhitespace(note.content) || _hasNonWhitespace(note.caption),
-      NoteType.checklist => note.checklistItems.any(
-        (item) => _hasNonWhitespace(item.text),
-      ),
-      NoteType.link =>
-        _hasNonWhitespace(note.content) ||
-            _hasNonWhitespace(note.linkExcerpt) ||
-            _hasNonWhitespace(note.caption),
-      NoteType.file || NoteType.video =>
-        _hasNonWhitespace(note.ocrText) ||
-            _hasNonWhitespace(note.transcriptText) ||
-            _hasNonWhitespace(note.caption),
-      _ => false,
-    };
-  }
-
   List<_AiResult> _derivedAiResults(Note note, AppLocalizations l10n) => [
     if (note.transcriptText?.trim().isNotEmpty == true)
       _AiResult('transcript', l10n.transcript, note.transcriptText!.trim()),

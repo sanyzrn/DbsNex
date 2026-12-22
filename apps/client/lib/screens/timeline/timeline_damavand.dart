@@ -122,6 +122,8 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     WidgetsBinding.instance.addObserver(this);
     if (widget.enabled) widget.scroll.addListener(_scroll);
     now = widget.clock().toLocal();
+    // Start the minute clock even when the initial route is already current.
+    _sync();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _scroll();
     });
