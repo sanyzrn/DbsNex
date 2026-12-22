@@ -51,94 +51,57 @@ extension _TimelineHomeChrome on TimelineScreenState {
       titleSpacing: NexSpacing.md,
       title: desktop
           ? null
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                // The mark gives its room to the field as search opens:
-                // a query wants the whole width, and the screen is plainly
-                // still Nex. It also steps aside on a bar too narrow to
-                // hold both the mark and a usable field — a 320dp phone's
-                // title row — so the field is never left with a handful of
-                // pixels to type in. The field itself never drops.
-                const minSearchField = 180.0;
-                final markRoom =
-                    16 *
-                        NexBrand.wordBounds.width /
-                        NexBrand.wordBounds.height +
-                    NexSpacing.md +
-                    NexSpacing.xs;
-                final markShown =
-                    !_searching &&
-                    (!searchInBar ||
-                        constraints.maxWidth >= markRoom + minSearchField);
-                return Row(
-                  children: [
-                    NexInlineReveal(
-                      shown: markShown,
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: NexSpacing.md,
-                        ),
-                        child: _WordmarkTile(
-                          onTap: _scrollToTop,
-                          ink: ink.toolbar(NexBrand.ink(theme.brightness)),
-                          accent: Color.lerp(
-                            scheme.primary,
-                            ink.colors?.toolbar ?? scheme.primary,
-                            ink.amount * .83,
-                          )!,
+          : _homeTitle(
+              context,
+              ink,
+              onTap: _scrollToTop,
+              searching: _searching,
+              search: !searchInBar
+                  ? null
+                  : _quietWhilePicking(
+                      NexSearchTapRegion(
+                        searching: _searching,
+                        controller: _search.query,
+                        focusNode: _searchFocus,
+                        filterCount: _search.activeFilterCount,
+                        onClear: _clearOrExitSearch,
+                        child: NexSearchPill(
+                          landscapeInk: ink.colors?.toolbar,
+                          landscapeAmount: ink.amount,
+                          anchor: _searchAnchor,
+                          controller: _search.query,
+                          focusNode: _searchFocus,
+                          searching: _searching,
+                          onTap: () => unawaited(revealSearch()),
+                          onChanged: (_) => _search.schedule(),
+                          onSubmitted: _submitSearch,
+                          onClear: _clearOrExitSearch,
+                          filterCount: _search.activeFilterCount,
+                          onShowFilters: () => unawaited(
+                            nexShowSearchFilterSheet(
+                              context,
+                              search: _search,
+                              preferences: widget.preferences,
+                            ),
+                          ),
+                          // With no tag row to head, the timeline's own
+                          // filter lives inside the field's end.
+                          resting: showTagRow
+                              ? null
+                              : _FilterButton(
+                                  inField: true,
+                                  ink: ink.toolbar(scheme.onSurfaceVariant),
+                                  active: _model.filtering,
+                                  onPressed: () {
+                                    if (_claimedByOverlay()) {
+                                      return;
+                                    }
+                                    unawaited(_pickFilters());
+                                  },
+                                ),
                         ),
                       ),
                     ),
-                    if (searchInBar)
-                      Expanded(
-                        child: _quietWhilePicking(
-                          NexSearchTapRegion(
-                            searching: _searching,
-                            controller: _search.query,
-                            focusNode: _searchFocus,
-                            filterCount: _search.activeFilterCount,
-                            onClear: _clearOrExitSearch,
-                            child: NexSearchPill(
-                              landscapeInk: ink.colors?.toolbar,
-                              landscapeAmount: ink.amount,
-                              anchor: _searchAnchor,
-                              controller: _search.query,
-                              focusNode: _searchFocus,
-                              searching: _searching,
-                              onTap: () => unawaited(revealSearch()),
-                              onChanged: (_) => _search.schedule(),
-                              onSubmitted: _submitSearch,
-                              onClear: _clearOrExitSearch,
-                              filterCount: _search.activeFilterCount,
-                              onShowFilters: () => unawaited(
-                                nexShowSearchFilterSheet(
-                                  context,
-                                  search: _search,
-                                  preferences: widget.preferences,
-                                ),
-                              ),
-                              // With no tag row to head, the timeline's own
-                              // filter lives inside the field's end.
-                              resting: showTagRow
-                                  ? null
-                                  : _FilterButton(
-                                      inField: true,
-                                      ink: ink.toolbar(scheme.onSurfaceVariant),
-                                      active: _model.filtering,
-                                      onPressed: () {
-                                        if (_claimedByOverlay()) {
-                                          return;
-                                        }
-                                        unawaited(_pickFilters());
-                                      },
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
             ),
       actions: [
         // First, so it never moves. The icons after it come and go with
@@ -531,4 +494,53 @@ extension _TimelineHomeChrome on TimelineScreenState {
       ),
     );
   }
+}
+
+Widget _homeTitle(
+  BuildContext context,
+  _LandscapeInk ink, {
+  required VoidCallback onTap,
+  required Widget? search,
+  bool searching = false,
+}) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      // The mark gives its room to the field as search opens:
+      // a query wants the whole width, and the screen is plainly
+      // still Nex. It also steps aside on a bar too narrow to
+      // hold both the mark and a usable field — a 320dp phone's
+      // title row — so the field is never left with a handful of
+      // pixels to type in. The field itself never drops.
+      const minSearchField = 180.0;
+      final markRoom =
+          16 * NexBrand.wordBounds.width / NexBrand.wordBounds.height +
+          NexSpacing.md +
+          NexSpacing.xs;
+      final markShown =
+          !searching &&
+          (search == null || constraints.maxWidth >= markRoom + minSearchField);
+      return Row(
+        children: [
+          NexInlineReveal(
+            shown: markShown,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: NexSpacing.md),
+              child: _WordmarkTile(
+                onTap: onTap,
+                ink: ink.toolbar(NexBrand.ink(theme.brightness)),
+                accent: Color.lerp(
+                  scheme.primary,
+                  ink.colors?.toolbar ?? scheme.primary,
+                  ink.amount * .83,
+                )!,
+              ),
+            ),
+          ),
+          if (search != null) Expanded(child: search),
+        ],
+      );
+    },
+  );
 }

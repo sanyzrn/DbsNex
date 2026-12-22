@@ -73,6 +73,8 @@ class _SkyClip extends CustomClipper<Path> {
 class _HomeLandscape extends StatefulWidget {
   const _HomeLandscape({
     required this.scroll,
+    required this.options,
+    this.preview = false,
     required this.height,
     required this.clock,
     required this.locked,
@@ -82,6 +84,8 @@ class _HomeLandscape extends StatefulWidget {
     required this.child,
   });
   final ScrollController scroll;
+  final LandscapeOptions? options;
+  final bool preview;
   final double height;
   final DateTime Function() clock;
   final bool locked, enabled, searching;
@@ -147,7 +151,8 @@ class _HomeLandscapeState extends State<_HomeLandscape>
         if (mounted) _scroll();
       });
     }
-    if (old.locked != widget.locked ||
+    if (old.options?.custom != widget.options?.custom ||
+        old.locked != widget.locked ||
         old.clock != widget.clock ||
         old.enabled != widget.enabled ||
         old.searching != widget.searching) {
@@ -165,7 +170,13 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     wake?.cancel();
     if (!active) return;
     now = widget.clock().toLocal();
-    wake = Timer(Duration(seconds: 60 - now.second), () {
+    final manual = widget.options?.custom == true;
+    if (manual && !widget.preview) return;
+    // Even when light is fixed, the sample date belongs to today.
+    final next = manual
+        ? DateTime(now.year, now.month, now.day + 1).difference(now)
+        : Duration(seconds: 60 - now.second);
+    wake = Timer(next, () {
       if (mounted) setState(_sync);
     });
   }
@@ -235,14 +246,14 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     }
     final bar = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final extent = bar + widget.height;
-    final month = nexPersianDate(now).month;
-    final season = landscape.Season.values[(month - 1) ~/ 3];
+    final config = widget.options?.custom == true
+        ? widget.options!
+        : LandscapeOptions.automatic(now);
+    final season = config.season;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final hour = now.hour + now.minute / 60;
-    final weather = (now.day + month) % 3 == 0
-        ? landscape.Weather.scattered
-        : landscape.Weather.clear;
+    final hour = config.hour;
+    final weather = config.weather;
     final light = landscape.homeLandscapeLight(hour, season, weather);
     final base = context.nexVisualStyle.baseColor;
     final original = _LandscapeInk.on(base);
@@ -253,7 +264,9 @@ class _HomeLandscapeState extends State<_HomeLandscape>
       child: Transform.flip(
         flipX: !rtl,
         child: landscape.Damavand(
-          key: const ValueKey('home-damavand'),
+          key: ValueKey(widget.preview ? 'preview-damavand' : 'home-damavand'),
+          wind: config.wind,
+          motionScale: config.speed,
           home: true,
           running: active && !scrolling,
           hour: hour,
@@ -293,7 +306,9 @@ class _HomeLandscapeState extends State<_HomeLandscape>
                     offstage: hidden,
                     child: ClipPath(
                       key: const ValueKey('home-sky-clip'),
-                      clipper: _SkyClip(bar + remaining, widget.radius),
+                      clipper: widget.preview
+                          ? _SkyClip(extent + widget.radius, 0)
+                          : _SkyClip(bar + remaining, widget.radius),
                       child: Opacity(
                         opacity: amount,
                         child: Transform.translate(
@@ -305,7 +320,13 @@ class _HomeLandscapeState extends State<_HomeLandscape>
                   ),
                 ),
               ),
-              widget.child,
+              if (widget.preview)
+                KeyedSubtree(
+                  key: ValueKey(DateUtils.dateOnly(now)),
+                  child: widget.child,
+                )
+              else
+                widget.child,
             ],
           ),
         );
@@ -338,10 +359,8 @@ extension _TimelineDamavand on TimelineScreenState {
   }
 
   Widget _mountainGreeting(AppLocalizations l) {
-    final theme = Theme.of(context);
     final now = widget.clock().toLocal();
     final persian = l.localeName.startsWith('fa');
-    final compact = MediaQuery.sizeOf(context).height < 700;
     final name = widget.preferences.shortDisplayName
         ?.trim()
         .split(RegExp(r'\s+'))
@@ -360,75 +379,93 @@ extension _TimelineDamavand on TimelineScreenState {
         : name == null || name.isEmpty
         ? local
         : '$local${persian ? '،' : ','} $name';
-    return LayoutBuilder(
-      builder: (context, box) {
-        final ink = _LandscapeInk.of(context).colors;
-        final high = MediaQuery.highContrastOf(context);
-        final large = MediaQuery.textScalerOf(context).scale(16) > 20;
-        final width = large ? box.maxWidth - NexSpacing.xl : box.maxWidth * .55;
-        return Align(
-          alignment: const AlignmentDirectional(-1, -.28),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: NexSpacing.md),
-            child: SizedBox(
-              width: width,
-              child: NexTappable(
-                shape: RoundedRectangleBorder(
+    return _scenicGreeting(
+      context,
+      l,
+      hello: hello,
+      now: now,
+      solar: widget.services.solarCalendar,
+      loading: _aiHeadlineLoading,
+      refresh: _refreshHeadline,
+    );
+  }
+}
+
+Widget _scenicGreeting(
+  BuildContext context,
+  AppLocalizations l, {
+  required String hello,
+  required DateTime now,
+  required bool solar,
+  required bool loading,
+  required VoidCallback refresh,
+}) {
+  final theme = Theme.of(context);
+  final persian = l.localeName.startsWith('fa');
+  final compact = MediaQuery.sizeOf(context).height < 700;
+  return LayoutBuilder(
+    builder: (context, box) {
+      final ink = _LandscapeInk.of(context).colors;
+      final high = MediaQuery.highContrastOf(context);
+      final large = MediaQuery.textScalerOf(context).scale(16) > 20;
+      final width = large ? box.maxWidth - NexSpacing.xl : box.maxWidth * .55;
+      return Align(
+        alignment: const AlignmentDirectional(-1, -.28),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: NexSpacing.md),
+          child: SizedBox(
+            width: width,
+            child: NexTappable(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NexRadius.lg),
+              ),
+              onTap: () {},
+              onLongPress: refresh,
+              semanticLabel: l.aiHeadlineRefresh,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: high
+                      ? theme.colorScheme.surface.withValues(alpha: .94)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(NexRadius.lg),
                 ),
-                onTap: () {},
-                onLongPress: _refreshHeadline,
-                semanticLabel: l.aiHeadlineRefresh,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: high
-                        ? theme.colorScheme.surface.withValues(alpha: .94)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(NexRadius.lg),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NexSpacing.sm,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: NexSpacing.sm,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: SizedBox(
-                        width: width - NexSpacing.md,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _GreetingLine(
-                              text: hello,
-                              loading: _aiHeadlineLoading,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontFamily: persian
-                                    ? 'DastkhatBar'
-                                    : 'Fraunces',
-                                fontFamilyFallback: const [
-                                  'Vazirmatn',
-                                  'Inter',
-                                ],
-                                fontSize: persian
-                                    ? (compact ? 23 : 26)
-                                    : (compact ? 24 : 28),
-                                fontWeight: FontWeight.w400,
-                                height: 1.28,
-                                color: high
-                                    ? theme.colorScheme.onSurface
-                                    : ink?.greeting,
-                              ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SizedBox(
+                      width: width - NexSpacing.md,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _GreetingLine(
+                            text: hello,
+                            loading: loading,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontFamily: persian ? 'DastkhatBar' : 'Fraunces',
+                              fontFamilyFallback: const ['Vazirmatn', 'Inter'],
+                              fontSize: persian
+                                  ? (compact ? 23 : 26)
+                                  : (compact ? 24 : 28),
+                              fontWeight: FontWeight.w400,
+                              height: 1.28,
+                              color: high
+                                  ? theme.colorScheme.onSurface
+                                  : ink?.greeting,
                             ),
-                            const SizedBox(height: NexSpacing.xs),
-                            _TodayLine(
-                              solar: widget.services.solarCalendar,
-                              now: now,
-                              scenic: true,
-                              ink: high ? null : ink?.date,
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: NexSpacing.xs),
+                          _TodayLine(
+                            solar: solar,
+                            now: now,
+                            scenic: true,
+                            ink: high ? null : ink?.date,
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -436,10 +473,10 @@ extension _TimelineDamavand on TimelineScreenState {
               ),
             ),
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
 }
 
 class _MountainPages extends StatefulWidget {

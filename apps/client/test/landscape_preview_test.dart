@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/screens/landscape/screen.dart';
+import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_client/widgets/landscape/tilt.dart';
+import 'package:nex_client/widgets/search_field_header.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+import 'support/nex_harness.dart';
 
 void main() {
   test('tilt calibrates per rotation and ignores tremor and jolts', () {
@@ -96,18 +102,52 @@ void main() {
       });
     },
   );
+  test(
+    'season follows the local Persian calendar and corrupt options fall back',
+    () {
+      expect(
+        LandscapeOptions.automatic(DateTime(2026, 3, 19)).season,
+        Season.winter,
+      );
+      expect(
+        LandscapeOptions.automatic(DateTime(2026, 3, 22)).season,
+        Season.spring,
+      );
+      expect(LandscapeOptions.decode('bad'), isNull);
+      final raw = LandscapeOptions.automatic(DateTime(2026, 7, 1)).encode();
+      expect(
+        LandscapeOptions.decode(raw.replaceAll('summer', 'unknown')),
+        isNull,
+      );
+      expect(
+        LandscapeOptions.decode(
+          raw.replaceAll('"minutes":0', '"minutes":1555'),
+        )!.minutes,
+        1439,
+      );
+    },
+  );
+
+  Finder key(String id) => find.byKey(ValueKey('landscape-$id'));
+  Damavand scene(WidgetTester t) => t.widget<Damavand>(find.byType(Damavand));
+  DateTime now = DateTime(2026, 7, 7, 11, 30);
+
   Future<void> open(
-    WidgetTester tester, {
+    WidgetTester t,
+    NexPreferences preferences, {
     bool fa = false,
     bool reduced = false,
+    Size size = const Size(390, 844),
+    ThemeData? theme,
+    double scale = 1,
   }) async {
-    tester.view.physicalSize = const Size(360, 780);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
+    t.view.physicalSize = size;
+    t.view.devicePixelRatio = 1;
+    t.view.padding = const FakeViewPadding(top: 28);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
       MaterialApp(
-        theme: fa ? ThemeData.dark() : ThemeData.light(),
+        theme: theme ?? nexSoftLightTheme(),
         locale: Locale(fa ? 'fa' : 'en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -115,60 +155,213 @@ void main() {
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               disableAnimations: reduced,
-              textScaler: TextScaler.linear(fa ? 1.6 : 1),
+              textScaler: TextScaler.linear(scale),
             ),
-            child: const DamavandScreen(),
+            child: DamavandScreen(preferences: preferences, clock: () => now),
           ),
         ),
       ),
     );
-    await tester.pump();
+    await t.pump();
   }
 
-  testWidgets('the preview plays one day and keeps its state in full screen', (
-    tester,
+  Future<void> tap(WidgetTester t, Finder target) async {
+    await t.ensureVisible(target);
+    await t.pump();
+    await t.tap(target);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pump();
+  }
+
+  testWidgets('manual scene survives automatic mode and matches actual Home', (
+    t,
   ) async {
-    await open(tester);
-    Damavand scene() => tester.widget<Damavand>(find.byType(Damavand));
-    await tester.tap(find.byKey(const ValueKey('day-cycle')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 15));
-    expect(scene().hour, closeTo(0, .01));
-    await tester.tap(find.byTooltip('Full screen'));
-    await tester.pump();
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final prefs = h.preferences;
+    await open(t, prefs);
+    expect(prefs.showDamavand, isFalse);
+    expect(scene(t).home, isTrue);
+    expect(scene(t).hour, 11.5);
+    expect(find.byType(NexSearchPill), findsOneWidget);
+    expect(find.text('Beta'), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
-    await tester.tap(find.byTooltip('Back to controls'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 45));
-    await tester.pump();
-    expect(scene().hour, 18);
-    expect(scene().running, isFalse);
-    for (final label in ['Winter', 'Snow', 'Tokyo']) {
-      final item = find.text(label).first;
-      await tester.ensureVisible(item);
-      await tester.pump();
-      await tester.tap(item);
-      await tester.pump();
+    final size = t.getSize(find.byType(Damavand));
+    await tap(t, key('custom'));
+    expect(prefs.showDamavand, isFalse);
+    await tap(t, key('enable'));
+    await tap(t, key('winter'));
+    void adjust(String id, double value) {
+      final slider = t.widget<Slider>(key(id));
+      slider.onChanged!(value);
+      slider.onChangeEnd!(value);
     }
-    expect(scene().season, Season.winter);
-    expect(scene().weather, Weather.snow);
-    expect(scene().hour, 23.5);
-    expect(tester.takeException(), isNull);
-  });
-  testWidgets('compact RTL supports manual time with reduced motion', (
-    tester,
-  ) async {
-    await open(tester, fa: true, reduced: true);
-    expect(find.byKey(const ValueKey('day-cycle')), findsNothing);
-    final slider = tester.widget<Slider>(
-      find.byKey(const ValueKey('local-minute')),
+
+    adjust('hour', 1365);
+    await t.pump();
+    await tap(t, find.text('Weather'));
+    await tap(t, key('snow'));
+    adjust('wind', .81);
+    await t.pump();
+    await tap(t, find.text('Motion'));
+    await tap(t, find.text('Still'));
+    void checkManual() {
+      final d = scene(t);
+      expect(d.season, Season.winter);
+      expect(d.hour, 22.75);
+      expect(d.weather, Weather.snow);
+      expect(d.wind, .81);
+      expect(d.motionScale, 0);
+      expect(t.getSize(find.byType(Damavand)), size);
+    }
+
+    checkManual();
+    await tap(t, key('custom'));
+    expect(scene(t).hour, 11.5);
+    expect(scene(t).season, Season.summer);
+    expect(scene(t).motionScale, 1);
+    expect(find.byType(Slider), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+    await open(t, prefs);
+    expect(scene(t).hour, 11.5);
+    await tap(t, key('custom'));
+    checkManual();
+    expect(prefs.showDamavand, isTrue);
+    final reloaded = await NexPreferences.load();
+    addTearDown(reloaded.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: nexSoftLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TimelineScreen(
+          services: h.services,
+          preferences: reloaded,
+          clock: () => now,
+        ),
+      ),
     );
-    slider.onChanged!(360);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Damavand>(find.byType(Damavand)).hour, 6);
-    expect(find.text('۰۶:۰۰'), findsOneWidget);
-    tester.view.physicalSize = const Size(780, 360);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    await t.pumpAndSettle();
+    checkManual();
+    expect(t.takeException(), isNull);
   });
+
+  testWidgets('device clock advances while the custom scene stays fixed', (
+    t,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    final original = now;
+    addTearDown(() {
+      now = original;
+    });
+    now = DateTime(2026, 3, 20, 23, 59, 59);
+    await open(t, h.preferences, reduced: true);
+    expect(scene(t).season, Season.winter);
+    now = now.add(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(scene(t).hour, 0);
+    expect(scene(t).season, Season.spring);
+    await tap(t, key('custom'));
+    now = now.add(const Duration(hours: 9));
+    await t.pump(const Duration(minutes: 1));
+    expect(scene(t).hour, 0);
+    await tap(t, key('custom'));
+    expect(scene(t).hour, 9);
+  });
+
+  testWidgets('still mode freezes the painter through lifecycle changes', (
+    t,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    await h.preferences.setLandscapeOptions(
+      LandscapeOptions.automatic(now)
+          .copyWith(custom: true, speed: 0, weather: Weather.rain),
+    );
+    await open(t, h.preferences);
+    final paint = t.widget<CustomPaint>(
+      find
+          .descendant(
+            of: find.byType(Damavand),
+            matching: find.byType(CustomPaint),
+          )
+          .first,
+    );
+    final frame = (paint.painter! as LandscapePainter).frame;
+    await t.pump(const Duration(seconds: 2));
+    expect(frame.seconds, 0);
+    await tap(t, find.text('Motion'));
+    await tap(t, find.text('2.0×'));
+    await t.pump(const Duration(milliseconds: 150));
+    expect(frame.seconds, greaterThan(0));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    final frozen = frame.seconds;
+    await t.pump(const Duration(seconds: 2));
+    expect(frame.seconds, frozen);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump(); // Publish the visible route to the painter before its next tick.
+    expect(scene(t).running, isTrue);
+    await t.pump(const Duration(milliseconds: 150));
+    expect(frame.seconds, greaterThan(frozen));
+  });
+
+  testWidgets('slider is live, coalesces writes and flushes on exit', (
+    t,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    await open(t, h.preferences);
+    await tap(t, key('custom'));
+    final slider = t.widget<Slider>(key('hour'));
+    for (final v in [0.0, 720.0, 1439.0]) {
+      slider.onChanged!(v);
+      await t.pump(Damavand.homeInterval);
+      expect(scene(t).hour, v / 60);
+    }
+    expect(h.preferences.landscapeOptions!.hour, 11.5);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+    expect(h.preferences.landscapeOptions!.minutes, 1439);
+  });
+
+  for (final (label, theme) in [
+    ('dark', nexSoftDarkTheme()),
+    ('night', nexOledNightTheme()),
+    ('glass', nexLightTheme(liquidGlass: true, transparentScaffold: true)),
+    ('light', nexSoftLightTheme()),
+  ]) {
+    testWidgets('$label narrow RTL, large text, still scene and rotation', (
+      t,
+    ) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      await open(
+        t,
+        h.preferences,
+        fa: true,
+        reduced: true,
+        size: const Size(320, 640),
+        theme: theme,
+        scale: 1.6,
+      );
+      expect(find.text('آزمایشی'), findsOneWidget);
+      await tap(t, key('custom'));
+      await tap(t, find.text('آب‌وهوا'));
+      await tap(t, key('storm'));
+      expect(scene(t).weather, Weather.storm);
+      expect(t.takeException(), isNull);
+      t.view.physicalSize = const Size(760, 360);
+      await t.pumpAndSettle();
+      await tap(t, find.text('حرکت'));
+      await tap(t, find.text('ثابت'));
+      expect(scene(t).motionScale, 0);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

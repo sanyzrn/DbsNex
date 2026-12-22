@@ -97,6 +97,29 @@ mixin _HomePreferences on _PreferencesStore {
 
   /* --------------------------------------------------- Home screen layout */
 
+  // The timeline can rebuild frequently. Reparse only when the stored
+  // value changes, including after a preferences reload.
+  Object? _landscapeRaw;
+  LandscapeOptions? _landscape;
+  LandscapeOptions? get landscapeOptions {
+    final raw = _prefs.get('home.landscape.v1');
+    if (raw != _landscapeRaw) {
+      _landscapeRaw = raw;
+      _landscape = LandscapeOptions.decode(raw);
+    }
+    return _landscape;
+  }
+
+  Future<void> setLandscapeOptions(LandscapeOptions options) async {
+    final value = options.encode();
+    if (_prefs.get('home.landscape.v1') == value) return;
+    await _prefs.setString('home.landscape.v1', value);
+    _notifyNow();
+  }
+
+  bool get showDamavand => _prefs.getBool('home.damavand') ?? false;
+  Future<void> setShowDamavand(bool value) => _setHomePart('damavand', value);
+
   /// Which of the four things above the notes the home screen is showing.
   ///
   /// All four are on by default, and every one of them is something the app
@@ -109,9 +132,6 @@ mixin _HomePreferences on _PreferencesStore {
   /// Turning the search field off does not take search away — the app bar
   /// grows the icon back, which is where it lived before the field became
   /// permanent.
-  bool get showDamavand => _prefs.getBool('home.damavand') ?? false;
-  Future<void> setShowDamavand(bool value) => _setHomePart('damavand', value);
-
   bool get showGreeting => _prefs.getBool('home.greeting') ?? true;
 
   bool get showDaySummary => _prefs.getBool('home.day_summary') ?? true;

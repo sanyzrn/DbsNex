@@ -6,7 +6,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
-- **Landscape (Beta)** — Preview Damavand in Settings and choose whether it appears on Home. Landscape starts off and can also be toggled in Screen layout.
+- **Landscape (Beta)** — Preview Damavand with the Home greeting, date and search bar in Settings → Landscape. Follow the device time and season or choose the time, season, weather, wind and motion speed offline. Show on Home is off by default.
 - **Damavand on Home** — Text and controls follow the light over the mountain. Scrolling keeps your background and the rounded edge above the tags intact. Search hides the landscape and returns you to the same place in your notes and recap when closed.
 
 ## v2.13.1

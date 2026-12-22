@@ -134,6 +134,7 @@ part 'timeline/timeline_last_viewed.dart';
 part 'timeline/timeline_brief_widgets.dart';
 part 'timeline/timeline_header_widgets.dart';
 part 'timeline/timeline_damavand.dart';
+part 'timeline/timeline_landscape_preview.dart';
 part 'timeline/timeline_home_panel.dart';
 part 'timeline/timeline_desktop.dart';
 part 'timeline/timeline_grid.dart';

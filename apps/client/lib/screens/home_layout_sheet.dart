@@ -64,14 +64,6 @@ extension _LayoutOptions on _LayoutKey {
           p.showGreeting,
           p.setShowGreeting,
         ),
-        if (!NexDesktopScope.isDesktop(context))
-          toggle(
-            'damavand',
-            l.settingsLandscape,
-            Icons.landscape_outlined,
-            p.showDamavand,
-            p.setShowDamavand,
-          ),
         toggle(
           'summary',
           l.layoutDaySummary,

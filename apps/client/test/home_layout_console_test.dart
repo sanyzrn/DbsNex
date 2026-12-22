@@ -194,6 +194,7 @@ void main() {
           lessThan(tester.getTopLeft(_key('sections')).dy),
         );
       }
+      expect(_option('damavand'), findsNothing);
       await _tap(tester, _option('greeting'));
       expect(p.showGreeting, !wasGreeting);
 

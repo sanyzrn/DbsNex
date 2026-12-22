@@ -171,6 +171,31 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Landscape opens its controls directly and search finds the same page',
+    (tester) async {
+      await open(tester);
+      final category = find.byKey(
+        const ValueKey('settings-category-landscape'),
+      );
+      final enable = find.byKey(const ValueKey('landscape-enable'));
+      expect(enable, findsNothing);
+      await tester.tap(category);
+      await tester.pumpAndSettle();
+      expect(enable, findsOneWidget);
+      await tester.tap(enable);
+      await tester.pumpAndSettle();
+      expect(preferences.showDamavand, isTrue);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.enterText(searchField(), 'Wind strength');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Damavand'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<NexSwitchTile>(enable).value, isTrue);
+    },
+  );
+
   testWidgets('a switch found by search works where it is found', (
     tester,
   ) async {

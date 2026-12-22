@@ -8,6 +8,7 @@ List<Object?> _homeAppearance(SharedPreferences prefs) => [
     'appearance.timeline_arrange',
     'appearance.ui_scale',
     'home.damavand',
+    'home.landscape.v1',
     'home.greeting',
     'home.day_summary',
     'home.search',

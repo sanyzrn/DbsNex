@@ -250,26 +250,7 @@ class _CategoryRow extends StatelessWidget {
       title: section.title,
       value: section.summary,
       badge: section.badge,
-      trailing: section.id == 'landscape'
-          ? DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: const StadiumBorder(),
-                color: Theme.of(context).colorScheme.primaryContainer,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NexSpacing.sm,
-                  vertical: NexSpacing.xs,
-                ),
-                child: Text(
-                  'Beta',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            )
-          : null,
+      trailing: section.id == 'landscape' ? const LandscapeBetaBadge() : null,
       onTap: onTap,
     ),
   );

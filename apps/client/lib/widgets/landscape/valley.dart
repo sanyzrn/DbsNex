@@ -234,17 +234,6 @@ extension _Valley on _Scene {
     cottage();
     if (!home) meadowLife();
     c.restore();
-    // Restore the lit cabin, pines, water and moving reflections. Only the
-    // foreground grove and meadow below the toolbar crop are omitted.
-    if (home) {
-      c.save();
-      depth(20);
-      c.drawPath(land.ridges[7], ink(front));
-      c.drawPath(land.crowns, ink(front));
-      c.drawPath(land.crownLight, ink(_fade(rim, .18 + .52 * frost)));
-      c.restore();
-      return;
-    }
     if (fog > .001 || rain > .001 || snow > .001) {
       final mist = _fade(
         _blend(haze, horizon, .35),
@@ -256,13 +245,24 @@ extension _Valley on _Scene {
         [_fade(mist, 0), mist, _fade(mist, .15)],
         stops: [0, .55, 1],
       );
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; fog > .001 && i < 4; i++) {
         c.save();
         c.translate((d * (9 + i) + i * 412) % 1580 - 310, 250 + i * 39);
         c.scale(1, .14);
         glow(0, 0, 365, _fade(horizon, fog * .61));
         c.restore();
       }
+    }
+    // Restore the lit cabin, pines, water and moving reflections. Only the
+    // foreground grove and meadow below the toolbar crop are omitted.
+    if (home) {
+      c.save();
+      depth(20);
+      c.drawPath(land.ridges[7], ink(front));
+      c.drawPath(land.crowns, ink(front));
+      c.drawPath(land.crownLight, ink(_fade(rim, .18 + .52 * frost)));
+      c.restore();
+      return;
     }
     c.save();
     depth(20);

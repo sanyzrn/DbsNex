@@ -129,7 +129,7 @@ extension _Wildlife on _Scene {
 
   void atmosphere() {
     final r = Random(432);
-    if (storm > .001) {
+    if (!home && storm > .001) {
       final k = (t + 4) % 9.7;
       if (k < .64) {
         final z = exp(-k * 8) + .39 * exp(-pow((k - .28) * 16, 2));
@@ -152,7 +152,7 @@ extension _Wildlife on _Scene {
       }
     }
     if (snow + rain > .001) {
-      for (int i = 0; i < 342; i++) {
+      for (int i = 0; i < (home ? 108 : 342); i++) {
         final seed = r.nextDouble(), a = r.nextDouble(), depth = r.nextDouble();
         if (snow > .001 && i < 219) {
           final x =
@@ -183,7 +183,7 @@ extension _Wildlife on _Scene {
     }
     final leaves = fall + blow * .58 + spring * .46;
     if (leaves > .002) {
-      for (int i = 0; i < 16; i++) {
+      for (int i = 0; i < (home ? 8 : 16); i++) {
         final x = (d * (27 + i * 3) + i * 433) % 1520 - 190;
         final y = 191 + 181 * sin(i * 13.4) + x * .13 + 24 * sin(t * 1.6 + i);
         c.save();

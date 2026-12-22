@@ -1,43 +1,38 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:nex_client/modules/module_api.dart';
 
+import '../../platform/nex_preferences.dart';
+import '../../widgets/nex_time_picker.dart';
+import '../timeline_screen.dart' show HomeLandscapePreview;
 import 'strings.dart';
 
 class DamavandScreen extends StatefulWidget {
-  const DamavandScreen({super.key});
+  const DamavandScreen({
+    super.key,
+    required this.preferences,
+    this.clock = DateTime.now,
+  });
+  final NexPreferences preferences;
+  final DateTime Function() clock;
+
   @override
   State<DamavandScreen> createState() => _DamavandScreenState();
 }
 
+enum _Panel { hour, weather, motion }
+
 class _DamavandScreenState extends State<DamavandScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const zones = {'tehran': 210, 'dubai': 240, 'tokyo': 540, 'utc': 0};
-  static const weatherIcons = [
-    Icons.wb_sunny_outlined,
-    Icons.wb_cloudy_outlined,
-    Icons.cloud_rounded,
-    Icons.water_drop_outlined,
-    Icons.ac_unit_rounded,
-    Icons.air_rounded,
-    Icons.foggy,
-    Icons.thunderstorm_outlined,
-  ];
-  Season season = Season.autumn;
-  Weather weather = Weather.clear;
-  String zone = 'tehran';
-  double wind = .28, pan = 0, speed = 1;
-  bool full = false, moving = true, playing = false;
-  bool reduced = false;
-  int start = 18 * 60 - 210;
-  final utc = ValueNotifier<int>(18 * 60 - 210);
-  late final cycle = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 60),
-  )..addListener(tick);
-  final scroll = ScrollController(keepScrollOffset: true);
-  final pictureKey = GlobalKey();
+    with WidgetsBindingObserver {
+  late LandscapeOptions? saved = widget.preferences.landscapeOptions;
+  late bool enabled = widget.preferences.showDamavand;
+  _Panel panel = _Panel.hour;
+  Timer? pending, redraw;
+  String s(String key) => damavandStrings(context, key);
+  String digits(String value) =>
+      nexDigits(value, persian: NexModuleStrings.persian(context));
+
   @override
   void initState() {
     super.initState();
@@ -45,381 +40,470 @@ class _DamavandScreenState extends State<DamavandScreen>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    reduced = MediaQuery.disableAnimationsOf(context);
-    if (reduced || !TickerMode.valuesOf(context).enabled) {
-      cycle.stop();
-      playing = false;
-    } else if (moving && !cycle.isAnimating) {
-      restart();
-    }
-  }
-
-  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
-      cycle.stop();
-    } else if (moving && !reduced && TickerMode.valuesOf(context).enabled) {
-      restart();
-    }
+    if (state != AppLifecycleState.resumed) flush();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    cycle.dispose();
-    scroll.dispose();
-    utc.dispose();
+    redraw?.cancel();
+    flush();
     super.dispose();
   }
 
-  void tick() {
-    if (playing) {
-      utc.value = (start + (cycle.value * 1440).floor()) % 1440;
+  // Local feedback follows the thumb. Don't rebuild the covered timeline
+  // or write to storage for every pointer event.
+  void change(LandscapeOptions next, {bool dragging = false}) {
+    pending?.cancel();
+    if (dragging) {
+      saved = next;
+      // Coalesce fast drags, especially expensive clock/relief updates.
+      redraw ??= Timer(Damavand.homeInterval, paintLatest);
+      pending = Timer(NexMotion.slow, flush);
+    } else {
+      redraw?.cancel();
+      redraw = null;
+      setState(() => saved = next);
+      pending = null;
+      unawaited(widget.preferences.setLandscapeOptions(next));
     }
-    if (cycle.value >= 1) {
-      setState(() {
-        playing = false;
-        moving = false;
-      });
-    }
   }
 
-  // One minute of ambient movement after opening. Playback is explicit and
-  // covers exactly 24 hours. A finished preview rests until the next input.
-  void restart() {
-    start = utc.value;
-    cycle.forward(from: 0);
+  void paintLatest() {
+    redraw?.cancel();
+    redraw = null;
+    setState(() {});
   }
 
-  void change(VoidCallback update, {bool manual = false}) {
-    setState(() {
-      update();
-      if (manual) playing = false;
-      if (!reduced) {
-        moving = true;
-        if (!playing) restart();
-      }
-    });
+  void flush() {
+    if (pending == null) return;
+    pending!.cancel();
+    pending = null;
+    unawaited(widget.preferences.setLandscapeOptions(saved!));
   }
 
-  void toggleMotion() {
-    setState(() {
-      moving = !moving;
-      if (!moving) {
-        playing = false;
-        cycle.stop();
-      } else {
-        restart();
-      }
-    });
-  }
-
-  void toggleTime() {
-    setState(() {
-      moving = true;
-      playing = !playing;
-      restart();
-    });
-  }
-
-  String s(String key) => damavandStrings(context, key);
-  String digits(String value) =>
-      nexDigits(value, persian: NexModuleStrings.persian(context));
-  String clock(int m) => digits(
-    '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}',
-  );
-  String phase(int minutes) {
-    final h = 12 + (minutes / 60 - 12) * [.955, .82, 1.045, 1.18][season.index];
-    return s(switch (h) {
-      < 3 => 'midnight',
-      < 4.9 => 'night',
-      < 5.7 => 'dawn',
-      < 6.65 => 'sunrise',
-      < 11 => 'morning',
-      < 14 => 'noon',
-      < 17.25 => 'afternoon',
-      < 18.4 => 'sunset',
-      < 19.25 => 'dusk',
-      < 22 => 'night',
-      _ => 'midnight',
-    });
-  }
-
-  Widget view() {
-    return ValueListenableBuilder<int>(
-      valueListenable: utc,
-      builder: (context, instant, _) {
-        final m = (instant + zones[zone]!) % 1440;
-        return Semantics(
-          label: damavandStrings(context, 'scene', {
-            'season': s(season.name),
-            'phase': phase(m),
-            'weather': s(weather.name),
-          }),
-          child: GestureDetector(
-            onTap: () => setState(() => full = !full),
-            onHorizontalDragUpdate: reduced
-                ? null
-                : (event) => setState(
-                    () => pan = (pan + event.delta.dx / 110).clamp(-1.0, 1.0),
-                  ),
-            onHorizontalDragEnd: (_) => setState(() => pan = 0),
-            onHorizontalDragCancel: () => setState(() => pan = 0),
-            child: Damavand(
-              key: pictureKey,
-              hour: m / 60,
-              season: season,
-              weather: weather,
-              wind: wind,
-              parallax: pan,
-              running: moving && !reduced,
-              motionScale: speed,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget timePanel() {
-    return ValueListenableBuilder<int>(
-      valueListenable: utc,
-      builder: (context, instant, _) {
-        final m = (instant + zones[zone]!) % 1440;
-        return NexModuleHero(
-          moduleId: 'damavand',
-          icon: Icons.schedule_rounded,
-          eyebrow: '${s(zone)}  ·  ${phase(m)}',
-          headline: clock(m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (!reduced)
-                    IconButton.filled(
-                      key: const ValueKey('day-cycle'),
-                      tooltip: s(playing ? 'stop' : 'play'),
-                      onPressed: toggleTime,
-                      icon: Icon(
-                        playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                      ),
-                    ),
-                  Expanded(
-                    child: Semantics(
-                      label: s('hour'),
-                      child: Slider(
-                        key: const ValueKey('local-minute'),
-                        value: m.toDouble(),
-                        max: 1439,
-                        semanticFormatterCallback: (v) => clock(v.round()),
-                        onChanged: (v) => change(
-                          () => utc.value = (v.round() - zones[zone]!) % 1440,
-                          manual: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (reduced)
-                Text(s('still'), style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget caption(String key) => Padding(
-    padding: const EdgeInsetsDirectional.only(
-      top: NexSpacing.md,
-      bottom: NexSpacing.xs,
-    ),
-    child: Text(s(key), style: Theme.of(context).textTheme.titleSmall),
-  );
-  Widget options<T>(
-    Iterable<T> choices,
-    T selected,
-    String Function(T) label,
-    ValueChanged<T> select, {
-    IconData Function(T)? icon,
-  }) {
-    return Wrap(
-      spacing: NexSpacing.sm,
-      children: [
-        for (final item in choices)
-          ChoiceChip(
-            showCheckmark: false,
-            avatar: icon == null ? null : Icon(icon(item), size: 18),
-            selected: item == selected,
-            label: Text(label(item)),
-            onSelected: (_) => change(() => select(item)),
-          ),
-      ],
-    );
-  }
-
-  Widget controls() => NexScrollFrame(
-    cardRadius: NexRadius.xl,
-    child: SingleChildScrollView(
-      key: const PageStorageKey<String>('damavand-controls'),
-      controller: scroll,
-      padding: EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        0,
-        NexSpacing.md,
-        NexSpacing.lg + nexBottomInset(context),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          timePanel(),
-          caption('season'),
-          options(Season.values, season, (x) => s(x.name), (x) => season = x),
-          caption('weather'),
-          options(
-            Weather.values,
-            weather,
-            (x) => s(x.name),
-            (x) => weather = x,
-            icon: (x) => weatherIcons[x.index],
-          ),
-          caption('wind'),
-          Row(
-            children: [
-              const Icon(Icons.air_rounded),
-              Expanded(
-                child: Slider(
-                  value: wind,
-                  semanticFormatterCallback: (v) =>
-                      digits('${(v * 100).round()}%'),
-                  onChanged: (v) => change(() => wind = v),
-                ),
-              ),
-              Text(digits('${(wind * 100).round()}%')),
-            ],
-          ),
-          if (!reduced) ...[
-            caption('speed'),
-            options(
-              const [.5, 1.0, 2.0],
-              speed,
-              (x) => digits(
-                '${x == 1
-                    ? '1'
-                    : x == 2
-                    ? '2'
-                    : '0.5'}×',
-              ),
-              (x) => speed = x,
-            ),
-          ],
-          caption('zone'),
-          options(zones.keys, zone, s, (x) => zone = x),
-        ],
-      ),
-    ),
-  );
   @override
   Widget build(BuildContext context) {
-    final exit = IconButton(
-      tooltip: s(full ? 'close' : 'expand'),
-      icon: Icon(
-        full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+    final l = AppLocalizations.of(context);
+    final media = MediaQuery.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final custom = saved?.custom == true;
+    final preview = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+      child: MediaQuery(
+        data: media,
+        child: HomeLandscapePreview(
+          options: saved,
+          preferences: widget.preferences,
+          clock: widget.clock,
+        ),
       ),
-      onPressed: () => setState(() => full = !full),
     );
-    return PopScope(
-      canPop: !full,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && full) setState(() => full = false);
-      },
-      child: Scaffold(
-        appBar: full
-            ? null
-            : NexAppBar(
-                title: Text(s('title')),
-                actions: [
-                  if (!reduced)
-                    IconButton(
-                      tooltip: s(moving ? 'motionOff' : 'motionOn'),
-                      onPressed: toggleMotion,
-                      icon: Icon(
-                        moving
-                            ? Icons.motion_photos_on_outlined
-                            : Icons.motion_photos_paused_outlined,
-                      ),
+    final controls = NexScrollFrame(
+      cardRadius: NexRadius.xl,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          NexSpacing.md,
+          0,
+          NexSpacing.md,
+          NexSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NexSurface(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(NexRadius.xl),
+              child: Column(
+                children: [
+                  NexSwitchTile(
+                    key: const ValueKey('landscape-custom'),
+                    title: Text(s('custom')),
+                    subtitle: custom ? null : Text(s('auto')),
+                    secondary: const Icon(Icons.tune_rounded),
+                    value: custom,
+                    onChanged: (value) => change(
+                      (saved ??
+                              LandscapeOptions.automatic(
+                                widget.clock().toLocal(),
+                              ))
+                          .copyWith(custom: value),
                     ),
-                  exit,
+                  ),
+                  const Divider(
+                    height: 1,
+                    indent: NexSpacing.md,
+                    endIndent: NexSpacing.md,
+                  ),
+                  NexSwitchTile(
+                    key: const ValueKey('landscape-enable'),
+                    title: Text(l.landscapeEnable),
+                    secondary: const Icon(Icons.home_outlined),
+                    value: enabled,
+                    onChanged: (value) {
+                      setState(() => enabled = value);
+                      unawaited(widget.preferences.setShowDamavand(value));
+                    },
+                  ),
                 ],
               ),
-        body: SafeArea(
-          bottom: full,
-          top: full,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              if (full) {
-                return Stack(
-                  children: [
-                    Center(child: AspectRatio(aspectRatio: 1.8, child: view())),
-                    PositionedDirectional(
-                      top: NexSpacing.sm,
-                      end: NexSpacing.sm,
-                      child: Material(
-                        color: Theme.of(context).colorScheme.surface
-                            .withValues(alpha: .84),
-                        shape: const CircleBorder(),
-                        child: exit,
+            ),
+            if (custom) ...[
+              const SizedBox(height: NexSpacing.md),
+              NexModuleTabs<_Panel>(
+                selected: panel,
+                tabs: [
+                  for (final item in _Panel.values)
+                    ButtonSegment(value: item, label: Text(s(item.name))),
+                ],
+                onChanged: (value) => setState(() => panel = value),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              NexSurface(
+                color: scheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(NexRadius.xl),
+                padding: const EdgeInsets.all(NexSpacing.md),
+                child: NexSegmentSwap(
+                  selection: panel,
+                  resize: true,
+                  child: switch (panel) {
+                    _Panel.hour => timePanel(saved!),
+                    _Panel.weather => weatherPanel(saved!),
+                    _Panel.motion => motionPanel(saved!),
+                  },
+                ),
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NexSpacing.sm,
+                vertical: NexSpacing.md,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: NexSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      s('battery'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                );
-              }
-              final wide = box.maxWidth > box.maxHeight * 1.35;
-              final art = ClipRRect(
-                borderRadius: BorderRadius.circular(NexRadius.xl),
-                child: AspectRatio(aspectRatio: 1.8, child: view()),
-              );
-              if (wide) {
-                return Row(
-                  children: [
-                    const SizedBox(width: NexSpacing.md),
-                    Expanded(child: Center(child: art)),
-                    Expanded(child: controls()),
-                  ],
-                );
-              }
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 700),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          NexSpacing.md,
-                          0,
-                          NexSpacing.md,
-                          NexSpacing.sm,
-                        ),
-                        child: SizedBox(
-                          width: math.min(box.maxWidth, box.maxHeight * .75),
-                          child: art,
-                        ),
-                      ),
-                      Expanded(child: controls()),
-                    ],
                   ),
-                ),
-              );
-            },
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Scaffold(
+      appBar: NexAppBar(
+        title: Text(l.settingsLandscape),
+        actions: const [
+          Padding(
+            padding: EdgeInsetsDirectional.only(end: NexSpacing.md),
+            child: Center(child: LandscapeBetaBadge()),
           ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth >= 640 && box.maxWidth > box.maxHeight) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: preview,
+                    ),
+                  ),
+                  Expanded(child: controls),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * .42),
+                  child: preview,
+                ),
+                const SizedBox(height: NexSpacing.sm),
+                Expanded(child: controls),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+
+  Widget title(String key) =>
+      Text(s(key), style: Theme.of(context).textTheme.titleSmall);
+
+  Widget slider({
+    required String key,
+    required double value,
+    required double max,
+    required int steps,
+    required String Function(double) format,
+    required LandscapeOptions Function(double) update,
+    VoidCallback? pick,
+  }) {
+    final theme = Theme.of(context);
+    final readout = Text(
+      format(value),
+      textDirection: TextDirection.ltr,
+      style: theme.textTheme.titleMedium?.copyWith(
+        color: theme.colorScheme.primary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: title(key)),
+            const SizedBox(width: NexSpacing.sm),
+            if (pick == null)
+              readout
+            else
+              TextButton.icon(
+                onPressed: pick,
+                icon: const Icon(Icons.schedule_rounded, size: 18),
+                label: readout,
+              ),
+          ],
+        ),
+        Semantics(
+          label: s(key),
+          child: Slider(
+            key: ValueKey('landscape-$key'),
+            max: max,
+            divisions: steps,
+            value: value,
+            semanticFormatterCallback: format,
+            onChanged: (v) => change(update(v), dragging: true),
+            onChangeEnd: (_) {
+              if (redraw != null) paintLatest();
+              flush();
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  String clockText(double value) {
+    final minutes = value.round();
+    return digits('${nexPad2(minutes ~/ 60)}:${nexPad2(minutes % 60)}');
+  }
+
+  Widget timePanel(LandscapeOptions options) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      slider(
+        key: 'hour',
+        value: options.minutes.toDouble(),
+        max: 1439,
+        steps: 1439,
+        format: clockText,
+        update: (v) => options.copyWith(minutes: v.round()),
+        pick: () async {
+          final result = await nexPickTime(
+            context,
+            initial: TimeOfDay(
+              hour: options.minutes ~/ 60,
+              minute: options.minutes % 60,
+            ),
+          );
+          if (mounted && result != null) {
+            change(options.copyWith(minutes: result.hour * 60 + result.minute));
+          }
+        },
+      ),
+      const SizedBox(height: NexSpacing.sm),
+      title('season'),
+      const SizedBox(height: NexSpacing.sm),
+      choices(
+        Season.values,
+        options.season,
+        (v) => change(options.copyWith(season: v)),
+        label: (season) => s(season.name),
+      ),
+    ],
+  );
+
+  // Four equal cells per row when possible. Two (or one) give larger
+  // type room without leaving the last weather option on its own.
+  Widget choices<T extends Object>(
+    List<T> values,
+    T selected,
+    ValueChanged<T> select, {
+    required String Function(T) label,
+    IconData Function(T)? icon,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final minWidth = (NexModuleStrings.persian(context) ? 70 : 82) * scale;
+      const gap = NexSpacing.sm;
+      final columns = box.maxWidth >= minWidth * 4 + gap * 3
+          ? 4
+          : box.maxWidth >= minWidth * 2 + gap
+          ? 2
+          : 1;
+      final width = (box.maxWidth + gap) / columns - gap;
+      final radius = BorderRadius.circular(NexRadius.md);
+      Widget option(T item) {
+        final active = selected == item;
+        final ink = active ? scheme.onPrimary : scheme.onSurface;
+        return SizedBox(
+          width: width,
+          child: NexTappable(
+            key: ValueKey('landscape-${item is Enum ? item.name : item}'),
+            selected: active,
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            onTap: () => select(item),
+            child: AnimatedContainer(
+              duration: NexMotion.of(context, NexMotion.fast),
+              constraints: const BoxConstraints(minHeight: nexMinTapTarget),
+              width: width,
+              padding: const EdgeInsets.symmetric(
+                vertical: NexSpacing.sm,
+                horizontal: NexSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: active ? scheme.primary : scheme.surface,
+                borderRadius: radius,
+              ),
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon(item), size: 20, color: ink),
+                    const SizedBox(height: NexSpacing.xs),
+                  ],
+                  Text(
+                    label(item),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: ink,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [for (final value in values) option(value)],
+      );
+    },
+  );
+
+  Widget weatherPanel(LandscapeOptions options) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      slider(
+        key: 'wind',
+        value: options.wind,
+        max: 1,
+        steps: 100,
+        format: (v) => digits(
+          '${(v * 100).round()}${NexModuleStrings.persian(context) ? '٪' : '%'}',
+        ),
+        update: (v) => options.copyWith(wind: v),
+      ),
+      const SizedBox(height: NexSpacing.sm),
+      choices(
+        Weather.values,
+        options.weather,
+        (v) => change(options.copyWith(weather: v)),
+        label: (weather) => s(weather.name),
+        icon: (weather) => switch (weather) {
+          Weather.clear => Icons.wb_sunny_outlined,
+          Weather.scattered => Icons.wb_cloudy_outlined,
+          Weather.cloudy => Icons.cloud_rounded,
+          Weather.rain => Icons.water_drop_outlined,
+          Weather.snow => Icons.ac_unit_rounded,
+          Weather.windy => Icons.air_rounded,
+          Weather.fog => Icons.foggy,
+          Weather.storm => Icons.thunderstorm_outlined,
+        },
+      ),
+    ],
+  );
+
+  String speedText(double value) =>
+      value == 0 ? s('still') : digits('${value.toStringAsFixed(1)}×');
+
+  Widget motionPanel(LandscapeOptions options) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      slider(
+        key: 'speed',
+        value: options.speed,
+        max: 2,
+        steps: 20,
+        format: speedText,
+        update: (v) => options.copyWith(speed: v),
+      ),
+      const SizedBox(height: NexSpacing.sm),
+      choices(
+        const [0.0, .5, 1.0, 2.0],
+        options.speed,
+        (v) => change(options.copyWith(speed: v)),
+        label: speedText,
+      ),
+      if (MediaQuery.disableAnimationsOf(context))
+        Padding(
+          padding: const EdgeInsets.only(top: NexSpacing.sm),
+          child: Text(
+            s('reduced'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+    ],
+  );
+}
+
+class LandscapeBetaBadge extends StatelessWidget {
+  const LandscapeBetaBadge({super.key});
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      shape: const StadiumBorder(),
+      color: Theme.of(context).colorScheme.primaryContainer,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: NexSpacing.sm,
+        vertical: NexSpacing.xs,
+      ),
+      child: Text(
+        damavandStrings(context, 'beta'),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
+      ),
+    ),
+  );
 }

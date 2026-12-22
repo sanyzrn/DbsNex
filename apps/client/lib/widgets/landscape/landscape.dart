@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../platform/landscape_options.dart' show Season, Weather;
 import 'tilt.dart';
+
+export '../../platform/landscape_options.dart' show Season, Weather;
 
 part 'sky.dart';
 part 'light.dart';
@@ -14,10 +17,6 @@ part 'birch.dart';
 part 'valley.dart';
 part 'water.dart';
 part 'wildlife.dart';
-
-enum Season { spring, summer, autumn, winter }
-
-enum Weather { clear, scattered, cloudy, rain, snow, windy, fog, storm }
 
 double _unit(num v) => v.clamp(0.0, 1.0).toDouble();
 double _ease(num v) {
@@ -44,6 +43,9 @@ class Damavand extends StatefulWidget {
     this.motionScale = 1,
     this.home = false,
   });
+  static const homeInterval = Duration(
+    microseconds: Duration.microsecondsPerSecond ~/ 30,
+  );
   final double hour, wind, parallax, motionScale;
   final Season season;
   final Weather weather;
@@ -163,6 +165,25 @@ class _DamavandState extends State<Damavand>
         widget.running &&
         !reduce &&
         widget.motionScale > 0;
+    // Apply the same light as the toolbar in this frame. Interpolating a
+    // dragged clock would bake a new relief for every intermediate minute.
+    if (widget.home &&
+        play &&
+        (frame.hour != widget.hour ||
+            frame.seasons[widget.season.index] != 1 ||
+            frame.weather[widget.weather.index] != 1 ||
+            frame.wind != widget.wind)) {
+      frame.update(
+        0,
+        widget.hour,
+        widget.season,
+        widget.weather,
+        widget.wind,
+        frame.pan,
+        vertical: frame.pitch,
+        snap: true,
+      );
+    }
     if (!play) {
       stopTilt();
       ambient?.cancel();
@@ -171,7 +192,9 @@ class _DamavandState extends State<Damavand>
       last = null;
       // Freeze the current pose behind a sheet. On return let the tilt
       // settle from there, avoiding a sudden jump to the centre.
-      if (widget.home && !reduce && !widget.running) return;
+      if (widget.home && !reduce && !widget.running && widget.motionScale > 0) {
+        return;
+      }
       frame.update(
         0,
         widget.hour,
@@ -189,12 +212,9 @@ class _DamavandState extends State<Damavand>
       if (widget.home) {
         // Home paints only the scene, at most 30 times a second even on a
         // 120 Hz device. Use elapsed ticks so a busy frame never queues work.
-        const interval = Duration(
-          microseconds: Duration.microsecondsPerSecond ~/ 30,
-        );
         ambient = Timer.periodic(
-          interval,
-          (timer) => tick(interval * timer.tick),
+          Damavand.homeInterval,
+          (timer) => tick(Damavand.homeInterval * timer.tick),
         );
       } else {
         ticker.start();
@@ -290,10 +310,9 @@ class LandscapeFrame extends ChangeNotifier {
 
     adjust(seasons, s.index);
     adjust(weather, w.index);
-    hour =
-        (hour +
-            ((target - hour + 12) % 24 - 12) * (snap ? 1 : 1 - exp(-dt * 11))) %
-        24;
+    hour = snap
+        ? target
+        : (hour + ((target - hour + 12) % 24 - 12) * (1 - exp(-dt * 11))) % 24;
     wind = _mix(wind, _unit(breeze), f);
     final response = snap ? 1.0 : 1 - exp(-(motionDelta ?? dt) * 9);
     pan = _mix(pan, offset.clamp(-1.0, 1.0), response);
@@ -556,6 +575,6 @@ class _Scene extends _Sunlight {
     birds();
     c.restore();
     valley();
-    if (!home) atmosphere();
+    if (!home || rain + snow + blow > .001) atmosphere();
   }
 }

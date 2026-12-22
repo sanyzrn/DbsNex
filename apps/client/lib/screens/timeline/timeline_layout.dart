@@ -34,10 +34,7 @@ extension _TimelineLayout on TimelineScreenState {
     final cardInset = desktop ? _desktopGutter : nexCardInsetsFor(context).left;
     final cardRadius = desktop
         ? NexRadius.md
-        : widget.preferences.timelineGrid ||
-              NexCardDensity.of(context) == NexCardDensity.readable
-        ? NexRadius.xl
-        : NexRadius.lg;
+        : _phoneCardRadius(context, widget.preferences);
 
     final summaryAvailable =
         _briefAvailable &&
@@ -465,6 +462,7 @@ extension _TimelineLayout on TimelineScreenState {
     return _withNoteDepth(
       _HomeLandscape(
         enabled: scenic,
+        options: scenic ? widget.preferences.landscapeOptions : null,
         searching: _searching,
         scroll: _scroll,
         height: height,
@@ -615,3 +613,9 @@ extension _TimelineLayout on TimelineScreenState {
     );
   }
 }
+
+double _phoneCardRadius(BuildContext context, NexPreferences preferences) =>
+    preferences.timelineGrid ||
+        NexCardDensity.of(context) == NexCardDensity.readable
+    ? NexRadius.xl
+    : NexRadius.lg;
