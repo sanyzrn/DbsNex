@@ -7,7 +7,166 @@ part of '../timeline_screen.dart';
 extension _TimelineHomeChrome on TimelineScreenState {
   static const _tagRowPadding = EdgeInsets.symmetric(vertical: NexSpacing.xs);
 
-  Widget _profileMenu(AppLocalizations l10n) {
+  Widget _homeAppBar(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required bool desktop,
+    required bool showTagRow,
+    required bool otherFilters,
+  }) {
+    final glass = context.nexVisualStyle.liquidGlass;
+    // On a phone the search field is the app bar's own (2.8.0): beside the
+    // wordmark, where it stays put however far the list has moved. A wide
+    // window keeps it as the list's first row, lined up with its grid.
+    final searchInBar =
+        !desktop && (widget.preferences.showSearchField || _searching);
+    final ink = _LandscapeInk.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final overSky = ink.colors != null;
+    final normal = theme.appBarTheme.foregroundColor ?? scheme.onSurface;
+    final lightIcons = ink.toolbar(normal).computeLuminance() > .179;
+    return NexAppBar(
+      backgroundColor: glass || overSky ? Colors.transparent : null,
+      foregroundColor: overSky ? ink.toolbar(normal) : null,
+      systemOverlayStyle: overSky
+          ? (theme.appBarTheme.systemOverlayStyle ??
+                    const SystemUiOverlayStyle())
+                .copyWith(
+                  statusBarColor: Colors.transparent,
+                  statusBarIconBrightness: lightIcons
+                      ? Brightness.light
+                      : Brightness.dark,
+                  statusBarBrightness: lightIcons
+                      ? Brightness.dark
+                      : Brightness.light,
+                )
+          : null,
+      flexibleSpace: overSky
+          ? const SizedBox.expand()
+          : glass
+          ? const NexGlassBar()
+          : null,
+      centerTitle: false,
+      titleSpacing: NexSpacing.md,
+      title: desktop
+          ? null
+          : _homeTitle(
+              context,
+              ink,
+              onTap: _scrollToTop,
+              searching: _searching,
+              search: !searchInBar
+                  ? null
+                  : _quietWhilePicking(
+                      NexSearchTapRegion(
+                        searching: _searching,
+                        controller: _search.query,
+                        focusNode: _searchFocus,
+                        filterCount: _search.activeFilterCount,
+                        onClear: _clearOrExitSearch,
+                        child: NexSearchPill(
+                          landscapeInk: ink.colors?.toolbar,
+                          landscapeAmount: ink.amount,
+                          anchor: _searchAnchor,
+                          controller: _search.query,
+                          focusNode: _searchFocus,
+                          searching: _searching,
+                          onTap: () => unawaited(revealSearch()),
+                          onChanged: (_) => _search.schedule(),
+                          onSubmitted: _submitSearch,
+                          onClear: _clearOrExitSearch,
+                          filterCount: _search.activeFilterCount,
+                          onShowFilters: () => unawaited(
+                            nexShowSearchFilterSheet(
+                              context,
+                              search: _search,
+                              preferences: widget.preferences,
+                            ),
+                          ),
+                          // With no tag row to head, the timeline's own
+                          // filter lives inside the field's end.
+                          resting: showTagRow
+                              ? null
+                              : _FilterButton(
+                                  inField: true,
+                                  ink: ink.toolbar(scheme.onSurfaceVariant),
+                                  active: _model.filtering,
+                                  onPressed: () {
+                                    if (_claimedByOverlay()) {
+                                      return;
+                                    }
+                                    unawaited(_pickFilters());
+                                  },
+                                ),
+                        ),
+                      ),
+                    ),
+            ),
+      actions: [
+        // First, so it never moves. The icons after it come and go with
+        // settings — the search icon appears only when the field is off —
+        // and a control that locks the library is the wrong one to have
+        // slide under a thumb that was aiming at something else.
+        //
+        // None of them while searching: the field has the bar to itself.
+        if (!_searching &&
+            widget.preferences.appLockEnabled &&
+            widget.onLock != null)
+          IconButton(
+            tooltip: l10n.securityLockNow,
+            icon: const Icon(Icons.lock_outline),
+            onPressed: () {
+              if (widget.preferences.haptics) HapticFeedback.mediumImpact();
+              widget.onLock!.call();
+            },
+          ),
+        // The icon comes back exactly when the field it used to duplicate
+        // is not on screen. It was removed because it pointed at something
+        // already visible; with the field switched off, it is the only way
+        // to search at all.
+        if (!widget.preferences.showSearchField && !_searching)
+          IconButton(
+            tooltip: l10n.search,
+            icon: const Icon(Icons.search),
+            // Not in the middle of picking notes (2.8.6).
+            onPressed: _selecting ? null : () => unawaited(revealSearch()),
+          ),
+        // With both the search field and the tag row off, the app bar keeps
+        // filters and saved views reachable on both phone and desktop.
+        if (!widget.preferences.showSearchField && !_searching && !showTagRow)
+          _FilterButton(
+            buttonKey: const ValueKey('home-filter-in-bar'),
+            ink: ink.toolbar(scheme.onSurfaceVariant),
+            inField: true,
+            enabled: !_selecting,
+            active: desktop
+                ? (otherFilters || _model.onlyUntagged)
+                : _model.filtering,
+            onPressed: () {
+              if (_claimedByOverlay()) {
+                return;
+              }
+              unawaited(_pickFilters());
+            },
+          ),
+        if (!_searching)
+          if (desktop)
+            IconButton(
+              tooltip: l10n.layoutTitle,
+              icon: const Icon(Icons.dashboard_customize_outlined),
+              onPressed: _selecting ? null : () => unawaited(_openHomeLayout()),
+            )
+          else
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
+              child: _profileMenu(l10n, ink),
+            ),
+      ],
+    );
+  }
+
+  Widget _profileMenu(AppLocalizations l10n, _LandscapeInk ink) {
     final prefs = widget.preferences;
     return NexTapGuarded(
       controller: _guard,
@@ -54,6 +213,10 @@ extension _TimelineHomeChrome on TimelineScreenState {
                 ),
                 name: prefs.displayName?.trim() ?? '',
                 size: 40,
+                ring: BorderSide(
+                  color: ink.toolbar(Theme.of(context).colorScheme.surface),
+                  width: 4 - 2.5 * ink.amount,
+                ),
               ),
             ),
           ),
@@ -91,7 +254,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
       tooltip: l10n.settings,
       badge: _updateDot(l10n),
       onPressed: () {
-        if (_claimedByOverlay()) return;
+        if (_claimedByOverlay()) {
+          return;
+        }
         _tick();
         unawaited(_openHomeMenuAction(HomeMenuAction.settings));
       },
@@ -135,7 +300,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
   ];
 
   Future<void> _openDockPage(Widget page, {bool refreshLibrary = false}) async {
-    if (_claimedByOverlay()) return;
+    if (_claimedByOverlay()) {
+      return;
+    }
     _tick();
     await Navigator.push<void>(
       context,
@@ -179,7 +346,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
 
   /// The home layout sheet, one tap from the screen it changes.
   Future<void> _openHomeLayout() async {
-    if (_claimedByOverlay()) return;
+    if (_claimedByOverlay()) {
+      return;
+    }
     await nexShowSheet<void>(
       context: context,
       builder: (_) => HomeLayoutSheet(preferences: widget.preferences),
@@ -314,7 +483,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
               solarCalendar: widget.services.solarCalendar,
               noteFor: (line) => _briefLineNotes[line],
               onOpenNote: (id) {
-                if (_claimedByOverlay()) return;
+                if (_claimedByOverlay()) {
+                  return;
+                }
                 unawaited(_openNoteById(id));
               },
             ),
@@ -323,4 +494,53 @@ extension _TimelineHomeChrome on TimelineScreenState {
       ),
     );
   }
+}
+
+Widget _homeTitle(
+  BuildContext context,
+  _LandscapeInk ink, {
+  required VoidCallback onTap,
+  required Widget? search,
+  bool searching = false,
+}) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      // The mark gives its room to the field as search opens:
+      // a query wants the whole width, and the screen is plainly
+      // still Nex. It also steps aside on a bar too narrow to
+      // hold both the mark and a usable field — a 320dp phone's
+      // title row — so the field is never left with a handful of
+      // pixels to type in. The field itself never drops.
+      const minSearchField = 180.0;
+      final markRoom =
+          16 * NexBrand.wordBounds.width / NexBrand.wordBounds.height +
+          NexSpacing.md +
+          NexSpacing.xs;
+      final markShown =
+          !searching &&
+          (search == null || constraints.maxWidth >= markRoom + minSearchField);
+      return Row(
+        children: [
+          NexInlineReveal(
+            shown: markShown,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: NexSpacing.md),
+              child: _WordmarkTile(
+                onTap: onTap,
+                ink: ink.toolbar(NexBrand.ink(theme.brightness)),
+                accent: Color.lerp(
+                  scheme.primary,
+                  ink.colors?.toolbar ?? scheme.primary,
+                  ink.amount * .83,
+                )!,
+              ),
+            ),
+          ),
+          if (search != null) Expanded(child: search),
+        ],
+      );
+    },
+  );
 }

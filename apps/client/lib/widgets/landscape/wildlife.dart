@@ -2,6 +2,10 @@ part of 'landscape.dart';
 
 extension _Wildlife on _Scene {
   void birds() {
+    if (day <= .001) return;
+    // Keep silhouettes in the open sky, clear of the Home lettering.
+    double visibility(double x) => home ? _ease((590 - x) / 130) : 1;
+
     final u = (t + 8) % 33 / 16;
     if (u < 1) {
       for (int i = 0; i < 5; i++) {
@@ -11,6 +15,7 @@ extension _Wildlife on _Scene {
                 51 * sin(u * pi) +
                 [0, 9, -6, 16, 22][i] +
                 7 * sin(3 * u + i);
+        if (visibility(x) == 0) continue;
         final wing = sin(t * 5 + i * 1.8) * .54 - .17;
         final w = (8 + i % 3 * 2) * (1 - u * .3);
         final path = Path()
@@ -19,7 +24,7 @@ extension _Wildlife on _Scene {
           ..quadraticBezierTo(x + w * .42, y - 4, x + w, y + w * wing);
         c.drawPath(
           path,
-          ink(_fade(_c(0x162441), day * (1 - storm) * .9))
+          ink(_fade(_c(0x162441), day * (1 - storm) * .9 * visibility(x)))
             ..strokeWidth = 1.9
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round,
@@ -29,7 +34,8 @@ extension _Wildlife on _Scene {
     final v = (t + 22) % 43 / 21;
     if (v < 1) {
       c.save();
-      c.translate(955 - v * 1040, 91 + 26 * sin(v * 8));
+      final x = 955 - v * 1040;
+      c.translate(x, 91 + 26 * sin(v * 8));
       c.rotate(.2 * cos(10 * v));
       poly([
         -20,
@@ -62,7 +68,7 @@ extension _Wildlife on _Scene {
         2,
         -12,
         -1,
-      ], _fade(_c(0x13263c), day * (1 - rain)));
+      ], _fade(_c(0x13263c), day * (1 - rain) * visibility(x)));
       c.restore();
     }
   }
@@ -123,7 +129,7 @@ extension _Wildlife on _Scene {
 
   void atmosphere() {
     final r = Random(432);
-    if (storm > .001) {
+    if (!home && storm > .001) {
       final k = (t + 4) % 9.7;
       if (k < .64) {
         final z = exp(-k * 8) + .39 * exp(-pow((k - .28) * 16, 2));
@@ -146,7 +152,7 @@ extension _Wildlife on _Scene {
       }
     }
     if (snow + rain > .001) {
-      for (int i = 0; i < 342; i++) {
+      for (int i = 0; i < (home ? 108 : 342); i++) {
         final seed = r.nextDouble(), a = r.nextDouble(), depth = r.nextDouble();
         if (snow > .001 && i < 219) {
           final x =
@@ -177,7 +183,7 @@ extension _Wildlife on _Scene {
     }
     final leaves = fall + blow * .58 + spring * .46;
     if (leaves > .002) {
-      for (int i = 0; i < 16; i++) {
+      for (int i = 0; i < (home ? 8 : 16); i++) {
         final x = (d * (27 + i * 3) + i * 433) % 1520 - 190;
         final y = 191 + 181 * sin(i * 13.4) + x * .13 + 24 * sin(t * 1.6 + i);
         c.save();

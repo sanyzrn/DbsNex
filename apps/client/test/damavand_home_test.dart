@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/modules/nex_module_store.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
+import 'package:nex_client/widgets/nex_brand.dart';
 import 'package:nex_client/widgets/nex_pull_refresh.dart';
 import 'package:nex_client/widgets/tips/tip_schedule.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -15,6 +18,129 @@ import 'support/nex_harness.dart';
 Finder keyed(String key) => find.byKey(ValueKey(key));
 
 void main() {
+  for (final glass in [false, true]) {
+    testWidgets(
+      'Landscape respects transparent chrome and tag bounds, glass=$glass',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.padding = const FakeViewPadding(top: 28);
+        addTearDown(tester.view.reset);
+        final h = await NexTestHarness.create();
+        addTearDown(h.dispose);
+        await h.preferences.setShowDamavand(true);
+        await h.preferences.setShowTagRow(true);
+        final note = (await h.services.captureText('A tagged note'))!;
+        await h.services.addTag(noteId: note.id, name: 'Design');
+        for (int i = 0; i < 15; i++) {
+          await h.services.captureText('Note $i');
+        }
+        await h.services.refreshTimeline();
+        // Exercise the materials directly even when the gallery is disabled.
+        final theme = nexLightTheme(
+          transparentScaffold: true,
+          liquidGlass: glass,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NexAppBackground(
+              pattern: NexBackgroundPattern.weave,
+              child: TimelineScreen(
+                services: h.services,
+                preferences: h.preferences,
+                clock: () => DateTime(2026, 6, 11, 23),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final sky = keyed('home-damavand');
+        expect(tester.getTopLeft(sky).dy, 0);
+        final tags = find.byType(TagFilterRow);
+        final controller = tester
+            .widget<CustomScrollView>(find.byType(CustomScrollView).first)
+            .controller!;
+        final logo = find.byType(NexLivingLogotype);
+        expect(tester.widget<NexLivingLogotype>(logo).ink, Colors.white);
+        final clip = keyed('home-sky-clip');
+        final height =
+            tester.getTopLeft(keyed('filter-header-background')).dy -
+            tester.getTopLeft(keyed('timeline-viewport-frame')).dy;
+        for (final offset in [0.0, height / 2, height - 27]) {
+          controller.jumpTo(offset);
+          await tester.pumpAndSettle();
+          final path = tester
+              .widget<ClipPath>(clip)
+              .clipper!
+              .getClip(tester.getSize(clip));
+          final row = tester.getRect(tags);
+          expect(path.contains(row.topLeft + const Offset(1, 1)), isFalse);
+          expect(path.contains(row.topRight + const Offset(-1, 1)), isFalse);
+          expect(path.contains(row.topCenter - const Offset(0, 1)), isTrue);
+          // No opaque scaffold or colour wash under the moving edge.
+          expect(
+            tester
+                .widget<Scaffold>(find.byType(Scaffold).first)
+                .backgroundColor,
+            Colors.transparent,
+          );
+          expect(
+            find.descendant(of: clip, matching: find.byType(DecoratedBox)),
+            findsNothing,
+          );
+        }
+        final ink = tester.widget<NexLivingLogotype>(logo).ink!;
+        final background = Color.lerp(
+          theme.extension<NexVisualStyle>()!.baseColor,
+          homeLandscapeLight(23, Season.spring, Weather.clear).zenith,
+          tester
+              .widget<Opacity>(
+                find.descendant(of: clip, matching: find.byType(Opacity)),
+              )
+              .opacity,
+        )!;
+        expect(nexContrast(ink, background), greaterThanOrEqualTo(4.5));
+        controller.jumpTo(500);
+        await tester.pumpAndSettle();
+        expect(sky, findsNothing);
+        expect(
+          tester.widget<NexLivingLogotype>(logo).ink,
+          NexBrand.ink(theme.brightness),
+        );
+        expect(find.byType(NexGlassBar), glass ? findsOneWidget : findsNothing);
+        await tester.tap(find.byType(TextField).first);
+        await tester.pump();
+        expect(sky, findsNothing);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).first)
+              .focusNode!
+              .hasFocus,
+          isTrue,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(sky, findsNothing);
+        await tester.pumpAndSettle();
+        expect(controller.offset, closeTo(500, .5));
+        controller.jumpTo(0);
+        await tester.pumpAndSettle();
+        final drag = await tester.startGesture(const Offset(170, 480));
+        await drag.moveBy(const Offset(0, -40));
+        await tester.pump();
+        expect(tester.widget<Damavand>(sky).running, isFalse);
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(tester.widget<Damavand>(sky).running, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final lang in ['fa', 'en']) {
     testWidgets(
       'A swipe moves only the overlay and long recaps scroll inside ($lang)',
@@ -23,6 +149,8 @@ void main() {
         tester.view.physicalSize = const Size(390, 844);
         addTearDown(tester.view.reset);
         final h = await NexTestHarness.create();
+        expect(h.preferences.showDamavand, isFalse);
+        await h.preferences.setShowDamavand(true);
         addTearDown(h.dispose);
         await h.preferences.setLocale(lang);
         await h.preferences.setAiEnabled(true);
@@ -82,7 +210,25 @@ void main() {
         await tester.pump();
         await search;
         await tester.pumpAndSettle();
-        expect(tester.widget<Damavand>(sky).running, isFalse);
+        expect(sky, findsNothing);
+        expect(
+          tester
+              .widget<Damavand>(find.byType(Damavand, skipOffstage: false))
+              .running,
+          isFalse,
+        );
+        expect(
+          tester
+              .renderObject<RenderSliver>(
+                find.byKey(
+                  const ValueKey('timeline-header'),
+                  skipOffstage: false,
+                ),
+              )
+              .geometry!
+              .scrollExtent,
+          0,
+        );
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(tester.state(sky), same(mountain));
@@ -141,6 +287,7 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       final h = await NexTestHarness.create();
+      await h.preferences.setShowDamavand(true);
       addTearDown(h.dispose);
       final now = DateTime.now();
       await h.preferences.setLocale('fa');

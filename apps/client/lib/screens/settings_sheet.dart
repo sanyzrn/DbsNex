@@ -14,6 +14,8 @@ import 'package:nex_core/nex_core.dart'
         nexPersianMonthNamesLatin;
 import 'package:nex_ui/nex_ui.dart';
 
+import 'landscape/catalog.dart';
+import 'landscape/screen.dart' show LandscapeBetaBadge;
 import '../app_version.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/ai_capability_status.dart';
@@ -225,6 +227,26 @@ class SettingsSheet extends StatelessWidget {
         ),
       ],
     ),
+    if (!NexDesktopScope.isDesktop(context))
+      _Section(
+        id: 'landscape',
+        icon: Icons.landscape_outlined,
+        title: l10n.settingsLandscape,
+        children: [
+          for (final scene in LandscapeScene.values)
+            _Row(
+              icon: Icons.landscape_outlined,
+              title: scene.title(context),
+              value: l10n.landscapePreview,
+              keywords:
+                  '${l10n.settingsLandscape} ${l10n.landscapeEnable} ${scene.keywords(context)}',
+              onTap: () => Navigator.push(
+                context,
+                NexPageRoute<void>(builder: (_) => scene.preview(preferences)),
+              ),
+            ),
+        ],
+      ),
     _Section(
       id: 'language',
       icon: Icons.translate,

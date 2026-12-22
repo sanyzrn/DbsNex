@@ -65,6 +65,7 @@ void main() {
   testWidgets('a cold launch shows the recap it already has', (tester) async {
     // A provider, so the card exists at all.
     await preferences.setAiEnabled(true);
+    await preferences.setShowDamavand(true);
     await preferences.setAiProvider(
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'k'),
     );

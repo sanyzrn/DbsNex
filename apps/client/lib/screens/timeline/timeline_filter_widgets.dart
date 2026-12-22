@@ -194,6 +194,7 @@ class _FilterButton extends StatelessWidget {
     this.round = false,
     this.inField = false,
     this.buttonKey,
+    this.ink,
     this.enabled = true,
   });
 
@@ -214,6 +215,7 @@ class _FilterButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   final Key? buttonKey;
+  final Color? ink;
 
   final bool enabled;
 
@@ -227,7 +229,7 @@ class _FilterButton extends StatelessWidget {
         iconSize: 20,
         isSelected: active,
         onPressed: enabled ? onPressed : null,
-        icon: Icon(Icons.tune, color: scheme.onSurfaceVariant),
+        icon: Icon(Icons.tune, color: ink ?? scheme.onSurfaceVariant),
         selectedIcon: Stack(
           clipBehavior: Clip.none,
           children: [

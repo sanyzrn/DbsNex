@@ -29,6 +29,7 @@ void main() {
 
   setUp(() async {
     harness = await NexTestHarness.create(name: 'nex_pinned_tools_');
+    await harness.preferences.setShowDamavand(true);
   });
   tearDown(() => harness.dispose());
 

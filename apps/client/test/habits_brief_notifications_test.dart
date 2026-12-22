@@ -22,6 +22,7 @@ void main() {
   late String today;
   setUp(() async {
     h = await NexTestHarness.create();
+    await h.preferences.setShowDamavand(true);
     store = NexModuleStore(h.services, 'habits');
     today = dateKeyOf(DateTime.now());
     await h.preferences.setModuleOn('habits', true);

@@ -104,6 +104,24 @@ abstract class AppLocalizations {
   /// **'Read full recap'**
   String get homeReadBrief;
 
+  /// No description provided for @settingsLandscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape'**
+  String get settingsLandscape;
+
+  /// No description provided for @landscapeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on Home'**
+  String get landscapeEnable;
+
+  /// No description provided for @landscapePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive preview'**
+  String get landscapePreview;
+
   /// No description provided for @homeDamavand.
   ///
   /// In en, this message translates to:

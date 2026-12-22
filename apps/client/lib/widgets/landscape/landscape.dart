@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../platform/landscape_options.dart' show Season, Weather;
 import 'tilt.dart';
+
+export '../../platform/landscape_options.dart' show Season, Weather;
 
 part 'sky.dart';
 part 'light.dart';
@@ -14,10 +17,6 @@ part 'birch.dart';
 part 'valley.dart';
 part 'water.dart';
 part 'wildlife.dart';
-
-enum Season { spring, summer, autumn, winter }
-
-enum Weather { clear, scattered, cloudy, rain, snow, windy, fog, storm }
 
 double _unit(num v) => v.clamp(0.0, 1.0).toDouble();
 double _ease(num v) {
@@ -44,6 +43,9 @@ class Damavand extends StatefulWidget {
     this.motionScale = 1,
     this.home = false,
   });
+  static const homeInterval = Duration(
+    microseconds: Duration.microsecondsPerSecond ~/ 30,
+  );
   final double hour, wind, parallax, motionScale;
   final Season season;
   final Weather weather;
@@ -145,6 +147,7 @@ class _DamavandState extends State<Damavand>
   void didChangeDependencies() {
     super.didChangeDependencies();
     reduce = MediaQuery.disableAnimationsOf(context);
+    if (widget.home) paints._topInset = MediaQuery.paddingOf(context).top;
     visible = TickerMode.valuesOf(context).enabled;
     sync();
   }
@@ -162,6 +165,25 @@ class _DamavandState extends State<Damavand>
         widget.running &&
         !reduce &&
         widget.motionScale > 0;
+    // Apply the same light as the toolbar in this frame. Interpolating a
+    // dragged clock would bake a new relief for every intermediate minute.
+    if (widget.home &&
+        play &&
+        (frame.hour != widget.hour ||
+            frame.seasons[widget.season.index] != 1 ||
+            frame.weather[widget.weather.index] != 1 ||
+            frame.wind != widget.wind)) {
+      frame.update(
+        0,
+        widget.hour,
+        widget.season,
+        widget.weather,
+        widget.wind,
+        frame.pan,
+        vertical: frame.pitch,
+        snap: true,
+      );
+    }
     if (!play) {
       stopTilt();
       ambient?.cancel();
@@ -170,7 +192,9 @@ class _DamavandState extends State<Damavand>
       last = null;
       // Freeze the current pose behind a sheet. On return let the tilt
       // settle from there, avoiding a sudden jump to the centre.
-      if (widget.home && !reduce && !widget.running) return;
+      if (widget.home && !reduce && !widget.running && widget.motionScale > 0) {
+        return;
+      }
       frame.update(
         0,
         widget.hour,
@@ -188,12 +212,9 @@ class _DamavandState extends State<Damavand>
       if (widget.home) {
         // Home paints only the scene, at most 30 times a second even on a
         // 120 Hz device. Use elapsed ticks so a busy frame never queues work.
-        const interval = Duration(
-          microseconds: Duration.microsecondsPerSecond ~/ 30,
-        );
         ambient = Timer.periodic(
-          interval,
-          (timer) => tick(interval * timer.tick),
+          Damavand.homeInterval,
+          (timer) => tick(Damavand.homeInterval * timer.tick),
         );
       } else {
         ticker.start();
@@ -289,10 +310,9 @@ class LandscapeFrame extends ChangeNotifier {
 
     adjust(seasons, s.index);
     adjust(weather, w.index);
-    hour =
-        (hour +
-            ((target - hour + 12) % 24 - 12) * (snap ? 1 : 1 - exp(-dt * 11))) %
-        24;
+    hour = snap
+        ? target
+        : (hour + ((target - hour + 12) % 24 - 12) * (1 - exp(-dt * 11))) % 24;
     wind = _mix(wind, _unit(breeze), f);
     final response = snap ? 1.0 : 1 - exp(-(motionDelta ?? dt) * 9);
     pan = _mix(pan, offset.clamp(-1.0, 1.0), response);
@@ -312,6 +332,7 @@ class LandscapePainter extends CustomPainter {
   final bool home;
   final LandscapeFrame frame;
   final _land = _Terrain();
+  double _topInset = 0;
   // Only tilt changes the mountain's position. Its six masks and lighting
   // are identical between clock updates, so retain one composited texture.
   ui.Image? _peak;
@@ -358,14 +379,16 @@ class LandscapePainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     if (home) {
-      // Leave clear sky behind the toolbar. Uniform scale preserves the
-      // mountain silhouette, including on narrow handsets.
-      final scale = max(size.width / 900, size.height / 540);
+      // Extend the sky through the system inset, keeping the sun and peak
+      // below the toolbar without clipping light or stars at the status bar.
+      final height = max(1.0, size.height - _topInset);
+      final scale = max(size.width / 900, height / 600);
+      final vertical = min(scale, height / 500);
       canvas.translate(
         (size.width - 900 * scale) * .5,
-        size.height * .32 - 60 * scale,
+        _topInset + height * .29 - 60 * vertical,
       );
-      canvas.scale(scale);
+      canvas.scale(scale, vertical);
     } else {
       canvas.scale(size.width / 900, size.height / 500);
     }
@@ -375,13 +398,28 @@ class LandscapePainter extends CustomPainter {
   }
 }
 
-class _Scene {
-  _Scene(this.c, this.f, this.land, this.home);
-  final bool home;
-  final Canvas c;
+/// Sample the same stop colours as the painter, without raster readback or
+/// creating a terrain. The toolbar faces the zenith, the greeting faces the
+/// lighter band of sky above the foothills.
+({Color zenith, Color greeting, Color date}) homeLandscapeLight(
+  double hour,
+  Season season,
+  Weather weather,
+) {
+  final frame = LandscapeFrame(hour, season, weather);
+  final sky = _Sunlight(frame, true).skyColors;
+  frame.dispose();
+  return (
+    zenith: sky.first,
+    greeting: _blend(sky[0], sky[1], .75),
+    date: _blend(sky[1], sky[2], .32),
+  );
+}
+
+class _Sunlight {
+  _Sunlight(this.f, this.home);
   final LandscapeFrame f;
-  final _Terrain land;
-  late final t = f.seconds, d = f.travel;
+  final bool home;
   late final spring = f.seasons[0],
       summer = f.seasons[1],
       fall = f.seasons[2],
@@ -411,9 +449,44 @@ class _Scene {
   // The entire scene mirrors for left-to-right languages.
   late final sunX =
       (home ? 284 : 380) - (home ? 170 : 292) * sin((hour - 12) * pi / 12);
+  late final moonX =
+      (home ? 165 : 526) - ((f.hour + 12) % 24 - 12) * (home ? 15 : 48);
   late final sunY = 159 - 110 * cos((hour - 12) * pi / 12);
   late final brightness = _unit(day + gold * .42);
   late final light = _unit(brightness * (1 - over * .57));
+  Color tone(int night, int noon, int sunset, {double warmth = 1}) =>
+      _blend(_blend(_c(night), _c(noon), light), _c(sunset), gold * warmth);
+  Color get horizon => _blend(
+    tone(0x44658c, 0xfff2cf, 0xffce92),
+    tone(0x384a65, 0xd9e9ee, 0xc7afae),
+    over,
+  );
+  List<Color> get skyColors {
+    final morning = _blend(_c(0x428db5), _c(0x352654), side);
+    final top = _blend(
+      _blend(_c(0x030824), _blend(_c(0x1265a0), _c(0x5285a9), winter), day),
+      morning,
+      gold,
+    );
+    final mid = _blend(
+      _blend(_c(0x203974), _c(0x77c8e3), day),
+      _blend(_c(0xffb3a5), _c(0xff6968), side),
+      gold,
+    );
+    return [
+      _blend(top, tone(0x101a30, 0x627e96, 0x575574), over),
+      _blend(mid, tone(0x2b3851, 0xaec5cf, 0x9b929e), over),
+      horizon,
+      _blend(horizon, _c(0xffb681), gold),
+    ];
+  }
+}
+
+class _Scene extends _Sunlight {
+  _Scene(this.c, super.f, this.land, super.home);
+  final Canvas c;
+  final _Terrain land;
+  late final t = f.seconds, d = f.travel;
   final p = Paint()..isAntiAlias = true;
   Paint ink(Color x) {
     p
@@ -484,8 +557,6 @@ class _Scene {
     c.drawPath(path..close(), ink(col));
   }
 
-  Color tone(int night, int noon, int sunset, {double warmth = 1}) =>
-      _blend(_blend(_c(night), _c(noon), light), _c(sunset), gold * warmth);
   void depth(double amount) =>
       c.translate(f.pan * amount, f.pitch * amount * .42);
 
@@ -504,6 +575,6 @@ class _Scene {
     birds();
     c.restore();
     valley();
-    if (!home) atmosphere();
+    if (!home || rain + snow + blow > .001) atmosphere();
   }
 }

@@ -202,6 +202,8 @@ class NexSearchPill extends StatelessWidget {
     this.filterCount = 0,
     this.onShowFilters,
     this.resting,
+    this.landscapeInk,
+    this.landscapeAmount = 0,
   });
 
   /// Attached to the field's own box, so the first-run tour can measure where
@@ -222,6 +224,16 @@ class NexSearchPill extends StatelessWidget {
   /// button, when there is no tag row for it to head. It gives its place to
   /// the search's filters and the ✕ as search opens.
   final Widget? resting;
+  final Color? landscapeInk;
+  final double landscapeAmount;
+
+  Color get _landscapeFill =>
+      (landscapeInk == Colors.white ? Colors.black : Colors.white).withValues(
+        alpha: .68,
+      );
+
+  Color _ink(Color normal) =>
+      Color.lerp(normal, landscapeInk ?? normal, landscapeAmount)!;
 
   /// The field, its edge and its icon easing to the accent as search opens
   /// and back as it closes, on the same beat as everything around it.
@@ -288,7 +300,11 @@ class NexSearchPill extends StatelessWidget {
     blur: false,
     borderRadius: BorderRadius.circular(NexRadius.pill),
     showShadow: false,
-    fallbackColor: scheme.surfaceContainerLowest,
+    fallbackColor: Color.lerp(
+      scheme.surfaceContainerLowest,
+      _landscapeFill,
+      landscapeAmount,
+    ),
     // One node for the whole pill: the field's name and actions on
     // the pill's 48px, rather than a nameless target around a field
     // only 20px tall.
@@ -298,11 +314,20 @@ class NexSearchPill extends StatelessWidget {
         onTap: onTap,
         child: Material(
           key: anchor,
-          color: Colors.transparent,
+          animationDuration: landscapeInk == null
+              ? kThemeChangeDuration
+              : Duration.zero,
+          color: context.nexVisualStyle.liquidGlass && landscapeInk != null
+              ? _landscapeFill.withValues(alpha: .8 * landscapeAmount)
+              : Colors.transparent,
           shape: StadiumBorder(
             side: BorderSide(
-              color: scheme.primary.withValues(alpha: focus),
-              width: 1.4 * focus,
+              color: Color.lerp(
+                scheme.primary.withValues(alpha: focus),
+                landscapeInk?.withValues(alpha: .32),
+                landscapeAmount,
+              )!,
+              width: 1.4 * focus + landscapeAmount * (1 - focus),
             ),
           ),
           child: LayoutBuilder(
@@ -357,7 +382,7 @@ class NexSearchPill extends StatelessWidget {
                           Icons.search,
                           size: 20,
                           color: Color.lerp(
-                            scheme.onSurfaceVariant,
+                            _ink(scheme.onSurfaceVariant),
                             scheme.primary,
                             focus,
                           ),
@@ -432,6 +457,16 @@ class NexSearchPill extends StatelessWidget {
                                           filled: false,
                                           contentPadding: EdgeInsets.zero,
                                           hintText: hint,
+                                          hintStyle: landscapeInk == null
+                                              ? null
+                                              : Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      color: _ink(
+                                                        scheme.onSurfaceVariant,
+                                                      ),
+                                                    ),
                                         ),
                                       ),
                                     ),

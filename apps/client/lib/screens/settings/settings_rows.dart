@@ -43,6 +43,7 @@ extension _SettingsHome on SettingsSheet {
       card(['intelligence']),
       card([
         'appearance',
+        if (sections.containsKey('landscape')) 'landscape',
         'language',
         if (sections.containsKey('widgets')) 'widgets',
       ], heading: l10n.settingsPersonalization),
@@ -249,6 +250,7 @@ class _CategoryRow extends StatelessWidget {
       title: section.title,
       value: section.summary,
       badge: section.badge,
+      trailing: section.id == 'landscape' ? const LandscapeBetaBadge() : null,
       onTap: onTap,
     ),
   );

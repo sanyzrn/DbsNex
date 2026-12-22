@@ -6,6 +6,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Landscape (Beta)** — Preview Damavand with the Home greeting, date and search bar in Settings → Landscape. Follow the device time and season or choose the time, season, weather, wind and motion speed offline. Show on Home is off by default.
+- **Damavand on Home** — Text and controls follow the light over the mountain. Scrolling keeps your background and the rounded edge above the tags intact. Search hides the landscape and returns you to the same place in your notes and recap when closed.
+
 ## v2.13.1
 
 - **Damavand on Home** — Swipe across the mountain to switch between your greeting and recap. Scroll long recaps in place without moving your notes. Reach pinned tools, due dates and tips at the foot of the mountain. Tap refresh beside the last update time to get a new recap. Closing search restores your place in the recap; with large text you can open the full recap in a separate panel. Turn Damavand off in Screen layout to return to the plain Home.

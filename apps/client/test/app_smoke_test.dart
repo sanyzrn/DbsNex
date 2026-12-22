@@ -1695,6 +1695,7 @@ void main() {
     tester,
   ) async {
     await preferences.setDisplayName('Sany   Karimi Nezhad');
+    await preferences.setShowDamavand(true);
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
     );

@@ -19,6 +19,7 @@ import 'appearance_mode.dart';
 import 'chat_history.dart';
 import 'editor_drafts.dart';
 import 'hold_menu.dart';
+import 'landscape_options.dart';
 import 'saved_filter_view.dart';
 import 'theme_presets.dart';
 import 'text_sync_pairing.dart';
@@ -28,6 +29,7 @@ import 'vault_store.dart';
 import 'package:uuid/uuid.dart';
 
 export 'appearance_mode.dart';
+export 'landscape_options.dart' show LandscapeOptions;
 export 'saved_filter_view.dart';
 
 part 'preferences/ai_preferences.dart';

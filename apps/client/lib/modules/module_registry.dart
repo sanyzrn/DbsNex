@@ -7,7 +7,6 @@ import 'orders_projects/module.dart';
 import 'converter/module.dart';
 import 'cheques/module.dart';
 import 'cycle_module.dart';
-import 'damavand/module.dart';
 import 'expenses/module.dart';
 import 'family_fund/module.dart';
 import 'gold/module.dart';
@@ -70,7 +69,6 @@ const List<NexModule> nexModules = [
   HomeCareModule(),
   PersonalJournalsModule(),
   MyLibraryModule(),
-  DamavandModule(),
 ];
 
 /// The modules that are part of the app right now.

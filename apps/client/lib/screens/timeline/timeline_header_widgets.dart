@@ -3,13 +3,20 @@ part of '../timeline_screen.dart';
 /// The app's wordmark. Its existing motion plays on the same tap that
 /// takes the reader back to the top of the timeline.
 class _WordmarkTile extends StatelessWidget {
-  const _WordmarkTile({required this.onTap});
+  const _WordmarkTile({
+    required this.onTap,
+    required this.ink,
+    required this.accent,
+  });
+  final Color ink, accent;
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => NexLivingLogotype(
     height: 16,
+    ink: ink,
+    accent: accent,
     onTap: onTap,
     tapHint: AppLocalizations.of(context).timelineScrollToTop,
   );
@@ -176,8 +183,10 @@ class _TodayLine extends StatelessWidget {
     required this.solar,
     required this.now,
     this.scenic = false,
+    this.ink,
   });
   final bool scenic;
+  final Color? ink;
 
   final bool solar;
   final DateTime now;
@@ -212,7 +221,7 @@ class _TodayLine extends StatelessWidget {
         ? '${_faDays[local.weekday - 1]}، $date'
         : '${_enDays[local.weekday - 1]}, $date';
     final style = theme.textTheme.labelLarge?.copyWith(
-      color: scenic ? scheme.onSurface : scheme.onSurfaceVariant,
+      color: ink ?? (scenic ? scheme.onSurface : scheme.onSurfaceVariant),
       letterSpacing: 0.2,
     );
     return Row(

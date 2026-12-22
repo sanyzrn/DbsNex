@@ -13,6 +13,15 @@ class AppLocalizationsFa extends AppLocalizations {
   String get homeReadBrief => 'ادامهٔ مرور';
 
   @override
+  String get settingsLandscape => 'چشم‌انداز';
+
+  @override
+  String get landscapeEnable => 'نمایش در خانه';
+
+  @override
+  String get landscapePreview => 'پیش‌نمایش تعاملی';
+
+  @override
   String get homeDamavand => 'دماوند';
 
   @override

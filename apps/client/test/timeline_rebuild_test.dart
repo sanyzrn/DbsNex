@@ -83,6 +83,7 @@ void main() {
     'two-finger pinch folds every date group and spreading opens them',
     (tester) async {
       await services.captureText('Pinch example');
+      await preferences.setShowDamavand(true);
       await tester.pumpWidget(
         NexApp(services: services, preferences: preferences),
       );

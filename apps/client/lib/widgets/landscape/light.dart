@@ -2,7 +2,29 @@ part of 'landscape.dart';
 
 /// Fixed silhouettes and tiny specks are drawn as batches. Only their light
 /// and position change from frame to frame.
+// Group faint stars by twinkle phase and altitude. Bright stars retain
+// their individual diffraction spikes. Built only on the first night.
+class _StarField {
+  final groups = List.generate(24, (_) => Path());
+  final bright = <Offset>[];
+
+  _StarField() {
+    final random = Random(256);
+    for (var i = 0; i < 232; i++) {
+      final center = Offset(
+        random.nextDouble() * 900,
+        random.nextDouble() * 246,
+      );
+      final radius = .34 + random.nextDouble() * .95;
+      final group = (center.dy / 82).floor() * 8 + i % 8;
+      groups[group].addOval(Rect.fromCircle(center: center, radius: radius));
+      if (i % 23 == 0) bright.add(center);
+    }
+  }
+}
+
 class _Air {
+  late final stars = _StarField();
   final clouds = <Path>[];
   final dust = List.generate(3, (_) => Path());
   final cirrus = List.generate(3, (_) => Path());
