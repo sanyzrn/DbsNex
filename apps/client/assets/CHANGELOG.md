@@ -6,6 +6,12 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+## v2.13.3
+
+- **Note details** — Reduced repeated text processing, media file checks and database reads when opening and closing items, while keeping the existing depth, blur and animation design. Attachment space is reserved while loading to reduce layout jumps.
+- **Landscape (Beta)** — The scene pauses while another page or sheet covers it and refreshes the device time when you return, including the first minute change.
+- **Reliability** — Refined the backdrop during interrupted swipe-to-close gestures and improved handling of missing media and empty checklist translation sources.
+
 ## v2.13.2
 
 - **Landscape (Beta)** — A dedicated page in Settings → Personalization → Landscape replaces the separate Damavand module. The preview uses the same scene and sample Home greeting, date and search bar. Show on Home is off by default and is now managed here rather than in Screen layout.
