@@ -6,6 +6,9 @@ extension _DetailFrame on _NoteDetailSheetState {
     Note note,
     AppLocalizations l10n, {
     required bool archived,
+    required NexCodeSnippet? snippet,
+    required bool mediaExists,
+    required int mediaBytes,
   }) {
     const contentPadding = EdgeInsets.fromLTRB(
       NexSpacing.md,
@@ -76,7 +79,6 @@ extension _DetailFrame on _NoteDetailSheetState {
         _ArchivedStrip(note: note, solar: widget.services.solarCalendar),
       const SizedBox(height: NexSpacing.md),
     ];
-    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
     final groupEmptyActions = snippet == null && !archived && _canAttach(note);
     final showCaptionAction =
         groupEmptyActions && (note.caption?.trim().isEmpty ?? true);
@@ -178,6 +180,8 @@ extension _DetailFrame on _NoteDetailSheetState {
                   note,
                   l10n,
                   showCaption: !showCaptionAction,
+                  mediaExists: mediaExists,
+                  mediaBytes: mediaBytes,
                 ),
                 ...footer,
               ],

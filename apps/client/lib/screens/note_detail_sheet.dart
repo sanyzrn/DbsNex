@@ -78,6 +78,7 @@ import 'photo_crop_screen.dart';
 import 'threads_screen.dart';
 
 part 'note_detail/detail_frame.dart';
+part 'note_detail/detail_readiness.dart';
 part 'note_detail/detail_media.dart';
 part 'note_detail/detail_bodies.dart';
 part 'note_detail/detail_documents.dart';
@@ -166,6 +167,14 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   /// by [_attachmentBytes] in the attachments part file.
   List<NoteAttachment>? _attachmentBytesOf;
   int _attachmentBytesTotal = 0;
+
+  /// Cached stat/header result for the note's primary media path so `build()`
+  /// does not repeat synchronous `existsSync`/`lengthSync`/`openSync` syscalls
+  /// across the sheet and its child bodies.
+  String? _probedMediaUri;
+  bool _probedMediaExists = false;
+  int _probedMediaBytes = 0;
+  bool? _probedMediaIsImage;
 
   /// Whether the first read has come back, whatever it found.
   ///
@@ -320,27 +329,32 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       widget.services.attachmentsFor(widget.noteId),
     ).wait;
     if (!mounted) return;
-    // Cache invalidation is a read's side effect and runs every time.
-    final String? source;
-    if (loaded == null) {
-      source = null;
-    } else {
+    // Cache invalidation is a read's side effect and runs only when a
+    // translation for this note exists in session memory or was requested.
+    String? source;
+    if (loaded != null &&
+        (_translationRequested || TranslateSheet.hasAnyFor(loaded.id))) {
       source = _translationSource(loaded);
       TranslateSheet.invalidate(loaded.id, source);
     }
     // Home supplies the note for the first frame. Avoid rebuilding its body
     // mid-transition if the database confirms it, including on the first
     // read. A missing note must still replace a skeleton or stale preview.
+    final hadPlaceholderStrip =
+        !_read && (_note?.attachmentCount ?? 0) > 0 && attachments.isEmpty;
+    final sameAttachments = _sameAttachments(_attachments, attachments);
     _read = true;
     final unchanged =
+        !hadPlaceholderStrip &&
         loaded != null &&
         _note != null &&
         nexSameNote(_note!, loaded) &&
         _sameThreads(_threads, threads) &&
-        _sameAttachments(_attachments, attachments) &&
+        sameAttachments &&
         !(_translationRequested && _translationText != source);
     if (!unchanged) {
       setState(() {
+        _probedMediaUri = null;
         _note = loaded;
         if (loaded != null) {
           if (_translationRequested && _translationText != source) {
@@ -350,7 +364,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
           }
         }
         _threads = threads;
-        _attachments = attachments;
+        if (!sameAttachments) _attachments = attachments;
       });
     }
     final note = _note;
@@ -456,8 +470,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     // (2.3.3): what changes it, schedules it or asks AI about it waits.
     final archived = note.isSetAside();
     final isText = note.type == NoteType.text && !archived;
-    final hasMedia = note.mediaUri != null && File(note.mediaUri!).existsSync();
-    final copyable = _copyableText(note) != null;
+    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final isImageCandidate =
+        note.type == NoteType.photo ||
+        (note.type == NoteType.file &&
+            NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
+                NexFileKind.image);
+    final media = _probeMedia(
+      note.mediaUri,
+      checkImageHeader: isImageCandidate && !archived,
+    );
+    final hasMedia = media.exists;
+    final copyable = _hasCopyableText(note, snippet);
     // A text-only note exports the same source it copies. Generate the file
     // name and export content only when Save is actually pressed.
     final canSave = switch (note.type) {
@@ -465,13 +489,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       NoteType.checklist => (note.mediaUri?.isNotEmpty ?? false) || copyable,
       _ => nexSaveTargetFor(note) != null,
     };
-    final editableImage =
-        hasMedia &&
-        (note.type == NoteType.photo ||
-            (note.type == NoteType.file &&
-                NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
-                    NexFileKind.image)) &&
-        _looksLikeImageFile(note.mediaUri!);
+    final editableImage = hasMedia && isImageCandidate && media.isImage;
     final screenHeight = MediaQuery.sizeOf(context).height;
     // The sheet is as tall as what is in it, up to almost the whole screen.
     //
@@ -504,7 +522,15 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             // A long note's sheet is almost entirely content, so the handle
             // at the top was the only part of it that could be dragged shut.
             child: NexDismissOnOverscroll(
-              child: _detailScroll(context, note, l10n, archived: archived),
+              child: _detailScroll(
+                context,
+                note,
+                l10n,
+                archived: archived,
+                snippet: snippet,
+                mediaExists: hasMedia,
+                mediaBytes: media.bytes,
+              ),
             ),
           ),
           // The actions are pinned below the scroll rather than sitting at the
@@ -553,7 +579,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
                           primaryRank: 2,
                           onPressed: _share,
                         ),
-                      if (nexCanShare && _snippetFor(note) != null)
+                      if (nexCanShare && snippet != null)
                         _DetailAction(
                           icon: Icons.file_upload_outlined,
                           label: l10n.codeShareFile,

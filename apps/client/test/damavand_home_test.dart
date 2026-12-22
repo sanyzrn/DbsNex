@@ -351,4 +351,65 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Landscape refreshes hour and season right after sheet closes without rebuilding cards',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      await h.preferences.setShowDamavand(true);
+      await h.services.captureText('Landscape clock check');
+      await h.services.refreshTimeline();
+
+      var now = DateTime(2026, 6, 11, 23, 0);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(transparentScaffold: true),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NexAppBackground(
+            pattern: NexBackgroundPattern.plain,
+            child: TimelineScreen(
+              services: h.services,
+              preferences: h.preferences,
+              clock: () => now,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final sky = keyed('home-damavand');
+      expect(tester.widget<Damavand>(sky).running, isTrue);
+      expect(tester.widget<Damavand>(sky).season, Season.spring);
+      expect(tester.widget<Damavand>(sky).hour, closeTo(23.0, 0.01));
+
+      var rebuiltCards = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is NoteCard) rebuiltCards++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+      await tester.tap(find.byType(NoteCard).first);
+      await tester.pumpAndSettle();
+      // Background animation pauses while covered by the detail sheet.
+      expect(tester.widget<Damavand>(sky).running, isFalse);
+      expect(rebuiltCards, 0);
+
+      // Advance clock across hour & season (to mid-winter) while the sheet is open.
+      now = DateTime(2027, 1, 15, 10, 0);
+      await tester.binding.handlePopRoute();
+      // On the very first frame after pop starts, Home becomes current again
+      // and the landscape immediately picks up the new hour and season.
+      await tester.pump();
+      expect(tester.widget<Damavand>(sky).running, isTrue);
+      expect(tester.widget<Damavand>(sky).season, Season.winter);
+      expect(tester.widget<Damavand>(sky).hour, closeTo(10.0, 0.01));
+      await tester.pumpAndSettle();
+      expect(rebuiltCards, 0);
+    },
+  );
 }

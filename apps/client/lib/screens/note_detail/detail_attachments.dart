@@ -30,7 +30,28 @@ extension _DetailAttachments on _NoteDetailSheetState {
     Note note,
     AppLocalizations l10n,
   ) {
-    if (_attachments.isEmpty) return const [];
+    if (_attachments.isEmpty) {
+      // Reserve the strip's height on Frame 0 when the card already knows
+      // attachments exist, avoiding a mid-transition height jump when the
+      // initial DB read lands a frame later.
+      if (!_read && note.attachmentCount > 0) {
+        final headingStyle = Theme.of(context).textTheme.bodySmall;
+        final headingHeight =
+            MediaQuery.textScalerOf(context)
+                .scale(headingStyle?.fontSize ?? 12) *
+            (headingStyle?.height ?? 1.4);
+        return [
+          SizedBox(
+            height:
+                NexSpacing.md +
+                headingHeight +
+                NexSpacing.xs +
+                _AttachmentStrip._side,
+          ),
+        ];
+      }
+      return const [];
+    }
     final theme = Theme.of(context);
     final persian = l10n.localeName == 'fa';
     final summaryStyle = theme.textTheme.labelSmall?.copyWith(
@@ -126,7 +147,11 @@ extension _DetailAttachments on _NoteDetailSheetState {
   /// The first way in, among the tags: a note with files already has the
   /// add tile at the end of its strip.
   Widget? _attachChip(Note note, AppLocalizations l10n) {
-    if (!_canAttach(note) || _attachments.isNotEmpty) return null;
+    if (!_canAttach(note) ||
+        _attachments.isNotEmpty ||
+        (!_read && note.attachmentCount > 0)) {
+      return null;
+    }
     return ActionChip(
       key: const ValueKey('attachment-add'),
       avatar: const Icon(Icons.attach_file, size: 16),
@@ -161,8 +186,10 @@ extension _DetailAttachments on _NoteDetailSheetState {
     var total = 0;
     for (final attachment in attachments) {
       try {
-        final file = File(attachment.mediaUri);
-        if (file.existsSync()) total += file.lengthSync();
+        final stat = FileStat.statSync(attachment.mediaUri);
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
+          total += stat.size;
+        }
       } catch (_) {
         // A file that cannot be stated right now counts as nothing; the
         // number is for a heading, not an audit.

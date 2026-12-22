@@ -9,6 +9,7 @@ import 'package:nex_ui/widgets/nex_note_depth.dart';
 
 import '../l10n/app_localizations.dart';
 import 'dismiss_on_overscroll.dart';
+import 'route_probe.dart';
 
 export 'package:nex_ui/widgets/nex_note_depth.dart';
 
@@ -329,6 +330,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
   required WidgetBuilder builder,
   NexNoteDepthSurfaceState? source,
   bool customAccent = false,
+  ValueChanged<ModalRoute<dynamic>>? onRoute,
 }) {
   final behind = NexDesktopScope.isDesktop(context)
       ? null
@@ -344,14 +346,17 @@ Future<T?> nexShowNoteDepthSheet<T>({
       : navy;
   ModalRoute<dynamic>? tracked;
   final content = GlobalKey();
+  Size? readCover() {
+    final box = content.currentContext?.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize ? box.size : null;
+  }
+
   // Measure only after layout and when the content changes size (for
   // example, a photo replaces its placeholder), never on animation ticks.
   void measure(ModalRoute<dynamic> route) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final box = content.currentContext?.findRenderObject();
-      if (box is RenderBox && box.attached && box.hasSize) {
-        behind?.updateCover(route, box.size);
-      }
+      final size = readCover();
+      if (size != null) behind?.updateCover(route, size);
     });
   }
 
@@ -359,22 +364,25 @@ Future<T?> nexShowNoteDepthSheet<T>({
     context: context,
     barrierColor: behind == null ? null : scrim,
     builder: (sheetContext) {
-      final route = ModalRoute.of(sheetContext);
-      if (route == null || behind == null) return builder(sheetContext);
-      if (!identical(route, tracked)) {
-        tracked = route;
-        behind.follow(route);
-        measure(route);
-      }
-      return NotificationListener<SizeChangedLayoutNotification>(
-        onNotification: (notification) {
-          measure(route);
-          return false;
+      final child = builder(sheetContext);
+      if (behind == null && onRoute == null) return child;
+      return NexRouteProbe(
+        onRoute: (route) {
+          if (route == null || identical(route, tracked)) return;
+          tracked = route;
+          onRoute?.call(route);
+          behind?.follow(route, measureCover: readCover);
         },
-        child: SizeChangedLayoutNotifier(
-          key: content,
-          child: builder(sheetContext),
-        ),
+        child: behind == null
+            ? child
+            : NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (notification) {
+                  final route = tracked;
+                  if (route != null) measure(route);
+                  return false;
+                },
+                child: SizeChangedLayoutNotifier(key: content, child: child),
+              ),
       );
     },
   );

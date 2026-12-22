@@ -571,17 +571,90 @@ String nexProseWithoutLinkDestinations(String source) =>
 /// Deliberately conservative. It looks for constructs that are unambiguous at
 /// the start of a line (a heading, a fence, a list marker, a quote, a rule, a
 /// table row) or paired inline markers, and ignores everything else.
-bool nexLooksLikeMarkdown(String text) {
-  if (text.trim().isEmpty) return false;
-  if (text.contains('```')) return true;
-  if (_gate.hasMatch(text)) return true;
-  // These are written by the formatting menu too. Keeping them out of the
-  // gate left an italic-only or struck-out note showing its source markers.
-  for (final marker in const ['_', '*', '~~']) {
-    if (NexMarkdownText._unwraps[marker]!.hasMatch(text)) return true;
+bool _hasNonWhitespace(String text) {
+  for (var i = 0; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit > 0x20 && unit < 0x85) return true;
+    if (unit > 0xA0 && unit < 0x1680) return true;
+    if (unit > 0x3000 && unit != 0xFEFF) return true;
+    if (!_isWhitespaceUnit(unit)) return true;
   }
   return false;
 }
+
+bool _isWhitespaceUnit(int unit) =>
+    (unit >= 0x09 && unit <= 0x0D) ||
+    unit == 0x20 ||
+    unit == 0x85 ||
+    unit == 0xA0 ||
+    unit == 0x1680 ||
+    (unit >= 0x2000 && unit <= 0x200A) ||
+    unit == 0x2028 ||
+    unit == 0x2029 ||
+    unit == 0x202F ||
+    unit == 0x205F ||
+    unit == 0x3000 ||
+    unit == 0xFEFF;
+
+final class _MarkdownGateCache {
+  static const int _maxEntries = 64;
+  static const int _maxChars = 256 * 1024;
+  static final Map<String, bool> _entries = {};
+  static int _heldChars = 0;
+  static String? _lastKey;
+  static bool _lastValue = false;
+
+  static bool read(String text) {
+    if (identical(_lastKey, text)) return _lastValue;
+    final cached = _entries[text];
+    if (cached != null) {
+      _touch(text, cached);
+      return cached;
+    }
+    final value = _compute(text);
+    _entries[text] = value;
+    _heldChars += text.length;
+    _touch(text, value);
+    _evict();
+    return value;
+  }
+
+  static bool _compute(String text) {
+    if (!_hasNonWhitespace(text)) return false;
+    if (text.contains('```')) return true;
+    if (_gate.hasMatch(text)) return true;
+    // These are written by the formatting menu too. Keeping them out of the
+    // gate left an italic-only or struck-out note showing its source markers.
+    for (final marker in const ['_', '*', '~~']) {
+      if (text.contains(marker) &&
+          NexMarkdownText._unwraps[marker]!.hasMatch(text)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static void _touch(String key, bool value) {
+    _entries.remove(key);
+    _entries[key] = value;
+    _lastKey = key;
+    _lastValue = value;
+  }
+
+  static void _evict() {
+    while (_entries.length > 1 &&
+        (_entries.length > _maxEntries || _heldChars > _maxChars)) {
+      final eldestKey = _entries.keys.first;
+      _entries.remove(eldestKey);
+      _heldChars -= eldestKey.length;
+      if (identical(_lastKey, eldestKey)) {
+        _lastKey = null;
+      }
+    }
+  }
+}
+
+bool nexLooksLikeMarkdown(String text) => _MarkdownGateCache.read(text);
 
 /// The gate's constructs, tried together in one alternation: one compile for
 /// the library's life and one scan of the text, where the eight literal

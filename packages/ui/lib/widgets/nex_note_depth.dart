@@ -25,6 +25,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
   Animation<double>? _animation;
   Size _cover = Size.zero;
 
+  /// True only during the sheet's uninterrupted initial forward rise, before
+  /// settling, reversing, or dragging. Once false, forward snaps (such as a
+  /// cancelled swipe) follow Flutter's `Split` curve which starts at raw
+  /// `progress`, never at `NexMotion.curve.transform(progress)`.
+  bool _initialEntry = false;
+  double _lastProgress = 0.0;
+
   // A full-width detail hides the bottom of its source. Use the content
   // alone as a conservative lower bound (excluding the handle and insets).
   void updateCover(ModalRoute<dynamic> route, Size size) {
@@ -40,16 +47,21 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
   static NexNoteDepthSurfaceState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<NexNoteDepthSurfaceState>();
 
-  void follow(ModalRoute<dynamic> route) {
+  void follow(ModalRoute<dynamic> route, {Size? Function()? measureCover}) {
     final animation = route.animation;
     if (animation == null) return;
     // The modal builds in the Navigator overlay, not in this surface.
+    // Attach the animation and read the laid-out cover in one post-frame pass
+    // so the surface does not rebuild twice on the opening frame.
     var completed = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !completed) {
+        final measured = measureCover?.call() ?? Size.zero;
         setState(() {
           _animation = animation;
-          _cover = Size.zero;
+          _cover = measured;
+          _initialEntry = animation.status == AnimationStatus.forward;
+          _lastProgress = animation.value;
         });
       }
     });
@@ -57,67 +69,104 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
       route.completed.then<void>((_) {
         completed = true;
         if (mounted && identical(_animation, animation)) {
-          setState(() => _animation = null);
+          setState(() {
+            _animation = null;
+            _initialEntry = false;
+            _lastProgress = 0.0;
+          });
         }
       }),
     );
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _animation ?? kAlwaysDismissedAnimation,
-    child: RepaintBoundary(child: widget.child),
-    builder: (context, child) {
-      final progress = MediaQuery.disableAnimationsOf(context)
-          ? 0.0
-          : _animation?.value ?? 0.0;
-      // Start the retreat on the sheet's ease-out curve, so its movement
-      // settles together with the panel. Keep focus gradual while most of
-      // the background is still exposed, when blur has the most work to do.
-      final lift = NexMotion.curve.transform(progress);
-      final focus = NexMotion.moveCurve.transform(progress);
-      final scale = 1 - .035 * lift;
-      const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
-      const corner = (NexRadius.xl + NexRadius.pill) / 2;
-      final blur = focus > 0 && !MediaQuery.highContrastOf(context);
-      // Leave the theme's real backdrop exposed at the edges. Painting a
-      // second wash here also tinted transparent pages below their app bar.
-      return Transform(
-        key: widget.transformKey ?? const ValueKey('note-depth-source'),
-        alignment: Alignment.topCenter,
-        transform: Matrix4.diagonal3Values(scale, scale, 1)
-          ..setEntry(1, 3, offset * lift),
-        child: ClipRRect(
-          clipBehavior: lift == 0 ? Clip.none : Clip.antiAlias,
-          borderRadius: BorderRadius.circular(corner * lift),
-          child: Stack(
-            fit: StackFit.passthrough,
-            clipBehavior: Clip.none,
-            children: [
-              child!,
-              if (blur)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: ClipRect(
-                      clipper: _ExposedArea(_cover, progress, scale),
-                      child: BackdropFilter(
-                        key: const ValueKey('note-depth-blur'),
-                        filter: ui.ImageFilter.blur(
-                          sigmaX: 2.5 * focus,
-                          sigmaY: 2.5 * focus,
-                          tileMode: ui.TileMode.clamp,
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    return AnimatedBuilder(
+      animation: _animation ?? kAlwaysDismissedAnimation,
+      child: RepaintBoundary(child: widget.child),
+      builder: (context, child) {
+        final animation = _animation;
+        final progress = disableAnimations ? 0.0 : animation?.value ?? 0.0;
+        // Start the retreat on the sheet's ease-out curve, so its movement
+        // settles together with the panel. Keep focus gradual while most of
+        // the background is still exposed, when blur has the most work to do.
+        final lift = NexMotion.curve.transform(progress);
+        final focus = NexMotion.moveCurve.transform(progress);
+        final scale = 1 - .035 * lift;
+        const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
+        const corner = (NexRadius.xl + NexRadius.pill) / 2;
+        final blur = focus > 0 && !highContrast;
+        // Keep the blur clip strictly at or below the sheet's actual top edge
+        // on every frame:
+        // - Uninterrupted initial rise uses `NexMotion.curve` (`lift`).
+        // - Closing (`reverse`) uses Flutter's reverse sheet curve
+        //   (`Easing.legacyDecelerate.flipped`), which falls faster than linear
+        //   `progress` — both on `pop` and as a lower bound after swipe-close.
+        // - Drags follow raw `progress`, and cancelled swipes use `Split`
+        //   which stays `>= progress`.
+        if (animation != null) {
+          if (animation.status != AnimationStatus.forward ||
+              progress < _lastProgress) {
+            _initialEntry = false;
+          }
+          _lastProgress = progress;
+        }
+        final double coverFraction;
+        if (animation == null || progress >= 1.0) {
+          coverFraction = progress;
+        } else if (_initialEntry &&
+            animation.status == AnimationStatus.forward) {
+          coverFraction = lift;
+        } else if (animation.status == AnimationStatus.reverse) {
+          final reverseCurve =
+              NexMotion.sheet.reverseCurve ?? Easing.legacyDecelerate;
+          coverFraction = reverseCurve.flipped.transform(progress);
+        } else {
+          coverFraction = progress;
+        }
+        // Leave the theme's real backdrop exposed at the edges. Painting a
+        // second wash here also tinted transparent pages below their app bar.
+        return Transform(
+          key: widget.transformKey ?? const ValueKey('note-depth-source'),
+          alignment: Alignment.topCenter,
+          transform: Matrix4.diagonal3Values(scale, scale, 1)
+            ..setEntry(1, 3, offset * lift),
+          child: ClipRRect(
+            clipBehavior: lift == 0 ? Clip.none : Clip.antiAlias,
+            borderRadius: lift == 0
+                ? BorderRadius.zero
+                : BorderRadius.circular(corner * lift),
+            child: Stack(
+              fit: StackFit.passthrough,
+              clipBehavior: Clip.none,
+              children: [
+                child!,
+                if (blur)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ClipRect(
+                        clipper: _ExposedArea(_cover, coverFraction, scale),
+                        child: BackdropFilter(
+                          key: const ValueKey('note-depth-blur'),
+                          filter: ui.ImageFilter.blur(
+                            sigmaX: 2.5 * focus,
+                            sigmaY: 2.5 * focus,
+                            tileMode: ui.TileMode.clamp,
+                          ),
+                          child: const SizedBox.expand(),
                         ),
-                        child: const SizedBox.expand(),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }
 
 /// Keep a little overlap behind the sheet's rounded corners. During a drag

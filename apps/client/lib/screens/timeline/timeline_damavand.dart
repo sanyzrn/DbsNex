@@ -122,17 +122,16 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     WidgetsBinding.instance.addObserver(this);
     if (widget.enabled) widget.scroll.addListener(_scroll);
     now = widget.clock().toLocal();
+    // Start the minute clock even when the initial route is already current.
+    _sync();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _scroll();
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    current =
-        ModalRoute.isCurrentOf(context) != false &&
-        TickerMode.valuesOf(context).enabled;
+  void _onRouteCurrent(bool next) {
+    if (current == next) return;
+    current = next;
     _sync();
   }
 
@@ -237,102 +236,155 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     if (!widget.enabled) {
       return ValueListenableBuilder<double>(
         valueListenable: travel,
-        builder: (_, _, _) => _LandscapeInk(
+        child: widget.child,
+        builder: (_, _, child) => _LandscapeInk(
           colors: null,
           amount: 0,
-          child: Stack(fit: StackFit.expand, children: [widget.child]),
+          child: Stack(fit: StackFit.expand, children: [child!]),
         ),
       );
     }
-    final bar = MediaQuery.paddingOf(context).top + kToolbarHeight;
-    final extent = bar + widget.height;
-    final config = widget.options?.custom == true
-        ? widget.options!
-        : LandscapeOptions.automatic(now);
-    final season = config.season;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final hour = config.hour;
-    final weather = config.weather;
-    final light = landscape.homeLandscapeLight(hour, season, weather);
-    final base = context.nexVisualStyle.baseColor;
-    final original = _LandscapeInk.on(base);
-    final greeting = _LandscapeInk.on(light.greeting);
-    final date = _LandscapeInk.on(light.date);
-    return ValueListenableBuilder<double>(
-      valueListenable: travel,
-      child: Transform.flip(
-        flipX: !rtl,
-        child: landscape.Damavand(
-          key: ValueKey(widget.preview ? 'preview-damavand' : 'home-damavand'),
-          wind: config.wind,
-          motionScale: config.speed,
-          home: true,
-          running: active && !scrolling,
-          hour: hour,
-          season: season,
-          weather: weather,
-        ),
-      ),
-      builder: (context, offset, scene) {
-        final remaining = widget.height - offset;
-        final hidden = widget.searching || remaining <= 0;
-        final amount = hidden
-            ? 0.0
-            : reduce
-            ? 1.0
-            : Curves.easeInOut.transform(
-                (remaining / kToolbarHeight).clamp(0.0, 1.0),
-              );
-        final foreground = _LandscapeInk.on(
-          Color.lerp(base, light.zenith, amount)!,
-        );
-        // Keep full contrast until the fading sky can carry the theme ink.
-        return _LandscapeInk(
-          colors: hidden
-              ? null
-              : (toolbar: foreground, greeting: greeting, date: date),
-          amount: foreground == original ? amount : 1,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: extent + widget.radius,
-                child: IgnorePointer(
-                  child: Offstage(
-                    offstage: hidden,
-                    child: ClipPath(
-                      key: const ValueKey('home-sky-clip'),
-                      clipper: widget.preview
-                          ? _SkyClip(extent + widget.radius, 0)
-                          : _SkyClip(bar + remaining, widget.radius),
-                      child: Opacity(
-                        opacity: amount,
-                        child: Transform.translate(
-                          offset: Offset(0, reduce ? 0 : -offset * .26),
-                          child: scene,
+    return _LandscapeRouteGate(
+      onCurrentChanged: _onRouteCurrent,
+      child: widget.child,
+      builder: (context, routeCurrent, home) {
+        final bar = MediaQuery.paddingOf(context).top + kToolbarHeight;
+        final extent = bar + widget.height;
+        final config = widget.options?.custom == true
+            ? widget.options!
+            : LandscapeOptions.automatic(now);
+        final season = config.season;
+        final rtl = Directionality.of(context) == TextDirection.rtl;
+        final reduce = MediaQuery.disableAnimationsOf(context);
+        final hour = config.hour;
+        final weather = config.weather;
+        final light = landscape.homeLandscapeLight(hour, season, weather);
+        final base = context.nexVisualStyle.baseColor;
+        final original = _LandscapeInk.on(base);
+        final greeting = _LandscapeInk.on(light.greeting);
+        final date = _LandscapeInk.on(light.date);
+        final canRun =
+            widget.enabled &&
+            !widget.searching &&
+            visible &&
+            foreground &&
+            !widget.locked &&
+            !scrolling;
+        return ValueListenableBuilder<double>(
+          valueListenable: travel,
+          child: Transform.flip(
+            flipX: !rtl,
+            child: landscape.Damavand(
+              key: ValueKey(
+                widget.preview ? 'preview-damavand' : 'home-damavand',
+              ),
+              wind: config.wind,
+              motionScale: config.speed,
+              home: true,
+              running: canRun && routeCurrent,
+              hour: hour,
+              season: season,
+              weather: weather,
+            ),
+          ),
+          builder: (context, offset, scene) {
+            final remaining = widget.height - offset;
+            final hidden = widget.searching || remaining <= 0;
+            final amount = hidden
+                ? 0.0
+                : reduce
+                ? 1.0
+                : Curves.easeInOut.transform(
+                    (remaining / kToolbarHeight).clamp(0.0, 1.0),
+                  );
+            final foreground = _LandscapeInk.on(
+              Color.lerp(base, light.zenith, amount)!,
+            );
+            // Keep full contrast until the fading sky can carry the theme ink.
+            return _LandscapeInk(
+              colors: hidden
+                  ? null
+                  : (toolbar: foreground, greeting: greeting, date: date),
+              amount: foreground == original ? amount : 1,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: extent + widget.radius,
+                    child: IgnorePointer(
+                      child: Offstage(
+                        offstage: hidden,
+                        child: ClipPath(
+                          key: const ValueKey('home-sky-clip'),
+                          clipper: widget.preview
+                              ? _SkyClip(extent + widget.radius, 0)
+                              : _SkyClip(bar + remaining, widget.radius),
+                          child: Opacity(
+                            opacity: amount,
+                            child: Transform.translate(
+                              offset: Offset(0, reduce ? 0 : -offset * .26),
+                              child: scene,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  if (widget.preview)
+                    KeyedSubtree(
+                      key: ValueKey(DateUtils.dateOnly(now)),
+                      child: home,
+                    )
+                  else
+                    home,
+                ],
               ),
-              if (widget.preview)
-                KeyedSubtree(
-                  key: ValueKey(DateUtils.dateOnly(now)),
-                  child: widget.child,
-                )
-              else
-                widget.child,
-            ],
-          ),
+            );
+          },
         );
       },
     );
   }
+}
+
+/// Observes route/ticker activity only when the landscape is enabled. Passing
+/// [child] through preserves Home's subtree while immediately refreshing the
+/// sky's clock, season, and pause state on route changes.
+class _LandscapeRouteGate extends StatefulWidget {
+  const _LandscapeRouteGate({
+    required this.onCurrentChanged,
+    required this.child,
+    required this.builder,
+  });
+
+  final ValueChanged<bool> onCurrentChanged;
+  final Widget child;
+  final Widget Function(BuildContext context, bool routeCurrent, Widget child)
+  builder;
+
+  @override
+  State<_LandscapeRouteGate> createState() => _LandscapeRouteGateState();
+}
+
+class _LandscapeRouteGateState extends State<_LandscapeRouteGate> {
+  bool _routeCurrent = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next =
+        ModalRoute.isCurrentOf(context) != false &&
+        TickerMode.valuesOf(context).enabled;
+    _routeCurrent = next;
+    widget.onCurrentChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _routeCurrent, widget.child);
 }
 
 extension _TimelineDamavand on TimelineScreenState {

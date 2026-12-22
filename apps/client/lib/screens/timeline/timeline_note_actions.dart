@@ -640,17 +640,20 @@ extension _TimelineNoteActions on TimelineScreenState {
       if (mounted && _searching) await _search.run();
       return;
     }
+    // Read the row once: answers both the "remove when done" reminder check
+    // and whether a metadata-only edit inside the sheet requires refreshing
+    // the timeline.
+    final latest = await widget.services.getById(note.id);
+    if (!mounted) return;
     // Opened and closed after a "remove when done" reminder rang: it is
     // answered, and the note goes to Recently deleted with an Undo (2.8.4).
-    if (await widget.services.clearAnswered(note.id)) {
+    if (latest != null &&
+        latest.dueClears &&
+        latest.dueAt != null &&
+        await widget.services.clearAnswered(note.id, note: latest)) {
       if (mounted && _searching) await _search.run();
       return;
     }
-    // Most edits have already refreshed the stream inside their save path.
-    // A checklist tick or another metadata-only write may not have done so;
-    // compare one row before deciding whether the full timeline is stale.
-    final latest = await widget.services.getById(note.id);
-    if (!mounted) return;
     final shown = _model.byId(note.id) ?? note;
     if (latest != null && _matchesTimelineNote(shown, latest)) return;
     await widget.services.refreshTimeline();
@@ -684,15 +687,8 @@ extension _TimelineNoteActions on TimelineScreenState {
       source: _noteDepth.currentState,
       customAccent:
           prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
-      builder: (sheetContext) {
-        // ModalRoute.of observes route status. Reuse the sheet when another
-        // route covers it or goes away so an unchanged note stays untouched.
-        if (closed == null) {
-          final route = ModalRoute.of(sheetContext);
-          closed = route?.completed;
-        }
-        return details;
-      },
+      onRoute: (route) => closed ??= route.completed,
+      builder: (_) => details,
     );
     // Let the sheet clear the card before the accent starts to fade in.
     unawaited(

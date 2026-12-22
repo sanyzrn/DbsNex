@@ -17,9 +17,9 @@ extension _DetailTypeBody on _NoteDetailSheetState {
   /// An unknown kind — an old photo copy with no extension and no MIME type —
   /// is still given to the image decoder: refusing to draw it would lose more
   /// real photos than it saves.
-  bool _showsOwnPhoto(Note note) {
+  bool _showsOwnPhoto(Note note, {required bool mediaExists}) {
     final path = note.mediaUri;
-    if (path == null || !File(path).existsSync()) return false;
+    if (path == null || !mediaExists) return false;
     final kind = NexFileKinds.of(path: path, mimeType: note.mimeType);
     return kind == NexFileKind.image || kind == NexFileKind.other;
   }
@@ -29,6 +29,8 @@ extension _DetailTypeBody on _NoteDetailSheetState {
     Note note,
     AppLocalizations l10n, {
     required bool showCaption,
+    required bool mediaExists,
+    required int mediaBytes,
   }) => [
     if (note.type == NoteType.checklist)
       // The one place a checklist is interactive. On the card it
@@ -71,16 +73,18 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           l10n.voiceSearchHint,
           style: Theme.of(context).textTheme.bodySmall,
         ),
-    ] else if (note.type == NoteType.photo && _showsOwnPhoto(note)) ...[
+    ] else if (note.type == NoteType.photo &&
+        _showsOwnPhoto(note, mediaExists: mediaExists)) ...[
       // One picture body for the note's own photo and an attached image: it
       // shows a message for a missing or undecodable file without opening
       // the gallery for something that cannot be drawn.
       _ImageFileBody(
         path: note.mediaUri!,
+        exists: mediaExists,
         onTap: () => unawaited(_openGallery(note, at: note.mediaUri!)),
       ),
     ] else if (note.type == NoteType.photo &&
-        (note.mediaUri == null || !File(note.mediaUri!).existsSync())) ...[
+        (note.mediaUri == null || !mediaExists)) ...[
       Text(l10n.mediaUnavailable, style: Theme.of(context).textTheme.bodyLarge),
     ] else ...[
       // File — same sheet, ADR-008 display fields. Tapping the row
@@ -113,12 +117,11 @@ extension _DetailTypeBody on _NoteDetailSheetState {
                                 : l10n.file),
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
-                    if (note.mediaUri != null &&
-                        File(note.mediaUri!).existsSync())
+                    if (note.mediaUri != null && mediaExists)
                       Text(
                         [
                           nexDigits(
-                            nexFormatBytes(File(note.mediaUri!).lengthSync()),
+                            nexFormatBytes(mediaBytes),
                             persian:
                                 Localizations.localeOf(context).languageCode ==
                                 'fa',

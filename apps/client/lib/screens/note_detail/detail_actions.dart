@@ -28,18 +28,6 @@ extension _DetailActions on _NoteDetailSheetState {
     await _reload();
   }
 
-  /// The text the main copy action hands to the clipboard: [Note.copyText],
-  /// the same as Copy in the hold menu — a caption once there is one, not
-  /// the transcript/OCR text underneath it. That text keeps its own small
-  /// copy icon in the AI panel (see [_copyDerivedText]).
-  String? _copyableText(Note note) {
-    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
-    if (snippet != null) {
-      return snippet.code.trim().isEmpty ? null : snippet.code;
-    }
-    return note.copyText;
-  }
-
   /// The note's own words, wherever they live.
   ///
   /// [Note.displayText] prefers a caption the user wrote, which is the right
