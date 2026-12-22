@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -386,4 +387,142 @@ void main() {
     expect(midHeight, lessThan(600));
     await tester.pumpAndSettle();
   });
+
+  for (final (label, theme, texture) in [
+    ('light', nexLightTheme(), NexThemeTexture.none),
+    ('dark', nexDarkTheme(), NexThemeTexture.none),
+    ('night', nexNightTheme(), NexThemeTexture.none),
+    (
+      'paper',
+      nexApplyThemePreset(
+        nexLightTheme(transparentScaffold: true),
+        'paper',
+        null,
+      ),
+      nexThemeTexture('paper'),
+    ),
+    ('liquid-glass', nexLightTheme(liquidGlass: true), NexThemeTexture.none),
+  ]) {
+    testWidgets(
+      'blur clip stays aligned with sheet through open, swipe, cancel, and close ($label)',
+      (tester) async {
+        const screen = Size(400, 800);
+        tester.view.physicalSize = screen;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            builder: (_, child) => NexAppBackground(
+              pattern: NexBackgroundPattern.plain,
+              texture: texture,
+              child: child!,
+            ),
+            home: NexNoteDepthSurface(
+              child: Scaffold(
+                body: Center(
+                  child: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => nexShowNoteDepthSheet<void>(
+                        context: context,
+                        customAccent: label == 'paper',
+                        builder: (_) => const SizedBox(
+                          width: double.infinity,
+                          height: 460,
+                          child: Center(child: Text('Depth sheet')),
+                        ),
+                      ),
+                      child: const Text('Open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        void verifyBlurCoversExposedArea(String phase) {
+          if (blur.evaluate().isEmpty) return;
+          final sheetSurface = find.byType(NexGlassSurface);
+          if (sheetSurface.evaluate().isEmpty) return;
+          final clip = tester.renderObject<RenderClipRect>(
+            find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+          );
+          final clipRect = clip.clipper!.getClip(clip.size);
+          final blurBottomY = clip.localToGlobal(clipRect.bottomLeft).dy;
+          final surfaceBottomY = clip
+              .localToGlobal(Offset(0, clip.size.height))
+              .dy;
+          final sheetTopY = tester.getTopLeft(sheetSurface.last).dy;
+          final requiredBottomY = math.min(
+            surfaceBottomY,
+            sheetTopY + NexRadius.xl,
+          );
+          expect(
+            blurBottomY,
+            greaterThanOrEqualTo(requiredBottomY - 0.5),
+            reason:
+                '$label [$phase]: blur bottom ($blurBottomY) rose above '
+                'sheet top+radius ($requiredBottomY, sheetTop=$sheetTopY)',
+          );
+        }
+
+        // 1. Opening transition (initial ease-out rise).
+        await tester.tap(find.text('Open'));
+        await tester.pump();
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(const Duration(milliseconds: 24));
+          verifyBlurCoversExposedArea('open-$i');
+        }
+        await tester.pumpAndSettle();
+        verifyBlurCoversExposedArea('settled');
+
+        // 2. Swipe down incrementally (raw linear progress).
+        final handle = find.byType(NexSheetHandle);
+        final cancelDrag = await tester.startGesture(tester.getCenter(handle));
+        for (var i = 0; i < 4; i++) {
+          await cancelDrag.moveBy(const Offset(0, 35));
+          await tester.pump();
+          verifyBlurCoversExposedArea('swipe-$i');
+        }
+
+        // 3. Cancelled swipe (release slowly -> snaps back up along Split curve).
+        await tester.pump(const Duration(milliseconds: 350));
+        await cancelDrag.up();
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(const Duration(milliseconds: 24));
+          verifyBlurCoversExposedArea('cancel-swipe-$i');
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Depth sheet'), findsOneWidget);
+        verifyBlurCoversExposedArea('after-cancel');
+
+        // 4. Close via pop (reverse curve falls faster than linear progress).
+        Navigator.of(tester.element(find.text('Depth sheet'))).pop();
+        await tester.pump();
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 24));
+          verifyBlurCoversExposedArea('pop-close-$i');
+        }
+        await tester.pumpAndSettle();
+        expect(blur, findsNothing);
+
+        // 5. Re-open and close via swipe-down fling.
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await tester.fling(
+          find.byType(NexSheetHandle),
+          const Offset(0, 300),
+          1400,
+        );
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 24));
+          verifyBlurCoversExposedArea('swipe-close-$i');
+        }
+        await tester.pumpAndSettle();
+        expect(blur, findsNothing);
+      },
+    );
+  }
 }

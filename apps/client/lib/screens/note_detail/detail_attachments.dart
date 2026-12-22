@@ -37,7 +37,9 @@ extension _DetailAttachments on _NoteDetailSheetState {
       if (!_read && note.attachmentCount > 0) {
         final headingStyle = Theme.of(context).textTheme.bodySmall;
         final headingHeight =
-            (headingStyle?.fontSize ?? 12) * (headingStyle?.height ?? 1.4);
+            MediaQuery.textScalerOf(context)
+                .scale(headingStyle?.fontSize ?? 12) *
+            (headingStyle?.height ?? 1.4);
         return [
           SizedBox(
             height:
@@ -185,7 +187,7 @@ extension _DetailAttachments on _NoteDetailSheetState {
     for (final attachment in attachments) {
       try {
         final stat = FileStat.statSync(attachment.mediaUri);
-        if (stat.type != FileSystemEntityType.notFound && stat.size > 0) {
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
           total += stat.size;
         }
       } catch (_) {

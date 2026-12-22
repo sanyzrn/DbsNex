@@ -396,7 +396,9 @@ extension _DetailAiPanel on _NoteDetailSheetState {
     return switch (note.type) {
       NoteType.text =>
         _hasNonWhitespace(note.content) || _hasNonWhitespace(note.caption),
-      NoteType.checklist => _hasNonWhitespace(note.content),
+      NoteType.checklist => note.checklistItems.any(
+        (item) => _hasNonWhitespace(item.text),
+      ),
       NoteType.link =>
         _hasNonWhitespace(note.content) ||
             _hasNonWhitespace(note.linkExcerpt) ||

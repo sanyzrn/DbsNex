@@ -535,4 +535,49 @@ void main() {
       expect(p.basename(paths.single), 'Quarterly Report.pdf');
     },
   );
+
+  testWidgets(
+    'blank checklist hides Translate while populated checklist offers it, and directory mediaUri stays unavailable',
+    (tester) async {
+      final h = await NexTestHarness.create(name: 'nex_detail_cache_edges_');
+      addTearDown(h.dispose);
+      await h.preferences.setAiEnabled(true);
+      await h.preferences.setAiProvider(
+        const AiProviderConfig(provider: AiProvider.openai, apiKey: 'test-key'),
+      );
+
+      late Note emptyChecklist;
+      late Note filledChecklist;
+      late Note dirPhoto;
+      final dir = Directory.systemTemp.createTempSync('nex-dir-media-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.runAsync(() async {
+        emptyChecklist = (await h.services.captureChecklist(const [
+          ChecklistItem(text: 'Temp', done: false),
+        ]))!;
+        await h.services.updateNote(emptyChecklist.id, '[ ] \n[x] ');
+        filledChecklist = (await h.services.captureChecklist(const [
+          ChecklistItem(text: 'Buy milk', done: false),
+        ]))!;
+        dirPhoto = await h.services.capturePhoto(
+          mediaUri: dir.path,
+          mediaHash: 'dir-hash',
+        );
+      });
+
+      var l10n = await openDetail(tester, h, emptyChecklist.id);
+      expect(find.byTooltip(l10n.translate), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      l10n = await openDetail(tester, h, filledChecklist.id);
+      expect(find.byTooltip(l10n.translate), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      l10n = await openDetail(tester, h, dirPhoto.id);
+      expect(find.text(l10n.mediaUnavailable), findsOneWidget);
+      expect(find.byIcon(Icons.crop_rotate), findsNothing);
+    },
+  );
 }

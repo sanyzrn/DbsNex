@@ -465,7 +465,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       _probedMediaIsImage = null;
       try {
         final stat = FileStat.statSync(uri);
-        _probedMediaExists = stat.type != FileSystemEntityType.notFound;
+        _probedMediaExists = stat.type == FileSystemEntityType.file;
         _probedMediaBytes = _probedMediaExists && stat.size > 0 ? stat.size : 0;
       } catch (_) {
         _probedMediaExists = false;

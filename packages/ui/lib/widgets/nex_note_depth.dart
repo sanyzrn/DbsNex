@@ -25,6 +25,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
   Animation<double>? _animation;
   Size _cover = Size.zero;
 
+  /// True only during the sheet's uninterrupted initial forward rise, before
+  /// settling, reversing, or dragging. Once false, forward snaps (such as a
+  /// cancelled swipe) follow Flutter's `Split` curve which starts at raw
+  /// `progress`, never at `NexMotion.curve.transform(progress)`.
+  bool _initialEntry = false;
+  double _lastProgress = 0.0;
+
   // A full-width detail hides the bottom of its source. Use the content
   // alone as a conservative lower bound (excluding the handle and insets).
   void updateCover(ModalRoute<dynamic> route, Size size) {
@@ -53,6 +60,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         setState(() {
           _animation = animation;
           _cover = measured;
+          _initialEntry = animation.status == AnimationStatus.forward;
+          _lastProgress = animation.value;
         });
       }
     });
@@ -60,7 +69,11 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
       route.completed.then<void>((_) {
         completed = true;
         if (mounted && identical(_animation, animation)) {
-          setState(() => _animation = null);
+          setState(() {
+            _animation = null;
+            _initialEntry = false;
+            _lastProgress = 0.0;
+          });
         }
       }),
     );
@@ -85,13 +98,34 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
         const corner = (NexRadius.xl + NexRadius.pill) / 2;
         final blur = focus > 0 && !highContrast;
-        // On entry the bottom sheet rises along NexMotion.curve (ease-out),
-        // covering more of the screen earlier than linear progress. Clipping
-        // the blur to that height avoids filtering pixels already hidden
-        // behind the rising sheet, while drags still track raw progress.
-        final coverFraction = animation?.status == AnimationStatus.forward
-            ? lift
-            : progress;
+        // Keep the blur clip strictly at or below the sheet's actual top edge
+        // on every frame:
+        // - Uninterrupted initial rise uses `NexMotion.curve` (`lift`).
+        // - Closing (`reverse`) uses Flutter's reverse sheet curve
+        //   (`Easing.legacyDecelerate.flipped`), which falls faster than linear
+        //   `progress` — both on `pop` and as a lower bound after swipe-close.
+        // - Drags follow raw `progress`, and cancelled swipes use `Split`
+        //   which stays `>= progress`.
+        if (animation != null) {
+          if (animation.status != AnimationStatus.forward ||
+              progress < _lastProgress) {
+            _initialEntry = false;
+          }
+          _lastProgress = progress;
+        }
+        final double coverFraction;
+        if (animation == null || progress >= 1.0) {
+          coverFraction = progress;
+        } else if (_initialEntry &&
+            animation.status == AnimationStatus.forward) {
+          coverFraction = lift;
+        } else if (animation.status == AnimationStatus.reverse) {
+          final reverseCurve =
+              NexMotion.sheet.reverseCurve ?? Easing.legacyDecelerate;
+          coverFraction = reverseCurve.flipped.transform(progress);
+        } else {
+          coverFraction = progress;
+        }
         // Leave the theme's real backdrop exposed at the edges. Painting a
         // second wash here also tinted transparent pages below their app bar.
         return Transform(
