@@ -22,6 +22,7 @@ void main() {
     await h.preferences.setBriefStyle(NexBriefStyle.report);
     await h.preferences.setBriefLength(NexBriefLength.medium);
     await h.preferences.setShowGreeting(false);
+    await h.preferences.setShowDamavand(true);
 
     // One more note than the timeline's base window, so the two oldest
     // sit below the cut: 200 newer notes stand in front of them.
@@ -118,6 +119,7 @@ void main() {
         ),
       );
       await h.preferences.setShowGreeting(false);
+      await h.preferences.setShowDamavand(true);
       await h.services.captureText('something to summarise');
 
       await tester.pumpWidget(h.app());

@@ -51,7 +51,6 @@ const nexAvailableModuleIds = {
   'home_care',
   'personal_journals',
   'my_library',
-  'damavand',
 };
 
 /// Windows, Linux and macOS. The modules are made for the phone; the desktop

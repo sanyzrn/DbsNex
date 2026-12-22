@@ -23,6 +23,7 @@ void main() {
 
   setUp(() async {
     h = await NexTestHarness.create(name: 'nex_home_today_');
+    await h.preferences.setShowDamavand(true);
   });
   tearDown(() => h.dispose());
 

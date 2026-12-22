@@ -1,5 +1,8 @@
 {
   "homeReadBrief": "Read full recap",
+  "settingsLandscape": "Landscape",
+  "landscapeEnable": "Show on Home",
+  "landscapePreview": "Interactive preview",
   "homeDamavand": "Damavand",
   "homeTools": "My tools",
   "homeDueCount": "{count} due",

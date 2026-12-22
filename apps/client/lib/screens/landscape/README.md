@@ -1,6 +1,6 @@
 # Damavand
 
-An offline landscape study, installable from Modules. The preview owns only
+An offline landscape study, available in Settings under Landscape. The preview owns only
 temporary controls. It never requests location or network access, reads no
 user records and changes neither the device clock nor Nex preferences.
 Tehran, Dubai, UTC and Tokyo represent fixed offsets for the same simulated

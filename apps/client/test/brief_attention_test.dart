@@ -76,6 +76,7 @@ void main() {
     'Report keeps overdue work and an important note ahead of a completed daily goal',
     (tester) async {
       final h = await NexTestHarness.create();
+      await h.preferences.setShowDamavand(true);
       addTearDown(h.dispose);
       await h.preferences.setBriefStyle(NexBriefStyle.report);
       await h.preferences.setBriefLength(NexBriefLength.medium);

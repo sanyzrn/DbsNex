@@ -23,6 +23,8 @@ void main() {
         tester.view.physicalSize = const Size(390, 844);
         addTearDown(tester.view.reset);
         final h = await NexTestHarness.create();
+        expect(h.preferences.showDamavand, isFalse);
+        await h.preferences.setShowDamavand(true);
         addTearDown(h.dispose);
         await h.preferences.setLocale(lang);
         await h.preferences.setAiEnabled(true);
@@ -141,6 +143,7 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       final h = await NexTestHarness.create();
+      await h.preferences.setShowDamavand(true);
       addTearDown(h.dispose);
       final now = DateTime.now();
       await h.preferences.setLocale('fa');

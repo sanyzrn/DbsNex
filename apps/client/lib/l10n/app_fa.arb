@@ -1,5 +1,8 @@
 {
   "homeReadBrief": "ادامهٔ مرور",
+  "settingsLandscape": "چشم‌انداز",
+  "landscapeEnable": "نمایش در خانه",
+  "landscapePreview": "پیش‌نمایش تعاملی",
   "homeDamavand": "دماوند",
   "homeTools": "ابزارهای من",
   "homeDueCount": "{count} موعد",

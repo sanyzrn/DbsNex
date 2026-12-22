@@ -6,6 +6,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Landscape (Beta)** — Preview Damavand in Settings and choose whether it appears on Home. Landscape starts off and can also be toggled in Screen layout.
+
 ## v2.13.1
 
 - **Damavand on Home** — Swipe across the mountain to switch between your greeting and recap. Scroll long recaps in place without moving your notes. Reach pinned tools, due dates and tips at the foot of the mountain. Tap refresh beside the last update time to get a new recap. Closing search restores your place in the recap; with large text you can open the full recap in a separate panel. Turn Damavand off in Screen layout to return to the plain Home.

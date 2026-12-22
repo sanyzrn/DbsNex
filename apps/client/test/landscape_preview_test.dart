@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
-import 'package:nex_client/modules/damavand/screen.dart';
+import 'package:nex_client/screens/landscape/screen.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_client/widgets/landscape/tilt.dart';
 

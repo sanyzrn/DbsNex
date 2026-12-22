@@ -37,6 +37,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await h.preferences.setLocale(locale);
+        await h.preferences.setShowDamavand(true);
         await h.services.captureText('A useful draft');
         await h.preferences.setAiEnabled(true);
         await h.preferences.setAiProvider(

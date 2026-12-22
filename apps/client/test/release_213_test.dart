@@ -233,7 +233,6 @@ void main() {
         'home_care',
         'personal_journals',
         'my_library',
-        'damavand',
       });
       expect(
         NexModuleAlarms.moduleId('a', 'b:c'),

@@ -67,7 +67,7 @@ extension _LayoutOptions on _LayoutKey {
         if (!NexDesktopScope.isDesktop(context))
           toggle(
             'damavand',
-            l.homeDamavand,
+            l.settingsLandscape,
             Icons.landscape_outlined,
             p.showDamavand,
             p.setShowDamavand,

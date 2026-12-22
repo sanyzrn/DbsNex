@@ -13,6 +13,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeReadBrief => 'Read full recap';
 
   @override
+  String get settingsLandscape => 'Landscape';
+
+  @override
+  String get landscapeEnable => 'Show on Home';
+
+  @override
+  String get landscapePreview => 'Interactive preview';
+
+  @override
   String get homeDamavand => 'Damavand';
 
   @override

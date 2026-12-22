@@ -33,6 +33,7 @@ void main() {
     );
     services = harness.services;
     preferences = harness.preferences;
+    await preferences.setShowDamavand(true);
     await services.captureText('a note to put a timeline under the bar');
     await services.refreshTimeline();
   });

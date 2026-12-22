@@ -28,6 +28,7 @@ void main() {
     harness = await NexTestHarness.create(name: 'nex_recap_', onboarded: true);
     services = harness.services;
     preferences = harness.preferences;
+    await preferences.setShowDamavand(true);
     // A configured provider, which is what puts the recap card on screen at
     // all. The key is never used — the request fails before it matters.
     await preferences.setShowGreeting(
