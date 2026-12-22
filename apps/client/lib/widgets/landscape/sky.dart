@@ -18,6 +18,15 @@ extension _Sky on _Scene {
       _blend(_c(0xffb3a5), _c(0xff6968), side),
       gold,
     );
+    if (home) {
+      rect(
+        -45,
+        -250,
+        990,
+        251,
+        _blend(top, tone(0x101a30, 0x627e96, 0x575574), over),
+      );
+    }
     gradient(
       0,
       323,
@@ -68,7 +77,7 @@ extension _Sky on _Scene {
     }
     if (day < 1) {
       final a = (f.hour % 24 + 12) % 24 - 12,
-          mx = 526 - a * 48,
+          mx = home ? 165 - a * 15 : 526 - a * 48,
           my = 74 + a * a * 3;
       final strength = (1 - day) * (1 - over * .91) * (1 - _ease(gold * 1.55));
       glow(mx, my, 139, _fade(_c(0xabcfff), .28 * strength));
@@ -172,9 +181,63 @@ extension _Sky on _Scene {
     }
   }
 
-  void peak() {
-    if (f.plates.length != 6) return;
-    const dst = Rect.fromLTWH(-128, 49, 894, 303.96);
+  static const bounds = Rect.fromLTWH(-128, 49, 894, 303.96);
+  // Sampled from the outline of mask zero, in the same scene coordinates.
+  static final _outline = Path()
+    ..moveTo(-128, 314)
+    ..lineTo(-44, 268)
+    ..lineTo(40, 229)
+    ..lineTo(96, 191)
+    ..lineTo(151, 163)
+    ..lineTo(179, 138)
+    ..lineTo(263, 102)
+    ..lineTo(291, 85)
+    ..lineTo(319, 65)
+    ..lineTo(347, 85)
+    ..lineTo(403, 113)
+    ..lineTo(459, 138)
+    ..lineTo(487, 162)
+    ..lineTo(515, 178)
+    ..lineTo(598, 211)
+    ..lineTo(626, 229)
+    ..lineTo(682, 251)
+    ..lineTo(766, 300)
+    ..lineTo(766, 353)
+    ..lineTo(-128, 353)
+    ..close();
+
+  void peak(ui.Image? relief) {
+    final ready = f.plates.length == 6;
+    if (home && (!ready || f.reliefOpacity < 1)) {
+      gradient(65, 305, [
+        tone(0x506295, 0xb7d2ea, 0xe8c5b8),
+        tone(0x101c41, 0x405e79, 0x473553),
+      ], path: _outline);
+    }
+    if (!ready) return;
+    if (relief == null) {
+      rockFace();
+    } else {
+      c.drawImageRect(
+        relief,
+        Rect.fromLTWH(0, 0, relief.width.toDouble(), relief.height.toDouble()),
+        bounds,
+        ink(_fade(Colors.white, _ease(f.reliefOpacity)))
+          ..filterQuality = FilterQuality.low,
+      );
+    }
+    final mist = tone(0x486689, 0xb8d8dc, 0xf0a297);
+    gradient(
+      78,
+      322,
+      [_fade(mist, 0), _fade(mist, .11 + fog * .32), _fade(mist, .95)],
+      stops: [0, .5, 1],
+    );
+    glow(sunX, sunY, 165, _fade(_c(0xffbd70), gold * .51));
+  }
+
+  void rockFace() {
+    const dst = bounds;
     void layer(int i, Color color) {
       final image = f.plates[i];
       c.drawImageRect(
@@ -193,7 +256,7 @@ extension _Sky on _Scene {
     }
 
     final rock = tone(0x101c41, 0x243b59, 0x332448);
-    final mist = tone(0x486689, 0xb8d8dc, 0xf0a297);
+
     final cold = tone(0x638dcb, 0x96bee0, 0x93799f);
     final sunlit = tone(0xc0e2ff, 0xfffef9, 0xffe6a3);
     layer(0, rock);
@@ -223,12 +286,5 @@ extension _Sky on _Scene {
       p.blendMode = BlendMode.srcOver;
       c.restore();
     }
-    gradient(
-      78,
-      322,
-      [_fade(mist, 0), _fade(mist, .11 + fog * .32), _fade(mist, .95)],
-      stops: [0, .5, 1],
-    );
-    glow(sunX, sunY, 165, _fade(_c(0xffbd70), gold * .51));
   }
 }

@@ -47,6 +47,8 @@ void main() {
     await h.services.captureText('an ordinary thought');
     await open(tester);
 
+    await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+    await tester.pumpAndSettle();
     final recap = find.byKey(const ValueKey('timeline-recap'));
     expect(recap, findsOneWidget);
     final line = find.descendant(
@@ -75,7 +77,7 @@ void main() {
     expect(h.preferences.daySummaryFolded, isFalse);
   });
 
-  testWidgets('the brief stands between the greeting and the notes', (
+  testWidgets('greeting and brief share a slot above the pins and tags', (
     tester,
   ) async {
     await h.preferences.setBriefStyle(NexBriefStyle.report);
@@ -92,10 +94,20 @@ void main() {
     final tags = find.byType(TagFilterRow);
     final card = find.byType(NoteCard);
     expect(greeting, findsOneWidget);
-    // One header for the day, then where the notes begin.
-    expect(top(greeting), lessThan(top(recap)));
-    expect(top(recap), lessThan(top(tools)));
-    expect(top(tools), lessThan(top(tags)));
+    final switcher = find.byKey(const ValueKey('home-page-switch'));
+    final tagY = top(tags);
+    expect(top(greeting), lessThan(top(switcher)));
+    expect(tools, findsNothing);
+    await tester.tap(switcher);
+    await tester.pumpAndSettle();
+    expect(top(recap), lessThan(top(switcher)));
+    expect(top(tags), tagY);
+    await tester.tap(find.byKey(const ValueKey('home-tools')));
+    await tester.pumpAndSettle();
+    expect(tools, findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(top(tags), tagY);
     expect(top(tags), lessThan(top(card)));
   });
 
@@ -113,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout-summary')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('timeline-recap')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-page-switch')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(home.debugBriefPasses, greaterThan(passes));
@@ -236,6 +248,8 @@ void main() {
 
     await h.preferences.togglePinnedTool('vault.message');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-tools')));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(
         const ValueKey('pinned-tool-vault.message'),
@@ -243,6 +257,8 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await h.preferences.togglePinnedTool('vault.message');
     await tester.pumpAndSettle();
     expect(

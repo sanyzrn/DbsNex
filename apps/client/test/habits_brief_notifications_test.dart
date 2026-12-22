@@ -120,24 +120,21 @@ void main() {
     },
   );
 
-  test(
-    'notification destinations encode identifiers and accept legacy module taps',
-    () {
-      final target = NexModuleTarget(
-        'habits',
-        kind: 'habit',
-        id: 'one:two?x',
-        key: 'habit:one:two?x',
-        day: today,
-      );
-      final read = NexModuleTarget.parse(target.payload)!;
-      expect(read.id, target.id);
-      expect(read.key, target.key);
-      expect(read.day, today);
-      expect(NexModuleTarget.parse('nex:module:habits')!.module, 'habits');
-      expect(NexModuleTarget.parse('nex:module:../secrets'), isNull);
-    },
-  );
+  test('notification destinations encode identifiers and accept legacy module taps', () {
+    final target = NexModuleTarget(
+      'habits',
+      kind: 'habit',
+      id: 'one:two?x',
+      key: 'habit:one:two?x',
+      day: today,
+    );
+    final read = NexModuleTarget.parse(target.payload)!;
+    expect(read.id, target.id);
+    expect(read.key, target.key);
+    expect(read.day, today);
+    expect(NexModuleTarget.parse('nex:module:habits')!.module, 'habits');
+    expect(NexModuleTarget.parse('nex:module:../secrets'), isNull);
+  });
 
   test(
     'Done is durable and idempotent even when the smart brief is off',
@@ -241,6 +238,8 @@ void main() {
       );
       await h.preferences.setBriefUseHabits(false);
       await tester.pumpWidget(h.app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-page-switch')));
       await tester.pumpAndSettle();
       final card = find.byKey(const ValueKey('timeline-recap'));
       expect(card, findsOneWidget);

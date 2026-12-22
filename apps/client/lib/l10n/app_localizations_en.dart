@@ -10,6 +10,38 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get homeReadBrief => 'Read full recap';
+
+  @override
+  String get homeDamavand => 'Damavand';
+
+  @override
+  String get homeTools => 'My tools';
+
+  @override
+  String homeDueCount(String count) {
+    return '$count due';
+  }
+
+  @override
+  String get homeHi => 'Hello';
+
+  @override
+  String get homeMorning => 'Morning';
+
+  @override
+  String get homeEvening => 'Evening';
+
+  @override
+  String get homeNight => 'Good night';
+
+  @override
+  String get homeHey => 'Hi';
+
+  @override
+  String get homeRefreshBrief => 'Refresh recap';
+
+  @override
   String get planOccasionsTitle => 'Birthdays & occasions';
 
   @override

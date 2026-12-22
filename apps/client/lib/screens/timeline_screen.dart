@@ -35,7 +35,8 @@ import '../widgets/card_audio.dart';
 import '../platform/tile_previews.dart';
 import '../widgets/card_link.dart';
 import '../widgets/nex_fold_pill.dart';
-import '../widgets/nex_pull_refresh.dart';
+import '../widgets/landscape/landscape.dart' as landscape;
+import 'tools/tool_catalog.dart';
 import '../widgets/route_probe.dart';
 import '../widgets/translate_sheet.dart';
 import '../platform/photo_encoding.dart';
@@ -132,6 +133,8 @@ part 'timeline/timeline_ai_brief.dart';
 part 'timeline/timeline_last_viewed.dart';
 part 'timeline/timeline_brief_widgets.dart';
 part 'timeline/timeline_header_widgets.dart';
+part 'timeline/timeline_damavand.dart';
+part 'timeline/timeline_home_panel.dart';
 part 'timeline/timeline_desktop.dart';
 part 'timeline/timeline_grid.dart';
 part 'timeline/timeline_card_morph.dart';
@@ -269,11 +272,6 @@ class TimelineScreenState extends _TimelineStateBase
   final GlobalKey _spotlightAnchor = GlobalKey();
 
   /// Starts at the top, with the search field in view.
-  ///
-  /// It used to start scrolled past the field, so that pulling down revealed
-  /// it. That never worked in practice and the gesture is now a refresh, which
-  /// needs the list to begin at offset zero — otherwise the first pull spends
-  /// itself scrolling back up.
   final ScrollController _scroll = ScrollController();
 
   late final NoteSearchController _search = NoteSearchController(
@@ -284,7 +282,7 @@ class TimelineScreenState extends _TimelineStateBase
   /// Which of the three fallback greetings is showing. Re-rolled, not fixed,
   /// because holding the headline refreshes it — see [_refreshHeadline]. With
   /// no AI provider that re-roll *is* the refresh.
-  int _greetingVariant = math.Random().nextInt(3);
+  int _greetingVariant = 0;
   bool _searching = false;
 
   /// What is under the field fading in, each time search opens or closes:
@@ -358,13 +356,16 @@ class TimelineScreenState extends _TimelineStateBase
   bool _habitBriefDirty = false;
   bool _aiSummaryHasHabits = false;
   StreamSubscription<String>? _habitBriefChanges;
+  int _mountainPage = 0;
+  int _briefRefreshTurns = 0;
+  DateTime? _localBriefAt;
   bool _aiSummaryLoading = false;
 
   /// The brief's candidate set, read from the library itself on each pass
   /// before fingerprinting — never the timeline's loaded page.
   List<Note> _briefCandidates = const [];
 
-  /// The running brief flight, shared with a manual pull.
+  /// The running brief flight, shared with a manual refresh.
   Future<void>? _aiSummaryInFlight;
   Timer? _aiSummaryWake;
 
@@ -381,14 +382,9 @@ class TimelineScreenState extends _TimelineStateBase
   DateTime? _briefBoundary;
   Timer? _ringingSync;
 
-  /// Bumped when a pull-to-refresh finishes: the completion accent plays once.
-  final _refreshPulse = ValueNotifier<int>(0);
-  final _pullRefresh = NexPullRefreshController();
-  bool _lastBriefRefreshFailed = false;
-  bool _pullCancelled = false;
   bool _aiSummaryManualRequested = false;
 
-  /// Whether this flight queried a model; used to honor manual pulls.
+  /// Whether this flight queried a model; used to honor manual requests.
   bool _aiSummaryFlightAsked = false;
   bool _briefPreferencesQueued = false;
   String? _briefSettingsKey;
@@ -757,7 +753,7 @@ class TimelineScreenState extends _TimelineStateBase
     unawaited(_habitBriefChanges?.cancel());
     _model.removeListener(_onModelChanged);
     _unwireRinging();
-    _refreshPulse.dispose();
+
     _model.dispose();
     _swipe.removeListener(_onSwipeChanged);
     _swipe.dispose();
@@ -793,7 +789,7 @@ class TimelineScreenState extends _TimelineStateBase
   final _pinchNotePointers = <int>{};
 
   /// More than one finger has touched the list since it was last empty of
-  /// fingers. Pull-to-refresh ignores the list while this holds.
+  /// fingers. Keep the list still until all fingers lift.
   bool _multiTouch = false;
   double? _pinchDistance;
   bool _pinchApplied = false;

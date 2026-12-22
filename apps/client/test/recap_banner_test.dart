@@ -30,6 +30,9 @@ void main() {
     preferences = harness.preferences;
     // A configured provider, which is what puts the recap card on screen at
     // all. The key is never used — the request fails before it matters.
+    await preferences.setShowGreeting(
+      false,
+    ); // Keep the recap on the first page.
     await preferences.setAiEnabled(true);
     await preferences.setAiProvider(
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'k'),
@@ -40,93 +43,81 @@ void main() {
 
   tearDown(() => harness.dispose());
 
-  testWidgets('a recap nobody asked for fails quietly; a tap is answered', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      NexApp(services: services, preferences: preferences),
-    );
-    // Pumped by hand rather than settled, and this is the whole trick of the
-    // file. A banner lives 3400ms and then takes itself away; the brief's
-    // border beam schedules frames for four laps of 2200ms. `pumpAndSettle`
-    // pumps *while frames are scheduled*, so it runs the beam out over eight
-    // and a half seconds of test time — past the life of any banner raised
-    // along the way. Five rounds were spent looking for a banner that had
-    // been shown and swept up before the assertion ran.
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+  testWidgets(
+    'an automatic recap fails quietly and an explicit hold is answered',
+    (tester) async {
+      await tester.pumpWidget(
+        NexApp(services: services, preferences: preferences),
+      );
+      // Pumped by hand rather than settled, and this is the whole trick of the
+      // file. A banner lives 3400ms and then takes itself away; the brief's
+      // border beam schedules frames for four laps of 2200ms. `pumpAndSettle`
+      // pumps *while frames are scheduled*, so it runs the beam out over eight
+      // and a half seconds of test time — past the life of any banner raised
+      // along the way. Five rounds were spent looking for a banner that had
+      // been shown and swept up before the assertion ran.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(TimelineScreen)),
-    );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(TimelineScreen)),
+      );
 
-    // What makes the assertions below mean something. The launch attempt is
-    // fired by the timeline stream delivering its first non-empty list, so a
-    // note on screen is the trigger condition having been met.
-    expect(find.text('something worth summarising'), findsOneWidget);
+      // What makes the assertions below mean something. The launch attempt is
+      // fired by the timeline stream delivering its first non-empty list, so a
+      // note on screen is the trigger condition having been met.
+      expect(find.text('something worth summarising'), findsOneWidget);
 
-    // And that the attempt is over rather than still running: the card is
-    // dimmed while a brief is being written, and a refresh asked for while
-    // one is in flight is declined by design. This is that state, read from
-    // outside — `AnimatedOpacity` carries the target, not the current value.
-    double writing() => tester
-        .widget<AnimatedOpacity>(
-          find.descendant(
-            of: find.byKey(const ValueKey('timeline-recap')),
-            matching: find.byType(AnimatedOpacity),
-          ),
-        )
-        .opacity;
-    expect(writing(), 1.0, reason: 'the launch attempt is still in flight');
+      // And that the attempt is over rather than still running: the card is
+      // dimmed while a brief is being written, and a refresh asked for while
+      // one is in flight is declined by design. This is that state, read from
+      // outside — `AnimatedOpacity` carries the target, not the current value.
+      double writing() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byKey(const ValueKey('timeline-recap')),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      expect(writing(), 1.0, reason: 'the launch attempt is still in flight');
 
-    // So the launch attempt ran, failed, and said nothing — with a second to
-    // spare on the clock, which is what makes this an assertion rather than a
-    // race the banner always loses. It lands seconds after start, over
-    // whatever the user has opened by then: the screenshot in the report was
-    // of this banner sitting over the settings sheet, about a card nobody had
-    // touched.
-    //
-    // The card's own rule says why that is wrong: the recap is additive
-    // chrome, never a reason to put an error on the screen. A failure with no
-    // tap behind it leaves the old line and says nothing.
-    expect(
-      find.text(l10n.recapRefreshFailed),
-      findsNothing,
-      reason: 'nobody asked for this one',
-    );
+      // So the launch attempt ran, failed, and said nothing — with a second to
+      // spare on the clock, which is what makes this an assertion rather than a
+      // race the banner always loses. It lands seconds after start, over
+      // whatever the user has opened by then: the screenshot in the report was
+      // of this banner sitting over the settings sheet, about a card nobody had
+      // touched.
+      //
+      // The card's own rule says why that is wrong: the recap is additive
+      // chrome, never a reason to put an error on the screen. A failure with no
+      // tap behind it leaves the old line and says nothing.
+      expect(
+        find.text(l10n.recapRefreshFailed),
+        findsNothing,
+        reason: 'nobody asked for this one',
+      );
 
-    // The other half, which must keep working: a gesture that visibly does
-    // nothing is what a broken control looks like, so the ask is answered.
-    // A `NexPullRefresh` is attached because there is a model recap to
-    // rewrite. Sponsor recovery piggybacks on that existing gesture without
-    // putting a refresh listener on every timeline.
-    final indicator = tester.widget<NexPullRefresh>(
-      find.byType(NexPullRefresh),
-    );
+      expect(find.byType(NexPullRefresh), findsNothing);
+      await tester.longPress(find.text(l10n.aiDaySummaryTitle));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    // Asked for by calling the callback the indicator calls, not by
-    // simulating a finger: a simulated pull tests Flutter's gesture
-    // arithmetic — how much overscroll carries `dragDetails`, and that the
-    // arming threshold is a quarter of the viewport rather than a fixed
-    // distance — and none of that says whether this app raises the banner.
-    await indicator.onRefresh();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(l10n.recapRefreshFailed), findsOneWidget);
 
-    expect(find.text(l10n.recapRefreshFailed), findsOneWidget);
-
-    // And it goes by itself — nothing here has to be acknowledged. Settled
-    // at the end rather than the start, which is the same fact about this
-    // screen read the other way round: now that the banner is the thing being
-    // waited out, running the beam to a stop is exactly what is wanted.
-    // Separate frames exercise entrance, lifetime, then exit under fake time.
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(seconds: 7));
-    await tester.pump(const Duration(milliseconds: 450));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.recapRefreshFailed), findsNothing);
-  });
+      // And it goes by itself — nothing here has to be acknowledged. Settled
+      // at the end rather than the start, which is the same fact about this
+      // screen read the other way round: now that the banner is the thing being
+      // waited out, running the beam to a stop is exactly what is wanted.
+      // Separate frames exercise entrance, lifetime, then exit under fake time.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.recapRefreshFailed), findsNothing);
+    },
+  );
 
   testWidgets(
     'expired text stays visible and marked previous until a new reply lands',
@@ -160,9 +151,7 @@ void main() {
       final rest = styleOf('Second line');
       expect(first.fontSize, rest.fontSize);
       expect(first.fontWeight, rest.fontWeight);
-      final refresh = tester
-          .widget<NexPullRefresh>(find.byType(NexPullRefresh))
-          .onRefresh();
+      await tester.longPress(find.text('Previous recap'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final opacity = tester.widget<AnimatedOpacity>(
@@ -175,7 +164,7 @@ void main() {
       expect(find.text('First line'), findsOneWidget);
       reply.complete('Updated line');
       await flight;
-      await refresh;
+
       await tester.pumpAndSettle();
       expect(find.text('Updated line'), findsOneWidget);
       expect(find.text('Previous recap'), findsNothing);
@@ -224,6 +213,7 @@ void main() {
       text: 'A calm day ahead\nCall the plumber\nFinish the draft',
       dateKey: 'cached',
     );
+    await preferences.setShowDamavand(false);
     await preferences.setDaySummaryFolded(true);
     await tester.pumpWidget(
       NexApp(services: services, preferences: preferences),
@@ -252,9 +242,7 @@ void main() {
   // on a real, dragged 56. Since 2.8.0 it does not fold it at all: the fold
   // moved every card under a finger that was only trying to read them, and
   // the card now changes on a tap alone.
-  testWidgets('a scroll never folds the summary; only a tap does', (
-    tester,
-  ) async {
+  testWidgets('a scroll never folds the summary', (tester) async {
     await preferences.setAiDaySummary(
       text: 'A calm day ahead\nCall the plumber\nFinish the draft',
       dateKey: 'cached',
@@ -293,6 +281,7 @@ void main() {
       text: 'A calm day ahead\nCall the plumber\nFinish the draft\nRest',
       dateKey: 'cached',
     );
+    await preferences.setShowDamavand(false);
     await preferences.setDaySummaryFolded(true);
     await services.captureText('a note');
     await services.refreshTimeline();

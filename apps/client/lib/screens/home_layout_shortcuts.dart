@@ -27,7 +27,7 @@ class HomeLayoutShortcuts extends StatelessWidget {
             for (final row in _rows)
               _ShortcutRow(
                 title: row.caption(l),
-                choices: row.choices(preferences, l),
+                choices: row.choices(preferences, l, context),
               ),
           ],
         ),

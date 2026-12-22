@@ -89,6 +89,8 @@ void main() {
         await tester.pumpWidget(harness.app());
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byKey(const ValueKey('home-tools')));
+        await tester.pumpAndSettle();
         final rail = find.byKey(const ValueKey('glance-rail'));
         void expectOrder(List<String> ids) {
           for (var i = 1; i < ids.length; i++) {
@@ -121,6 +123,8 @@ void main() {
         expect(pinned('module.parking').hitTestable(), findsOneWidget);
         expect(find.byType(ModulePeek), findsNothing);
 
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
         await tester.tap(homeProfileMenu(tester));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l.toolsTitle));
@@ -187,6 +191,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byType(BackButton).hitTestable());
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('home-tools')));
+        await tester.pumpAndSettle();
         expectOrder([
           'vault.card',
           'vault.password',
@@ -226,6 +232,8 @@ void main() {
       await tester.pumpWidget(harness.app());
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const ValueKey('home-tools')));
+      await tester.pumpAndSettle();
       final parking = pinned('module.parking');
       await tester.ensureVisible(parking);
       expect(

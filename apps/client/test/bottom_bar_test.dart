@@ -435,6 +435,8 @@ void main() {
     );
     await open(tester);
 
+    await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+    await tester.pumpAndSettle();
     final brief = find.byKey(const ValueKey('timeline-recap'));
     expect(brief, findsOneWidget);
 
@@ -445,13 +447,11 @@ void main() {
       reason: 'the first card on the page is the app reading the day back',
     );
 
-    // And it grows with its text rather than taking a note card's height:
-    // the rule that pins a sponsor card is about a card selling something.
-    expect(
-      tester.getRect(brief).height,
-      lessThan(nexCardHeightFor(tester.element(brief))),
-      reason: 'two lines of prose should not occupy a full card',
-    );
+    // The recap fills its fixed slot, leaving only the vertical insets.
+    final slot = tester.getRect(find.byKey(const ValueKey('home-pages')));
+    final card = tester.getRect(brief);
+    expect(card.top, closeTo(slot.top + NexSpacing.xs, 0.1));
+    expect(card.bottom, closeTo(slot.bottom - NexSpacing.xs, 0.1));
 
     unawaited(
       tester

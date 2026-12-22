@@ -28,6 +28,7 @@ void main() {
           name: 'nex_minimal_',
           onboarded: true,
           preferences: {
+            'home.damavand': false, // Plain card surface on the classic layout.
             'appearance.theme_preset': preset,
             'appearance.theme': mode,
           },

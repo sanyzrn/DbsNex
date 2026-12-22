@@ -1,4 +1,21 @@
 {
+  "homeReadBrief": "ادامهٔ مرور",
+  "homeDamavand": "دماوند",
+  "homeTools": "ابزارهای من",
+  "homeDueCount": "{count} موعد",
+  "homeHi": "سلام",
+  "homeMorning": "صبح بخیر",
+  "homeEvening": "عصر بخیر",
+  "homeNight": "شب بخیر",
+  "homeHey": "درود",
+  "homeRefreshBrief": "به‌روزرسانی مرور",
+  "@homeDueCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "planOccasionsTitle": "تولدها و مناسبت‌ها",
   "planOccasionsAbout": "تولد، سالگرد و مناسبت‌های دلخواه با تاریخ شمسی و میلادی، محاسبهٔ سن و سالگرد، یادآوری زودهنگام و یادداشت هدیه‌ها.",
   "reminderDailyShort": "روزانه",

@@ -1,4 +1,21 @@
 {
+  "homeReadBrief": "Read full recap",
+  "homeDamavand": "Damavand",
+  "homeTools": "My tools",
+  "homeDueCount": "{count} due",
+  "homeHi": "Hello",
+  "homeMorning": "Morning",
+  "homeEvening": "Evening",
+  "homeNight": "Good night",
+  "homeHey": "Hi",
+  "homeRefreshBrief": "Refresh recap",
+  "@homeDueCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "planOccasionsTitle": "Birthdays & occasions",
   "planOccasionsAbout": "Birthdays, anniversaries and your own occasions, with Persian and Gregorian dates, age and anniversary counts, advance reminders and gift notes.",
   "reminderDailyShort": "Daily",

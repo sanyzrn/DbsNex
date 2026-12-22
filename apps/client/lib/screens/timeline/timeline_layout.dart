@@ -37,17 +37,14 @@ extension _TimelineLayout on TimelineScreenState {
         : NexRadius.lg;
 
     final glass = context.nexVisualStyle.liquidGlass;
-    // The same condition the header uses to decide whether to draw the recap
-    // at all. It decides here whether the pull is wired up, because the pull
-    // exists to rewrite the recap and nothing else.
-    final showSummary =
-        !_searching &&
+    final summaryAvailable =
         _briefAvailable &&
         widget.preferences.showDaySummary &&
         (widget.preferences.briefStyle.usesModel ||
             (_model.all?.isNotEmpty ?? false) ||
             _model.commitments.isNotEmpty ||
             (_aiSummaryText?.trim().isNotEmpty ?? false));
+    final showSummary = !_searching && summaryAvailable;
     final otherFilters = _model.selectedType != null || _model.onlyReminders;
     // The row over the notes: what narrows them.
     // It is there for as long as it has something to say — tags to pick
@@ -62,13 +59,24 @@ extension _TimelineLayout on TimelineScreenState {
     // window keeps it as the list's first row, lined up with its grid.
     final searchInBar =
         !desktop && (widget.preferences.showSearchField || _searching);
+    final scenic =
+        !desktop &&
+        widget.preferences.showDamavand &&
+        (widget.preferences.showGreeting || summaryAvailable);
+    final showScene = scenic && !_searching;
+    final height = _homeHeight(context);
     final screen = Scaffold(
+      backgroundColor: showScene ? Colors.transparent : null,
       appBar: NexAppBar(
         // Transparent so the blur below has the list to work on rather than a
         // fill of the bar's own — see [NexGlassBar]. Null keeps the theme's
         // opaque colour everywhere else.
-        backgroundColor: glass ? Colors.transparent : null,
-        flexibleSpace: glass ? const NexGlassBar() : null,
+        backgroundColor: glass || showScene ? Colors.transparent : null,
+        flexibleSpace: showScene
+            ? const SizedBox.expand()
+            : glass
+            ? const NexGlassBar()
+            : null,
         centerTitle: false,
         titleSpacing: NexSpacing.md,
         title: desktop
@@ -276,24 +284,6 @@ extension _TimelineLayout on TimelineScreenState {
                           ? TimelineScreenState._desktopColumnWidth
                           : TimelineScreenState._timelineColumnWidth,
                     ),
-                    // The pull rewrites the recap, and that is the only thing
-                    // it does.
-                    //
-                    // For a long time there was no pull here at all, and the
-                    // reasoning held: the timeline is a broadcast stream that
-                    // every mutation path already re-fires, the filter row
-                    // reloads on the same event, and "Sync now" lives in
-                    // Settings where a sync server is configured. A pull that
-                    // re-reads data which is already current does nothing,
-                    // and this screen's own history says why that is worse
-                    // than no gesture — the pull used to be "reveal the
-                    // search field", and it was replaced precisely because it
-                    // never revealed anything.
-                    //
-                    // The recap is the one thing on this screen that does not
-                    // refresh itself, so it owns the pull gesture. When that
-                    // gesture exists, sponsor recovery piggybacks on it too;
-                    // the sponsor service keeps its own traffic limits.
                     child: NotificationListener<ScrollNotification>(
                       onNotification: _onScroll,
                       child: _ViewDissolveLayer(
@@ -311,12 +301,7 @@ extension _TimelineLayout on TimelineScreenState {
                             : null,
                         reclip: showTagRow && !_searching ? _scroll : null,
                         gridMotion: _searching ? null : _gridMotion,
-                        child: _wrapInRefresh(
-                          cardInset: cardInset,
-                          cardRadius: cardRadius,
-                          enabled:
-                              showSummary &&
-                              widget.preferences.briefStyle.usesModel,
+                        child: _trackPinch(
                           child: CustomScrollView(
                             // Warm a little less than one screen in either
                             // direction, instead of building 900 logical px
@@ -330,9 +315,7 @@ extension _TimelineLayout on TimelineScreenState {
                             // than feeling locked.
                             physics: _PinchHoldPhysics(
                               holding: () => _multiTouch,
-                              parent: _pullRefresh.physics(
-                                parent: const AlwaysScrollableScrollPhysics(),
-                              ),
+                              parent: const AlwaysScrollableScrollPhysics(),
                             ),
                             slivers: [
                               // The day's header: the date and the greeting.
@@ -348,6 +331,12 @@ extension _TimelineLayout on TimelineScreenState {
                                       child: _searching
                                           ? const SizedBox(
                                               width: double.infinity,
+                                            )
+                                          : scenic
+                                          ? _mountainHeader(
+                                              l10n,
+                                              showSummary,
+                                              height,
                                             )
                                           : desktop
                                           ? Padding(
@@ -424,71 +413,46 @@ extension _TimelineLayout on TimelineScreenState {
                                     ),
                                   ),
                                 ),
-                              // The brief: the app reading the day back, right
-                              // under the greeting it follows on from. Its own
-                              // sliver, so a brief that comes and goes never
-                              // renumbers a row of the list under it.
-                              SliverToBoxAdapter(
-                                key: const ValueKey('timeline-brief-slot'),
-                                child: NexReveal(
-                                  visible: showSummary,
-                                  child: NexRefreshCompletion(
-                                    pulse: _refreshPulse,
-                                    // The brief listens to the model for itself:
-                                    // a commitments-only change repaints the
-                                    // card without rebuilding every note with it.
-                                    child: _quietWhilePicking(
-                                      ListenableBuilder(
-                                        listenable: _model,
-                                        builder: (context, _) =>
-                                            _briefCard(l10n),
-                                      ),
+                              if (!scenic) ...[
+                                SliverToBoxAdapter(
+                                  key: const ValueKey('timeline-brief-slot'),
+                                  child: NexReveal(
+                                    visible: showSummary,
+                                    child: _quietWhilePicking(_liveBrief(l10n)),
+                                  ),
+                                ),
+                                SliverToBoxAdapter(
+                                  key: const ValueKey('pinned-tools'),
+                                  child: _quietWhilePicking(
+                                    PinnedTools(
+                                      services: widget.services,
+                                      preferences: widget.preferences,
+                                      hidden: _searching,
                                     ),
                                   ),
                                 ),
-                              ),
-                              // Tools pinned from the Tools page: one row of
-                              // small live tiles closing the day's header.
-                              // Always in the list, keyed, and collapsed to
-                              // nothing in a search — that is about notes —
-                              // for the reason the headers above are.
-                              SliverToBoxAdapter(
-                                key: const ValueKey('pinned-tools'),
-                                child: _quietWhilePicking(
-                                  PinnedTools(
-                                    services: widget.services,
-                                    preferences: widget.preferences,
-                                    hidden: _searching,
+                                SliverToBoxAdapter(
+                                  key: const ValueKey('tool-dates-row'),
+                                  child: _quietWhilePicking(
+                                    NexToolDates(
+                                      services: widget.services,
+                                      preferences: widget.preferences,
+                                      hidden: _searching,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              // What the modules have falling due (2.8.4).
-                              SliverToBoxAdapter(
-                                key: const ValueKey('tool-dates-row'),
-                                // Kept in place while notes are picked,
-                                // only quieted (2.8.7): taking it away
-                                // made the list jump under the finger.
-                                child: _quietWhilePicking(
-                                  NexToolDates(
-                                    services: widget.services,
-                                    preferences: widget.preferences,
-                                    hidden: _searching,
+                                SliverToBoxAdapter(
+                                  key: const ValueKey('home-tip'),
+                                  child: _quietWhilePicking(
+                                    NexHomeTip(
+                                      preferences: widget.preferences,
+                                      notes: _model.all ?? const <Note>[],
+                                      hidden: _searching || widget.locked,
+                                      onOpen: _openTipTarget,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              // Now and then, one tip (2.8.4): keyed and
-                              // collapsed to nothing, like the row above.
-                              SliverToBoxAdapter(
-                                key: const ValueKey('home-tip'),
-                                child: _quietWhilePicking(
-                                  NexHomeTip(
-                                    preferences: widget.preferences,
-                                    notes: _model.all ?? const <Note>[],
-                                    hidden: _searching || widget.locked,
-                                    onOpen: _openTipTarget,
-                                  ),
-                                ),
-                              ),
+                              ],
                               // Keep the pinned sliver and sticky-day state
                               // when the first or last tag changes. With no
                               // filters the header becomes a hairline.
@@ -515,7 +479,14 @@ extension _TimelineLayout on TimelineScreenState {
                                       ? NexTapGuarded(
                                           controller: _guard,
                                           child: _quietWhilePicking(
-                                            _notesToolbar(l10n),
+                                            Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: cardInset,
+                                              ),
+                                              child: ClipRect(
+                                                child: _notesToolbar(l10n),
+                                              ),
+                                            ),
                                           ),
                                         )
                                       : const SizedBox.shrink(),
@@ -633,7 +604,21 @@ extension _TimelineLayout on TimelineScreenState {
                     ),
             ),
     );
-    return _withNoteDepth(screen);
+    return _withNoteDepth(
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          if (scenic)
+            _HomeLandscape(
+              scroll: _scroll,
+              height: height,
+              clock: widget.clock,
+              locked: widget.locked || _searching,
+            ),
+          screen,
+        ],
+      ),
+    );
   }
 
   /// Back with nothing open on the home screen: leave the app — except

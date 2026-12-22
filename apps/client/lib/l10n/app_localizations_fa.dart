@@ -10,6 +10,38 @@ class AppLocalizationsFa extends AppLocalizations {
   AppLocalizationsFa([String locale = 'fa']) : super(locale);
 
   @override
+  String get homeReadBrief => 'ادامهٔ مرور';
+
+  @override
+  String get homeDamavand => 'دماوند';
+
+  @override
+  String get homeTools => 'ابزارهای من';
+
+  @override
+  String homeDueCount(String count) {
+    return '$count موعد';
+  }
+
+  @override
+  String get homeHi => 'سلام';
+
+  @override
+  String get homeMorning => 'صبح بخیر';
+
+  @override
+  String get homeEvening => 'عصر بخیر';
+
+  @override
+  String get homeNight => 'شب بخیر';
+
+  @override
+  String get homeHey => 'درود';
+
+  @override
+  String get homeRefreshBrief => 'به‌روزرسانی مرور';
+
+  @override
   String get planOccasionsTitle => 'تولدها و مناسبت‌ها';
 
   @override

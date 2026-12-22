@@ -412,8 +412,9 @@ void main() {
     expect(find.byType(NexNoteGridCard), findsWidgets);
   });
 
-  testWidgets('folding the brief: its last lines fade as the card closes '
-      'over them, rather than leaving on the frame of the tap', (tester) async {
+  testWidgets('folding the classic brief fades the final lines '
+      'during the closing animation', (tester) async {
+    await harness.preferences.setShowDamavand(false);
     await harness.preferences.setAiEnabled(true);
     await harness.preferences.setAiProvider(
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'k'),

@@ -104,6 +104,8 @@ void main() {
       });
       await tester.pumpWidget(h.app());
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-page-switch')));
+      await tester.pumpAndSettle();
       final panel = find.byKey(const ValueKey('timeline-recap'));
       final text = tester
           .widgetList<Text>(

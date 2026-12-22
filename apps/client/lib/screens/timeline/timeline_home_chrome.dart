@@ -5,12 +5,7 @@ part of '../timeline_screen.dart';
 /// timeline_layout.dart and timeline_ai_header.dart, which were at the size
 /// limit.
 extension _TimelineHomeChrome on TimelineScreenState {
-  static const _tagRowPadding = EdgeInsetsDirectional.fromSTEB(
-    NexSpacing.md,
-    NexSpacing.xs,
-    NexSpacing.md,
-    NexSpacing.xs,
-  );
+  static const _tagRowPadding = EdgeInsets.symmetric(vertical: NexSpacing.xs);
 
   Widget _profileMenu(AppLocalizations l10n) {
     final prefs = widget.preferences;
@@ -226,15 +221,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
     ),
   );
 
-  /// The brief, under the greeting it follows on from.
-  ///
-  /// It has a card's corner and none of a note card's height rule: this is
-  /// the app reading the day back, and how long it is depends on how much
-  /// there was to say. Nor a note card's colour: it is the plain card ground,
-  /// with the app's own heading on it.
-  ///
-  /// The light going round its edge plays once, when it is opened by hand.
-  Widget _briefCard(AppLocalizations l10n) {
+  /// Keep the classic summary content and fold behaviour. On Damavand
+  /// only the viewport has a fixed height, so every line stays reachable.
+  Widget _briefCard(AppLocalizations l10n, {bool scenic = false}) {
     final prefs = widget.preferences;
     final byModel = prefs.briefStyle.usesModel;
     final hideHabits = !prefs.briefHabitsAllowed && _aiSummaryHasHabits;
@@ -255,10 +244,12 @@ extension _TimelineHomeChrome on TimelineScreenState {
     // surface is the plain card it always was (2.8.2): the 2.8.1 wash of the
     // accent read as one more coloured panel on a screen of them.
     final highContrast = MediaQuery.highContrastOf(context);
+    Widget body(Widget panel) =>
+        scenic ? ClipRRect(borderRadius: corner, child: panel) : panel;
     return Padding(
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: NexSpacing.md,
-        vertical: NexSpacing.sm,
+        vertical: scenic ? NexSpacing.xs : NexSpacing.sm,
       ),
       child: NexBorderBeam(
         borderRadius: corner,
@@ -270,9 +261,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
         thickness: 0.6,
         laps: 1,
         strength: highContrast ? 0 : 0.4,
-        active: !_aiSummaryCollapsed && !highContrast,
+        active: !scenic && !_aiSummaryCollapsed && !highContrast,
         token: _aiSummaryExpansion,
-        playOnMount: _aiSummaryBeamPending && !highContrast,
+        playOnMount: !scenic && _aiSummaryBeamPending && !highContrast,
         onFinished: () => _aiSummaryBeamPending = false,
         // Only an explicit expansion earns a run; refreshed words do not.
         restsUnlit: true,
@@ -281,43 +272,52 @@ extension _TimelineHomeChrome on TimelineScreenState {
           blur: false,
           borderRadius: corner,
           showShadow: false,
-          fallbackColor: scheme.surfaceContainerLowest,
-          child: _AiDaySummaryPanel(
-            // Keyed so a test can say "the brief is on screen" without
-            // reaching for a glyph. It used to be found by its sparkle,
-            // which is a thing any other surface could start wearing.
-            key: const ValueKey('timeline-recap'),
-            loading: _aiSummaryLoading,
-            text: hideHabits
-                ? notesOnly ?? _notesOnlyBrief()
-                : !byModel && _aiSummaryUsesCache
-                ? null
-                : _aiSummaryText,
-            emptyLabel: _aiSummaryLoading
-                ? l10n.aiDaySummaryPreparing
-                : l10n.aiDaySummaryEmpty,
-            collapsed: _aiSummaryCollapsed,
-            semanticLabel: byModel
-                ? '$semanticLabel. ${l10n.aiDaySummaryByModel}'
-                : semanticLabel,
-            toggleTooltip: _aiSummaryCollapsed
-                ? l10n.aiDaySummaryExpand
-                : l10n.aiDaySummaryCollapse,
-            onToggle: _toggleAiSummary,
-            title: title,
-            byModel: byModel,
-            updatedAt:
-                fromCache &&
-                    (!prefs.aiDaySummaryIncludesHabits ||
-                        prefs.briefHabitsAllowed)
-                ? prefs.aiDaySummaryAt
-                : null,
-            solarCalendar: widget.services.solarCalendar,
-            noteFor: (line) => _briefLineNotes[line],
-            onOpenNote: (id) {
-              if (_claimedByOverlay()) return;
-              unawaited(_openNoteById(id));
-            },
+          fallbackColor: scheme.surfaceContainerLowest.withValues(
+            alpha: scenic && !highContrast ? .86 : 1,
+          ),
+          child: body(
+            _AiDaySummaryPanel(
+              refresh: scenic || byModel ? _refreshBrief : null,
+              fixed: scenic,
+              turns: _briefRefreshTurns,
+              // Keyed so a test can say "the brief is on screen" without
+              // reaching for a glyph. It used to be found by its sparkle,
+              // which is a thing any other surface could start wearing.
+              key: const ValueKey('timeline-recap'),
+              loading: _aiSummaryLoading,
+              text: hideHabits
+                  ? notesOnly ?? _notesOnlyBrief()
+                  : !byModel && _aiSummaryUsesCache
+                  ? null
+                  : _aiSummaryText,
+              emptyLabel: _aiSummaryLoading
+                  ? l10n.aiDaySummaryPreparing
+                  : l10n.aiDaySummaryEmpty,
+              collapsed: !scenic && _aiSummaryCollapsed,
+              semanticLabel: byModel
+                  ? '$semanticLabel. ${l10n.aiDaySummaryByModel}. ${l10n.homeRefreshBrief}'
+                  : semanticLabel,
+              toggleTooltip: _aiSummaryCollapsed
+                  ? l10n.aiDaySummaryExpand
+                  : l10n.aiDaySummaryCollapse,
+              onToggle: _toggleAiSummary,
+              title: title,
+              byModel: byModel,
+              updatedAt:
+                  fromCache &&
+                      (!prefs.aiDaySummaryIncludesHabits ||
+                          prefs.briefHabitsAllowed)
+                  ? prefs.aiDaySummaryAt
+                  : scenic && !byModel
+                  ? _localBriefAt
+                  : null,
+              solarCalendar: widget.services.solarCalendar,
+              noteFor: (line) => _briefLineNotes[line],
+              onOpenNote: (id) {
+                if (_claimedByOverlay()) return;
+                unawaited(_openNoteById(id));
+              },
+            ),
           ),
         ),
       ),

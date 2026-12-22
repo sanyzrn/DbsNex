@@ -109,6 +109,9 @@ mixin _HomePreferences on _PreferencesStore {
   /// Turning the search field off does not take search away — the app bar
   /// grows the icon back, which is where it lived before the field became
   /// permanent.
+  bool get showDamavand => _prefs.getBool('home.damavand') ?? true;
+  Future<void> setShowDamavand(bool value) => _setHomePart('damavand', value);
+
   bool get showGreeting => _prefs.getBool('home.greeting') ?? true;
 
   bool get showDaySummary => _prefs.getBool('home.day_summary') ?? true;

@@ -2,7 +2,7 @@ part of 'landscape.dart';
 
 /// Silhouettes, needle clusters and meadow contours are stable between frames.
 class _Terrain {
-  final grove = _Grove();
+  late final grove = _Grove();
   final air = _Air();
   final dapple = Path(), pineLight = Path(), crownLight = Path();
   final ridges = <Path>[], pine = Path(), crowns = Path(), grass = Path();
@@ -191,6 +191,17 @@ extension _Valley on _Scene {
         }
       }
       c.restore();
+    }
+    if (home) {
+      // The toolbar composition ends at the forest. Skip the moving lake,
+      // meadow, cabin and close-up foliage hidden below the fold.
+      c.save();
+      depth(13);
+      c.drawPath(land.pine, ink(pine));
+      gradient(310, 460, [_fade(front, 0), front]);
+      rect(-45, 459, 990, 120, front);
+      c.restore();
+      return;
     }
     lake(haze, deep);
     final r = Random(26);

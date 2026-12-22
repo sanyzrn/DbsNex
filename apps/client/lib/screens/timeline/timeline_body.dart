@@ -1,16 +1,9 @@
 part of '../timeline_screen.dart';
 
-/// The list itself: the header, date groups, folding, pinch and
-/// pull-to-refresh, and the filter sheet.
+/// The list itself: the header, date groups, folding, pinch
+/// and the filter sheet.
 extension _TimelineBody on TimelineScreenState {
   /// Everything this screen shows, read again.
-  ///
-  /// The pull-down was meant to reveal the search field. It never did — the
-  /// field turned out to sit at the top permanently, so there was nothing to
-  /// pull in — and a gesture that does nothing is worse than no gesture. This
-  /// is what a downward pull on a list means everywhere else, and it is also
-  /// the manual escape hatch for anything that fails to refresh on its own.
-  ///
   /// Syncing is part of it only when a server is configured, and its failure
   /// is reported without taking the local reload down with it: the notes on
   /// this device are the point, and they reloaded either way.
@@ -409,75 +402,31 @@ extension _TimelineBody on TimelineScreenState {
     sliver: sliver,
   );
 
-  Widget _wrapInRefresh({
-    required bool enabled,
-    required double cardInset,
-    required double cardRadius,
-    required Widget child,
-  }) {
-    child = Listener(
-      onPointerDown: (event) {
-        _pinchPointers[event.pointer] = event.localPosition;
-        if (_pinchPointers.length >= 2) _multiTouch = true;
-        if (_pinchPointers.length == 2) {
-          final points = _pinchPointers.values.toList();
-          _pinchDistance = (points[0] - points[1]).distance;
-          _pinchApplied = false;
-        }
-      },
-      onPointerMove: _pinchMove,
-      onPointerUp: _pinchLift,
-      onPointerCancel: _pinchLift,
-      child: child,
-    );
-    if (!enabled) return child;
-    return NexPullRefresh(
-      skyInset: cardInset,
-      skyRadius: cardRadius,
-      controller: _pullRefresh,
-      completion: () =>
-          _pullCancelled ||
-              !_aiHeaderAvailable ||
-              !widget.preferences.showDaySummary
-          ? NexRefreshOutcome.cancelled
-          : _lastBriefRefreshFailed
-          ? NexRefreshOutcome.failed
-          : NexRefreshOutcome.success,
-      semanticsLabel: AppLocalizations.of(context).recapRefreshing,
-      // Not while two fingers are on the list (2.1.7). A pinch at the top
-      // of the timeline moves one finger down, which the list reads as a
-      // pull, and the refresh started under the pinch that was folding the
-      // days. The end of the gesture still gets through, so a pull that was
-      // already under way when the second finger landed is put away rather
-      // than left half drawn.
-      notificationPredicate: (notification) =>
-          notification.depth == 0 &&
-          (!_multiTouch || notification is ScrollEndNotification),
-      // A quiet Nex accent settles at the top after a successful refresh.
-      onSettled: () => _refreshPulse.value++,
-      // Not `force: true` for the sponsor: the gesture must not bypass its
-      // daily success interval or failed-refresh cool-off.
-      onRefresh: () async {
-        _lastBriefRefreshFailed = false;
-        _pullCancelled = false;
-        final settings = _briefSettingsSignature();
-        // Not dropped while a brief is already being written: the pull
-        // waits for that one (see [_loadAiSummary]), and a flight that had
-        // already decided not to ask is re-asked once it lands — the pull
-        // is manual, which is what tells them apart.
-        await Future.wait<void>([
-          _sponsor.refresh(manual: true),
-          _loadAiSummary(force: true, manual: true),
-        ]);
-        _pullCancelled = settings != _briefSettingsSignature();
-        if (mounted) _rebuild(() {});
-      },
-      child: NexRefreshCompletion(
-        pulse: _refreshPulse,
-        strength: 0.14,
-        child: child,
-      ),
-    );
+  Widget _trackPinch({required Widget child}) => Listener(
+    onPointerDown: (event) {
+      _pinchPointers[event.pointer] = event.localPosition;
+      if (_pinchPointers.length >= 2) _multiTouch = true;
+      if (_pinchPointers.length == 2) {
+        final points = _pinchPointers.values.toList();
+        _pinchDistance = (points[0] - points[1]).distance;
+        _pinchApplied = false;
+      }
+    },
+    onPointerMove: _pinchMove,
+    onPointerUp: _pinchLift,
+    onPointerCancel: _pinchLift,
+    child: child,
+  );
+
+  Future<void> _refreshBrief() async {
+    if (!_briefAvailable ||
+        !widget.preferences.showDaySummary ||
+        widget.locked) {
+      return;
+    }
+    _tick();
+    _rebuild(() => _briefRefreshTurns++);
+    await _loadAiSummary(force: true, manual: true);
   }
 
   /// The dot on the Settings shortcut, or nothing.
@@ -758,7 +707,7 @@ extension _TimelineBody on TimelineScreenState {
 
 // A sliver reports where each finger started, without claiming a gesture
 // from the scroll view or changing the geometry of its group. The outer
-// listener still tracks all fingers to keep two-finger pulls from refreshing.
+// listener still tracks all fingers to hold the list steady during a pinch.
 class _PinchNoteRegion extends SingleChildRenderObjectWidget {
   const _PinchNoteRegion({required this.onDown, required super.child});
 

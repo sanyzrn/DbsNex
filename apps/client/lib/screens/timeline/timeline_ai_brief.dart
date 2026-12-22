@@ -21,7 +21,7 @@ extension _TimelineAiBrief on TimelineScreenState {
     _briefCandidates = await widget.services.briefCandidates();
     if (!mounted) return;
     final briefNotes = _briefLibrary();
-    // A manual pull may have joined while the habits and the waiting notes
+    // A manual refresh may have joined while the habits and the waiting notes
     // were being read — before the request decision below, so still in
     // time to be honoured by it.
     force = force || _aiSummaryManualRequested;
@@ -121,6 +121,9 @@ extension _TimelineAiBrief on TimelineScreenState {
       if (mounted) {
         _rebuild(() {
           _aiSummaryLoading = false;
+          if (force || written != _aiSummaryText || _localBriefAt == null) {
+            _localBriefAt = widget.clock();
+          }
           _showBrief(written, includesHabits: includesHabits);
         });
       }
@@ -239,7 +242,7 @@ extension _TimelineAiBrief on TimelineScreenState {
           }
         },
       );
-      _lastBriefRefreshFailed = result.failed;
+
       if (!mounted || settings != _briefSettingsSignature()) return;
       // A changed library gets its own pass. Keep the last recap on screen
       // until a replacement has passed the persistence checks.

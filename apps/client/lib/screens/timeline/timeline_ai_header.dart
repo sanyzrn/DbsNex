@@ -122,7 +122,7 @@ extension _TimelineAiHeader on TimelineScreenState {
 
   /// All deliveries share one request, including manual taps during a flight.
   ///
-  /// [manual] is a user gesture — the pull-to-refresh — and is the only thing
+  /// [manual] is a user gesture — holding the recap — and is the only thing
   /// that marks the flight manual. A settings change forces the same request
   /// for its own reasons, and marking *that* manual once sent the report
   /// style, which never asks a provider, around the completion handler's
@@ -141,12 +141,12 @@ extension _TimelineAiHeader on TimelineScreenState {
     final work = _askAiSummary(force: force);
     final flight = work.whenComplete(() {
       _aiSummaryInFlight = null;
-      // A manual pull that joined this flight after it had already decided
+      // A manual refresh that joined this flight after it had already decided
       // not to ask — the window between the request decision and this line —
       // must not read as a completed refresh of nothing. One more pass,
-      // forced, is what the pull asked for; when the flight did ask, the
-      // pull got its words and nothing more is spent. Only a style that
-      // asks anybody anything can be re-asked — the report style's pull is
+      // forced, is what the user asked for; when the flight did ask, the
+      // user got their words and nothing more is spent. Only a style that
+      // asks anybody anything can be re-asked — the report style's request is
       // answered by its own recomputation above — and the retry itself is
       // not manual, so a brief that still cannot ask ends the chain here.
       final manualJoined = _aiSummaryManualRequested;
@@ -281,7 +281,9 @@ extension _TimelineAiHeader on TimelineScreenState {
     final dayChanged = lastDay != null && lastDay != moment.dateKey;
     final stalePhrase =
         _aiHeadlineMoment != null && _aiHeadlineMoment != moment.key;
-    if (dayChanged || stalePhrase) {
+    if (dayChanged ||
+        stalePhrase ||
+        (widget.preferences.showGreeting && widget.preferences.showDamavand)) {
       _rebuild(() {
         if (stalePhrase) {
           _aiHeadlineText = null;
@@ -599,10 +601,14 @@ extension _TimelineAiHeader on TimelineScreenState {
   ///
   /// Three local phrasings per time of day. A model may supply the line,
   /// but the name is woven in here rather than sent to the provider.
-  String? _greeting(AppLocalizations interface, {String? aiPhrase}) {
+  String? _greeting(
+    AppLocalizations interface, {
+    String? aiPhrase,
+    String? firstName,
+  }) {
     // Two words at most — a full name pushes this onto a second line and
     // shoves the headline under it out of place.
-    final name = widget.preferences.shortDisplayName;
+    final name = firstName ?? widget.preferences.shortDisplayName;
 
     // Greeted in the app's language, whatever script the name is in
     // (2.4.0): the line belongs to the interface, and a name is one word in

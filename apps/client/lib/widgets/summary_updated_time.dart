@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import '../platform/display_date.dart';
 
@@ -24,7 +25,9 @@ class SummaryUpdatedTime extends StatefulWidget {
     required this.at,
     this.solarCalendar = false,
     this.clock = DateTime.now,
+    this.inline = false,
   });
+  final bool inline;
   final DateTime at;
   final bool solarCalendar;
   final DateTime Function() clock;
@@ -85,6 +88,16 @@ class _SummaryUpdatedTimeState extends State<SummaryUpdatedTime>
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final age = nexSummaryAge(l, widget.at, widget.clock());
+    final local = widget.at.toLocal();
+    final compact =
+        widget.inline &&
+        (MediaQuery.textScalerOf(context).scale(14) >= 21 || age.length > 16);
+    final stamp = compact
+        ? nexDigits(
+            '${nexPad2(local.hour)}:${nexPad2(local.minute)}',
+            persian: l.localeName == 'fa',
+          )
+        : age;
     return Tooltip(
       excludeFromSemantics: true,
       message: l.briefLastUpdated(
@@ -99,9 +112,9 @@ class _SummaryUpdatedTimeState extends State<SummaryUpdatedTime>
         label: l.briefLastUpdated(age),
         excludeSemantics: true,
         child: Text(
-          age,
+          widget.inline ? '($stamp)' : age,
           key: const ValueKey('brief-updated-age'),
-          maxLines: 2,
+          maxLines: widget.inline ? 1 : 2,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.end,
           style: theme.textTheme.labelSmall?.copyWith(

@@ -7,6 +7,7 @@ List<Object?> _homeAppearance(SharedPreferences prefs) => [
     'appearance.card_density',
     'appearance.timeline_arrange',
     'appearance.ui_scale',
+    'home.damavand',
     'home.greeting',
     'home.day_summary',
     'home.search',

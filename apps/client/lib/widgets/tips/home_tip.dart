@@ -22,6 +22,7 @@ class NexHomeTip extends StatefulWidget {
     required this.notes,
     required this.onOpen,
     this.hidden = false,
+    this.compactBuilder,
     this.tips,
     this.clock,
   });
@@ -36,6 +37,7 @@ class NexHomeTip extends StatefulWidget {
 
   /// While a search is running: tips are about the home screen.
   final bool hidden;
+  final Widget Function()? compactBuilder;
 
   /// For tests: another catalogue, another clock.
   final List<NexTip>? tips;
@@ -63,7 +65,12 @@ class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _routeCurrent = ModalRoute.isCurrentOf(context) != false;
+    final current = ModalRoute.isCurrentOf(context) != false;
+    if (current && !_routeCurrent && widget.compactBuilder != null) {
+      // The panel may have dismissed or acted on this same scheduled tip.
+      _state = NexTipState.parse(widget.preferences.tipState);
+    }
+    _routeCurrent = current;
     _evaluate(rebuild: false);
   }
 
@@ -154,6 +161,11 @@ class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final tip = widget.hidden ? null : _tip;
+    if (widget.compactBuilder case final compact?) {
+      return NexAnimatedSize(
+        child: tip == null ? const SizedBox.shrink() : compact(),
+      );
+    }
     return NexAnimatedSize(
       duration: NexMotion.standard,
       reverseDuration: NexMotion.standard,
