@@ -1,7 +1,6 @@
 import '../platform/crash_reporter.dart';
 
 import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -23,7 +22,16 @@ import 'package:flutter/rendering.dart'
         SliverGeometry,
         SliverHitTestEntry;
 import 'package:flutter/foundation.dart'
-    show ValueListenable, compute, listEquals, setEquals;
+    show
+        ValueListenable,
+        compute,
+        kProfileMode,
+        kReleaseMode,
+        listEquals,
+        setEquals;
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
+
+import '../app_version.dart';
 
 import '../documents/text_import.dart';
 import '../platform/cycle_reminders.dart';
@@ -674,11 +682,15 @@ class TimelineScreenState extends _TimelineStateBase
   /// rather than on the way back, so that the return is the first frame
   /// without it.
   @override
-  void didPushNext() => unawaited(_model.retireSpentReminders());
+  void didPushNext() {
+    if (_measuringSmoothness) return;
+    unawaited(_model.retireSpentReminders());
+  }
 
   /// Recheck the first-run tour when the timeline becomes visible.
   @override
   void didPopNext() {
+    if (_measuringSmoothness) return;
     _tourWhenReady();
     // Back on the home screen: its destinations are where they are expected.
     _setDockAway(false);
