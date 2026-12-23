@@ -21,6 +21,7 @@ import 'editor_drafts.dart';
 import 'hold_menu.dart';
 import 'landscape_options.dart';
 import 'saved_filter_view.dart';
+import 'smoothness_lab.dart';
 import 'theme_presets.dart';
 import 'text_sync_pairing.dart';
 import 'timeline_shelves.dart';
@@ -31,6 +32,7 @@ import 'package:uuid/uuid.dart';
 export 'appearance_mode.dart';
 export 'landscape_options.dart' show LandscapeOptions;
 export 'saved_filter_view.dart';
+export 'smoothness_lab.dart';
 
 part 'preferences/ai_preferences.dart';
 part 'preferences/appearance_preferences.dart';
@@ -46,6 +48,7 @@ part 'preferences/profile_preferences.dart';
 part 'preferences/restore_recovery_preferences.dart';
 part 'preferences/security_preferences.dart';
 part 'preferences/service_preferences.dart';
+part 'preferences/smoothness_lab_preferences.dart';
 part 'preferences/text_sync_preferences.dart';
 part 'preferences/typing_notify_preferences.dart';
 
@@ -201,7 +204,8 @@ class NexPreferences extends _PreferencesStore
         _RestoreRecoveryPreferences,
         _BackupFolderPreferences,
         _CyclePreferences,
-        _ModulePreferences {
+        _ModulePreferences,
+        _SmoothnessLabPreferences {
   NexPreferences._(super.prefs, super.secureStorage);
 
   // Device identity and absolute paths belong to the receiving installation.
@@ -222,7 +226,9 @@ class NexPreferences extends _PreferencesStore
       !key.startsWith('restore.') &&
       !key.startsWith('sync.beta.') &&
       // A folder grant belongs to the phone that was given it.
-      !key.startsWith('backup_folder.');
+      !key.startsWith('backup_folder.') &&
+      // Temporary diagnostic controls stay local to the device.
+      !key.startsWith('lab.smoothness.');
 
   @override
   Map<String, dynamic> backupSettings() {

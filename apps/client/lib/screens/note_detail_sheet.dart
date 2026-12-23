@@ -220,13 +220,62 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<List<Note>>? _linkDetailsSub;
 
+  bool _heavyReady = false;
+  bool _openGateAttached = false;
+  Animation<double>? _openAnimation;
+  AnimationStatusListener? _openStatusListener;
+
+  NexSmoothnessLabConfig _smoothnessLab(BuildContext context) =>
+      NexSmoothnessLabScope.maybeOf(context) ??
+      widget.preferences?.smoothnessLab ??
+      const NexSmoothnessLabConfig();
+
+  void _detachOpenGate() {
+    final animation = _openAnimation;
+    final listener = _openStatusListener;
+    if (animation != null && listener != null) {
+      animation.removeStatusListener(listener);
+    }
+    _openAnimation = null;
+    _openStatusListener = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_openGateAttached) return;
+    _openGateAttached = true;
+    final lab = _smoothnessLab(context);
+    if (lab.loadMode != NexDetailLoadMode.deferredHeavy ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _heavyReady = true;
+      _maybeInitPlayer();
+      return;
+    }
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.status == AnimationStatus.completed) {
+      _heavyReady = true;
+      _maybeInitPlayer();
+      return;
+    }
+    _openAnimation = animation;
+    _openStatusListener = (status) {
+      if (status != AnimationStatus.completed) return;
+      _detachOpenGate();
+      if (!mounted || _heavyReady) return;
+      setState(() => _heavyReady = true);
+      _maybeInitPlayer();
+    };
+    animation.addStatusListener(_openStatusListener!);
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.initialNote case final note? when note.id == widget.noteId) {
       _note = note;
     }
-    final initialRead = _reload();
+    final initialRead = _reload(deferRebuild: true);
     _linkDetailsSub = widget.services.libraryRefreshes.listen((notes) {
       final current = _note;
       if (!mounted || current == null || current.type != NoteType.link) return;
@@ -313,6 +362,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
 
   @override
   void dispose() {
+    _detachOpenGate();
     _stateSub?.cancel();
     _linkDetailsSub?.cancel();
     _player?.dispose();
@@ -320,7 +370,29 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     super.dispose();
   }
 
-  Future<void> _reload() async {
+  void _maybeInitPlayer() {
+    if (!_heavyReady) return;
+    final note = _note;
+    if (note == null ||
+        note.mediaUri == null ||
+        _player != null ||
+        _playerLoading ||
+        _playerFailed) {
+      return;
+    }
+    final playable =
+        note.type == NoteType.voice ||
+        (note.type == NoteType.file &&
+            NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
+                NexFileKind.audio);
+    if (playable) {
+      unawaited(
+        _initPlayer(note.mediaUri!, voice: note.type == NoteType.voice),
+      );
+    }
+  }
+
+  Future<void> _reload({bool deferRebuild = false}) async {
     // Together rather than one after another: three round trips to the
     // database worker, none of which needs another's answer.
     final (loaded, threads, attachments) = await (
@@ -353,7 +425,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
         sameAttachments &&
         !(_translationRequested && _translationText != source);
     if (!unchanged) {
-      setState(() {
+      void apply() {
         _probedMediaUri = null;
         _note = loaded;
         if (loaded != null) {
@@ -365,28 +437,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
         }
         _threads = threads;
         if (!sameAttachments) _attachments = attachments;
-      });
+      }
+
+      if (deferRebuild && !_heavyReady && _note != null) {
+        apply();
+      } else {
+        setState(apply);
+      }
     }
-    final note = _note;
     // A voice note, and now a music file someone shared in as well. Both are a
     // path to something the bundled player already decodes, and there was
     // never a reason for the second to be a filename and a byte count.
-    if (note != null &&
-        note.mediaUri != null &&
-        _player == null &&
-        !_playerLoading &&
-        !_playerFailed) {
-      final playable =
-          note.type == NoteType.voice ||
-          (note.type == NoteType.file &&
-              NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
-                  NexFileKind.audio);
-      if (playable) {
-        unawaited(
-          _initPlayer(note.mediaUri!, voice: note.type == NoteType.voice),
-        );
-      }
-    }
+    _maybeInitPlayer();
   }
 
   /// One player per sheet. A note just recorded reloads several times while
@@ -396,7 +458,10 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   Future<void> _initPlayer(String uri, {bool voice = false}) async {
     // The sheet has its own player; one played from a card stops for it.
     unawaited(NexCardAudio.instance.stop());
-    if (!File(uri).existsSync()) {
+    final exists = _probedMediaUri == uri
+        ? _probedMediaExists
+        : _probeMedia(uri, checkImageHeader: false).exists;
+    if (!exists) {
       setState(() => _playerFailed = true);
       return;
     }
@@ -470,16 +535,20 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     // (2.3.3): what changes it, schedules it or asks AI about it waits.
     final archived = note.isSetAside();
     final isText = note.type == NoteType.text && !archived;
-    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final snippet = !_heavyReady || note.type != NoteType.text
+        ? null
+        : _snippetFor(note);
     final isImageCandidate =
         note.type == NoteType.photo ||
         (note.type == NoteType.file &&
             NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
                 NexFileKind.image);
-    final media = _probeMedia(
-      note.mediaUri,
-      checkImageHeader: isImageCandidate && !archived,
-    );
+    final media = !_heavyReady
+        ? (exists: false, bytes: 0, isImage: false)
+        : _probeMedia(
+            note.mediaUri,
+            checkImageHeader: isImageCandidate && !archived,
+          );
     final hasMedia = media.exists;
     final copyable = _hasCopyableText(note, snippet);
     // A text-only note exports the same source it copies. Generate the file
@@ -522,15 +591,23 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             // A long note's sheet is almost entirely content, so the handle
             // at the top was the only part of it that could be dragged shut.
             child: NexDismissOnOverscroll(
-              child: _detailScroll(
-                context,
-                note,
-                l10n,
-                archived: archived,
-                snippet: snippet,
-                mediaExists: hasMedia,
-                mediaBytes: media.bytes,
-              ),
+              child: !_heavyReady
+                  ? _deferredDetailScroll(
+                      context,
+                      note,
+                      l10n,
+                      archived: archived,
+                      screenHeight: screenHeight,
+                    )
+                  : _detailScroll(
+                      context,
+                      note,
+                      l10n,
+                      archived: archived,
+                      snippet: snippet,
+                      mediaExists: hasMedia,
+                      mediaBytes: media.bytes,
+                    ),
             ),
           ),
           // The actions are pinned below the scroll rather than sitting at the

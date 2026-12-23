@@ -54,6 +54,7 @@ extension _SettingsHome on SettingsSheet {
       ], heading: l10n.settingsUsingNex),
       card(['security', 'data'], heading: l10n.settingsPrivacyAndData),
       card(['about']),
+      card(['smoothness_lab']),
     ];
   }
 }
@@ -250,7 +251,11 @@ class _CategoryRow extends StatelessWidget {
       title: section.title,
       value: section.summary,
       badge: section.badge,
-      trailing: section.id == 'landscape' ? const LandscapeBetaBadge() : null,
+      trailing: switch (section.id) {
+        'landscape' => const LandscapeBetaBadge(),
+        'smoothness_lab' => const SmoothnessLabTempBadge(),
+        _ => null,
+      },
       onTap: onTap,
     ),
   );

@@ -610,96 +610,100 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
             prefs.backgroundPattern,
             prefs.effectiveLiquidGlass,
           ),
-          child: NexCardDensityScope(
-            density: prefs.cardDensity,
-            child: NexAppBackground(
-              pattern: prefs.backgroundPattern,
-              texture: texture,
-              textureOpacityScale:
-                  prefs.appearanceMode == NexAppearanceMode.night ? 0.6 : 1,
-              child: MediaQuery(
-                data: media.copyWith(
-                  disableAnimations: media.disableAnimations,
-                  textScaler: NexUiTextScaler(
-                    media.textScaler,
-                    // A mouse needs less than a thumb: type is a tenth
-                    // smaller in a wide window, on top of the size chosen.
-                    prefs.uiScale * (nexWideWindow(media.size.width) ? 0.9 : 1),
+          child: NexSmoothnessLabScope(
+            preferences: prefs,
+            child: NexCardDensityScope(
+              density: prefs.cardDensity,
+              child: NexAppBackground(
+                pattern: prefs.backgroundPattern,
+                texture: texture,
+                textureOpacityScale:
+                    prefs.appearanceMode == NexAppearanceMode.night ? 0.6 : 1,
+                child: MediaQuery(
+                  data: media.copyWith(
+                    disableAnimations: media.disableAnimations,
+                    textScaler: NexUiTextScaler(
+                      media.textScaler,
+                      // A mouse needs less than a thumb: type is a tenth
+                      // smaller in a wide window, on top of the size chosen.
+                      prefs.uiScale *
+                          (nexWideWindow(media.size.width) ? 0.9 : 1),
+                    ),
                   ),
-                ),
-                child: NexModuleCalendar(
-                  solar: prefs.solarCalendar,
-                  child: Shortcuts(
-                    shortcuts: const {
-                      SingleActivator(LogicalKeyboardKey.keyN, control: true):
-                          _CaptureIntent(),
-                      SingleActivator(LogicalKeyboardKey.keyF, control: true):
-                          _SearchIntent(),
-                    },
-                    child: Actions(
-                      actions: {
-                        _CaptureIntent: CallbackAction<_CaptureIntent>(
-                          onInvoke: (_) {
-                            if (!_locked && !_desktopNav.covered) {
-                              timelineKey.currentState?.openCapture();
-                            }
-                            return null;
-                          },
-                        ),
-                        // Reveals the field on the timeline rather than pushing a
-                        // screen: search is one surface now, and Ctrl+F should land on
-                        // the same one the pull-down does.
-                        _SearchIntent: CallbackAction<_SearchIntent>(
-                          onInvoke: (_) =>
-                              timelineKey.currentState?.revealSearch(),
-                        ),
+                  child: NexModuleCalendar(
+                    solar: prefs.solarCalendar,
+                    child: Shortcuts(
+                      shortcuts: const {
+                        SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                            _CaptureIntent(),
+                        SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                            _SearchIntent(),
                       },
-                      // A bare Scaffold above the Navigator, not inside it. Every
-                      // screen's own Scaffold is nested under this one, and
-                      // ScaffoldMessenger shows a SnackBar on only the root of a
-                      // nested set — so toasts now paint above whatever the
-                      // Navigator is showing, dialog or bottom sheet included,
-                      // instead of being scoped to whichever page happened to be
-                      // underneath when they were raised.
-                      child: NexKeyboardDismisser(
-                        // Above the Navigator, so every page, dialog and sheet
-                        // gets the same rule: the field being typed in stays
-                        // above the keyboard.
-                        child: NexFocusReveal(
-                          child: Stack(
-                            children: [
-                              Scaffold(
-                                backgroundColor: Colors.transparent,
-                                resizeToAvoidBottomInset: false,
-                                body: ExcludeSemantics(
-                                  excluding: _locked,
-                                  child: IgnorePointer(
-                                    ignoring: _locked,
-                                    child: FocusTraversalGroup(
-                                      child: NexDesktopShell(
-                                        nav: _desktopNav,
-                                        services: widget.services,
-                                        preferences: prefs,
-                                        timelineKey: timelineKey,
-                                        updates: _updates,
-                                        child: child!,
+                      child: Actions(
+                        actions: {
+                          _CaptureIntent: CallbackAction<_CaptureIntent>(
+                            onInvoke: (_) {
+                              if (!_locked && !_desktopNav.covered) {
+                                timelineKey.currentState?.openCapture();
+                              }
+                              return null;
+                            },
+                          ),
+                          // Reveals the field on the timeline rather than pushing a
+                          // screen: search is one surface now, and Ctrl+F should land on
+                          // the same one the pull-down does.
+                          _SearchIntent: CallbackAction<_SearchIntent>(
+                            onInvoke: (_) =>
+                                timelineKey.currentState?.revealSearch(),
+                          ),
+                        },
+                        // A bare Scaffold above the Navigator, not inside it. Every
+                        // screen's own Scaffold is nested under this one, and
+                        // ScaffoldMessenger shows a SnackBar on only the root of a
+                        // nested set — so toasts now paint above whatever the
+                        // Navigator is showing, dialog or bottom sheet included,
+                        // instead of being scoped to whichever page happened to be
+                        // underneath when they were raised.
+                        child: NexKeyboardDismisser(
+                          // Above the Navigator, so every page, dialog and sheet
+                          // gets the same rule: the field being typed in stays
+                          // above the keyboard.
+                          child: NexFocusReveal(
+                            child: Stack(
+                              children: [
+                                Scaffold(
+                                  backgroundColor: Colors.transparent,
+                                  resizeToAvoidBottomInset: false,
+                                  body: ExcludeSemantics(
+                                    excluding: _locked,
+                                    child: IgnorePointer(
+                                      ignoring: _locked,
+                                      child: FocusTraversalGroup(
+                                        child: NexDesktopShell(
+                                          nav: _desktopNav,
+                                          services: widget.services,
+                                          preferences: prefs,
+                                          timelineKey: timelineKey,
+                                          updates: _updates,
+                                          child: child!,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              if (_locked)
-                                Positioned.fill(
-                                  child: AppLockGate(
-                                    busy: _unlocking,
-                                    error: _lockError,
-                                    onSettings: () => unawaited(
-                                      _appLock.openDeviceSecurity(),
+                                if (_locked)
+                                  Positioned.fill(
+                                    child: AppLockGate(
+                                      busy: _unlocking,
+                                      error: _lockError,
+                                      onSettings: () => unawaited(
+                                        _appLock.openDeviceSecurity(),
+                                      ),
+                                      onUnlock: () => unawaited(_unlock()),
                                     ),
-                                    onUnlock: () => unawaited(_unlock()),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

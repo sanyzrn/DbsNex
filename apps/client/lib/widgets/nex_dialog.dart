@@ -8,6 +8,7 @@ import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_ui/widgets/nex_note_depth.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/smoothness_lab.dart';
 import 'dismiss_on_overscroll.dart';
 import 'route_probe.dart';
 
@@ -230,6 +231,23 @@ Future<T?> nexShowSheet<T>({
   bool dismissible = true,
   bool swipeToClose = false,
   bool swipeFromContent = true,
+}) => _nexShowSheet<T>(
+  context: context,
+  builder: builder,
+  barrierColor: barrierColor,
+  dismissible: dismissible,
+  swipeToClose: swipeToClose,
+  swipeFromContent: swipeFromContent,
+);
+
+Future<T?> _nexShowSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  Color? barrierColor,
+  bool dismissible = true,
+  bool swipeToClose = false,
+  bool swipeFromContent = true,
+  AnimationStyle? animationStyle,
 }) => NexDesktopScope.isDesktop(context)
     ? nexShowPanel<T>(
         context: context,
@@ -245,7 +263,7 @@ Future<T?> nexShowSheet<T>({
         // either way — nothing waits on the rise.
         sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
             ? AnimationStyle.noAnimation
-            : nexSheetRise,
+            : (animationStyle ?? nexSheetRise),
         // This shared wrapper supplies the glass material itself. An opaque modal
         // sheet behind it would leave the backdrop filter nothing to sample.
         // The route keeps this colour for its lifetime. If it starts transparent
@@ -332,7 +350,8 @@ Future<T?> nexShowNoteDepthSheet<T>({
   bool customAccent = false,
   ValueChanged<ModalRoute<dynamic>>? onRoute,
 }) {
-  final behind = NexDesktopScope.isDesktop(context)
+  final lab = NexSmoothnessLabScope.of(context);
+  final behind = !lab.depthEnabled || NexDesktopScope.isDesktop(context)
       ? null
       : source ?? NexNoteDepthSurfaceState.maybeOf(context);
   const navy = Color(0x5C051730);
@@ -360,9 +379,10 @@ Future<T?> nexShowNoteDepthSheet<T>({
     });
   }
 
-  return nexShowSheet<T>(
+  return _nexShowSheet<T>(
     context: context,
     barrierColor: behind == null ? null : scrim,
+    animationStyle: lab.sheetAnimationStyle,
     builder: (sheetContext) {
       final child = builder(sheetContext);
       if (behind == null && onRoute == null) return child;
@@ -371,7 +391,13 @@ Future<T?> nexShowNoteDepthSheet<T>({
           if (route == null || identical(route, tracked)) return;
           tracked = route;
           onRoute?.call(route);
-          behind?.follow(route, measureCover: readCover);
+          behind?.follow(
+            route,
+            measureCover: readCover,
+            blur: lab.effectiveDepthBlur,
+            curve: lab.openCurve,
+            reverseCurve: lab.reverseCurve,
+          );
         },
         child: behind == null
             ? child

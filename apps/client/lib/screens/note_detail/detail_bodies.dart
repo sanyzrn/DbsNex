@@ -499,14 +499,22 @@ class _FileTextPreview {
   final int omittedRows;
 }
 
-_FileTextPreview _readFileText(String path, NexFileKind kind) {
+_FileTextPreview _readFileText(
+  String path,
+  NexFileKind kind, {
+  bool skipStat = false,
+}) {
   try {
-    final file = File(path);
-    if (!file.existsSync()) return const _FileTextPreview(missing: true);
-    if (file.lengthSync() > _FileTextBody.maxBytes) {
-      return const _FileTextPreview(tooLarge: true);
+    if (!skipStat) {
+      final stat = FileStat.statSync(path);
+      if (stat.type == FileSystemEntityType.notFound) {
+        return const _FileTextPreview(missing: true);
+      }
+      if (stat.size > _FileTextBody.maxBytes) {
+        return const _FileTextPreview(tooLarge: true);
+      }
     }
-    final text = file.readAsStringSync();
+    final text = File(path).readAsStringSync();
     if (kind != NexFileKind.table) return _FileTextPreview(text: text);
     final rows = NexDelimitedText.parse(
       text,
@@ -559,18 +567,23 @@ class _FileTextBodyState extends State<_FileTextBody> {
     final path = widget.path;
     final kind = widget.kind;
     _deferred = false;
-    var size = 0;
+    final FileStat stat;
     try {
-      size = File(path).lengthSync();
-    } catch (_) {
-      // Missing or unreadable: the reader reports which.
+      stat = FileStat.statSync(path);
+    } catch (error) {
+      _preview = _FileTextPreview(error: '$error');
+      return;
     }
-    if (size > _FileTextBody.maxBytes) {
+    if (stat.type == FileSystemEntityType.notFound) {
+      _preview = const _FileTextPreview(missing: true);
+      return;
+    }
+    if (stat.size > _FileTextBody.maxBytes) {
       _preview = const _FileTextPreview(tooLarge: true);
       return;
     }
-    if (kind != NexFileKind.table || size <= _workerAbove) {
-      _preview = _readFileText(path, kind);
+    if (kind != NexFileKind.table || stat.size <= _workerAbove) {
+      _preview = _readFileText(path, kind, skipStat: true);
       return;
     }
     _preview = null;
@@ -623,7 +636,7 @@ class _FileTextBodyState extends State<_FileTextBody> {
     // Check meaningful content without altering the file's original text:
     // slicing relies on preserving leading/trailing whitespace and blank lines.
     final text = preview.text ?? '';
-    if (text.trim().isEmpty) return const SizedBox.shrink();
+    if (!_hasNonWhitespace(text)) return const SizedBox.shrink();
     return _FadeIn(
       child: Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
