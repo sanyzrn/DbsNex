@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -39,16 +40,29 @@ void main() {
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
 
-    await tester.tap(find.byType(NoteCard).first);
-    await tester.pumpAndSettle();
-    expect(rebuilt[TimelineScreen], isNull, reason: 'opening');
-    expect(rebuilt[NoteCard], isNull, reason: 'opening');
+    for (final afterSettings in [false, true]) {
+      if (afterSettings) {
+        // Even a single route lookup from this callback would subscribe
+        // Home until its element is unmounted, including ordinary taps.
+        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsSheet), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsSheet), findsNothing);
+      }
+      rebuilt.clear();
+      await tester.tap(find.byType(NoteCard).first);
+      await tester.pumpAndSettle();
+      expect(rebuilt[TimelineScreen], isNull, reason: 'opening');
+      expect(rebuilt[NoteCard], isNull, reason: 'opening');
 
-    rebuilt.clear();
-    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await tester.pumpAndSettle();
-    expect(rebuilt[TimelineScreen], isNull, reason: 'closing');
-    expect(rebuilt[NoteCard], isNull, reason: 'closing');
+      rebuilt.clear();
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(rebuilt[TimelineScreen], isNull, reason: 'closing');
+      expect(rebuilt[NoteCard], isNull, reason: 'closing');
+    }
 
     debugOnRebuildDirtyWidget = null;
     await tester.pumpWidget(const SizedBox());

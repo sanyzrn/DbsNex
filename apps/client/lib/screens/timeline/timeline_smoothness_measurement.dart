@@ -6,7 +6,7 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
   Future<void> _measureSmoothness() async {
     if (!mounted || _measuringSmoothness) return;
     final l10n = AppLocalizations.of(context);
-    final home = ModalRoute.of(context);
+    final home = _route;
     final source = _noteDepth.currentState;
     Note? note;
     for (final candidate in _model.notes) {
@@ -132,7 +132,9 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
         ..writeln('4 repeats per case, warm-up excluded. Same modal scrim.')
         ..writeln(
           'UI/raster over nominal refresh budget, not display FPS. '
-          'Long gaps: >1.5 nominal refresh intervals.',
+          'Long gaps: vsync >1.5 nominal refresh intervals. '
+          'Raster output uses completion intervals within each run. '
+          'First raster includes start-up latency. Screen presentation is unknown.',
         );
       for (final (i, config) in cases.indexed) {
         report
@@ -252,9 +254,9 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
       } finally {
         animation.removeStatusListener(status);
       }
-      openWatch.stop();
       if (!completed || cancelled()) return null;
       await _finishPendingFrame();
+      openWatch.stop();
       final openEnd = DateTime.now().microsecondsSinceEpoch;
       if (cancelled()) return null;
       await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -267,11 +269,10 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
       final closeStart = DateTime.now().microsecondsSinceEpoch;
       navigator.pop();
       await route.completed.timeout(const Duration(seconds: 5));
+      // Include scheduled teardown work in both the elapsed time and
+      // the frame window. Do not request extra frames to sample an idle UI.
+      await _finishPendingFrame();
       closeWatch.stop();
-      await _finishPendingFrame();
-      // Include a teardown frame if NexNoteDepthSurface scheduled one after
-      // route.completed resolved.
-      await _finishPendingFrame();
       final closeEnd = DateTime.now().microsecondsSinceEpoch;
       if (cancelled()) return null;
       return (
