@@ -5,8 +5,18 @@ extension _TimelineLayout on TimelineScreenState {
   void _onScrollFrameReclip() {
     if (!_scroll.hasClients) return;
     final offset = _scroll.offset;
-    final delta = (offset - _lastClipScrollOffset).abs();
+    final previous = _lastClipScrollOffset;
+    final delta = (offset - previous).abs();
     _lastClipScrollOffset = offset;
+    final limit = _recapClipLimit;
+    if (limit != null) {
+      // Only invalidate when the slides enter or leave the top edge.
+      if ((previous < limit) != (offset < limit)) {
+        _frameReclip.value++;
+        return;
+      }
+      if (offset < limit || _lastTagRowVisible != true) return;
+    }
     final lastTop = _lastClipTagTop;
     // Already pinned at y=0 and still safely past the pin offset: clip path
     // is identical (square top) so skip re-clipping and semantics dirtying.
@@ -90,6 +100,19 @@ extension _TimelineLayout on TimelineScreenState {
     final scenic = _scenicHome;
     final showScene = scenic && !_searching;
     final height = _homeHeight(context);
+    // A horizontally translated recap owns its two rounded corners.
+    // The list shoulders would cut a second, stationary notch into it.
+    _recapClipLimit = showScene && showSummary
+        ? height - nexMinTapTarget - NexSpacing.xs
+        : null;
+    double? revealTop() {
+      if (_recapClipLimit case final limit?) {
+        if (!_scroll.hasClients || _scroll.offset < limit) return 0;
+      }
+      return showTagRow ? _tagRowTopInViewport() : null;
+    }
+
+    final reveal = !_searching && (showTagRow || _recapClipLimit != null);
     final screen = Scaffold(
       backgroundColor: showScene ? Colors.transparent : null,
       appBar: PreferredSize(
@@ -183,10 +206,8 @@ extension _TimelineLayout on TimelineScreenState {
                         cardRadius: cardRadius,
                         // The opening stays round above the tags until
                         // their actual top reaches the clipping shoulders.
-                        topRevealFrom: showTagRow && !_searching
-                            ? _tagRowTopInViewport
-                            : null,
-                        reclip: showTagRow && !_searching ? _frameReclip : null,
+                        topRevealFrom: reveal ? revealTop : null,
+                        reclip: reveal ? _frameReclip : null,
                         gridMotion: _searching ? null : _gridMotion,
                         child: _trackPinch(
                           child: CustomScrollView(

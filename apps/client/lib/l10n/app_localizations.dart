@@ -4250,6 +4250,24 @@ abstract class AppLocalizations {
   /// **'Discard share'**
   String get duplicateLinkDiscardShare;
 
+  /// No description provided for @captureDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the draft and any unsaved attachments. You can start again in this panel.'**
+  String get captureDiscardBody;
+
+  /// No description provided for @captureDiscardBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the recording and the text you typed, or just the recording?'**
+  String get captureDiscardBoth;
+
+  /// No description provided for @captureDiscardVoiceOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording only'**
+  String get captureDiscardVoiceOnly;
+
   /// No description provided for @duplicateLinkDiscardDraft.
   ///
   /// In en, this message translates to:

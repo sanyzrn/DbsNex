@@ -194,6 +194,7 @@ class _FilterButton extends StatelessWidget {
     this.round = false,
     this.inField = false,
     this.buttonKey,
+    this.shadows,
     this.ink,
     this.enabled = true,
   });
@@ -215,6 +216,7 @@ class _FilterButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   final Key? buttonKey;
+  final List<Shadow>? shadows;
   final Color? ink;
 
   final bool enabled;
@@ -229,11 +231,15 @@ class _FilterButton extends StatelessWidget {
         iconSize: 20,
         isSelected: active,
         onPressed: enabled ? onPressed : null,
-        icon: Icon(Icons.tune, color: ink ?? scheme.onSurfaceVariant),
+        icon: Icon(
+          Icons.tune,
+          color: ink ?? scheme.onSurfaceVariant,
+          shadows: shadows,
+        ),
         selectedIcon: Stack(
           clipBehavior: Clip.none,
           children: [
-            Icon(Icons.tune, color: scheme.primary),
+            Icon(Icons.tune, color: scheme.primary, shadows: shadows),
             // The same dot the search's own filters wear: something is
             // narrowing the list, said without opening the sheet.
             PositionedDirectional(

@@ -2633,6 +2633,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicateLinkDiscardShare => 'Discard share';
 
   @override
+  String get captureDiscardBody =>
+      'This removes the draft and any unsaved attachments. You can start again in this panel.';
+
+  @override
+  String get captureDiscardBoth =>
+      'Discard the recording and the text you typed, or just the recording?';
+
+  @override
+  String get captureDiscardVoiceOnly => 'Recording only';
+
+  @override
   String get duplicateLinkDiscardDraft => 'Discard draft';
 
   @override

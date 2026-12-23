@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Quick capture** — Tap the small bin in the text box to discard a draft and keep writing in the same panel.
+- **Landscape** — The recap keeps its rounded corners during swipes. The profile ring stays the same size and the greeting and toolbar are easier to read.
 - **Damavand** — The landscape now holds its last frame while an item opens or closes and resumes motion after the return from Settings or another page.
 - **Note details** — Opening and closing an item after visiting Settings avoids rebuilding Home. Closing also skips more blur work behind opaque panels. The smoothness report now shows how often Flutter finishes rendering frames.
 

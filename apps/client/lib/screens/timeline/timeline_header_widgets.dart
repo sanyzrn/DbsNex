@@ -7,8 +7,10 @@ class _WordmarkTile extends StatelessWidget {
     required this.onTap,
     required this.ink,
     required this.accent,
+    this.shadow,
   });
   final Color ink, accent;
+  final Shadow? shadow;
 
   final VoidCallback onTap;
 
@@ -17,6 +19,7 @@ class _WordmarkTile extends StatelessWidget {
     height: 16,
     ink: ink,
     accent: accent,
+    shadow: shadow,
     onTap: onTap,
     tapHint: AppLocalizations.of(context).timelineScrollToTop,
   );
@@ -221,6 +224,7 @@ class _TodayLine extends StatelessWidget {
         ? '${_faDays[local.weekday - 1]}، $date'
         : '${_enDays[local.weekday - 1]}, $date';
     final style = theme.textTheme.labelLarge?.copyWith(
+      shadows: nexSkyShadows(ink),
       color: ink ?? (scenic ? scheme.onSurface : scheme.onSurfaceVariant),
       letterSpacing: 0.2,
     );

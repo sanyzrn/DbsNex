@@ -52,7 +52,12 @@ extension _TimelineHomePanel on TimelineScreenState {
                                       style: Theme.of(context)
                                           .textTheme
                                           .labelMedium
-                                          ?.copyWith(color: Colors.white),
+                                          ?.copyWith(
+                                            color: Colors.white,
+                                            shadows: nexSkyShadows(
+                                              Colors.white,
+                                            ),
+                                          ),
                                     ),
                                   ),
                                 ),
@@ -220,7 +225,10 @@ class _HomePill extends StatelessWidget {
             child: SizedBox(
               height: 36,
               child: IconTheme.merge(
-                data: const IconThemeData(color: Colors.white),
+                data: IconThemeData(
+                  color: Colors.white,
+                  shadows: nexSkyShadows(Colors.white),
+                ),
                 child: Center(widthFactor: 1, child: child),
               ),
             ),

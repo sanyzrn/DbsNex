@@ -20,10 +20,20 @@ class _LandscapeInk extends InheritedModel<_LandscapeInkAspect> {
   const _LandscapeInk({
     required this.colors,
     required this.amount,
+    this.ringInk,
+    this.visibility = 0,
     required super.child,
   });
   final ({Color toolbar, Color greeting, Color date})? colors;
   final double amount;
+  // Unlike toolbar contrast, the ring follows continuous scene opacity.
+  final double visibility;
+  final Color? ringInk;
+  BorderSide profileRing(Color surface) => BorderSide(
+    color: Color.lerp(surface, ringInk ?? surface, visibility)!,
+    width: ringInk == null ? 4 : 1.5,
+  );
+  List<Shadow>? get shadows => nexSkyShadows(colors?.toolbar, visibility);
 
   static _LandscapeInk of(BuildContext context) =>
       InheritedModel.inheritFrom<_LandscapeInk>(context)!;
@@ -37,7 +47,10 @@ class _LandscapeInk extends InheritedModel<_LandscapeInkAspect> {
 
   @override
   bool updateShouldNotify(_LandscapeInk oldWidget) =>
-      colors != oldWidget.colors || amount != oldWidget.amount;
+      colors != oldWidget.colors ||
+      amount != oldWidget.amount ||
+      visibility != oldWidget.visibility ||
+      ringInk != oldWidget.ringInk;
 
   @override
   bool updateShouldNotifyDependent(
@@ -286,6 +299,7 @@ class _HomeLandscapeState extends State<_HomeLandscape>
         final light = landscape.homeLandscapeLight(hour, season, weather);
         final base = context.nexVisualStyle.baseColor;
         final original = _LandscapeInk.on(base);
+        final ringInk = _LandscapeInk.on(light.zenith);
         final greeting = _LandscapeInk.on(light.greeting);
         final date = _LandscapeInk.on(light.date);
         final canRun =
@@ -339,6 +353,8 @@ class _HomeLandscapeState extends State<_HomeLandscape>
               colors: hidden
                   ? null
                   : (toolbar: foreground, greeting: greeting, date: date),
+              visibility: hidden ? 0 : amount,
+              ringInk: ringInk,
               amount: foreground == original ? amount : 1,
               child: Stack(
                 fit: StackFit.expand,
@@ -555,6 +571,9 @@ Widget _scenicGreeting(
                                   : (compact ? 24 : 28),
                               fontWeight: FontWeight.w400,
                               height: 1.28,
+                              shadows: high
+                                  ? null
+                                  : nexSkyShadows(ink?.greeting),
                               color: high
                                   ? theme.colorScheme.onSurface
                                   : ink?.greeting,

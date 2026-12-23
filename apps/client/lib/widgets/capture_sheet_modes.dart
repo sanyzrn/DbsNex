@@ -154,6 +154,7 @@ extension _CaptureModes on _CaptureSheetState {
         await spool.discard();
       }
     } catch (error) {
+      if (!keep) rethrow;
       unawaited(NexCrashLog.handled('capture.voice.keep', error));
       if (mounted) {
         nexShowBanner(
@@ -173,15 +174,6 @@ extension _CaptureModes on _CaptureSheetState {
     if (_closing) return;
     if (widget.preferences.haptics) unawaited(HapticFeedback.lightImpact());
     await close();
-  }
-
-  /// The bin: the recording goes, and the box turns back into the field —
-  /// or, when the sheet was opened only to speak into and nothing has been
-  /// typed, the sheet goes with it.
-  Future<void> _discardRecording() async {
-    if (_closing) return;
-    await _stopVoice(keep: false);
-    _leaveIfOnlyForVoice();
   }
 
   void _leaveIfOnlyForVoice() {
@@ -516,7 +508,9 @@ extension _CaptureModes on _CaptureSheetState {
               ? _insertDailyPlan
               : null,
           onRemind: () => unawaited(_remind()),
-          onDiscard: _closing ? null : () => unawaited(_discardRecording()),
+          onDiscard: _closing || _voice != _Voice.on
+              ? null
+              : () => unawaited(_askDiscard()),
         ),
         const SizedBox(width: NexSpacing.xs),
         _SendButton(

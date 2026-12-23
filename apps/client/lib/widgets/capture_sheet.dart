@@ -28,6 +28,7 @@ import 'code_editing_controller.dart';
 import 'code_input.dart';
 import 'code_language_button.dart' show nexIndentCode, nexSuggestCodeLanguage;
 import 'nex_banner.dart';
+import 'nex_dialog.dart';
 import 'recording_sheet.dart' show NexLiveWaveform, NexRecordingDot;
 import 'reminder_picker.dart';
 import 'schedule_picker.dart';
@@ -37,6 +38,7 @@ import 'duplicate_link_dialog.dart';
 import '../platform/link_capture_preview.dart';
 
 part 'capture_sheet_writes.dart';
+part 'capture_sheet_discard.dart';
 
 part 'capture_sheet_code.dart';
 part 'capture_sheet_modes.dart';
@@ -129,6 +131,8 @@ class _CaptureSheetState extends State<CaptureSheet>
   String _persistedWire = '';
 
   bool _allowClose = false;
+  bool _askingDiscard = false;
+  int _editorGeneration = 0;
   bool _closing = false;
   bool _savedOnClose = false;
   bool _scheduling = false;
@@ -664,7 +668,27 @@ class _CaptureSheetState extends State<CaptureSheet>
                 child: Row(
                   key: _inputRowKey,
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [Expanded(child: _field(context, l10n))],
+                  children: [
+                    Expanded(
+                      child: KeyedSubtree(
+                        key: ValueKey(_editorGeneration),
+                        child: _field(context, l10n),
+                      ),
+                    ),
+                    if (typed)
+                      IconButton(
+                        key: const ValueKey('capture-discard-draft'),
+                        tooltip: l10n.duplicateLinkDiscardDraft,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 17,
+                        ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        onPressed: _closing
+                            ? null
+                            : () => unawaited(_askDiscard()),
+                      ),
+                  ],
                 ),
               ),
             ),

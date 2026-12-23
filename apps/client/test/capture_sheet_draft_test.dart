@@ -59,10 +59,13 @@ void main() {
   Future<void> showSheet(
     WidgetTester tester, {
     VoidCallback? onFile,
+    String language = 'en',
     CaptureKind initialKind = CaptureKind.note,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: Locale(language),
+        theme: language == 'fa' ? ThemeData.dark() : ThemeData.light(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
@@ -79,6 +82,53 @@ void main() {
       ),
     );
     await tester.pump();
+  }
+
+  for (final language in ['en', 'fa']) {
+    testWidgets('discard only this draft and keep typing ($language)', (
+      tester,
+    ) async {
+      await boot(captureDelay: const Duration(milliseconds: 900));
+      final seed = services.captureText('Keep me');
+      await tester.pump(const Duration(seconds: 1));
+      final original = await seed;
+      await showSheet(tester, language: language);
+      final discard = find.byKey(const ValueKey('capture-discard-draft'));
+      final l = AppLocalizations.of(tester.element(find.byType(CaptureSheet)));
+      expect(discard, findsNothing);
+      await enterNexText(tester, nexInputs(), 'Discard me');
+      await tester.pump();
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.cancel));
+      await tester.pumpAndSettle();
+      expect(nexInputController(tester, nexInputs()).text, 'Discard me');
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.discard));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      // Let the real journal filesystem operations and fake clock alternate.
+      for (var i = 0; i < 50 && discard.evaluate().isNotEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(discard, findsNothing);
+      expect(nexInputController(tester, nexInputs()).text, isEmpty);
+      expect(services.captureJournal.pending(), isEmpty);
+      expect((await db.timeline()).single.id, original!.id);
+      await enterNexText(tester, nexInputs(), 'Next');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(committed.toSet(), hasLength(2));
+      expect(
+        (await db.timeline()).map((n) => n.content),
+        unorderedEquals(['Next', 'Keep me']),
+      );
+    });
   }
 
   testWidgets('media handoff stays open when the text write fails', (

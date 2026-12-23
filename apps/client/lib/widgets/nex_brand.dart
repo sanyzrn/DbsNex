@@ -5,6 +5,22 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+// Only the glyphs cast a small directional shadow. No backdrop pass or
+// scene listener. Landscape ink is either pure black or pure white.
+List<Shadow>? nexSkyShadows(Color? ink, [double opacity = 1]) {
+  if (ink == null || opacity <= 0) return null;
+  final light = ink == Colors.white;
+  return [
+    Shadow(
+      color: (light ? Colors.black : Colors.white).withValues(
+        alpha: opacity * (light ? .52 : .44),
+      ),
+      offset: const Offset(0, .8),
+      blurRadius: 1.6,
+    ),
+  ];
+}
+
 /// Nex's mark and wordmark, drawn from the designer's own vectors.
 ///
 /// The octopus — one mind, many arms — and the "nex" wordmark are kept here as
@@ -309,10 +325,12 @@ class NexLivingLogotype extends StatefulWidget {
     required this.height,
     this.onTap,
     this.tapHint,
+    this.shadow,
     this.ink,
     this.accent,
   });
 
+  final Shadow? shadow;
   final Color? ink, accent;
   final double height;
   final VoidCallback? onTap;
@@ -363,6 +381,7 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
             ink: widget.ink ?? NexBrand.ink(theme.brightness),
             accent: widget.accent ?? theme.colorScheme.primary,
             t: _motion.value,
+            shadow: widget.shadow,
           ),
         ),
       ),
@@ -411,6 +430,7 @@ class _NexLivingLogotypeState extends State<NexLivingLogotype>
 
 class _LivingLogotypePainter extends CustomPainter {
   _LivingLogotypePainter({
+    required this.shadow,
     required this.ink,
     required this.accent,
     required this.t,
@@ -419,6 +439,7 @@ class _LivingLogotypePainter extends CustomPainter {
   final Color ink;
   final Color accent;
   final double t;
+  final Shadow? shadow;
 
   static double _span(double t, double a, double b) =>
       ((t - a) / (b - a)).clamp(0.0, 1.0);
@@ -426,6 +447,22 @@ class _LivingLogotypePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final hop = _span(t, 0.35, 0.85);
+    final lift =
+        math.sin(math.pi * hop) * 75 / (NexBrand.wordBounds.height * 0.55);
+    final squash = math.sin(math.pi * _span(t, 0.85, 1)) * 0.18;
+    if (shadow case final shade?) {
+      canvas.save();
+      canvas.translate(shade.offset.dx, shade.offset.dy);
+      nexPaintLogotype(
+        canvas,
+        size,
+        ink: shade.color,
+        accent: shade.color,
+        lift: lift,
+        squash: squash,
+      );
+      canvas.restore();
+    }
     nexPaintLogotype(
       canvas,
       size,
@@ -433,14 +470,17 @@ class _LivingLogotypePainter extends CustomPainter {
       accent: accent,
       light: Curves.easeInOutCubic.transform(_span(t, 0, 0.6)),
       // 75 units of the wordmark's own coordinates, as it always hopped.
-      lift: math.sin(math.pi * hop) * 75 / (NexBrand.wordBounds.height * 0.55),
-      squash: math.sin(math.pi * _span(t, 0.85, 1)) * 0.18,
+      lift: lift,
+      squash: squash,
     );
   }
 
   @override
   bool shouldRepaint(_LivingLogotypePainter old) =>
-      old.t != t || old.ink != ink || old.accent != accent;
+      old.t != t ||
+      old.ink != ink ||
+      old.accent != accent ||
+      old.shadow != shadow;
 }
 
 /// Paints the "nex" wordmark into [size], the parts that move in [accent]

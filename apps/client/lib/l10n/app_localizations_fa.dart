@@ -2606,6 +2606,17 @@ class AppLocalizationsFa extends AppLocalizations {
   String get duplicateLinkDiscardShare => 'دور انداختن اشتراک';
 
   @override
+  String get captureDiscardBody =>
+      'پیش‌نویس و پیوست‌های ثبت‌نشده پاک می‌شوند. می‌توانید در همین پنل دوباره بنویسید.';
+
+  @override
+  String get captureDiscardBoth =>
+      'صدا و متنی که نوشته‌اید حذف شوند یا فقط صدا؟';
+
+  @override
+  String get captureDiscardVoiceOnly => 'فقط صدا';
+
+  @override
   String get duplicateLinkDiscardDraft => 'حذف پیش‌نویس';
 
   @override

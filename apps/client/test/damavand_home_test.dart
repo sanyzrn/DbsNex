@@ -7,6 +7,7 @@ import 'package:nex_client/modules/nex_module_store.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
+import 'package:nex_client/screens/profile/profile_header.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_client/widgets/nex_brand.dart';
 import 'package:nex_client/widgets/nex_pull_refresh.dart';
@@ -18,6 +19,21 @@ import 'support/nex_harness.dart';
 Finder keyed(String key) => find.byKey(ValueKey(key));
 
 void main() {
+  test('sky shadow contrasts with each foreground across seasons', () {
+    for (final season in Season.values) {
+      for (final hour in [0.0, 6.0, 12.0, 18.0, 22.0]) {
+        final light = homeLandscapeLight(hour, season, Weather.clear);
+        for (final ground in [light.zenith, light.greeting, light.date]) {
+          final ink = ground.computeLuminance() > .179
+              ? Colors.black
+              : Colors.white;
+          final shade = nexSkyShadows(ink)!.single;
+          expect(shade.color.a, lessThan(.6));
+          expect(shade.color.computeLuminance(), ink == Colors.white ? 0 : 1);
+        }
+      }
+    }
+  });
   for (final glass in [false, true]) {
     testWidgets(
       'Landscape respects transparent chrome and tag bounds, glass=$glass',
@@ -65,6 +81,10 @@ void main() {
             .controller!;
         final logo = find.byType(NexLivingLogotype);
         expect(tester.widget<NexLivingLogotype>(logo).ink, Colors.white);
+        ProfileAvatar avatar() =>
+            tester.widget<ProfileAvatar>(find.byType(ProfileAvatar).first);
+        expect(avatar().ring!.width, 1.5);
+        expect(tester.widget<NexLivingLogotype>(logo).shadow, isNotNull);
         final clip = keyed('home-sky-clip');
         final height =
             tester.getTopLeft(keyed('filter-header-background')).dy -
@@ -72,6 +92,17 @@ void main() {
         for (final offset in [0.0, height / 2, height - 27]) {
           controller.jumpTo(offset);
           await tester.pumpAndSettle();
+          expect(avatar().ring!.width, 1.5);
+          expect(avatar().size, 40);
+          final opacity = tester
+              .widget<Opacity>(
+                find.descendant(of: clip, matching: find.byType(Opacity)),
+              )
+              .opacity;
+          expect(
+            avatar().ring!.color,
+            Color.lerp(theme.colorScheme.surface, Colors.white, opacity),
+          );
           final path = tester
               .widget<ClipPath>(clip)
               .clipper!
@@ -106,6 +137,8 @@ void main() {
         controller.jumpTo(500);
         await tester.pumpAndSettle();
         expect(sky, findsNothing);
+        expect(avatar().ring!.width, 1.5);
+        expect(tester.widget<NexLivingLogotype>(logo).shadow, isNull);
         expect(
           tester.widget<NexLivingLogotype>(logo).ink,
           NexBrand.ink(theme.brightness),
@@ -179,7 +212,24 @@ void main() {
         final scene = tester.getRect(sky);
         expect(find.byType(NexPullRefresh), findsNothing);
         final swipe = Offset(lang == 'fa' ? 330 : -330, 0);
-        await tester.drag(keyed('home-pages'), swipe);
+        final slide = await tester.startGesture(
+          tester.getCenter(keyed('home-pages')),
+        );
+        await slide.moveBy(swipe * .1);
+        await slide.moveBy(swipe * .5);
+        await tester.pump();
+        final frame = keyed('timeline-viewport-frame');
+        final clip = find
+            .descendant(of: frame, matching: find.byType(ClipPath))
+            .first;
+        final size = tester.getSize(clip);
+        final path = tester.widget<ClipPath>(clip).clipper!.getClip(size);
+        for (final x in [2.0, size.width - 2]) {
+          expect(path.contains(Offset(x, 8)), isTrue);
+          expect(path.contains(Offset(x, size.height - 8)), isFalse);
+        }
+        await slide.moveBy(swipe * .4);
+        await slide.up();
         await tester.pumpAndSettle();
         expect(tester.state(sky), same(mountain));
         expect(tester.getRect(sky), scene);
