@@ -5,8 +5,14 @@ import 'package:flutter/scheduler.dart';
 
 import 'smoothness_lab.dart';
 
-/// An engine-timestamp window for one complete route transition.
-typedef NexFrameWindow = ({int start, int end});
+/// A wall-clock microsecond window (`DateTime.now().microsecondsSinceEpoch`)
+/// paired with monotonic transition duration (`Stopwatch`) for one complete
+/// route transition.
+///
+/// Correlating frames via [FramePhase.rasterFinishWallTime] works in Release
+/// builds (unlike `dart:developer` `Timeline.now`), while per-frame durations,
+/// ordering, cadence gaps and [elapsedUs] remain strictly monotonic.
+typedef NexFrameWindow = ({int startWallUs, int endWallUs, int elapsedUs});
 
 /// Four independent effects, measured at identical durations and curve.
 List<NexSmoothnessLabConfig> nexMeasurementCases(NexSmoothnessLabConfig base) =>
@@ -21,10 +27,12 @@ List<NexSmoothnessLabConfig> nexMeasurementCases(NexSmoothnessLabConfig base) =>
     ];
 
 /// Flutter reports timings in batches, particularly in release builds. Collect
-/// the whole run and classify by engine vsync timestamps, not callback arrival.
+/// the whole run and classify by engine frame timestamps, not callback arrival.
 class NexFrameTrace {
   final List<FrameTiming> _frames = [];
   bool _active = false;
+
+  int get totalFrames => _frames.length;
 
   void _collect(List<FrameTiming> frames) => _frames.addAll(frames);
 
@@ -49,9 +57,14 @@ class NexFrameStats {
     required this.frames,
     required this.samples,
     required this.validSamples,
+    required this.buildP50,
     required this.buildP95,
+    required this.buildMax,
+    required this.rasterP50,
     required this.rasterP95,
+    required this.rasterMax,
     required this.totalP95,
+    required this.totalMax,
     required this.slowFrames,
     required this.longGaps,
     required this.maxGapMs,
@@ -79,12 +92,27 @@ class NexFrameStats {
     var elapsed = 0;
     for (final window in windows) {
       final match = ordered.where((frame) {
-        final time = frame.timestampInMicroseconds(FramePhase.vsyncStart);
-        return time >= window.start && time <= window.end;
+        final rasterWall = frame.timestampInMicroseconds(
+          FramePhase.rasterFinishWallTime,
+        );
+        if (rasterWall <= 0) return false;
+        final rasterFinish = frame.timestampInMicroseconds(
+          FramePhase.rasterFinish,
+        );
+        final buildStartWall =
+            rasterWall -
+            (rasterFinish -
+                frame.timestampInMicroseconds(FramePhase.buildStart));
+        final vsyncStartWall =
+            rasterWall -
+            (rasterFinish -
+                frame.timestampInMicroseconds(FramePhase.vsyncStart));
+        return buildStartWall >= window.startWallUs &&
+            vsyncStartWall <= window.endWallUs;
       }).toList();
       selected.addAll(match);
-      if (match.length >= 3 && window.end > window.start) valid++;
-      elapsed += window.end - window.start;
+      if (match.length >= 3 && window.elapsedUs > 0) valid++;
+      elapsed += window.elapsedUs;
       for (var i = 1; i < match.length; i++) {
         final gap =
             match[i].timestampInMicroseconds(FramePhase.vsyncStart) -
@@ -96,20 +124,26 @@ class NexFrameStats {
       }
     }
 
-    double? p95(Duration Function(FrameTiming) duration) {
+    double? percentile(Duration Function(FrameTiming) duration, double q) {
       if (selected.isEmpty) return null;
       final values = selected.map((f) => duration(f).inMicroseconds).toList()
         ..sort();
-      return values[(values.length * .95).ceil() - 1] / 1000;
+      final index = (values.length * q).ceil().clamp(1, values.length) - 1;
+      return values[index] / 1000;
     }
 
     return NexFrameStats(
       frames: selected.length,
       samples: windows.length,
       validSamples: valid,
-      buildP95: p95((f) => f.buildDuration),
-      rasterP95: p95((f) => f.rasterDuration),
-      totalP95: p95((f) => f.totalSpan),
+      buildP50: percentile((f) => f.buildDuration, .5),
+      buildP95: percentile((f) => f.buildDuration, .95),
+      buildMax: percentile((f) => f.buildDuration, 1),
+      rasterP50: percentile((f) => f.rasterDuration, .5),
+      rasterP95: percentile((f) => f.rasterDuration, .95),
+      rasterMax: percentile((f) => f.rasterDuration, 1),
+      totalP95: percentile((f) => f.totalSpan, .95),
+      totalMax: percentile((f) => f.totalSpan, 1),
       slowFrames: budget == null
           ? null
           : selected.where((f) {
@@ -125,9 +159,14 @@ class NexFrameStats {
   final int frames;
   final int samples;
   final int validSamples;
+  final double? buildP50;
   final double? buildP95;
+  final double? buildMax;
+  final double? rasterP50;
   final double? rasterP95;
+  final double? rasterMax;
   final double? totalP95;
+  final double? totalMax;
   final int? slowFrames;
   final int? longGaps;
   final double maxGapMs;
@@ -136,12 +175,16 @@ class NexFrameStats {
   String get summary {
     String ms(double? value) => value?.toStringAsFixed(2) ?? 'n/a';
     final prefix = '$frames frames, $validSamples/$samples valid';
-    if (validSamples != samples || samples == 0) {
+    if (samples == 0 || frames == 0) {
       return '$prefix — insufficient timing data';
     }
-    return '$prefix; UI p95 ${ms(buildP95)} ms; '
-        'raster p95 ${ms(rasterP95)} ms; span p95 ${ms(totalP95)} ms; '
-        'over budget ${slowFrames ?? 'n/a'}; long gaps ${longGaps ?? 'n/a'}; '
-        'max gap ${ms(maxGapMs)} ms; elapsed ${ms(meanElapsedMs)} ms';
+    final warning = validSamples < samples ? ' (low frame count)' : '';
+    return '$prefix$warning; '
+        'UI p50/p95/max ${ms(buildP50)}/${ms(buildP95)}/${ms(buildMax)} ms; '
+        'raster p50/p95/max ${ms(rasterP50)}/${ms(rasterP95)}/${ms(rasterMax)} ms; '
+        'span p95/max ${ms(totalP95)}/${ms(totalMax)} ms; '
+        'over budget ${slowFrames ?? 'n/a'}; '
+        'long gaps ${longGaps ?? 'n/a'} (max ${ms(maxGapMs)} ms); '
+        'elapsed ${ms(meanElapsedMs)} ms';
   }
 }
