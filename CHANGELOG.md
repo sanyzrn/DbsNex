@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Damavand** — The landscape now holds its last frame while an item opens or closes and resumes motion after the return from Settings or another page.
 - **Note details** — Opening and closing an item after visiting Settings avoids rebuilding Home. Closing also skips more blur work behind opaque panels. The smoothness report now shows how often Flutter finishes rendering frames.
 
 ## v2.13.6

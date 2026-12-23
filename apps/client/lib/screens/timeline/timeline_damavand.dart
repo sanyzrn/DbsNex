@@ -272,7 +272,7 @@ class _HomeLandscapeState extends State<_HomeLandscape>
     return _LandscapeRouteGate(
       onCurrentChanged: _onRouteCurrent,
       child: widget.child,
-      builder: (context, routeCurrent, home) {
+      builder: (context, routeCurrent, returning, home) {
         final bar = MediaQuery.paddingOf(context).top + kToolbarHeight;
         final extent = bar + widget.height;
         final config = widget.options?.custom == true
@@ -307,6 +307,15 @@ class _HomeLandscapeState extends State<_HomeLandscape>
               motionScale: config.speed,
               home: true,
               running: canRun && routeCurrent,
+              // Keep clock and appearance current on the first revealed
+              // frame. Resume motion when the overlay actually leaves.
+              holdFrame:
+                  !widget.preview &&
+                  visible &&
+                  foreground &&
+                  !widget.searching &&
+                  !widget.locked &&
+                  (!routeCurrent || returning),
               hour: hour,
               season: season,
               weather: weather,
@@ -387,7 +396,12 @@ class _LandscapeRouteGate extends StatefulWidget {
 
   final ValueChanged<bool> onCurrentChanged;
   final Widget child;
-  final Widget Function(BuildContext context, bool routeCurrent, Widget child)
+  final Widget Function(
+    BuildContext context,
+    bool routeCurrent,
+    bool returning,
+    Widget child,
+  )
   builder;
 
   @override
@@ -396,20 +410,31 @@ class _LandscapeRouteGate extends StatefulWidget {
 
 class _LandscapeRouteGateState extends State<_LandscapeRouteGate> {
   bool _routeCurrent = true;
+  Future<void>? _exit;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next =
-        ModalRoute.isCurrentOf(context) != false &&
-        TickerMode.valuesOf(context).enabled;
-    _routeCurrent = next;
-    widget.onCurrentChanged(next);
+    final route = ModalRoute.of(context);
+    _routeCurrent =
+        route?.isCurrent != false && TickerMode.valuesOf(context).enabled;
+    widget.onCurrentChanged(_routeCurrent);
+    // Also register when Landscape is first enabled under Settings.
+    final pending = route == null ? null : nexRouteObserver.exitAbove(route);
+    final exit = _routeCurrent ? pending : null;
+    if (identical(exit, _exit)) return;
+    _exit = exit;
+    if (exit == null) return;
+    unawaited(
+      exit.then((_) {
+        if (mounted && identical(_exit, exit)) setState(() => _exit = null);
+      }),
+    );
   }
 
   @override
   Widget build(BuildContext context) =>
-      widget.builder(context, _routeCurrent, widget.child);
+      widget.builder(context, _routeCurrent, _exit != null, widget.child);
 }
 
 extension _TimelineDamavand on TimelineScreenState {
