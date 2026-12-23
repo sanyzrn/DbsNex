@@ -565,7 +565,8 @@ class NexWidgetBridge {
       );
       if (_disposed) return;
       if (_hidden) return _clearPlan(locked: true);
-      await PlanWidgetSnapshot.publish(
+      // The privacy checks and atomic publish run in the same event-loop turn.
+      PlanWidgetSnapshot.publish(
         file,
         PlanWidgetSnapshot.build(
           data,
@@ -573,7 +574,6 @@ class NexWidgetBridge {
           showTitles: preferences.planWidgetShowTitles,
           solar: preferences.solarCalendar,
         ),
-        cancelled: () => _disposed || _hidden,
       );
     } catch (error) {
       unawaited(NexCrashLog.handled('widget.plan_snapshot', error));

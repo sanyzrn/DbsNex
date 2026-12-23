@@ -12,6 +12,9 @@ import 'app_update.dart';
 import 'install_source.dart';
 import 'nex_preferences.dart';
 
+Future<String> _sha256File(String path) async =>
+    '${await sha256.bind(File(path).openRead()).first}';
+
 /// Knows whether a newer release exists, and holds it ready.
 ///
 /// Checking is quiet by design: no notification, no dialog, no interruption —
@@ -334,12 +337,7 @@ class UpdateService extends ChangeNotifier {
         // a cached installer is fetched again rather than trusted.
         final expected = update.checksumSha256;
         final existingPath = existing.path;
-        final digest = expected == null
-            ? null
-            : await Isolate.run(
-                () async =>
-                    '${await sha256.bind(File(existingPath).openRead()).first}',
-              );
+        final digest = expected == null ? null : await _hashFile(existingPath);
         if (expected != null && digest == expected.toLowerCase()) {
           _downloaded = existing;
           _notify();
@@ -386,6 +384,9 @@ class UpdateService extends ChangeNotifier {
       _notify();
     }
   }
+
+  static Future<String> _hashFile(String path) =>
+      Isolate.run(() => _sha256File(path));
 
   /// Called by the update sheet once the user has installed, so the dot clears.
   void acknowledge() {

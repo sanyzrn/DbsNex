@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart' show nexDigits;
 import 'package:nex_ui/nex_ui.dart';
 
+import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
-import '../widgets/feature_label.dart';
 import '../widgets/nex_banner.dart';
 
 /// Marks the temporary Smoothness lab row and page header.
@@ -15,6 +15,7 @@ class SmoothnessLabTempBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -27,7 +28,7 @@ class SmoothnessLabTempBadge extends StatelessWidget {
           vertical: 2,
         ),
         child: Text(
-          nexLabel(context, 'Temporary', 'موقت'),
+          l10n.smoothnessLabTemporary,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: scheme.onTertiaryContainer,
             fontWeight: FontWeight.w600,
@@ -50,10 +51,10 @@ class SmoothnessLabScreen extends StatefulWidget {
 }
 
 class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
-  String _durationText(BuildContext context, int ms) {
+  String _durationText(BuildContext context, AppLocalizations l10n, int ms) {
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     final value = nexDigits('$ms', persian: persian);
-    return persian ? '$value میلی‌ثانیه' : '$value ms';
+    return l10n.smoothnessLabDurationMs(value);
   }
 
   Widget _card(BuildContext context, List<Widget> children) {
@@ -84,7 +85,8 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
   }
 
   Widget _durationSlider(
-    BuildContext context, {
+    BuildContext context,
+    AppLocalizations l10n, {
     required Key sliderKey,
     required String label,
     required int valueMs,
@@ -95,8 +97,8 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
     const min = NexSmoothnessLabConfig.minDurationMs;
     const max = NexSmoothnessLabConfig.maxDurationMs;
     const step = NexSmoothnessLabConfig.durationStepMs;
-    final formatted = _durationText(context, valueMs);
-    final defaultText = _durationText(context, defaultMs);
+    final formatted = _durationText(context, l10n, valueMs);
+    final defaultText = _durationText(context, l10n, defaultMs);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         NexSpacing.md,
@@ -119,11 +121,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   Text(label, style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 2),
                   Text(
-                    nexLabel(
-                      context,
-                      'Default: $defaultText',
-                      'پیش‌فرض: $defaultText',
-                    ),
+                    l10n.smoothnessLabDefaultValue(defaultText),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -149,7 +147,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
               divisions: (max - min) ~/ step,
               value: valueMs.toDouble(),
               semanticFormatterCallback: (raw) =>
-                  _durationText(context, raw.round()),
+                  _durationText(context, l10n, raw.round()),
               onChanged: (raw) {
                 final snapped = (raw / step).round() * step;
                 if (snapped != valueMs) onChanged(snapped);
@@ -202,43 +200,23 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
     );
   }
 
-  String _curveDescription(
-    BuildContext context,
-    NexSmoothnessCurve curve,
-  ) => switch (curve) {
-    NexSmoothnessCurve.current => nexLabel(
-      context,
-      'Current curve (easeOutCubic) for open, system decelerate for close.',
-      'منحنی فعلی (easeOutCubic) برای بازشدن و منحنی پیش‌فرض برای بسته‌شدن.',
-    ),
-    NexSmoothnessCurve.fasterStart => nexLabel(
-      context,
-      'Emphasized decelerate: quicker launch right after tapping a card.',
-      'شروع سریع‌تر: حرکت تندتر بلافاصله پس از لمس کارت.',
-    ),
-    NexSmoothnessCurve.softerEnd => nexLabel(
-      context,
-      'easeOutQuint: longer, gentler settling near the end of the motion.',
-      'پایان نرم‌تر: توقف تدریجی‌تر و آرام‌تر در انتهای حرکت.',
-    ),
-  };
+  String _curveDescription(AppLocalizations l10n, NexSmoothnessCurve curve) =>
+      switch (curve) {
+        NexSmoothnessCurve.current => l10n.smoothnessLabCurveCurrentDesc,
+        NexSmoothnessCurve.fasterStart =>
+          l10n.smoothnessLabCurveFasterStartDesc,
+        NexSmoothnessCurve.softerEnd => l10n.smoothnessLabCurveSofterEndDesc,
+      };
 
-  String _loadDescription(BuildContext context, NexDetailLoadMode mode) =>
+  String _loadDescription(AppLocalizations l10n, NexDetailLoadMode mode) =>
       switch (mode) {
-        NexDetailLoadMode.immediate => nexLabel(
-          context,
-          'Current behavior: builds the full detail body on the first frame.',
-          'رفتار فعلی: ساخت کامل محتوای یادداشت در همان فریم اول.',
-        ),
-        NexDetailLoadMode.deferredHeavy => nexLabel(
-          context,
-          'Shows the frame and actions immediately, then builds heavy content after the opening animation finishes.',
-          'نمایش فوری قاب و دکمه‌ها و به‌تعویق‌انداختن ساخت محتوای سنگین تا پایان انیمیشن بازشدن.',
-        ),
+        NexDetailLoadMode.immediate => l10n.smoothnessLabLoadImmediateDesc,
+        NexDetailLoadMode.deferredHeavy => l10n.smoothnessLabLoadDeferredDesc,
       };
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final prefs = widget.preferences;
@@ -248,7 +226,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
         final lab = prefs.smoothnessLab;
         return Scaffold(
           appBar: NexAppBar(
-            title: Text(nexLabel(context, 'Smoothness lab', 'آزمایش روانی')),
+            title: Text(l10n.smoothnessLabTitle),
             actions: const [
               Padding(
                 padding: EdgeInsetsDirectional.only(end: NexSpacing.md),
@@ -278,11 +256,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                       const SizedBox(width: NexSpacing.sm),
                       Expanded(
                         child: Text(
-                          nexLabel(
-                            context,
-                            'Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.',
-                            'ابزار موقت عیب‌یابی برای بررسی روانی باز و بسته‌شدن پنل جزئیات یادداشت. هر تغییر فوراً اعمال می‌شود و منوی نگه‌داشتن و سایر انیمیشن‌ها بدون تغییر می‌مانند.',
-                          ),
+                          l10n.smoothnessLabInfo,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -295,20 +269,8 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   NexSwitchTile(
                     key: const ValueKey('smoothness-depth-switch'),
                     secondary: const Icon(Icons.layers_outlined),
-                    title: Text(
-                      nexLabel(
-                        context,
-                        'Background depth effect',
-                        'افکت عمق صفحهٔ زیرین',
-                      ),
-                    ),
-                    subtitle: Text(
-                      nexLabel(
-                        context,
-                        'Scale and round the page behind the detail panel',
-                        'عقب‌نشینی و گردشدن گوشه‌های صفحهٔ پشت پنل جزئیات',
-                      ),
-                    ),
+                    title: Text(l10n.smoothnessLabDepthTitle),
+                    subtitle: Text(l10n.smoothnessLabDepthSubtitle),
                     value: lab.depthEnabled,
                     onChanged: (value) =>
                         unawaited(prefs.setSmoothnessDepthEnabled(value)),
@@ -318,21 +280,11 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     child: NexSwitchTile(
                       key: const ValueKey('smoothness-blur-switch'),
                       secondary: const Icon(Icons.blur_on_outlined),
-                      title: Text(
-                        nexLabel(context, 'Depth blur', 'بلور افکت عمق'),
-                      ),
+                      title: Text(l10n.smoothnessLabBlurTitle),
                       subtitle: Text(
                         lab.depthEnabled
-                            ? nexLabel(
-                                context,
-                                'Blur the visible area above the panel',
-                                'محوکردن بخش قابل‌مشاهدهٔ بالای پنل',
-                              )
-                            : nexLabel(
-                                context,
-                                'Turn on background depth effect first',
-                                'ابتدا افکت عمق صفحهٔ زیرین را روشن کنید',
-                              ),
+                            ? l10n.smoothnessLabBlurSubtitle
+                            : l10n.smoothnessLabBlurRequiresDepth,
                       ),
                       value: lab.depthBlurEnabled,
                       onChanged: lab.depthEnabled
@@ -346,10 +298,11 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                 _card(context, [
                   _durationSlider(
                     context,
+                    l10n,
                     sliderKey: const ValueKey(
                       'smoothness-open-duration-slider',
                     ),
-                    label: nexLabel(context, 'Open duration', 'مدت بازشدن'),
+                    label: l10n.smoothnessLabOpenDuration,
                     valueMs: lab.openDurationMs,
                     defaultMs: NexSmoothnessLabConfig.defaultOpenDurationMs,
                     onChanged: (ms) =>
@@ -357,10 +310,11 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   ),
                   _durationSlider(
                     context,
+                    l10n,
                     sliderKey: const ValueKey(
                       'smoothness-close-duration-slider',
                     ),
-                    label: nexLabel(context, 'Close duration', 'مدت بسته‌شدن'),
+                    label: l10n.smoothnessLabCloseDuration,
                     valueMs: lab.closeDurationMs,
                     defaultMs: NexSmoothnessLabConfig.defaultCloseDurationMs,
                     onChanged: (ms) =>
@@ -374,7 +328,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          nexLabel(context, 'Animation curve', 'منحنی انیمیشن'),
+                          l10n.smoothnessLabCurveTitle,
                           style: theme.textTheme.bodyLarge,
                         ),
                         const SizedBox(height: NexSpacing.sm),
@@ -385,7 +339,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                           choices: [
                             NexChoice(
                               value: NexSmoothnessCurve.current,
-                              label: nexLabel(context, 'Current', 'فعلی'),
+                              label: l10n.smoothnessLabCurveCurrent,
                               preview: _curvePreview(
                                 context,
                                 NexSmoothnessCurve.current,
@@ -395,11 +349,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                             ),
                             NexChoice(
                               value: NexSmoothnessCurve.fasterStart,
-                              label: nexLabel(
-                                context,
-                                'Faster start',
-                                'سریع‌تر در شروع',
-                              ),
+                              label: l10n.smoothnessLabCurveFasterStart,
                               preview: _curvePreview(
                                 context,
                                 NexSmoothnessCurve.fasterStart,
@@ -409,11 +359,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                             ),
                             NexChoice(
                               value: NexSmoothnessCurve.softerEnd,
-                              label: nexLabel(
-                                context,
-                                'Softer end',
-                                'نرم‌تر در پایان',
-                              ),
+                              label: l10n.smoothnessLabCurveSofterEnd,
                               preview: _curvePreview(
                                 context,
                                 NexSmoothnessCurve.softerEnd,
@@ -425,7 +371,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                         ),
                         const SizedBox(height: NexSpacing.sm),
                         Text(
-                          _curveDescription(context, lab.curve),
+                          _curveDescription(l10n, lab.curve),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -441,11 +387,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          nexLabel(
-                            context,
-                            'Detail loading',
-                            'بارگذاری جزئیات',
-                          ),
+                          l10n.smoothnessLabLoadTitle,
                           style: theme.textTheme.bodyLarge,
                         ),
                         const SizedBox(height: NexSpacing.sm),
@@ -456,7 +398,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                           choices: [
                             NexChoice(
                               value: NexDetailLoadMode.immediate,
-                              label: nexLabel(context, 'Current', 'حالت فعلی'),
+                              label: l10n.smoothnessLabLoadImmediate,
                               preview: _loadPreview(
                                 context,
                                 NexDetailLoadMode.immediate,
@@ -466,11 +408,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                             ),
                             NexChoice(
                               value: NexDetailLoadMode.deferredHeavy,
-                              label: nexLabel(
-                                context,
-                                'After animation',
-                                'پس از پایان انیمیشن',
-                              ),
+                              label: l10n.smoothnessLabLoadDeferred,
                               preview: _loadPreview(
                                 context,
                                 NexDetailLoadMode.deferredHeavy,
@@ -483,7 +421,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                         ),
                         const SizedBox(height: NexSpacing.sm),
                         Text(
-                          _loadDescription(context, lab.loadMode),
+                          _loadDescription(l10n, lab.loadMode),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -503,17 +441,11 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                           if (!context.mounted) return;
                           nexShowBanner(
                             context,
-                            message: nexLabel(
-                              context,
-                              'Smoothness lab reset to defaults',
-                              'تنظیمات آزمایش روانی به پیش‌فرض بازگشت',
-                            ),
+                            message: l10n.smoothnessLabResetDone,
                           );
                         },
                   icon: const Icon(Icons.restart_alt_rounded),
-                  label: Text(
-                    nexLabel(context, 'Reset to defaults', 'بازگشت به پیش‌فرض'),
-                  ),
+                  label: Text(l10n.smoothnessLabReset),
                 ),
               ],
             ),

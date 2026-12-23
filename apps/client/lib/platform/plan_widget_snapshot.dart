@@ -91,17 +91,9 @@ abstract final class PlanWidgetSnapshot {
     ],
   };
 
-  static Future<void> publish(
-    File file,
-    Map<String, Object?> snapshot, {
-    bool Function()? cancelled,
-  }) async {
+  static void publish(File file, Map<String, Object?> snapshot) {
     final temp = File('${file.path}.tmp');
-    await temp.writeAsString(jsonEncode(snapshot), flush: true);
-    if (cancelled?.call() == true) {
-      if (temp.existsSync()) temp.deleteSync();
-      return;
-    }
+    temp.writeAsStringSync(jsonEncode(snapshot), flush: true);
     temp.renameSync(file.path);
   }
 

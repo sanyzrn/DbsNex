@@ -732,18 +732,18 @@ class SettingsSheet extends StatelessWidget {
     _Section(
       id: 'smoothness_lab',
       icon: Icons.science_outlined,
-      title: nexLabel(context, 'Smoothness lab', 'آزمایش روانی'),
+      title: l10n.smoothnessLabTitle,
       summary: preferences.smoothnessLab.isDefault
-          ? nexLabel(context, 'Default', 'پیش‌فرض')
-          : nexLabel(context, 'Custom', 'سفارشی'),
+          ? l10n.smoothnessLabDefault
+          : l10n.smoothnessLabCustom,
       children: [
         _Row(
           icon: Icons.science_outlined,
-          title: nexLabel(context, 'Smoothness lab', 'آزمایش روانی'),
+          title: l10n.smoothnessLabTitle,
           keywords: 'smoothness lab temporary diagnostic lag jank depth blur duration curve deferred آزمایش روانی موقت لگ کندی عمق بلور مدت انیمیشن منحنی بارگذاری جزئیات',
           value: preferences.smoothnessLab.isDefault
-              ? nexLabel(context, 'Default', 'پیش‌فرض')
-              : nexLabel(context, 'Custom', 'سفارشی'),
+              ? l10n.smoothnessLabDefault
+              : l10n.smoothnessLabCustom,
           onTap: () => Navigator.push(
             context,
             NexPageRoute<void>(

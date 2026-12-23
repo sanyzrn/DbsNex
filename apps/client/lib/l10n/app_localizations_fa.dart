@@ -8068,4 +8068,100 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get captureShowInTimeline => 'نمایش';
+
+  @override
+  String get smoothnessLabTitle => 'آزمایش روانی';
+
+  @override
+  String get smoothnessLabTemporary => 'موقت';
+
+  @override
+  String get smoothnessLabDefault => 'پیش‌فرض';
+
+  @override
+  String get smoothnessLabCustom => 'سفارشی';
+
+  @override
+  String get smoothnessLabInfo =>
+      'ابزار موقت عیب‌یابی برای بررسی روانی باز و بسته‌شدن پنل جزئیات یادداشت. هر تغییر فوراً اعمال می‌شود و منوی نگه‌داشتن و سایر انیمیشن‌ها بدون تغییر می‌مانند.';
+
+  @override
+  String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';
+
+  @override
+  String get smoothnessLabDepthSubtitle =>
+      'عقب‌نشینی و گردشدن گوشه‌های صفحهٔ پشت پنل جزئیات';
+
+  @override
+  String get smoothnessLabBlurTitle => 'بلور افکت عمق';
+
+  @override
+  String get smoothnessLabBlurSubtitle => 'محوکردن بخش قابل‌مشاهدهٔ بالای پنل';
+
+  @override
+  String get smoothnessLabBlurRequiresDepth =>
+      'ابتدا افکت عمق صفحهٔ زیرین را روشن کنید';
+
+  @override
+  String get smoothnessLabOpenDuration => 'مدت بازشدن';
+
+  @override
+  String get smoothnessLabCloseDuration => 'مدت بسته‌شدن';
+
+  @override
+  String smoothnessLabDurationMs(String ms) {
+    return '$ms میلی‌ثانیه';
+  }
+
+  @override
+  String smoothnessLabDefaultValue(String value) {
+    return 'پیش‌فرض: $value';
+  }
+
+  @override
+  String get smoothnessLabCurveTitle => 'منحنی انیمیشن';
+
+  @override
+  String get smoothnessLabCurveCurrent => 'فعلی';
+
+  @override
+  String get smoothnessLabCurveFasterStart => 'سریع‌تر در شروع';
+
+  @override
+  String get smoothnessLabCurveSofterEnd => 'نرم‌تر در پایان';
+
+  @override
+  String get smoothnessLabCurveCurrentDesc =>
+      'منحنی فعلی (easeOutCubic) برای بازشدن و منحنی پیش‌فرض برای بسته‌شدن.';
+
+  @override
+  String get smoothnessLabCurveFasterStartDesc =>
+      'شروع سریع‌تر: حرکت تندتر بلافاصله پس از لمس کارت.';
+
+  @override
+  String get smoothnessLabCurveSofterEndDesc =>
+      'پایان نرم‌تر: توقف تدریجی‌تر و آرام‌تر در انتهای حرکت.';
+
+  @override
+  String get smoothnessLabLoadTitle => 'بارگذاری جزئیات';
+
+  @override
+  String get smoothnessLabLoadImmediate => 'حالت فعلی';
+
+  @override
+  String get smoothnessLabLoadDeferred => 'پس از پایان انیمیشن';
+
+  @override
+  String get smoothnessLabLoadImmediateDesc =>
+      'رفتار فعلی: ساخت کامل محتوای یادداشت در همان فریم اول.';
+
+  @override
+  String get smoothnessLabLoadDeferredDesc =>
+      'نمایش فوری قاب و دکمه‌ها و به‌تعویق‌انداختن ساخت محتوای سنگین تا پایان انیمیشن بازشدن.';
+
+  @override
+  String get smoothnessLabReset => 'بازگشت به پیش‌فرض';
+
+  @override
+  String get smoothnessLabResetDone => 'تنظیمات آزمایش روانی به پیش‌فرض بازگشت';
 }

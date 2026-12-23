@@ -12679,6 +12679,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show'**
   String get captureShowInTimeline;
+
+  /// No description provided for @smoothnessLabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoothness lab'**
+  String get smoothnessLabTitle;
+
+  /// No description provided for @smoothnessLabTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary'**
+  String get smoothnessLabTemporary;
+
+  /// No description provided for @smoothnessLabDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get smoothnessLabDefault;
+
+  /// No description provided for @smoothnessLabCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get smoothnessLabCustom;
+
+  /// No description provided for @smoothnessLabInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.'**
+  String get smoothnessLabInfo;
+
+  /// No description provided for @smoothnessLabDepthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background depth effect'**
+  String get smoothnessLabDepthTitle;
+
+  /// No description provided for @smoothnessLabDepthSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale and round the page behind the detail panel'**
+  String get smoothnessLabDepthSubtitle;
+
+  /// No description provided for @smoothnessLabBlurTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth blur'**
+  String get smoothnessLabBlurTitle;
+
+  /// No description provided for @smoothnessLabBlurSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur the visible area above the panel'**
+  String get smoothnessLabBlurSubtitle;
+
+  /// No description provided for @smoothnessLabBlurRequiresDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on background depth effect first'**
+  String get smoothnessLabBlurRequiresDepth;
+
+  /// No description provided for @smoothnessLabOpenDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Open duration'**
+  String get smoothnessLabOpenDuration;
+
+  /// No description provided for @smoothnessLabCloseDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Close duration'**
+  String get smoothnessLabCloseDuration;
+
+  /// No description provided for @smoothnessLabDurationMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String smoothnessLabDurationMs(String ms);
+
+  /// No description provided for @smoothnessLabDefaultValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: {value}'**
+  String smoothnessLabDefaultValue(String value);
+
+  /// No description provided for @smoothnessLabCurveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation curve'**
+  String get smoothnessLabCurveTitle;
+
+  /// No description provided for @smoothnessLabCurveCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get smoothnessLabCurveCurrent;
+
+  /// No description provided for @smoothnessLabCurveFasterStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Faster start'**
+  String get smoothnessLabCurveFasterStart;
+
+  /// No description provided for @smoothnessLabCurveSofterEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Softer end'**
+  String get smoothnessLabCurveSofterEnd;
+
+  /// No description provided for @smoothnessLabCurveCurrentDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Current curve (easeOutCubic) for open, system decelerate for close.'**
+  String get smoothnessLabCurveCurrentDesc;
+
+  /// No description provided for @smoothnessLabCurveFasterStartDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Emphasized decelerate: quicker launch right after tapping a card.'**
+  String get smoothnessLabCurveFasterStartDesc;
+
+  /// No description provided for @smoothnessLabCurveSofterEndDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'easeOutQuint: longer, gentler settling near the end of the motion.'**
+  String get smoothnessLabCurveSofterEndDesc;
+
+  /// No description provided for @smoothnessLabLoadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detail loading'**
+  String get smoothnessLabLoadTitle;
+
+  /// No description provided for @smoothnessLabLoadImmediate.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get smoothnessLabLoadImmediate;
+
+  /// No description provided for @smoothnessLabLoadDeferred.
+  ///
+  /// In en, this message translates to:
+  /// **'After animation'**
+  String get smoothnessLabLoadDeferred;
+
+  /// No description provided for @smoothnessLabLoadImmediateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Current behavior: builds the full detail body on the first frame.'**
+  String get smoothnessLabLoadImmediateDesc;
+
+  /// No description provided for @smoothnessLabLoadDeferredDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the frame and actions immediately, then builds heavy content after the opening animation finishes.'**
+  String get smoothnessLabLoadDeferredDesc;
+
+  /// No description provided for @smoothnessLabReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to defaults'**
+  String get smoothnessLabReset;
+
+  /// No description provided for @smoothnessLabResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoothness lab reset to defaults'**
+  String get smoothnessLabResetDone;
 }
 
 class _AppLocalizationsDelegate
