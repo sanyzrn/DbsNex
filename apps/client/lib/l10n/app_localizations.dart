@@ -12725,7 +12725,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabBlurTitle.
   ///
   /// In en, this message translates to:
-  /// **'Depth blur'**
+  /// **'Background blur'**
   String get smoothnessLabBlurTitle;
 
   /// No description provided for @smoothnessLabBlurSubtitle.
@@ -12733,12 +12733,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blur the visible area above the panel'**
   String get smoothnessLabBlurSubtitle;
-
-  /// No description provided for @smoothnessLabBlurRequiresDepth.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on background depth effect first'**
-  String get smoothnessLabBlurRequiresDepth;
 
   /// No description provided for @smoothnessLabOpenDuration.
   ///
@@ -12847,6 +12841,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smoothness lab reset to defaults'**
   String get smoothnessLabResetDone;
+
+  /// No description provided for @smoothnessLabMeasure.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure lag'**
+  String get smoothnessLabMeasure;
+
+  /// No description provided for @smoothnessLabMeasureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Returns to Home and opens a text note automatically for about 30 seconds. Keep the app in front and do not touch the screen. No settings or notes are changed.'**
+  String get smoothnessLabMeasureHint;
+
+  /// No description provided for @smoothnessLabMeasureUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a text note without a reminder to Home and enable normal motion and contrast before measuring.'**
+  String get smoothnessLabMeasureUnavailable;
+
+  /// No description provided for @smoothnessLabMeasureInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement interrupted. Return to the lab and try again.'**
+  String get smoothnessLabMeasureInterrupted;
 }
 
 class _AppLocalizationsDelegate

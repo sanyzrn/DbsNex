@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Smoothness lab** — Depth and blur can be switched independently, and an on-device diagnostic reports opening and closing frame timings separately.
+
 <!-- Add user-facing changes here. -->
 
 ## v2.13.5

@@ -85,6 +85,7 @@ class SettingsSheet extends StatelessWidget {
     required this.services,
     required this.preferences,
     this.updates,
+    this.onMeasureSmoothness,
   });
 
   final NexServices services;
@@ -92,6 +93,7 @@ class SettingsSheet extends StatelessWidget {
 
   /// Null in tests that do not care about updates.
   final UpdateService? updates;
+  final VoidCallback? onMeasureSmoothness;
 
   @override
   Widget build(BuildContext context) {
@@ -747,7 +749,10 @@ class SettingsSheet extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             NexPageRoute<void>(
-              builder: (_) => SmoothnessLabScreen(preferences: preferences),
+              builder: (_) => SmoothnessLabScreen(
+                preferences: preferences,
+                onMeasure: onMeasureSmoothness,
+              ),
             ),
           ),
         ),

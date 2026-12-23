@@ -541,7 +541,7 @@ extension _TimelineNoteActions on TimelineScreenState {
   /// off the same touch. The first tap while something is open now only
   /// closes it; opening a note takes its own, second tap.
   void _tapNote(Note note) {
-    if (_claimedByOverlay()) return;
+    if (_measuringSmoothness || _claimedByOverlay()) return;
     if (_selecting) return _toggleSelected(note);
     // Looked at: the bell stops, and its notification leaves the shade.
     unawaited(widget.services.answerRinging(note.id));

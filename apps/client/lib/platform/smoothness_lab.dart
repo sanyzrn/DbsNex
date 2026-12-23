@@ -73,7 +73,7 @@ class NexSmoothnessLabConfig {
       curve == NexSmoothnessCurve.current &&
       loadMode == NexDetailLoadMode.immediate;
 
-  bool get effectiveDepthBlur => depthEnabled && depthBlurEnabled;
+  bool get effectiveDepthBlur => depthBlurEnabled;
 
   Curve get openCurve => switch (curve) {
     NexSmoothnessCurve.current => NexMotion.curve,

@@ -8093,14 +8093,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'عقب‌نشینی و گردشدن گوشه‌های صفحهٔ پشت پنل جزئیات';
 
   @override
-  String get smoothnessLabBlurTitle => 'بلور افکت عمق';
+  String get smoothnessLabBlurTitle => 'بلور صفحهٔ زیرین';
 
   @override
   String get smoothnessLabBlurSubtitle => 'محوکردن بخش قابل‌مشاهدهٔ بالای پنل';
-
-  @override
-  String get smoothnessLabBlurRequiresDepth =>
-      'ابتدا افکت عمق صفحهٔ زیرین را روشن کنید';
 
   @override
   String get smoothnessLabOpenDuration => 'مدت بازشدن';
@@ -8164,4 +8160,19 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabResetDone => 'تنظیمات آزمایش روانی به پیش‌فرض بازگشت';
+
+  @override
+  String get smoothnessLabMeasure => 'اندازه‌گیری لگ';
+
+  @override
+  String get smoothnessLabMeasureHint =>
+      'به خانه برمی‌گردد و حدود ۳۰ ثانیه یک یادداشت متنی را خودکار باز و بسته می‌کند. در این مدت از برنامه خارج نشوید و صفحه را لمس نکنید. هیچ تنظیم یا یادداشتی تغییر نمی‌کند.';
+
+  @override
+  String get smoothnessLabMeasureUnavailable =>
+      'برای اندازه‌گیری، یک یادداشت متنی بدون یادآور در خانه داشته باشید و حرکت و کنتراست را در حالت عادی قرار دهید.';
+
+  @override
+  String get smoothnessLabMeasureInterrupted =>
+      'اندازه‌گیری متوقف شد. دوباره از آزمایش روانی شروع کنید.';
 }

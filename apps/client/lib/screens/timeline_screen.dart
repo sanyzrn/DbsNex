@@ -1,6 +1,7 @@
 import '../platform/crash_reporter.dart';
 
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -61,6 +62,7 @@ import '../platform/model_install_controller.dart';
 import '../platform/link_art.dart';
 import '../platform/link_capture_preview.dart';
 import '../platform/nex_preferences.dart';
+import '../platform/smoothness_measurement.dart';
 import '../platform/metrics.dart';
 import 'timeline/timeline_date_groups.dart';
 import 'timeline/timeline_model.dart';
@@ -152,6 +154,7 @@ part 'timeline/timeline_note_actions.dart';
 part 'timeline/timeline_navigation.dart';
 part 'timeline/timeline_layout.dart';
 part 'timeline/timeline_note_depth.dart';
+part 'timeline/timeline_smoothness_measurement.dart';
 part 'timeline/timeline_home_chrome.dart';
 part 'timeline/timeline_dock_slot.dart';
 part 'timeline/timeline_scroll.dart';
@@ -214,6 +217,8 @@ class TimelineScreenState extends _TimelineStateBase
 
   @visibleForTesting
   TimelineModel get model => _model;
+
+  bool _measuringSmoothness = false;
 
   final _rowsCache = _TimelineRowsCache();
 
