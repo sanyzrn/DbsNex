@@ -22,6 +22,14 @@ class NexNoteDepthSurface extends StatefulWidget {
 }
 
 class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
+  /// A gaussian of a fraction of a pixel softens nothing a person can see.
+  /// Below this sigma the blur layer is left out of the frame entirely: a
+  /// `BackdropFilter` costs a readback and a filter pass of the whole
+  /// exposed area even at sigma 0, and the rise's first frames and the
+  /// exit's last ones — exactly when the exposed area is largest — would
+  /// pay it to move no pixel by a visible amount.
+  static const _visibleBlurSigma = 0.1;
+
   Animation<double>? _animation;
   Size _cover = Size.zero;
 
@@ -94,10 +102,11 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         // the background is still exposed, when blur has the most work to do.
         final lift = NexMotion.curve.transform(progress);
         final focus = NexMotion.moveCurve.transform(progress);
+        final sigma = 2.5 * focus;
         final scale = 1 - .035 * lift;
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
         const corner = (NexRadius.xl + NexRadius.pill) / 2;
-        final blur = focus > 0 && !highContrast;
+        final blur = sigma >= _visibleBlurSigma && !highContrast;
         // Keep the blur clip strictly at or below the sheet's actual top edge
         // on every frame:
         // - Uninterrupted initial rise uses `NexMotion.curve` (`lift`).
@@ -151,8 +160,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
                         child: BackdropFilter(
                           key: const ValueKey('note-depth-blur'),
                           filter: ui.ImageFilter.blur(
-                            sigmaX: 2.5 * focus,
-                            sigmaY: 2.5 * focus,
+                            sigmaX: sigma,
+                            sigmaY: sigma,
                             tileMode: ui.TileMode.clamp,
                           ),
                           child: const SizedBox.expand(),

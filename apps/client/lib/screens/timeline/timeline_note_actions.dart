@@ -572,7 +572,11 @@ extension _TimelineNoteActions on TimelineScreenState {
   Future<void> _openNoteById(String noteId) async {
     final known = _model.byId(noteId);
     if (known != null) return _openNote(known);
-    await _showTimelineNote(noteId);
+    final opened = await _showTimelineNote(noteId);
+    // The 220ms the sheet spends leaving are the screen's own; the row read
+    // and the timeline refresh its answer can trigger used to land inside
+    // them and rebuild rows behind the falling sheet.
+    await opened.closed;
     if (!mounted) return;
     // Opened and closed after a "remove when done" reminder rang (2.8.4).
     if (await widget.services.clearAnswered(noteId)) return;
@@ -628,7 +632,7 @@ extension _TimelineNoteActions on TimelineScreenState {
     bool edit = false,
     NexHoldAction? run,
   }) async {
-    final result = await _showTimelineNote(
+    final (result: result, :closed) = await _showTimelineNote(
       note.id,
       note: note,
       edit: edit,
@@ -640,6 +644,12 @@ extension _TimelineNoteActions on TimelineScreenState {
       if (mounted && _searching) await _search.run();
       return;
     }
+    // Let the sheet finish leaving before reading the row back: the read
+    // and the timeline refresh it may decide on used to fire the moment the
+    // pop started, and a rebuild landing behind the sheet mid-fall is a
+    // dropped frame in exactly the frames people watch.
+    await closed;
+    if (!mounted) return;
     // Read the row once: answers both the "remove when done" reminder check
     // and whether a metadata-only edit inside the sheet requires refreshing
     // the timeline.
@@ -661,7 +671,9 @@ extension _TimelineNoteActions on TimelineScreenState {
     if (mounted && _searching) await _search.run();
   }
 
-  Future<DetailResult?> _showTimelineNote(
+  /// What [_showTimelineNote] hands back: the sheet's answer, and the future
+  /// that ends when its exit animation has finished leaving the screen.
+  Future<({DetailResult? result, Future<Object?>? closed})> _showTimelineNote(
     String id, {
     Note? note,
     bool edit = false,
@@ -694,7 +706,7 @@ extension _TimelineNoteActions on TimelineScreenState {
     unawaited(
       _markAfterSheetCloses(result == DetailResult.deleted ? null : id, closed),
     );
-    return result;
+    return (result: result, closed: closed);
   }
 
   Future<void> _markAfterSheetCloses(

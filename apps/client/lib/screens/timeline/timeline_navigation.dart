@@ -419,7 +419,8 @@ extension _TimelineNavigation on TimelineScreenState {
     }
     // Opening from a duplicate prompt does not answer a ringing reminder or
     // clear a note whose reminder was marked "remove when done".
-    final result = await _showTimelineNote(id, note: note);
+    final opened = await _showTimelineNote(id, note: note);
+    final result = opened.result;
     if (mounted && result == DetailResult.deleted && note != null) {
       await deleteWithUndo(note);
     }
