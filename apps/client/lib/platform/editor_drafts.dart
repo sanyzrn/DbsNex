@@ -24,16 +24,55 @@ class EditorDrafts {
   }
 
   final _soon = <String, Map<String, dynamic>>{};
+  final _textGeneration = <String, int>{};
   Timer? _timer;
 
-  /// [write], at most once per 300 ms: the editors call this on every
-  /// keystroke, and a synchronous write and fsync per character was a
-  /// dropped frame while typing on slow storage (PERF-03). [read] sees the
-  /// waiting value; [flushPending] writes at once, as the app does when it
-  /// goes to the background.
+  /// [write], at most once per 300 ms, flushed off the UI isolate so typing
+  /// and crop-handle drags never block on a synchronous fsync (PERF-03).
+  /// [read] sees the waiting value; [flushPending] writes synchronously when
+  /// the app moves to the background or a sheet closes.
   void writeSoon(String key, Map<String, dynamic> value) {
     _soon[key] = value;
-    _timer ??= Timer(const Duration(milliseconds: 300), flushPending);
+    _textGeneration[key] = (_textGeneration[key] ?? 0) + 1;
+    _timer ??= Timer(const Duration(milliseconds: 300), _flushSoonAsync);
+  }
+
+  void _flushSoonAsync() {
+    _timer = null;
+    final entries = [
+      for (final entry in _soon.entries)
+        (
+          key: entry.key,
+          value: entry.value,
+          generation: _textGeneration[entry.key] ?? 0,
+        ),
+    ];
+    for (final entry in entries) {
+      unawaited(_writeAsync(entry.key, entry.value, entry.generation));
+    }
+  }
+
+  Future<void> _writeAsync(
+    String key,
+    Map<String, dynamic> value,
+    int generation,
+  ) async {
+    final file = _file(key);
+    final staging = File('${file.path}.$generation.tmp');
+    try {
+      await file.parent.create(recursive: true);
+      await staging.writeAsString(jsonEncode(value), flush: true);
+      if (_textGeneration[key] == generation) {
+        staging.renameSync(file.path);
+        _soon.remove(key);
+      }
+    } catch (_) {
+      // Keep the latest value in memory for the next flush or lifecycle pause.
+    } finally {
+      try {
+        if (staging.existsSync()) staging.deleteSync();
+      } catch (_) {}
+    }
   }
 
   /// Writes every draft [writeSoon] is still holding.
@@ -54,6 +93,7 @@ class EditorDrafts {
   }
 
   void write(String key, Map<String, dynamic> value) {
+    _textGeneration[key] = (_textGeneration[key] ?? 0) + 1;
     final file = _file(key);
     file.parent.createSync(recursive: true);
     final staging = File('${file.path}.tmp');
@@ -67,6 +107,14 @@ class EditorDrafts {
   Uint8List? readImage(String key) {
     try {
       return File('${_file(key).path}.image').readAsBytesSync();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> readImageAsync(String key) async {
+    try {
+      return await File('${_file(key).path}.image').readAsBytes();
     } catch (_) {
       return null;
     }
@@ -98,6 +146,7 @@ class EditorDrafts {
 
   void clear(String key) {
     _soon.remove(key);
+    _textGeneration[key] = (_textGeneration[key] ?? 0) + 1;
     _imageGeneration[key] = (_imageGeneration[key] ?? 0) + 1;
     final file = _file(key);
     // The staging files a crash or a racing write can leave behind are not

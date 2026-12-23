@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+import 'nex_preferences.dart';
+
+/// Animation curves exposed by the temporary Smoothness lab.
+enum NexSmoothnessCurve {
+  current,
+  fasterStart,
+  softerEnd;
+
+  String get wireName => switch (this) {
+    NexSmoothnessCurve.current => 'current',
+    NexSmoothnessCurve.fasterStart => 'faster_start',
+    NexSmoothnessCurve.softerEnd => 'softer_end',
+  };
+
+  static NexSmoothnessCurve fromWire(String? value) => switch (value) {
+    'faster_start' => NexSmoothnessCurve.fasterStart,
+    'softer_end' => NexSmoothnessCurve.softerEnd,
+    _ => NexSmoothnessCurve.current,
+  };
+}
+
+/// How the note detail panel builds its body while opening.
+enum NexDetailLoadMode {
+  immediate,
+  deferredHeavy;
+
+  String get wireName => switch (this) {
+    NexDetailLoadMode.immediate => 'immediate',
+    NexDetailLoadMode.deferredHeavy => 'deferred_heavy',
+  };
+
+  static NexDetailLoadMode fromWire(String? value) => switch (value) {
+    'deferred_heavy' => NexDetailLoadMode.deferredHeavy,
+    _ => NexDetailLoadMode.immediate,
+  };
+}
+
+/// Temporary diagnostic settings for note-detail open/close smoothness.
+///
+/// Defaults match production behavior exactly.
+@immutable
+class NexSmoothnessLabConfig {
+  const NexSmoothnessLabConfig({
+    this.depthEnabled = true,
+    this.depthBlurEnabled = true,
+    this.openDurationMs = defaultOpenDurationMs,
+    this.closeDurationMs = defaultCloseDurationMs,
+    this.curve = NexSmoothnessCurve.current,
+    this.loadMode = NexDetailLoadMode.immediate,
+  });
+
+  static const int defaultOpenDurationMs = 300;
+  static const int defaultCloseDurationMs = 220;
+  static const int minDurationMs = 150;
+  static const int maxDurationMs = 450;
+  static const int durationStepMs = 10;
+
+  final bool depthEnabled;
+  final bool depthBlurEnabled;
+  final int openDurationMs;
+  final int closeDurationMs;
+  final NexSmoothnessCurve curve;
+  final NexDetailLoadMode loadMode;
+
+  bool get isDefault =>
+      depthEnabled &&
+      depthBlurEnabled &&
+      openDurationMs == defaultOpenDurationMs &&
+      closeDurationMs == defaultCloseDurationMs &&
+      curve == NexSmoothnessCurve.current &&
+      loadMode == NexDetailLoadMode.immediate;
+
+  bool get effectiveDepthBlur => depthEnabled && depthBlurEnabled;
+
+  Curve get openCurve => switch (curve) {
+    NexSmoothnessCurve.current => NexMotion.curve,
+    NexSmoothnessCurve.fasterStart => Easing.emphasizedDecelerate,
+    NexSmoothnessCurve.softerEnd => Curves.easeOutQuint,
+  };
+
+  Curve? get reverseCurve => switch (curve) {
+    NexSmoothnessCurve.current => NexMotion.sheet.reverseCurve,
+    NexSmoothnessCurve.fasterStart => Easing.emphasizedDecelerate,
+    NexSmoothnessCurve.softerEnd => Curves.easeOutQuint,
+  };
+
+  AnimationStyle get sheetAnimationStyle {
+    if (openDurationMs == defaultOpenDurationMs &&
+        closeDurationMs == defaultCloseDurationMs &&
+        curve == NexSmoothnessCurve.current) {
+      return NexMotion.sheet;
+    }
+    return AnimationStyle(
+      duration: Duration(milliseconds: openDurationMs),
+      reverseDuration: Duration(milliseconds: closeDurationMs),
+      curve: openCurve,
+      reverseCurve: reverseCurve,
+    );
+  }
+
+  NexSmoothnessLabConfig copyWith({
+    bool? depthEnabled,
+    bool? depthBlurEnabled,
+    int? openDurationMs,
+    int? closeDurationMs,
+    NexSmoothnessCurve? curve,
+    NexDetailLoadMode? loadMode,
+  }) => NexSmoothnessLabConfig(
+    depthEnabled: depthEnabled ?? this.depthEnabled,
+    depthBlurEnabled: depthBlurEnabled ?? this.depthBlurEnabled,
+    openDurationMs: openDurationMs ?? this.openDurationMs,
+    closeDurationMs: closeDurationMs ?? this.closeDurationMs,
+    curve: curve ?? this.curve,
+    loadMode: loadMode ?? this.loadMode,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NexSmoothnessLabConfig &&
+          other.depthEnabled == depthEnabled &&
+          other.depthBlurEnabled == depthBlurEnabled &&
+          other.openDurationMs == openDurationMs &&
+          other.closeDurationMs == closeDurationMs &&
+          other.curve == curve &&
+          other.loadMode == loadMode;
+
+  @override
+  int get hashCode => Object.hash(
+    depthEnabled,
+    depthBlurEnabled,
+    openDurationMs,
+    closeDurationMs,
+    curve,
+    loadMode,
+  );
+}
+
+/// Provides live [NexSmoothnessLabConfig] without registering rebuild
+/// dependencies on callers such as `TimelineScreen` or `NexApp`.
+class NexSmoothnessLabScope extends InheritedWidget {
+  const NexSmoothnessLabScope({
+    super.key,
+    required this.preferences,
+    required super.child,
+  }) : config = null;
+
+  const NexSmoothnessLabScope.value({
+    super.key,
+    required this.config,
+    required super.child,
+  }) : preferences = null;
+
+  final NexPreferences? preferences;
+  final NexSmoothnessLabConfig? config;
+
+  static NexSmoothnessLabConfig? maybeOf(BuildContext context) {
+    final scope = context
+        .getInheritedWidgetOfExactType<NexSmoothnessLabScope>();
+    return scope?.config ?? scope?.preferences?.smoothnessLab;
+  }
+
+  static NexSmoothnessLabConfig of(BuildContext context) =>
+      maybeOf(context) ?? const NexSmoothnessLabConfig();
+
+  @override
+  bool updateShouldNotify(NexSmoothnessLabScope oldWidget) =>
+      preferences != oldWidget.preferences || config != oldWidget.config;
+}

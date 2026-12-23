@@ -39,20 +39,17 @@ class CommitReceipt extends StatefulWidget {
 
 class _CommitReceiptState extends State<CommitReceipt>
     with SingleTickerProviderStateMixin {
-  // Created here rather than lazily. Every card except the one just captured
-  // is inactive, so `build` returns the child without ever touching the
-  // controller — which made `dispose` the first access, creating a ticker
-  // against an element that had already been deactivated.
-  late final AnimationController _fade;
+  AnimationController? _fade;
+
+  AnimationController _ensureFade() => _fade ??= AnimationController(
+    vsync: this,
+    duration: NexMotion.receipt,
+    value: widget.active ? 1 : 0,
+  );
 
   @override
   void initState() {
     super.initState();
-    _fade = AnimationController(
-      vsync: this,
-      duration: NexMotion.receipt,
-      value: widget.active ? 1 : 0,
-    );
     if (widget.active) _start();
   }
 
@@ -63,6 +60,7 @@ class _CommitReceiptState extends State<CommitReceipt>
   }
 
   void _start() {
+    final fade = _ensureFade();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (MediaQuery.disableAnimationsOf(context)) {
@@ -71,7 +69,7 @@ class _CommitReceiptState extends State<CommitReceipt>
         widget.onDone();
         return;
       }
-      _fade.reverse(from: 1).whenComplete(() {
+      fade.reverse(from: 1).whenComplete(() {
         if (mounted) widget.onDone();
       });
     });
@@ -79,7 +77,7 @@ class _CommitReceiptState extends State<CommitReceipt>
 
   @override
   void dispose() {
-    _fade.dispose();
+    _fade?.dispose();
     super.dispose();
   }
 
@@ -99,7 +97,7 @@ class _CommitReceiptState extends State<CommitReceipt>
           start: insets.left,
           child: IgnorePointer(
             child: FadeTransition(
-              opacity: _fade,
+              opacity: _ensureFade(),
               child: Container(
                 width: 3,
                 decoration: BoxDecoration(

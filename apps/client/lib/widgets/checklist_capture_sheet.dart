@@ -117,6 +117,8 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
       }
     }
     _lastText = _text.text;
+    _itemCount = ValueNotifier<int>(_countItems(_lastText));
+    _dirty = _lastText != _savedText;
     _text.addListener(_onChanged);
   }
 
@@ -127,6 +129,7 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
     // pending draft and cancel its timer, the same as the note and snippet
     // editors, so recovery survives closing the sheet entirely.
     widget.preferences.editorDrafts?.flushPending();
+    _itemCount.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -143,20 +146,61 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
   /// The note editor has carried this shape since v1.13.0; this is the last
   /// of the stragglers.
   String _lastText = '';
+  late final ValueNotifier<int> _itemCount;
+  bool _dirty = false;
+
+  static int _countItems(String text) {
+    if (text.isEmpty) return 0;
+    var count = 0;
+    var lineHasText = false;
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit == 0x0A || unit == 0x0D) {
+        if (lineHasText) {
+          count++;
+          lineHasText = false;
+        }
+        continue;
+      }
+      if (!lineHasText && unit != 0x20 && unit != 0x09) {
+        final isSpace =
+            unit == 0x85 ||
+            unit == 0xA0 ||
+            unit == 0x1680 ||
+            (unit >= 0x2000 && unit <= 0x200A) ||
+            unit == 0x2028 ||
+            unit == 0x2029 ||
+            unit == 0x202F ||
+            unit == 0x205F ||
+            unit == 0x3000 ||
+            unit == 0xFEFF;
+        if (!isSpace) lineHasText = true;
+      }
+    }
+    if (lineHasText) count++;
+    return count;
+  }
 
   void _onChanged() {
-    if (_closing || _text.text == _lastText) return;
+    if (_closing) return;
+    final text = _text.text;
+    if (text == _lastText) return;
+    _lastText = text;
     // The items as they were saved. Back at them, there is nothing unsaved
     // to recover; clearing the draft here is what keeps a stale one from
     // resurfacing the next time the list is opened.
-    if (_text.text == _savedText) {
+    if (text == _savedText) {
       widget.preferences.editorDrafts?.clear(_draftKey);
     } else {
-      widget.preferences.editorDrafts?.writeSoon(_draftKey, {
-        'text': _text.text,
-      });
+      widget.preferences.editorDrafts?.writeSoon(_draftKey, {'text': text});
     }
-    setState(() => _lastText = _text.text);
+    _itemCount.value = _countItems(text);
+    final nextDirty = text != _savedText;
+    if (_editing && nextDirty != _dirty) {
+      setState(() => _dirty = nextDirty);
+    } else {
+      _dirty = nextDirty;
+    }
   }
 
   bool get _editing => widget.initial != null;
@@ -187,7 +231,6 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final count = _items.length;
     final body = NexSheetBody(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -206,13 +249,17 @@ class _ChecklistCaptureSheetState extends State<ChecklistCaptureSheet>
               ),
               // Beside the title it counts (UX-07). No × here: like every
               // sheet it closes by swipe, by a tap outside, or by back.
-              if (count > 0)
-                Text(
-                  l10n.checklistItemCount(count),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+              ValueListenableBuilder<int>(
+                valueListenable: _itemCount,
+                builder: (context, count, _) => count == 0
+                    ? const SizedBox.shrink()
+                    : Text(
+                        l10n.checklistItemCount(count),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+              ),
             ],
           ),
           const SizedBox(height: NexSpacing.sm),

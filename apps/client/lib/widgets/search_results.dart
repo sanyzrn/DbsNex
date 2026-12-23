@@ -380,29 +380,32 @@ class _Arrive extends StatefulWidget {
 }
 
 class _ArriveState extends State<_Arrive> with SingleTickerProviderStateMixin {
-  late final AnimationController _in = AnimationController(
-    vsync: this,
-    duration: NexMotion.enter,
-  );
+  AnimationController? _in;
   Timer? _wait;
   bool _started = false;
+  bool _instant = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _in.value = 1;
+    // A short cascade down the first screenful; past it, at once — no delay,
+    // no timer, and no AnimationController ticker allocated while scrolling.
+    if (MediaQuery.disableAnimationsOf(context) || widget.index > 8) {
+      _instant = true;
       return;
     }
-    // A short cascade down the first screenful; past it, at once.
-    final delay = NexMotion.fast ~/ 3 * widget.index.clamp(0, 8);
+    final controller = _in = AnimationController(
+      vsync: this,
+      duration: NexMotion.enter,
+    );
+    final delay = NexMotion.fast ~/ 3 * widget.index;
     if (delay == Duration.zero) {
-      unawaited(_in.forward());
+      unawaited(controller.forward());
     } else {
       _wait = Timer(delay, () {
-        if (mounted) unawaited(_in.forward());
+        if (mounted) unawaited(controller.forward());
       });
     }
   }
@@ -410,23 +413,30 @@ class _ArriveState extends State<_Arrive> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _wait?.cancel();
-    _in.dispose();
+    _in?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _in,
-    builder: (context, child) {
-      final t = NexMotion.curve.transform(_in.value);
-      return Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, 14 * (1 - t)),
-          child: child,
-        ),
-      );
-    },
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    final controller = _in;
+    if (_instant || controller == null || controller.isCompleted) {
+      return widget.child;
+    }
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        if (controller.isCompleted) return child!;
+        final t = NexMotion.curve.transform(controller.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 14 * (1 - t)),
+            child: child,
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
 }

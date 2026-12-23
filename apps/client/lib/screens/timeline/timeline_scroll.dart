@@ -3,6 +3,28 @@ part of '../timeline_screen.dart';
 /// What the list's own movement does to the screen around it: the scroll
 /// tick, the window of notes, the day chip, and the dock stepping back.
 /// Split out of timeline_screen.dart, which was at the size limit.
+mixin _TimelineScrollFields on _TimelineStateBase {
+  final ValueNotifier<int> _frameReclip = ValueNotifier<int>(0);
+  double? _lastClipTagTop;
+  double _lastClipScrollOffset = 0;
+  double? _tagPinOffset;
+
+  /// Where the list was when it last buzzed.
+  double _lastTickOffset = 0;
+  static const _scrollTickDistance = 64.0;
+  static const _trimBelow = 1500.0;
+
+  /// The pinch's fingers, while they are down. See `_pinchMove`.
+  final _pinchPointers = <int, Offset>{};
+  final _pinchNotePointers = <int>{};
+
+  /// More than one finger has touched the list since it was last empty of
+  /// fingers. Keep the list still until all fingers lift.
+  bool _multiTouch = false;
+  double? _pinchDistance;
+  bool _pinchApplied = false;
+}
+
 extension _TimelineScroll on TimelineScreenState {
   void _scrollToTop() {
     if (widget.locked || _searching || _claimedByOverlay()) return;
@@ -29,7 +51,7 @@ extension _TimelineScroll on TimelineScreenState {
     if (notification.depth != 0) return false;
     // A scroll that has come to rest near the top, however it got there.
     if (notification is ScrollEndNotification &&
-        notification.metrics.pixels < TimelineScreenState._trimBelow &&
+        notification.metrics.pixels < _TimelineScrollFields._trimBelow &&
         !_searching) {
       _model.trimWindow();
     }
@@ -42,18 +64,18 @@ extension _TimelineScroll on TimelineScreenState {
     // longer needed, so it stops costing every change a full re-read.
     // Only for a finger moving it up: a scroll the app starts itself (to a
     // reminder's note, say) passes through here on its way down.
-    if (offset < TimelineScreenState._trimBelow &&
+    if (offset < _TimelineScrollFields._trimBelow &&
         !_searching &&
         notification.dragDetails != null &&
         (notification.scrollDelta ?? 0) < 0) {
       _model.trimWindow();
     }
     final travelled = (offset - _lastTickOffset).abs();
-    if (travelled < TimelineScreenState._scrollTickDistance) return false;
+    if (travelled < _TimelineScrollFields._scrollTickDistance) return false;
     // A jump this large is not a finger — it is the list being replaced
     // under one, which happens every time search opens or a filter changes.
     // Re-anchor silently rather than buzzing at a scroll nobody performed.
-    final jumped = travelled > TimelineScreenState._scrollTickDistance * 8;
+    final jumped = travelled > _TimelineScrollFields._scrollTickDistance * 8;
     _lastTickOffset = offset;
     if (!jumped) nexTick();
     return false;

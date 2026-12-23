@@ -59,7 +59,7 @@ mixin _AppearancePreferences on _PreferencesStore {
   String get effectiveThemePreset {
     if (!nexThemePresetsAvailable) return 'classic';
     final id = themePreset;
-    return nexThemePresets.any((p) => p.id == id) ? id : 'classic';
+    return nexHasThemePreset(id) ? id : 'classic';
   }
 
   Future<void> setThemePreset(String value, {bool resetAccent = false}) async {

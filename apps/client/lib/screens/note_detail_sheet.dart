@@ -83,6 +83,7 @@ part 'note_detail/detail_media.dart';
 part 'note_detail/detail_bodies.dart';
 part 'note_detail/detail_documents.dart';
 part 'note_detail/detail_actions.dart';
+part 'note_detail/detail_action_list.dart';
 part 'note_detail/detail_ai_panel.dart';
 part 'note_detail/detail_ai_widgets.dart';
 part 'note_detail/detail_type_body.dart';
@@ -220,13 +221,62 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<List<Note>>? _linkDetailsSub;
 
+  bool _heavyReady = false;
+  bool _openGateAttached = false;
+  Animation<double>? _openAnimation;
+  AnimationStatusListener? _openStatusListener;
+
+  NexSmoothnessLabConfig _smoothnessLab(BuildContext context) =>
+      NexSmoothnessLabScope.maybeOf(context) ??
+      widget.preferences?.smoothnessLab ??
+      const NexSmoothnessLabConfig();
+
+  void _detachOpenGate() {
+    final animation = _openAnimation;
+    final listener = _openStatusListener;
+    if (animation != null && listener != null) {
+      animation.removeStatusListener(listener);
+    }
+    _openAnimation = null;
+    _openStatusListener = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_openGateAttached) return;
+    _openGateAttached = true;
+    final lab = _smoothnessLab(context);
+    if (lab.loadMode != NexDetailLoadMode.deferredHeavy ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _heavyReady = true;
+      _maybeInitPlayer();
+      return;
+    }
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.status == AnimationStatus.completed) {
+      _heavyReady = true;
+      _maybeInitPlayer();
+      return;
+    }
+    _openAnimation = animation;
+    _openStatusListener = (status) {
+      if (status != AnimationStatus.completed) return;
+      _detachOpenGate();
+      if (!mounted || _heavyReady) return;
+      setState(() => _heavyReady = true);
+      _maybeInitPlayer();
+    };
+    animation.addStatusListener(_openStatusListener!);
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.initialNote case final note? when note.id == widget.noteId) {
       _note = note;
     }
-    final initialRead = _reload();
+    final initialRead = _reload(deferRebuild: true);
     _linkDetailsSub = widget.services.libraryRefreshes.listen((notes) {
       final current = _note;
       if (!mounted || current == null || current.type != NoteType.link) return;
@@ -313,6 +363,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
 
   @override
   void dispose() {
+    _detachOpenGate();
     _stateSub?.cancel();
     _linkDetailsSub?.cancel();
     _player?.dispose();
@@ -320,7 +371,29 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     super.dispose();
   }
 
-  Future<void> _reload() async {
+  void _maybeInitPlayer() {
+    if (!_heavyReady) return;
+    final note = _note;
+    if (note == null ||
+        note.mediaUri == null ||
+        _player != null ||
+        _playerLoading ||
+        _playerFailed) {
+      return;
+    }
+    final playable =
+        note.type == NoteType.voice ||
+        (note.type == NoteType.file &&
+            NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
+                NexFileKind.audio);
+    if (playable) {
+      unawaited(
+        _initPlayer(note.mediaUri!, voice: note.type == NoteType.voice),
+      );
+    }
+  }
+
+  Future<void> _reload({bool deferRebuild = false}) async {
     // Together rather than one after another: three round trips to the
     // database worker, none of which needs another's answer.
     final (loaded, threads, attachments) = await (
@@ -353,7 +426,7 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
         sameAttachments &&
         !(_translationRequested && _translationText != source);
     if (!unchanged) {
-      setState(() {
+      void apply() {
         _probedMediaUri = null;
         _note = loaded;
         if (loaded != null) {
@@ -365,28 +438,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
         }
         _threads = threads;
         if (!sameAttachments) _attachments = attachments;
-      });
+      }
+
+      if (deferRebuild && !_heavyReady && _note != null) {
+        apply();
+      } else {
+        setState(apply);
+      }
     }
-    final note = _note;
     // A voice note, and now a music file someone shared in as well. Both are a
     // path to something the bundled player already decodes, and there was
     // never a reason for the second to be a filename and a byte count.
-    if (note != null &&
-        note.mediaUri != null &&
-        _player == null &&
-        !_playerLoading &&
-        !_playerFailed) {
-      final playable =
-          note.type == NoteType.voice ||
-          (note.type == NoteType.file &&
-              NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
-                  NexFileKind.audio);
-      if (playable) {
-        unawaited(
-          _initPlayer(note.mediaUri!, voice: note.type == NoteType.voice),
-        );
-      }
-    }
+    _maybeInitPlayer();
   }
 
   /// One player per sheet. A note just recorded reloads several times while
@@ -396,7 +459,10 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
   Future<void> _initPlayer(String uri, {bool voice = false}) async {
     // The sheet has its own player; one played from a card stops for it.
     unawaited(NexCardAudio.instance.stop());
-    if (!File(uri).existsSync()) {
+    final exists = _probedMediaUri == uri
+        ? _probedMediaExists
+        : _probeMedia(uri, checkImageHeader: false).exists;
+    if (!exists) {
       setState(() => _playerFailed = true);
       return;
     }
@@ -470,16 +536,20 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     // (2.3.3): what changes it, schedules it or asks AI about it waits.
     final archived = note.isSetAside();
     final isText = note.type == NoteType.text && !archived;
-    final snippet = note.type == NoteType.text ? _snippetFor(note) : null;
+    final snippet = !_heavyReady || note.type != NoteType.text
+        ? null
+        : _snippetFor(note);
     final isImageCandidate =
         note.type == NoteType.photo ||
         (note.type == NoteType.file &&
             NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType) ==
                 NexFileKind.image);
-    final media = _probeMedia(
-      note.mediaUri,
-      checkImageHeader: isImageCandidate && !archived,
-    );
+    final media = !_heavyReady
+        ? (exists: false, bytes: 0, isImage: false)
+        : _probeMedia(
+            note.mediaUri,
+            checkImageHeader: isImageCandidate && !archived,
+          );
     final hasMedia = media.exists;
     final copyable = _hasCopyableText(note, snippet);
     // A text-only note exports the same source it copies. Generate the file
@@ -522,15 +592,23 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             // A long note's sheet is almost entirely content, so the handle
             // at the top was the only part of it that could be dragged shut.
             child: NexDismissOnOverscroll(
-              child: _detailScroll(
-                context,
-                note,
-                l10n,
-                archived: archived,
-                snippet: snippet,
-                mediaExists: hasMedia,
-                mediaBytes: media.bytes,
-              ),
+              child: !_heavyReady
+                  ? _deferredDetailScroll(
+                      context,
+                      note,
+                      l10n,
+                      archived: archived,
+                      screenHeight: screenHeight,
+                    )
+                  : _detailScroll(
+                      context,
+                      note,
+                      l10n,
+                      archived: archived,
+                      snippet: snippet,
+                      mediaExists: hasMedia,
+                      mediaBytes: media.bytes,
+                    ),
             ),
           ),
           // The actions are pinned below the scroll rather than sitting at the
@@ -553,206 +631,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _ActionRow(
-                  groups: [
-                    // The note itself: take it somewhere, or change it.
-                    [
-                      if (hasMedia)
-                        _DetailAction(
-                          icon: Icons.open_in_new,
-                          label: l10n.open,
-                          // A file is opened to be opened: the primary slot
-                          // is its own. A photo or a video is already on the
-                          // sheet — leaving is the exception, and stays in
-                          // More.
-                          primaryRank: note.type == NoteType.file
-                              ? 1
-                              : _DetailAction.unranked,
-                          onPressed: _openExternally,
-                        ),
-                      // Absent on Windows rather than present and broken: the
-                      // platform has no share sheet this app can use, and an
-                      // action that does nothing teaches the wrong lesson.
-                      if (nexCanShare)
-                        _DetailAction(
-                          icon: Icons.ios_share,
-                          label: l10n.share,
-                          primaryRank: 2,
-                          onPressed: _share,
-                        ),
-                      if (nexCanShare && snippet != null)
-                        _DetailAction(
-                          icon: Icons.file_upload_outlined,
-                          label: l10n.codeShareFile,
-                          onPressed: _shareCodeFile,
-                        ),
-                      if (canSave)
-                        _DetailAction(
-                          icon: Icons.save_alt,
-                          label: l10n.saveToDevice,
-                          primaryRank: 3,
-                          onPressed: _saveToDevice,
-                        ),
-                      if (note.hasNamedFile && !archived)
-                        _DetailAction(
-                          icon: Icons.drive_file_rename_outline,
-                          label: l10n.rename,
-                          onPressed: _renameFile,
-                        ),
-                      if (copyable)
-                        _DetailAction(
-                          icon: Icons.copy_outlined,
-                          label: l10n.copy,
-                          primaryRank: 3,
-                          onPressed: _copyText,
-                        ),
-                      // The editor needs the preferences it reads the AI
-                      // settings off. Everywhere a note is opened from has
-                      // them; a caller without them keeps the note readable
-                      // rather than offering a button that cannot open.
-                      if (isText && widget.preferences != null)
-                        _DetailAction(
-                          icon: Icons.edit_outlined,
-                          label: l10n.edit,
-                          // A text is opened to be worked on: the editor is
-                          // the primary action.
-                          primaryRank: 1,
-                          onPressed: _editContent,
-                        ),
-                      if (editableImage && !archived)
-                        _DetailAction(
-                          icon: Icons.crop_rotate,
-                          label: l10n.edit,
-                          primaryRank: 1,
-                          onPressed: () => unawaited(_editImage()),
-                        ),
-                      // Needs the preferences the sheet it opens reads its
-                      // haptics from. Everywhere a checklist is opened from
-                      // has them; a caller that does not gets the sheet it
-                      // had before rather than a button that cannot work.
-                      if (note.type == NoteType.checklist &&
-                          !archived &&
-                          widget.preferences != null)
-                        _DetailAction(
-                          icon: Icons.edit_outlined,
-                          label: l10n.edit,
-                          primaryRank: 1,
-                          onPressed: _editChecklist,
-                        ),
-                      if (!archived &&
-                          (note.type == NoteType.text ||
-                              (note.type == NoteType.file &&
-                                  NexTextImport.canConvert(
-                                    note.originalFilename ?? note.mediaUri,
-                                    mimeType: note.mimeType,
-                                  ))))
-                        _DetailAction(
-                          icon: Icons.description_outlined,
-                          label: note.type == NoteType.text
-                              ? l10n.convertToMarkdown
-                              : l10n.convertToNote,
-                          onPressed: _convertingMarkdown
-                              ? null
-                              : _convertMarkdown,
-                        ),
-                      if (note.type == NoteType.link)
-                        _DetailAction(
-                          icon: Icons.open_in_new,
-                          label: l10n.openLink,
-                          // The one thing a link is for, in the first slot
-                          // rather than behind More.
-                          primaryRank: 1,
-                          onPressed: _openLink,
-                        ),
-                    ],
-                    // Where it sits and when it comes back. Tag and caption
-                    // both already have their own affordance further up the
-                    // sheet — repeating them here duplicated an action that
-                    // was never out of reach.
-                    [
-                      _DetailAction(
-                        icon: Icons.emoji_emotions_outlined,
-                        label: l10n.noteEmoji,
-                        onPressed: _pickEmoji,
-                      ),
-                      // An archived note is off the home screen: pinning it
-                      // to the top of that screen, or opening its card up
-                      // there, means nothing until it is back (2.3.0).
-                      if (!note.isSetAside())
-                        _DetailAction(
-                          icon: note.pinnedAt != null
-                              ? Icons.push_pin
-                              : Icons.push_pin_outlined,
-                          // The label is always just the word: the limit is
-                          // said by the banner a press at the limit raises
-                          // (see [_togglePin]), not by turning the button
-                          // into a disabled sentence — a sentence for a label
-                          // was a button that read as broken, and disabled
-                          // gave the same press nothing to learn from.
-                          label: note.pinnedAt != null ? l10n.unpin : l10n.pin,
-                          onPressed: _togglePin,
-                        ),
-                      _DetailAction(
-                        icon: note.isSetAside()
-                            ? Icons.unarchive_outlined
-                            : Icons.archive_outlined,
-                        label: note.isSetAside()
-                            ? l10n.setAsideBringBack
-                            : l10n.setAside,
-                        onPressed: _toggleSetAside,
-                      ),
-                      // Beside Pin, because the two answer the same kind of
-                      // question: where this note sits on the timeline, and
-                      // how hard it is to miss.
-                      if (widget.preferences case final preferences?
-                          when !note.isSetAside() &&
-                              // A grid tile has one height; nothing to show
-                              // in full there (2.6.28).
-                              !preferences.timelineGrid &&
-                              (note.displayText != null ||
-                                  note.type == NoteType.checklist))
-                        _DetailAction(
-                          icon: preferences.isNoteExpanded(note.id)
-                              ? Icons.unfold_less
-                              : Icons.unfold_more,
-                          label: preferences.isNoteExpanded(note.id)
-                              ? l10n.collapseCard
-                              : l10n.expandCard,
-                          onPressed: () => unawaited(_toggleExpanded(note.id)),
-                        ),
-                      // Archived: only to change or clear a reminder it
-                      // already had, which still rings.
-                      if (NexReminders.supported &&
-                          (!archived || note.dueAt != null))
-                        _DetailAction(
-                          icon: note.dueAt == null
-                              ? Icons.notifications_outlined
-                              : Icons.notifications_active,
-                          label: l10n.remind,
-                          onPressed: _pickReminder,
-                        ),
-                      if (!archived)
-                        _DetailAction(
-                          icon: Icons.timeline_outlined,
-                          label: l10n.threads,
-                          onPressed: () => unawaited(_pickThreads(note.id)),
-                        ),
-                    ],
-                    // What the note is, and getting rid of it.
-                    [
-                      _DetailAction(
-                        icon: Icons.info_outline,
-                        label: l10n.details,
-                        onPressed: _showDetails,
-                      ),
-                      _DetailAction(
-                        icon: Icons.delete_outline,
-                        label: l10n.delete,
-                        destructive: true,
-                        onPressed: () =>
-                            Navigator.pop(context, DetailResult.deleted),
-                      ),
-                    ],
-                  ],
+                  groups: _detailActionGroups(
+                    context,
+                    note,
+                    l10n,
+                    archived: archived,
+                    isText: isText,
+                    snippet: snippet,
+                    hasMedia: hasMedia,
+                    canSave: canSave,
+                    copyable: copyable,
+                    editableImage: editableImage,
+                  ),
                 ),
               ],
             ),

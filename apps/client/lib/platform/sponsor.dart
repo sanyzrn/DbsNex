@@ -364,11 +364,18 @@ class NexSponsorService {
     return original ?? http.Response('', 503);
   }
 
+  String? _cachedPayload;
+  NexSponsor? _cachedSponsor;
+
   /// What was fetched last, whenever that was. Read synchronously so the
   /// first frame of the timeline already knows.
   NexSponsor? get cached {
     final raw = preferences.sponsorPayload;
-    return raw == null || raw.isEmpty ? null : NexSponsor.parse(raw);
+    if (raw == _cachedPayload) return _cachedSponsor;
+    _cachedPayload = raw;
+    return _cachedSponsor = raw == null || raw.isEmpty
+        ? null
+        : NexSponsor.parse(raw);
   }
 
   /// The picture to draw with the card, or null when it has none.

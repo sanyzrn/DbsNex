@@ -1,6 +1,100 @@
 part of '../note_detail_sheet.dart';
 
 extension _DetailFrame on _NoteDetailSheetState {
+  List<Widget> _detailHeader(
+    BuildContext context,
+    Note note,
+    AppLocalizations l10n, {
+    required bool archived,
+  }) => [
+    // The type and when it was captured, on one line.
+    //
+    // The date used to be on the timeline card and the time was
+    // nowhere except behind the Details button — so the card
+    // carried the half nobody needed at a glance and hid the
+    // half you go looking for. It is the other way round now:
+    // the card is clean, and this is where you find out when.
+    //
+    // A wrap, so at the largest text sizes the time moves under
+    // the type instead of running off the edge.
+    //
+    // The type is a chip in its own colour — the colour its
+    // card's square wears on the timeline, so the sheet reads
+    // as that card opened — and the date has its month in
+    // words and stops at the minute; the seconds are in
+    // Details for whoever needs them.
+    _DetailHeading(
+      note: note,
+      when: nexReadableDate(
+        note.createdAt,
+        solar: widget.services.solarCalendar,
+        persian: Localizations.localeOf(context).languageCode == 'fa',
+        time: true,
+      ),
+    ),
+    if (note.dueAt case final due?)
+      Padding(
+        key: const ValueKey('detail-reminder-when'),
+        padding: const EdgeInsets.only(top: NexSpacing.xs),
+        child: InkWell(
+          onTap: NexReminders.supported ? _pickReminder : null,
+          borderRadius: BorderRadius.circular(NexRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.notifications_none,
+                  size: 15,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: NexSpacing.xs),
+                Expanded(
+                  child: Text(
+                    '${l10n.detailsReminder}: '
+                    '${nexDueCardDescription(context, due, note.dueRepeat, solarCalendar: widget.services.solarCalendar)}'
+                    '${note.dueClears ? ' · ${l10n.remindClearsOnCard}' : ''}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    if (archived)
+      _ArchivedStrip(note: note, solar: widget.services.solarCalendar),
+    const SizedBox(height: NexSpacing.md),
+  ];
+
+  Widget _deferredDetailScroll(
+    BuildContext context,
+    Note note,
+    AppLocalizations l10n, {
+    required bool archived,
+    required double screenHeight,
+  }) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(
+      NexSpacing.md,
+      NexSpacing.sm,
+      NexSpacing.md,
+      NexSpacing.md,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._detailHeader(context, note, l10n, archived: archived),
+        _DeferredDetailPlaceholder(
+          key: const ValueKey('detail-deferred-placeholder'),
+          height: _estimatedDeferredBodyHeight(note, screenHeight),
+        ),
+      ],
+    ),
+  );
+
   Widget _detailScroll(
     BuildContext context,
     Note note,
@@ -16,69 +110,7 @@ extension _DetailFrame on _NoteDetailSheetState {
       NexSpacing.md,
       NexSpacing.md,
     );
-    final header = <Widget>[
-      // The type and when it was captured, on one line.
-      //
-      // The date used to be on the timeline card and the time was
-      // nowhere except behind the Details button — so the card
-      // carried the half nobody needed at a glance and hid the
-      // half you go looking for. It is the other way round now:
-      // the card is clean, and this is where you find out when.
-      //
-      // A wrap, so at the largest text sizes the time moves under
-      // the type instead of running off the edge.
-      //
-      // The type is a chip in its own colour — the colour its
-      // card's square wears on the timeline, so the sheet reads
-      // as that card opened — and the date has its month in
-      // words and stops at the minute; the seconds are in
-      // Details for whoever needs them.
-      _DetailHeading(
-        note: note,
-        when: nexReadableDate(
-          note.createdAt,
-          solar: widget.services.solarCalendar,
-          persian: Localizations.localeOf(context).languageCode == 'fa',
-          time: true,
-        ),
-      ),
-      if (note.dueAt case final due?)
-        Padding(
-          key: const ValueKey('detail-reminder-when'),
-          padding: const EdgeInsets.only(top: NexSpacing.xs),
-          child: InkWell(
-            onTap: NexReminders.supported ? _pickReminder : null,
-            borderRadius: BorderRadius.circular(NexRadius.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.notifications_none,
-                    size: 15,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: NexSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      '${l10n.detailsReminder}: '
-                      '${nexDueCardDescription(context, due, note.dueRepeat, solarCalendar: widget.services.solarCalendar)}'
-                      '${note.dueClears ? ' · ${l10n.remindClearsOnCard}' : ''}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      if (archived)
-        _ArchivedStrip(note: note, solar: widget.services.solarCalendar),
-      const SizedBox(height: NexSpacing.md),
-    ];
+    final header = _detailHeader(context, note, l10n, archived: archived);
     final groupEmptyActions = snippet == null && !archived && _canAttach(note);
     final showCaptionAction =
         groupEmptyActions && (note.caption?.trim().isEmpty ?? true);
@@ -533,6 +565,78 @@ class _ArchivedStrip extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+double _estimatedDeferredBodyHeight(Note note, double screenHeight) {
+  final cap = math.max(96.0, screenHeight * 0.42);
+  final raw = switch (note.type) {
+    NoteType.photo || NoteType.video || NoteType.file => 220.0,
+    NoteType.voice => 112.0,
+    NoteType.checklist => (note.checklistItems.length * 48.0).clamp(
+      96.0,
+      220.0,
+    ),
+    NoteType.text || NoteType.link => () {
+      final length = (note.content ?? note.linkExcerpt ?? '').length;
+      if (length <= 120) return 96.0;
+      if (length <= 400) return 160.0;
+      return 220.0;
+    }(),
+  };
+  return raw.clamp(96.0, cap);
+}
+
+/// Lightweight placeholder shown during the opening animation when the
+/// Smoothness lab's deferred loading mode is active.
+class _DeferredDetailPlaceholder extends StatelessWidget {
+  const _DeferredDetailPlaceholder({super.key, required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = height >= 200;
+    return SizedBox(
+      height: height,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (media) ...[
+            const Expanded(child: NexSkeleton(height: 120)),
+            const SizedBox(height: NexSpacing.sm),
+          ] else ...[
+            const NexSkeleton(height: 16),
+            const SizedBox(height: NexSpacing.sm),
+            const FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 0.78,
+              child: NexSkeleton(height: 16),
+            ),
+            if (height >= 140) ...[
+              const SizedBox(height: NexSpacing.sm),
+              const FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 0.9,
+                child: NexSkeleton(height: 16),
+              ),
+              const SizedBox(height: NexSpacing.sm),
+              const FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 0.62,
+                child: NexSkeleton(height: 16),
+              ),
+            ],
+            const Spacer(),
+          ],
+          const FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 0.45,
+            child: NexSkeleton(height: 24),
+          ),
+        ],
       ),
     );
   }

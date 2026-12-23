@@ -99,7 +99,7 @@ class _NexRelatedArchiveState extends State<NexRelatedArchive> {
         url: widget.url,
         excludeId: widget.excludeId,
       );
-      if (mounted && epoch == _generation) {
+      if (mounted && epoch == _generation && !nexSameNotes(_notes, notes)) {
         setState(() => _notes = notes);
       }
     } catch (_) {

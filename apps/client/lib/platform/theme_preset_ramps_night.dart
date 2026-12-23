@@ -26,11 +26,18 @@ const _nightTones = <String, (int, int, int, int)>{
   'sunflower': (0x171509, 0x262313, 0xFCE177, 0xF8C839),
 };
 
-final _nightRamps = <String, NexSurfaceRamp>{
-  for (final preset in nexThemePresets)
-    if (_nightTones[preset.id] case final tones?)
-      preset.id: _makeNightRamp(preset.dark!, tones),
-};
+final _nightRampCache = <String, NexSurfaceRamp>{};
+
+NexSurfaceRamp? _nightRampFor(String id) {
+  final cached = _nightRampCache[id];
+  if (cached != null) return cached;
+  final tones = _nightTones[id];
+  final dark = _presetsById[id]?.dark;
+  if (tones == null || dark == null) return null;
+  final ramp = _makeNightRamp(dark, tones);
+  _nightRampCache[id] = ramp;
+  return ramp;
+}
 
 NexSurfaceRamp _makeNightRamp(NexSurfaceRamp dark, (int, int, int, int) tones) {
   Color opaque(int rgb) => Color(0xFF000000 | rgb);

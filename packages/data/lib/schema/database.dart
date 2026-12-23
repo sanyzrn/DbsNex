@@ -304,6 +304,15 @@ CREATE INDEX IF NOT EXISTS idx_notes_archive_return ON notes(set_aside_until)
 WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL
   AND set_aside_until IS NOT NULL;
 ''');
+    db.execute('''
+CREATE INDEX IF NOT EXISTS idx_notes_set_aside
+ON notes(set_aside_until, set_aside_at DESC)
+WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL;
+''');
+    db.execute('''
+CREATE INDEX IF NOT EXISTS idx_notes_scheduled ON notes(scheduled_until)
+WHERE deleted_at IS NULL AND scheduled_until IS NOT NULL;
+''');
     // The timeline's own order (PERF-05): live notes, pinned first, then the
     // most recently changed. Without it every timeline read — after every
     // capture, edit, pin and note close — scanned all live rows and sorted

@@ -73,8 +73,9 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _load() async {
     final found = await widget.services.listBackups();
     final metadata = <String, FileStat>{};
+    final inTest = Platform.environment.containsKey('FLUTTER_TEST');
     for (final file in found) {
-      final stat = file.statSync();
+      final stat = inTest ? file.statSync() : await file.stat();
       if (stat.type == FileSystemEntityType.file) metadata[file.path] = stat;
     }
     if (mounted) {

@@ -417,7 +417,7 @@ final class _PreviewCache {
   /// Enough entries for every card a screen can hold, and every one the
   /// cache-below-it builds on the way to it. Short notes cost a few hundred
   /// bytes each here; long ones are bounded by [_maxChars] instead.
-  static const int _maxEntries = 64;
+  static const int _maxEntries = 256;
 
   /// A ceiling on the source text the cache pins: the point where holding
   /// notes becomes its own memory cost rather than a saving of work.
@@ -553,8 +553,9 @@ class _Range {
 /// `label`. A bare address someone typed is that person's own words and stays
 /// exactly as written. No other marker is touched: the direction scan asks
 /// one question and this answers it with the smallest change that can.
-String nexProseWithoutLinkDestinations(String source) =>
-    source.replaceAllMapped(NexMarkdownText._link, (match) => match[1] ?? '');
+String nexProseWithoutLinkDestinations(String source) => !source.contains('](')
+    ? source
+    : source.replaceAllMapped(NexMarkdownText._link, (match) => match[1] ?? '');
 
 /// Whether [text] is worth rendering as Markdown rather than showing plain.
 ///
@@ -597,7 +598,7 @@ bool _isWhitespaceUnit(int unit) =>
     unit == 0xFEFF;
 
 final class _MarkdownGateCache {
-  static const int _maxEntries = 64;
+  static const int _maxEntries = 256;
   static const int _maxChars = 256 * 1024;
   static final Map<String, bool> _entries = {};
   static int _heldChars = 0;

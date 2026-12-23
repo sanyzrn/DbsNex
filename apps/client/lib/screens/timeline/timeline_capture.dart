@@ -102,7 +102,9 @@ extension _TimelineCapture on TimelineScreenState {
       // Inside the try: this is the call that throws when the OS refuses the
       // camera or the photo library, which is the single most likely failure
       // and the one the old handler could not have caught.
-      final recovered = widget.preferences.editorDrafts?.readImage('photo-new');
+      final recovered = await widget.preferences.editorDrafts?.readImageAsync(
+        'photo-new',
+      );
       final all = recovered == null
           ? await _pickMedia(source)
           : <CapturedMedia>[];

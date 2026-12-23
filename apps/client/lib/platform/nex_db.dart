@@ -460,10 +460,16 @@ abstract interface class NexDb {
   /// is configured to embed with — see [EnrichmentService.semanticSearch].
   Future<List<SemanticHit>> semanticSearch(String query, {int limit});
 
+  /// Whether semantic search has both its capability enabled and a usable
+  /// embedding source (custom adapter, cloud provider, or local model).
+  bool get semanticSearchEnabled;
+
   /// One ranked list: the keyword matches for [filters] fused with what a
   /// meaning search finds for its query (W2.2). Waits on the provider for
   /// the query's embedding; without one it is the keyword ranking alone.
-  Future<List<Note>> fusedSearch(SearchFilters filters);
+  /// Returns null when semantic search produced no hits, so callers can keep
+  /// the already-ranked keyword results without re-serializing them.
+  Future<List<Note>?> fusedSearch(SearchFilters filters);
 
   Future<void> cancelSemanticSearch();
 

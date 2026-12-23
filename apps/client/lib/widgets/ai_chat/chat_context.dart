@@ -408,7 +408,10 @@ extension _ChatContext on _AiChatSheetState {
     if (widget.focus != null || widget.scope != null) return;
     List<Note> found;
     try {
-      found = await widget.services.fusedSearch(SearchFilters(query: question));
+      final filters = SearchFilters(query: question);
+      found =
+          await widget.services.fusedSearch(filters) ??
+          await widget.services.search(filters);
     } catch (_) {
       found = const [];
     }

@@ -139,6 +139,7 @@ part 'timeline/timeline_home_panel.dart';
 part 'timeline/timeline_desktop.dart';
 part 'timeline/timeline_grid.dart';
 part 'timeline/timeline_card_morph.dart';
+part 'timeline/timeline_card_morph_part.dart';
 part 'timeline/timeline_grid_motion.dart';
 part 'timeline/timeline_filter_widgets.dart';
 part 'timeline/timeline_groups.dart';
@@ -205,7 +206,7 @@ class TimelineScreen extends StatefulWidget {
 }
 
 class TimelineScreenState extends _TimelineStateBase
-    with _HomeScrollMemory, _TimelineNoteDepth {
+    with _HomeScrollMemory, _TimelineNoteDepth, _TimelineScrollFields {
   late final TimelineModel _model = TimelineModel(
     services: widget.services,
     preferences: widget.preferences,
@@ -492,6 +493,7 @@ class TimelineScreenState extends _TimelineStateBase
     _briefCommitmentsReady = _model.loadCommitments();
     unawaited(_releaseSetAside());
     _swipe.addListener(_onSwipeChanged);
+    _scroll.addListener(_onScrollFrameReclip);
     _model.addListener(_onModelChanged);
     _wireRinging();
     _listenForBriefChanges();
@@ -640,15 +642,6 @@ class TimelineScreenState extends _TimelineStateBase
   /// call the protected method itself.
   void _rebuild(VoidCallback change) => setState(change);
 
-  /// Where the list was when it last buzzed.
-  ///
-  /// A tick every [_scrollTickDistance] of travel — the trick the Windscribe
-  /// app uses — rather than of time: a slow drag should tick slowly and a
-  /// fling fast, and only distance does both without a state machine.
-  double _lastTickOffset = 0;
-  static const _scrollTickDistance = 64.0;
-  static const _trimBelow = 1500.0;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -730,7 +723,7 @@ class TimelineScreenState extends _TimelineStateBase
         _sponsor.refresh().then((changed) {
           if (mounted) {
             _armSponsorReturn();
-            setState(() {});
+            if (changed) setState(() {});
           }
         }),
       );
@@ -773,7 +766,9 @@ class TimelineScreenState extends _TimelineStateBase
     }
     _groupFoldPulse.dispose();
     _searchFocus.dispose();
+    _scroll.removeListener(_onScrollFrameReclip);
     _scroll.dispose();
+    _frameReclip.dispose();
     _stickyDay.dispose();
     super.dispose();
   }
@@ -784,14 +779,4 @@ class TimelineScreenState extends _TimelineStateBase
     onRoute: _onRoute,
     child: NexTapGuard(controller: _guard, child: _screen(context)),
   );
-
-  /// The pinch's fingers, while they are down. See `_pinchMove`.
-  final _pinchPointers = <int, Offset>{};
-  final _pinchNotePointers = <int>{};
-
-  /// More than one finger has touched the list since it was last empty of
-  /// fingers. Keep the list still until all fingers lift.
-  bool _multiTouch = false;
-  double? _pinchDistance;
-  bool _pinchApplied = false;
 }

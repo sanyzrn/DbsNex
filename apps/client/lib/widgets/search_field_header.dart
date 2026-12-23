@@ -247,19 +247,30 @@ class NexSearchPill extends StatelessWidget {
     ));
   }
 
+  static final _hintWidthCache = <Object, double>{};
+
   /// "Search notes…" when the field has room for all of it, "Search" when
   /// it does not. Measured rather than guessed: the same field is wide in
   /// English and tight in Persian, whose invitation is half as long again.
   double _hintWidth(BuildContext context, String hint) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final direction = Directionality.of(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final key = (hint, style, direction, locale, scaler);
+    final cached = _hintWidthCache[key];
+    if (cached != null) return cached;
     final painter = TextPainter(
-      text: TextSpan(text: hint, style: Theme.of(context).textTheme.bodyMedium),
-      textDirection: Directionality.of(context),
-      locale: Localizations.maybeLocaleOf(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      text: TextSpan(text: hint, style: style),
+      textDirection: direction,
+      locale: locale,
+      textScaler: scaler,
       maxLines: 1,
     )..layout();
     final width = painter.width;
     painter.dispose();
+    if (_hintWidthCache.length > 32) _hintWidthCache.clear();
+    _hintWidthCache[key] = width;
     return width;
   }
 
@@ -514,18 +525,11 @@ class NexSearchPill extends StatelessWidget {
                                   ),
                                 ),
                               if (showClose)
-                                ValueListenableBuilder<TextEditingValue>(
-                                  valueListenable: controller,
-                                  builder: (context, value, icon) => IconButton(
-                                    tooltip: value.text.isEmpty
-                                        ? l10n.closeLabel
-                                        : l10n.clear,
-                                    iconSize: 20,
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: onClear,
-                                    icon: icon!,
-                                  ),
-                                  child: const Icon(Icons.close),
+                                _SearchCloseButton(
+                                  controller: controller,
+                                  closeTooltip: l10n.closeLabel,
+                                  clearTooltip: l10n.clear,
+                                  onPressed: onClear,
                                 ),
                             ],
                           ),
@@ -629,5 +633,64 @@ class NexInlineReveal extends StatelessWidget {
     child: shown
         ? KeyedSubtree(key: const ValueKey(true), child: child)
         : const SizedBox.shrink(key: ValueKey(false)),
+  );
+}
+
+/// Rebuilds only when the field crosses between empty and non-empty, instead
+/// of on every character typed or caret movement.
+class _SearchCloseButton extends StatefulWidget {
+  const _SearchCloseButton({
+    required this.controller,
+    required this.closeTooltip,
+    required this.clearTooltip,
+    required this.onPressed,
+  });
+
+  final TextEditingController controller;
+  final String closeTooltip;
+  final String clearTooltip;
+  final VoidCallback onPressed;
+
+  @override
+  State<_SearchCloseButton> createState() => _SearchCloseButtonState();
+}
+
+class _SearchCloseButtonState extends State<_SearchCloseButton> {
+  late bool _empty = widget.controller.text.isEmpty;
+
+  void _watch() {
+    final empty = widget.controller.text.isEmpty;
+    if (empty != _empty) setState(() => _empty = empty);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_watch);
+  }
+
+  @override
+  void didUpdateWidget(_SearchCloseButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_watch);
+      widget.controller.addListener(_watch);
+      _empty = widget.controller.text.isEmpty;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_watch);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: _empty ? widget.closeTooltip : widget.clearTooltip,
+    iconSize: 20,
+    visualDensity: VisualDensity.compact,
+    onPressed: widget.onPressed,
+    icon: const Icon(Icons.close),
   );
 }

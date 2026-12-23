@@ -59,7 +59,6 @@ class _SetAsideScreenState extends State<SetAsideScreen> {
     // Off the list at once, so the card does not linger after the tap.
     setState(() => notes = [...?notes]..removeWhere((n) => n.id == note.id));
     await widget.services.bringBack(note.id);
-    await widget.services.refreshTimeline();
     await reload();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
@@ -71,7 +70,6 @@ class _SetAsideScreenState extends State<SetAsideScreen> {
       // Back into the archive until the same time it was waiting for.
       onAction: () async {
         await widget.services.setAside(note.id, until: note.setAsideUntil);
-        await widget.services.refreshTimeline();
         await reload();
       },
     );
@@ -96,12 +94,12 @@ class _SetAsideScreenState extends State<SetAsideScreen> {
     setState(() => notes = const []);
     for (final note in all) {
       if (deleting) {
-        await widget.services.deleteNote(note.id);
+        await widget.services.deleteNote(note.id, refresh: false);
       } else {
         await widget.services.bringBack(note.id);
       }
     }
-    await widget.services.refreshTimeline();
+    if (deleting) await widget.services.refreshTimeline();
     await reload();
   }
 

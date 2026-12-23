@@ -1,4 +1,5 @@
 import 'crash_reporter.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -104,17 +105,30 @@ class ModelInstallController extends ChangeNotifier {
     _error = null;
     _loadError = null;
     _set(ModelInstallPhase.downloading);
+    var lastNotifyAt = DateTime.fromMillisecondsSinceEpoch(0);
+    var lastNotifyPercent = -1;
     try {
       await store.install(
         model,
         isCancelled: () => _stopRequested,
         onProgress: (progress) {
           _progress = progress;
-          if (progress.joining && _phase == ModelInstallPhase.downloading) {
-            _phase = ModelInstallPhase.joining;
-          }
+          final phaseChanged =
+              progress.joining && _phase == ModelInstallPhase.downloading;
+          if (phaseChanged) _phase = ModelInstallPhase.joining;
           _notice(progress.fraction);
-          notifyListeners();
+          final now = DateTime.now();
+          final percent = progress.fraction == null
+              ? -1
+              : (progress.fraction! * 100).round();
+          if (phaseChanged ||
+              percent != lastNotifyPercent ||
+              now.difference(lastNotifyAt) >=
+                  const Duration(milliseconds: 100)) {
+            lastNotifyAt = now;
+            lastNotifyPercent = percent;
+            notifyListeners();
+          }
         },
       );
       await _warmUp(warmUp);

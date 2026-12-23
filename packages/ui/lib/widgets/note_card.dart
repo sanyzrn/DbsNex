@@ -1006,16 +1006,16 @@ class _Leading extends StatelessWidget {
     final uri = note.mediaUri;
     final ratio = MediaQuery.devicePixelRatioOf(context);
     if (note.type == NoteType.photo && uri != null) {
+      final size = NexCardDensity.of(context).leading;
+      final cacheWidth = (size * ratio).round();
       return ClipRRect(
         // The photo shares the same circular outline as every note type.
-        borderRadius: BorderRadius.circular(
-          NexCardDensity.of(context).leading / 2,
-        ),
+        borderRadius: BorderRadius.circular(size / 2),
         child: Image.file(
           File(uri),
-          width: NexCardDensity.of(context).leading,
-          height: NexCardDensity.of(context).leading,
-          cacheWidth: (NexCardDensity.of(context).leading * ratio).round(),
+          width: size,
+          height: size,
+          cacheWidth: cacheWidth,
           // Decode at this width and keep the source aspect ratio. BoxFit
           // crops the resulting image into the square without stretching it.
           fit: BoxFit.cover,

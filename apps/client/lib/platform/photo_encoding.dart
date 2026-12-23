@@ -32,29 +32,77 @@ Uint8List cropPhoto(
   final decoded = img.decodeImage(source);
   if (decoded == null) throw const FormatException('Unsupported image');
   final orientation = decoded.exif.imageIfd.orientation;
-  var image = !legacy && orientation != null && orientation != 1
+  final image = !legacy && orientation != null && orientation != 1
       ? img.bakeOrientation(decoded)
       : decoded;
+  final img.Image crop;
   if (!legacy || !jpeg) {
-    if (flip) image = img.flipHorizontal(image);
-    if (quarterTurns != 0) {
-      image = img.copyRotate(image, angle: 90 * quarterTurns);
+    // Inverse-map the crop rectangle into pre-flip / pre-rotate coordinates so
+    // we crop first and rotate/flip only the smaller kept region.
+    final origW = image.width;
+    final origH = image.height;
+    final outW = quarterTurns.isOdd ? origH : origW;
+    final outH = quarterTurns.isOdd ? origW : origH;
+    final cx = x.clamp(0, outW - 1);
+    final cy = y.clamp(0, outH - 1);
+    final cw = width.clamp(1, outW - cx);
+    final ch = height.clamp(1, outH - cy);
+    final int u0;
+    final int v0;
+    final int uw;
+    final int vh;
+    switch (quarterTurns) {
+      case 1:
+        u0 = cy;
+        v0 = origH - cx - cw;
+        uw = ch;
+        vh = cw;
+      case 2:
+        u0 = origW - cx - cw;
+        v0 = origH - cy - ch;
+        uw = cw;
+        vh = ch;
+      case 3:
+        u0 = origW - cy - ch;
+        v0 = cx;
+        uw = ch;
+        vh = cw;
+      default:
+        u0 = cx;
+        v0 = cy;
+        uw = cw;
+        vh = ch;
     }
+    final x0 = (flip ? origW - u0 - uw : u0).clamp(0, origW - 1);
+    final y0 = v0.clamp(0, origH - 1);
+    final clampedW = uw.clamp(1, origW - x0);
+    final clampedH = vh.clamp(1, origH - y0);
+    var region = img.copyCrop(
+      image,
+      x: x0,
+      y: y0,
+      width: clampedW,
+      height: clampedH,
+    );
+    if (flip) region = img.flipHorizontal(region);
+    if (quarterTurns != 0) {
+      region = img.copyRotate(region, angle: 90 * quarterTurns);
+    }
+    crop = region;
+  } else {
+    // Legacy JPEG path already transformed `source` above.
+    final cropX = x.clamp(0, image.width - 1);
+    final cropY = y.clamp(0, image.height - 1);
+    final cropWidth = width.clamp(1, image.width - cropX);
+    final cropHeight = height.clamp(1, image.height - cropY);
+    crop = img.copyCrop(
+      image,
+      x: cropX,
+      y: cropY,
+      width: cropWidth,
+      height: cropHeight,
+    );
   }
-  // A crop rect can arrive a fraction past the edge from the picker's own
-  // validator; clamping keeps it inside the pixels instead of throwing or
-  // shaving the wrong row.
-  final cropX = x.clamp(0, image.width - 1);
-  final cropY = y.clamp(0, image.height - 1);
-  final cropWidth = width.clamp(1, image.width - cropX);
-  final cropHeight = height.clamp(1, image.height - cropY);
-  final crop = img.copyCrop(
-    image,
-    x: cropX,
-    y: cropY,
-    width: cropWidth,
-    height: cropHeight,
-  );
   return jpeg
       ? img.encodeJpg(crop, quality: legacy ? 100 : 95)
       : img.encodePng(crop);

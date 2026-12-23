@@ -21,6 +21,7 @@ import '../l10n/app_localizations.dart';
 import 'text_format_menu.dart';
 
 part 'nex_paragraph_editor_caret_scroll.dart';
+part 'nex_paragraph_editor_directions.dart';
 part 'nex_paragraph_editor_edits.dart';
 part 'nex_paragraph_editor_format_menu.dart';
 part 'nex_paragraph_editor_graphemes.dart';
@@ -624,10 +625,26 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     _rebuildFromController();
   }
 
+  final _ownDirections = <String, ({String text, TextDirection? own})>{};
+
   void _onDocumentChanged(DocumentChangeLog changeLog) {
-    // A paragraph that is gone must not keep its measured height in the map.
+    // A paragraph that is gone must not keep its measured height or cached
+    // direction in the maps.
+    var structureChanged = false;
+    final touchedNodes = <String>{};
     for (final event in changeLog.changes) {
-      if (event is NodeRemovedEvent) _paragraphHeights.remove(event.nodeId);
+      if (event is NodeRemovedEvent) {
+        _paragraphHeights.remove(event.nodeId);
+        _ownDirections.remove(event.nodeId);
+        structureChanged = true;
+      } else if (event is NodeInsertedEvent) {
+        touchedNodes.add(event.nodeId);
+        structureChanged = true;
+      } else if (event is NodeMovedEvent) {
+        structureChanged = true;
+      } else if (event is NodeChangeEvent) {
+        touchedNodes.add(event.nodeId);
+      }
     }
     // Before the early return: an edit that leaves the joined text as it
     // was still moved the engine's stack.
@@ -635,7 +652,10 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     final text = _join(_document);
     if (text == _knownText) return;
     _knownText = text;
-    _resolver.directions = _resolveDirections();
+    _refreshDirections(
+      touchedNodes: touchedNodes,
+      structureChanged: structureChanged,
+    );
     if (_composer.selection == null && _focus.hasFocus) {
       // Undo can reset the composer to its checkpoint with no caret.
       final extent = widget.controller.selection.extentOffset;
@@ -649,35 +669,6 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     _queueCaretReveal();
     widget.onChanged?.call(widget.controller.text);
     if (_isField) _fieldRevision.value++;
-  }
-
-  /// One pass over the paragraphs: each direction is its own, else the nearest
-  /// before, else the nearest after, else the surface's.
-  ///
-  /// Computed once per text change and read by every paragraph while it lays
-  /// out, so a selection drag — which relayouts the components — does not walk
-  /// the document again.
-  Map<String, TextDirection> _resolveDirections() {
-    final result = <String, TextDirection>{};
-    final leadingNeutralNodes = <String>[];
-    TextDirection? previous;
-    TextDirection? first;
-    for (final node in _document) {
-      previous = _NexDirectionResolver._strongDirection(node) ?? previous;
-      final direction = previous;
-      if (direction == null) {
-        leadingNeutralNodes.add(node.id);
-      } else {
-        first ??= direction;
-        result[node.id] = direction;
-      }
-    }
-    final leadingDirection = first ?? _resolver.fallback;
-    for (final id in leadingNeutralNodes) {
-      result[id] = leadingDirection;
-    }
-    _resolver.hasStrongDirection = first != null;
-    return result;
   }
 
   void _onComposerChanged() {
@@ -706,82 +697,6 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
         composing.end <= current.text.length) {
       _syncController(current.copyWith(composing: composing));
     }
-  }
-
-  void _writeController(String text) {
-    final selection =
-        _absoluteSelection() ?? TextSelection.collapsed(offset: text.length);
-    // A stale composer selection can outlive the text it pointed at by one
-    // edit (a multi-node deletion, an undo that removes a paragraph). Never
-    // publish an out-of-range selection to the controller: `EditableText`
-    // and the app's own offsets trust this value to be inside the text.
-    final base = selection.baseOffset.clamp(0, text.length);
-    final extent = selection.extentOffset.clamp(0, text.length);
-    final composing = _absoluteComposing();
-    _syncController(
-      TextEditingValue(
-        text: text,
-        selection: TextSelection(
-          baseOffset: base,
-          extentOffset: extent,
-          affinity: selection.affinity,
-        ),
-        composing: composing.end <= text.length ? composing : TextRange.empty,
-      ),
-    );
-  }
-
-  void _syncController(TextEditingValue value) {
-    final controller = widget.controller;
-    // The remaining listeners in this transaction still see the old document.
-    // Let the caller's rewrite reach the editor before publishing again.
-    if (identical(_controllerToReconcile, controller)) return;
-    final wasWriting = _writingController;
-    _writingController = true;
-    try {
-      controller.value = value;
-    } finally {
-      _writingController = wasWriting;
-    }
-    // A caller may normalize/rewrite the value synchronously in its listener.
-    // Our echo guard must not swallow that external edit. Reconcile after the
-    // engine finishes notifying the transaction, so it cannot write stale text
-    // over the caller's next edit or dispose a view while it is notifying.
-    if (controller.value != value &&
-        controller.value != _controllerValueBeingReconciled) {
-      _controllerToReconcile = controller;
-      scheduleMicrotask(() {
-        if (!identical(_controllerToReconcile, controller)) return;
-        _controllerToReconcile = null;
-        if (mounted && identical(widget.controller, controller)) {
-          _controllerValueBeingReconciled = controller.value;
-          try {
-            _rebuildFromController();
-          } finally {
-            _controllerValueBeingReconciled = null;
-          }
-        }
-      });
-    }
-  }
-
-  TextSelection? _absoluteSelection() {
-    final selection = _composer.selection;
-    if (selection == null) return null;
-    final (start, end) = _offsetsOf(
-      selection.base,
-      selection.extent,
-      range: !selection.isCollapsed,
-    );
-    if (start == null || end == null) return null;
-    final extent = selection.extent.nodePosition;
-    return TextSelection(
-      baseOffset: start,
-      extentOffset: end,
-      affinity: extent is TextNodePosition
-          ? extent.affinity
-          : TextAffinity.downstream,
-    );
   }
 
   static String _join(Document document) => document

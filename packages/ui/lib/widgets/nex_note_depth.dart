@@ -32,11 +32,14 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
 
   Animation<double>? _animation;
   Size _cover = Size.zero;
+  bool _blurEnabled = true;
+  Curve _openCurve = NexMotion.curve;
+  Curve? _reverseCurve;
 
   /// True only during the sheet's uninterrupted initial forward rise, before
   /// settling, reversing, or dragging. Once false, forward snaps (such as a
   /// cancelled swipe) follow Flutter's `Split` curve which starts at raw
-  /// `progress`, never at `NexMotion.curve.transform(progress)`.
+  /// `progress`, never at the opening curve's transform.
   bool _initialEntry = false;
   double _lastProgress = 0.0;
 
@@ -55,7 +58,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
   static NexNoteDepthSurfaceState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<NexNoteDepthSurfaceState>();
 
-  void follow(ModalRoute<dynamic> route, {Size? Function()? measureCover}) {
+  void follow(
+    ModalRoute<dynamic> route, {
+    Size? Function()? measureCover,
+    bool blur = true,
+    Curve curve = NexMotion.curve,
+    Curve? reverseCurve,
+  }) {
     final animation = route.animation;
     if (animation == null) return;
     // The modal builds in the Navigator overlay, not in this surface.
@@ -68,6 +77,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         setState(() {
           _animation = animation;
           _cover = measured;
+          _blurEnabled = blur;
+          _openCurve = curve;
+          _reverseCurve = reverseCurve;
           _initialEntry = animation.status == AnimationStatus.forward;
           _lastProgress = animation.value;
         });
@@ -79,6 +91,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         if (mounted && identical(_animation, animation)) {
           setState(() {
             _animation = null;
+            _blurEnabled = true;
+            _openCurve = NexMotion.curve;
+            _reverseCurve = null;
             _initialEntry = false;
             _lastProgress = 0.0;
           });
@@ -100,19 +115,20 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         // Start the retreat on the sheet's ease-out curve, so its movement
         // settles together with the panel. Keep focus gradual while most of
         // the background is still exposed, when blur has the most work to do.
-        final lift = NexMotion.curve.transform(progress);
+        final lift = _openCurve.transform(progress);
         final focus = NexMotion.moveCurve.transform(progress);
         final sigma = 2.5 * focus;
         final scale = 1 - .035 * lift;
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
         const corner = (NexRadius.xl + NexRadius.pill) / 2;
-        final blur = sigma >= _visibleBlurSigma && !highContrast;
+        final blur =
+            _blurEnabled && sigma >= _visibleBlurSigma && !highContrast;
         // Keep the blur clip strictly at or below the sheet's actual top edge
         // on every frame:
-        // - Uninterrupted initial rise uses `NexMotion.curve` (`lift`).
-        // - Closing (`reverse`) uses Flutter's reverse sheet curve
-        //   (`Easing.legacyDecelerate.flipped`), which falls faster than linear
-        //   `progress` — both on `pop` and as a lower bound after swipe-close.
+        // - Uninterrupted initial rise uses the opening curve (`lift`).
+        // - Closing (`reverse`) uses the reverse sheet curve's `.flipped`,
+        //   which falls faster than linear `progress` — both on `pop` and as
+        //   a lower bound after swipe-close.
         // - Drags follow raw `progress`, and cancelled swipes use `Split`
         //   which stays `>= progress`.
         if (animation != null) {
@@ -130,7 +146,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
           coverFraction = lift;
         } else if (animation.status == AnimationStatus.reverse) {
           final reverseCurve =
-              NexMotion.sheet.reverseCurve ?? Easing.legacyDecelerate;
+              _reverseCurve ??
+              NexMotion.sheet.reverseCurve ??
+              Easing.legacyDecelerate;
           coverFraction = reverseCurve.flipped.transform(progress);
         } else {
           coverFraction = progress;

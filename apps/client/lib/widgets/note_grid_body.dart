@@ -115,19 +115,23 @@ class _Body extends StatelessWidget {
 
         if (note.type == NoteType.photo && uri != null && uri.isNotEmpty) {
           final caption = heading.isNotEmpty ? heading : body;
+          final cacheWidth =
+              (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
+                  .round();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(NexRadius.md),
-                  child: Image.file(
-                    File(uri),
+                  child: Image(
+                    image: ResizeImage(
+                      FileImage(File(uri)),
+                      width: cacheWidth,
+                      height: math.min(cacheWidth * 4, 2048),
+                      policy: ResizeImagePolicy.fit,
+                    ),
                     fit: BoxFit.cover,
-                    cacheWidth:
-                        (constraints.maxWidth *
-                                MediaQuery.devicePixelRatioOf(context))
-                            .round(),
                     errorBuilder: (_, _, _) => ColoredBox(
                       color: tint.withValues(alpha: 0.12),
                       child: Icon(

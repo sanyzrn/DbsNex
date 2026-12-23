@@ -197,7 +197,12 @@ extension NexAutoSyncServices on NexServices {
         pending: pending,
         conflictCopies: conflicts,
       );
-      await refreshTimeline();
+      if (result.pulled > 0 ||
+          result.pushed > 0 ||
+          result.conflictCopies > 0 ||
+          result.rejected.isNotEmpty) {
+        await refreshTimeline();
+      }
     } catch (error) {
       if (_closed || _disconnectingTextSync) return;
       final rung = (_autoSyncFailures[this] ?? 0) + 1;

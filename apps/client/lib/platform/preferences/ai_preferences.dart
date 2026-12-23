@@ -327,6 +327,7 @@ mixin _AiPreferences on _PreferencesStore {
       'ai.userIntroduction',
       value,
       NexPreferences.aiUserIntroductionMaxLength,
+      typing: true,
     );
   }
 

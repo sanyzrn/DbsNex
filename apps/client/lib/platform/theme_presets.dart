@@ -314,21 +314,108 @@ Color? nexThemePresetSeed(String id) {
   return null;
 }
 
+final _presetsById = <String, NexThemePreset>{
+  for (final preset in nexThemePresets) preset.id: preset,
+};
+
+bool nexHasThemePreset(String id) => _presetsById.containsKey(id);
+
+NexThemePreset _presetById(String id) =>
+    _presetsById[id] ?? nexThemePresets.first;
+
 String nexThemePresetLabel(BuildContext context, String id) {
-  final p = nexThemePresets.firstWhere(
-    (p) => p.id == id,
-    orElse: () => nexThemePresets.first,
-  );
+  final p = _presetById(id);
   return nexLabel(context, p.en, p.fa);
 }
 
 /// The palette's one-line description, in the interface's language.
 String nexThemePresetDescription(BuildContext context, String id) {
-  final p = nexThemePresets.firstWhere(
-    (p) => p.id == id,
-    orElse: () => nexThemePresets.first,
-  );
+  final p = _presetById(id);
   return nexLabel(context, p.enDescription, p.faDescription);
+}
+
+NexSurfaceRamp? _rampFor(
+  String id,
+  NexAppearanceMode mode, {
+  Brightness? fallbackBrightness,
+}) {
+  final p = _presetsById[id];
+  if (p == null) return null;
+  return switch (mode) {
+    NexAppearanceMode.light => p.light,
+    NexAppearanceMode.dark => p.dark,
+    NexAppearanceMode.night => _nightRampFor(p.id),
+    NexAppearanceMode.system =>
+      (fallbackBrightness ?? Brightness.light) == Brightness.light
+          ? p.light
+          : p.dark,
+  };
+}
+
+/// Lightweight color scheme lookup for swatches and the Theme Gallery without
+/// building and discarding full [ThemeData] objects.
+ColorScheme nexColorSchemeForAppearance(
+  NexAppearanceMode mode, {
+  String preset = 'classic',
+  Color? accent,
+}) {
+  if (preset != 'classic') {
+    final p = _presetsById[preset];
+    final ramp = _rampFor(preset, mode);
+    if (p != null && ramp != null) {
+      final picked = accent != null && accent.toARGB32() != p.seed.toARGB32();
+      final r = picked ? ramp.withAccent(accent) : ramp;
+      final isLight = r.brightness == Brightness.light;
+      return isLight
+          ? ColorScheme.light(
+              primary: r.accent,
+              onPrimary: r.onAccent,
+              primaryContainer: Color.alphaBlend(
+                r.accent.withValues(alpha: 0.14),
+                r.elevated,
+              ),
+              onPrimaryContainer: r.accent,
+              secondary: r.muted,
+              onSecondary: r.elevated,
+              surface: r.page,
+              onSurface: r.ink,
+              onSurfaceVariant: r.muted,
+              surfaceContainerLowest: r.card,
+              surfaceContainerLow: r.page,
+              surfaceContainer: r.elevated,
+              surfaceContainerHigh: r.elevated,
+              surfaceContainerHighest: r.elevated,
+              outline: r.outline,
+              outlineVariant: r.line,
+            )
+          : ColorScheme.dark(
+              primary: r.accent,
+              onPrimary: r.onAccent,
+              primaryContainer: Color.alphaBlend(
+                r.accent.withValues(alpha: 0.22),
+                r.elevated,
+              ),
+              onPrimaryContainer: r.accent,
+              secondary: r.muted,
+              onSecondary: r.elevated,
+              surface: r.page,
+              onSurface: r.ink,
+              onSurfaceVariant: r.muted,
+              surfaceContainerLowest: r.card,
+              surfaceContainerLow: r.page,
+              surfaceContainer: r.elevated,
+              surfaceContainerHigh: r.elevated,
+              surfaceContainerHighest: r.elevated,
+              outline: r.outline,
+              outlineVariant: r.line,
+            );
+    }
+  }
+  return nexThemeForAppearance(
+    mode,
+    preset: preset,
+    accent: accent,
+  ).colorScheme;
 }
 
 /// Composes the theme used by the app and its previews from the same mode.
@@ -342,19 +429,39 @@ ThemeData nexThemeForAppearance(
   bool transparentScaffold = false,
   String? fontFamily,
 }) {
+  if (preset != 'classic') {
+    final p = _presetsById[preset];
+    final ramp = _rampFor(
+      preset,
+      mode,
+      fallbackBrightness:
+          mode == NexAppearanceMode.dark || mode == NexAppearanceMode.night
+          ? Brightness.dark
+          : Brightness.light,
+    );
+    if (p != null && ramp != null) {
+      final picked = accent != null && accent.toARGB32() != p.seed.toARGB32();
+      final themed = nexSoftThemeFromRamp(
+        ramp: picked ? ramp.withAccent(accent) : ramp,
+        liquidGlass: preset == 'still' ? false : liquidGlass,
+        transparentScaffold: transparentScaffold,
+        fontFamily: fontFamily ?? nexLatinFont,
+      );
+      return preset == 'still' ? nexStillTheme(themed) : themed;
+    }
+  }
   final buildBase = switch (mode) {
     NexAppearanceMode.light || NexAppearanceMode.system => nexSoftLightTheme,
     NexAppearanceMode.dark => nexSoftDarkTheme,
     NexAppearanceMode.night => nexOledNightTheme,
   };
-  final base = buildBase(
+  return buildBase(
     comfortMode: comfortMode,
     liquidGlass: liquidGlass,
     transparentScaffold: transparentScaffold,
     fontFamily: fontFamily,
     accentSeed: accent,
   );
-  return nexApplyThemePreset(base, preset, accent, mode: mode);
 }
 
 ThemeData nexApplyThemePreset(
@@ -364,17 +471,13 @@ ThemeData nexApplyThemePreset(
   NexAppearanceMode? mode,
 }) {
   if (id == 'classic') return base;
-  final p = nexThemePresets.firstWhere(
-    (p) => p.id == id,
-    orElse: () => nexThemePresets.first,
+  final p = _presetsById[id];
+  if (p == null) return base;
+  final ramp = _rampFor(
+    id,
+    mode ?? NexAppearanceMode.system,
+    fallbackBrightness: base.brightness,
   );
-  final ramp = switch (mode ?? NexAppearanceMode.system) {
-    NexAppearanceMode.light => p.light,
-    NexAppearanceMode.dark => p.dark,
-    NexAppearanceMode.night => _nightRamps[p.id],
-    NexAppearanceMode.system =>
-      base.brightness == Brightness.light ? p.light : p.dark,
-  };
   // Classic has no ramp, and an unknown id must never invent a look.
   if (ramp == null) return base;
   // An accent somebody picked, as opposed to the palette's own. The palette

@@ -2,10 +2,34 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+final _resolvedPhotoCache = <(String, String?), File?>{};
+
+/// Drops cached profile-photo resolution after a photo change, removal, or
+/// backup restore.
+void nexInvalidateProfilePhotoCache([String? mediaDir]) {
+  if (mediaDir == null) {
+    _resolvedPhotoCache.clear();
+  } else {
+    _resolvedPhotoCache.removeWhere((key, _) => key.$1 == mediaDir);
+  }
+}
+
 /// Finds a locally kept profile picture after an in-place update or restore.
 /// Older preferences store an absolute sandbox path; the picture itself lives
 /// under media/profile and may still be there when that path has gone stale.
+///
+/// Results are cached in memory per `(mediaDir, storedPath)` so `build()`
+/// methods and scroll frames never execute synchronous filesystem scans.
 File? resolveProfilePhoto(String mediaDir, String? storedPath) {
+  final key = (mediaDir, storedPath);
+  if (_resolvedPhotoCache.containsKey(key)) return _resolvedPhotoCache[key];
+  final resolved = _resolveProfilePhotoSync(mediaDir, storedPath);
+  if (_resolvedPhotoCache.length > 16) _resolvedPhotoCache.clear();
+  _resolvedPhotoCache[key] = resolved;
+  return resolved;
+}
+
+File? _resolveProfilePhotoSync(String mediaDir, String? storedPath) {
   if (storedPath != null && storedPath.isNotEmpty) {
     final original = File(storedPath);
     if (original.existsSync()) return original;

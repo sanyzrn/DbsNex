@@ -261,12 +261,24 @@ class NexDbWorker
     this._errors,
     this._exits,
     this._errorSub,
-    this._exitSub,
-  ) {
+    this._exitSub, {
+    required this._semanticCap,
+    required this._hasCustomAdapter,
+  }) {
     _subscription = incoming.listen(_onMessage);
     debugLiveIsolates++;
     _counted = true;
   }
+
+  bool _semanticCap;
+  bool _hasCustomAdapter;
+  bool _hasUsableProvider = false;
+  bool _hasLocalEmbedder = false;
+
+  @override
+  bool get semanticSearchEnabled =>
+      _semanticCap &&
+      (_hasCustomAdapter || _hasUsableProvider || _hasLocalEmbedder);
 
   final Isolate _isolate;
   final SendPort _toWorker;
@@ -437,6 +449,8 @@ class NexDbWorker
         exits,
         spawnErrorSub,
         spawnExitSub,
+        semanticCap: capabilities.semanticSearch,
+        hasCustomAdapter: adapter.runtimeType != NullAIAdapter,
       );
     } on Object {
       // The worker never came up. The ports are this frame's problem now —
@@ -573,13 +587,14 @@ class NexDbWorker
   /// until the library next changes (`keywordRanked`). A query with no words
   /// to rank by falls back to the plain filtered list — [rankedSearch] has
   /// nothing to rank and used to answer nothing for a search of filters only.
-  static Future<List<Note>> _fusedSearch(
+  static Future<List<Note>?> _fusedSearch(
     SqliteNoteRepository repo,
     EnrichmentService enrichment,
     SearchFilters filters,
   ) async {
     if (filters.query.trim().isEmpty) return repo.search(filters);
     final hits = await enrichment.semanticSearch(filters.query, limit: 100);
+    if (hits.isEmpty) return null;
     return repo.rankedSearch(
       filters,
       semantic: [for (final hit in hits) hit.noteId],
@@ -750,6 +765,7 @@ class NexDbWorker
     _DbCommand.fusedSearch,
     _DbCommand.cancelSemanticSearch,
     _DbCommand.backup,
+    _DbCommand.storage,
   };
 
   /// How long a close waits for background work before disposing the handle.

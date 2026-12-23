@@ -6,6 +6,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+- **Faster everyday interactions** — Switching Home layouts, scrolling, searching, filtering, editing long notes and checklists, cropping or annotating photos, opening Settings, and changing themes or language now do less redundant work, while keeping all existing visuals and animations.
+- **Smoothness lab (Temporary)** — Added a temporary diagnostic page in Settings to test note-detail depth, blur, open/close timing, animation curve, and deferred loading independently, with instant reset to defaults.
+
 ## v2.13.4
 
 - **Note details** — Closing a note now waits for the sheet to finish leaving before re-reading the row and refreshing Home, and the background blur skips the frames where it would be invisible. Closes — from Home or a collection — keep their motion smooth, with no change to the depth design.

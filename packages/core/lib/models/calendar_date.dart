@@ -3,15 +3,24 @@
 // Copyright (c) 2020 Behrang Norouzinia.
 // See third_party/jalaali-js-LICENSE.txt.
 
+import 'dart:typed_data';
+
 /// At least two digits; values wider than two digits remain intact.
 String nexPad2(int value) => value.toString().padLeft(2, '0');
 
-String nexDigits(String text, {required bool persian}) => !persian
-    ? text
-    : text.replaceAllMapped(
-        RegExp(r'[0-9]'),
-        (m) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(m[0]!)],
-      );
+String nexDigits(String text, {required bool persian}) {
+  if (!persian || text.isEmpty) return text;
+  Uint16List? out;
+  final length = text.length;
+  for (var i = 0; i < length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit >= 0x30 && unit <= 0x39) {
+      out ??= Uint16List.fromList(text.codeUnits);
+      out[i] = unit + 0x06C0;
+    }
+  }
+  return out == null ? text : String.fromCharCodes(out);
+}
 
 ({int year, int month, int day}) nexPersianDate(DateTime value) {
   final date = DateTime.utc(value.year, value.month, value.day);
@@ -27,7 +36,11 @@ String nexDigits(String text, {required bool persian}) => !persian
       : (year: year, month: 7 + (days - 186) ~/ 30, day: 1 + (days - 186) % 30);
 }
 
+final _marchDayCache = <int, int>{};
+
 int _marchDay(int year) {
+  final cached = _marchDayCache[year];
+  if (cached != null) return cached;
   const breaks = [
     -61,
     9,
@@ -68,7 +81,10 @@ int _marchDay(int year) {
   final gregorian = year + 621;
   final gregorianLeap =
       gregorian ~/ 4 - (((gregorian ~/ 100) + 1) * 3) ~/ 4 - 150;
-  return 20 + leap - gregorianLeap;
+  final day = 20 + leap - gregorianLeap;
+  if (_marchDayCache.length > 128) _marchDayCache.clear();
+  _marchDayCache[year] = day;
+  return day;
 }
 
 String nexDisplayDate(

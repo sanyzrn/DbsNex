@@ -115,7 +115,7 @@ class _PaletteTile extends StatelessWidget {
       _schemes.putIfAbsent((
         id,
         mode,
-      ), () => nexThemeForAppearance(mode, preset: id).colorScheme);
+      ), () => nexColorSchemeForAppearance(mode, preset: id));
 
   @override
   Widget build(BuildContext context) {
@@ -162,17 +162,20 @@ class _PaletteTile extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (texture != NexThemeTexture.none)
-                    CustomPaint(
-                      painter: NexTexturePainter(
-                        texture: texture,
-                        // A little stronger than on the full screen: the
-                        // tile is small, and the motif is what it shows.
-                        ink:
-                            (nexTextureUsesAccent(texture)
-                                    ? scheme.primary
-                                    : ink)
-                                .withValues(alpha: night ? 0.12 : 0.2),
-                        extent: 0.7,
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: NexTexturePainter(
+                          texture: texture,
+                          // A little stronger than on the full screen: the
+                          // tile is small, and the motif is what it shows.
+                          ink:
+                              (nexTextureUsesAccent(texture)
+                                      ? scheme.primary
+                                      : ink)
+                                  .withValues(alpha: night ? 0.12 : 0.2),
+                          extent: 0.7,
+                          pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                        ),
                       ),
                     ),
                   Padding(

@@ -8184,4 +8184,101 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureShowInTimeline => 'Show';
+
+  @override
+  String get smoothnessLabTitle => 'Smoothness lab';
+
+  @override
+  String get smoothnessLabTemporary => 'Temporary';
+
+  @override
+  String get smoothnessLabDefault => 'Default';
+
+  @override
+  String get smoothnessLabCustom => 'Custom';
+
+  @override
+  String get smoothnessLabInfo =>
+      'Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.';
+
+  @override
+  String get smoothnessLabDepthTitle => 'Background depth effect';
+
+  @override
+  String get smoothnessLabDepthSubtitle =>
+      'Scale and round the page behind the detail panel';
+
+  @override
+  String get smoothnessLabBlurTitle => 'Depth blur';
+
+  @override
+  String get smoothnessLabBlurSubtitle =>
+      'Blur the visible area above the panel';
+
+  @override
+  String get smoothnessLabBlurRequiresDepth =>
+      'Turn on background depth effect first';
+
+  @override
+  String get smoothnessLabOpenDuration => 'Open duration';
+
+  @override
+  String get smoothnessLabCloseDuration => 'Close duration';
+
+  @override
+  String smoothnessLabDurationMs(String ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String smoothnessLabDefaultValue(String value) {
+    return 'Default: $value';
+  }
+
+  @override
+  String get smoothnessLabCurveTitle => 'Animation curve';
+
+  @override
+  String get smoothnessLabCurveCurrent => 'Current';
+
+  @override
+  String get smoothnessLabCurveFasterStart => 'Faster start';
+
+  @override
+  String get smoothnessLabCurveSofterEnd => 'Softer end';
+
+  @override
+  String get smoothnessLabCurveCurrentDesc =>
+      'Current curve (easeOutCubic) for open, system decelerate for close.';
+
+  @override
+  String get smoothnessLabCurveFasterStartDesc =>
+      'Emphasized decelerate: quicker launch right after tapping a card.';
+
+  @override
+  String get smoothnessLabCurveSofterEndDesc =>
+      'easeOutQuint: longer, gentler settling near the end of the motion.';
+
+  @override
+  String get smoothnessLabLoadTitle => 'Detail loading';
+
+  @override
+  String get smoothnessLabLoadImmediate => 'Current';
+
+  @override
+  String get smoothnessLabLoadDeferred => 'After animation';
+
+  @override
+  String get smoothnessLabLoadImmediateDesc =>
+      'Current behavior: builds the full detail body on the first frame.';
+
+  @override
+  String get smoothnessLabLoadDeferredDesc =>
+      'Shows the frame and actions immediately, then builds heavy content after the opening animation finishes.';
+
+  @override
+  String get smoothnessLabReset => 'Reset to defaults';
+
+  @override
+  String get smoothnessLabResetDone => 'Smoothness lab reset to defaults';
 }

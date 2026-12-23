@@ -18,6 +18,8 @@ import 'nex_dialog.dart';
 import 'keyboard_dismisser.dart';
 import 'nex_paragraph_editor.dart';
 
+part 'note_editor_widgets.dart';
+
 /// Editing a note's words.
 ///
 /// This was an `AlertDialog` with a three-line field in it, which is the
@@ -183,6 +185,8 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
       );
     }
     _lastText = _text.text;
+    _hasText = _hasNonWhitespace(_lastText);
+    _dirty = _lastText != _savedText;
     _text.addListener(_onChanged);
     if (_ownsTheScreen(_text.text)) _expanded = true;
   }
@@ -211,22 +215,58 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   /// is allowed, and whether there is anything for the AI actions to work on.
   /// So the text is what is watched.
   String _lastText = '';
+  bool _hasText = false;
+  bool _dirty = false;
+
+  static bool _hasNonWhitespace(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit > 0x20 && unit < 0x85) return true;
+      if (unit > 0xA0 && unit < 0x1680) return true;
+      if (unit > 0x3000 && unit != 0xFEFF) return true;
+      final space =
+          (unit >= 0x09 && unit <= 0x0D) ||
+          unit == 0x20 ||
+          unit == 0x85 ||
+          unit == 0xA0 ||
+          unit == 0x1680 ||
+          (unit >= 0x2000 && unit <= 0x200A) ||
+          unit == 0x2028 ||
+          unit == 0x2029 ||
+          unit == 0x202F ||
+          unit == 0x205F ||
+          unit == 0x3000 ||
+          unit == 0xFEFF;
+      if (!space) return true;
+    }
+    return false;
+  }
 
   /// Only the things the chrome shows: whether Save is allowed, and whether
   /// there is text to rewrite. Direction is [NexAutoDirection]'s job now.
   void _onChanged() {
-    if (_closed || _text.text == _lastText) return;
+    if (_closed) return;
+    final text = _text.text;
+    if (text == _lastText) return;
+    _lastText = text;
     if (widget.draftKey case final key?) {
-      if (_text.text == _savedText) {
+      if (text == _savedText) {
         // Back to the saved words: there is nothing unsaved to recover, and a
         // draft left behind here would resurface the next time the note is
         // opened — even if the note had been edited somewhere else since.
         widget.preferences.editorDrafts?.clear(key);
       } else {
-        widget.preferences.editorDrafts?.writeSoon(key, {'text': _text.text});
+        widget.preferences.editorDrafts?.writeSoon(key, {'text': text});
       }
     }
-    setState(() => _lastText = _text.text);
+    final nextHasText = _hasNonWhitespace(text);
+    final nextDirty = text != _savedText;
+    if (nextHasText != _hasText || nextDirty != _dirty) {
+      setState(() {
+        _hasText = nextHasText;
+        _dirty = nextDirty;
+      });
+    }
   }
 
   @override
@@ -327,8 +367,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
     if (mounted) Navigator.pop(context, _text.text);
   }
 
-  bool get _canSave =>
-      (widget.allowEmpty || _text.text.trim().isNotEmpty) && _running == null;
+  bool get _canSave => (widget.allowEmpty || _hasText) && _running == null;
   void _toggleSize() => setState(() => _expanded = !_expanded);
 
   @override
@@ -477,7 +516,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                       padding: const EdgeInsets.only(top: NexSpacing.md),
                       child: _AiActions(
                         running: _running,
-                        enabled: _text.text.trim().isNotEmpty,
+                        enabled: _hasText,
                         onPick: (style) => unawaited(_apply(style)),
                       ),
                     ),
@@ -640,148 +679,3 @@ class _HistoryButtonsState extends State<_HistoryButtons> {
     );
   }
 }
-
-/// "Edited by AI — Undo", over the field it changed.
-class _UndoBar extends StatelessWidget {
-  const _UndoBar({required this.onUndo});
-
-  final VoidCallback? onUndo;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsetsDirectional.only(
-        start: NexSpacing.md,
-        end: NexSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.md),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome, size: 16, color: theme.colorScheme.primary),
-          const SizedBox(width: NexSpacing.sm),
-          Expanded(
-            child: Text(
-              l10n.aiEditApplied,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          TextButton(onPressed: onUndo, child: Text(l10n.aiEditUndo)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The edits a model can make, as one row of chips scrolling sideways.
-///
-/// Full screen reveals the same tray on demand to leave room for the note.
-class _AiActions extends StatelessWidget {
-  const _AiActions({
-    required this.running,
-    required this.enabled,
-    required this.onPick,
-  });
-
-  final NexRewriteStyle? running;
-  final bool enabled;
-  final ValueChanged<NexRewriteStyle> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          l10n.aiEditTools,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: NexSpacing.sm),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final style in NexRewriteStyle.values)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-                  child: _styleChip(context, l10n, style),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _styleChip(
-    BuildContext context,
-    AppLocalizations l10n,
-    NexRewriteStyle style,
-  ) {
-    final busy = running == style;
-    // One at a time: avoid two rewrites racing for the field.
-    final onTap = !enabled || running != null ? null : () => onPick(style);
-    return NexPress(
-      key: ValueKey(style),
-      enabled: onTap != null,
-      child: AnimatedScale(
-        scale: busy ? 1.035 : 1,
-        duration: NexMotion.of(context, NexMotion.standard),
-        curve: NexMotion.curve,
-        child: ActionChip(
-          avatar: AnimatedSwitcher(
-            duration: NexMotion.of(context, NexMotion.fast),
-            child: busy
-                ? _busySpinner(context, 14)
-                : Icon(
-                    _icon(style),
-                    size: 18,
-                    key: const ValueKey('style-icon'),
-                  ),
-          ),
-          label: Text(_label(l10n, style)),
-          onPressed: onTap,
-        ),
-      ),
-    );
-  }
-
-  static String _label(AppLocalizations l10n, NexRewriteStyle style) =>
-      switch (style) {
-        NexRewriteStyle.autoStyle => l10n.aiEditAutoStyle,
-        NexRewriteStyle.fix => l10n.aiEditFix,
-        NexRewriteStyle.formal => l10n.aiEditFormal,
-        NexRewriteStyle.friendly => l10n.aiEditFriendly,
-        NexRewriteStyle.concise => l10n.aiEditConcise,
-        NexRewriteStyle.simple => l10n.aiEditSimple,
-      };
-
-  static IconData _icon(NexRewriteStyle style) => switch (style) {
-    NexRewriteStyle.autoStyle => Icons.auto_fix_high_outlined,
-    NexRewriteStyle.fix => Icons.spellcheck,
-    NexRewriteStyle.formal => Icons.work_outline,
-    NexRewriteStyle.friendly => Icons.chat_bubble_outline,
-    NexRewriteStyle.concise => Icons.compress,
-    NexRewriteStyle.simple => Icons.wb_sunny_outlined,
-  };
-}
-
-Widget _busySpinner(BuildContext context, double size, {Key? key}) =>
-    SizedBox.square(
-      key: key,
-      dimension: size,
-      child: CircularProgressIndicator(
-        value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
-        strokeWidth: 2,
-      ),
-    );

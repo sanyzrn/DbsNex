@@ -34,9 +34,8 @@ class NexDesktopShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final wide =
-        nexWideWindow(media.size.width) && preferences.onboardingComplete;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = nexWideWindow(width) && preferences.onboardingComplete;
     const rail = NexSidebar.width;
     return NexDesktopScope(
       enabled: wide,
@@ -47,12 +46,9 @@ class NexDesktopShell extends StatelessWidget {
             end: 0,
             top: 0,
             bottom: 0,
-            child: MediaQuery(
-              data: wide
-                  ? media.copyWith(
-                      size: Size(media.size.width - rail, media.size.height),
-                    )
-                  : media,
+            child: _DesktopViewportMediaQuery(
+              wide: wide,
+              railWidth: rail,
               child: child,
             ),
           ),
@@ -74,6 +70,34 @@ class NexDesktopShell extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Isolates broad [MediaQuery.of] dependencies (such as keyboard `viewInsets`)
+/// to a leaf wrapper so keyboard animation frames never rebuild
+/// [NexDesktopScope], [_RailHost], or [NexSidebar].
+class _DesktopViewportMediaQuery extends StatelessWidget {
+  const _DesktopViewportMediaQuery({
+    required this.wide,
+    required this.railWidth,
+    required this.child,
+  });
+
+  final bool wide;
+  final double railWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: wide
+          ? media.copyWith(
+              size: Size(media.size.width - railWidth, media.size.height),
+            )
+          : media,
+      child: child,
     );
   }
 }

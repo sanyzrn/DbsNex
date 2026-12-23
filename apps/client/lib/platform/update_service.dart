@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart';
@@ -10,6 +11,9 @@ import '../app_version.dart';
 import 'app_update.dart';
 import 'install_source.dart';
 import 'nex_preferences.dart';
+
+Future<String> _sha256File(String path) async =>
+    '${await sha256.bind(File(path).openRead()).first}';
 
 /// Knows whether a newer release exists, and holds it ready.
 ///
@@ -332,10 +336,9 @@ class UpdateService extends ChangeNotifier {
         // Never on size alone (SEC-01): with no digest to check it against,
         // a cached installer is fetched again rather than trusted.
         final expected = update.checksumSha256;
-        final digest = expected == null
-            ? null
-            : await sha256.bind(existing.openRead()).first;
-        if (expected != null && '$digest' == expected.toLowerCase()) {
+        final existingPath = existing.path;
+        final digest = expected == null ? null : await _hashFile(existingPath);
+        if (expected != null && digest == expected.toLowerCase()) {
           _downloaded = existing;
           _notify();
           return;
@@ -354,11 +357,14 @@ class UpdateService extends ChangeNotifier {
         expectedSha256: update.checksumSha256,
         onProgress: (value) {
           _progress = value;
-          _notify();
-          if (value == null) return;
+          if (value == null) {
+            _notify();
+            return;
+          }
           final percent = (value * 100).round();
           if (percent == _reportedPercent) return;
           _reportedPercent = percent;
+          _notify();
           _report(NexDownloadStatus.running(percent));
         },
       );
@@ -378,6 +384,9 @@ class UpdateService extends ChangeNotifier {
       _notify();
     }
   }
+
+  static Future<String> _hashFile(String path) =>
+      Isolate.run(() => _sha256File(path));
 
   /// Called by the update sheet once the user has installed, so the dot clears.
   void acknowledge() {

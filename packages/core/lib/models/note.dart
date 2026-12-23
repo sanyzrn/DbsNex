@@ -260,11 +260,19 @@ class Note {
   /// A link note's target, or null on every other type.
   String? get linkUrl => type == NoteType.link ? content?.trim() : null;
 
+  static final _checklistCache = Expando<List<ChecklistItem>>('checklistItems');
+
   /// A checklist note's items, parsed out of [content].
   ///
   /// Empty for every other type, so a caller can ask without checking first.
-  List<ChecklistItem> get checklistItems =>
-      type == NoteType.checklist ? parseChecklist(content) : const [];
+  List<ChecklistItem> get checklistItems {
+    if (type != NoteType.checklist) return const [];
+    final cached = _checklistCache[this];
+    if (cached != null) return cached;
+    final parsed = List<ChecklistItem>.unmodifiable(parseChecklist(content));
+    _checklistCache[this] = parsed;
+    return parsed;
+  }
 
   bool get isImageMedia =>
       type == NoteType.photo ||

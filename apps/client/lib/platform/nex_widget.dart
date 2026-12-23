@@ -593,7 +593,14 @@ class NexWidgetBridge {
       final periods = ready
           ? await services.cyclePeriods()
           : const <CyclePeriod>[];
-      final prediction = ready ? await services.cyclePrediction() : null;
+      final prediction = ready
+          ? CyclePredictor.predict(
+              periods: periods,
+              today: CycleDate.of(DateTime.now()),
+              typicalCycle: preferences.cycleTypicalLength,
+              typicalPeriod: preferences.cycleTypicalPeriod,
+            )
+          : null;
       final snapshot = NexCycleWidgetSnapshot.build(
         enabled: enabled,
         setUp: setUp,

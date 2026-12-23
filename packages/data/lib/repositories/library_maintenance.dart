@@ -75,17 +75,30 @@ SELECT (SELECT COUNT(*) FROM tags) AS tags,
     ];
   }
 
-  void purgeDeletedBefore(
+  int purgeDeletedBefore(
     DateTime cutoff, {
     bool syncConfigured = false,
     bool textOnly = false,
   }) {
+    final iso = cutoff.toUtc().toIso8601String();
+    final hasExpired = db.select(
+      'SELECT 1 FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ? LIMIT 1',
+      [iso],
+    ).isNotEmpty;
+    if (!hasExpired) return 0;
+    final before =
+        db.select(
+              'SELECT COUNT(*) AS c FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < ?',
+              [iso],
+            ).first['c']!
+            as int;
     _purge(
       'n.deleted_at < ?',
-      [cutoff.toUtc().toIso8601String()],
+      [iso],
       syncConfigured: syncConfigured,
       textOnly: textOnly,
     );
+    return before;
   }
 
   /// Permanently removes one trashed note. Returns false when the note was
