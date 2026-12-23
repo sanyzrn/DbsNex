@@ -33,6 +33,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
   Animation<double>? _animation;
   Size _cover = Size.zero;
   bool _blurEnabled = true;
+  bool _depthEnabled = true;
   Curve _openCurve = NexMotion.curve;
   Curve? _reverseCurve;
 
@@ -62,6 +63,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
     ModalRoute<dynamic> route, {
     Size? Function()? measureCover,
     bool blur = true,
+    bool depth = true,
     Curve curve = NexMotion.curve,
     Curve? reverseCurve,
   }) {
@@ -78,6 +80,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
           _animation = animation;
           _cover = measured;
           _blurEnabled = blur;
+          _depthEnabled = depth;
           _openCurve = curve;
           _reverseCurve = reverseCurve;
           _initialEntry = animation.status == AnimationStatus.forward;
@@ -92,6 +95,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
           setState(() {
             _animation = null;
             _blurEnabled = true;
+            _depthEnabled = true;
             _openCurve = NexMotion.curve;
             _reverseCurve = null;
             _initialEntry = false;
@@ -118,7 +122,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
         final lift = _openCurve.transform(progress);
         final focus = NexMotion.moveCurve.transform(progress);
         final sigma = 2.5 * focus;
-        final scale = 1 - .035 * lift;
+        final retreat = _depthEnabled ? lift : 0.0;
+        final scale = 1 - .035 * retreat;
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
         const corner = (NexRadius.xl + NexRadius.pill) / 2;
         final blur =
@@ -159,12 +164,12 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface> {
           key: widget.transformKey ?? const ValueKey('note-depth-source'),
           alignment: Alignment.topCenter,
           transform: Matrix4.diagonal3Values(scale, scale, 1)
-            ..setEntry(1, 3, offset * lift),
+            ..setEntry(1, 3, offset * retreat),
           child: ClipRRect(
-            clipBehavior: lift == 0 ? Clip.none : Clip.antiAlias,
-            borderRadius: lift == 0
+            clipBehavior: retreat == 0 ? Clip.none : Clip.antiAlias,
+            borderRadius: retreat == 0
                 ? BorderRadius.zero
-                : BorderRadius.circular(corner * lift),
+                : BorderRadius.circular(corner * retreat),
             child: Stack(
               fit: StackFit.passthrough,
               clipBehavior: Clip.none,

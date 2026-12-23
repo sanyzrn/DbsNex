@@ -8209,15 +8209,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Scale and round the page behind the detail panel';
 
   @override
-  String get smoothnessLabBlurTitle => 'Depth blur';
+  String get smoothnessLabBlurTitle => 'Background blur';
 
   @override
   String get smoothnessLabBlurSubtitle =>
       'Blur the visible area above the panel';
-
-  @override
-  String get smoothnessLabBlurRequiresDepth =>
-      'Turn on background depth effect first';
 
   @override
   String get smoothnessLabOpenDuration => 'Open duration';
@@ -8281,4 +8277,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabResetDone => 'Smoothness lab reset to defaults';
+
+  @override
+  String get smoothnessLabMeasure => 'Measure lag';
+
+  @override
+  String get smoothnessLabMeasureHint =>
+      'Returns to Home and opens a text note automatically for about 30 seconds. Keep the app in front and do not touch the screen. No settings or notes are changed.';
+
+  @override
+  String get smoothnessLabMeasureUnavailable =>
+      'Add a text note without a reminder to Home and enable normal motion and contrast before measuring.';
+
+  @override
+  String get smoothnessLabMeasureInterrupted =>
+      'Measurement interrupted. Return to the lab and try again.';
 }

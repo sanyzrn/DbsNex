@@ -4163,9 +4163,8 @@
   "smoothnessLabInfo": "Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.",
   "smoothnessLabDepthTitle": "Background depth effect",
   "smoothnessLabDepthSubtitle": "Scale and round the page behind the detail panel",
-  "smoothnessLabBlurTitle": "Depth blur",
+  "smoothnessLabBlurTitle": "Background blur",
   "smoothnessLabBlurSubtitle": "Blur the visible area above the panel",
-  "smoothnessLabBlurRequiresDepth": "Turn on background depth effect first",
   "smoothnessLabOpenDuration": "Open duration",
   "smoothnessLabCloseDuration": "Close duration",
   "smoothnessLabDurationMs": "{ms} ms",
@@ -4185,5 +4184,9 @@
   "smoothnessLabLoadImmediateDesc": "Current behavior: builds the full detail body on the first frame.",
   "smoothnessLabLoadDeferredDesc": "Shows the frame and actions immediately, then builds heavy content after the opening animation finishes.",
   "smoothnessLabReset": "Reset to defaults",
-  "smoothnessLabResetDone": "Smoothness lab reset to defaults"
+  "smoothnessLabResetDone": "Smoothness lab reset to defaults",
+  "smoothnessLabMeasure": "Measure lag",
+  "smoothnessLabMeasureHint": "Returns to Home and opens a text note automatically for about 30 seconds. Keep the app in front and do not touch the screen. No settings or notes are changed.",
+  "smoothnessLabMeasureUnavailable": "Add a text note without a reminder to Home and enable normal motion and contrast before measuring.",
+  "smoothnessLabMeasureInterrupted": "Measurement interrupted. Return to the lab and try again."
 }

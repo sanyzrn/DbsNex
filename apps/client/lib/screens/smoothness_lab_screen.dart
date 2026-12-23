@@ -42,9 +42,14 @@ class SmoothnessLabTempBadge extends StatelessWidget {
 /// Temporary diagnostic screen for testing what drives perceived lag when
 /// opening or closing a note detail panel.
 class SmoothnessLabScreen extends StatefulWidget {
-  const SmoothnessLabScreen({super.key, required this.preferences});
+  const SmoothnessLabScreen({
+    super.key,
+    required this.preferences,
+    this.onMeasure,
+  });
 
   final NexPreferences preferences;
+  final VoidCallback? onMeasure;
 
   @override
   State<SmoothnessLabScreen> createState() => _SmoothnessLabScreenState();
@@ -275,24 +280,14 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     onChanged: (value) =>
                         unawaited(prefs.setSmoothnessDepthEnabled(value)),
                   ),
-                  Opacity(
-                    opacity: lab.depthEnabled ? 1 : 0.48,
-                    child: NexSwitchTile(
-                      key: const ValueKey('smoothness-blur-switch'),
-                      secondary: const Icon(Icons.blur_on_outlined),
-                      title: Text(l10n.smoothnessLabBlurTitle),
-                      subtitle: Text(
-                        lab.depthEnabled
-                            ? l10n.smoothnessLabBlurSubtitle
-                            : l10n.smoothnessLabBlurRequiresDepth,
-                      ),
-                      value: lab.depthBlurEnabled,
-                      onChanged: lab.depthEnabled
-                          ? (value) => unawaited(
-                              prefs.setSmoothnessDepthBlurEnabled(value),
-                            )
-                          : null,
-                    ),
+                  NexSwitchTile(
+                    key: const ValueKey('smoothness-blur-switch'),
+                    secondary: const Icon(Icons.blur_on_outlined),
+                    title: Text(l10n.smoothnessLabBlurTitle),
+                    subtitle: Text(l10n.smoothnessLabBlurSubtitle),
+                    value: lab.depthBlurEnabled,
+                    onChanged: (value) =>
+                        unawaited(prefs.setSmoothnessDepthBlurEnabled(value)),
                   ),
                 ]),
                 _card(context, [
@@ -430,6 +425,21 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ),
                   ),
                 ]),
+                if (widget.onMeasure != null) ...[
+                  FilledButton.icon(
+                    key: const ValueKey('smoothness-measure'),
+                    onPressed: widget.onMeasure,
+                    icon: const Icon(Icons.speed_rounded),
+                    label: Text(l10n.smoothnessLabMeasure),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      l10n.smoothnessLabMeasureHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: NexSpacing.xs),
                 FilledButton.tonalIcon(
                   key: const ValueKey('smoothness-reset'),

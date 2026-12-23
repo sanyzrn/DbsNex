@@ -227,6 +227,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
 
   Future<void> _openHomeMenuAction(HomeMenuAction action) async {
     if (!mounted) return;
+    final navigator = Navigator.of(context);
+    final homeRoute = ModalRoute.of(context);
+    var measureSmoothness = false;
     final page = switch (action) {
       HomeMenuAction.profile => ProfileScreen(
         services: widget.services,
@@ -237,14 +240,22 @@ extension _TimelineHomeChrome on TimelineScreenState {
         services: widget.services,
         preferences: widget.preferences,
         updates: widget.updates,
+        onMeasureSmoothness: homeRoute == null
+            ? null
+            : () {
+                measureSmoothness = true;
+                navigator.popUntil((route) => identical(route, homeRoute));
+              },
       ),
       HomeMenuAction.layout => null,
     };
     if (page == null) return _openHomeLayout();
-    await Navigator.push<void>(
-      context,
-      NexPageRoute<void>(builder: (_) => page),
-    );
+    final route = NexPageRoute<void>(builder: (_) => page);
+    await navigator.push<void>(route);
+    if (measureSmoothness) {
+      await route.completed;
+      if (mounted) await _measureSmoothness();
+    }
     if (mounted) await _model.loadCommitments();
   }
 

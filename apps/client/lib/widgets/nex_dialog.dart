@@ -349,9 +349,12 @@ Future<T?> nexShowNoteDepthSheet<T>({
   NexNoteDepthSurfaceState? source,
   bool customAccent = false,
   ValueChanged<ModalRoute<dynamic>>? onRoute,
+  NexSmoothnessLabConfig? config,
 }) {
-  final lab = NexSmoothnessLabScope.of(context);
-  final behind = !lab.depthEnabled || NexDesktopScope.isDesktop(context)
+  final lab = config ?? NexSmoothnessLabScope.of(context);
+  final behind =
+      (!lab.depthEnabled && !lab.depthBlurEnabled) ||
+          NexDesktopScope.isDesktop(context)
       ? null
       : source ?? NexNoteDepthSurfaceState.maybeOf(context);
   const navy = Color(0x5C051730);
@@ -381,7 +384,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
 
   return _nexShowSheet<T>(
     context: context,
-    barrierColor: behind == null ? null : scrim,
+    barrierColor: behind == null && config == null ? null : scrim,
     animationStyle: lab.sheetAnimationStyle,
     builder: (sheetContext) {
       final child = builder(sheetContext);
@@ -395,6 +398,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
             route,
             measureCover: readCover,
             blur: lab.effectiveDepthBlur,
+            depth: lab.depthEnabled,
             curve: lab.openCurve,
             reverseCurve: lab.reverseCurve,
           );

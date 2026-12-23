@@ -183,9 +183,9 @@ void main() {
         await tester.tap(depthSwitch);
         await tester.pumpAndSettle();
         expect(harness.preferences.smoothnessLab.depthEnabled, isFalse);
-        expect(tester.widget<NexSwitchTile>(blurSwitch).onChanged, isNull);
+        expect(tester.widget<NexSwitchTile>(blurSwitch).onChanged, isNotNull);
 
-        // Re-enable depth: blur choice is preserved and re-enabled.
+        // Re-enable depth: blur choice is preserved.
         await tester.tap(depthSwitch);
         await tester.pumpAndSettle();
         expect(harness.preferences.smoothnessLab.depthEnabled, isTrue);
@@ -262,8 +262,9 @@ void main() {
       await tester.pumpWidget(harness.app());
       await boundedSettle(tester);
 
-      // 1. Depth OFF: no scale, no blur.
+      // 1. Depth OFF + Blur OFF: no scale, no blur.
       await harness.preferences.setSmoothnessDepthEnabled(false);
+      await harness.preferences.setSmoothnessDepthBlurEnabled(false);
       await tester.tap(find.byType(NoteCard).first);
       await boundedSettle(tester);
       expect(find.byType(NoteDetailSheet), findsOneWidget);
@@ -293,6 +294,17 @@ void main() {
       expect(note.id, isNotEmpty);
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
       await boundedSettle(tester);
+
+      // 4. Blur only: blur is visible and the source never retreats.
+      await harness.preferences.setSmoothnessDepthEnabled(false);
+      await tester.tap(find.byType(NoteCard).first);
+      await boundedSettle(tester);
+      expect(sourceScale(tester), 1.0);
+      expect(blur, findsOneWidget);
+      Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
+      await boundedSettle(tester);
+      expect(sourceScale(tester), 1.0);
+      expect(blur, findsNothing);
       expect(tester.takeException(), isNull);
     });
 
