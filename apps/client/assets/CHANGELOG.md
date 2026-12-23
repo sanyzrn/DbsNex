@@ -4,6 +4,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+<!-- Add user-facing changes here. -->
+
+## v2.13.4
+
 - **Note details** — Closing a note now waits for the sheet to finish leaving before re-reading the row and refreshing Home, and the background blur skips the frames where it would be invisible. Closes — from Home or a collection — keep their motion smooth, with no change to the depth design.
 
 ## v2.13.3
