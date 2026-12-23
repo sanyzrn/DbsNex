@@ -69,6 +69,12 @@ class NexFrameStats {
     required this.longGaps,
     required this.maxGapMs,
     required this.meanElapsedMs,
+    required this.rasterFramesPerSecond,
+    required this.maxRasterGapMs,
+    required this.firstBuildMax,
+    required this.lastBuildMax,
+    required this.interiorBuildP95,
+    required this.firstRasterMaxMs,
   });
 
   factory NexFrameStats.from(
@@ -90,6 +96,13 @@ class NexFrameStats {
     var gaps = 0;
     var maxGap = 0;
     var elapsed = 0;
+    var rasterIntervals = 0;
+    var rasterSpanUs = 0;
+    int? maxRasterGap;
+    int? firstRasterMax;
+    final first = <FrameTiming>[];
+    final last = <FrameTiming>[];
+    final interior = <FrameTiming>[];
     for (final window in windows) {
       final match = ordered.where((frame) {
         final rasterWall = frame.timestampInMicroseconds(
@@ -103,14 +116,38 @@ class NexFrameStats {
             rasterWall -
             (rasterFinish -
                 frame.timestampInMicroseconds(FramePhase.buildStart));
-        final vsyncStartWall =
-            rasterWall -
-            (rasterFinish -
-                frame.timestampInMicroseconds(FramePhase.vsyncStart));
+        // A vsync may precede the request, or occur inside the window
+        // while a blocked UI thread only starts the next frame after it.
+        // Assign by one instant, not an overlapping vsync/build range.
         return buildStartWall >= window.startWallUs &&
-            vsyncStartWall <= window.endWallUs;
+            buildStartWall < window.endWallUs;
       }).toList();
       selected.addAll(match);
+      if (match.isNotEmpty) {
+        first.add(match.first);
+        last.add(match.last);
+        final latency =
+            match.first.timestampInMicroseconds(
+              FramePhase.rasterFinishWallTime,
+            ) -
+            window.startWallUs;
+        firstRasterMax = math.max(firstRasterMax ?? 0, latency);
+        if (match.length > 2) {
+          interior.addAll(match.getRange(1, match.length - 1));
+        }
+      }
+      // Throughput between completed raster frames, never across idle
+      // periods between runs. N frames contain N-1 intervals. Weight by
+      // time so a slow run cannot be hidden by averaging per-run rates.
+      for (var i = 1; i < match.length; i++) {
+        final gap =
+            match[i].timestampInMicroseconds(FramePhase.rasterFinish) -
+            match[i - 1].timestampInMicroseconds(FramePhase.rasterFinish);
+        if (gap <= 0) continue;
+        rasterSpanUs += gap;
+        rasterIntervals++;
+        maxRasterGap = math.max(maxRasterGap ?? 0, gap);
+      }
       if (match.length >= 3 && window.elapsedUs > 0) valid++;
       elapsed += window.elapsedUs;
       for (var i = 1; i < match.length; i++) {
@@ -124,15 +161,28 @@ class NexFrameStats {
       }
     }
 
-    double? percentile(Duration Function(FrameTiming) duration, double q) {
-      if (selected.isEmpty) return null;
-      final values = selected.map((f) => duration(f).inMicroseconds).toList()
+    double? percentile(
+      Duration Function(FrameTiming) duration,
+      double q, [
+      List<FrameTiming>? subset,
+    ]) {
+      final source = subset ?? selected;
+      if (source.isEmpty) return null;
+      final values = source.map((f) => duration(f).inMicroseconds).toList()
         ..sort();
       final index = (values.length * q).ceil().clamp(1, values.length) - 1;
       return values[index] / 1000;
     }
 
     return NexFrameStats(
+      rasterFramesPerSecond: rasterSpanUs == 0
+          ? null
+          : rasterIntervals * 1000000 / rasterSpanUs,
+      maxRasterGapMs: maxRasterGap == null ? null : maxRasterGap / 1000,
+      firstRasterMaxMs: firstRasterMax == null ? null : firstRasterMax / 1000,
+      firstBuildMax: percentile((f) => f.buildDuration, 1, first),
+      lastBuildMax: percentile((f) => f.buildDuration, 1, last),
+      interiorBuildP95: percentile((f) => f.buildDuration, .95, interior),
       frames: selected.length,
       samples: windows.length,
       validSamples: valid,
@@ -171,6 +221,12 @@ class NexFrameStats {
   final int? longGaps;
   final double maxGapMs;
   final double meanElapsedMs;
+  final double? rasterFramesPerSecond;
+  final double? maxRasterGapMs;
+  final double? firstRasterMaxMs;
+  final double? firstBuildMax;
+  final double? lastBuildMax;
+  final double? interiorBuildP95;
 
   String get summary {
     String ms(double? value) => value?.toStringAsFixed(2) ?? 'n/a';
@@ -185,6 +241,10 @@ class NexFrameStats {
         'span p95/max ${ms(totalP95)}/${ms(totalMax)} ms; '
         'over budget ${slowFrames ?? 'n/a'}; '
         'long gaps ${longGaps ?? 'n/a'} (max ${ms(maxGapMs)} ms); '
-        'elapsed ${ms(meanElapsedMs)} ms';
+        'elapsed ${ms(meanElapsedMs)} ms; '
+        'UI first max/interior p95/last max ${ms(firstBuildMax)}/${ms(interiorBuildP95)}/${ms(lastBuildMax)} ms; '
+        'first raster max ${ms(firstRasterMaxMs)} ms; '
+        'raster output ${ms(rasterFramesPerSecond)} frames/s '
+        '(max completion gap ${ms(maxRasterGapMs)} ms)';
   }
 }

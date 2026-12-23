@@ -228,7 +228,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
   Future<void> _openHomeMenuAction(HomeMenuAction action) async {
     if (!mounted) return;
     final navigator = Navigator.of(context);
-    final homeRoute = ModalRoute.of(context);
+    final homeRoute = _route;
     var measureSmoothness = false;
     final page = switch (action) {
       HomeMenuAction.profile => ProfileScreen(

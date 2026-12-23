@@ -7,6 +7,8 @@ import 'package:nex_client/app_version.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/smoothness_lab.dart';
 import 'package:nex_client/platform/smoothness_measurement.dart';
+import 'package:nex_client/screens/note_detail_sheet.dart';
+import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/smoothness_lab_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -142,6 +144,65 @@ void main() {
     expect(closeStats.slowFrames, 2);
   });
 
+  test(
+    'measures completed output within runs, excluding startup and idle gaps',
+    () {
+      final stats = NexFrameStats.from(
+        [
+          frame(100000, build: 4000, raster: 6000), // completes at 110100
+          frame(110000, build: 2000, raster: 8000), // 120100
+          frame(120000, build: 3000, raster: 17000), // 140100
+          // A vsync within the window but UI work after it must be excluded.
+          frame(129000, vsyncOverhead: 2000, build: 95000),
+          frame(900000, build: 1000, raster: 9000), // 910100
+          frame(920000, build: 8000, raster: 12000), // 940100
+        ].reversed,
+        [
+          (
+            startWallUs: _wallEpoch + 99000,
+            endWallUs: _wallEpoch + 130000,
+            elapsedUs: 31000,
+          ),
+          (
+            startWallUs: _wallEpoch + 899000,
+            endWallUs: _wallEpoch + 931000,
+            elapsedUs: 32000,
+          ),
+        ],
+        120,
+      );
+      expect(stats.frames, 5);
+      // Three intervals totalling 60ms, including the slow two-frame run.
+      expect(stats.rasterFramesPerSecond, 50);
+      expect(stats.maxRasterGapMs, 30);
+      expect(stats.maxGapMs, 20);
+      expect(stats.firstRasterMaxMs, 11.1);
+      expect(stats.firstBuildMax, 4);
+      expect(stats.interiorBuildP95, 2);
+      expect(stats.lastBuildMax, 8);
+      expect(stats.summary, contains('raster output 50.00 frames/s'));
+    },
+  );
+
+  test('single-frame runs never turn idle time into throughput', () {
+    final stats = NexFrameStats.from(
+      [frame(0), frame(1000000)],
+      [
+        for (final start in [0, 1000000])
+          (
+            startWallUs: _wallEpoch + start,
+            endWallUs: _wallEpoch + start + 10000,
+            elapsedUs: 10000,
+          ),
+      ],
+      120,
+    );
+    expect(stats.frames, 2);
+    expect(stats.rasterFramesPerSecond, isNull);
+    expect(stats.maxRasterGapMs, isNull);
+    expect(stats.interiorBuildP95, isNull);
+  });
+
   test('preserves severe-lag low-frame-count metrics and flags zero/invalid frames', () {
     final severeLag = NexFrameStats.from(
       [
@@ -211,14 +272,17 @@ void main() {
       // Seed non-default lab settings to verify measurement never overwrites them.
       await harness.preferences.setSmoothnessDepthEnabled(false);
       await harness.preferences.setSmoothnessDepthBlurEnabled(true);
-      await harness.preferences.setSmoothnessOpenDurationMs(150);
-      await harness.preferences.setSmoothnessCloseDurationMs(150);
+      await harness.preferences.setSmoothnessOpenDurationMs(240);
+      await harness.preferences.setSmoothnessCloseDurationMs(170);
       await harness.preferences.setSmoothnessCurve(
         NexSmoothnessCurve.fasterStart,
       );
       final beforeLab = harness.preferences.smoothnessLab;
 
       const secretNoteText = 'Private note text that must never leak';
+      for (var index = 0; index < 7; index++) {
+        await harness.services.captureText('Note $index');
+      }
       await harness.services.captureText(secretNoteText);
       await harness.services.refreshTimeline();
 
@@ -271,13 +335,29 @@ void main() {
       await tester.ensureVisible(measureButton);
       await tester.pumpAndSettle();
       await tester.tap(measureButton);
+      // A lookup on the Home context during Settings or measurement
+      // used to subscribe the entire timeline to each push and pop.
+      var details = 0;
+      var homeBuilds = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is NoteDetailSheet) details++;
+        if (details > 0 && element.widget is TimelineScreen) homeBuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
 
       // Advance fake clock until the diagnostic NexAlertDialog appears.
-      for (var step = 0; step < 300; step++) {
+      for (var step = 0; step < 440; step++) {
         await tester.pump(const Duration(milliseconds: 100));
         if (find.byType(NexAlertDialog).evaluate().isNotEmpty) break;
       }
 
+      debugOnRebuildDirtyWidget = null;
+      expect(
+        details,
+        20,
+        reason: 'one immediate build for each unchanged note',
+      );
+      expect(homeBuilds, 0, reason: 'route transitions must not rebuild Home');
       expect(find.byType(SmoothnessLabScreen), findsNothing);
       expect(find.byType(NexAlertDialog), findsOneWidget);
       final report = tester
@@ -296,7 +376,7 @@ void main() {
       expect(report, contains('Depth ON, blur ON'));
       expect(report, contains('OPEN:'));
       expect(report, contains('CLOSE:'));
-      expect(report, contains('Open 150 ms / close 150 ms'));
+      expect(report, contains('Open 240 ms / close 170 ms'));
       expect(report, contains('curve faster_start'));
       // Privacy: note body text must never appear in the diagnostic report.
       expect(report, isNot(contains(secretNoteText)));

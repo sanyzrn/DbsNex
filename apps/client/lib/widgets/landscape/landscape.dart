@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
@@ -40,6 +41,7 @@ class Damavand extends StatefulWidget {
     this.wind = .24,
     this.parallax = 0,
     this.running = true,
+    this.holdFrame = false,
     this.motionScale = 1,
     this.home = false,
   });
@@ -50,6 +52,10 @@ class Damavand extends StatefulWidget {
   final Season season;
   final Weather weather;
   final bool running;
+
+  /// Keep the visible Home scene at its current pose under a route. The
+  /// clock can already be current while its covering route is animating out.
+  final bool holdFrame;
   final bool home;
   @override
   State<Damavand> createState() => _DamavandState();
@@ -93,7 +99,28 @@ class _DamavandState extends State<Damavand>
     home: widget.home,
   );
   Timer? ambient;
-  late final Ticker ticker = createTicker(tick);
+  Ticker? ticker;
+  final _still = SnapshotController();
+  final _native = _NativeScenePainter();
+  bool _lowMemory = false;
+
+  // New relief arriving or a clock/configuration change invalidates a
+  // frozen frame. Live motion never creates a new snapshot on each tick.
+  void _changed() {
+    if (!_still.allowSnapshotting) return;
+    if (widget.holdFrame) {
+      _still.clear();
+    } else {
+      _still.allowSnapshotting = false;
+    }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    _lowMemory = true;
+    _still.allowSnapshotting = false;
+  }
+
   Duration? last;
   final tilt = LandscapeTilt();
   StreamSubscription<dynamic>? samples;
@@ -114,16 +141,18 @@ class _DamavandState extends State<Damavand>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    frame.addListener(_changed);
     load();
   }
 
   Future<void> load() async {
+    final home = widget.home;
     final List<ui.Image> plates;
     try {
-      plates = await loadRelief(width: widget.home ? 1024 : null);
+      plates = await loadRelief(width: home ? 1024 : null);
     } catch (error) {
       // A damaged plate must not prevent the rest of Home from rendering.
-      if (!widget.home) rethrow;
+      if (!home) rethrow;
       debugPrint('Damavand relief unavailable: $error');
       return;
     }
@@ -147,7 +176,13 @@ class _DamavandState extends State<Damavand>
   void didChangeDependencies() {
     super.didChangeDependencies();
     reduce = MediaQuery.disableAnimationsOf(context);
-    if (widget.home) paints._topInset = MediaQuery.paddingOf(context).top;
+    if (widget.home) {
+      final inset = MediaQuery.paddingOf(context).top;
+      if (paints._topInset != inset) {
+        paints._topInset = inset;
+        frame._insetChanged();
+      }
+    }
     visible = TickerMode.valuesOf(context).enabled;
     sync();
   }
@@ -159,20 +194,20 @@ class _DamavandState extends State<Damavand>
   }
 
   void sync() {
-    final play =
-        active &&
-        visible &&
-        widget.running &&
-        !reduce &&
-        widget.motionScale > 0;
+    if (!widget.holdFrame) _lowMemory = false;
+    if (widget.home && widget.holdFrame && active && !_lowMemory) {
+      _still.allowSnapshotting = true;
+    }
+    final exposed = active && visible && widget.running;
+    final play = exposed && !reduce && widget.motionScale > 0;
+    final sameLight =
+        frame.hour == widget.hour &&
+        frame.seasons[widget.season.index] == 1 &&
+        frame.weather[widget.weather.index] == 1 &&
+        frame.wind == widget.wind;
     // Apply the same light as the toolbar in this frame. Interpolating a
     // dragged clock would bake a new relief for every intermediate minute.
-    if (widget.home &&
-        play &&
-        (frame.hour != widget.hour ||
-            frame.seasons[widget.season.index] != 1 ||
-            frame.weather[widget.weather.index] != 1 ||
-            frame.wind != widget.wind)) {
+    if (widget.home && play && !sameLight) {
       frame.update(
         0,
         widget.hour,
@@ -184,16 +219,25 @@ class _DamavandState extends State<Damavand>
         snap: true,
       );
     }
-    if (!play) {
+    if (!play || widget.holdFrame) {
       stopTilt();
       ambient?.cancel();
       ambient = null;
-      if (ticker.isActive) ticker.stop();
+      if (ticker?.isActive == true) ticker!.stop();
       last = null;
       // Freeze the current pose behind a sheet. On return let the tilt
       // settle from there, avoiding a sudden jump to the centre.
-      if (widget.home && !reduce && !widget.running && widget.motionScale > 0) {
-        return;
+      if (widget.home) {
+        if (!exposed || (play && widget.holdFrame)) return;
+        // A still scene does not need another full paint just because an
+        // ancestor rebuilt or TickerMode changed.
+        if (sameLight &&
+            frame.pan == (reduce ? 0 : widget.parallax) &&
+            frame.pitch == 0 &&
+            frame.reliefOpacity == 1) {
+          if (!widget.holdFrame) _still.allowSnapshotting = false;
+          return;
+        }
       }
       frame.update(
         0,
@@ -204,7 +248,7 @@ class _DamavandState extends State<Damavand>
         reduce ? 0 : widget.parallax,
         snap: true,
       );
-    } else if (!ticker.isActive && ambient == null) {
+    } else if (ticker?.isActive != true && ambient == null) {
       samples = landscapeSamples.listen(
         tilt.sample,
         onError: (Object _) => tilt.reset(),
@@ -212,12 +256,13 @@ class _DamavandState extends State<Damavand>
       if (widget.home) {
         // Home paints only the scene, at most 30 times a second even on a
         // 120 Hz device. Use elapsed ticks so a busy frame never queues work.
+        last = Duration.zero;
         ambient = Timer.periodic(
           Damavand.homeInterval,
           (timer) => tick(Damavand.homeInterval * timer.tick),
         );
       } else {
-        ticker.start();
+        (ticker ??= createTicker(tick)).start();
       }
     }
   }
@@ -245,20 +290,78 @@ class _DamavandState extends State<Damavand>
     WidgetsBinding.instance.removeObserver(this);
     stopTilt();
     ambient?.cancel();
-    ticker.dispose();
+    ticker?.dispose();
+    frame.removeListener(_changed);
+    _still.dispose();
+    _native.dispose();
     paints.release();
     frame.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(
+  Widget build(BuildContext context) {
+    final scene = CustomPaint(
       painter: paints,
-      willChange: true,
+      willChange:
+          !widget.holdFrame &&
+          widget.running &&
+          !reduce &&
+          widget.motionScale > 0,
       child: const SizedBox.expand(),
-    ),
-  );
+    );
+    // Cache only the scene, before the live parallax transform, clip,
+    // scrim and depth filter. SnapshotWidget keeps native pixel density
+    // and recreates the texture on size or pixel-ratio changes.
+    return RepaintBoundary(
+      child: widget.home
+          ? SnapshotWidget(
+              controller: _still,
+              painter: _native,
+              autoresize: true,
+              // Reuse the last recorded picture when taking the snapshot.
+              // Only the outer boundary switches to the texture.
+              child: RepaintBoundary(child: scene),
+            )
+          : scene,
+    );
+  }
+}
+
+/// The scene already clips itself at the fractional bottom edge. Draw
+/// the whole native texture at 1:1, so that last row isn't clipped twice.
+class _NativeScenePainter extends SnapshotPainter {
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback paintChild,
+  ) => paintChild(context, offset);
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    context.canvas
+      ..save()
+      ..translate(offset.dx, offset.dy)
+      ..scale(1 / pixelRatio)
+      ..drawImage(
+        image,
+        Offset.zero,
+        Paint()..filterQuality = FilterQuality.medium,
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _NativeScenePainter oldPainter) => false;
 }
 
 /// Also used for deterministic, offline rendering of preview frames.
@@ -273,6 +376,8 @@ class LandscapeFrame extends ChangeNotifier {
       weather = List<double>.filled(Weather.values.length, 0);
   double reliefOpacity = 1;
   double wetMemory = 0;
+  void _insetChanged() => notifyListeners();
+
   void replacePlates(List<ui.Image> images) {
     for (final p in plates) {
       p.dispose();

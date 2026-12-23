@@ -22,7 +22,7 @@ class _DeleteDust extends ChangeNotifier {
         screen._searching ||
         NexDesktopScope.isDesktop(context) ||
         MediaQuery.disableAnimationsOf(context) ||
-        ModalRoute.of(context)?.isCurrent == false) {
+        !screen._routeIsCurrent) {
       return;
     }
     final view = screen._dissolve.boundary.currentContext?.findRenderObject();

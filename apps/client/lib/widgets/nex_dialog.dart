@@ -373,8 +373,9 @@ Future<T?> nexShowNoteDepthSheet<T>({
     return box is RenderBox && box.attached && box.hasSize ? box.size : null;
   }
 
-  // Measure only after layout and when the content changes size (for
-  // example, a photo replaces its placeholder), never on animation ticks.
+  // Cache size after layout and on changes. For an opaque sheet the
+  // reverse clip can also use its actual offset after layout, without
+  // scheduling another build or guessing the curve after a cancelled drag.
   void measure(ModalRoute<dynamic> route) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final size = readCover();
@@ -389,6 +390,9 @@ Future<T?> nexShowNoteDepthSheet<T>({
     builder: (sheetContext) {
       final child = builder(sheetContext);
       if (behind == null && onRoute == null) return child;
+      final opaque =
+          !sheetContext.nexVisualStyle.liquidGlass &&
+          Theme.of(sheetContext).colorScheme.surfaceContainerLowest.a == 1;
       return NexRouteProbe(
         onRoute: (route) {
           if (route == null || identical(route, tracked)) return;
@@ -397,6 +401,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
           behind?.follow(
             route,
             measureCover: readCover,
+            opaqueContent: opaque ? content : null,
             blur: lab.effectiveDepthBlur,
             depth: lab.depthEnabled,
             curve: lab.openCurve,
