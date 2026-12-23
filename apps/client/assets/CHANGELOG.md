@@ -6,6 +6,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 <!-- Add user-facing changes here. -->
 
+## v2.13.5
+
+- **Note details** — Reduced repeated media and text-file checks while opening items, and made optional deferred loading available to isolate expensive work during the opening motion.
 - **Faster everyday interactions** — Switching Home layouts, scrolling, searching, filtering, editing long notes and checklists, cropping or annotating photos, opening Settings, and changing themes or language now do less redundant work, while keeping all existing visuals and animations.
 - **Smoothness lab (Temporary)** — Added a temporary diagnostic page in Settings to test note-detail depth, blur, open/close timing, animation curve, and deferred loading independently, with instant reset to defaults.
 
