@@ -50,7 +50,7 @@ ORDER BY ${includeSetAside ? '($active) DESC,' : ''} created_at DESC, id DESC
     final candidates = <({Note note, int score})>[];
     final rows = db.select(
       '''
-SELECT n.* FROM notes_fts f JOIN notes n ON n.id = f.note_id
+SELECT n.* FROM notes_fts f JOIN notes n ON n.rowid = f.rowid
 WHERE notes_fts MATCH ? AND n.deleted_at IS NULL
   AND ${SqliteNoteRepository._notWaiting}
   AND n.id IS NOT ? AND (n.type != 'link' OR n.content IS NOT ?)

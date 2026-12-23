@@ -42,7 +42,8 @@ extension _TimelineGrid on TimelineScreenState {
     final sizing = metrics.hasAdaptiveRows
         ? NexGridRowSizing.of(context, strings, previous: _gridMotion.rowSizing)
         : null;
-    _gridMotion.rowSizing = sizing;
+    // Retain the measured height cache across Compact/Readable toggles.
+    if (sizing != null) _gridMotion.rowSizing = sizing;
     NexGridRows? adaptiveRows(_NoteGroup group) =>
         sizing == null ? null : _adaptiveGridRows(group, sizing);
     const padding = EdgeInsets.fromLTRB(

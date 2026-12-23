@@ -152,7 +152,9 @@ class _RadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RadarPainter old) =>
-      old.color != color || old.names != names || old.scores != scores;
+      old.color != color ||
+      !listEquals(old.names, names) ||
+      !listEquals(old.scores, scores);
 }
 
 /// The last 30 days as a row of bars, today on the end: tall where a lot was
@@ -241,7 +243,7 @@ class _PulsePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PulsePainter old) =>
-      old.days != days || old.color != color || old.rtl != rtl;
+      !listEquals(old.days, days) || old.color != color || old.rtl != rtl;
 }
 
 /// What the library is made of, as a ring that sweeps round once.
@@ -350,5 +352,7 @@ class _DonutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DonutPainter old) =>
-      old.values != values || old.track != track;
+      !listEquals(old.values, values) ||
+      !listEquals(old.colors, colors) ||
+      old.track != track;
 }

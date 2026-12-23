@@ -480,9 +480,17 @@ class _RenderMorphCard extends rendering.RenderProxyBox {
     super.detach();
   }
 
-  void invalidate() {
+  final _transformLayer = rendering.LayerHandle<rendering.TransformLayer>();
+
+  @override
+  void dispose() {
+    _transformLayer.layer = null;
+    super.dispose();
+  }
+
+  void invalidate({bool semantics = false}) {
     markNeedsPaint();
-    markNeedsSemanticsUpdate();
+    if (semantics) markNeedsSemanticsUpdate();
     for (final part in parts.values) {
       part.markNeedsPaint();
     }
@@ -491,10 +499,11 @@ class _RenderMorphCard extends rendering.RenderProxyBox {
   void finish() {
     _from = null;
     _painted = null;
+    _transformLayer.layer = null;
     for (final part in parts.values) {
       part.clear();
     }
-    invalidate();
+    invalidate(semantics: true);
   }
 
   Matrix4 get matrix {
@@ -518,12 +527,14 @@ class _RenderMorphCard extends rendering.RenderProxyBox {
     final start = _from;
     if (start == null || face.isEmpty) {
       layer = null;
+      _transformLayer.layer = null;
       super.paint(context, offset);
       return;
     }
     final r = _painted = _CardMorph.path(start.$1, face, motion.travel);
     if (start.$1.size == face.size) {
       layer = null;
+      _transformLayer.layer = null;
       super.paint(context, offset + r.topLeft - face.topLeft);
       return;
     }
@@ -542,7 +553,13 @@ class _RenderMorphCard extends rendering.RenderProxyBox {
   }
 
   void _paintFace(PaintingContext context, Offset offset) {
-    context.pushTransform(needsCompositing, offset, matrix, super.paint);
+    _transformLayer.layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      matrix,
+      super.paint,
+      oldLayer: _transformLayer.layer,
+    );
   }
 
   @override

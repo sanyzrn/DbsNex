@@ -78,30 +78,36 @@ class _TimelineRowsCache {
       return _groups!;
     }
     final previous =
-        _arrange == null &&
-            arrange == null &&
-            _locale == locale &&
-            _dayKey == dayKey &&
-            _solar == calendar
+        _locale == locale && _dayKey == dayKey && _solar == calendar
         ? _groups
         : null;
+    final previousArrange = _arrange;
     _notes = notes;
     _locale = locale;
     _dayKey = dayKey;
     _solar = calendar;
     _arrange = arrange;
     builds++;
-    if (arrange != null) return _groups = _shelveNotes(notes, arrange, l10n);
-    final groups = _groupNotes(
-      notes,
-      NexTimelineDateGroups(now, l10n, solar: solar),
-    );
-    if (previous != null) {
+    final groups = arrange != null
+        ? _shelveNotes(notes, arrange, l10n)
+        : _groupNotes(notes, NexTimelineDateGroups(now, l10n, solar: solar));
+    if (previous != null &&
+        ((previousArrange == null && arrange == null) ||
+            (previousArrange != null &&
+                arrange != null &&
+                previousArrange == arrange))) {
       final byKey = {for (final group in previous) group.key: group};
       for (var i = 0; i < groups.length; i++) {
         final group = groups[i];
         final old = byKey[group.key];
-        if (old == null || old.notes.length != group.notes.length) continue;
+        if (old == null ||
+            old.notes.length != group.notes.length ||
+            old.label != group.label ||
+            !_sameShelf(old.shelf, group.shelf) ||
+            old.echoes.length != group.echoes.length ||
+            !old.echoes.containsAll(group.echoes)) {
+          continue;
+        }
         var unchanged = true;
         for (var n = 0; n < group.notes.length; n++) {
           if (!identical(group.notes[n], old.notes[n])) {
@@ -109,12 +115,25 @@ class _TimelineRowsCache {
             break;
           }
         }
-        // A page normally grows just one group. Reuse earlier groups' row
-        // lists and adaptive grid layouts instead of assembling them again.
+        // Reuse unchanged groups' row lists and adaptive grid layouts even
+        // when the home is arranged into shelves.
         if (unchanged) groups[i] = old;
       }
     }
     return _groups = groups;
+  }
+
+  bool _sameShelf(NexShelf? a, NexShelf? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.key == b.key &&
+        a.kind == b.kind &&
+        a.type == b.type &&
+        a.tag?.id == b.tag?.id &&
+        a.tag?.name == b.tag?.name &&
+        a.tag?.color == b.tag?.color &&
+        a.total == b.total &&
+        a.exact == b.exact;
   }
 
   /// The shelves of a home arranged by kind or tag, as groups.

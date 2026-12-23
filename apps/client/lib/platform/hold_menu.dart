@@ -42,9 +42,12 @@ enum NexHoldAction {
 
   static const defaults = [pin, setAside, copy, edit, remind, delete];
 
-  static NexHoldAction? fromWire(String value) => values
-      .where((action) => action.name == value && action.choosable)
-      .firstOrNull;
+  static final _byWire = <String, NexHoldAction>{
+    for (final action in values)
+      if (action.choosable) action.name: action,
+  };
+
+  static NexHoldAction? fromWire(String value) => _byWire[value];
 
   /// Select is always available; Settings chooses the rest.
   bool get choosable => this != select;

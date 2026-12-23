@@ -336,11 +336,14 @@ class NexReminders {
   /// in Nex's own language (LOC-06). English until the app says otherwise.
   static NexChannelText _text = NexChannelText.en;
   static NexChannelText get channelText => _text;
+  bool? _lastLanguagePersian;
 
   /// Names the channels in the app's language. Android lets an app rename a
   /// channel it owns at any time (never change its sound or importance), so
   /// re-creating them with the new names is all a language change takes.
   Future<void> useLanguage({required bool persian}) async {
+    if (_lastLanguagePersian == persian) return;
+    _lastLanguagePersian = persian;
     final text = persian ? NexChannelText.fa : NexChannelText.en;
     unawaited(NexReminderActions.rememberLanguage(persian: persian));
     if (identical(text, _text)) return;

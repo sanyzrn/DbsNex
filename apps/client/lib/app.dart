@@ -238,6 +238,7 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     unawaited(ChatAdapterBinding.instance.release() ?? Future<void>.value());
     // The search model too: it reloads on the next search.
     unawaited(NexLocalEmbedder.release().catchError((Object _) {}));
+    nexClearRasterCache();
   }
 
   @override
@@ -510,9 +511,11 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
   // Keep the same themes across changes to layout, scale and lock state.
   // Recreating their extensions can start a theme tween and invalidate
   // every Theme.of consumer on every frame of an unrelated transition.
-  Object? _themeInputs;
-  late ThemeData _light;
-  late ThemeData _dark;
+  Object? _lightInputs;
+  Object? _darkInputs;
+  ThemeData? _light;
+  ThemeData? _dark;
+  bool? _lastRemindersPersian;
 
   @override
   Widget build(BuildContext context) {
@@ -526,7 +529,7 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     final font = nexFontFor(prefs.locale ?? nexSystemLocale(context));
     final accentSeed = nexParseTagColor(prefs.accentSeed);
     final preset = prefs.effectiveThemePreset;
-    final texture = nexThemeTexture(prefs.effectiveThemePreset);
+    final texture = nexThemeTexture(preset);
     // Scaffolds see through to the app's background whenever it shows
     // anything: glass, a pattern, or a theme's motif along the bottom.
     final transparentScaffold =
@@ -534,7 +537,16 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
         prefs.backgroundPattern != NexBackgroundPattern.plain ||
         texture != NexThemeTexture.none;
     final night = prefs.appearanceMode == NexAppearanceMode.night;
-    final inputs = (
+    final mode = prefs.themeMode;
+    final lightInputs = (
+      preset,
+      accentSeed,
+      prefs.comfortMode,
+      prefs.effectiveLiquidGlass,
+      transparentScaffold,
+      font,
+    );
+    final darkInputs = (
       preset,
       accentSeed,
       prefs.comfortMode,
@@ -543,21 +555,26 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       font,
       night,
     );
-    if (inputs != _themeInputs) {
-      ThemeData make(NexAppearanceMode mode) => nexThemeForAppearance(
-        mode,
-        preset: preset,
-        accent: accentSeed,
-        comfortMode: prefs.comfortMode,
-        liquidGlass: prefs.effectiveLiquidGlass,
-        transparentScaffold: transparentScaffold,
-        fontFamily: font,
-      );
+    ThemeData make(NexAppearanceMode appearance) => nexThemeForAppearance(
+      appearance,
+      preset: preset,
+      accent: accentSeed,
+      comfortMode: prefs.comfortMode,
+      liquidGlass: prefs.effectiveLiquidGlass,
+      transparentScaffold: transparentScaffold,
+      fontFamily: font,
+    );
+    if ((mode != ThemeMode.dark || _light == null) &&
+        lightInputs != _lightInputs) {
       _light = make(NexAppearanceMode.light);
-      _dark = make(night ? NexAppearanceMode.night : NexAppearanceMode.dark);
-      _themeInputs = inputs;
+      _lightInputs = lightInputs;
     }
-    _applyOverlayStyle(context, prefs.themeMode);
+    if ((mode != ThemeMode.light || _dark == null) &&
+        darkInputs != _darkInputs) {
+      _dark = make(night ? NexAppearanceMode.night : NexAppearanceMode.dark);
+      _darkInputs = darkInputs;
+    }
+    _applyOverlayStyle(context, mode);
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
       // The timeline listens on this to know when it has been covered and
@@ -567,13 +584,13 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       locale: prefs.locale,
-      themeMode: prefs.themeMode,
+      themeMode: mode,
       // NexThemeReveal owns this transition. Install the destination once:
       // tweening ThemeData underneath invalidates every Theme.of dependency
       // and the texture cache on every frame of the reveal.
       themeAnimationStyle: AnimationStyle.noAnimation,
-      theme: _light,
-      darkTheme: _dark,
+      theme: _light!,
+      darkTheme: _dark!,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -582,29 +599,101 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) {
-        final media = MediaQuery.of(context);
-        // Android's notification settings name the channels in the app's
-        // language, not English whatever it is set to (LOC-06). A no-op
-        // unless the language changed.
-        unawaited(
-          widget.services.reminders.useLanguage(
-            persian: Localizations.localeOf(context).languageCode == 'fa',
+        final persian = Localizations.localeOf(context).languageCode == 'fa';
+        if (_lastRemindersPersian != persian) {
+          _lastRemindersPersian = persian;
+          // Android's notification settings name the channels in the app's
+          // language, not English whatever it is set to (LOC-06).
+          unawaited(widget.services.reminders.useLanguage(persian: persian));
+        }
+        final resolvedAppearance = prefs.appearanceMode.resolve(
+          prefs.themeMode == ThemeMode.system
+              ? MediaQuery.platformBrightnessOf(context)
+              : Brightness.light,
+        );
+        // Built once outside MediaQuery.of so keyboard viewInsets frames
+        // rebuild only the thin _UiScaleMediaQuery leaf, never the root chrome.
+        final appShell = NexModuleCalendar(
+          solar: prefs.solarCalendar,
+          child: Shortcuts(
+            shortcuts: const {
+              SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                  _CaptureIntent(),
+              SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                  _SearchIntent(),
+            },
+            child: Actions(
+              actions: {
+                _CaptureIntent: CallbackAction<_CaptureIntent>(
+                  onInvoke: (_) {
+                    if (!_locked && !_desktopNav.covered) {
+                      timelineKey.currentState?.openCapture();
+                    }
+                    return null;
+                  },
+                ),
+                // Reveals the field on the timeline rather than pushing a
+                // screen: search is one surface now, and Ctrl+F should land on
+                // the same one the pull-down does.
+                _SearchIntent: CallbackAction<_SearchIntent>(
+                  onInvoke: (_) => timelineKey.currentState?.revealSearch(),
+                ),
+              },
+              // A bare Scaffold above the Navigator, not inside it. Every
+              // screen's own Scaffold is nested under this one, and
+              // ScaffoldMessenger shows a SnackBar on only the root of a
+              // nested set — so toasts now paint above whatever the
+              // Navigator is showing, dialog or bottom sheet included,
+              // instead of being scoped to whichever page happened to be
+              // underneath when they were raised.
+              child: NexKeyboardDismisser(
+                // Above the Navigator, so every page, dialog and sheet
+                // gets the same rule: the field being typed in stays
+                // above the keyboard.
+                child: NexFocusReveal(
+                  child: Stack(
+                    children: [
+                      Scaffold(
+                        backgroundColor: Colors.transparent,
+                        resizeToAvoidBottomInset: false,
+                        body: ExcludeSemantics(
+                          excluding: _locked,
+                          child: IgnorePointer(
+                            ignoring: _locked,
+                            child: FocusTraversalGroup(
+                              child: NexDesktopShell(
+                                nav: _desktopNav,
+                                services: widget.services,
+                                preferences: prefs,
+                                timelineKey: timelineKey,
+                                updates: _updates,
+                                child: child!,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_locked)
+                        Positioned.fill(
+                          child: AppLockGate(
+                            busy: _unlocking,
+                            error: _lockError,
+                            onSettings: () =>
+                                unawaited(_appLock.openDeviceSecurity()),
+                            onUnlock: () => unawaited(_unlock()),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         );
-        // The user's own multiplier composes with the system's, rather than
-        // replacing it — someone with a larger system font can still nudge
-        // Nex a little further in either direction on top of that. Keep the
-        // system's nonlinear curve and do not cap accessibility text.
-        final brightness = switch (prefs.themeMode) {
-          ThemeMode.light => Brightness.light,
-          ThemeMode.dark => Brightness.dark,
-          ThemeMode.system => media.platformBrightness,
-        };
         // A change of look opens out from the tap that asked for it.
         return NexThemeReveal(
           signature: (
-            brightness,
-            prefs.appearanceMode,
+            resolvedAppearance,
             prefs.effectiveThemePreset,
             prefs.accentSeed,
             prefs.backgroundPattern,
@@ -619,96 +708,9 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
                 texture: texture,
                 textureOpacityScale:
                     prefs.appearanceMode == NexAppearanceMode.night ? 0.6 : 1,
-                child: MediaQuery(
-                  data: media.copyWith(
-                    disableAnimations: media.disableAnimations,
-                    textScaler: NexUiTextScaler(
-                      media.textScaler,
-                      // A mouse needs less than a thumb: type is a tenth
-                      // smaller in a wide window, on top of the size chosen.
-                      prefs.uiScale *
-                          (nexWideWindow(media.size.width) ? 0.9 : 1),
-                    ),
-                  ),
-                  child: NexModuleCalendar(
-                    solar: prefs.solarCalendar,
-                    child: Shortcuts(
-                      shortcuts: const {
-                        SingleActivator(LogicalKeyboardKey.keyN, control: true):
-                            _CaptureIntent(),
-                        SingleActivator(LogicalKeyboardKey.keyF, control: true):
-                            _SearchIntent(),
-                      },
-                      child: Actions(
-                        actions: {
-                          _CaptureIntent: CallbackAction<_CaptureIntent>(
-                            onInvoke: (_) {
-                              if (!_locked && !_desktopNav.covered) {
-                                timelineKey.currentState?.openCapture();
-                              }
-                              return null;
-                            },
-                          ),
-                          // Reveals the field on the timeline rather than pushing a
-                          // screen: search is one surface now, and Ctrl+F should land on
-                          // the same one the pull-down does.
-                          _SearchIntent: CallbackAction<_SearchIntent>(
-                            onInvoke: (_) =>
-                                timelineKey.currentState?.revealSearch(),
-                          ),
-                        },
-                        // A bare Scaffold above the Navigator, not inside it. Every
-                        // screen's own Scaffold is nested under this one, and
-                        // ScaffoldMessenger shows a SnackBar on only the root of a
-                        // nested set — so toasts now paint above whatever the
-                        // Navigator is showing, dialog or bottom sheet included,
-                        // instead of being scoped to whichever page happened to be
-                        // underneath when they were raised.
-                        child: NexKeyboardDismisser(
-                          // Above the Navigator, so every page, dialog and sheet
-                          // gets the same rule: the field being typed in stays
-                          // above the keyboard.
-                          child: NexFocusReveal(
-                            child: Stack(
-                              children: [
-                                Scaffold(
-                                  backgroundColor: Colors.transparent,
-                                  resizeToAvoidBottomInset: false,
-                                  body: ExcludeSemantics(
-                                    excluding: _locked,
-                                    child: IgnorePointer(
-                                      ignoring: _locked,
-                                      child: FocusTraversalGroup(
-                                        child: NexDesktopShell(
-                                          nav: _desktopNav,
-                                          services: widget.services,
-                                          preferences: prefs,
-                                          timelineKey: timelineKey,
-                                          updates: _updates,
-                                          child: child!,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (_locked)
-                                  Positioned.fill(
-                                    child: AppLockGate(
-                                      busy: _unlocking,
-                                      error: _lockError,
-                                      onSettings: () => unawaited(
-                                        _appLock.openDeviceSecurity(),
-                                      ),
-                                      onUnlock: () => unawaited(_unlock()),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                child: _UiScaleMediaQuery(
+                  uiScale: prefs.uiScale,
+                  child: appShell,
                 ),
               ),
             ),
@@ -747,4 +749,31 @@ class _CaptureIntent extends Intent {
 
 class _SearchIntent extends Intent {
   const _SearchIntent();
+}
+
+/// Keeps broad [MediaQuery.of] dependencies (notably keyboard `viewInsets`
+/// animations) isolated below [NexThemeReveal] and [NexAppBackground] so the
+/// root chrome is not rebuilt on every keyboard frame.
+class _UiScaleMediaQuery extends StatelessWidget {
+  const _UiScaleMediaQuery({required this.uiScale, required this.child});
+
+  final double uiScale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        disableAnimations: media.disableAnimations,
+        textScaler: NexUiTextScaler(
+          media.textScaler,
+          // A mouse needs less than a thumb: type is a tenth smaller in a wide
+          // window, on top of the size chosen.
+          uiScale * (nexWideWindow(media.size.width) ? 0.9 : 1),
+        ),
+      ),
+      child: child,
+    );
+  }
 }

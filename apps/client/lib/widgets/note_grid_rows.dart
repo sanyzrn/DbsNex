@@ -114,34 +114,85 @@ class NexGridRowSizing {
   /// for an answer it had already worked out. Keyed by the revision and the
   /// width it was measured at; a changed note misses and is measured again.
   final _byId =
-      <String, ({int rev, DateTime updatedAt, double width, double height})>{};
+      <
+        String,
+        ({
+          int rev,
+          DateTime updatedAt,
+          double width,
+          bool hasCover,
+          double height,
+        })
+      >{};
   static const _byIdLimit = 800;
+  final _sampleHeights = <double, ({double title, double body})>{};
 
   bool _matches(NexGridRowSizing other) =>
       identical(_metrics, other._metrics) &&
       _theme == other._theme &&
       _layout == other._layout;
 
+  ({double title, double body}) _samplesFor(double bodyWidth) =>
+      _sampleHeights.putIfAbsent(bodyWidth, () {
+        double sum(List<double> values) =>
+            values.fold(0.0, (total, height) => total + height);
+        const sample = 'Ag آگ';
+        final title = sum(
+          _gridLineHeights(
+            sample,
+            _gridTitleStyle(_theme),
+            bodyWidth,
+            _layout,
+            maxLines: 1,
+          ),
+        );
+        final body = sum(
+          _gridLineHeights(
+            sample,
+            _gridBodyStyle(_theme),
+            bodyWidth,
+            _layout,
+            maxLines: 1,
+          ),
+        );
+        return (title: title, body: body);
+      });
+
   double _cachedHeightFor(Note note, double width, double labelHeight) {
-    // Link art can have become available between two different note lists.
-    if (note.type == NoteType.link) return _heightFor(note, width, labelHeight);
-    final known = _heights[note];
-    if (known != null && known.width == width) return known.height;
+    final hasCover =
+        note.type == NoteType.link &&
+        NexLinkArt.instance.of(note.id)?.cover != null;
+    if (note.type != NoteType.link) {
+      final known = _heights[note];
+      if (known != null && known.width == width) return known.height;
+    }
     final measured = _byId[note.id];
     if (measured != null &&
         measured.rev == note.rev &&
         measured.updatedAt == note.updatedAt &&
-        measured.width == width) {
-      _heights[note] = (width: width, height: measured.height);
+        measured.width == width &&
+        measured.hasCover == hasCover) {
+      if (note.type != NoteType.link) {
+        _heights[note] = (width: width, height: measured.height);
+      }
       return measured.height;
     }
     final height = _heightFor(note, width, labelHeight);
-    _heights[note] = (width: width, height: height);
-    if (_byId.length >= _byIdLimit) _byId.clear();
+    if (note.type != NoteType.link) {
+      _heights[note] = (width: width, height: height);
+    }
+    if (_byId.length >= _byIdLimit) {
+      // Evict the oldest quarter instead of wiping all measured rows at once.
+      final drop = _byId.keys.take(_byIdLimit ~/ 4).toList(growable: false);
+      for (final key in drop) {
+        _byId.remove(key);
+      }
+    }
     _byId[note.id] = (
       rev: note.rev,
       updatedAt: note.updatedAt,
       width: width,
+      hasCover: hasCover,
       height: height,
     );
     return height;
@@ -183,9 +234,9 @@ class NexGridRowSizing {
         (item) => item.text.trim().isNotEmpty,
       );
       final count = items.take(3).length;
-      final sample = 'Ag آگ';
-      final header = math.max(22.0, total(lines(sample, titleStyle, 1)));
-      final item = math.max(30.0, total(lines(sample, bodyStyle, 1)));
+      final samples = _samplesFor(bodyWidth);
+      final header = math.max(22.0, samples.title);
+      final item = math.max(30.0, samples.body);
       return count <= 2 && header + math.max(1, count) * item <= mediumRoom
           ? medium
           : tall;
@@ -211,7 +262,7 @@ class NexGridRowSizing {
       final heading = lines(headline, titleStyle, 4);
       final site = math.max(
         _gridSiteMark,
-        total(lines('Ag آگ', bodyStyle, 1)) +
+        _samplesFor(bodyWidth).body +
             (face.kind == NexLinkKind.page ? 0 : labelHeight),
       );
       final needed =

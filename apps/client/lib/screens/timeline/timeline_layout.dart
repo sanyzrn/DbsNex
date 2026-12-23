@@ -2,6 +2,29 @@ part of '../timeline_screen.dart';
 
 /// The screen's frame: app bar, list and bottom bar.
 extension _TimelineLayout on TimelineScreenState {
+  void _onScrollFrameReclip() {
+    if (!_scroll.hasClients) return;
+    final offset = _scroll.offset;
+    final delta = (offset - _lastClipScrollOffset).abs();
+    _lastClipScrollOffset = offset;
+    final lastTop = _lastClipTagTop;
+    // Already pinned at y=0 and still safely past the pin offset: clip path
+    // is identical (square top) so skip re-clipping and semantics dirtying.
+    if (lastTop != null &&
+        lastTop <= 0 &&
+        _tagPinOffset != null &&
+        offset - delta > _tagPinOffset! + 32) {
+      return;
+    }
+    // Still well below the top rounded shoulder band even after this scroll
+    // delta: clip path is identical (fully rounded top).
+    const shoulderBand = NexRadius.xl + NexRadius.xs + 4;
+    if (lastTop != null && lastTop - delta > shoulderBand) {
+      return;
+    }
+    _frameReclip.value++;
+  }
+
   double? _tagRowTopInViewport() {
     final tagRow = _stickyLine.currentContext?.findRenderObject();
     final viewport = _dissolve.boundary.currentContext?.findRenderObject();
@@ -11,11 +34,20 @@ extension _TimelineLayout on TimelineScreenState {
         !viewport.attached ||
         !tagRow.hasSize ||
         !viewport.hasSize) {
+      _lastClipTagTop = null;
       return null;
     }
     final rowTop = tagRow.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    if (!rowTop.isFinite) return null;
-    return rowTop <= 0 ? 0 : rowTop;
+    if (!rowTop.isFinite) {
+      _lastClipTagTop = null;
+      return null;
+    }
+    final result = rowTop <= 0 ? 0.0 : rowTop;
+    _lastClipTagTop = result;
+    if (result <= 0 && _scroll.hasClients && _tagPinOffset == null) {
+      _tagPinOffset = _scroll.offset;
+    }
+    return result;
   }
 
   bool get _scenicHome =>
@@ -27,6 +59,8 @@ extension _TimelineLayout on TimelineScreenState {
       (_model.filterTags.isNotEmpty || _model.filtering);
 
   Widget _screen(BuildContext context) {
+    _tagPinOffset = null;
+    _lastClipTagTop = null;
     final l10n = AppLocalizations.of(context);
     // A wide window: the rail has the wordmark and the tags, and the notes are
     // a grid (docs/27-desktop.md).
@@ -152,7 +186,7 @@ extension _TimelineLayout on TimelineScreenState {
                         topRevealFrom: showTagRow && !_searching
                             ? _tagRowTopInViewport
                             : null,
-                        reclip: showTagRow && !_searching ? _scroll : null,
+                        reclip: showTagRow && !_searching ? _frameReclip : null,
                         gridMotion: _searching ? null : _gridMotion,
                         child: _trackPinch(
                           child: CustomScrollView(

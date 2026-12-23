@@ -138,6 +138,13 @@ class NexTexturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (texture == NexThemeTexture.none || size.isEmpty) return;
+    final band = Rect.fromLTWH(
+      0,
+      size.height * (1 - extent),
+      size.width,
+      size.height * extent,
+    );
+    if (band.isEmpty) return;
     final ratio = _ratio;
     final image = nexRasterCachedImage(
       key: (
@@ -145,18 +152,21 @@ class NexTexturePainter extends CustomPainter {
         texture,
         ink.toARGB32(),
         extent,
-        (size.width * ratio).round(),
-        (size.height * ratio).round(),
+        (band.width * ratio).round(),
+        (band.height * ratio).round(),
       ),
-      size: size,
+      size: band.size,
       pixelRatio: ratio,
-      paint: _paintMotif,
+      paint: (c, _) {
+        c.translate(0, -band.top);
+        _paintMotif(c, size);
+      },
     );
     if (image != null) {
       canvas.drawImageRect(
         image,
         ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        Offset.zero & size,
+        band,
         Paint()..filterQuality = ui.FilterQuality.none,
       );
       return;
@@ -613,6 +623,16 @@ class NexTexturePainter extends CustomPainter {
 final _rasterCache = <Object, ui.Image>{};
 var _rasterCacheBytes = 0;
 const _rasterCacheBudget = 48 * 1024 * 1024;
+const _rasterCacheMaxEntries = 64;
+
+/// Releases cached rasterized theme textures (for example on OS memory pressure).
+void nexClearRasterCache() {
+  for (final image in _rasterCache.values) {
+    image.dispose();
+  }
+  _rasterCache.clear();
+  _rasterCacheBytes = 0;
+}
 
 ui.Image? nexRasterCachedImage({
   required Object key,
@@ -620,8 +640,12 @@ ui.Image? nexRasterCachedImage({
   required double pixelRatio,
   required void Function(ui.Canvas canvas, Size size) paint,
 }) {
-  final cached = _rasterCache[key];
-  if (cached != null) return cached;
+  final cached = _rasterCache.remove(key);
+  if (cached != null) {
+    // Re-insert at the tail for true LRU recency.
+    _rasterCache[key] = cached;
+    return cached;
+  }
 
   final w = (size.width * pixelRatio).round();
   final h = (size.height * pixelRatio).round();
@@ -649,14 +673,16 @@ ui.Image? nexRasterCachedImage({
 }
 
 void _evictRasterCache() {
-  if (_rasterCacheBytes <= _rasterCacheBudget && _rasterCache.length <= 12) {
+  if (_rasterCacheBytes <= _rasterCacheBudget &&
+      _rasterCache.length <= _rasterCacheMaxEntries) {
     return;
   }
-  // Oldest-inserted first, which is also the least likely to be the one
-  // still on screen.
+  // Least-recently-used first, so active backdrops stay warm even when a
+  // gallery shows 19 preview swatches.
   final keys = _rasterCache.keys.toList(growable: false);
   for (final key in keys) {
-    if (_rasterCacheBytes <= _rasterCacheBudget && _rasterCache.length <= 12) {
+    if (_rasterCacheBytes <= _rasterCacheBudget &&
+        _rasterCache.length <= _rasterCacheMaxEntries) {
       return;
     }
     final image = _rasterCache.remove(key);

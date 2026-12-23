@@ -53,7 +53,18 @@ class InProcessDb implements NexDb {
       // was changed to stop, so the harness says what it wants out loud.
       capabilities: AiCapabilities.allOn,
     );
+    _hasCustomAdapter = adapter != null && adapter.runtimeType != NullAIAdapter;
   }
+
+  bool _semanticCap = true;
+  bool _hasCustomAdapter = false;
+  bool _hasUsableProvider = false;
+  bool _hasLocalEmbedder = false;
+
+  @override
+  bool get semanticSearchEnabled =>
+      _semanticCap &&
+      (_hasCustomAdapter || _hasUsableProvider || _hasLocalEmbedder);
 
   final String dbPath;
   final String deviceId;
@@ -850,9 +861,10 @@ class InProcessDb implements NexDb {
       _enrichment.semanticSearch(query, limit: limit);
 
   @override
-  Future<List<Note>> fusedSearch(SearchFilters filters) async {
+  Future<List<Note>?> fusedSearch(SearchFilters filters) async {
     if (filters.query.trim().isEmpty) return _repo.search(filters);
     final hits = await _enrichment.semanticSearch(filters.query, limit: 100);
+    if (hits.isEmpty) return null;
     return _repo.rankedSearch(
       filters,
       semantic: [for (final hit in hits) hit.noteId],
@@ -864,8 +876,10 @@ class InProcessDb implements NexDb {
       _enrichment.cancelSemanticSearch();
 
   @override
-  Future<void> setAiCapabilities(AiCapabilities capabilities) async =>
-      _enrichment.updateCapabilities(capabilities);
+  Future<void> setAiCapabilities(AiCapabilities capabilities) async {
+    _semanticCap = capabilities.semanticSearch;
+    _enrichment.updateCapabilities(capabilities);
+  }
 
   @override
   Future<void> setAiProvider(Map<String, String> config) async {
@@ -875,6 +889,8 @@ class InProcessDb implements NexDb {
       baseUrl: config['baseUrl'] ?? '',
       model: config['model'] ?? '',
     );
+    _hasCustomAdapter = false;
+    _hasUsableProvider = resolved.isUsable;
     _enrichment.updateAdapter(
       resolved.isUsable
           ? CloudAIAdapter(config: resolved)
@@ -888,6 +904,7 @@ class InProcessDb implements NexDb {
   @override
   Future<void> setLocalEmbedder(String? modelPath) async {
     localEmbedderPath = modelPath;
+    _hasLocalEmbedder = modelPath != null;
     _enrichment.updateEmbedder(
       modelPath == null ? null : NexLocalEmbedder(modelPath),
     );

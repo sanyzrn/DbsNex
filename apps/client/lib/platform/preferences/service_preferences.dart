@@ -69,21 +69,26 @@ mixin _ServicePreferences on _PreferencesStore {
   /// A malformed or half-written value reads as no dismissals at all. The
   /// cost of getting that wrong is one card shown once too often, which is
   /// the right way round for a failure nobody can see.
+  String? _sponsorDismissalsRaw;
+  Map<String, DateTime> _sponsorDismissalsCache = const {};
+
   Map<String, DateTime> get sponsorDismissals {
     final raw = _prefs.getString('sponsor.dismissed_at');
-    if (raw == null) return const {};
+    if (raw == _sponsorDismissalsRaw) return _sponsorDismissalsCache;
+    _sponsorDismissalsRaw = raw;
+    if (raw == null) return _sponsorDismissalsCache = const {};
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) return const {};
-      return {
+      if (decoded is! Map) return _sponsorDismissalsCache = const {};
+      return _sponsorDismissalsCache = Map<String, DateTime>.unmodifiable({
         for (final entry in decoded.entries)
           if (entry.value is int)
             '${entry.key}': DateTime.fromMillisecondsSinceEpoch(
               entry.value as int,
             ),
-      };
+      });
     } catch (_) {
-      return const {};
+      return _sponsorDismissalsCache = const {};
     }
   }
 

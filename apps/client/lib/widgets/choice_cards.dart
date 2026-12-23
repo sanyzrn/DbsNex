@@ -185,14 +185,11 @@ class NexThemeSwatch extends StatelessWidget {
   Widget _preview(BuildContext context, NexAppearanceMode appearance) {
     final scheme = _previews.putIfAbsent(
       (appearance, preset, accent, comfort),
-      () {
-        return nexThemeForAppearance(
-          appearance,
-          preset: preset,
-          accent: accent,
-          comfortMode: comfort,
-        ).colorScheme;
-      },
+      () => nexColorSchemeForAppearance(
+        appearance,
+        preset: preset,
+        accent: accent,
+      ),
     );
     if (_previews.length > 12) _previews.remove(_previews.keys.first);
     return Container(

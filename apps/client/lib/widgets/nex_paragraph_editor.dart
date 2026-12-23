@@ -624,10 +624,26 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     _rebuildFromController();
   }
 
+  final _ownDirections = <String, ({String text, TextDirection? own})>{};
+
   void _onDocumentChanged(DocumentChangeLog changeLog) {
-    // A paragraph that is gone must not keep its measured height in the map.
+    // A paragraph that is gone must not keep its measured height or cached
+    // direction in the maps.
+    var structureChanged = false;
+    final touchedNodes = <String>{};
     for (final event in changeLog.changes) {
-      if (event is NodeRemovedEvent) _paragraphHeights.remove(event.nodeId);
+      if (event is NodeRemovedEvent) {
+        _paragraphHeights.remove(event.nodeId);
+        _ownDirections.remove(event.nodeId);
+        structureChanged = true;
+      } else if (event is NodeInsertedEvent) {
+        touchedNodes.add(event.nodeId);
+        structureChanged = true;
+      } else if (event is NodeMovedEvent) {
+        structureChanged = true;
+      } else if (event is NodeChangeEvent) {
+        touchedNodes.add(event.nodeId);
+      }
     }
     // Before the early return: an edit that leaves the joined text as it
     // was still moved the engine's stack.
@@ -635,7 +651,10 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     final text = _join(_document);
     if (text == _knownText) return;
     _knownText = text;
-    _resolver.directions = _resolveDirections();
+    _refreshDirections(
+      touchedNodes: touchedNodes,
+      structureChanged: structureChanged,
+    );
     if (_composer.selection == null && _focus.hasFocus) {
       // Undo can reset the composer to its checkpoint with no caret.
       final extent = widget.controller.selection.extentOffset;
@@ -651,6 +670,37 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     if (_isField) _fieldRevision.value++;
   }
 
+  /// Recomputes strong direction only for touched nodes; when neither document
+  /// structure nor any node's own strong direction changed, skips rebuilding
+  /// the map completely (O(1) on ordinary typing inside long notes).
+  void _refreshDirections({
+    required Set<String> touchedNodes,
+    required bool structureChanged,
+  }) {
+    if (!structureChanged && _resolver.directions.isNotEmpty) {
+      var ownChanged = false;
+      for (final id in touchedNodes) {
+        final node = _document.getNodeById(id);
+        if (node == null) {
+          ownChanged = true;
+          break;
+        }
+        final cached = _ownDirections[id];
+        final plain = node is TextNode ? node.text.toPlainText() : '';
+        if (cached != null &&
+            node is TextNode &&
+            identical(plain, cached.text)) {
+          continue;
+        }
+        final own = _NexDirectionResolver._strongDirection(node);
+        _ownDirections[id] = (text: plain, own: own);
+        if (cached == null || cached.own != own) ownChanged = true;
+      }
+      if (!ownChanged) return;
+    }
+    _resolver.directions = _resolveDirections();
+  }
+
   /// One pass over the paragraphs: each direction is its own, else the nearest
   /// before, else the nearest after, else the surface's.
   ///
@@ -663,7 +713,20 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
     TextDirection? previous;
     TextDirection? first;
     for (final node in _document) {
-      previous = _NexDirectionResolver._strongDirection(node) ?? previous;
+      final cached = _ownDirections[node.id];
+      final TextDirection? own;
+      if (node is TextNode) {
+        final plain = node.text.toPlainText();
+        if (cached != null && identical(plain, cached.text)) {
+          own = cached.own;
+        } else {
+          own = _NexDirectionResolver._strongDirection(node);
+          _ownDirections[node.id] = (text: plain, own: own);
+        }
+      } else {
+        own = null;
+      }
+      previous = own ?? previous;
       final direction = previous;
       if (direction == null) {
         leadingNeutralNodes.add(node.id);

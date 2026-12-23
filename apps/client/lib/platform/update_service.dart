@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart';
@@ -332,10 +333,14 @@ class UpdateService extends ChangeNotifier {
         // Never on size alone (SEC-01): with no digest to check it against,
         // a cached installer is fetched again rather than trusted.
         final expected = update.checksumSha256;
+        final existingPath = existing.path;
         final digest = expected == null
             ? null
-            : await sha256.bind(existing.openRead()).first;
-        if (expected != null && '$digest' == expected.toLowerCase()) {
+            : await Isolate.run(
+                () async =>
+                    '${await sha256.bind(File(existingPath).openRead()).first}',
+              );
+        if (expected != null && digest == expected.toLowerCase()) {
           _downloaded = existing;
           _notify();
           return;
@@ -354,11 +359,14 @@ class UpdateService extends ChangeNotifier {
         expectedSha256: update.checksumSha256,
         onProgress: (value) {
           _progress = value;
-          _notify();
-          if (value == null) return;
+          if (value == null) {
+            _notify();
+            return;
+          }
           final percent = (value * 100).round();
           if (percent == _reportedPercent) return;
           _reportedPercent = percent;
+          _notify();
           _report(NexDownloadStatus.running(percent));
         },
       );

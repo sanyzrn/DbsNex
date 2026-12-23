@@ -72,6 +72,24 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
   late NexCodeLanguage _language = widget.initial.language;
   late String? _rawLanguage = widget.initial.rawLanguage;
   String _lastText = '';
+  late final ValueNotifier<bool> _canSaveNotifier;
+
+  static bool _hasNonWhitespace(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final code = text.codeUnitAt(i);
+      if (code > 0x20 && code != 0xA0) return true;
+      if (code <= 0x20 &&
+          code != 0x20 &&
+          code != 0x09 &&
+          code != 0x0A &&
+          code != 0x0D &&
+          code != 0x0B &&
+          code != 0x0C) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -105,6 +123,7 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
     }
     _code.language = _language;
     _lastText = _code.text;
+    _canSaveNotifier = ValueNotifier<bool>(_hasNonWhitespace(_lastText));
     _code.addListener(_onChanged);
   }
 
@@ -112,6 +131,7 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
   void dispose() {
     _code.removeListener(_onChanged);
     widget.preferences.editorDrafts?.flushPending();
+    _canSaveNotifier.dispose();
     _focus.dispose();
     _code.dispose();
     super.dispose();
@@ -121,6 +141,8 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
     if (_code.text == _lastText) return;
     final wasEdited = _lastText != widget.initial.code;
     _lastText = _code.text;
+    final canSave = _hasNonWhitespace(_lastText);
+    if (_canSaveNotifier.value != canSave) _canSaveNotifier.value = canSave;
     _syncDraft();
     // PopScope needs a new canPop value on the first edit and after undo.
     if (wasEdited != (_lastText != widget.initial.code)) setState(() {});
@@ -288,10 +310,10 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
                         child: Text(l10n.cancel),
                       ),
                       const Spacer(),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _code,
-                        builder: (context, value, _) => FilledButton(
-                          onPressed: value.text.trim().isEmpty ? null : _save,
+                      ValueListenableBuilder<bool>(
+                        valueListenable: _canSaveNotifier,
+                        builder: (context, canSave, _) => FilledButton(
+                          onPressed: canSave ? _save : null,
                           child: Text(l10n.save),
                         ),
                       ),

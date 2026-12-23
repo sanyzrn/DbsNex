@@ -9,12 +9,14 @@ import '../platform/photo_encoding.dart';
 /// The editor draws and transforms a screen-sized copy. The crop rectangle
 /// still uses original pixels, including when restoring an older draft.
 class PhotoCropPreview {
-  PhotoCropPreview._(this.image, this.originalSize);
+  PhotoCropPreview._(this.image, this.originalSize, this._originalBytes);
 
   static const maxSide = 1440;
 
   final ui.Image image;
   final ui.Size originalSize;
+  final Uint8List? _originalBytes;
+  final _rendered = <(int, bool), Uint8List>{};
 
   static Future<PhotoCropPreview> decode(Uint8List bytes) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
@@ -25,6 +27,7 @@ class PhotoCropPreview {
       descriptor = await ui.ImageDescriptor.encoded(buffer);
       final width = descriptor.width;
       final height = descriptor.height;
+      final fits = math.max(width, height) <= maxSide;
       final scale = math.min(1.0, maxSide / math.max(width, height));
       codec = await descriptor.instantiateCodec(
         targetWidth: math.max(1, (width * scale).round()),
@@ -34,6 +37,7 @@ class PhotoCropPreview {
       return PhotoCropPreview._(
         frame.image,
         ui.Size(width.toDouble(), height.toDouble()),
+        fits && !photoNeedsUpright(bytes) ? bytes : null,
       );
     } finally {
       codec?.dispose();
@@ -43,33 +47,42 @@ class PhotoCropPreview {
   }
 
   Future<Uint8List> render(int turns, bool flip) async {
-    if (turns == 0 && !flip) {
-      return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
-          .asUint8List();
+    final normalized = ((turns % 4) + 4) % 4;
+    final key = (normalized, flip);
+    final cached = _rendered[key];
+    if (cached != null) return cached;
+    if (normalized == 0 && !flip && _originalBytes != null) {
+      return _rendered[key] = _originalBytes;
     }
-    final width = turns.isOdd ? image.height : image.width;
-    final height = turns.isOdd ? image.width : image.height;
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder)
-      ..translate(width / 2, height / 2)
-      ..rotate(turns * math.pi / 2)
-      ..scale(flip ? -1 : 1, 1);
-    canvas.drawImage(
-      image,
-      ui.Offset(-image.width / 2, -image.height / 2),
-      ui.Paint(),
-    );
-    final picture = recorder.endRecording();
-    ui.Image? transformed;
-    try {
-      transformed = await picture.toImage(width, height);
-      return (await transformed.toByteData(format: ui.ImageByteFormat.png))!
-          .buffer
-          .asUint8List();
-    } finally {
-      transformed?.dispose();
-      picture.dispose();
+    final ByteData? png;
+    if (normalized == 0 && !flip) {
+      png = await image.toByteData(format: ui.ImageByteFormat.png);
+    } else {
+      final width = normalized.isOdd ? image.height : image.width;
+      final height = normalized.isOdd ? image.width : image.height;
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)
+        ..translate(width / 2, height / 2)
+        ..rotate(normalized * math.pi / 2)
+        ..scale(flip ? -1 : 1, 1);
+      canvas.drawImage(
+        image,
+        ui.Offset(-image.width / 2, -image.height / 2),
+        ui.Paint(),
+      );
+      final picture = recorder.endRecording();
+      ui.Image? transformed;
+      try {
+        transformed = await picture.toImage(width, height);
+        png = await transformed.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        transformed?.dispose();
+        picture.dispose();
+      }
     }
+    final bytes = png!.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+    _rendered[key] = bytes;
+    return bytes;
   }
 
   ImageParser<ui.Size> parser(int turns) =>

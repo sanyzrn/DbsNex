@@ -183,6 +183,8 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
       );
     }
     _lastText = _text.text;
+    _hasText = _hasNonWhitespace(_lastText);
+    _dirty = _lastText != _savedText;
     _text.addListener(_onChanged);
     if (_ownsTheScreen(_text.text)) _expanded = true;
   }
@@ -211,22 +213,58 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
   /// is allowed, and whether there is anything for the AI actions to work on.
   /// So the text is what is watched.
   String _lastText = '';
+  bool _hasText = false;
+  bool _dirty = false;
+
+  static bool _hasNonWhitespace(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit > 0x20 && unit < 0x85) return true;
+      if (unit > 0xA0 && unit < 0x1680) return true;
+      if (unit > 0x3000 && unit != 0xFEFF) return true;
+      final space =
+          (unit >= 0x09 && unit <= 0x0D) ||
+          unit == 0x20 ||
+          unit == 0x85 ||
+          unit == 0xA0 ||
+          unit == 0x1680 ||
+          (unit >= 0x2000 && unit <= 0x200A) ||
+          unit == 0x2028 ||
+          unit == 0x2029 ||
+          unit == 0x202F ||
+          unit == 0x205F ||
+          unit == 0x3000 ||
+          unit == 0xFEFF;
+      if (!space) return true;
+    }
+    return false;
+  }
 
   /// Only the things the chrome shows: whether Save is allowed, and whether
   /// there is text to rewrite. Direction is [NexAutoDirection]'s job now.
   void _onChanged() {
-    if (_closed || _text.text == _lastText) return;
+    if (_closed) return;
+    final text = _text.text;
+    if (text == _lastText) return;
+    _lastText = text;
     if (widget.draftKey case final key?) {
-      if (_text.text == _savedText) {
+      if (text == _savedText) {
         // Back to the saved words: there is nothing unsaved to recover, and a
         // draft left behind here would resurface the next time the note is
         // opened — even if the note had been edited somewhere else since.
         widget.preferences.editorDrafts?.clear(key);
       } else {
-        widget.preferences.editorDrafts?.writeSoon(key, {'text': _text.text});
+        widget.preferences.editorDrafts?.writeSoon(key, {'text': text});
       }
     }
-    setState(() => _lastText = _text.text);
+    final nextHasText = _hasNonWhitespace(text);
+    final nextDirty = text != _savedText;
+    if (nextHasText != _hasText || nextDirty != _dirty) {
+      setState(() {
+        _hasText = nextHasText;
+        _dirty = nextDirty;
+      });
+    }
   }
 
   @override
@@ -327,8 +365,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
     if (mounted) Navigator.pop(context, _text.text);
   }
 
-  bool get _canSave =>
-      (widget.allowEmpty || _text.text.trim().isNotEmpty) && _running == null;
+  bool get _canSave => (widget.allowEmpty || _hasText) && _running == null;
   void _toggleSize() => setState(() => _expanded = !_expanded);
 
   @override
@@ -477,7 +514,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                       padding: const EdgeInsets.only(top: NexSpacing.md),
                       child: _AiActions(
                         running: _running,
-                        enabled: _text.text.trim().isNotEmpty,
+                        enabled: _hasText,
                         onPick: (style) => unawaited(_apply(style)),
                       ),
                     ),

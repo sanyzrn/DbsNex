@@ -61,46 +61,15 @@ class NexCodeToolbar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              child: TextButton.icon(
-                key: pickerKey,
-                onPressed: enabled ? () => _pick(context) : null,
-                icon: NexCodeLanguageGlyph(language, size: 18),
-                label: Text(
-                  label,
-                  semanticsLabel: '${l10n.codeLanguage}: $label',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              builder: (context, value, picker) {
-                final suggestion =
-                    language == NexCodeLanguage.plainText && rawLanguage == null
-                    ? nexSuggestCodeLanguage(value.text)
-                    : null;
-                return Row(
-                  children: [
-                    Flexible(child: picker!),
-                    if (suggestion != null)
-                      Flexible(
-                        child: TextButton(
-                          key: const ValueKey('code-language-suggestion'),
-                          onPressed: enabled
-                              ? () => onSelected(suggestion)
-                              : null,
-                          child: Text(
-                            '${nexCodeLanguageLabel(context, suggestion)}?',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            semanticsLabel:
-                                '${l10n.codeSuggestedLanguage}: ${nexCodeLanguageLabel(context, suggestion)}',
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
+            child: _LanguageSuggestionPicker(
+              pickerKey: pickerKey,
+              language: language,
+              rawLanguage: rawLanguage,
+              controller: controller,
+              enabled: enabled,
+              label: label,
+              onPick: () => _pick(context),
+              onSelected: onSelected,
             ),
           ),
           if (showIndentation) ...[
@@ -227,7 +196,7 @@ final _languageHints = <NexCodeLanguage, RegExp>{
   ),
 };
 
-NexCodeLanguage? nexSuggestCodeLanguage(String source) {
+String _codeLanguagePrefix(String source) {
   var end = math.min(768, source.length);
   // Never cut between the halves of a surrogate pair.
   if (end < source.length &&
@@ -235,12 +204,137 @@ NexCodeLanguage? nexSuggestCodeLanguage(String source) {
       (source.codeUnitAt(end - 1) & 0xFC00) == 0xD800) {
     end--;
   }
-  final prefix = source.substring(0, end).trimLeft();
+  return source.substring(0, end).trimLeft();
+}
+
+NexCodeLanguage? nexSuggestCodeLanguage(String source) {
+  final prefix = _codeLanguagePrefix(source);
   if (prefix.isEmpty) return null;
   for (final entry in _languageHints.entries) {
     if (entry.value.hasMatch(prefix)) return entry.key;
   }
   return null;
+}
+
+class _LanguageSuggestionPicker extends StatefulWidget {
+  const _LanguageSuggestionPicker({
+    required this.pickerKey,
+    required this.language,
+    required this.rawLanguage,
+    required this.controller,
+    required this.enabled,
+    required this.label,
+    required this.onPick,
+    required this.onSelected,
+  });
+
+  final Key pickerKey;
+  final NexCodeLanguage language;
+  final String? rawLanguage;
+  final TextEditingController controller;
+  final bool enabled;
+  final String label;
+  final VoidCallback onPick;
+  final ValueChanged<NexCodeLanguage> onSelected;
+
+  @override
+  State<_LanguageSuggestionPicker> createState() =>
+      _LanguageSuggestionPickerState();
+}
+
+class _LanguageSuggestionPickerState extends State<_LanguageSuggestionPicker> {
+  String _lastPrefix = '';
+  NexCodeLanguage? _suggestion;
+
+  @override
+  void initState() {
+    super.initState();
+    _recompute(notify: false);
+    widget.controller.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(_LanguageSuggestionPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onChanged);
+      widget.controller.addListener(_onChanged);
+      _recompute(notify: false);
+    } else if (oldWidget.language != widget.language ||
+        oldWidget.rawLanguage != widget.rawLanguage) {
+      _recompute(notify: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  bool get _canSuggest =>
+      widget.language == NexCodeLanguage.plainText &&
+      widget.rawLanguage == null;
+
+  void _onChanged() => _recompute(notify: true);
+
+  void _recompute({required bool notify}) {
+    if (!_canSuggest) {
+      if (_suggestion != null || _lastPrefix.isNotEmpty) {
+        _lastPrefix = '';
+        _suggestion = null;
+        if (notify && mounted) setState(() {});
+      }
+      return;
+    }
+    final prefix = _codeLanguagePrefix(widget.controller.text);
+    if (prefix == _lastPrefix) return;
+    _lastPrefix = prefix;
+    final next = prefix.isEmpty ? null : nexSuggestCodeLanguage(prefix);
+    if (next != _suggestion) {
+      _suggestion = next;
+      if (notify && mounted) setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final suggestion = _canSuggest ? _suggestion : null;
+    return Row(
+      children: [
+        Flexible(
+          child: TextButton.icon(
+            key: widget.pickerKey,
+            onPressed: widget.enabled ? widget.onPick : null,
+            icon: NexCodeLanguageGlyph(widget.language, size: 18),
+            label: Text(
+              widget.label,
+              semanticsLabel: '${l10n.codeLanguage}: ${widget.label}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        if (suggestion != null)
+          Flexible(
+            child: TextButton(
+              key: const ValueKey('code-language-suggestion'),
+              onPressed: widget.enabled
+                  ? () => widget.onSelected(suggestion)
+                  : null,
+              child: Text(
+                '${nexCodeLanguageLabel(context, suggestion)}?',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                semanticsLabel:
+                    '${l10n.codeSuggestedLanguage}: ${nexCodeLanguageLabel(context, suggestion)}',
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _LanguagePalette extends StatelessWidget {

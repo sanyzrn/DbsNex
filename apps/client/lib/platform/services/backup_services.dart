@@ -412,16 +412,25 @@ extension NexBackupServices on NexServices {
 
   /// Newest-first list of local SQLite backup files (FR-7.2).
   ///
-  /// Synchronous, like the retention sweep in [NexDatabase.createBackup]
-  /// already is: a handful of files in one directory does not need the
-  /// stream machinery `Directory.list()` brings with it.
   Future<List<File>> listBackups() async {
     final dir = Directory(backupDir);
-    if (!dir.existsSync()) return const [];
-
     final safetyDir = Directory(p.join(backupDir, 'before-restore'));
+    final List<FileSystemEntity> raw;
+    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      if (!dir.existsSync()) return const [];
+      raw = [
+        ...dir.listSync(),
+        if (safetyDir.existsSync()) ...safetyDir.listSync(),
+      ];
+    } else {
+      if (!await dir.exists()) return const [];
+      raw = await dir.list().toList();
+      if (await safetyDir.exists()) {
+        raw.addAll(await safetyDir.list().toList());
+      }
+    }
     final entries =
-        [...dir.listSync(), if (safetyDir.existsSync()) ...safetyDir.listSync()]
+        raw
             .whereType<File>()
             .where((f) => NexBackupArchive.isBackupFile(f.path))
             .toList()

@@ -195,7 +195,6 @@ extension _TimelineShelves on TimelineScreenState {
     );
     nexBump();
     unawaited(widget.preferences.setTimelineShelfOrder(by, next));
-    _rebuild(() {});
   }
 
   /// The heading a revealed note sits under on an arranged home, narrowing

@@ -26,6 +26,8 @@ String _searchTextOf(Widget row) => switch (row) {
   _ => '',
 };
 
+final _settingsWhitespace = RegExp(r'\s+');
+
 /// Case- and space-insensitive, and the same for Persian's two forms of
 /// yeh and kaf, so a query typed on either keyboard finds the row.
 String _fold(String text) => text
@@ -33,7 +35,7 @@ String _fold(String text) => text
     .replaceAll('ي', 'ی')
     .replaceAll('ك', 'ک')
     .replaceAll('\u200c', '')
-    .replaceAll(RegExp(r'\s+'), ' ');
+    .replaceAll(_settingsWhitespace, ' ');
 
 /// Holds the search field and what is typed in it, so the sheet around it can
 /// stay stateless.
@@ -50,11 +52,17 @@ class _SettingsSearch extends StatefulWidget {
 class _SettingsSearchState extends State<_SettingsSearch> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  String _query = '';
+
+  void _onControllerChanged() {
+    final next = _controller.text.trim();
+    if (next != _query) setState(() => _query = next);
+  }
 
   @override
   void initState() {
     super.initState();
-    _controller.addListener(() => setState(() {}));
+    _controller.addListener(_onControllerChanged);
   }
 
   @override

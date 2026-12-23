@@ -1,8 +1,20 @@
 part of '../nex_services.dart';
 
+class _RefreshTimelineState {
+  Future<void>? flight;
+  bool queued = false;
+}
+
+final _refreshTimelineStates = Expando<_RefreshTimelineState>(
+  'refreshTimeline',
+);
+
 /// Tags, threads, recurring items, search, library maintenance, enrichment
 /// and the timeline window. Split out of NexServices (REL-10).
 extension NexLibraryServices on NexServices {
+  _RefreshTimelineState get _refreshState =>
+      _refreshTimelineStates[this] ??= _RefreshTimelineState();
+
   /// Takes a tag off a note, and tells every timeline listener the note
   /// changed — the tag chips on the cards are baked into the stream's note
   /// snapshots, and nothing else reliably tells them (see
@@ -519,8 +531,10 @@ extension NexLibraryServices on NexServices {
 
   /// Keyword and meaning search as one ranked list (W2.2). Slower than
   /// [search] by one embedding request, so callers show [search] first.
-  Future<List<Note>> fusedSearch(SearchFilters filters) =>
+  Future<List<Note>?> fusedSearch(SearchFilters filters) =>
       worker.fusedSearch(filters);
+
+  bool get semanticSearchEnabled => worker.semanticSearchEnabled;
 
   Future<void> cancelSemanticSearch() async {
     if (!_closed) await worker.cancelSemanticSearch();
@@ -542,20 +556,40 @@ extension NexLibraryServices on NexServices {
 
   Future<void> refreshTimeline() async {
     if (_closed || _timelineController.isClosed) return;
-    _timelineReads++;
-    // Everything that changes the library funnels through here, which makes
-    // here the one place a write-triggered auto-sync can hook without
-    // threading a call through every mutation. The cycle itself re-checks
-    // the outbox before spending a round trip, so this scheduling is free
-    // for an idle library.
-    _scheduleAutoSync();
-    final notes = await worker.timeline(limit: _timelineWindow);
-    // A restore/restart may have closed this graph while the worker's
-    // response was in flight. Its old snapshot has no listeners to update.
-    if (_closed || _timelineController.isClosed) return;
-    _lastTimeline = notes;
-    _timelineController.add((notes: notes, windowOnly: false));
-    _queueDailyNudge();
+    final state = _refreshState;
+    if (state.flight != null) {
+      state.queued = true;
+      await state.flight;
+      return;
+    }
+    final flight = _runRefreshTimeline(state);
+    state.flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(state.flight, flight)) state.flight = null;
+    }
+  }
+
+  Future<void> _runRefreshTimeline(_RefreshTimelineState state) async {
+    do {
+      state.queued = false;
+      if (_closed || _timelineController.isClosed) return;
+      _timelineReads++;
+      // Everything that changes the library funnels through here, which makes
+      // here the one place a write-triggered auto-sync can hook without
+      // threading a call through every mutation. The cycle itself re-checks
+      // the outbox before spending a round trip, so this scheduling is free
+      // for an idle library.
+      _scheduleAutoSync();
+      final notes = await worker.timeline(limit: _timelineWindow);
+      // A restore/restart may have closed this graph while the worker's
+      // response was in flight. Its old snapshot has no listeners to update.
+      if (_closed || _timelineController.isClosed) return;
+      _lastTimeline = notes;
+      _timelineController.add((notes: notes, windowOnly: false));
+      _queueDailyNudge();
+    } while (state.queued && !_closed && !_timelineController.isClosed);
   }
 
   /// How many notes the timeline stream currently carries.

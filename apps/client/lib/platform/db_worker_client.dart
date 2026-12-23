@@ -670,8 +670,8 @@ mixin _DbClient implements NexDb {
       });
 
   @override
-  Future<List<Note>> fusedSearch(SearchFilters filters) =>
-      _send<List<Note>>(_DbCommand.fusedSearch, {'filters': filters});
+  Future<List<Note>?> fusedSearch(SearchFilters filters) =>
+      _send<List<Note>?>(_DbCommand.fusedSearch, {'filters': filters});
 
   @override
   Future<void> cancelSemanticSearch() =>
@@ -685,16 +685,33 @@ mixin _DbClient implements NexDb {
       });
 
   @override
-  Future<void> setAiProvider(Map<String, String> config) =>
-      _send<void>(_DbCommand.setAiProvider, {'config': config});
+  Future<void> setAiProvider(Map<String, String> config) {
+    final worker = this;
+    if (worker is NexDbWorker) {
+      worker
+        .._hasCustomAdapter = false
+        .._hasUsableProvider = AiProviderConfig.fromMap(config).isUsable;
+    }
+    return _send<void>(_DbCommand.setAiProvider, {'config': config});
+  }
 
   @override
-  Future<void> setLocalEmbedder(String? modelPath) =>
-      _send<void>(_DbCommand.setLocalEmbedder, {'modelPath': modelPath});
+  Future<void> setLocalEmbedder(String? modelPath) {
+    final worker = this;
+    if (worker is NexDbWorker) worker._hasLocalEmbedder = modelPath != null;
+    return _send<void>(_DbCommand.setLocalEmbedder, {'modelPath': modelPath});
+  }
 
   @override
-  Future<void> setAiCapabilities(AiCapabilities capabilities) =>
-      _send<void>(_DbCommand.setAiCapabilities, {'capabilities': capabilities});
+  Future<void> setAiCapabilities(AiCapabilities capabilities) {
+    final worker = this;
+    if (worker is NexDbWorker) {
+      worker._semanticCap = capabilities.semanticSearch;
+    }
+    return _send<void>(_DbCommand.setAiCapabilities, {
+      'capabilities': capabilities,
+    });
+  }
 
   /// One sync cycle.
   ///

@@ -304,10 +304,12 @@ class NoteSearchController extends ChangeNotifier {
       // asking the provider for the query's embedding.
       final found = await services.search(filters);
       if (current != _request) return;
-      // Shown now unless there is nothing to show yet: "nothing matches"
-      // flashing up before the meaning search answers would be wrong half
-      // the time.
-      {
+      final useSemantic =
+          services.semanticSearchEnabled && trimmed.runes.length >= 3;
+      // Shown now unless semantic search is still coming for an empty result:
+      // "nothing matches" flashing up before the meaning search answers would
+      // be wrong half the time.
+      if (trimmed.isEmpty || found.isNotEmpty || !useSemantic) {
         results = trimmed.isEmpty ? found.take(_pageSize).toList() : found;
         if (trimmed.isEmpty) {
           _pageFilters = filters;
@@ -317,36 +319,41 @@ class NoteSearchController extends ChangeNotifier {
         meaningOnly = const {};
         nearest = null;
         _failure = null;
-        _hasRun = found.isNotEmpty || trimmed.runes.length < 3;
+        if (trimmed.isEmpty || !useSemantic) {
+          if (found.isEmpty && trimmed.isNotEmpty) {
+            final close = await services.nearestMiss(trimmed);
+            if (current != _request) return;
+            nearest = close;
+          }
+          _hasRun = true;
+          notifyListeners();
+          return;
+        }
+        _hasRun = found.isNotEmpty;
         notifyListeners();
       }
 
-      if (trimmed.isEmpty) return;
       // Then one list: the same matches fused with what means the same
-      // thing (W2.2). Without a provider this is the keyword ranking again,
-      // and nothing on screen moves.
+      // thing (W2.2). Without a provider this returns null and nothing on
+      // screen moves.
       List<Note> fused;
-      if (trimmed.runes.length < 3) {
+      if (semanticDelay > Duration.zero) {
+        final gate = Completer<bool>();
+        _semanticGate = gate;
+        _semanticTimer = Timer(semanticDelay, () {
+          if (!gate.isCompleted) gate.complete(true);
+        });
+        if (!await gate.future || current != _request) return;
+        _semanticGate = null;
+        _semanticTimer = null;
+      }
+      _semanticActive = true;
+      try {
+        fused = await services.fusedSearch(filters) ?? found;
+      } catch (_) {
         fused = found;
-      } else {
-        if (semanticDelay > Duration.zero) {
-          final gate = Completer<bool>();
-          _semanticGate = gate;
-          _semanticTimer = Timer(semanticDelay, () {
-            if (!gate.isCompleted) gate.complete(true);
-          });
-          if (!await gate.future || current != _request) return;
-          _semanticGate = null;
-          _semanticTimer = null;
-        }
-        _semanticActive = true;
-        try {
-          fused = await services.fusedSearch(filters);
-        } catch (_) {
-          fused = found;
-        } finally {
-          if (current == _request) _semanticActive = false;
-        }
+      } finally {
+        if (current == _request) _semanticActive = false;
       }
       if (current != _request) return;
       // Keyword hits are already visible. A second, identical ranking

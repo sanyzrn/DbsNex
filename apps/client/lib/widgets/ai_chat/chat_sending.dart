@@ -489,9 +489,10 @@ extension _ChatSending on _AiChatSheetState {
         // newest first — a different answer from the one the reader gets by
         // typing the same thing.
         final parsed = parseSearchQuery(query);
-        found = await widget.services.fusedSearch(
-          SearchFilters(query: parsed.text, types: parsed.types),
-        );
+        final filters = SearchFilters(query: parsed.text, types: parsed.types);
+        found =
+            await widget.services.fusedSearch(filters) ??
+            await widget.services.search(filters);
       } catch (_) {
         found = const [];
       }

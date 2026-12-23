@@ -85,48 +85,52 @@ class _DisclosuresScreenState extends State<DisclosuresScreen> {
       body: entries == null
           ? const SizedBox.shrink()
           : NexScrollFrame(
-              child: ListView(
+              child: ListView.builder(
                 padding: EdgeInsets.fromLTRB(
                   NexSpacing.md,
                   NexSpacing.sm,
                   NexSpacing.md,
                   NexSpacing.lg + nexBottomInset(context),
                 ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      NexSpacing.sm,
-                      NexSpacing.sm,
-                      NexSpacing.sm,
-                      NexSpacing.md,
-                    ),
-                    child: Text(
-                      l10n.disclosuresIntro,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                itemCount: entries.isEmpty ? 2 : entries.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        NexSpacing.sm,
+                        NexSpacing.sm,
+                        NexSpacing.sm,
+                        NexSpacing.md,
                       ),
-                    ),
-                  ),
-                  if (entries.isEmpty)
-                    Padding(
+                      child: Text(
+                        l10n.disclosuresIntro,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  }
+                  if (entries.isEmpty) {
+                    return Padding(
                       padding: const EdgeInsets.all(NexSpacing.xl),
                       child: Text(
                         l10n.disclosuresEmpty,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyLarge,
                       ),
-                    ),
+                    );
+                  }
+                  final entryIndex = index - 1;
                   // One card, a row per request, as the other lists now are.
-                  for (final (index, entry) in entries.indexed)
-                    NexGroupedRow(
-                      index: index,
-                      count: entries.length,
-                      child: _EntryTile(
-                        entry: entry,
-                        services: widget.services,
-                      ),
+                  return NexGroupedRow(
+                    index: entryIndex,
+                    count: entries.length,
+                    child: _EntryTile(
+                      entry: entries[entryIndex],
+                      services: widget.services,
                     ),
-                ],
+                  );
+                },
               ),
             ),
     );

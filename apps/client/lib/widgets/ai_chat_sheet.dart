@@ -301,12 +301,17 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
 
   String get _composerDraftKey =>
       'chat-${widget.resume?.id ?? widget.focus?.id ?? 'new'}';
+  String? _lastComposerDraft;
+
   void _saveComposerDraft() {
-    if (_input.text.isEmpty) {
+    final text = _input.text;
+    if (text == _lastComposerDraft) return;
+    _lastComposerDraft = text;
+    if (text.isEmpty) {
       widget.preferences.editorDrafts?.clear(_composerDraftKey);
     } else {
       widget.preferences.editorDrafts?.writeSoon(_composerDraftKey, {
-        'text': _input.text,
+        'text': text,
       });
     }
   }

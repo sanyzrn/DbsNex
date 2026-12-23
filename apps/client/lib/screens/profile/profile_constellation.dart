@@ -65,6 +65,16 @@ class _ProfileConstellationState extends State<ProfileConstellation>
     duration: ProfileConstellation.cycle,
   );
 
+  (int, int)? _geometryKey;
+  _ConstellationGeometry? _geometry;
+
+  _ConstellationGeometry _geometryFor(int seed, int stars) {
+    final key = (seed, stars);
+    if (_geometryKey == key && _geometry != null) return _geometry!;
+    _geometryKey = key;
+    return _geometry = _ConstellationGeometry.build(seed, stars);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -87,6 +97,8 @@ class _ProfileConstellationState extends State<ProfileConstellation>
   @override
   Widget build(BuildContext context) {
     final name = widget.name.trim();
+    final seed = ProfileConstellation.seedOf(name);
+    final stars = ProfileConstellation.starsFor(name);
     return AnimatedSwitcher(
       duration: NexMotion.of(context, NexMotion.morph),
       switchInCurve: NexMotion.curve,
@@ -106,11 +118,12 @@ class _ProfileConstellationState extends State<ProfileConstellation>
         key: ValueKey(name),
         child: CustomPaint(
           size: Size.infinite,
-          painter: ConstellationPainter(
-            seed: ProfileConstellation.seedOf(name),
-            stars: ProfileConstellation.starsFor(name),
+          painter: ConstellationPainter._cached(
+            seed: seed,
+            stars: stars,
             color: widget.color,
             sky: _sky,
+            geometry: _geometryFor(seed, stars),
           ),
         ),
       ),
@@ -118,32 +131,20 @@ class _ProfileConstellationState extends State<ProfileConstellation>
   }
 }
 
-/// Paints one sky at the moment [sky] is at.
-class ConstellationPainter extends CustomPainter {
-  ConstellationPainter({
-    required this.seed,
-    required this.stars,
-    required this.color,
-    required this.sky,
-  }) : super(repaint: sky);
+class _ConstellationGeometry {
+  const _ConstellationGeometry({
+    required this.rest,
+    required this.edges,
+    required this.paths,
+  });
 
-  final int seed;
-  final int stars;
-  final Color color;
-  final Animation<double> sky;
+  final List<_Star> rest;
+  final Set<(int, int)> edges;
+  final List<List<int>> paths;
 
-  /// Sparks per turn of the sky, and how much of a turn each one takes.
-  static const _sparks = 3;
-  static const _sparkSpan = 0.22;
-
-  late final _rest = _layout();
-  late final _connections = _connect();
-
-  /// The stars where they rest, as fractions of the canvas, with what makes
-  /// each one its own: size, how it drifts and when it twinkles.
-  List<_Star> _layout() {
+  static _ConstellationGeometry build(int seed, int stars) {
     final random = math.Random(seed);
-    return [
+    final rest = [
       for (var i = 0; i < stars; i++)
         () {
           // Pushed away from the middle, where the photo and the name are:
@@ -167,18 +168,13 @@ class ConstellationPainter extends CustomPainter {
           );
         }(),
     ];
-  }
-
-  // Neighbours and spark paths depend only on the name, so sorting and
-  // walking the graph on every animation frame is unnecessary.
-  ({Set<(int, int)> edges, List<List<int>> paths}) _connect() {
     final edges = <(int, int)>{};
     final neighbours = List.generate(stars, (_) => <int>[]);
     for (var a = 0; a < stars; a++) {
       final order = List.generate(stars, (i) => i)
         ..sort(
-          (x, y) => (_rest[x].at - _rest[a].at).distance.compareTo(
-            (_rest[y].at - _rest[a].at).distance,
+          (x, y) => (rest[x].at - rest[a].at).distance.compareTo(
+            (rest[y].at - rest[a].at).distance,
           ),
         );
       for (final b in order.skip(1).take(2)) {
@@ -187,20 +183,60 @@ class ConstellationPainter extends CustomPainter {
         neighbours[b].add(a);
       }
     }
-    return (
-      edges: edges,
-      paths: [
-        for (var s = 0; s < _sparks; s++)
-          _walk(neighbours, (seed + s * 7) % stars, 4),
-      ],
-    );
+    final paths = [
+      for (var s = 0; s < ConstellationPainter._sparks; s++)
+        ConstellationPainter._walk(neighbours, (seed + s * 7) % stars, 4),
+    ];
+    return _ConstellationGeometry(rest: rest, edges: edges, paths: paths);
   }
+}
+
+/// Paints one sky at the moment [sky] is at.
+class ConstellationPainter extends CustomPainter {
+  ConstellationPainter({
+    required this.seed,
+    required this.stars,
+    required this.color,
+    required this.sky,
+  }) : _geometry = null,
+       super(repaint: sky);
+
+  ConstellationPainter._cached({
+    required this.seed,
+    required this.stars,
+    required this.color,
+    required this.sky,
+    required _ConstellationGeometry this._geometry,
+  }) : super(repaint: sky);
+
+  final int seed;
+  final int stars;
+  final Color color;
+  final Animation<double> sky;
+  final _ConstellationGeometry? _geometry;
+
+  /// Sparks per turn of the sky, and how much of a turn each one takes.
+  static const _sparks = 3;
+  static const _sparkSpan = 0.22;
+
+  late final _ConstellationGeometry _resolved =
+      _geometry ?? _ConstellationGeometry.build(seed, stars);
+
+  final Paint _linePaint = Paint()
+    ..strokeWidth = 1
+    ..strokeCap = StrokeCap.round;
+  final Paint _sparkLinePaint = Paint()
+    ..strokeWidth = 1.4
+    ..strokeCap = StrokeCap.round;
+  final Paint _dotPaint = Paint();
+  final Paint _glowPaint = Paint();
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || stars == 0) return;
     final t = sky.value;
-    final rest = _rest;
+    final geometry = _resolved;
+    final rest = geometry.rest;
     final points = [
       for (final star in rest)
         Offset(star.at.dx * size.width, star.at.dy * size.height) +
@@ -210,16 +246,12 @@ class ConstellationPainter extends CustomPainter {
             ),
     ];
 
-    final (edges: edges, paths: paths) = _connections;
     final longest = size.shortestSide * 0.6;
-    final line = Paint()
-      ..strokeWidth = 1
-      ..strokeCap = StrokeCap.round;
-    for (final (a, b) in edges) {
+    for (final (a, b) in geometry.edges) {
       final length = (points[a] - points[b]).distance;
       final near = (1 - length / longest).clamp(0.25, 1.0);
-      line.color = color.withValues(alpha: 0.26 * near);
-      canvas.drawLine(points[a], points[b], line);
+      _linePaint.color = color.withValues(alpha: 0.26 * near);
+      canvas.drawLine(points[a], points[b], _linePaint);
     }
 
     // The sparks: each walks four stars from a start the seed chooses, so
@@ -229,7 +261,7 @@ class ConstellationPainter extends CustomPainter {
       final start = s / _sparks;
       final u = (t - start) / _sparkSpan;
       if (u <= 0 || u >= 1) continue;
-      final path = paths[s];
+      final path = geometry.paths[s];
       if (path.length < 2) continue;
       final along = Curves.easeInOutSine.transform(u) * (path.length - 1);
       final leg = along.floor().clamp(0, path.length - 2);
@@ -239,35 +271,24 @@ class ConstellationPainter extends CustomPainter {
       final at = Offset.lerp(from, to, within)!;
       final fade = math.sin(u * math.pi);
       // The leg it is on brightens behind it.
-      canvas.drawLine(
-        from,
-        at,
-        Paint()
-          ..strokeWidth = 1.4
-          ..strokeCap = StrokeCap.round
-          ..color = color.withValues(alpha: 0.6 * fade),
-      );
-      canvas.drawCircle(
-        at,
-        6,
-        Paint()
-          ..color = color.withValues(alpha: 0.32 * fade)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-      canvas.drawCircle(
-        at,
-        1.8,
-        Paint()..color = color.withValues(alpha: 0.9 * fade),
-      );
+      _sparkLinePaint.color = color.withValues(alpha: 0.6 * fade);
+      canvas.drawLine(from, at, _sparkLinePaint);
+      const sparkGlowRadius = 11.0;
+      _glowPaint.shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: 0.34 * fade),
+          color.withValues(alpha: 0.0),
+        ],
+      ).createShader(Rect.fromCircle(center: at, radius: sparkGlowRadius));
+      canvas.drawCircle(at, sparkGlowRadius, _glowPaint);
+      _dotPaint.color = color.withValues(alpha: 0.9 * fade);
+      canvas.drawCircle(at, 1.8, _dotPaint);
       for (var i = 0; i <= leg; i++) {
         lit[path[i]] = math.max(lit[path[i]], fade);
       }
       lit[path[leg + 1]] = math.max(lit[path[leg + 1]], fade * within);
     }
 
-    final dot = Paint();
-    final halo = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
     for (var i = 0; i < stars; i++) {
       final star = rest[i];
       final twinkle =
@@ -275,11 +296,17 @@ class ConstellationPainter extends CustomPainter {
       final glow = math.max(lit[i], 0.0);
       final alpha = lerpDouble(0.34, 0.66, twinkle)! + 0.34 * glow;
       if (glow > 0.05) {
-        halo.color = color.withValues(alpha: 0.25 * glow);
-        canvas.drawCircle(points[i], star.radius + 5, halo);
+        final haloRadius = star.radius + 9;
+        _glowPaint.shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: 0.25 * glow),
+            color.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: points[i], radius: haloRadius));
+        canvas.drawCircle(points[i], haloRadius, _glowPaint);
       }
-      dot.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
-      canvas.drawCircle(points[i], star.radius + glow, dot);
+      _dotPaint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
+      canvas.drawCircle(points[i], star.radius + glow, _dotPaint);
     }
   }
 

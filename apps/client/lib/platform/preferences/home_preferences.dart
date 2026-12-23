@@ -79,21 +79,43 @@ mixin _HomePreferences on _PreferencesStore {
   /// say which tags without a database read on every rebuild — a tag renamed
   /// elsewhere leaves this stale until the screen is opened again, which is a
   /// cosmetic cost paid to keep a synchronous getter synchronous.
+  String? _widgetTagsRaw;
+  Map<String, String> _widgetTagsCache = const {};
+  Set<String> _widgetTagIdsCache = const {};
+
   Map<String, String> get widgetTags {
     final raw = _prefs.getString('widget.tags');
-    if (raw == null) return const {};
+    if (raw == _widgetTagsRaw) return _widgetTagsCache;
+    _widgetTagsRaw = raw;
+    if (raw == null) {
+      _widgetTagsCache = const {};
+      _widgetTagIdsCache = const {};
+      return _widgetTagsCache;
+    }
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) return const {};
-      return {
+      if (decoded is! Map) {
+        _widgetTagsCache = const {};
+        _widgetTagIdsCache = const {};
+        return _widgetTagsCache;
+      }
+      final map = Map<String, String>.unmodifiable({
         for (final entry in decoded.entries) '${entry.key}': '${entry.value}',
-      };
+      });
+      _widgetTagsCache = map;
+      _widgetTagIdsCache = Set<String>.unmodifiable(map.keys);
+      return map;
     } catch (_) {
-      return const {};
+      _widgetTagsCache = const {};
+      _widgetTagIdsCache = const {};
+      return _widgetTagsCache;
     }
   }
 
-  Set<String> get widgetTagIds => widgetTags.keys.toSet();
+  Set<String> get widgetTagIds {
+    widgetTags;
+    return _widgetTagIdsCache;
+  }
 
   /* --------------------------------------------------- Home screen layout */
 

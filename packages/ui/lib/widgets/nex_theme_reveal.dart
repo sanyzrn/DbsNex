@@ -162,12 +162,9 @@ class _RevealPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final reach = [
-      Offset.zero,
-      Offset(size.width, 0),
-      Offset(0, size.height),
-      Offset(size.width, size.height),
-    ].map((corner) => (corner - origin).distance).reduce(math.max);
+    final dx = math.max(origin.dx, size.width - origin.dx);
+    final dy = math.max(origin.dy, size.height - origin.dy);
+    final reach = math.sqrt(dx * dx + dy * dy);
     final radius = reach * progress.value;
     final bounds = Offset.zero & size;
     // Clip the outgoing snapshot directly instead of compositing another

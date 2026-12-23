@@ -11,7 +11,10 @@ extension _SettingsMatching on SettingsSheet {
     String query,
   ) {
     final theme = Theme.of(context);
-    final words = _fold(query).split(' ').where((w) => w.isNotEmpty);
+    final words = _fold(query)
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .toList(growable: false);
     bool finds(String text) {
       final folded = _fold(text);
       return words.every(folded.contains);

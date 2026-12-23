@@ -280,11 +280,7 @@ extension _TimelineNoteActions on TimelineScreenState {
             ? null
             : NoteMenuEntry(
                 action,
-                () => unawaited(
-                  prefs
-                      .setNoteExpanded(note.id, !expanded)
-                      .then((_) => mounted ? _rebuild(() {}) : null),
-                ),
+                () => unawaited(prefs.setNoteExpanded(note.id, !expanded)),
                 label: expanded ? l10n.collapseCard : null,
                 icon: expanded ? Icons.unfold_less : null,
               ),

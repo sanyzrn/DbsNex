@@ -274,6 +274,10 @@ class TimelineScreenState extends _TimelineStateBase
 
   /// Starts at the top, with the search field in view.
   final ScrollController _scroll = ScrollController();
+  final ValueNotifier<int> _frameReclip = ValueNotifier<int>(0);
+  double? _lastClipTagTop;
+  double _lastClipScrollOffset = 0;
+  double? _tagPinOffset;
 
   late final NoteSearchController _search = NoteSearchController(
     services: widget.services,
@@ -492,6 +496,7 @@ class TimelineScreenState extends _TimelineStateBase
     _briefCommitmentsReady = _model.loadCommitments();
     unawaited(_releaseSetAside());
     _swipe.addListener(_onSwipeChanged);
+    _scroll.addListener(_onScrollFrameReclip);
     _model.addListener(_onModelChanged);
     _wireRinging();
     _listenForBriefChanges();
@@ -730,7 +735,7 @@ class TimelineScreenState extends _TimelineStateBase
         _sponsor.refresh().then((changed) {
           if (mounted) {
             _armSponsorReturn();
-            setState(() {});
+            if (changed) setState(() {});
           }
         }),
       );
@@ -773,7 +778,9 @@ class TimelineScreenState extends _TimelineStateBase
     }
     _groupFoldPulse.dispose();
     _searchFocus.dispose();
+    _scroll.removeListener(_onScrollFrameReclip);
     _scroll.dispose();
+    _frameReclip.dispose();
     _stickyDay.dispose();
     super.dispose();
   }

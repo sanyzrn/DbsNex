@@ -293,38 +293,50 @@ class _MediaTileState extends State<_MediaTile> {
             clipBehavior: Clip.none,
             fit: StackFit.expand,
             children: [
-              ColoredBox(color: widget.tint.withValues(alpha: 0.18)),
-              NexCardPart.media.wrap(context, picture),
-              // A fall-off at the top for the mark and a deeper one at the
-              // foot for the words: legible on a white page or a bright sky.
-              // The drifting photo is taller than its tile. At fractional
-              // offsets, an exactly tile-sized gradient can leave a bright
-              // row of the photo unshaded. Extend it under the outer clip.
+              // Isolate the drifting photo + scrim so per-scroll-frame parallax
+              // updates never repaint the static foreground chrome or blurred
+              // caption shadows.
               Positioned.fill(
-                top: -1,
-                bottom: -1,
-                left: -1,
-                right: -1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0, 0.28, 0.42, 0.78, 1],
-                      colors: [
-                        Colors.black.withValues(
-                          alpha: lightPicture ? 0.3 : 0.4,
+                child: RepaintBoundary(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: widget.tint.withValues(alpha: 0.18)),
+                      NexCardPart.media.wrap(context, picture),
+                      // A fall-off at the top for the mark and a deeper one at
+                      // the foot for the words: legible on a white page or a
+                      // bright sky. Extend it under the outer clip so fractional
+                      // offsets never expose an unshaded photo edge.
+                      Positioned.fill(
+                        top: -1,
+                        bottom: -1,
+                        left: -1,
+                        right: -1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0, 0.28, 0.42, 0.78, 1],
+                              colors: [
+                                Colors.black.withValues(
+                                  alpha: lightPicture ? 0.3 : 0.4,
+                                ),
+                                Colors.black.withValues(alpha: 0),
+                                Colors.black.withValues(alpha: 0),
+                                Colors.black.withValues(
+                                  alpha: lightPicture ? 0.72 : 0.6,
+                                ),
+                                Colors.black.withValues(
+                                  alpha: lightPicture ? 0.9 : 0.82,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(
-                          alpha: lightPicture ? 0.72 : 0.6,
-                        ),
-                        Colors.black.withValues(
-                          alpha: lightPicture ? 0.9 : 0.82,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

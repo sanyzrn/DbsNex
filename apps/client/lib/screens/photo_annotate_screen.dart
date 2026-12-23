@@ -1,6 +1,7 @@
 import '../platform/crash_reporter.dart';
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -38,26 +39,80 @@ sealed class _Mark {
   const _Mark();
 }
 
+String _sha256Hex(Uint8List bytes) => sha256.convert(bytes).toString();
+
 class _Stroke extends _Mark {
   _Stroke({required this.color, required this.width}) : points = [];
   final Color color;
   final double width;
   final List<Offset> points;
+
+  Path? _curve;
+  int _builtCount = 0;
+
+  void addPoint(Offset point) {
+    points.add(point);
+    final count = points.length;
+    if (count == 2) {
+      _curve = Path()..moveTo(points[0].dx, points[0].dy);
+      _builtCount = 1;
+    } else if (count >= 3) {
+      final curve = _curve!;
+      final prev = points[count - 2];
+      final mid = (prev + point) / 2;
+      curve.quadraticBezierTo(prev.dx, prev.dy, mid.dx, mid.dy);
+      _builtCount = count - 1;
+    }
+  }
+
+  void draw(Canvas canvas, Paint paint) {
+    final count = points.length;
+    if (count == 0) return;
+    paint
+      ..color = color
+      ..strokeWidth = width;
+    if (count == 1) {
+      paint.style = PaintingStyle.fill;
+      canvas.drawCircle(points.first, width / 2, paint);
+      return;
+    }
+    if (_curve == null || _builtCount != count - 1) {
+      final curve = Path()..moveTo(points.first.dx, points.first.dy);
+      for (var i = 1; i < count - 1; i++) {
+        final mid = (points[i] + points[i + 1]) / 2;
+        curve.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
+      }
+      _curve = curve;
+      _builtCount = count - 1;
+    }
+    paint.style = PaintingStyle.stroke;
+    // Draw the cached curve plus the final short segment to the latest point
+    // without copying or rebuilding the whole path on every pan update.
+    canvas.drawPath(_curve!, paint);
+    final lastMid = count == 2
+        ? points.first
+        : (points[count - 2] + points[count - 1]) / 2;
+    canvas.drawLine(lastMid, points.last, paint);
+  }
 }
 
 class _TextMark extends _Mark {
   _TextMark({
     required this.text,
-    required this.position,
+    required Offset position,
     required this.color,
     this.size = _defaultTextSize,
-  });
+  }) : positionNotifier = ValueNotifier<Offset>(position);
   String text;
+  final ValueNotifier<Offset> positionNotifier;
 
   /// Where the middle of the label is: where the finger was.
-  Offset position;
+  Offset get position => positionNotifier.value;
+  set position(Offset value) => positionNotifier.value = value;
   final Color color;
   final double size;
+
+  void dispose() => positionNotifier.dispose();
 }
 
 const _defaultTextSize = 24.0;
@@ -93,17 +148,37 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
   @override
   bool get hasUnsavedChanges => _hasChanges;
   String get _draftKey => '${widget.draftKey}-annotation';
-  late final String _imageHash = sha256.convert(widget.image).toString();
+  String? _imageHash;
+  Future<String>? _imageHashFuture;
+
+  Future<String> _ensureImageHash() {
+    if (_imageHash != null) return Future.value(_imageHash!);
+    return _imageHashFuture ??= Platform.environment.containsKey('FLUTTER_TEST')
+        ? Future.value(_imageHash = _sha256Hex(widget.image))
+        : compute(_sha256Hex, widget.image).then((hash) => _imageHash = hash);
+  }
+
   @override
   void discardDraft() => widget.drafts?.clear(_draftKey);
   void _snapshot() {
+    final drafts = widget.drafts;
+    if (drafts == null) return;
     final box = _boundaryKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || box.size.width <= 0) return;
     final width = box.size.width;
-    widget.drafts?.writeSoon(_draftKey, {
+    final hash = _imageHash;
+    if (hash == null) {
+      unawaited(
+        _ensureImageHash().then((_) {
+          if (mounted) _snapshot();
+        }),
+      );
+      return;
+    }
+    drafts.writeSoon(_draftKey, {
       'version': 2,
       if (widget.legacyCrop) 'legacyCrop': true,
-      'image': _imageHash,
+      'image': hash,
       'marks': [
         for (final mark in _marks)
           switch (mark) {
@@ -129,10 +204,14 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
     });
   }
 
-  void _restoreMarks() {
-    final d = widget.drafts?.read(_draftKey);
+  Future<void> _restoreMarks() async {
+    final drafts = widget.drafts;
+    if (drafts == null) return;
+    final d = drafts.read(_draftKey);
     final box = _boundaryKey.currentContext?.findRenderObject() as RenderBox?;
-    if (d == null || d['image'] != _imageHash || box == null) return;
+    if (d == null || box == null) return;
+    final hash = await _ensureImageHash();
+    if (!mounted || d['image'] != hash) return;
     final width = box.size.width;
     final marks = <_Mark>[];
     try {
@@ -144,7 +223,7 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
             width: (mark['width'] as num).toDouble() * width,
           );
           for (final point in mark['points'] as List) {
-            stroke.points.add(
+            stroke.addPoint(
               Offset(
                 (point[0] as num).toDouble() * width,
                 (point[1] as num).toDouble() * width,
@@ -167,8 +246,16 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
           );
         }
       }
-      if (mounted) setState(() => _marks.addAll(marks));
+      if (mounted) {
+        setState(() {
+          _marks.addAll(marks);
+          _strokes.addAll(marks.whereType<_Stroke>());
+        });
+      }
     } catch (_) {
+      for (final mark in marks) {
+        if (mark is _TextMark) mark.dispose();
+      }
       /* Preserve unreadable draft for recovery. */
     }
   }
@@ -176,9 +263,10 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
   final _boundaryKey = GlobalKey();
   _Mode _mode = _Mode.draw;
   Color _color = _palette.first;
-  double _strokeWidth = 6;
-  double _textSize = _defaultTextSize;
+  final _strokeWidth = ValueNotifier<double>(6);
+  final _textSize = ValueNotifier<double>(_defaultTextSize);
   final List<_Mark> _marks = [];
+  final List<_Stroke> _strokes = [];
 
   /// What undo took, newest last, for redo. Emptied by any new mark.
   final List<_Mark> _undone = [];
@@ -188,8 +276,21 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
   /// included.
   final _ink = ValueNotifier<int>(0);
 
+  void _disposeUndone() {
+    for (final mark in _undone) {
+      if (mark is _TextMark) mark.dispose();
+    }
+    _undone.clear();
+  }
+
   @override
   void dispose() {
+    for (final mark in _marks) {
+      if (mark is _TextMark) mark.dispose();
+    }
+    _disposeUndone();
+    _strokeWidth.dispose();
+    _textSize.dispose();
     _ink.dispose();
     super.dispose();
   }
@@ -201,11 +302,14 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
   @override
   void initState() {
     super.initState();
+    if (widget.drafts != null) {
+      unawaited(_ensureImageHash());
+    }
     unawaited(
       _readNativeSize().then((_) {
         if (mounted) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _restoreMarks();
+            if (mounted) unawaited(_restoreMarks());
           });
         }
       }),
@@ -247,12 +351,12 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
   }
 
   void _onPanStart(DragStartDetails details) {
+    final stroke = _Stroke(color: _color, width: _strokeWidth.value)
+      ..addPoint(details.localPosition);
     setState(() {
-      _undone.clear();
-      _marks.add(
-        _Stroke(color: _color, width: _strokeWidth)
-          ..points.add(details.localPosition),
-      );
+      _disposeUndone();
+      _marks.add(stroke);
+      _strokes.add(stroke);
     });
   }
 
@@ -260,18 +364,19 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
     if (_marks.isEmpty) return;
     final last = _marks.last;
     if (last is! _Stroke) return;
-    last.points.add(details.localPosition);
+    last.addPoint(details.localPosition);
     _ink.value++;
   }
 
   /// A tap with the pen is a dot. It used to be nothing: a stroke only
   /// began once a finger moved.
   void _dot(Offset position) {
+    final stroke = _Stroke(color: _color, width: _strokeWidth.value)
+      ..addPoint(position);
     setState(() {
-      _undone.clear();
-      _marks.add(
-        _Stroke(color: _color, width: _strokeWidth)..points.add(position),
-      );
+      _disposeUndone();
+      _marks.add(stroke);
+      _strokes.add(stroke);
     });
     _snapshot();
   }
@@ -283,13 +388,13 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
     );
     if (!mounted || text == null || text.trim().isEmpty) return;
     setState(() {
-      _undone.clear();
+      _disposeUndone();
       _marks.add(
         _TextMark(
           text: text.trim(),
           position: position,
           color: _color,
-          size: _textSize,
+          size: _textSize.value,
         ),
       );
     });
@@ -306,6 +411,7 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
     setState(() {
       if (text.trim().isEmpty) {
         _marks.remove(mark);
+        mark.dispose();
       } else {
         mark.text = text.trim();
       }
@@ -315,13 +421,21 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
 
   void _undo() {
     if (_marks.isEmpty) return;
-    setState(() => _undone.add(_marks.removeLast()));
+    setState(() {
+      final removed = _marks.removeLast();
+      if (removed is _Stroke) _strokes.removeLast();
+      _undone.add(removed);
+    });
     _snapshot();
   }
 
   void _redo() {
     if (_undone.isEmpty) return;
-    setState(() => _marks.add(_undone.removeLast()));
+    setState(() {
+      final restored = _undone.removeLast();
+      _marks.add(restored);
+      if (restored is _Stroke) _strokes.add(restored);
+    });
     _snapshot();
   }
 
@@ -350,8 +464,12 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
     );
     if (!mounted || confirmed != true) return;
     setState(() {
-      _undone.clear();
+      _disposeUndone();
+      for (final mark in _marks) {
+        if (mark is _TextMark) mark.dispose();
+      }
       _marks.clear();
+      _strokes.clear();
     });
     _snapshot();
   }
@@ -481,20 +599,27 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
                               onTapUp: (d) => drawing
                                   ? _dot(d.localPosition)
                                   : unawaited(_placeText(d.localPosition)),
-                              child: CustomPaint(
-                                key: const ValueKey('annotate-canvas'),
-                                painter: _StrokePainter(
-                                  _marks.whereType<_Stroke>().toList(),
-                                  repaint: _ink,
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  key: const ValueKey('annotate-canvas'),
+                                  painter: _StrokePainter(
+                                    _strokes,
+                                    repaint: _ink,
+                                  ),
                                 ),
                               ),
                             ),
                             for (final mark in _marks.whereType<_TextMark>())
-                              Positioned(
-                                left: mark.position.dx,
-                                top: mark.position.dy,
-                                // Centred on where the finger was, not hung
-                                // below and beside it.
+                              ValueListenableBuilder<Offset>(
+                                valueListenable: mark.positionNotifier,
+                                builder: (context, position, child) =>
+                                    Positioned(
+                                      left: position.dx,
+                                      top: position.dy,
+                                      // Centred on where the finger was, not hung
+                                      // below and beside it.
+                                      child: child!,
+                                    ),
                                 child: FractionalTranslation(
                                   translation: const Offset(-0.5, -0.5),
                                   child: GestureDetector(
@@ -507,16 +632,11 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
                                                   ?.findRenderObject()
                                               as RenderBox?;
                                       if (boundary == null) return;
-                                      setState(() {
-                                        final next = mark.position + d.delta;
-                                        mark.position = Offset(
-                                          next.dx.clamp(0, boundary.size.width),
-                                          next.dy.clamp(
-                                            0,
-                                            boundary.size.height,
-                                          ),
-                                        );
-                                      });
+                                      final next = mark.position + d.delta;
+                                      mark.position = Offset(
+                                        next.dx.clamp(0, boundary.size.width),
+                                        next.dy.clamp(0, boundary.size.height),
+                                      );
                                     },
                                     child: Text(
                                       mark.text,
@@ -634,56 +754,61 @@ class _PhotoAnnotateScreenState extends State<PhotoAnnotateScreen>
                         // One slider for both: the pen's width while
                         // drawing, the size of new text while placing it —
                         // with the mark it makes drawn beside it.
-                        Row(
-                          children: [
-                            SizedBox.square(
-                              dimension: 44,
-                              child: Center(
-                                child: drawing
-                                    ? AnimatedContainer(
-                                        duration: NexMotion.fast,
-                                        width: _strokeWidth + 2,
-                                        height: _strokeWidth + 2,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: _color,
-                                          border: Border.all(
-                                            color: Colors.white38,
+                        ValueListenableBuilder<double>(
+                          valueListenable: drawing ? _strokeWidth : _textSize,
+                          builder: (context, value, _) => Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 44,
+                                child: Center(
+                                  child: drawing
+                                      ? AnimatedContainer(
+                                          duration: NexMotion.fast,
+                                          width: value + 2,
+                                          height: value + 2,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: _color,
+                                            border: Border.all(
+                                              color: Colors.white38,
+                                            ),
+                                          ),
+                                        )
+                                      : Text(
+                                          'Aa',
+                                          style: TextStyle(
+                                            color: _color,
+                                            fontSize: value * 0.7,
+                                            fontWeight: FontWeight.w700,
+                                            shadows: const [
+                                              Shadow(
+                                                blurRadius: 3,
+                                                color: Colors.black,
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      )
-                                    : Text(
-                                        'Aa',
-                                        style: TextStyle(
-                                          color: _color,
-                                          fontSize: _textSize * 0.7,
-                                          fontWeight: FontWeight.w700,
-                                          shadows: const [
-                                            Shadow(
-                                              blurRadius: 3,
-                                              color: Colors.black,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Slider(
-                                semanticFormatterCallback: (value) =>
-                                    '${drawing ? l10n.annotateStrokeWidth : l10n.annotateSize}: '
-                                    '${nexDigits('${value.round()}', persian: l10n.localeName == 'fa')}',
-                                value: drawing ? _strokeWidth : _textSize,
-                                min: drawing ? 2 : 14,
-                                max: drawing ? 24 : 56,
-                                onChanged: (value) => setState(
-                                  () => drawing
-                                      ? _strokeWidth = value
-                                      : _textSize = value,
                                 ),
                               ),
-                            ),
-                          ],
+                              Expanded(
+                                child: Slider(
+                                  semanticFormatterCallback: (v) =>
+                                      '${drawing ? l10n.annotateStrokeWidth : l10n.annotateSize}: '
+                                      '${nexDigits('${v.round()}', persian: l10n.localeName == 'fa')}',
+                                  value: value,
+                                  min: drawing ? 2 : 14,
+                                  max: drawing ? 24 : 56,
+                                  onChanged: (v) {
+                                    if (drawing) {
+                                      _strokeWidth.value = v;
+                                    } else {
+                                      _textSize.value = v;
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: NexSpacing.xs),
                         SizedBox(

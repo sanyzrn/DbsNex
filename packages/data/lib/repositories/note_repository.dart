@@ -3024,8 +3024,8 @@ ORDER BY bm25(notes_fts), rowid DESC
 LIMIT ?
 '''
             : '''
-SELECT f.note_id AS id FROM notes_fts f
-JOIN notes n ON n.id = f.note_id
+SELECT n.id AS id FROM notes_fts f
+JOIN notes n ON n.rowid = f.rowid
 WHERE notes_fts MATCH ? AND $filter
 ORDER BY bm25(notes_fts), n.created_at DESC, n.rowid DESC
 LIMIT ?
@@ -3050,10 +3050,12 @@ LIMIT ?
       // allocation is a third of the pass's cost for a Persian needle.)
       final needleIsCased = _asciiCased.hasMatch(needle);
       final substringColumn = needleIsCased ? 'lower(f.content)' : 'f.content';
+      final fromClause = unfiltered
+          ? 'FROM notes n INDEXED BY idx_notes_created_at JOIN notes_fts f ON f.rowid = n.rowid'
+          : 'FROM notes_fts f JOIN notes n ON n.rowid = f.rowid';
       for (final row in db.select(
         '''
-SELECT f.note_id AS id FROM notes_fts f
-JOIN notes n ON n.id = f.note_id
+SELECT n.id AS id $fromClause
 WHERE instr($substringColumn, ?) > 0 AND $filter
 ORDER BY n.created_at DESC, n.rowid DESC
 LIMIT ?

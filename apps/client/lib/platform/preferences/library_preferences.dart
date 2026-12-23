@@ -115,27 +115,41 @@ mixin _LibraryPreferences on _PreferencesStore {
   ///
   /// Falls back to legacy query-only `search.saved` entries until the first
   /// write so upgrades keep every previously saved search intact.
+  Object? _savedViewsRaw = const Object();
+  List<SavedFilterView> _savedViewsCache = const [];
+
   List<SavedFilterView> get savedFilterViews {
     final encoded = _prefs.getString(_savedViewsKey);
-    if (encoded == null) {
-      final legacy = _prefs.getStringList('search.saved') ?? const [];
-      return [
-        for (final query in legacy)
-          if (query.trim().isNotEmpty)
-            SavedFilterView(
-              id: 'legacy-${query.trim()}',
-              name: query.trim(),
-              query: query.trim(),
-            ),
-      ];
+    if (encoded != null) {
+      if (identical(encoded, _savedViewsRaw) || encoded == _savedViewsRaw) {
+        return _savedViewsCache;
+      }
+      _savedViewsRaw = encoded;
+      try {
+        final decoded = jsonDecode(encoded);
+        if (decoded is! List) {
+          return _savedViewsCache = const [];
+        }
+        return _savedViewsCache = List<SavedFilterView>.unmodifiable([
+          for (final entry in decoded) ?SavedFilterView.tryFromJson(entry),
+        ]);
+      } catch (_) {
+        return _savedViewsCache = const [];
+      }
     }
-    try {
-      final decoded = jsonDecode(encoded);
-      if (decoded is! List) return const [];
-      return [for (final entry in decoded) ?SavedFilterView.tryFromJson(entry)];
-    } catch (_) {
-      return const [];
-    }
+    final legacy = _prefs.getStringList('search.saved') ?? const [];
+    final signature = legacy.join('\x00');
+    if (signature == _savedViewsRaw) return _savedViewsCache;
+    _savedViewsRaw = signature;
+    return _savedViewsCache = List<SavedFilterView>.unmodifiable([
+      for (final query in legacy)
+        if (query.trim().isNotEmpty)
+          SavedFilterView(
+            id: 'legacy-${query.trim()}',
+            name: query.trim(),
+            query: query.trim(),
+          ),
+    ]);
   }
 
   Future<void> _writeSavedFilterViews(List<SavedFilterView> views) async {

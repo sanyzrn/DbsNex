@@ -510,7 +510,6 @@ class _RenderGridMotionTile extends rendering.RenderProxyBox {
         (_paintedEpoch != motion.epoch &&
             motion._origins.containsKey(identity))) {
       markNeedsPaint();
-      markNeedsSemanticsUpdate();
     }
   }
 

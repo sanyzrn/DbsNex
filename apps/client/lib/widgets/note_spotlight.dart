@@ -47,16 +47,14 @@ class _NoteSpotlightState extends State<NoteSpotlight>
   static const _pulses = 2;
   static const _pulse = Duration(milliseconds: 620);
 
-  // Built here rather than lazily, for the same reason CommitReceipt does:
-  // every card but one is inactive and never touches the controller, which
-  // would make `dispose` the first access — a ticker created against an
-  // element that has already been deactivated.
-  late final AnimationController _pulseController;
+  AnimationController? _pulseController;
+
+  AnimationController _ensureController() =>
+      _pulseController ??= AnimationController(vsync: this, duration: _pulse);
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(vsync: this, duration: _pulse);
     if (widget.active) _start();
   }
 
@@ -67,6 +65,7 @@ class _NoteSpotlightState extends State<NoteSpotlight>
   }
 
   Future<void> _start() async {
+    final controller = _ensureController();
     // After the frame, so a spotlight set while the list is still building
     // does not animate against a card that has not been laid out yet.
     await WidgetsBinding.instance.endOfFrame;
@@ -78,9 +77,9 @@ class _NoteSpotlightState extends State<NoteSpotlight>
       return;
     }
     for (var i = 0; i < _pulses; i++) {
-      await _pulseController.forward(from: 0);
+      await controller.forward(from: 0);
       if (!mounted) return;
-      await _pulseController.reverse();
+      await controller.reverse();
       if (!mounted) return;
     }
     widget.onDone();
@@ -88,7 +87,7 @@ class _NoteSpotlightState extends State<NoteSpotlight>
 
   @override
   void dispose() {
-    _pulseController.dispose();
+    _pulseController?.dispose();
     super.dispose();
   }
 
@@ -106,7 +105,7 @@ class _NoteSpotlightState extends State<NoteSpotlight>
             child: Padding(
               padding: widget.insets ?? nexCardInsetsFor(context),
               child: FadeTransition(
-                opacity: _pulseController.drive(
+                opacity: _ensureController().drive(
                   CurveTween(curve: NexMotion.curve),
                 ),
                 child: DecoratedBox(

@@ -233,7 +233,9 @@ abstract final class NexReminderActions {
   static Future<void> rememberLanguage({required bool persian}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_languageKey, persian ? 'fa' : 'en');
+      final value = persian ? 'fa' : 'en';
+      if (prefs.getString(_languageKey) == value) return;
+      await prefs.setString(_languageKey, value);
     } catch (error) {
       unawaited(NexCrashLog.handled('reminder.action', error));
     }

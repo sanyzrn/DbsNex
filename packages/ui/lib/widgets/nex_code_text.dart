@@ -193,6 +193,50 @@ List<int> _spanEndsOf(List<TextSpan> spans) {
 /// one of them — so selecting or copying what is drawn cannot invent or lose
 /// a space. A language this build does not know is returned as one plain
 /// span rather than guessed at.
+final _codeStyleCache =
+    Expando<
+      ({
+        TextStyle comment,
+        TextStyle keyword,
+        TextStyle string,
+        TextStyle number,
+        TextStyle type,
+        TextStyle punctuation,
+      })
+    >('nexCodeStyles');
+
+({
+  TextStyle comment,
+  TextStyle keyword,
+  TextStyle string,
+  TextStyle number,
+  TextStyle type,
+  TextStyle punctuation,
+})
+_codeStylesFor(ColorScheme scheme) {
+  final cached = _codeStyleCache[scheme];
+  if (cached != null) return cached;
+  final ground = scheme.surfaceContainerHighest.withValues(alpha: 1);
+  final built = (
+    comment: TextStyle(
+      color: nexReadableOn(scheme.onSurfaceVariant, ground),
+      fontStyle: FontStyle.italic,
+    ),
+    keyword: TextStyle(
+      color: nexReadableOn(scheme.primary, ground),
+      fontWeight: FontWeight.w600,
+    ),
+    string: TextStyle(color: nexReadableOn(scheme.tertiary, ground)),
+    number: TextStyle(color: nexReadableOn(scheme.secondary, ground)),
+    type: TextStyle(color: nexReadableOn(scheme.primary, ground)),
+    punctuation: TextStyle(
+      color: nexReadableOn(scheme.onSurfaceVariant, ground),
+    ),
+  );
+  _codeStyleCache[scheme] = built;
+  return built;
+}
+
 List<TextSpan> nexHighlightCode(
   String code,
   NexCodeLanguage language, {
@@ -203,20 +247,8 @@ List<TextSpan> nexHighlightCode(
     return <TextSpan>[TextSpan(text: code)];
   }
   final ground = scheme.surfaceContainerHighest.withValues(alpha: 1);
-  final comment = TextStyle(
-    color: nexReadableOn(scheme.onSurfaceVariant, ground),
-    fontStyle: FontStyle.italic,
-  );
-  final keyword = TextStyle(
-    color: nexReadableOn(scheme.primary, ground),
-    fontWeight: FontWeight.w600,
-  );
-  final string = TextStyle(color: nexReadableOn(scheme.tertiary, ground));
-  final number = TextStyle(color: nexReadableOn(scheme.secondary, ground));
-  final type = TextStyle(color: nexReadableOn(scheme.primary, ground));
-  final punctuation = TextStyle(
-    color: nexReadableOn(scheme.onSurfaceVariant, ground),
-  );
+  final (:comment, :keyword, :string, :number, :type, :punctuation) =
+      _codeStylesFor(scheme);
 
   final spans = <TextSpan>[];
   if (language == NexCodeLanguage.markdown) {

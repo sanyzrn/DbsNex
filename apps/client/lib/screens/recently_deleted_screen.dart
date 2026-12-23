@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nex_core/nex_core.dart' show nexSameNotes;
 import 'package:nex_data/nex_data.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -95,12 +96,12 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
   Future<void> reload() async {
     final loaded = await widget.services.deletedNotes();
     if (!mounted) return;
-    setState(
-      () => notes = [
-        for (final note in loaded)
-          if (!_purging.containsKey(note.id)) note,
-      ],
-    );
+    final next = [
+      for (final note in loaded)
+        if (!_purging.containsKey(note.id)) note,
+    ];
+    if (notes != null && nexSameNotes(notes!, next)) return;
+    setState(() => notes = next);
   }
 
   void _tick() {

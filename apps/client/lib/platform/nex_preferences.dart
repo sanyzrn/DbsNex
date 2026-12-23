@@ -20,6 +20,7 @@ import 'chat_history.dart';
 import 'editor_drafts.dart';
 import 'hold_menu.dart';
 import 'landscape_options.dart';
+import 'profile_photo.dart';
 import 'saved_filter_view.dart';
 import 'smoothness_lab.dart';
 import 'theme_presets.dart';
@@ -403,6 +404,7 @@ class NexPreferences extends _PreferencesStore
       ..clear()
       ..addAll(_prefs.getStringList('timeline.expanded') ?? []);
     // Rehydrate derived caches through the mandatory application restart.
+    nexInvalidateProfilePhotoCache();
     await _writeProfileMirror();
   }
 

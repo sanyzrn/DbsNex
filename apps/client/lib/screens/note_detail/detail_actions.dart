@@ -412,7 +412,6 @@ extension _DetailActions on _NoteDetailSheetState {
       return;
     }
     preferences.editorDrafts?.clear('note-${note.id}');
-    await widget.services.refreshTimeline();
     await _reload();
   }
 
@@ -457,7 +456,6 @@ extension _DetailActions on _NoteDetailSheetState {
     try {
       await widget.services.updateNote(note.id, content);
       preferences.editorDrafts?.clear('checklist-${note.id}');
-      await widget.services.refreshTimeline();
       await _reload();
     } catch (error) {
       unawaited(NexCrashLog.handled('detail.editChecklist', error));
@@ -636,7 +634,6 @@ extension _DetailActions on _NoteDetailSheetState {
     if (note == null) return;
     if (note.isSetAside()) {
       await widget.services.bringBack(note.id);
-      await widget.services.refreshTimeline();
       await _reload();
       return;
     }
@@ -683,7 +680,6 @@ extension _DetailActions on _NoteDetailSheetState {
       return;
     }
     preferences.editorDrafts?.clear('caption-${note.id}');
-    await widget.services.refreshTimeline();
     await _reload();
   }
 }

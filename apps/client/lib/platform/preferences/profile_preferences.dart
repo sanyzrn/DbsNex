@@ -10,6 +10,7 @@ mixin _ProfilePreferences on _PreferencesStore {
   /// refreshed from the merged values. A deliberately cleared field is also
   /// cleared in the mirror by its setter.
   Future<void> attachProfileMirror(String mediaDir) async {
+    nexInvalidateProfilePhotoCache(mediaDir);
     editorDrafts = EditorDrafts(p.join(p.dirname(mediaDir), 'editor-drafts'));
     final file = File(p.join(mediaDir, 'profile', 'details.json'));
     if (await file.exists()) {
@@ -88,11 +89,18 @@ mixin _ProfilePreferences on _PreferencesStore {
 
   String get profileBio => _prefs.getString('profile.bio') ?? '';
 
+  String? _portraitRaw;
+  NexPortrait? _portraitCache;
+
   /// The written half of the profile's portrait, as last written (2.1.7).
   /// Kept on this phone only: it is read from the notes, and the notes are
   /// where it can be written from again.
-  NexPortrait? get profilePortrait =>
-      NexPortrait.decode(_prefs.getString('profile.portrait'));
+  NexPortrait? get profilePortrait {
+    final raw = _prefs.getString('profile.portrait');
+    if (raw == _portraitRaw) return _portraitCache;
+    _portraitRaw = raw;
+    return _portraitCache = NexPortrait.decode(raw);
+  }
 
   /// The "one thing to try" lines already given, newest last, so the next
   /// portrait asks for a different one.
@@ -147,6 +155,7 @@ mixin _ProfilePreferences on _PreferencesStore {
     } else {
       await _prefs.setString('profile.photo', path);
     }
+    nexInvalidateProfilePhotoCache();
     _notifyNow();
   }
 

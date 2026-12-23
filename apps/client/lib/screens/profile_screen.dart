@@ -51,7 +51,13 @@ class _ProfileScreenState extends State<ProfileScreen>
       _birthday != widget.preferences.profileBirthday;
   @override
   void discardDraft() => widget.preferences.editorDrafts?.clear('profile');
+  String _lastName = '';
+  String _lastBio = '';
+
   void _snapshot() {
+    if (_name.text == _lastName && _bio.text == _lastBio) return;
+    _lastName = _name.text;
+    _lastBio = _bio.text;
     widget.preferences.editorDrafts?.writeSoon('profile', {
       'name': _name.text,
       'bio': _bio.text,
@@ -69,6 +75,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       _bio.text = draft['bio'] as String? ?? _bio.text;
       _birthday = DateTime.tryParse(draft['birthday'] as String? ?? '');
     }
+    _lastName = _name.text;
+    _lastBio = _bio.text;
     _name.addListener(_snapshot);
     _bio.addListener(_snapshot);
     if (widget.openPortrait) {
@@ -180,6 +188,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         photoExtension(cropped),
       );
       await File(target).writeAsBytes(cropped);
+      nexInvalidateProfilePhotoCache();
       await widget.preferences.setProfilePhotoPath(target);
       if (mounted) setState(() {});
       // Only a confirmed crop replaces the local avatar.
@@ -217,6 +226,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// Deletes the kept pictures, but [except], and drops them from the image
   /// cache so nothing on screen can keep drawing one.
   void _forgetPhotos({String? except}) {
+    nexInvalidateProfilePhotoCache();
     for (final file in profilePhotoFiles(widget.services.mediaDir)) {
       if (file.path == except) continue;
       unawaited(FileImage(file).evict());

@@ -157,6 +157,7 @@ abstract final class NexHabitNotificationActions {
 
   static Future<List<({String key, NexModuleTarget target, DateTime at})>>
   pending() async {
+    if (!NexReminders.supported) return const [];
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     final rows = <({String key, NexModuleTarget target, DateTime at})>[];

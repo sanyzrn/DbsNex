@@ -12,9 +12,11 @@ double _homeHeight(BuildContext context) {
   return (size.width * .43).clamp(168.0, 206.0) + extra * 2;
 }
 
+enum _LandscapeInkAspect { colors, amount }
+
 // Keep the Scaffold and its focus tree mounted as the scene comes and goes.
 // Only the toolbar and the greeting subscribe, never the note list.
-class _LandscapeInk extends InheritedWidget {
+class _LandscapeInk extends InheritedModel<_LandscapeInkAspect> {
   const _LandscapeInk({
     required this.colors,
     required this.amount,
@@ -24,7 +26,34 @@ class _LandscapeInk extends InheritedWidget {
   final double amount;
 
   static _LandscapeInk of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_LandscapeInk>()!;
+      InheritedModel.inheritFrom<_LandscapeInk>(context)!;
+
+  static ({Color toolbar, Color greeting, Color date})? colorsOf(
+    BuildContext context,
+  ) => InheritedModel.inheritFrom<_LandscapeInk>(
+    context,
+    aspect: _LandscapeInkAspect.colors,
+  )!.colors;
+
+  @override
+  bool updateShouldNotify(_LandscapeInk oldWidget) =>
+      colors != oldWidget.colors || amount != oldWidget.amount;
+
+  @override
+  bool updateShouldNotifyDependent(
+    _LandscapeInk oldWidget,
+    Set<_LandscapeInkAspect> dependencies,
+  ) {
+    if (dependencies.contains(_LandscapeInkAspect.colors) &&
+        colors != oldWidget.colors) {
+      return true;
+    }
+    if (dependencies.contains(_LandscapeInkAspect.amount) &&
+        amount != oldWidget.amount) {
+      return true;
+    }
+    return false;
+  }
 
   // Choose the higher contrast endpoint. The two contrast ratios coincide
   // at (L + .05)² = .05 × 1.05. Avoid a grey-on-grey midpoint on inversion.
@@ -35,10 +64,6 @@ class _LandscapeInk extends InheritedWidget {
 
   Color toolbar(Color normal) =>
       Color.lerp(normal, colors?.toolbar ?? normal, amount)!;
-
-  @override
-  bool updateShouldNotify(_LandscapeInk old) =>
-      colors != old.colors || amount != old.amount;
 }
 
 /// The inverse of the rounded sheet under the scene. The app background
@@ -457,7 +482,7 @@ Widget _scenicGreeting(
   final compact = MediaQuery.sizeOf(context).height < 700;
   return LayoutBuilder(
     builder: (context, box) {
-      final ink = _LandscapeInk.of(context).colors;
+      final ink = _LandscapeInk.colorsOf(context);
       final high = MediaQuery.highContrastOf(context);
       final large = MediaQuery.textScalerOf(context).scale(16) > 20;
       final width = large ? box.maxWidth - NexSpacing.xl : box.maxWidth * .55;
