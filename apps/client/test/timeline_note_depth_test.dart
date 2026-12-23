@@ -388,6 +388,62 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the blur pass skips frames whose sigma is imperceptible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NexNoteDepthSurface(
+          child: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => nexShowNoteDepthSheet<void>(
+                    context: context,
+                    builder: (_) => const SizedBox(
+                      width: double.infinity,
+                      height: 500,
+                      child: Text('Depth sheet'),
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    // The rise's first frames: focus — and with it the blur's sigma — is
+    // under a tenth of a pixel. A BackdropFilter there pays a readback and a
+    // filter pass of the whole exposed Home to soften nothing anyone can
+    // see; those frames must not carry the layer at all.
+    await tester.pump();
+    expect(blur, findsNothing);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(blur, findsNothing);
+    // Past the threshold the blur is real and the layer is present.
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(blur, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(blur, findsOneWidget);
+
+    // The exit's last frames fall back under the threshold, and the layer
+    // drops out before the route is gone.
+    Navigator.of(tester.element(find.text('Depth sheet'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(blur, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(blur, findsNothing);
+    await tester.pumpAndSettle();
+    expect(blur, findsNothing);
+  });
+
   for (final (label, theme, texture) in [
     ('light', nexLightTheme(), NexThemeTexture.none),
     ('dark', nexDarkTheme(), NexThemeTexture.none),
@@ -525,4 +581,44 @@ void main() {
       },
     );
   }
+
+  testWidgets('opening and closing a note rebuilds no timeline cards', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final harness = await NexTestHarness.create();
+    addTearDown(harness.dispose);
+    for (var i = 0; i < 8; i++) {
+      await harness.services.captureText('note $i to open');
+    }
+    await harness.services.refreshTimeline();
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+
+    // Whatever rebuilds during the transition, a timeline card is not one of
+    // them: the Home surface recedes as a cached picture, and the sheet owns
+    // the whole interaction. This is the property that keeps the open and
+    // close cheap on the UI thread while the depth effect composites.
+    var cardBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is NoteCard || element.widget is NexNoteGridCard) {
+        cardBuilds++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    final card = find.byWidgetPredicate(
+      (widget) => widget is NoteCard && widget.note.content == 'note 7 to open',
+    );
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteDetailSheet), findsOneWidget);
+    Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteDetailSheet), findsNothing);
+    debugOnRebuildDirtyWidget = null;
+    expect(cardBuilds, 0, reason: 'no timeline card may rebuild');
+  });
 }

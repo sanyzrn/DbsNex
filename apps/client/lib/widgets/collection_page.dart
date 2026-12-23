@@ -436,8 +436,10 @@ Future<void> nexOpenNoteFromCollection(
   required NexPreferences? preferences,
   required Note note,
 }) async {
+  Future<Object?>? closed;
   final result = await nexShowNoteDepthSheet<DetailResult>(
     context: context,
+    onRoute: (route) => closed ??= route.completed,
     builder: (_) => NoteDetailSheet(
       services: services,
       preferences: preferences,
@@ -453,6 +455,11 @@ Future<void> nexOpenNoteFromCollection(
       note: note,
     );
   }
+  // The refresh used to fire the moment the pop started, so the read and
+  // the row rebuilds it triggers landed inside the sheet's exit animation.
+  // Let the sheet finish leaving first: the exit's 220ms belong to the
+  // screen, not to the refresh.
+  await closed;
   await services.refreshTimeline();
 }
 
