@@ -44,7 +44,7 @@ void main() {
     syncState: SyncState.pending,
   );
 
-  test('the local report gives urgent notes priority without duplicates', () {
+  test('the local report gives dated notes priority regardless of marks', () {
     final notes = [
       note(id: 'normal', text: 'a new thought'),
       note(
@@ -70,9 +70,23 @@ void main() {
     final lines = report.split('\n');
     expect(lines, hasLength(4));
     expect(lines[0], contains('pay the bill'));
-    expect(lines[1], contains('call the supplier'));
-    expect(lines[2], contains('the appointment'));
-    expect(lines[3], contains('a new thought'));
+    expect(lines[1], contains('the appointment'));
+    expect(report, contains('call the supplier'));
+    expect(report, contains('a new thought'));
+    expect(report, isNot(contains('🔥')));
+    final unmarked = notes
+        .map((note) => note.copyWith(clearEmoji: true))
+        .toList();
+    expect(
+      report,
+      nexBriefReport(
+        nexBriefFacts(unmarked, now: now),
+        en,
+        notes: unmarked,
+        now: now,
+        maxLines: 4,
+      ),
+    );
     expect('pay the bill'.allMatches(report), hasLength(1));
   });
 

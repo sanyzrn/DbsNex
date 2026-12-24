@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -11,7 +10,16 @@ import '../platform/timeline_shelves.dart';
 
 part 'home_layout_shortcuts.dart';
 
-enum _LayoutKey { sections, view, arrange, density, scale }
+enum _LayoutKey { sections, view, arrange, density, randomTheme }
+
+// Density is a second row under Display; it also remains available in the
+// existing profile shortcuts, but no longer needs its own console key.
+const _consoleKeys = [
+  _LayoutKey.sections,
+  _LayoutKey.view,
+  _LayoutKey.arrange,
+  _LayoutKey.randomTheme,
+];
 
 typedef _Choice = ({
   String key,
@@ -21,7 +29,7 @@ typedef _Choice = ({
   VoidCallback select,
 });
 
-/// Live Home controls. The five readouts stay in place while just one set of
+/// Live Home controls. The readouts stay in place while just one set of
 /// options opens above them. No settings are held in the sheet itself.
 class HomeLayoutSheet extends StatefulWidget {
   const HomeLayoutSheet({super.key, required this.preferences});
@@ -33,9 +41,6 @@ class HomeLayoutSheet extends StatefulWidget {
 }
 
 extension _LayoutOptions on _LayoutKey {
-  static const _scales = [0.9, 1.0, 1.15, 1.3];
-  static const _scaleMarks = ['A−', 'A', 'A+', 'A⁺⁺'];
-
   List<_Choice> choices(
     NexPreferences p,
     AppLocalizations l,
@@ -149,21 +154,7 @@ extension _LayoutOptions on _LayoutKey {
             select: () => unawaited(p.setCardDensity(density)),
           ),
       ],
-      _LayoutKey.scale => [
-        for (final (i, scale) in _scales.indexed)
-          (
-            key: 'scale-$i',
-            label: [
-              l.uiScaleSmall,
-              l.uiScaleDefault,
-              l.uiScaleLarge,
-              l.uiScaleLarger,
-            ][i],
-            face: _ScaleMark(_scaleMarks[i]),
-            active: (scale - p.uiScale).abs() < 0.01,
-            select: () => unawaited(p.setUiScale(scale)),
-          ),
-      ],
+      _LayoutKey.randomTheme => const [],
     };
   }
 
@@ -172,7 +163,7 @@ extension _LayoutOptions on _LayoutKey {
     _LayoutKey.view => l.timelineView,
     _LayoutKey.arrange => l.timelineArrange,
     _LayoutKey.density => l.cardDensity,
-    _LayoutKey.scale => l.uiScale,
+    _LayoutKey.randomTheme => l.layoutRandomTheme,
   };
 }
 
@@ -214,6 +205,10 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                     : null,
                 sections: open == _LayoutKey.sections,
                 choices: options[open]!,
+                secondTitle: open == _LayoutKey.view ? l.cardDensity : null,
+                secondChoices: open == _LayoutKey.view
+                    ? options[_LayoutKey.density]!
+                    : const [],
               ),
             );
       final panel = duration == Duration.zero
@@ -265,10 +260,12 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                     const gap = NexSpacing.xs;
                     final width = constraints.maxWidth;
                     final wide =
-                        width >= (nexMinTapTarget + gap) * 5 - gap &&
+                        width >=
+                            (nexMinTapTarget + gap) * _consoleKeys.length -
+                                gap &&
                         MediaQuery.textScalerOf(context).scale(12) < 21;
                     final columns = wide
-                        ? 5
+                        ? _consoleKeys.length
                         : width < (nexMinTapTarget + gap) * 2 - gap
                         ? 1
                         : largeText
@@ -279,17 +276,15 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                       spacing: gap,
                       runSpacing: gap,
                       children: [
-                        for (final key in _LayoutKey.values)
+                        for (final key in _consoleKeys)
                           SizedBox(
-                            width: largeText && key == _LayoutKey.scale
-                                ? width
-                                : tileWidth,
+                            width: tileWidth,
                             child: _readout(
                               context,
                               key,
                               l,
                               options[key]!,
-                              inline: largeText && key == _LayoutKey.scale,
+                              options[_LayoutKey.density]!,
                             ),
                           ),
                       ],
@@ -309,16 +304,45 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
     BuildContext context,
     _LayoutKey key,
     AppLocalizations l,
-    List<_Choice> choices, {
-    required bool inline,
-  }) {
+    List<_Choice> choices,
+    List<_Choice> densities,
+  ) {
+    if (key == _LayoutKey.randomTheme) {
+      return _ConsoleButton(
+        key: const ValueKey('layout-console-randomTheme'),
+        label: l.layoutRandomTheme,
+        action: true,
+        onTap: () {
+          if (_open != null) setState(() => _open = null);
+          unawaited(
+            widget.preferences.randomizeTheme(
+              MediaQuery.platformBrightnessOf(context),
+            ),
+          );
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.shuffle_rounded, size: 20),
+            const SizedBox(height: NexSpacing.xs),
+            _ConsoleLabel(l.layoutRandomTheme, centered: true),
+          ],
+        ),
+      );
+    }
     final selected = choices.where((choice) => choice.active);
     final active = selected.firstOrNull;
-    final value = key == _LayoutKey.sections
-        ? nexDigits('${selected.length}', persian: l.localeName == 'fa')
-        : active?.label ??
-              NumberFormat.percentPattern(l.localeName)
-                  .format(widget.preferences.uiScale);
+    final value = switch (key) {
+      _LayoutKey.sections => nexDigits(
+        '${selected.length}',
+        persian: l.localeName == 'fa',
+      ),
+      _LayoutKey.view => [
+        if (active case final choice?) choice.label,
+        densities.firstWhere((choice) => choice.active).label,
+      ].join(' · '),
+      _ => active?.label ?? '',
+    };
     final face = switch (key) {
       _LayoutKey.view => NexIconTurn(
         icon: widget.preferences.timelineGrid
@@ -335,23 +359,14 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
       label: '${_fullCaption(key, l)}: $value',
       expanded: _open == key,
       onTap: () => setState(() => _open = _open == key ? null : key),
-      child: inline
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                face,
-                const SizedBox(width: NexSpacing.sm),
-                Flexible(child: label),
-              ],
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                face,
-                const SizedBox(height: NexSpacing.xs),
-                label,
-              ],
-            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          face,
+          const SizedBox(height: NexSpacing.xs),
+          label,
+        ],
+      ),
     );
   }
 }
@@ -392,12 +407,16 @@ class _ChoiceWell extends StatelessWidget {
     required this.footnote,
     required this.sections,
     required this.choices,
+    this.secondTitle,
+    this.secondChoices = const [],
   });
 
   final String title;
   final String? footnote;
   final bool sections;
   final List<_Choice> choices;
+  final String? secondTitle;
+  final List<_Choice> secondChoices;
 
   @override
   Widget build(BuildContext context) {
@@ -416,36 +435,13 @@ class _ChoiceWell extends StatelessWidget {
           children: [
             if (!sections) Text(title, style: theme.textTheme.labelLarge),
             if (!sections) const SizedBox(height: NexSpacing.xs),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const gap = NexSpacing.xs;
-                final width = constraints.maxWidth;
-                final largeText =
-                    MediaQuery.textScalerOf(context).scale(12) >= 19;
-                final singleRow =
-                    !sections && !largeText && width >= choices.length * 64;
-                if (singleRow) {
-                  return _SlidingChoices(choices: choices);
-                }
-                final columns = width < 160 || (sections && largeText)
-                    ? 1
-                    : sections && width >= 270 && !largeText
-                    ? 3
-                    : 2;
-                final tileWidth = (width - gap * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final choice in choices)
-                      SizedBox(
-                        width: tileWidth,
-                        child: _ChoiceTile(choice: choice, toggle: sections),
-                      ),
-                  ],
-                );
-              },
-            ),
+            _ChoiceOptions(choices: choices, sections: sections),
+            if (secondTitle case final text?) ...[
+              const SizedBox(height: NexSpacing.sm),
+              Text(text, style: theme.textTheme.labelLarge),
+              const SizedBox(height: NexSpacing.xs),
+              _ChoiceOptions(choices: secondChoices, sections: false),
+            ],
             if (footnote case final text?) ...[
               const SizedBox(height: NexSpacing.xs),
               Text(text, style: theme.textTheme.bodySmall),
@@ -455,6 +451,43 @@ class _ChoiceWell extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ChoiceOptions extends StatelessWidget {
+  const _ChoiceOptions({required this.choices, required this.sections});
+
+  final List<_Choice> choices;
+  final bool sections;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = NexSpacing.xs;
+      final width = constraints.maxWidth;
+      final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
+      final singleRow = !sections && !largeText && width >= choices.length * 64;
+      if (singleRow) {
+        return _SlidingChoices(choices: choices);
+      }
+      final columns = width < 160 || (sections && largeText)
+          ? 1
+          : sections && width >= 270 && !largeText
+          ? 3
+          : 2;
+      final tileWidth = (width - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final choice in choices)
+            SizedBox(
+              width: tileWidth,
+              child: _ChoiceTile(choice: choice, toggle: sections),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// A single highlight follows the selected choice on a row. At larger text
@@ -570,6 +603,7 @@ class _ConsoleButton extends StatelessWidget {
     this.active = false,
     this.toggle = false,
     this.sliding = false,
+    this.action = false,
   });
 
   final String label;
@@ -579,6 +613,7 @@ class _ConsoleButton extends StatelessWidget {
   final bool active;
   final bool toggle;
   final bool sliding;
+  final bool action;
 
   @override
   Widget build(BuildContext context) {
@@ -591,7 +626,7 @@ class _ConsoleButton extends StatelessWidget {
       label: label,
       expanded: expanded,
       toggled: toggle ? active : null,
-      selected: expanded == null && !toggle ? active : null,
+      selected: expanded == null && !toggle && !action ? active : null,
       onTap: onTap,
       child: Tooltip(
         message: label,
@@ -601,7 +636,11 @@ class _ConsoleButton extends StatelessWidget {
           curve: NexMotion.curve,
           decoration: sliding
               ? null
-              : _choiceFill(context, selected, option: expanded == null),
+              : _choiceFill(
+                  context,
+                  selected,
+                  option: expanded == null && !action,
+                ),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

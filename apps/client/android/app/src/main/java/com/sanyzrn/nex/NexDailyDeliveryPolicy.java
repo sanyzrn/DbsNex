@@ -11,6 +11,11 @@ import java.util.TreeSet;
 public final class NexDailyDeliveryPolicy {
     private NexDailyDeliveryPolicy() {}
 
+    /** The old plan treated a decorative fire mark as an actionable fact. */
+    public static boolean supportsPlanVersion(int version) {
+        return version == 2;
+    }
+
     public static String day(long millis, TimeZone zone) {
         Calendar date = Calendar.getInstance(zone, Locale.ROOT);
         date.setTimeInMillis(millis);

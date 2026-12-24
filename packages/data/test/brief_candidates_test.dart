@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:nex_core/nex_core.dart' show NoteEmoji;
 import 'package:nex_data/nex_data.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -46,17 +47,28 @@ void main() {
     ),
   );
 
-  test('only fire takes priority over a dated reminder', () {
+  test('no emoji takes priority over a dated reminder', () {
     final dated = capture('dated', 'appointment');
     repo.setDueAt(dated.id, DateTime.now().add(const Duration(days: 1)));
     capture('marked', 'read later', at: DateTime.now());
     repo.setNoteEmoji('marked', '❤️');
     expect(repo.listBriefCandidates().first.id, dated.id);
     repo.setNoteEmoji('marked', '🔥');
-    expect(repo.listBriefCandidates().first.id, 'marked');
+    expect(repo.listBriefCandidates().first.id, dated.id);
   });
 
-  test('reminders, urgent notes and checklists, however old', () {
+  test('nudge candidates are independent of every card mark', () {
+    final dated = capture('dated', 'appointment');
+    repo.setDueAt(dated.id, DateTime.now().add(const Duration(days: 1)));
+    capture('marked', 'read later', at: DateTime.now());
+    for (final mark in NoteEmoji.all) {
+      repo.setNoteEmoji('marked', mark);
+      repo.setNoteEmoji(dated.id, mark);
+      expect(repo.nudgeSnapshot(const []).notes.map((n) => n.id), [dated.id]);
+    }
+  });
+
+  test('reminders and checklists, however old', () {
     final dated = capture('dated', 'the appointment');
     capture('urgent', 'call the supplier', urgent: true);
     capture('list', '- [ ] milk\n- [ ] bread', type: NoteType.checklist);
@@ -64,8 +76,9 @@ void main() {
 
     final candidates = repo.listBriefCandidates();
 
-    // All three were written months ago; what is on them, not when they
-    // were touched, is what puts them in the set.
+    // The reminder and checklist are candidates regardless of when they
+    // were written. The old marked note is only in the ordinary recent pool
+    // because this small fixture has fewer than two hundred notes.
     expect(
       candidates.map((note) => note.id),
       containsAll(['dated', 'urgent', 'list']),
@@ -100,7 +113,7 @@ void main() {
     },
   );
 
-  test('urgent first, then dated soonest first, then newest', () {
+  test('dated soonest first, then newest regardless of mark', () {
     final later = capture('later', 'due next week');
     final sooner = capture('sooner', 'due tomorrow');
     capture(
@@ -120,10 +133,10 @@ void main() {
     repo.setDueAt(sooner.id, now.add(const Duration(days: 1)));
 
     expect(repo.listBriefCandidates().map((note) => note.id), [
-      'newer-urgent',
-      'older-urgent',
       'sooner',
       'later',
+      'newer-urgent',
+      'older-urgent',
     ]);
   });
 
@@ -169,18 +182,26 @@ void main() {
     expect(repo.listBriefCandidates(), isEmpty);
   });
 
-  test('no cap: an urgent note survives more than 200 dated reminders', () {
-    // The old query cut at two hundred rows, and "urgent first" only
-    // protected the urgent ones from the cut. The candidate set has no
-    // count cap on what can be waiting: every reminder is in it.
-    capture('priority', 'please do this', urgent: true);
-    for (var i = 0; i < 205; i++) {
-      final dated = capture('dated$i', 'appointment $i');
-      repo.setDueAt(dated.id, DateTime.now().add(Duration(days: i + 1)));
-    }
-    final candidates = repo.listBriefCandidates();
-    expect(candidates, hasLength(206));
-    expect(candidates.first.id, 'priority');
-    expect(candidates.map((note) => note.id), contains('dated204'));
-  });
+  test(
+    'no cap for dated reminders; marks do not expand the candidate pool',
+    () {
+      // The old query cut at two hundred rows. Actual reminders have no
+      // count cap now; an old marked note has no special path into the set.
+      capture(
+        'priority',
+        'please do this',
+        at: DateTime.utc(2025),
+        urgent: true,
+      );
+      for (var i = 0; i < 205; i++) {
+        final dated = capture('dated$i', 'appointment $i');
+        repo.setDueAt(dated.id, DateTime.now().add(Duration(days: i + 1)));
+      }
+      final candidates = repo.listBriefCandidates();
+      expect(candidates, hasLength(205));
+      expect(candidates.map((note) => note.id), isNot(contains('priority')));
+      expect(candidates.first.id, 'dated0');
+      expect(candidates.map((note) => note.id), contains('dated204'));
+    },
+  );
 }

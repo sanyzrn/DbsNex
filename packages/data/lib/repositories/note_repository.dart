@@ -138,12 +138,6 @@ class SqliteNoteRepository implements NoteRepository {
     // that pins "now" must not have one path quietly use the wall clock.
     final now = _now().toUtc();
     final categories = [
-      (
-        where: "emoji = '🔥'",
-        order: 'updated_at DESC',
-        args: <Object?>[],
-        limit: 200,
-      ),
       // A repeat's stored start can be years old and its next occurrence is
       // always within one period, so every repeat is a candidate. Ordered by
       // id rather than by edit time: two reads of an unchanged library must
@@ -2765,17 +2759,15 @@ SELECT n.* FROM plan_ids JOIN notes n USING (id)
   ///
   /// Two pools, merged by id:
   ///
-  /// - **Everything that can be waiting** — a reminder on it, an urgent mark,
-  ///   or a checklist — with no count cap. A cap here is exactly the bug the
-  ///   window had: the two-hundred-and-first reminder is still something
-  ///   somebody asked to be told about, and "urgent first" only protected the
-  ///   urgent ones from the cut.
+  /// - **Everything that can be waiting** — a reminder on it or a checklist
+  ///   — with no count cap. A cap here is exactly the bug the window had: the two-hundred-and-first reminder is still something
+  ///   somebody asked to be told about.
   /// - **The newest two hundred ordinary notes**, so a quiet library's recent
   ///   prose still reaches the choosing without reading the whole shelf. The
   ///   source's own line budget is far below this, so the pool is a bound on
   ///   the read, never on the selection.
   ///
-  /// Ordered urgent first, then dated soonest first, then newest — the same
+  /// Ordered dated soonest first, then newest — the same
   /// order the choosing groups by, so a caller truncating keeps the front of
   /// each group. Deleted, set-aside and not-yet-arrived notes are out, by the
   /// same terms the timeline uses.
@@ -2793,7 +2785,7 @@ SELECT * FROM (
   WHERE deleted_at IS NULL
     AND $_notSetAside
     AND $_notWaiting
-    AND (due_at IS NOT NULL OR emoji = '🔥' OR type = 'checklist'
+    AND (due_at IS NOT NULL OR type = 'checklist'
          OR updated_at >= ?)
   UNION
   SELECT * FROM (
@@ -2805,7 +2797,7 @@ SELECT * FROM (
     LIMIT 200
   )
 )
-ORDER BY (emoji IS '🔥') DESC, (due_at IS NULL), due_at ASC, updated_at DESC
+ORDER BY (due_at IS NULL), due_at ASC, updated_at DESC
 ''',
       [nowIso, nowIso, recentIso, nowIso, nowIso],
     );

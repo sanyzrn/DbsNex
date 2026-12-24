@@ -95,11 +95,16 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('layout-console-density')),
-          matching: find.byIcon(Icons.density_small),
-        ),
-        findsOneWidget,
+        find.byKey(const ValueKey('layout-console-density')),
+        findsNothing,
+      );
+      final display = find.byKey(const ValueKey('layout-console-view'));
+      final readout = tester.widget<Tooltip>(
+        find.descendant(of: display, matching: find.byType(Tooltip)),
+      );
+      expect(
+        readout.message,
+        contains(AppLocalizations.of(tester.element(sheet)).cardDensityCompact),
       );
     },
   );

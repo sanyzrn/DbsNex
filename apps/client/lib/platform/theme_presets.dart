@@ -320,6 +320,19 @@ final _presetsById = <String, NexThemePreset>{
 
 bool nexHasThemePreset(String id) => _presetsById.containsKey(id);
 
+/// Explicit appearances a palette actually supplies, without constructing
+/// any theme data or populating the Night ramp cache.
+bool nexThemePresetSupportsMode(NexThemePreset preset, NexAppearanceMode mode) {
+  if (preset.id == 'classic') return true;
+  return switch (mode) {
+    NexAppearanceMode.light => preset.light != null,
+    NexAppearanceMode.dark => preset.dark != null,
+    NexAppearanceMode.night =>
+      preset.dark != null && _nightTones.containsKey(preset.id),
+    NexAppearanceMode.system => preset.light != null && preset.dark != null,
+  };
+}
+
 NexThemePreset _presetById(String id) =>
     _presetsById[id] ?? nexThemePresets.first;
 

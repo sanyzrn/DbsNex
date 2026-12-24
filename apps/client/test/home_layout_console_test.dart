@@ -123,13 +123,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(shortcuts, findsNothing);
       expect(find.byType(HomeLayoutSheet), findsOneWidget);
-      expect(
-        find.descendant(
-          of: _key('density'),
-          matching: find.byIcon(Icons.density_large),
-        ),
-        findsOneWidget,
+      expect(_key('density'), findsNothing);
+      final readout = tester.widget<Tooltip>(
+        find.descendant(of: _key('view'), matching: find.byType(Tooltip)),
       );
+      expect(
+        readout.message,
+        contains(
+          AppLocalizations.of(tester.element(_key('view'))).cardDensityReadable,
+        ),
+      );
+      await _tap(tester, _key('view'));
+      expect(_option('density-readable').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -141,7 +146,14 @@ void main() {
       addTearDown(tester.view.reset);
       final harness = await pumpNexApp(
         tester,
-        preferences: {'appearance.locale': locale},
+        preferences: {
+          'appearance.locale': locale,
+          'appearance.theme': 'light',
+          'appearance.accent_seed': '#B61615',
+          // A single outstanding choice makes this UI flow deterministic.
+          // The independent shuffle test covers real randomized full cycles.
+          'appearance.random_theme_bag': ['paper:night'],
+        },
       );
       final p = harness.preferences;
       final wasGreeting = p.showGreeting;
@@ -160,7 +172,9 @@ void main() {
       expect(compact, lessThan(844 * 0.30));
       expect(_option('greeting'), findsNothing);
       expect(_option('view-grid'), findsNothing);
-      for (final name in ['sections', 'view', 'arrange', 'density', 'scale']) {
+      expect(_key('density'), findsNothing);
+      expect(_key('scale'), findsNothing);
+      for (final name in ['sections', 'view', 'arrange', 'randomTheme']) {
         final key = _key(name);
         expect(key.hitTestable(), findsOneWidget);
         _expectNoTouchInk(tester, key);
@@ -170,7 +184,7 @@ void main() {
         );
       }
       final x = tester.getCenter(_key('sections')).dx;
-      final last = tester.getCenter(_key('scale')).dx;
+      final last = tester.getCenter(_key('randomTheme')).dx;
       expect(x, locale == 'fa' ? greaterThan(last) : lessThan(last));
 
       final y = tester.getCenter(_key('sections')).dy;
@@ -209,10 +223,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      final highlight = find.descendant(
-        of: sheet,
-        matching: find.byType(AnimatedPositionedDirectional),
-      );
+      final highlight = find
+          .descendant(
+            of: sheet,
+            matching: find.byType(AnimatedPositionedDirectional),
+          )
+          .first;
       final from = tester.getCenter(highlight).dx;
       final to = tester.getCenter(_option('view-grid')).dx;
       await tester.tap(_option('view-grid'));
@@ -234,18 +250,26 @@ void main() {
         ),
         findsOneWidget,
       );
-      await _tap(tester, _key('arrange'));
-      expect(_option('view-grid'), findsNothing);
-      await _tap(tester, _option('arrange-tag'));
-      expect(p.timelineArrangement, NexTimelineArrangement.tag);
-      await _tap(tester, _key('density'));
+      expect(find.text(l.cardDensity), findsOneWidget);
       await _tap(tester, _option('density-compact'));
       expect(p.cardDensity, NexCardDensity.compact);
-      await _tap(tester, _key('scale'));
-      await _tap(tester, _option('scale-3'));
-      expect(p.uiScale, 1.3);
-      await _tap(tester, _key('scale'));
+      await _tap(tester, _key('arrange'));
+      expect(_option('view-grid'), findsNothing);
+      expect(_option('density-compact'), findsNothing);
+      await _tap(tester, _option('arrange-tag'));
+      expect(p.timelineArrangement, NexTimelineArrangement.tag);
+      final scale = p.uiScale;
+      final before = (p.themePreset, p.appearanceMode);
+      final accent = p.accentSeed;
+      await _tap(tester, _key('randomTheme'));
+      expect((p.themePreset, p.appearanceMode), isNot(before));
+      expect(p.themePreset, 'paper');
+      expect(p.appearanceMode, NexAppearanceMode.night);
+      expect(Theme.of(tester.element(sheet)).brightness, Brightness.dark);
+      expect(p.accentSeed, accent);
+      expect(p.uiScale, scale);
       expect(_option('scale-3'), findsNothing);
+      expect(_key('randomTheme').hitTestable(), findsOneWidget);
       expect(
         find.descendant(of: sheet, matching: find.byIcon(Icons.close_rounded)),
         findsNothing,
@@ -263,7 +287,9 @@ void main() {
       expect(saved.timelineGrid, isTrue);
       expect(saved.timelineArrangement, NexTimelineArrangement.tag);
       expect(saved.cardDensity, NexCardDensity.compact);
-      expect(saved.uiScale, 1.3);
+      expect(saved.uiScale, scale);
+      expect(saved.themePreset, p.themePreset);
+      expect(saved.appearanceMode, p.appearanceMode);
       await openFullHomeLayout(tester);
       expect(
         find.descendant(
@@ -307,10 +333,20 @@ void main() {
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
     expect(last.hitTestable(), findsOneWidget);
+    await tester.ensureVisible(_key('view'));
+    await tester.pumpAndSettle();
+    await _tap(tester, _key('view'));
+    await tester.ensureVisible(_option('view-grid'));
+    await tester.pumpAndSettle();
+    expect(_option('view-grid').hitTestable(), findsOneWidget);
+    await tester.ensureVisible(_option('density-compact'));
+    await tester.pumpAndSettle();
+    await _tap(tester, _option('density-compact'));
+    expect(harness.preferences.cardDensity, NexCardDensity.compact);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a restored text size is shown without selecting a preset', (
+  testWidgets('custom text size is preserved outside Home Layout', (
     tester,
   ) async {
     final harness = await pumpNexApp(
@@ -318,14 +354,12 @@ void main() {
       preferences: {'appearance.locale': 'en', 'appearance.ui_scale': 1.2},
     );
     await openFullHomeLayout(tester);
-    final size = _key('scale');
-    final label = find.descendant(of: size, matching: find.text('120%'));
-    expect(label, findsOneWidget);
-    await _tap(tester, size);
-    expect(label, findsOneWidget);
+    expect(_key('scale'), findsNothing);
+    expect(_option('scale-1'), findsNothing);
     expect(harness.preferences.uiScale, 1.2);
-    await _tap(tester, _option('scale-1'));
-    expect(label, findsNothing);
-    expect(harness.preferences.uiScale, 1.0);
+    await _tap(tester, _key('view'));
+    await _tap(tester, _option('view-grid'));
+    await _tap(tester, _option('density-standard'));
+    expect(harness.preferences.uiScale, 1.2);
   });
 }

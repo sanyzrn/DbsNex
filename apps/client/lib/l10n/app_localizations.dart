@@ -380,6 +380,12 @@ abstract class AppLocalizations {
   /// **'Sections'**
   String get layoutConsoleSections;
 
+  /// No description provided for @layoutRandomTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Random theme'**
+  String get layoutRandomTheme;
+
   /// No description provided for @layoutShowSection.
   ///
   /// In en, this message translates to:

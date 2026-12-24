@@ -59,6 +59,7 @@
   "layoutSearchField": "Search box",
   "layoutTagRow": "Tag row",
   "layoutConsoleSections": "Sections",
+  "layoutRandomTheme": "Random theme",
   "layoutShowSection": "On the home screen",
   "layoutLookSection": "Look",
   "chatAboutGroup": "About {label} · {count} notes",

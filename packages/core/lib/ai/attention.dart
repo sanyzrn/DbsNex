@@ -73,7 +73,6 @@ class NexAttentionItem {
     this.dueAt,
     this.opensAt,
     this.canCompleteEarly = false,
-    this.urgent = false,
     this.recurring = false,
     this.remaining,
     this.total,
@@ -103,10 +102,6 @@ class NexAttentionItem {
   /// Whether a recurring item's early-completion window is open right now —
   /// a fact about the item, never a substitute for [kind].
   final bool canCompleteEarly;
-
-  /// The person's own priority mark. Kept apart from [kind] so an urgent note
-  /// that is also overdue is still counted as overdue by the brief.
-  final bool urgent;
 
   final bool recurring;
 
@@ -346,14 +341,12 @@ NexAttention nexAttention(
       waiting: waiting,
       noteId: note.id,
       dueAt: due,
-      urgent: note.hasFireMark,
       remaining: hasOpenItems ? left : null,
       total: hasOpenItems ? items.length : null,
       tags: [for (final tag in note.tags) tag.name],
       stale: stale,
       score: _scoreFor(
         kind: kind,
-        urgent: note.hasFireMark,
         local: local,
         due: due,
         updatedAt: note.updatedAt,
@@ -404,7 +397,6 @@ NexAttention nexAttention(
         stale: overdue && local.difference(due) > const Duration(days: 7),
         score: _scoreFor(
           kind: kind,
-          urgent: false,
           local: local,
           due: due,
           updatedAt: commitment.updatedAt,
@@ -469,13 +461,12 @@ String _titleOf(Note note) {
 /// The ordering rule, in one place.
 ///
 /// Status first — an overdue item outranks a future one, and an important
-/// unfinished one outranks a distant date — then urgency, then how close the
+/// unfinished one outranks a distant date — then how close the
 /// moment is, then how substantial or recent the thing is. The numbers are
 /// arbitrary on purpose: they only have to stay in this order, and every
 /// comparison is made inside one library at one moment.
 int _scoreFor({
   required NexAttentionKind kind,
-  required bool urgent,
   required DateTime local,
   required DateTime? due,
   required DateTime updatedAt,
@@ -492,7 +483,6 @@ int _scoreFor({
     NexAttentionKind.unfinished => 450,
     NexAttentionKind.idea => 200,
   };
-  if (urgent) score += 200;
   if (recurring) score += 10;
   switch (kind) {
     case NexAttentionKind.overdue:
@@ -666,7 +656,6 @@ int _scoreFor({
           dueAt: item.dueAt,
           opensAt: item.opensAt,
           canCompleteEarly: item.canCompleteEarly,
-          urgent: item.urgent,
           recurring: item.recurring,
           remaining: item.remaining,
           total: item.total,
@@ -878,7 +867,7 @@ String nexAttentionLedger(NexAttention attention, {int budget = 3200}) {
     final early = item.canCompleteEarly ? ' | window open to tick it off' : '';
     final line =
         '- ${item.state.toUpperCase()}$when$progress$early | '
-        '${item.urgent ? 'URGENT ' : ''}"${item.title}"';
+        '"${item.title}"';
     // Bounded by a budget rather than by a fixed number of items, and what
     // does not fit is counted out loud. The old cut at twenty-four was a
     // third of a busy day: the model was asked to describe the day from a

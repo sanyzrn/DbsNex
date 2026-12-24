@@ -20,8 +20,8 @@ import 'package:nex_ai/cloud.dart';
 /// When [notes] are provided, their recent content is also reported in short
 /// excerpts after the dated facts. A note does not need a reminder to matter.
 ///
-/// The [maxLines] budget goes to urgent notes first, then reminders, then
-/// ordinary notes. Within each group, retain the existing date order.
+/// The [maxLines] budget goes to reminders, then ordinary notes. Within each
+/// group, retain the existing date order.
 ///
 /// A reminder coming up is said by its day and time — "call the plumber —
 /// tomorrow at 09:00" — not as a countdown (2.1.6). Most reminders are when
@@ -77,11 +77,6 @@ List<NexBriefLine> nexBriefReportLines(
         '${local.minute.toString().padLeft(2, '0')}',
         persian: persian,
       );
-  final urgentTitles = {
-    for (final note in notes)
-      if (note.deletedAt == null && note.hasFireMark)
-        note.displayText?.trim() ?? '',
-  };
   final reminderTitles = {
     for (final note in notes)
       if (note.deletedAt == null && note.dueAt != null)
@@ -89,15 +84,11 @@ List<NexBriefLine> nexBriefReportLines(
     for (final entry in [...facts.overdue, ...facts.dueSoon])
       entry.title.trim(),
   };
-  final groups = [<NexBriefLine>[], <NexBriefLine>[], <NexBriefLine>[]];
+  final groups = [<NexBriefLine>[], <NexBriefLine>[]];
 
   void add(String line, String title, [String? noteId]) {
     final key = title.trim();
-    final priority = urgentTitles.contains(key)
-        ? 0
-        : reminderTitles.contains(key)
-        ? 1
-        : 2;
+    final priority = reminderTitles.contains(key) ? 0 : 1;
     // One fact, one line: a note written over two lines used to break its
     // own line of the brief in two, the second half with no mark.
     groups[priority].add((
@@ -164,11 +155,7 @@ List<NexBriefLine> nexBriefReportLines(
     if (text.isEmpty || !covered.add(text)) continue;
     final words = text.replaceAll(RegExp(r'\s+'), ' ').split(' ');
     final excerpt = words.take(maxWords).join(' ');
-    add(
-      '${note.hasFireMark ? '🔥' : '📝'} $excerpt${words.length > maxWords ? '…' : ''}',
-      text,
-      note.id,
-    );
+    add('📝 $excerpt${words.length > maxWords ? '…' : ''}', text, note.id);
   }
 
   return groups.expand((group) => group).take(maxLines).toList();

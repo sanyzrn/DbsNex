@@ -15,10 +15,15 @@ class NexNoteDepthSurface extends StatefulWidget {
   const NexNoteDepthSurface({
     super.key,
     this.transformKey,
+    this.edgePainter,
     required this.child,
   });
 
   final Key? transformKey;
+
+  /// Optional continuation of a page background outside its receding frame.
+  final CustomPainter Function(double scale, double dy, double radius)?
+  edgePainter;
   final Widget child;
 
   @override
@@ -458,7 +463,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         final capturedSize = _capturedSize;
         // Leave the theme's real backdrop exposed at the edges. Painting a
         // second wash here also tinted transparent pages below their app bar.
-        return Transform(
+        final surface = Transform(
           key: widget.transformKey ?? const ValueKey('note-depth-source'),
           alignment: Alignment.topCenter,
           transform: Matrix4.diagonal3Values(scale, scale, 1)
@@ -510,6 +515,14 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
               ],
             ),
           ),
+        );
+        final edges = widget.edgePainter;
+        if (edges == null) return surface;
+        return CustomPaint(
+          painter: retreat == 0
+              ? null
+              : edges(scale, offset * retreat, corner * retreat),
+          child: surface,
         );
       },
     );

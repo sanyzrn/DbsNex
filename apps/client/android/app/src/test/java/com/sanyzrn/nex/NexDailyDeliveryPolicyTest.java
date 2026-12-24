@@ -21,6 +21,10 @@ public final class NexDailyDeliveryPolicyTest {
         return c.getTimeInMillis();
     }
     public static void main(String[] args) {
+        check(!NexDailyDeliveryPolicy.supportsPlanVersion(1), "old fire-priority plan is not deliverable");
+        check(NexDailyDeliveryPolicy.supportsPlanVersion(2), "decorative-mark plan is deliverable");
+        check(!NexDailyDeliveryPolicy.supportsPlanVersion(3), "unknown future plan is not deliverable");
+
         TimeZone zone = TimeZone.getTimeZone("Asia/Tehran");
         long early = time(zone, 2026, 11, 3, 8, 0);
         long today = time(zone, 2026, 11, 3, 9, 0);

@@ -12,6 +12,7 @@ import 'tilt.dart';
 
 export '../../platform/landscape_options.dart' show Season, Weather;
 
+part 'edges.dart';
 part 'sky.dart';
 part 'light.dart';
 part 'birch.dart';
@@ -42,6 +43,7 @@ class Damavand extends StatefulWidget {
     this.parallax = 0,
     this.running = true,
     this.holdFrame = false,
+    this.edges,
     this.motionScale = 1,
     this.home = false,
   });
@@ -56,6 +58,7 @@ class Damavand extends StatefulWidget {
   /// Keep the visible Home scene at its current pose under a route. The
   /// clock can already be current while its covering route is animating out.
   final bool holdFrame;
+  final LandscapeEdges? edges;
   final bool home;
   @override
   State<Damavand> createState() => _DamavandState();
@@ -117,6 +120,7 @@ class _DamavandState extends State<Damavand>
 
   @override
   void didHaveMemoryPressure() {
+    widget.edges?._clear();
     _lowMemory = true;
     _still.allowSnapshotting = false;
   }
@@ -169,6 +173,7 @@ class _DamavandState extends State<Damavand>
   @override
   void didUpdateWidget(Damavand old) {
     super.didUpdateWidget(old);
+    if (old.edges != widget.edges) old.edges?._clear();
     sync();
   }
 
@@ -292,6 +297,7 @@ class _DamavandState extends State<Damavand>
     ambient?.cancel();
     ticker?.dispose();
     frame.removeListener(_changed);
+    widget.edges?._clear();
     _still.dispose();
     _native.dispose();
     paints.release();
@@ -301,6 +307,7 @@ class _DamavandState extends State<Damavand>
 
   @override
   Widget build(BuildContext context) {
+    _native.edges = widget.edges;
     final scene = CustomPaint(
       painter: paints,
       willChange:
@@ -331,13 +338,19 @@ class _DamavandState extends State<Damavand>
 /// The scene already clips itself at the fractional bottom edge. Draw
 /// the whole native texture at 1:1, so that last row isn't clipped twice.
 class _NativeScenePainter extends SnapshotPainter {
+  LandscapeEdges? edges;
   @override
   void paint(
     PaintingContext context,
     Offset offset,
     Size size,
     PaintingContextCallback paintChild,
-  ) => paintChild(context, offset);
+  ) {
+    // The frozen picture survives a route pop until the first live tick.
+    // Reopening before that tick reuses it without calling paintSnapshot.
+    edges?._clear();
+    paintChild(context, offset);
+  }
 
   @override
   void paintSnapshot(
@@ -348,6 +361,7 @@ class _NativeScenePainter extends SnapshotPainter {
     Size sourceSize,
     double pixelRatio,
   ) {
+    edges?._hold(image, pixelRatio);
     context.canvas
       ..save()
       ..translate(offset.dx, offset.dy)

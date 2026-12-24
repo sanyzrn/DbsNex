@@ -152,32 +152,25 @@ List<(String, String?)> _recapLines(
       note.type == NoteType.checklist &&
       note.checklistItems.any((item) => !item.done);
 
-  // Urgent notes first, then reminders, then ordinary notes. Within each
-  // group, keep the existing date order rather than adding numeric weights.
-  final urgent = [
-    for (final note in live)
-      if (note.hasFireMark) note,
-  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-
   // Separate passes rather than one sort with a composite key: the groups are
   // ordered by different things — the due ones by when they are due, the rest
   // by when they were written — and a single comparator that tries to say
   // that is a comparator nobody can read.
   final due = [
     for (final note in live)
-      if (!note.hasFireMark && note.dueAt != null) note,
+      if (note.dueAt != null) note,
   ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
   final open = [
     for (final note in live)
-      if (!note.hasFireMark && note.dueAt == null && unfinished(note)) note,
+      if (note.dueAt == null && unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   final rest = [
     for (final note in live)
-      if (!note.hasFireMark && note.dueAt == null && !unfinished(note)) note,
+      if (note.dueAt == null && !unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
   final pressing = <(String, String?)>[];
-  // Waiting commitments follow urgent notes and precede ordinary notes.
+  // Waiting commitments precede ordinary notes.
   // Every one that reaches this point is
   // already past its lead time — that is what put it here — so it is by
   // construction more pressing than a note somebody wrote on Tuesday. They
@@ -220,8 +213,7 @@ List<(String, String?)> _recapLines(
   // together. The clamps are the contract: never smaller than the fixed
   // budget this replaced, never larger than a small local model can hold
   // beside the prompt, the ledger and the answer.
-  final waitingCount =
-      urgent.length + due.length + open.length + waitingNow.length;
+  final waitingCount = due.length + open.length + waitingNow.length;
   final int lineLimit;
   final int textLimit;
   if (limit != null) {
@@ -251,13 +243,9 @@ List<(String, String?)> _recapLines(
         ? '${note.id}|${note.dueAt?.toUtc().toIso8601String() ?? ''}|'
               '${waiting(note) ? '${note.dueAt!.toUtc().isBefore(at) ? 'overdue' : 'upcoming'}|${_dayGap(local, zoned(note.dueAt!))}' : ''}'
         : _when(note, local, zoned, due: waiting(note));
-    return '$when | ${note.hasFireMark ? 'URGENT ' : ''}${_kind(note)}${_tags(note)} | $text';
+    return '$when | ${_kind(note)}${_tags(note)} | $text';
   }
 
-  pressing.insertAll(0, [
-    for (final note in urgent)
-      if (line(note) case final text?) (text, note.id),
-  ]);
   for (final note in [...due, ...open]) {
     if (line(note) case final text?) pressing.add((text, note.id));
   }

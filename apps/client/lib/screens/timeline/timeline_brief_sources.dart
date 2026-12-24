@@ -28,7 +28,7 @@ extension _TimelineBriefSources on TimelineScreenState {
 
   /// The notes the brief is written from: the library's own candidate set,
   /// read from the database on every pass — everything that can be waiting
-  /// (a reminder, an urgent mark, a checklist) plus the newest ordinary
+  /// (a reminder or a checklist) plus the newest ordinary
   /// prose. The timeline window is no longer the source of the set: it is a
   /// recency slice whose depth depends on how far somebody has scrolled,
   /// and a brief whose reach changes with a scroll is not reading the

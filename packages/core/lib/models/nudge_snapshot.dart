@@ -17,6 +17,6 @@ class NexNudgeSnapshot {
 
   /// Notes written around this time of year in earlier years, a few per day:
   /// what "on this day" is chosen from. Kept apart from [notes] because
-  /// nothing here is due, urgent or unfinished — it is only old.
+  /// nothing here is due or unfinished — it is only old.
   final List<Note> memories;
 }

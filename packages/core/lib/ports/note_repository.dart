@@ -101,14 +101,14 @@ abstract interface class NoteRepository {
   /// from, read from the library itself rather than from the timeline's
   /// recency slice (2.9.0).
   ///
-  /// Everything that can be waiting — a reminder, an urgent mark, a
+  /// Everything that can be waiting — a reminder or a
   /// checklist — with no count cap, plus the newest two hundred ordinary
   /// notes so a quiet library's recent prose is still in reach. A cap on the
   /// waiting ones was the window's own bug moved one layer down: the
   /// two-hundred-and-first reminder is still something somebody asked to be
   /// told about.
   ///
-  /// Urgent first, then dated soonest first, then newest, under the same
+  /// Dated soonest first, then newest, under the same
   /// set-aside and arrival rules as the timeline.
   List<Note> listBriefCandidates();
 

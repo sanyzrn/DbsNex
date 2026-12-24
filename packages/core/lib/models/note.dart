@@ -154,7 +154,7 @@ class Note {
   /// that means anything to another device or survives a JSON export.
   final DateTime? pinnedAt;
 
-  /// One local reaction. Only fire participates in recap and nudge priority.
+  /// One local decorative reaction, independent of recap and nudge priority.
   final String? emoji;
   bool get hasFireMark => emoji == NoteEmoji.fire;
 
@@ -615,7 +615,7 @@ bool nexSameNotes(List<Note> before, List<Note> after) {
 ///
 /// Field by field, deliberately: AI enrichment (summary, transcript, OCR)
 /// writes without bumping `rev` or `updatedAt`, and reminder, pin and
-/// urgency metadata is local-only, so those columns cannot stand in for the
+/// reaction metadata is local-only, so those columns cannot stand in for the
 /// fields themselves. [syncState] is deliberately absent — nothing a card
 /// or a collection row draws reads it.
 bool nexSameNote(Note a, Note b) {

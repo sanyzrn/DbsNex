@@ -529,6 +529,7 @@ extension _TimelineLayout on TimelineScreenState {
     );
     return _withNoteDepth(
       _HomeLandscape(
+        edges: scenic ? _skyEdges : null,
         enabled: scenic,
         options: scenic ? widget.preferences.landscapeOptions : null,
         searching: _searching,

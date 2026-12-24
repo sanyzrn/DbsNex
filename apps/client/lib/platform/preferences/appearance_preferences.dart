@@ -74,6 +74,54 @@ mixin _AppearancePreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  // Keep the remaining shuffle on disk so reopening Home (or the app) does
+  // not restart the cycle. This is local interaction history, not a setting
+  // that needs to be restored to another device.
+  static const _randomThemeBagKey = 'appearance.random_theme_bag';
+  bool _randomizingTheme = false;
+
+  /// Choose an existing palette and explicit Light/Dark/Night appearance
+  /// without replacement. Publish both together for a single theme reveal.
+  Future<void> randomizeTheme(Brightness platformBrightness) async {
+    if (_randomizingTheme) return;
+    _randomizingTheme = true;
+    try {
+      final choices = <String>[
+        for (final preset in nexThemePresets)
+          if (nexThemePresetsAvailable || preset.id == 'classic')
+            for (final mode in const [
+              NexAppearanceMode.light,
+              NexAppearanceMode.dark,
+              NexAppearanceMode.night,
+            ])
+              if (nexThemePresetSupportsMode(preset, mode))
+                '${preset.id}:${mode.wireName}',
+      ];
+      final current =
+          '$effectiveThemePreset:${appearanceMode.resolve(platformBrightness).wireName}';
+      final saved = _prefs.get(_randomThemeBagKey);
+      final bag = <String>[
+        if (saved is List<Object?>)
+          ...saved.whereType<String>().toSet().where(choices.contains),
+      ];
+      // If the user manually chose the last remaining combination, it is
+      // already on screen. Start a fresh cycle rather than repeat it.
+      if (bag.length == 1 && bag.single == current) bag.clear();
+      if (bag.isEmpty) bag.addAll(choices..shuffle(Random()));
+
+      final index = bag.indexWhere((choice) => choice != current);
+      final next = bag.removeAt(index < 0 ? 0 : index).split(':');
+      await Future.wait([
+        _prefs.setString('appearance.theme_preset', next.first),
+        _prefs.setString('appearance.theme', next.last),
+        _prefs.setStringList(_randomThemeBagKey, bag),
+      ]);
+      _notifyNow();
+    } finally {
+      _randomizingTheme = false;
+    }
+  }
+
   // Background-only styles are retired in favour of whole-app themes.
   NexBackgroundPattern get backgroundPattern => NexBackgroundPattern.plain;
 

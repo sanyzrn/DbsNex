@@ -58,18 +58,28 @@ void main() {
     test('$fa a library with nothing due is left in peace, not sent a generic '
         'line (2.8.1)', () {
       expect(local([]), isEmpty);
+      final plain = note('marked', body: 'A note with no reminder.');
+      for (final mark in NoteEmoji.all) {
+        expect(local([plain.copyWith(emoji: mark)]), isEmpty);
+      }
     });
     test('$fa facts are one a line, most pressing first, with no lead-in', () {
       final bodies = local([
         note('call-printshop', due: now.add(const Duration(hours: 2))),
-        note('urgent-plan', urgent: true),
+        note(
+          'marked-plan',
+          urgent: true,
+          due: now.subtract(const Duration(days: 1)),
+        ),
       ]);
       expect(bodies, hasLength(1));
       final lines = bodies.single.split('\n');
       expect(lines, hasLength(2));
       expect(
         lines.first,
-        fa ? '🔥 «\u2068urgent-plan\u2069»' : '🔥 “\u2068urgent-plan\u2069”',
+        fa
+            ? 'عقب‌افتاده: «\u2068marked-plan\u2069»'
+            : 'Overdue: “\u2068marked-plan\u2069”',
       );
       expect(
         lines.last,
@@ -84,7 +94,10 @@ void main() {
     test('$fa at most four facts, each one short line, the rest counted', () {
       final bodies = local([
         for (var i = 0; i < 6; i++)
-          note('urgent-$i-${'x' * 120}', urgent: true),
+          note(
+            'reminder-$i-${'x' * 120}',
+            due: now.add(Duration(minutes: i + 1)),
+          ),
       ]);
       final lines = bodies.single.split('\n');
       expect(lines, hasLength(5));
@@ -105,9 +118,7 @@ void main() {
       );
       expect(
         NexDailyNudgeContent.headline(source, now, persian: fa),
-        fa
-            ? '🔥 ۱ · ۱ عقب‌افتاده · ۱ برای امروز'
-            : '🔥 1 · 1 overdue · 1 today',
+        fa ? '۱ عقب‌افتاده · ۱ برای امروز' : '1 overdue · 1 today',
       );
       expect(
         NexDailyNudgeContent.headline(

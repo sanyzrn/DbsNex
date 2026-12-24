@@ -54,7 +54,7 @@ abstract final class NexDailyNudgeContent {
   ];
 
   /// What the day's notification is about, most pressing first, one per
-  /// note or item: urgent, overdue, due in the next two days, recurring
+  /// note or item: overdue, due in the next two days, recurring
   /// items coming up, unfinished checklists.
   static List<_Fact> _facts(
     NexNudgeSnapshot source,
@@ -160,9 +160,6 @@ abstract final class NexDailyNudgeContent {
                 ? note.displayText!
                 : note.originalFilename ?? '');
       final title = quoted(titled.trim().isEmpty ? typeLabel : titled);
-      if (note.hasFireMark) {
-        add(0, _Kind.urgent, note.updatedAt, note.id, '🔥 $title');
-      }
       // **Done** answers this day's occurrence, not the reminder. [dueAt]
       // stays on the note, so a repeating reminder comes back at its own time
       // and every later planned day still carries it; only the line for the
@@ -236,7 +233,7 @@ abstract final class NexDailyNudgeContent {
       for (final item in attention.ideas) {
         if (item.score <= 0 || item.noteId == null) continue;
         final note = notesById[item.noteId];
-        if (note == null || note.hasFireMark) continue;
+        if (note == null) continue;
         final text = item.title.trim();
         if (text.runes.length < 16) continue;
         add(
@@ -337,21 +334,18 @@ abstract final class NexDailyNudgeContent {
     }
     int count(_Kind kind) => actionable.where((f) => f.kind == kind).length;
     String n(int value) => nexDigits('$value', persian: persian);
-    final urgent = count(_Kind.urgent);
     final overdue = count(_Kind.overdue);
     final today = count(_Kind.today);
     final soon = count(_Kind.soon);
     final unfinished = count(_Kind.unfinished);
     final parts = persian
         ? [
-            if (urgent > 0) '🔥 ${n(urgent)}',
             if (overdue > 0) '${n(overdue)} عقب‌افتاده',
             if (today > 0) '${n(today)} برای امروز',
             if (soon > 0 && today == 0) '${n(soon)} در راه',
             if (unfinished > 0) '${n(unfinished)} فهرست ناتمام',
           ]
         : [
-            if (urgent > 0) '🔥 ${n(urgent)}',
             if (overdue > 0) '${n(overdue)} overdue',
             if (today > 0) '${n(today)} today',
             if (soon > 0 && today == 0) '${n(soon)} coming up',
@@ -574,7 +568,8 @@ abstract final class NexDailyNudgeContent {
       };
     }
     return {
-      'version': 1,
+      // Version 1 could contain actionable text based solely on a mark.
+      'version': 2,
       'enabled': true,
       'minutes': minutes,
       'title': title,
@@ -630,7 +625,7 @@ Future<Map<String, Object?>> nexComputeDailyNudgePlan(
   NexNudgePlanInput input,
 ) => Isolate.run(() => nexBuildDailyNudgePlan(input));
 
-enum _Kind { urgent, overdue, today, soon, unfinished, idea }
+enum _Kind { overdue, today, soon, unfinished, idea }
 
 typedef _Fact = ({
   int rank,

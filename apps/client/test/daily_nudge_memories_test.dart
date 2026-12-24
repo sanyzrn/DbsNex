@@ -11,12 +11,14 @@ Note _note(
   DateTime? deleted,
   DateTime? setAside,
   bool urgent = false,
+  DateTime? dueAt,
 }) => Note(
   id: id,
   type: type,
   content: type == NoteType.text ? body ?? id : null,
   caption: caption,
   emoji: urgent ? '🔥' : null,
+  dueAt: dueAt,
   createdAt: created,
   updatedAt: created,
   deletedAt: deleted,
@@ -125,16 +127,37 @@ void main() {
     );
   });
 
-  test('anything due or urgent comes first; a memory only fills quiet', () {
-    final bodies = local(
-      [_note('a', DateTime(2025, 11, 3, 10), body: 'old thought')],
-      notes: [
-        _note('u', DateTime(2026, 11, 1), body: 'call the bank', urgent: true),
-      ],
-    );
-    expect(bodies.first, contains('call the bank'));
-    expect(bodies.join(), isNot(contains('old thought')));
-  });
+  test(
+    'anything due comes first; a marked thought does not suppress memory',
+    () {
+      final bodies = local(
+        [_note('a', DateTime(2025, 11, 3, 10), body: 'old thought')],
+        notes: [
+          _note(
+            'u',
+            DateTime(2026, 11, 1),
+            body: 'call the bank',
+            urgent: true,
+            dueAt: at,
+          ),
+        ],
+      );
+      expect(bodies.first, contains('call the bank'));
+      expect(bodies.join(), isNot(contains('old thought')));
+      final quiet = local(
+        [_note('a', DateTime(2025, 11, 3, 10), body: 'old thought')],
+        notes: [
+          _note(
+            'u',
+            DateTime(2026, 11, 1),
+            body: 'call the bank',
+            urgent: true,
+          ),
+        ],
+      );
+      expect(quiet.single, contains('old thought'));
+    },
+  );
 
   test('a long note is quoted in part and the line stays short', () {
     final bodies = local([
