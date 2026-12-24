@@ -1065,14 +1065,13 @@ void main() {
     final themes = find.byKey(const ValueKey('appearance-themes'));
     await tester.ensureVisible(themes);
     await tester.pumpAndSettle();
-    final row = tester.widget<ListTile>(
-      find.descendant(of: themes, matching: find.byType(ListTile)),
+    // The active palette has its own preview among the quick choices; the
+    // app actually wears Paper's own surfaces, not Soft Light's.
+    expect(
+      find.byKey(const ValueKey('appearance-theme-paper')),
+      findsOneWidget,
     );
-    // The gallery is back: the row is live, and a stored palette is the
-    // theme the app actually wears — Paper's own surfaces, not Soft
-    // Light's.
-    expect(row.enabled, isTrue);
-    expect(row.onTap, isNotNull);
+    expect(find.text('View all'), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(
       app.theme!.colorScheme,

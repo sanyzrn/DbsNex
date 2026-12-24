@@ -57,34 +57,26 @@ extension _DetailAttachments on _NoteDetailSheetState {
     final summaryStyle = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final size = nexFormatBytes(_attachmentBytes()).replaceFirst('.0 ', ' ');
+    // Keep an LTR unit (KB, MB, …) and its number together inside the RTL
+    // summary without reversing its count, separator, or parentheses.
+    final displaySize = persian ? '\u2066$size\u2069' : size;
+    final summary = nexDigits(
+      l10n.attachmentsSummary(_attachments.length, displaySize),
+      persian: persian,
+    );
     final preview = _attachments
         .where((a) => a.id == _previewAttachmentId)
         .firstOrNull;
     return [
       const SizedBox(height: NexSpacing.md),
-      Row(
+      Wrap(
+        spacing: NexSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Wrap(
-              spacing: NexSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(l10n.attachmentsTitle, style: theme.textTheme.bodySmall),
-                Text(
-                  nexDigits(
-                    '(${nexFormatBytes(_attachmentBytes())})',
-                    persian: persian,
-                  ),
-                  key: const ValueKey('attachments-size'),
-                  textDirection: TextDirection.ltr,
-                  style: summaryStyle,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: NexSpacing.xs),
+          Text(l10n.attachmentsTitle, style: theme.textTheme.bodySmall),
           Text(
-            nexDigits('${_attachments.length}', persian: persian),
+            summary,
             key: const ValueKey('attachments-summary'),
             style: summaryStyle,
           ),

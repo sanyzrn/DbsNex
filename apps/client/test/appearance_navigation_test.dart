@@ -4,11 +4,68 @@ import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/appearance_mode.dart';
 import 'package:nex_client/platform/theme_presets.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
+import 'package:nex_client/widgets/choice_cards.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
 
 void main() {
+  testWidgets('Appearance keeps the four-option controls in one row', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        theme: nexLightTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSheet(services: h.services, preferences: h.preferences),
+      ),
+    );
+    await tester.tap(find.text(l10n.appearance));
+    await tester.pumpAndSettle();
+
+    void checkRow<T>(Finder picker) {
+      final choices = tester.widget<NexChoiceCards<T>>(picker);
+      expect(choices.choices.length, 4);
+      final labels = choices.choices
+          .map(
+            (choice) =>
+                find.descendant(of: picker, matching: find.text(choice.label)),
+          )
+          .toList();
+      final top = labels.map((label) => tester.getTopLeft(label).dy).toList();
+      final left = labels.map((label) => tester.getTopLeft(label).dx).toSet();
+      expect(left.length, 4);
+      // A label can wrap independently but all four start on the same row.
+      expect(top.every((y) => (y - top.first).abs() < 12), isTrue);
+    }
+
+    checkRow<NexAppearanceMode>(find.byType(NexChoiceCards<NexAppearanceMode>));
+    checkRow<String>(find.byType(NexChoiceCards<String>));
+    final mode = find.text(l10n.appearanceModeSetting);
+    final theme = find.text(l10n.theme);
+    final accent = find.text(l10n.accentColorSetting);
+    final scaleFinder = find.byType(NexChoiceCards<double>);
+    expect(tester.getTopLeft(mode).dy, lessThan(tester.getTopLeft(theme).dy));
+    expect(tester.getTopLeft(theme).dy, lessThan(tester.getTopLeft(accent).dy));
+    await tester.scrollUntilVisible(
+      scaleFinder,
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(scaleFinder);
+    await tester.pumpAndSettle();
+    checkRow<double>(scaleFinder);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   for (final locale in ['en', 'fa']) {
     for (final reduced in [false, true]) {
       testWidgets(
@@ -16,6 +73,7 @@ void main() {
         (tester) async {
           final h = await NexTestHarness.create();
           addTearDown(h.dispose);
+          await h.preferences.setThemePreset('forest');
           tester.view.physicalSize = const Size(390, 844);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
@@ -57,12 +115,34 @@ void main() {
           );
           await tester.ensureVisible(themes);
           await tester.pumpAndSettle();
-          final row = tester.widget<ListTile>(
-            find.descendant(of: themes, matching: find.byType(ListTile)),
+          // The three quick palette previews are not the full gallery.
+          expect(
+            find.byKey(const ValueKey('appearance-theme-classic')),
+            findsOneWidget,
           );
-          // The gallery is back: the row is live and opens the palettes.
-          expect(row.enabled, isTrue);
-          expect(row.onTap, isNotNull);
+          expect(
+            find.byKey(const ValueKey('appearance-theme-still')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('appearance-theme-forest')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('appearance-theme-paper')),
+            findsNothing,
+          );
+          expect(find.text(l10n.themeViewAll), findsOneWidget);
+          await h.preferences.setAccentSeed('#B61615');
+          await tester.pumpAndSettle();
+          final still = find.byKey(const ValueKey('appearance-theme-still'));
+          await tester.ensureVisible(still);
+          await tester.pumpAndSettle();
+          await tester.tap(still);
+          await tester.pumpAndSettle();
+          expect(h.preferences.themePreset, 'still');
+          expect(h.preferences.accentSeed, isNull);
+          await tester.ensureVisible(themes);
           await tester.tap(themes);
           await tester.pumpAndSettle();
           // All palette tiles are available in each preview mode.

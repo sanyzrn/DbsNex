@@ -98,6 +98,14 @@ extension _TimelineLayout on TimelineScreenState {
     final sponsor = _sponsorCard();
     final emptyHome = !_searching && _model.all != null && _model.notes.isEmpty;
     final scenic = _scenicHome;
+    // Restore the original model-recap gesture only on classic Home;
+    // scenic Home has its explicit refresh control on the recap slide.
+    final pullToRefresh =
+        !scenic &&
+        showSummary &&
+        widget.preferences.briefStyle.usesModel &&
+        !widget.locked &&
+        !_selecting;
     final showScene = scenic && !_searching;
     final height = _homeHeight(context);
     // A horizontally translated recap owns its two rounded corners.
@@ -209,7 +217,10 @@ extension _TimelineLayout on TimelineScreenState {
                         topRevealFrom: reveal ? revealTop : null,
                         reclip: reveal ? _frameReclip : null,
                         gridMotion: _searching ? null : _gridMotion,
-                        child: _trackPinch(
+                        child: _wrapInRefresh(
+                          enabled: pullToRefresh,
+                          cardInset: cardInset,
+                          cardRadius: cardRadius,
                           child: CustomScrollView(
                             // Warm a little less than one screen in either
                             // direction, instead of building 900 logical px
@@ -223,7 +234,9 @@ extension _TimelineLayout on TimelineScreenState {
                             // than feeling locked.
                             physics: _PinchHoldPhysics(
                               holding: () => _multiTouch,
-                              parent: const AlwaysScrollableScrollPhysics(),
+                              parent: _pullRefresh.physics(
+                                parent: const AlwaysScrollableScrollPhysics(),
+                              ),
                             ),
                             slivers: [
                               // The day's header: the date and the greeting.

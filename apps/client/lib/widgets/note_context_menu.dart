@@ -73,6 +73,13 @@ class NoteContextMenu extends StatefulWidget {
 
 class _NoteContextMenuState extends State<NoteContextMenu>
     with SingleTickerProviderStateMixin {
+  // This menu responds to a hold, not a navigation gesture. Its quicker
+  // choreography is deliberately local; sheets and other menus keep their
+  // shared motion tokens and the long-press recognition is unchanged.
+  static const _enter = Duration(milliseconds: 220);
+  static const _exit = Duration(milliseconds: 150);
+  static const _emojiExpand = Duration(milliseconds: 190);
+
   final _portal = OverlayPortalController();
   final _card = GlobalKey();
   AnimationController? _motion;
@@ -111,8 +118,8 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     _expanded = false;
     _guard?.open(this, close: () => _dismiss(null));
     final motion = _motion ??= AnimationController(vsync: this);
-    motion.duration = NexMotion.of(context, NexMotion.enter);
-    motion.reverseDuration = NexMotion.of(context, NexMotion.standard);
+    motion.duration = NexMotion.of(context, _enter);
+    motion.reverseDuration = NexMotion.of(context, _exit);
     setState(_portal.show);
     motion.forward(from: 0);
   }
@@ -228,7 +235,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
       tween: Tween(begin: 0, end: _expanded ? 1 : 0),
       duration: NexMotion.of(
         context,
-        _expanded ? NexMotion.pop : NexMotion.standard,
+        _expanded ? _emojiExpand : NexMotion.standard,
       ),
       curve: NexMotion.curve,
       child: LayoutBuilder(

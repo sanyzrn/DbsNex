@@ -62,7 +62,6 @@ import 'profile_screen.dart';
 import 'profile/profile_constellation.dart';
 import 'profile/profile_header.dart';
 import 'security_screen.dart';
-import 'smoothness_lab_screen.dart';
 import 'widget_settings_screen.dart';
 import 'update_sheet.dart';
 import '../widgets/timeline_view_choice.dart';
@@ -719,39 +718,16 @@ class SettingsSheet extends StatelessWidget {
           onTap: () => unawaited(GuideScreen.show(context)),
         ),
         _Row(
+          key: const ValueKey('settings-about-details'),
           icon: Icons.auto_stories_outlined,
           title: l10n.about,
           onTap: () => Navigator.push(
             context,
             NexPageRoute<void>(
-              builder: (_) =>
-                  AboutScreen(services: services, preferences: preferences),
-            ),
-          ),
-        ),
-      ],
-    ),
-    _Section(
-      id: 'smoothness_lab',
-      icon: Icons.science_outlined,
-      title: l10n.smoothnessLabTitle,
-      summary: preferences.smoothnessLab.isDefault
-          ? l10n.smoothnessLabDefault
-          : l10n.smoothnessLabCustom,
-      children: [
-        _Row(
-          icon: Icons.science_outlined,
-          title: l10n.smoothnessLabTitle,
-          keywords: 'smoothness lab temporary diagnostic lag jank depth blur duration curve deferred آزمایش روانی موقت لگ کندی عمق بلور مدت انیمیشن منحنی بارگذاری جزئیات',
-          value: preferences.smoothnessLab.isDefault
-              ? l10n.smoothnessLabDefault
-              : l10n.smoothnessLabCustom,
-          onTap: () => Navigator.push(
-            context,
-            NexPageRoute<void>(
-              builder: (_) => SmoothnessLabScreen(
+              builder: (_) => AboutScreen(
+                services: services,
                 preferences: preferences,
-                onMeasure: onMeasureSmoothness,
+                onMeasureSmoothness: onMeasureSmoothness,
               ),
             ),
           ),

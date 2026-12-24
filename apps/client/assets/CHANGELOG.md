@@ -4,6 +4,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.14.0
+
+- **Home** — Pull down to refresh the classic Home again; Landscape keeps its dedicated recap refresh.
+- **Card menu and attachments** — The hold menu and mark picker respond faster, and attachment count and size sit together.
+- **Appearance** — Appearance mode, theme and accent are grouped at the top. Four-option choices fit on one row, and three themes are available directly with the full gallery one tap away.
+- **Landscape** — Find Landscape at the end of Personalization; the scene responds a little more to phone tilt.
+- **Developer diagnostics** — The smoothness lab is kept available outside normal Settings.
 - **Quick capture** — Tap the small bin in the text box to discard a draft and keep writing in the same panel.
 - **Landscape** — The recap keeps its rounded corners during swipes. The profile ring stays the same size and the greeting and toolbar are easier to read.
 - **Damavand** — The landscape now holds its last frame while an item opens or closes and resumes motion after the return from Settings or another page.

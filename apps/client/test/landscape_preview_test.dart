@@ -34,6 +34,18 @@ void main() {
     expect(tilt.target, Offset.zero);
   });
 
+  test('a modest tilt produces more parallax without changing its limit', () {
+    final tilt = LandscapeTilt();
+    tilt.sample([0.0, 9.81, 0.0, 0]);
+    tilt.sample([1.5, 9.5, 1.5, 0]);
+    // The old .31 response range yielded about .438 for each axis.
+    // This roughly 20% stronger response still remains far from full tilt.
+    expect(tilt.target.dx, inExclusiveRange(-.55, -.48));
+    expect(tilt.target.dy, inExclusiveRange(.48, .55));
+    tilt.sample([5.0, 7.0, 5.0, 0]);
+    expect(tilt.target, const Offset(-1, 1));
+  });
+
   test('both parallax axes ease within bounds regardless of wind speed', () {
     final frame = LandscapeFrame(18, Season.autumn, Weather.clear);
     addTearDown(frame.dispose);

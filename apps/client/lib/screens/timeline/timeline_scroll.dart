@@ -4,6 +4,13 @@ part of '../timeline_screen.dart';
 /// tick, the window of notes, the day chip, and the dock stepping back.
 /// Split out of timeline_screen.dart, which was at the size limit.
 mixin _TimelineScrollFields on _TimelineStateBase {
+  /// Bumped when a classic Home pull finishes; the completion accent
+  /// plays once. The controller does not change physics without an owner.
+  final _refreshPulse = ValueNotifier<int>(0);
+  final _pullRefresh = NexPullRefreshController();
+  bool _lastBriefRefreshFailed = false;
+  bool _pullCancelled = false;
+
   final ValueNotifier<int> _frameReclip = ValueNotifier<int>(0);
   double? _lastClipTagTop;
   double? _recapClipLimit;
@@ -27,6 +34,57 @@ mixin _TimelineScrollFields on _TimelineStateBase {
 }
 
 extension _TimelineScroll on TimelineScreenState {
+  Widget _wrapInRefresh({
+    required bool enabled,
+    required double cardInset,
+    required double cardRadius,
+    required Widget child,
+  }) {
+    child = _trackPinch(child: child);
+    // Keep the wrapper and its scrollable mounted across preference changes.
+    return NexPullRefresh(
+      enabled: enabled,
+      skyInset: cardInset,
+      skyRadius: cardRadius,
+      controller: _pullRefresh,
+      completion: () =>
+          _pullCancelled ||
+              !_aiHeaderAvailable ||
+              !widget.preferences.showDaySummary
+          ? NexRefreshOutcome.cancelled
+          : _lastBriefRefreshFailed
+          ? NexRefreshOutcome.failed
+          : NexRefreshOutcome.success,
+      semanticsLabel: AppLocalizations.of(context).recapRefreshing,
+      // Let the end arrive even if a second finger landed during a pull:
+      // the gesture is cancelled rather than leaving a half-drawn sky.
+      notificationPredicate: (notification) =>
+          notification.depth == 0 &&
+          (!_multiTouch || notification is ScrollEndNotification),
+      onSettled: () => _refreshPulse.value++,
+      onRefresh: () async {
+        _lastBriefRefreshFailed = false;
+        _pullCancelled = false;
+        final settings = _briefSettingsSignature();
+        // Keep the previous sponsor cool-off and shared recap flight;
+        // the manual pull must not start a parallel provider request.
+        await Future.wait<void>([
+          _sponsor.refresh(manual: true),
+          _loadAiSummary(force: true, manual: true),
+        ]);
+        if (!mounted) return;
+        _pullCancelled = settings != _briefSettingsSignature();
+        _rebuild(() {});
+      },
+      child: NexRefreshCompletion(
+        enabled: enabled,
+        pulse: _refreshPulse,
+        strength: 0.14,
+        child: child,
+      ),
+    );
+  }
+
   void _scrollToTop() {
     if (widget.locked || _searching || _claimedByOverlay()) return;
     if (_scroll.positions.length != 1) return;

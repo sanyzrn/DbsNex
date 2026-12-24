@@ -122,9 +122,10 @@ class _ThemeScreen extends StatelessWidget {
               // are the choices themselves now, in place, the way Language and
               // calendar shows its own.
               NexPanel(
-                title: l10n.theme,
+                title: l10n.appearanceModeSetting,
                 icon: Icons.contrast,
                 child: NexChoiceCards<NexAppearanceMode>(
+                  compact: true,
                   selected: preferences.appearanceMode,
                   onSelected: preferences.setAppearanceMode,
                   choices: [
@@ -148,6 +149,12 @@ class _ThemeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: NexSpacing.md),
+              _ThemeQuickChoices(preferences: preferences),
+              const SizedBox(height: NexSpacing.md),
+              _SettingsCard(
+                children: [_AccentColorRow(preferences: preferences)],
+              ),
+              const SizedBox(height: NexSpacing.md),
               NexPanel(
                 title: l10n.uiScale,
                 icon: Icons.format_size,
@@ -159,6 +166,7 @@ class _ThemeScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     NexChoiceCards<double>(
+                      compact: true,
                       selected: preferences.uiScale,
                       onSelected: preferences.setUiScale,
                       choices: [
@@ -220,12 +228,11 @@ class _ThemeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: NexSpacing.md),
-              _SettingsCard(
-                children: [
-                  _AccentColorRow(preferences: preferences),
-                  // Offered only while the material is (nexLiquidGlassAvailable).
-                  if (nexLiquidGlassAvailable)
+              // Offered only while the material is enabled.
+              if (nexLiquidGlassAvailable) ...[
+                const SizedBox(height: NexSpacing.md),
+                _SettingsCard(
+                  children: [
                     _SwitchRow(
                       icon: Icons.blur_on_rounded,
                       title: l10n.liquidGlass,
@@ -233,31 +240,13 @@ class _ThemeScreen extends StatelessWidget {
                       value: preferences.effectiveLiquidGlass,
                       onChanged: preferences.setLiquidGlass,
                     ),
-                ],
-              ),
-              const SizedBox(height: NexSpacing.md),
-              _SettingsCard(
-                children: [
-                  _Row(
-                    key: const ValueKey('appearance-themes'),
-                    enabled: nexThemePresetsAvailable,
-                    icon: Icons.palette_outlined,
-                    title: l10n.theme,
-                    value: nexThemePresetsAvailable
-                        ? nexThemePresetLabel(
-                            context,
-                            preferences.effectiveThemePreset,
-                          )
-                        : l10n.themePresetsPaused,
-                    onTap: () => Navigator.push(
-                      context,
-                      NexPageRoute<void>(
-                        builder: (_) =>
-                            _ThemeGalleryScreen(preferences: preferences),
-                      ),
-                    ),
-                  ),
-                  if (NexAppIcons.supported)
+                  ],
+                ),
+              ],
+              if (NexAppIcons.supported) ...[
+                const SizedBox(height: NexSpacing.md),
+                _SettingsCard(
+                  children: [
                     _Row(
                       key: const ValueKey('appearance-app-icon'),
                       icon: Icons.apps_outlined,
@@ -269,11 +258,96 @@ class _ThemeScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Keep three palette shortcuts, with the active palette always represented.
+class _ThemeQuickChoices extends StatelessWidget {
+  const _ThemeQuickChoices({required this.preferences});
+
+  final NexPreferences preferences;
+
+  static const _all = 'view-all';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (!nexThemePresetsAvailable) {
+      return _SettingsCard(
+        children: [
+          _Row(
+            key: const ValueKey('appearance-themes'),
+            enabled: false,
+            icon: Icons.palette_outlined,
+            title: l10n.theme,
+            value: l10n.themePresetsPaused,
+          ),
+        ],
+      );
+    }
+    final active = preferences.effectiveThemePreset;
+    final ids = nexThemePresets.take(3).map((preset) => preset.id).toList();
+    if (!ids.contains(active)) ids[ids.length - 1] = active;
+    final mode = preferences.appearanceMode.resolve(
+      MediaQuery.platformBrightnessOf(context),
+    );
+    return NexPanel(
+      title: l10n.theme,
+      icon: Icons.palette_outlined,
+      child: NexChoiceCards<String>(
+        compact: true,
+        selected: active,
+        onSelected: (id) {
+          if (id == _all) {
+            Navigator.push(
+              context,
+              NexPageRoute<void>(
+                builder: (_) => _ThemeGalleryScreen(preferences: preferences),
+              ),
+            );
+            return;
+          }
+          // Mirror the full theme gallery: a chosen palette brings its own
+          // accent rather than leaving an unrelated custom seed on it.
+          unawaited(preferences.setThemePreset(id, resetAccent: true));
+        },
+        choices: [
+          for (final id in ids)
+            NexChoice(
+              value: id,
+              label: nexThemePresetLabel(context, id),
+              preview: NexThemeSwatch(
+                key: ValueKey('appearance-theme-$id'),
+                mode: mode,
+                comfort: preferences.comfortMode,
+                preset: id,
+                accent: id == active
+                    ? nexParseTagColor(preferences.accentSeed)
+                    : null,
+              ),
+            ),
+          NexChoice(
+            value: _all,
+            label: l10n.themeViewAll,
+            preview: SizedBox(
+              key: const ValueKey('appearance-themes'),
+              width: 46,
+              height: 34,
+              child: Icon(
+                Icons.grid_view_rounded,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

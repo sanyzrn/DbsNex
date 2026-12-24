@@ -100,7 +100,10 @@ void main() {
         reason: 'nobody asked for this one',
       );
 
-      expect(find.byType(NexPullRefresh), findsNothing);
+      expect(
+        tester.widget<NexPullRefresh>(find.byType(NexPullRefresh)).enabled,
+        isFalse,
+      );
       await tester.longPress(find.text(l10n.aiDaySummaryTitle));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -119,6 +122,54 @@ void main() {
       expect(find.text(l10n.recapRefreshFailed), findsNothing);
     },
   );
+
+  testWidgets('classic Home restores pull and its failed refresh feedback', (
+    tester,
+  ) async {
+    await preferences.setShowDamavand(false);
+    await tester.pumpWidget(
+      NexApp(services: services, preferences: preferences),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final recall = find.byType(NexPullRefresh);
+    expect(recall, findsOneWidget);
+    final pull = tester.widget<NexPullRefresh>(recall);
+    expect(pull.enabled, isTrue);
+    final scroll = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView).first)
+        .controller!;
+    await pull.onRefresh();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(pull.completion!(), NexRefreshOutcome.failed);
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(TimelineScreen)),
+    );
+    expect(find.text(l10n.recapRefreshFailed), findsOneWidget);
+
+    // Flutter may recreate the ScrollPosition on inherited dependency
+    // changes; the wrapper and scrollable state, offset and attachment
+    // count are the contracts we need to preserve across the mode switch.
+    final pullState = tester.state(recall);
+    final viewport = find
+        .descendant(
+          of: find.byType(CustomScrollView).first,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final scrollableState = tester.state<ScrollableState>(viewport);
+    final before = scroll.offset;
+    await preferences.setShowDamavand(true);
+    await tester.pumpAndSettle();
+    expect(tester.widget<NexPullRefresh>(recall).enabled, isFalse);
+    expect(tester.state(recall), same(pullState));
+    expect(tester.state<ScrollableState>(viewport), same(scrollableState));
+    expect(scroll.positions, hasLength(1));
+    expect(scroll.offset, before);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'expired text stays visible and marked previous until a new reply lands',

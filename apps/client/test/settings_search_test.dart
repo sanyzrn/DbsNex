@@ -254,6 +254,6 @@ void main() {
     // Arabic yeh, as some keyboards type it.
     await tester.enterText(searchField(), 'رنگ تأكيدي');
     await tester.pumpAndSettle();
-    expect(find.text('پوسته'), findsWidgets);
+    expect(find.text('تم'), findsWidgets);
   });
 }

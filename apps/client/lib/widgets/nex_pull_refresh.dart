@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/scheduler.dart' show Ticker, TickerCanceled;
 import 'package:nex_ui/nex_ui.dart';
 
 import 'nex_brand.dart';
@@ -42,8 +42,12 @@ class NexPullRefresh extends StatefulWidget {
     this.completion,
     this.skyInset = 0,
     this.skyRadius = 0,
+    this.enabled = true,
   });
 
+  /// Disable the gesture without replacing the scrollable under it. A mode
+  /// switch (search, landscape) must preserve its attached ScrollPosition.
+  final bool enabled;
   final Future<void> Function() onRefresh;
   final Widget child;
   final ScrollNotificationPredicate notificationPredicate;
@@ -78,20 +82,44 @@ class _NexPullRefreshState extends State<NexPullRefresh>
   NexRefreshOutcome? _outcome;
   final _pointers = <int>{};
   bool _cancelledGesture = false;
+  int _gestureGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    widget.controller?._owner = this;
+    if (widget.enabled) widget.controller?._owner = this;
   }
 
   @override
   void didUpdateWidget(NexPullRefresh oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?._owner = null;
-      widget.controller?._owner = this;
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.enabled != widget.enabled) {
+      if (identical(oldWidget.controller?._owner, this)) {
+        oldWidget.controller?._owner = null;
+      }
+      if (widget.enabled) widget.controller?._owner = this;
     }
+    if (oldWidget.enabled && !widget.enabled) _resetGesture();
+  }
+
+  void _resetGesture() {
+    // A provider request already sent can finish, but it no longer owns
+    // this gesture or its completion animation after changing modes.
+    _gestureGeneration++;
+    _mode = _Mode.idle;
+    _outcome = null;
+    _pointers.clear();
+    _cancelledGesture = true;
+    _drag = 0;
+    _offset.stop();
+    _offset.value = 0;
+    _loop.stop();
+    _loop.value = 0;
+    _pop.stop();
+    _pop.value = 0;
+    _driftClock.stop();
+    _drift.value = 0;
   }
 
   /// The finger's travel, before resistance.
@@ -138,7 +166,9 @@ class _NexPullRefreshState extends State<NexPullRefresh>
 
   @override
   void dispose() {
-    widget.controller?._owner = null;
+    if (identical(widget.controller?._owner, this)) {
+      widget.controller?._owner = null;
+    }
     _offset.dispose();
     _loop.dispose();
     _pop.dispose();
@@ -153,12 +183,13 @@ class _NexPullRefreshState extends State<NexPullRefresh>
   double _resist(double drag) => _max * (1 - math.exp(-drag / _max));
 
   bool _onNotification(ScrollNotification n) {
-    if (!widget.notificationPredicate(n)) return false;
+    if (!widget.enabled || !widget.notificationPredicate(n)) return false;
     if (_cancelledGesture) return false;
     if (_mode == _Mode.refreshing || _mode == _Mode.done) return false;
     if (n is ScrollStartNotification &&
         n.dragDetails != null &&
         n.metrics.extentBefore == 0) {
+      _gestureGeneration++;
       _mode = _Mode.dragging;
       _outcome = null;
       _drag = 0;
@@ -201,6 +232,10 @@ class _NexPullRefreshState extends State<NexPullRefresh>
   }
 
   Future<void> _release() async {
+    if (!widget.enabled) return;
+    final generation = _gestureGeneration;
+    bool current() =>
+        mounted && widget.enabled && generation == _gestureGeneration;
     if (_mode == _Mode.armed) {
       setState(() => _mode = _Mode.refreshing);
       unawaited(_offset.animateTo(_hold, duration: NexMotion.enter));
@@ -208,11 +243,12 @@ class _NexPullRefreshState extends State<NexPullRefresh>
       var outcome = NexRefreshOutcome.success;
       try {
         await widget.onRefresh();
+        if (!current()) return;
         outcome = widget.completion?.call() ?? NexRefreshOutcome.success;
       } catch (_) {
         outcome = NexRefreshOutcome.failed;
       }
-      if (!mounted) return;
+      if (!current()) return;
       _loop.stop();
       _loop.value = 0;
       setState(() {
@@ -225,21 +261,27 @@ class _NexPullRefreshState extends State<NexPullRefresh>
       }
       // The last hop, then the sky closes.
       if (!_still && outcome == NexRefreshOutcome.success) {
-        await _pop.forward(from: 0);
+        try {
+          await _pop.forward(from: 0).orCancel;
+        } on TickerCanceled {
+          return;
+        }
       } else if (!_still && outcome == NexRefreshOutcome.failed) {
         await Future<void>.delayed(NexMotion.standard);
       }
-      if (!mounted) return;
+      if (!current()) return;
     } else if (_mode != _Mode.dragging) {
       return;
     }
     _drag = 0;
-    await _offset.animateTo(
-      0,
-      duration: NexMotion.exit,
-      curve: NexMotion.exitCurve,
-    );
-    if (!mounted) return;
+    try {
+      await _offset
+          .animateTo(0, duration: NexMotion.exit, curve: NexMotion.exitCurve)
+          .orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!current()) return;
     _driftClock.stop();
     _pop.value = 0;
     setState(() => _mode = _Mode.idle);
@@ -251,6 +293,7 @@ class _NexPullRefreshState extends State<NexPullRefresh>
     final scheme = theme.colorScheme;
     return Listener(
       onPointerDown: (event) {
+        if (!widget.enabled) return;
         if (_pointers.isEmpty) _cancelledGesture = false;
         _pointers.add(event.pointer);
         if (_pointers.length > 1 &&
@@ -262,6 +305,7 @@ class _NexPullRefreshState extends State<NexPullRefresh>
       },
       onPointerUp: (event) => _pointers.remove(event.pointer),
       onPointerCancel: (event) {
+        if (!widget.enabled) return;
         _pointers.remove(event.pointer);
         if (_mode == _Mode.dragging || _mode == _Mode.armed) {
           _cancelledGesture = true;
@@ -275,7 +319,7 @@ class _NexPullRefreshState extends State<NexPullRefresh>
           animation: Listenable.merge([_offset, _loop, _pop, _drift]),
           child: widget.child,
           builder: (context, child) {
-            final offset = math.max(0.0, _offset.value);
+            final offset = widget.enabled ? math.max(0.0, _offset.value) : 0.0;
             final working = _mode == _Mode.refreshing || _mode == _Mode.done;
             return Stack(
               children: [
@@ -546,7 +590,9 @@ class NexRefreshCompletion extends StatefulWidget {
     required this.pulse,
     required this.child,
     this.strength = 0.3,
+    this.enabled = true,
   });
+  final bool enabled;
   final ValueListenable<int> pulse;
   final Widget child;
   final double strength;
@@ -575,10 +621,14 @@ class _NexRefreshCompletionState extends State<NexRefreshCompletion>
       oldWidget.pulse.removeListener(_play);
       widget.pulse.addListener(_play);
     }
+    if (oldWidget.enabled && !widget.enabled) {
+      _receipt.stop();
+      _receipt.value = 0;
+    }
   }
 
   void _play() {
-    if (MediaQuery.disableAnimationsOf(context)) return;
+    if (!widget.enabled || MediaQuery.disableAnimationsOf(context)) return;
     unawaited(_receipt.forward(from: 0));
   }
 
@@ -593,25 +643,26 @@ class _NexRefreshCompletionState extends State<NexRefreshCompletion>
   Widget build(BuildContext context) => Stack(
     children: [
       widget.child,
-      Positioned(
-        top: 0,
-        left: 0,
-        right: 0,
-        height: NexSpacing.lg,
-        child: IgnorePointer(
-          child: ExcludeSemantics(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _CompletionMark(
-                  _receipt,
-                  Theme.of(context).colorScheme.primary,
-                  widget.strength,
+      if (widget.enabled)
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: NexSpacing.lg,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _CompletionMark(
+                    _receipt,
+                    Theme.of(context).colorScheme.primary,
+                    widget.strength,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
     ],
   );
 }

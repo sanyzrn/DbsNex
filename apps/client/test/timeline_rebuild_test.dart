@@ -187,7 +187,8 @@ void main() {
     // 2.1.7: spreading two fingers up and down at the top of the timeline
     // moved one of them down, which the list took for a pull, and a refresh
     // started under the pinch.
-    // Even when a model recap is available, neither gesture asks for one.
+    // Classic Home again owns the pull when it has a model recap.
+    await preferences.setShowDamavand(false);
     await preferences.setAiEnabled(true);
     await preferences.setAiProvider(
       const AiProviderConfig(provider: AiProvider.openai, apiKey: 'k'),
@@ -226,15 +227,32 @@ void main() {
     await upper.up();
     expect(await refreshing(), isFalse);
 
-    // A one-finger pull is disabled too.
+    expect(
+      tester.widget<NexPullRefresh>(find.byType(NexPullRefresh)).enabled,
+      isTrue,
+    );
+    // A one-finger pull across the same distance is a refresh.
     final pull = await tester.startGesture(top, pointer: 13);
     for (var i = 1; i <= 10; i++) {
       await pull.moveTo(top + Offset(0, i * 25.0));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await pull.up();
-    expect(await refreshing(), isFalse);
-    expect(find.byType(NexPullRefresh), findsNothing);
+    expect(await refreshing(), isTrue);
+
+    // The failed provider refresh raises its normal banner over the search
+    // field. Let it complete its real lifecycle before tapping behind it.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+    // Search owns its own gesture; it must not trigger the Home recap.
+    await tester.tap(find.byType(TextField).hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NexPullRefresh>(find.byType(NexPullRefresh)).enabled,
+      isFalse,
+    );
   });
 
   testWidgets('a cold launch with notes never flashes the onboarding screen', (
@@ -996,11 +1014,10 @@ void main() {
   });
 
   testWidgets('coming back to the app re-reads the library', (tester) async {
-    // This replaces pull-to-refresh, which was removed because it had nothing
-    // left to do: every capture path re-fires the timeline stream itself, so
-    // the list can only be stale if something wrote a note while this screen
-    // was not running. Resuming is exactly when that is true — and exactly
-    // when nobody would think to pull.
+    // Every capture path re-fires the timeline stream itself, so the list can
+    // only be stale if something wrote a note while the screen was not
+    // running. Resuming is exactly when that is true — and exactly when
+    // nobody would think to pull.
     await services.captureText('before');
     await services.refreshTimeline();
     await tester.pumpWidget(
@@ -1021,7 +1038,9 @@ void main() {
     expect(find.text('arrived while you were away'), findsOneWidget);
   });
 
-  testWidgets('the timeline offers no pull-to-refresh', (tester) async {
+  testWidgets('the timeline without a model recap offers no pull', (
+    tester,
+  ) async {
     // A gesture that re-reads data which is already current does nothing. The
     // sponsor now retries on launch/resume with its own cooldown, and only
     // piggybacks on pull-to-refresh when a model recap already owns it.
@@ -1032,7 +1051,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NexPullRefresh), findsNothing);
+    expect(
+      tester.widget<NexPullRefresh>(find.byType(NexPullRefresh)).enabled,
+      isFalse,
+    );
   });
 
   testWidgets('scrolling toward the bottom loads notes past the first 200', (

@@ -19,6 +19,7 @@ void main() {
     final hasCaption = mask & 4 != 0;
     final hasTag = mask & 2 != 0;
     final hasAttachment = mask & 1 != 0;
+    final attachmentCount = hasAttachment ? (hasTag ? 2 : 1) : 0;
     testWidgets('filled sections precede empty actions: caption=$hasCaption '
         'tag=$hasTag attachment=$hasAttachment ($language)', (tester) async {
       tester.view.physicalSize = const Size(356, 820);
@@ -35,7 +36,7 @@ void main() {
         if (hasTag) {
           await h.services.addTag(noteId: note.id, name: tagName);
         }
-        if (hasAttachment) {
+        for (var i = 0; i < attachmentCount; i++) {
           await h.services.attachBytes(
             note.id,
             Uint8List.fromList([110, 101, 120]),
@@ -91,19 +92,28 @@ void main() {
         );
       }
       final attachmentTitle = find.text(l.attachmentsTitle);
-      final size = find.byKey(const ValueKey('attachments-size'));
-      expect(size, hasAttachment ? findsOneWidget : findsNothing);
+      expect(find.byKey(const ValueKey('attachments-size')), findsNothing);
+      expect(attachmentTitle, hasAttachment ? findsOneWidget : findsNothing);
       if (hasAttachment) {
-        expect(tester.widget<Text>(size).data, matches(r'^\(.+\)$'));
-        expect(
-          tester.getCenter(size).dy,
-          closeTo(tester.getCenter(attachmentTitle).dy, 2),
-        );
-        final sizeX = tester.getCenter(size).dx;
-        final titleX = tester.getCenter(attachmentTitle).dx;
-        final countX = tester.getCenter(attachmentStrip).dx;
-        expect(sizeX, rtl ? lessThan(titleX) : greaterThan(titleX));
-        expect(sizeX, rtl ? greaterThan(countX) : lessThan(countX));
+        final bytes = 3 * attachmentCount;
+        final expected = rtl
+            ? attachmentCount == 1
+                  ? '(۱ فایل · \u2066۳ B\u2069)'
+                  : '(۲ فایل · \u2066۶ B\u2069)'
+            : '($attachmentCount ${attachmentCount == 1 ? 'file' : 'files'} · $bytes B)';
+        expect(tester.widget<Text>(attachmentStrip).data, expected);
+        final titleCenter = tester.getCenter(attachmentTitle);
+        final summaryCenter = tester.getCenter(attachmentStrip);
+        final deltaY = summaryCenter.dy - titleCenter.dy;
+        // The narrow fixture's default test font can wrap the summary
+        // onto the next line, but it stays adjacent to the heading.
+        expect(deltaY, inInclusiveRange(-2, 24));
+        if (deltaY.abs() <= 2) {
+          expect(
+            summaryCenter.dx,
+            rtl ? lessThan(titleCenter.dx) : greaterThan(titleCenter.dx),
+          );
+        }
         if (hasTag) {
           expect(
             tester.widget<Text>(tagTitle).style,

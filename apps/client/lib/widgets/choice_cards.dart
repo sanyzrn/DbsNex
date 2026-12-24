@@ -34,17 +34,29 @@ class NexChoiceCards<T> extends StatelessWidget {
     required this.choices,
     required this.selected,
     required this.onSelected,
+    this.compact = false,
   });
 
   final List<NexChoice<T>> choices;
   final T selected;
   final ValueChanged<T> onSelected;
 
+  /// Fit four choices on one row at normal phone widths. Large accessibility
+  /// text and very narrow viewports retain readable, full-size targets.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) => choices.length <= 3
       ? _row()
       : LayoutBuilder(
           builder: (context, constraints) {
+            if (compact && choices.length == 4) {
+              final cellWidth = (constraints.maxWidth - 3 * NexSpacing.sm) / 4;
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              if (cellWidth >= 48 && (textScale <= 1.4 || cellWidth >= 96)) {
+                return _row();
+              }
+            }
             final columns = choices.length == 4 ? 2 : 3;
             final width =
                 (constraints.maxWidth - NexSpacing.sm * (columns - 1)) /
@@ -78,6 +90,7 @@ class NexChoiceCards<T> extends StatelessWidget {
   Widget _card(int index) => _Card<T>(
     choice: choices[index],
     isSelected: choices[index].value == selected,
+    compact: compact,
     onTap: () {
       if (choices[index].value == selected) return;
       nexTick();
@@ -91,11 +104,13 @@ class _Card<T> extends StatelessWidget {
     required this.choice,
     required this.isSelected,
     required this.onTap,
+    required this.compact,
   });
 
   final NexChoice<T> choice;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -111,12 +126,13 @@ class _Card<T> extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(NexRadius.lg),
         child: AnimatedContainer(
-          duration: NexMotion.standard,
+          duration: NexMotion.of(context, NexMotion.standard),
           curve: NexMotion.curve,
-          padding: const EdgeInsets.symmetric(
-            vertical: NexSpacing.contentGap,
-            horizontal: NexSpacing.sm,
+          padding: EdgeInsets.symmetric(
+            vertical: compact ? NexSpacing.sm : NexSpacing.contentGap,
+            horizontal: compact ? NexSpacing.xs : NexSpacing.sm,
           ),
+          constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(NexRadius.lg),
             color: flat
@@ -142,8 +158,8 @@ class _Card<T> extends StatelessWidget {
                 choice.label,
                 // Two lines rather than an ellipsis: "Match my notes" cut to
                 // "Match my n…" told nobody what the card did.
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                maxLines: compact ? null : 2,
+                overflow: compact ? TextOverflow.clip : TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: isSelected

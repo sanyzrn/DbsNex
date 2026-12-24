@@ -519,8 +519,10 @@
   "openSourceLicenses": "Open-source licences",
   "theme": "Theme",
   "@theme": {
-    "description": "Settings row that opens the light/dark/system picker"
+    "description": "Settings and gallery title for preset palettes"
   },
+  "appearanceModeSetting": "Appearance mode",
+  "themeViewAll": "View all",
   "themeLight": "Light",
   "themeDark": "Dark",
   "themeNight": "Night",
@@ -763,8 +765,10 @@
   "@editCaption": {
     "description": "Button shown when a media note already has a caption"
   },
-  "attachmentsTitle": "Attached",
+  "attachmentsTitle": "Attachments",
   "@attachmentsTitle": {"description": "Heading of the attachments strip in a note"},
+  "attachmentsSummary": "{count, plural, =1{(1 file · {size})} other{({count} files · {size})}}",
+  "@attachmentsSummary": {"description": "The count and combined storage size beside the attachment heading", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}, "size": {"type": "String"}}},
   "attach": "Attach",
   "@attach": {"description": "The chip beside Tag on a note with no attachments yet; opens the camera, photos or file choice."},
   "attachAdd": "Attach a photo or file",
@@ -4163,7 +4167,7 @@
   "smoothnessLabTemporary": "Temporary",
   "smoothnessLabDefault": "Default",
   "smoothnessLabCustom": "Custom",
-  "smoothnessLabInfo": "Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.",
+  "smoothnessLabInfo": "Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.",
   "smoothnessLabDepthTitle": "Background depth effect",
   "smoothnessLabDepthSubtitle": "Scale and round the page behind the detail panel",
   "smoothnessLabBlurTitle": "Background blur",

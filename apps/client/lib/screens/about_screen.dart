@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,6 +17,7 @@ import '../platform/sharing.dart';
 import '../widgets/feature_label.dart';
 import '../widgets/feedback_sheet.dart';
 import '../widgets/nex_banner.dart';
+import 'smoothness_lab_screen.dart';
 import 'update_sheet.dart';
 import 'whats_new_screen.dart';
 
@@ -26,10 +29,12 @@ class AboutScreen extends StatelessWidget {
     super.key,
     required this.services,
     required this.preferences,
+    this.onMeasureSmoothness,
   });
 
   final NexServices services;
   final NexPreferences preferences;
+  final VoidCallback? onMeasureSmoothness;
 
   @override
   Widget build(BuildContext context) {
@@ -119,10 +124,9 @@ class AboutScreen extends StatelessWidget {
               divided: true,
               children: [
                 _WhatsNewTile(preferences: preferences),
-                ListTile(
-                  leading: const Icon(Icons.business_outlined),
-                  title: Text(l10n.madeBy),
-                  subtitle: const Text('DbsStudio'),
+                _MadeByTile(
+                  preferences: preferences,
+                  onMeasure: onMeasureSmoothness,
                 ),
                 _LinkTile(
                   icon: Icons.language,
@@ -221,6 +225,69 @@ class AboutScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The developer diagnostic is intentionally absent from the normal settings
+/// and search. Five successive activations of the existing credit open it.
+class _MadeByTile extends StatefulWidget {
+  const _MadeByTile({required this.preferences, this.onMeasure});
+
+  final NexPreferences preferences;
+  final VoidCallback? onMeasure;
+
+  @override
+  State<_MadeByTile> createState() => _MadeByTileState();
+}
+
+class _MadeByTileState extends State<_MadeByTile> {
+  Timer? _reset;
+  int _taps = 0;
+  bool _opening = false;
+
+  void _clearTaps() {
+    _reset?.cancel();
+    _reset = null;
+    _taps = 0;
+  }
+
+  Future<void> _activate() async {
+    if (_opening) return;
+    _reset?.cancel();
+    if (++_taps < 5) {
+      // Reset the sequence after a gap; this is not an animation timer.
+      _reset = Timer(const Duration(seconds: 2), _clearTaps);
+      return;
+    }
+    _clearTaps();
+    _opening = true;
+    try {
+      await Navigator.of(context).push<void>(
+        NexPageRoute<void>(
+          builder: (_) => SmoothnessLabScreen(
+            preferences: widget.preferences,
+            onMeasure: widget.onMeasure,
+          ),
+        ),
+      );
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _clearTaps();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    key: const ValueKey('about-made-by'),
+    leading: const Icon(Icons.business_outlined),
+    title: Text(AppLocalizations.of(context).madeBy),
+    subtitle: const Text('DbsStudio'),
+    onTap: _activate,
+  );
 }
 
 /// "What's new" (2.3.1): the whole changelog, a page of its own. Marked

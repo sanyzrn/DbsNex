@@ -184,6 +184,92 @@ void main() {
     },
   );
 
+  testWidgets('disabling a pull keeps the list mounted and resets gestures', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    final pull = NexPullRefreshController();
+    final pulse = ValueNotifier(0);
+    final pending = Completer<void>();
+    final strip = find.byKey(const ValueKey('nex-pull-surface'));
+    addTearDown(scroll.dispose);
+    addTearDown(pulse.dispose);
+    var calls = 0;
+    Widget home(bool enabled) => MaterialApp(
+      home: Scaffold(
+        body: NexPullRefresh(
+          enabled: enabled,
+          controller: pull,
+          onSettled: () => pulse.value++,
+          onRefresh: () {
+            calls++;
+            return pending.future;
+          },
+          child: NexRefreshCompletion(
+            enabled: enabled,
+            pulse: pulse,
+            child: ListView(
+              controller: scroll,
+              physics: pull.physics(
+                parent: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+              ),
+              children: const [SizedBox(height: 1000)],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(home(true));
+    final position = scroll.position;
+
+    // A mode change while the pull is armed discards it immediately.
+    var gesture = await tester.startGesture(const Offset(200, 150));
+    await gesture.moveBy(const Offset(0, 250));
+    await tester.pump();
+    expect(strip, findsOneWidget);
+    await tester.pumpWidget(home(false));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(scroll.positions, hasLength(1));
+    expect(scroll.position, same(position));
+    expect(pull.extent, 0);
+    expect(strip, findsNothing);
+    expect(calls, 0);
+
+    // Disabled means ordinary platform scrolling and no custom sky.
+    gesture = await tester.startGesture(const Offset(200, 150));
+    await gesture.moveBy(const Offset(0, 250));
+    await tester.pump();
+    expect(scroll.offset, lessThan(0));
+    expect(pull.extent, 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+
+    // The enabled gesture still works, but its pending completion may not
+    // restart the sky or pulse after changing modes (even if reenabled).
+    await tester.pumpWidget(home(true));
+    gesture = await tester.startGesture(const Offset(200, 150));
+    await gesture.moveBy(const Offset(0, 250));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(calls, 1);
+    expect(find.byKey(const ValueKey('nex-pull-refreshing')), findsOneWidget);
+    await tester.pumpWidget(home(false));
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(pull.extent, 0);
+    await tester.pumpWidget(home(true));
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(pulse.value, 0);
+    expect(scroll.position, same(position));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('completion respects reduced motion without a ticker', (
     tester,
   ) async {

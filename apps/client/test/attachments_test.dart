@@ -193,7 +193,8 @@ void main() {
     });
     await openNote(tester, note.id);
 
-    expect(find.text('Attached'), findsOneWidget);
+    expect(find.text('Attachments'), findsOneWidget);
+    expect(find.text('(2 files · 64 B)'), findsOneWidget);
     expect(find.byKey(ValueKey('attachment-${first.id}')), findsOneWidget);
     expect(find.byKey(const ValueKey('attachment-add')), findsOneWidget);
     expect((await services.getById(note.id))!.attachmentCount, 2);

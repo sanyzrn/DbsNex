@@ -15,6 +15,7 @@ import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/hidden_lab.dart';
 import 'support/nex_harness.dart';
 import 'support/text_input.dart';
 
@@ -109,7 +110,7 @@ void main() {
       ('en', 'Smoothness lab', 'blur', 'Reset to defaults'),
       ('fa', 'آزمایش روانی', 'بلور', 'بازگشت به پیش‌فرض'),
     ]) {
-      testWidgets('opens, searches, toggles, and resets in $locale', (
+      testWidgets('hidden lab opens, toggles, and resets in $locale', (
         tester,
       ) async {
         tester.view.physicalSize = const Size(320, 760);
@@ -142,15 +143,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Search finds Smoothness lab in this language.
+        // A hidden diagnostic must not show up in the ordinary settings search.
         final searchField = find.byType(TextField).first;
         await tester.enterText(searchField, searchQuery);
         await tester.pumpAndSettle();
-        final row = find.widgetWithText(ListTile, rowTitle);
-        expect(row, findsOneWidget);
-        await tester.tap(row);
+        expect(find.widgetWithText(ListTile, rowTitle), findsNothing);
+        await tester.enterText(searchField, '');
+        FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
-        expect(find.byType(SmoothnessLabScreen), findsOneWidget);
+        await openHiddenSmoothnessLab(tester);
 
         final listScroll = find
             .descendant(

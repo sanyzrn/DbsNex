@@ -44,6 +44,7 @@ import '../widgets/card_audio.dart';
 import '../platform/tile_previews.dart';
 import '../widgets/card_link.dart';
 import '../widgets/nex_fold_pill.dart';
+import '../widgets/nex_pull_refresh.dart';
 import '../widgets/landscape/landscape.dart' as landscape;
 import 'tools/tool_catalog.dart';
 import '../widgets/route_probe.dart';
@@ -286,7 +287,6 @@ class TimelineScreenState extends _TimelineStateBase
   /// note in a list that is deliberately lazy.
   final GlobalKey _spotlightAnchor = GlobalKey();
 
-  /// Starts at the top, with the search field in view.
   final ScrollController _scroll = ScrollController();
 
   late final NoteSearchController _search = NoteSearchController(
@@ -764,7 +764,7 @@ class TimelineScreenState extends _TimelineStateBase
     unawaited(_habitBriefChanges?.cancel());
     _model.removeListener(_onModelChanged);
     _unwireRinging();
-
+    _refreshPulse.dispose();
     _model.dispose();
     _swipe.removeListener(_onSwipeChanged);
     _swipe.dispose();
