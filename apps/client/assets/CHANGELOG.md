@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Random theme** — Shuffle the appearance mode, theme and accent together, with 50 curated colors including every theme’s own accent.
+
 - **Plan** — Redesigned into a compact hybrid daily planner with a quiet 7-day ribbon, expandable month calendar, Flow and Timeline views, overlap review, overdue triage, and quick add with smart date and time detection. Free-time suggestions now round past busy periods that end a fraction of a minute after a quarter hour.
 - **Plan & tools** — Active tools with due dates now appear in Plan while keeping financial and health details private and protected from automatic or bulk moves.
 - **Calendar & dates** — Added a subtle secondary date alongside the primary date in Plan, enabled by default with a toggle in Language & Calendar settings.
