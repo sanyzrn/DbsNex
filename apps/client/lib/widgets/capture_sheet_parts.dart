@@ -99,27 +99,27 @@ class _ComposerBox extends StatelessWidget {
         child: _ComposerSize(
           duration: morph,
           child: AnimatedSwitcher(
-          duration: morph,
-          switchInCurve: NexMotion.curve,
-          switchOutCurve: NexMotion.exitCurve,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-              child: child,
+            duration: morph,
+            switchInCurve: NexMotion.curve,
+            switchOutCurve: NexMotion.exitCurve,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+                child: child,
+              ),
             ),
-          ),
-          // Sized by what is arriving; what is leaving fades over it,
-          // clipped, rather than holding the box at the larger of the two.
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              for (final leaving in previous)
-                Positioned(left: 0, right: 0, top: 0, child: leaving),
-              ?current,
-            ],
-          ),
-          child: child,
+            // Sized by what is arriving; what is leaving fades over it,
+            // clipped, rather than holding the box at the larger of the two.
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                for (final leaving in previous)
+                  Positioned(left: 0, right: 0, top: 0, child: leaving),
+                ?current,
+              ],
+            ),
+            child: child,
           ),
         ),
       ),
