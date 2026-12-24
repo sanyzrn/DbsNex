@@ -30,11 +30,13 @@ class AboutScreen extends StatelessWidget {
     required this.services,
     required this.preferences,
     this.onMeasureSmoothness,
+    this.onMeasureMotion,
   });
 
   final NexServices services;
   final NexPreferences preferences;
   final VoidCallback? onMeasureSmoothness;
+  final ValueChanged<NexMotionDiagnostic>? onMeasureMotion;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +129,7 @@ class AboutScreen extends StatelessWidget {
                 _MadeByTile(
                   preferences: preferences,
                   onMeasure: onMeasureSmoothness,
+                  onMeasureMotion: onMeasureMotion,
                 ),
                 _LinkTile(
                   icon: Icons.language,
@@ -230,10 +233,15 @@ class AboutScreen extends StatelessWidget {
 /// The developer diagnostic is intentionally absent from the normal settings
 /// and search. Five successive activations of the existing credit open it.
 class _MadeByTile extends StatefulWidget {
-  const _MadeByTile({required this.preferences, this.onMeasure});
+  const _MadeByTile({
+    required this.preferences,
+    this.onMeasure,
+    this.onMeasureMotion,
+  });
 
   final NexPreferences preferences;
   final VoidCallback? onMeasure;
+  final ValueChanged<NexMotionDiagnostic>? onMeasureMotion;
 
   @override
   State<_MadeByTile> createState() => _MadeByTileState();
@@ -266,6 +274,7 @@ class _MadeByTileState extends State<_MadeByTile> {
           builder: (_) => SmoothnessLabScreen(
             preferences: widget.preferences,
             onMeasure: widget.onMeasure,
+            onMeasureMotion: widget.onMeasureMotion,
           ),
         ),
       );

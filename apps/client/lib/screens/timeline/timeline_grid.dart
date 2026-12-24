@@ -116,13 +116,14 @@ extension _TimelineGrid on TimelineScreenState {
     l10n: l10n,
     grid: true,
     build: (label) {
+      final radius = NexCardAppearance.of(context).radiusFor(NexRadius.xl);
       final card = NexNoteGridCard(
         key: ValueKey('grid-${note.id}'),
         note: note,
         strings: strings,
         cardOutline: group.echoes.contains(note.id)
             ? null
-            : _viewedOutline(note, NexRadius.xl),
+            : _viewedOutline(note, radius),
         onTap: () => _tapNote(note),
         onLeadingTap: () => _pickNote(note),
         selected: _selecting ? _selected.contains(note.id) : null,
@@ -145,7 +146,7 @@ extension _TimelineGrid on TimelineScreenState {
             onEmoji: (emoji) =>
                 unawaited(widget.services.setNoteEmoji(note.id, emoji)),
             key: ValueKey('grid-menu-${note.id}'),
-            cardRadius: NexRadius.xl,
+            cardRadius: radius,
             entriesBuilder: (menuContext, width) =>
                 _holdEntries(note, menuContext, width),
             onHold: _selecting ? () => _pickNote(note) : null,
@@ -158,7 +159,7 @@ extension _TimelineGrid on TimelineScreenState {
                   : null,
               active: _spotlightId == note.id && _spotlightReady,
               insets: EdgeInsets.zero,
-              radius: NexRadius.xl,
+              radius: radius,
               onDone: () {
                 if (mounted && _spotlightId == note.id) {
                   _rebuild(() => _spotlightId = null);
@@ -169,7 +170,7 @@ extension _TimelineGrid on TimelineScreenState {
                 active: landedId == note.id,
                 // Off the rounded corners: the bar runs down the tile's
                 // straight edge.
-                insets: const EdgeInsets.symmetric(vertical: NexRadius.xl),
+                insets: EdgeInsets.symmetric(vertical: radius),
                 onDone: () {
                   if (mounted && landedId == note.id) {
                     _rebuild(() => landedId = null);

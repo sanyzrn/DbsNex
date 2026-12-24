@@ -4,6 +4,9 @@ part of '../timeline_screen.dart';
 /// tick, the window of notes, the day chip, and the dock stepping back.
 /// Split out of timeline_screen.dart, which was at the size limit.
 mixin _TimelineScrollFields on _TimelineStateBase {
+  bool? _diagnosticLandscape;
+  bool _diagnosticScrolling = false;
+
   /// Bumped when a classic Home pull finishes; the completion accent
   /// plays once. The controller does not change physics without an owner.
   final _refreshPulse = ValueNotifier<int>(0);
@@ -109,7 +112,8 @@ extension _TimelineScroll on TimelineScreenState {
     // sticky day as though the notes had moved.
     if (notification.depth != 0) return false;
     // A scroll that has come to rest near the top, however it got there.
-    if (notification is ScrollEndNotification &&
+    if (!_diagnosticScrolling &&
+        notification is ScrollEndNotification &&
         notification.metrics.pixels < _TimelineScrollFields._trimBelow &&
         !_searching) {
       _model.trimWindow();
@@ -123,7 +127,8 @@ extension _TimelineScroll on TimelineScreenState {
     // longer needed, so it stops costing every change a full re-read.
     // Only for a finger moving it up: a scroll the app starts itself (to a
     // reminder's note, say) passes through here on its way down.
-    if (offset < _TimelineScrollFields._trimBelow &&
+    if (!_diagnosticScrolling &&
+        offset < _TimelineScrollFields._trimBelow &&
         !_searching &&
         notification.dragDetails != null &&
         (notification.scrollDelta ?? 0) < 0) {
@@ -136,7 +141,7 @@ extension _TimelineScroll on TimelineScreenState {
     // Re-anchor silently rather than buzzing at a scroll nobody performed.
     final jumped = travelled > _TimelineScrollFields._scrollTickDistance * 8;
     _lastTickOffset = offset;
-    if (!jumped) nexTick();
+    if (!jumped && !_diagnosticScrolling) nexTick();
     return false;
   }
 
@@ -145,7 +150,7 @@ extension _TimelineScroll on TimelineScreenState {
   /// Not while searching — search results are their own query, not
   /// [NexServices.loadMoreTimeline]'s window.
   void _maybeLoadMore() {
-    if (_searching || !_rowsCache.grows) return;
+    if (_diagnosticScrolling || _searching || !_rowsCache.grows) return;
     _model.loadMore();
   }
 

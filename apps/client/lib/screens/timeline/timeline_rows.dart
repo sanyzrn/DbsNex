@@ -220,6 +220,7 @@ class _RowInputs {
     required this.spotlighted,
     required this.landed,
     required this.density,
+    required this.appearance,
     required this.haptics,
     required this.leading,
     required this.trailing,
@@ -239,6 +240,7 @@ class _RowInputs {
   final bool spotlighted;
   final bool landed;
   final NexCardDensity density;
+  final NexCardAppearance appearance;
   final bool haptics;
   final SwipeAction leading;
   final SwipeAction trailing;
@@ -258,6 +260,7 @@ class _RowInputs {
       spotlighted == other.spotlighted &&
       landed == other.landed &&
       density == other.density &&
+      appearance == other.appearance &&
       haptics == other.haptics &&
       leading == other.leading &&
       trailing == other.trailing &&

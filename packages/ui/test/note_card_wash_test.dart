@@ -62,6 +62,75 @@ void main() {
     }
   }
 
+  test('appearance controls preserve defaults and are independent', () {
+    for (final theme in [nexLightTheme(), nexSoftDarkTheme()]) {
+      final scheme = theme.colorScheme;
+      final normal = nexNoteWash('text', scheme);
+      final flat = nexNoteWash(
+        'text',
+        scheme,
+        appearance: const NexCardAppearance(gradient: false),
+      );
+      expect(flat.from, normal.from);
+      expect(flat.to, flat.from);
+      final strong = nexNoteWash(
+        'text',
+        scheme,
+        appearance: const NexCardAppearance(tintPercent: 40),
+      );
+      expect(
+        strong.from,
+        Color.alphaBlend(
+          strong.tint.withValues(alpha: .4),
+          scheme.surfaceContainerLowest,
+        ),
+      );
+      expect(strong.from, isNot(strong.to));
+      final off = nexNoteWash(
+        'text',
+        scheme,
+        appearance: const NexCardAppearance(tintPercent: 0),
+      );
+      expect(off.from, scheme.surfaceContainerLowest);
+      expect(off.to, off.from);
+      final appearance = const NexCardAppearance(
+        border: false,
+        cornerRadius: 0,
+      );
+      expect(appearance.radiusFor(NexRadius.xl), 0);
+      expect(
+        nexNoteCardEdge(
+          scheme,
+          normal.tint,
+          appearance,
+          picked: false,
+          highContrast: false,
+        ).color,
+        Colors.transparent,
+      );
+      expect(
+        nexNoteCardEdge(
+          scheme,
+          normal.tint,
+          appearance,
+          picked: true,
+          highContrast: false,
+        ).color,
+        scheme.primary,
+      );
+      expect(
+        nexNoteCardEdge(
+          scheme,
+          normal.tint,
+          appearance,
+          picked: false,
+          highContrast: true,
+        ).color,
+        scheme.outline,
+      );
+    }
+  });
+
   test('a picked card is clearly stronger than an ordinary one', () {
     final scheme = nexLightTheme().colorScheme;
     final plain = nexNoteWash('text', scheme);

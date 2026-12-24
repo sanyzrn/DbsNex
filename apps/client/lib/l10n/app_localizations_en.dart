@@ -8221,7 +8221,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureShowInTimeline => 'Show';
 
   @override
-  String get smoothnessLabTitle => 'Smoothness lab';
+  String get smoothnessLabTitle => 'Developer Lab';
 
   @override
   String get smoothnessLabTemporary => 'Temporary';
@@ -8234,7 +8234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.';
+      'Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.';
 
   @override
   String get smoothnessLabDepthTitle => 'Background depth effect';
@@ -8308,10 +8308,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows the frame and actions immediately, then builds heavy content after the opening animation finishes.';
 
   @override
-  String get smoothnessLabReset => 'Reset to defaults';
+  String get smoothnessLabReset => 'Reset motion settings';
 
   @override
-  String get smoothnessLabResetDone => 'Smoothness lab reset to defaults';
+  String get smoothnessLabResetDone => 'Motion settings reset to defaults';
+
+  @override
+  String get cardLabTitle => 'Card appearance';
+
+  @override
+  String get cardLabDescription =>
+      'Local experiment for list and grid cards. The original theme stays available with Reset.';
+
+  @override
+  String get cardLabBorder => 'Card border';
+
+  @override
+  String get cardLabGradient => 'Gradient fill';
+
+  @override
+  String get cardLabIntensity => 'Color intensity';
+
+  @override
+  String get cardLabRadius => 'Corner radius';
+
+  @override
+  String get cardLabReset => 'Reset card appearance';
+
+  @override
+  String get cardLabDefaultRadius => 'Original for each view';
+
+  @override
+  String get cardLabGridMedia =>
+      'Photos keep their original colors. Selection outlines remain visible.';
 
   @override
   String get smoothnessLabMeasure => 'Measure lag';
@@ -8327,4 +8356,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get smoothnessLabMeasureInterrupted =>
       'Measurement interrupted. Return to the lab and try again.';
+
+  @override
+  String get smoothnessLabScrollTitle => 'Measure scrolling';
+
+  @override
+  String get smoothnessLabScrollHint =>
+      'Automatically scrolls down and up on Home, comparing Landscape on and off over the same distance. Keep the app in front and do not touch the screen.';
+
+  @override
+  String get smoothnessLabPagesTitle => 'Measure page transitions';
+
+  @override
+  String get smoothnessLabPagesHint =>
+      'Automatically opens Settings, Library and Plan and returns Home, with Landscape on and off. Keep the app in front and do not touch the screen.';
+
+  @override
+  String get smoothnessLabMotionUnavailable =>
+      'Open Home with normal motion and contrast, without search or selection.';
+
+  @override
+  String get smoothnessLabScrollUnavailable =>
+      'Home needs more scrollable content to compare the two Landscape settings.';
 }

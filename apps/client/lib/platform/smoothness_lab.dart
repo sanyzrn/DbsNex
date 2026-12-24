@@ -3,7 +3,10 @@ import 'package:nex_ui/nex_ui.dart';
 
 import 'nex_preferences.dart';
 
-/// Animation curves exposed by the hidden Smoothness lab.
+/// Additional on-device measurements, never persistent preferences.
+enum NexMotionDiagnostic { scroll, pages }
+
+/// Animation curves exposed by the hidden Developer Lab.
 enum NexSmoothnessCurve {
   current,
   fasterStart,

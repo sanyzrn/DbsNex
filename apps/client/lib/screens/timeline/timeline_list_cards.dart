@@ -32,6 +32,7 @@ extension _TimelineListCards on TimelineScreenState {
       spotlighted: _spotlightId == note.id && _spotlightReady,
       landed: landedId == note.id,
       density: density,
+      appearance: NexCardAppearance.of(context),
       haptics: prefs.haptics,
       leading: prefs.leadingAction,
       trailing: prefs.trailingAction,
@@ -54,6 +55,7 @@ extension _TimelineListCards on TimelineScreenState {
     identity: (group.key, note.id),
     primary: !group.echoes.contains(note.id),
     insets: grid ? EdgeInsets.zero : nexCardInsetsFor(context),
+    radius: NexCardAppearance.of(context).radiusFor(NexRadius.lg),
     child: NexCardParts(wrap: _MorphPart.new, child: child),
   );
 

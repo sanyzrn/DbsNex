@@ -701,16 +701,19 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
           ),
           child: NexSmoothnessLabScope(
             preferences: prefs,
-            child: NexCardDensityScope(
-              density: prefs.cardDensity,
-              child: NexAppBackground(
-                pattern: prefs.backgroundPattern,
-                texture: texture,
-                textureOpacityScale:
-                    prefs.appearanceMode == NexAppearanceMode.night ? 0.6 : 1,
-                child: _UiScaleMediaQuery(
-                  uiScale: prefs.uiScale,
-                  child: appShell,
+            child: NexCardAppearanceScope(
+              appearance: prefs.cardAppearance,
+              child: NexCardDensityScope(
+                density: prefs.cardDensity,
+                child: NexAppBackground(
+                  pattern: prefs.backgroundPattern,
+                  texture: texture,
+                  textureOpacityScale:
+                      prefs.appearanceMode == NexAppearanceMode.night ? 0.6 : 1,
+                  child: _UiScaleMediaQuery(
+                    uiScale: prefs.uiScale,
+                    child: appShell,
+                  ),
                 ),
               ),
             ),

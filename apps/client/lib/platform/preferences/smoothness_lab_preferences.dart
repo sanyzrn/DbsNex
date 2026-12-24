@@ -78,6 +78,54 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  // These experiments stay in the local diagnostic namespace, not backups.
+  static const _cardBorder = 'lab.smoothness.card_border';
+  static const _cardGradient = 'lab.smoothness.card_gradient';
+  static const _cardTint = 'lab.smoothness.card_tint_percent';
+  static const _cardRadius = 'lab.smoothness.card_corner_radius';
+
+  NexCardAppearance get cardAppearance => NexCardAppearance(
+    border: _prefs.getBool(_cardBorder) ?? true,
+    gradient: _prefs.getBool(_cardGradient) ?? true,
+    tintPercent: _prefs
+        .getInt(_cardTint)
+        ?.clamp(0, NexCardAppearance.maxTintPercent),
+    cornerRadius: _prefs
+        .getInt(_cardRadius)
+        ?.clamp(0, NexCardAppearance.maxCornerRadius),
+  );
+
+  Future<void> setCardAppearanceBorder(bool value) =>
+      _setBool(_cardBorder, value);
+  Future<void> setCardAppearanceGradient(bool value) =>
+      _setBool(_cardGradient, value);
+
+  Future<void> setCardAppearanceTint(int value) async {
+    await _prefs.setInt(
+      _cardTint,
+      value.clamp(0, NexCardAppearance.maxTintPercent),
+    );
+    _notifyNow();
+  }
+
+  Future<void> setCardAppearanceRadius(int value) async {
+    await _prefs.setInt(
+      _cardRadius,
+      value.clamp(0, NexCardAppearance.maxCornerRadius),
+    );
+    _notifyNow();
+  }
+
+  Future<void> resetCardAppearance() async {
+    await Future.wait([
+      _prefs.remove(_cardBorder),
+      _prefs.remove(_cardGradient),
+      _prefs.remove(_cardTint),
+      _prefs.remove(_cardRadius),
+    ]);
+    _notifyNow();
+  }
+
   Future<void> resetSmoothnessLab() async {
     await Future.wait([
       _prefs.remove(_kSmoothnessDepthEnabled),

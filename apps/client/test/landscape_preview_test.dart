@@ -199,7 +199,13 @@ void main() {
     expect(find.byType(NexSearchPill), findsOneWidget);
     expect(find.text('Beta'), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
-    final size = t.getSize(find.byType(Damavand));
+    final viewport = find.byKey(const ValueKey('home-sky-clip'));
+    final landscape = find.byType(Damavand);
+    final size = t.getSize(viewport);
+    // Compare the visible clip, not just the child's paint buffer. Home
+    // deliberately renders extra scenery on both sides for the depth gutters.
+    expect(size.width, 390);
+    expect(t.getSize(landscape), size);
     await tap(t, key('custom'));
     expect(prefs.showDamavand, isFalse);
     await tap(t, key('enable'));
@@ -218,14 +224,27 @@ void main() {
     await t.pump();
     await tap(t, find.text('Motion'));
     await tap(t, find.text('Still'));
-    void checkManual() {
+    void checkManual({bool home = false}) {
       final d = scene(t);
       expect(d.season, Season.winter);
       expect(d.hour, 22.75);
       expect(d.weather, Weather.snow);
       expect(d.wind, .81);
       expect(d.motionScale, 0);
-      expect(t.getSize(find.byType(Damavand)), size);
+      expect(t.getSize(viewport), size);
+      expect(d.edges, home ? isNotNull : isNull);
+      final paintSize = t.getSize(landscape);
+      expect(paintSize.height, size.height);
+      expect(
+        paintSize.width,
+        closeTo(size.width * (home ? 1 + 2 * homeLandscapeBleed : 1), .001),
+      );
+      // The visible centre is identical: neither depth gutter shifts the
+      // mountain composition inside the actual Home frame.
+      expect(
+        t.getCenter(landscape).dx,
+        closeTo(t.getCenter(viewport).dx, .001),
+      );
     }
 
     checkManual();
@@ -255,7 +274,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    checkManual();
+    checkManual(home: true);
     expect(t.takeException(), isNull);
   });
 

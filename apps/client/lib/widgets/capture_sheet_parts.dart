@@ -205,9 +205,14 @@ class _ComposerSize extends StatelessWidget {
 /// the field inside it gives way to the recorder — the box itself is what
 /// turns into one, rather than a sheet rising over it.
 class _ComposerBox extends StatelessWidget {
-  const _ComposerBox({required this.kind, required this.child});
+  const _ComposerBox({
+    required this.kind,
+    required this.textField,
+    required this.child,
+  });
 
   final CaptureKind kind;
+  final bool textField;
   final Widget child;
 
   @override
@@ -219,9 +224,11 @@ class _ComposerBox extends StatelessWidget {
     return AnimatedContainer(
       duration: morph,
       curve: NexMotion.moveCurve,
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: NexSpacing.md,
-        vertical: NexSpacing.xs,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        NexSpacing.md,
+        NexSpacing.xs,
+        textField ? NexSpacing.xs : NexSpacing.md,
+        NexSpacing.xs,
       ),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: dark ? 0.12 : 0.07),

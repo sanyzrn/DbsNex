@@ -275,7 +275,9 @@ class _MediaTileState extends State<_MediaTile> {
     final words = caption == null
         ? ''
         : NexMarkdownText.preview(caption).replaceAll(RegExp(r'\s+'), ' ');
-    const radius = BorderRadius.all(Radius.circular(NexRadius.xl));
+    final radius = BorderRadius.circular(
+      NexCardAppearance.of(context).radiusFor(NexRadius.xl),
+    );
     // Composite the photo and scrim before antialiasing the outer edge.
     // Applying fractional clip coverage separately to the two layers lets
     // bright pixels through. Only this media tile needs an offscreen layer.
