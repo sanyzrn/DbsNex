@@ -152,7 +152,7 @@ void main() {
           'appearance.accent_seed': '#B61615',
           // A single outstanding choice makes this UI flow deterministic.
           // The independent shuffle test covers real randomized full cycles.
-          'appearance.random_theme_bag': ['paper:night'],
+          'appearance.random_theme_bag': ['paper:night:#1976D2'],
         },
       );
       final p = harness.preferences;
@@ -266,7 +266,8 @@ void main() {
       expect(p.themePreset, 'paper');
       expect(p.appearanceMode, NexAppearanceMode.night);
       expect(Theme.of(tester.element(sheet)).brightness, Brightness.dark);
-      expect(p.accentSeed, accent);
+      expect(p.accentSeed, '#1976D2');
+      expect(p.accentSeed, isNot(accent));
       expect(p.uiScale, scale);
       expect(_option('scale-3'), findsNothing);
       expect(_key('randomTheme').hitTestable(), findsOneWidget);
@@ -290,6 +291,7 @@ void main() {
       expect(saved.uiScale, scale);
       expect(saved.themePreset, p.themePreset);
       expect(saved.appearanceMode, p.appearanceMode);
+      expect(saved.accentSeed, p.accentSeed);
       await openFullHomeLayout(tester);
       expect(
         find.descendant(

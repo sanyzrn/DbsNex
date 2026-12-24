@@ -239,9 +239,23 @@ class _NexSwipeBackState extends State<_NexSwipeBack>
   void initState() {
     super.initState();
     _settle = AnimationController(vsync: this, duration: NexMotion.standard)
-      ..addListener(
-        () => setState(() => _drag = _settleFrom * (1 - _settle.value)),
-      )
+      ..addListener(() {
+        // The drag settles before the Cupertino exit ends. Once their
+        // combined translation cleared the viewport on the previous frame,
+        // keep the drag there so its reset cannot bring the page back in.
+        if (_popping && _primary.status == AnimationStatus.reverse) {
+          final slide = context
+              .findAncestorWidgetOfExactType<FractionalTranslation>();
+          final width = context.size?.width ?? 0;
+          if (slide != null &&
+              width > 0 &&
+              _drag + slide.translation.dx.abs() * width >= width) {
+            _settle.stop();
+            return;
+          }
+        }
+        setState(() => _drag = _settleFrom * (1 - _settle.value));
+      })
       ..addStatusListener((status) {
         if (status != AnimationStatus.completed || !mounted) return;
         // Back at rest. The route covers what is below it again, so this

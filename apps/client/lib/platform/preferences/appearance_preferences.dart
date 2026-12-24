@@ -1,5 +1,45 @@
 part of '../nex_preferences.dart';
 
+/// Normalize a shipped palette seed to the stored accent format.
+String nexThemeSeedHex(Color color) =>
+    '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+/// The accent pool for Home's shuffle. All shipped theme seeds stay in the
+/// pool automatically, alongside named, curated design colors. The existing
+/// contrast-aware theme engine derives the actual shades for each appearance.
+final nexRandomThemeAccentSeeds = Set<String>.unmodifiable({
+  for (final preset in nexThemePresets) nexThemeSeedHex(preset.seed),
+  '#E53935', // vermilion
+  '#D81B60', // raspberry
+  '#C2185B', // rose
+  '#FF7043', // coral
+  '#F17FA0', // blush
+  '#AD1457', // mulberry
+  '#8E24AA', // orchid
+  '#7E57C2', // amethyst
+  '#B49AE0', // lavender
+  '#5E35B1', // violet
+  '#3949AB', // indigo
+  '#1976D2', // royal blue
+  '#5B9BF0', // sky blue
+  '#0288D1', // azure
+  '#0097A7', // cyan
+  '#00897B', // teal
+  '#2FBF8F', // mint
+  '#00875A', // emerald
+  '#43A047', // leaf green
+  '#7CB342', // apple green
+  '#8DAB43', // olive
+  '#C0CA33', // citron
+  '#F9A825', // gold
+  '#F0A93B', // amber
+  '#EF6C00', // pumpkin
+  '#D2691E', // cinnamon
+  '#A0522D', // sienna
+  '#607D8B', // slate
+  '#546E7A', // steel
+});
+
 List<Object?> _homeAppearance(SharedPreferences prefs) => [
   for (final key in const [
     'appearance.locale',
@@ -84,40 +124,72 @@ mixin _AppearancePreferences on _PreferencesStore {
   static const _randomThemeBagKey = 'appearance.random_theme_bag';
   bool _randomizingTheme = false;
 
-  /// Choose an existing palette and explicit Light/Dark/Night appearance
-  /// without replacement. Publish both together for a single theme reveal.
+  static final _randomThemeChoices = <String>{
+    for (final preset in nexThemePresets)
+      if (nexThemePresetsAvailable || preset.id == 'classic')
+        for (final mode in const [
+          NexAppearanceMode.light,
+          NexAppearanceMode.dark,
+          NexAppearanceMode.night,
+        ])
+          if (nexThemePresetSupportsMode(preset, mode))
+            for (final accent in nexRandomThemeAccentSeeds)
+              '${preset.id}:${mode.wireName}:$accent',
+  };
+
+  /// Shuffle all valid theme, explicit appearance and accent combinations
+  /// without replacement. Publish all three together for a single reveal.
   Future<void> randomizeTheme(Brightness platformBrightness) async {
     if (_randomizingTheme) return;
     _randomizingTheme = true;
     try {
-      final choices = <String>[
-        for (final preset in nexThemePresets)
-          if (nexThemePresetsAvailable || preset.id == 'classic')
-            for (final mode in const [
-              NexAppearanceMode.light,
-              NexAppearanceMode.dark,
-              NexAppearanceMode.night,
-            ])
-              if (nexThemePresetSupportsMode(preset, mode))
-                '${preset.id}:${mode.wireName}',
-      ];
-      final current =
+      final currentPair =
           '$effectiveThemePreset:${appearanceMode.resolve(platformBrightness).wireName}';
+      final currentAccent =
+          accentSeed?.toUpperCase() ??
+          nexThemeSeedHex(
+            nexThemePresets
+                .firstWhere((p) => p.id == effectiveThemePreset)
+                .seed,
+          );
+      final current = '$currentPair:$currentAccent';
       final saved = _prefs.get(_randomThemeBagKey);
       final bag = <String>[
         if (saved is List<Object?>)
-          ...saved.whereType<String>().toSet().where(choices.contains),
+          ...saved.whereType<String>().toSet().where(
+            _randomThemeChoices.contains,
+          ),
       ];
-      // If the user manually chose the last remaining combination, it is
-      // already on screen. Start a fresh cycle rather than repeat it.
+      // Old two-part entries are intentionally discarded on upgrade. If the
+      // last remaining combination was selected manually, it is already visible.
       if (bag.length == 1 && bag.single == current) bag.clear();
-      if (bag.isEmpty) bag.addAll(choices..shuffle(Random()));
+      if (bag.isEmpty) {
+        bag.addAll(_randomThemeChoices.toList()..shuffle(Random()));
+      }
 
-      final index = bag.indexWhere((choice) => choice != current);
+      // Prefer changing both the theme/mode pair and the accent; never repeat
+      // a complete combination even when the remaining deck is very small.
+      var index = bag.indexWhere(
+        (choice) =>
+            !choice.startsWith('$currentPair:') &&
+            !choice.endsWith(':$currentAccent'),
+      );
+      if (index < 0) {
+        index = bag.indexWhere((choice) => !choice.endsWith(':$currentAccent'));
+      }
+      if (index < 0) index = bag.indexWhere((choice) => choice != current);
       final next = bag.removeAt(index < 0 ? 0 : index).split(':');
+      final seed = next[2];
+      final nativeSeed = nexThemeSeedHex(
+        nexThemePresets.firstWhere((p) => p.id == next[0]).seed,
+      );
       await Future.wait([
-        _prefs.setString('appearance.theme_preset', next.first),
-        _prefs.setString('appearance.theme', next.last),
+        _prefs.setString('appearance.theme_preset', next[0]),
+        _prefs.setString('appearance.theme', next[1]),
+        if (seed == nativeSeed)
+          _prefs.remove('appearance.accent_seed')
+        else
+          _prefs.setString('appearance.accent_seed', seed),
         _prefs.setStringList(_randomThemeBagKey, bag),
       ]);
       _notifyNow();
