@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Note details** — The blurred background catches up after changes, and tag buttons are easier to tap.
+
 ## v2.14.0
 
 - **Home** — Pull down to refresh the classic Home again; Landscape keeps its dedicated recap refresh.

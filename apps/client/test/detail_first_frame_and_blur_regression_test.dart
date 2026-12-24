@@ -89,7 +89,7 @@ void main() {
           find
               .descendant(
                 of: find.byElementPredicate((e) => e == homeDepthEl),
-                matching: find.byType(RepaintBoundary),
+                matching: find.bySubtype<RepaintBoundary>(),
               )
               .first,
         );
@@ -490,9 +490,11 @@ void main() {
                 key: depthKey,
                 child: ValueListenableBuilder<Color>(
                   valueListenable: bgColor,
-                  builder: (_, color, _) => Scaffold(
-                    backgroundColor: dark ? null : color,
-                    body: Center(
+                  builder: (context, color, _) => ColoredBox(
+                    color: dark
+                        ? Theme.of(context).scaffoldBackgroundColor
+                        : color,
+                    child: Center(
                       child: Builder(
                         builder: (context) => GestureDetector(
                           onTap: () => nexShowNoteDepthSheet<void>(
@@ -527,14 +529,18 @@ void main() {
         // must still land via the trailing refresh rather than going stale.
         bgColor.value = Colors.amber.shade100;
         await tester.pump(const Duration(milliseconds: 16));
-        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pumpAndSettle(const Duration(milliseconds: 1));
         final afterFirst = state.debugBlurCaptureCount;
         expect(afterFirst, greaterThan(initialCaptures));
 
         bgColor.value = Colors.teal.shade100;
         await tester.pump(const Duration(milliseconds: 30));
-        await tester.pump(const Duration(milliseconds: 140));
-        await tester.pump();
+        expect(state.debugBlurCaptureCount, afterFirst);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        // Let the timer expire without rendering. Only serve requested frames.
+        await tester.binding.delayed(const Duration(milliseconds: 140));
+        expect(tester.binding.hasScheduledFrame, isTrue);
+        await tester.pumpAndSettle();
         expect(state.debugBlurCaptureCount, greaterThan(afterFirst));
 
         // Live theme switch refreshes the cached blur.

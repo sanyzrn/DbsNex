@@ -127,34 +127,25 @@ class NexChip extends StatelessWidget {
               ),
             ),
           ),
-          if (hasDelete)
-            Semantics(
-              button: true,
-              label: MaterialLocalizations.of(context).deleteButtonTooltip,
-              onTap: onDeleted,
-              child: InkWell(
-                onTap: onDeleted,
-                customBorder: const CircleBorder(),
-                child: Icon(
-                  Icons.clear,
-                  size: iconSize,
-                  color: chipTheme.deleteIconColor ?? scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          if (hasDelete) SizedBox.square(dimension: iconSize),
         ],
       ),
     );
 
-    Widget pill = DecoratedBox(
-      decoration: ShapeDecoration(shape: shape, color: fill),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: minVisualHeight),
-        child: interactive
-            ? InkWell(onTap: onPressed, customBorder: shape, child: content)
-            : content,
-      ),
+    final decoration = ShapeDecoration(shape: shape, color: fill);
+    final face = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minVisualHeight),
+      child: content,
     );
+    // Ink paints below the splash. Its own padding must not move the label.
+    Widget pill = interactive
+        ? Stack(
+            children: [
+              Positioned.fill(child: Ink(decoration: decoration)),
+              face,
+            ],
+          )
+        : DecoratedBox(decoration: decoration, child: face);
     if (side != BorderSide.none) {
       // Match Material+Ink's foreground border pass on subpixel vertical
       // alignment so dark-mode chip outlines render identically to M3 RawChip.
@@ -166,15 +157,73 @@ class NexChip extends StatelessWidget {
     }
 
     if (!shrinkWrap) {
-      final minTarget = compact ? nexMinTapTarget - 8.0 : nexMinTapTarget;
+      final minTarget = compact && !enabled
+          ? nexMinTapTarget - 8.0
+          : nexMinTapTarget;
       pill = ConstrainedBox(
-        constraints: BoxConstraints(minHeight: minTarget),
+        constraints: BoxConstraints(
+          minHeight: minTarget,
+          minWidth: enabled ? nexMinTapTarget : 0,
+        ),
         child: Center(widthFactor: 1, heightFactor: 1, child: pill),
       );
     }
 
     if (interactive) {
-      pill = Semantics(button: true, enabled: true, child: pill);
+      pill = Semantics(
+        button: true,
+        enabled: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(onTap: onPressed, customBorder: shape, child: pill),
+        ),
+      );
+    }
+    if (hasDelete) {
+      // Preserve the trailing icon position while extending its touch and
+      // keyboard target into the transparent padding in either direction.
+      final end = Directionality.of(context) == TextDirection.rtl
+          ? borderInset.left
+          : borderInset.right;
+      pill = Stack(
+        children: [
+          pill,
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            width: nexMinTapTarget,
+            child: Semantics(
+              button: true,
+              child: Tooltip(
+                message: MaterialLocalizations.of(context).deleteButtonTooltip,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: onDeleted,
+                    customBorder: const CircleBorder(),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        end: NexSpacing.sm + end,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Icon(
+                          Icons.clear,
+                          size: iconSize,
+                          color:
+                              chipTheme.deleteIconColor ??
+                              scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     if (tooltip != null && enabled) {

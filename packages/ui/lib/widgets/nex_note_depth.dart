@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../tokens/nex_tokens.dart';
 
@@ -126,39 +127,44 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     );
   }
 
-  void _onChildPainted() {
+  void _onChildPainted(_DepthLayer layer) {
+    final nested = !layer.fullPaint;
     _paintEpoch++;
-    // Only refresh the cached blur on live background repaints while settled.
-    // During an active rise or close, the tapped card's ink ripple repaints
-    // the source surface on every frame; recapturing then would defeat caching.
-    if (_blurredImage != null &&
-        _blurEnabled &&
-        !_lowMemory &&
-        _driver.status == AnimationStatus.completed) {
-      final now = WidgetsBinding.instance.currentFrameTimeStamp;
-      final last = _lastCaptureTimeStamp;
-      if (last != null) {
-        final delta = now - last;
-        if (delta > Duration.zero && delta < _settledRefreshCooldown) {
-          // Coalesce bursts without dropping the final state.
-          _trailingRefresh ??= Timer(_settledRefreshCooldown - delta, () {
-            _trailingRefresh = null;
-            if (mounted &&
-                _blurredImage != null &&
-                _blurEnabled &&
-                !_lowMemory &&
-                _driver.status == AnimationStatus.completed &&
-                _paintEpoch != _capturedEpoch) {
-              _scheduleBlurRefresh();
-            }
-          });
-          return;
-        }
+    if (_blurredImage == null || !_driver.isCompleted || _lowMemory) return;
+    if (nested) {
+      if (_refreshScheduled) {
+        layer.checkPresentation();
+        return;
       }
-      _trailingRefresh?.cancel();
-      _trailingRefresh = null;
+      // Ripples and scrolling layers can repaint long after the route has
+      // settled. Sample their final state only after the burst goes quiet.
+      _queueTrailingRefresh(_settledRefreshCooldown);
+      return;
+    }
+    final elapsed =
+        WidgetsBinding.instance.currentFrameTimeStamp - _lastCaptureTimeStamp!;
+    if (elapsed < _settledRefreshCooldown) {
+      _queueTrailingRefresh(_settledRefreshCooldown - elapsed);
+    } else {
       _scheduleBlurRefresh();
     }
+  }
+
+  void _queueTrailingRefresh(Duration delay) {
+    _trailingRefresh?.cancel();
+    _trailingRefresh = Timer(delay, () {
+      _trailingRefresh = null;
+      if (!mounted ||
+          !_driver.isCompleted ||
+          _blurredImage == null ||
+          _paintEpoch == _capturedEpoch) {
+        return;
+      }
+      _scheduleBlurRefresh();
+      // Timers can expire at idle. A post-frame callback by itself won't
+      // request the frame that runs it.
+      WidgetsBinding.instance.ensureVisualUpdate();
+    });
   }
 
   void _scheduleBlurRefresh() {
@@ -169,7 +175,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       if (!mounted ||
           !_blurEnabled ||
           _lowMemory ||
-          _driver.parent == kAlwaysDismissedAnimation ||
+          _driver.isDismissed ||
+          _driver.status == AnimationStatus.reverse ||
           MediaQuery.disableAnimationsOf(context) ||
           MediaQuery.highContrastOf(context)) {
         return;
@@ -223,7 +230,6 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       final width = raw.width;
       final height = raw.height;
       if (width <= 0 || height <= 0) {
-        raw.dispose();
         return false;
       }
       final sigma = _maxBlurSigma * pixelRatio;
@@ -367,12 +373,10 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     }
     return AnimatedBuilder(
       animation: _driver,
-      child: RepaintBoundary(
+      child: _DepthBoundary(
         key: _boundaryKey,
-        child: _PaintEpochObserver(
-          onPaint: _onChildPainted,
-          child: widget.child,
-        ),
+        onPaint: _onChildPainted,
+        child: widget.child,
       ),
       builder: (context, child) {
         final animation = _driver;
@@ -406,6 +410,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
           } else if ((progress > 0 && _blurredImage == null) ||
               (blur && sizeChanged)) {
             _scheduleBlurRefresh();
+          } else if (blur &&
+              animation.isCompleted &&
+              _paintEpoch != _capturedEpoch &&
+              _trailingRefresh == null) {
+            // A change during the rise or a cancelled drag may have been
+            // the last paint. Catch it once the route has settled.
+            _queueTrailingRefresh(_settledRefreshCooldown);
           }
         }
         // A cancelled drag can switch Flutter to a Split curve. Only the
@@ -551,41 +562,92 @@ class _BlurredBackdropPainter extends CustomPainter {
       old.opacity != opacity;
 }
 
-/// Notifies [NexNoteDepthSurfaceState] whenever the wrapped `RepaintBoundary`
-/// actually repaints its child, without interfering with layer reuse.
-class _PaintEpochObserver extends SingleChildRenderObjectWidget {
-  const _PaintEpochObserver({required this.onPaint, required super.child});
+/// Nested boundaries (e.g. a card or app bar) can repaint independently.
+/// Observe scene composition on the existing source layer. Unchanged,
+/// retained subtrees skip [OffsetLayer.addToScene].
+class _DepthBoundary extends RepaintBoundary {
+  const _DepthBoundary({
+    super.key,
+    required this.onPaint,
+    required super.child,
+  });
 
-  final VoidCallback onPaint;
+  final ValueChanged<_DepthLayer> onPaint;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderPaintEpochObserver(onPaint);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderPaintEpochObserver renderObject,
-  ) {
-    renderObject.onPaint = onPaint;
-  }
+  RenderRepaintBoundary createRenderObject(BuildContext context) =>
+      _DepthRenderBoundary(onPaint);
 }
 
-class _RenderPaintEpochObserver extends RenderProxyBox {
-  _RenderPaintEpochObserver(this.onPaint);
+class _DepthRenderBoundary extends RenderRepaintBoundary {
+  _DepthRenderBoundary(this.onPaint);
 
-  VoidCallback onPaint;
+  final ValueChanged<_DepthLayer> onPaint;
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    onPaint();
+    (layer! as _DepthLayer).fullPaint = true;
     super.paint(context, offset);
+  }
+
+  @override
+  OffsetLayer updateCompositedLayer({required OffsetLayer? oldLayer}) =>
+      oldLayer ?? _DepthLayer(onPaint);
+}
+
+class _DepthLayer extends OffsetLayer {
+  _DepthLayer(this.onPaint);
+
+  bool fullPaint = false;
+
+  final ValueChanged<_DepthLayer> onPaint;
+
+  // A FollowerLayer disables retained rendering even when nothing changes.
+  // If the refresh frame itself recomposed a nested layer, distinguish
+  // presenting that refresh from a new paint. No tree walk on normal frames.
+  List<PictureLayer>? _presenting;
+
+  void checkPresentation() {
+    final pictures = <PictureLayer>[];
+    if (!_collect(this, pictures)) return;
+    _presenting = pictures;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _presenting = null);
+    });
+  }
+
+  static bool _collect(ContainerLayer root, List<PictureLayer> pictures) {
+    var follower = false;
+    for (
+      Layer? layer = root.firstChild;
+      layer != null;
+      layer = layer.nextSibling
+    ) {
+      if (layer is PictureLayer) pictures.add(layer);
+      if (layer is FollowerLayer) follower = true;
+      if (layer is ContainerLayer && _collect(layer, pictures)) follower = true;
+    }
+    return follower;
+  }
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    super.addToScene(builder);
+    if (WidgetsBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      return;
+    }
+    final previous = _presenting;
+    _presenting = null;
+    if (previous != null && !fullPaint) {
+      final current = <PictureLayer>[];
+      if (_collect(this, current) && listEquals(previous, current)) return;
+    }
+    onPaint(this);
+    fullPaint = false;
   }
 }
 
-/// Keep a little overlap behind the sheet's rounded corners. During a drag
-/// the sheet follows raw route progress; on entry its ease-out travels at
-/// least that far. Never cut the visible side gutters of a narrow sheet.
 class _ExposedArea extends CustomClipper<Rect> {
   const _ExposedArea(this.cover, this.progress, this.scale, this.bounds);
   final Rect? Function()? bounds;

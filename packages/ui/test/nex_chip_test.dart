@@ -5,6 +5,85 @@ import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_ui/widgets/nex_selection_highlight.dart';
 
 void main() {
+  testWidgets('Action and delete targets include padding in either direction', (
+    tester,
+  ) async {
+    for (final rtl in [true, false]) {
+      var taps = 0;
+      var deletes = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: rtl ? nexDarkTheme() : nexLightTheme(),
+          home: Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: Scaffold(
+              body: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    NexChip(label: const Text('Add'), onPressed: () => taps++),
+                    NexChip(
+                      inputStyle: true,
+                      label: const Text('برچسب'),
+                      onDeleted: () => deletes++,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      final action = tester.getRect(find.byType(NexChip).first);
+      final delete = tester.getRect(find.byType(NexChip).last);
+      await tester.tapAt(action.topCenter + const Offset(0, 1));
+      await tester.tapAt(
+        Offset(
+          tester.getCenter(find.byIcon(Icons.clear)).dx,
+          delete.bottom - 1,
+        ),
+      );
+      expect([taps, deletes], [1, 1]);
+    }
+  });
+
+  testWidgets('NexTappable releases the press when scrolling wins', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              NexTappable(
+                onTap: () => fail('scroll tapped'),
+                shape: const CircleBorder(),
+                child: const Text('Tag'),
+              ),
+              const SizedBox(height: 1200),
+            ],
+          ),
+        ),
+      ),
+    );
+    final target = find.byType(NexTappable);
+    final drag = await tester.startGesture(tester.getCenter(target));
+    await tester.pumpAndSettle();
+    final transform = find.descendant(
+      of: target,
+      matching: find.byType(Transform),
+    );
+    double scale() => tester.widget<Transform>(transform).transform.entry(0, 0);
+    expect(scale(), lessThan(1));
+    await drag.moveBy(const Offset(0, -25));
+    await tester.pumpAndSettle();
+    expect(scale(), 1);
+    await drag.up();
+  });
+
   testWidgets('NexChip renders action and input variants with theme tokens', (
     tester,
   ) async {

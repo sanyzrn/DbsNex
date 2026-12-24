@@ -4,7 +4,21 @@ import '../tokens/nex_tokens.dart';
 
 /// Adds a gentle press response without taking over a control's gestures.
 class NexPress extends StatefulWidget {
-  const NexPress({super.key, required this.child, this.enabled = true});
+  const NexPress({super.key, required this.child, this.enabled = true})
+    : onTap = null,
+      onLongPress = null;
+
+  /// Use gesture arena cancellation when the press owns the tap, so moving
+  /// into a scroll releases the feedback before the pointer goes up.
+  const NexPress.tappable({
+    super.key,
+    required this.child,
+    required VoidCallback this.onTap,
+    this.onLongPress,
+  }) : enabled = true;
+
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Widget child;
   final bool enabled;
   @override
@@ -79,20 +93,34 @@ class _NexPressState extends State<NexPress>
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: (event) {
-      if (widget.enabled && _pointer == null) {
-        _pointer = event.pointer;
-        _animateTo(0.97);
-      }
-    },
-    onPointerUp: _release,
-    onPointerCancel: _release,
-    child: AnimatedBuilder(
+  Widget build(BuildContext context) {
+    final feedback = AnimatedBuilder(
       animation: _controller ?? kAlwaysDismissedAnimation,
       child: widget.child,
       builder: (context, child) =>
           Transform.scale(scale: _currentScale, child: child),
-    ),
-  );
+    );
+    if (widget.onTap != null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        onTapDown: (_) => _animateTo(0.97),
+        onTapUp: (_) => _animateTo(1),
+        onTapCancel: () => _animateTo(1),
+        child: feedback,
+      );
+    }
+    return Listener(
+      onPointerDown: (event) {
+        if (widget.enabled && _pointer == null) {
+          _pointer = event.pointer;
+          _animateTo(0.97);
+        }
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: feedback,
+    );
+  }
 }
