@@ -110,6 +110,7 @@ class _SkyClip extends CustomClipper<Path> {
 
 class _HomeLandscape extends StatefulWidget {
   const _HomeLandscape({
+    this.edges,
     required this.scroll,
     required this.options,
     this.preview = false,
@@ -121,6 +122,7 @@ class _HomeLandscape extends StatefulWidget {
     required this.radius,
     required this.child,
   });
+  final landscape.LandscapeEdges? edges;
   final ScrollController scroll;
   final LandscapeOptions? options;
   final bool preview;
@@ -314,6 +316,7 @@ class _HomeLandscapeState extends State<_HomeLandscape>
           child: Transform.flip(
             flipX: !rtl,
             child: landscape.Damavand(
+              edges: widget.edges,
               key: ValueKey(
                 widget.preview ? 'preview-damavand' : 'home-damavand',
               ),
@@ -345,6 +348,13 @@ class _HomeLandscapeState extends State<_HomeLandscape>
                 : Curves.easeInOut.transform(
                     (remaining / kToolbarHeight).clamp(0.0, 1.0),
                   );
+            final shift = reduce ? 0.0 : -offset * .26;
+            widget.edges?.configure(
+              height: bar + remaining,
+              shift: shift,
+              opacity: amount,
+              flip: !rtl,
+            );
             final foreground = _LandscapeInk.on(
               Color.lerp(base, light.zenith, amount)!,
             );
@@ -375,7 +385,7 @@ class _HomeLandscapeState extends State<_HomeLandscape>
                           child: Opacity(
                             opacity: amount,
                             child: Transform.translate(
-                              offset: Offset(0, reduce ? 0 : -offset * .26),
+                              offset: Offset(0, shift),
                               child: scene,
                             ),
                           ),

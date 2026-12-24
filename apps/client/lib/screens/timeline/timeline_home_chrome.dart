@@ -263,7 +263,13 @@ extension _TimelineHomeChrome on TimelineScreenState {
       HomeMenuAction.layout => null,
     };
     if (page == null) return _openHomeLayout();
-    final route = NexPageRoute<void>(builder: (_) => page);
+    final route =
+        action == HomeMenuAction.settings && !NexDesktopScope.isDesktop(context)
+        ? _HomeSettingsRoute(
+            builder: (_) => page,
+            preferences: widget.preferences,
+          )
+        : NexPageRoute<void>(builder: (_) => page);
     await navigator.push<void>(route);
     if (measureSmoothness) {
       await route.completed;
@@ -569,4 +575,37 @@ Widget _homeTitle(
   return LayoutBuilder(
     builder: (context, constraints) => buildRow(constraints.maxWidth),
   );
+}
+
+/// At the end of the Cupertino exit the moving Settings surface can sit
+/// over the sky for several frames with only a sliver of its width visible.
+class _HomeSettingsRoute extends NexPageRoute<void> {
+  _HomeSettingsRoute({required super.builder, required this.preferences});
+
+  final NexPreferences preferences;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final width = MediaQuery.sizeOf(context).width;
+    final exit = Curves.fastEaseInToSlowEaseOut.flipped;
+    final slide = animation.drive(
+      Animatable<double>.fromCallback((t) {
+        // Finish only the final two logical pixels. Leave the route clock,
+        // entry, interactive swipe and all earlier slide positions untouched.
+        if (t < .25 &&
+            animation.status == AnimationStatus.reverse &&
+            preferences.showDamavand &&
+            exit.transform(t) * width <= 2) {
+          return 0;
+        }
+        return t;
+      }),
+    );
+    return super.buildTransitions(context, slide, secondaryAnimation, child);
+  }
 }
