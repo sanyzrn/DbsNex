@@ -15,27 +15,35 @@ void main() {
   testWidgets('exterior samples the composite blur through the sky corners', (
     tester,
   ) async {
-    // Two distinct edges make a flipped or offset sample visible. No live
-    // scene is needed: the edge painter must use the existing blur texture.
+    // Distinct offscreen colours prove that the margins sample the real
+    // extended cache, rather than mirroring or clamping the interior.
     const size = Size(100, 100);
     final source = ui.PictureRecorder();
     Canvas(source)
       ..drawRect(
-        const Rect.fromLTWH(0, 0, 50, 100),
+        const Rect.fromLTWH(5, 0, 50, 100),
         Paint()..color = Colors.blue,
       )
       ..drawRect(
-        const Rect.fromLTWH(50, 0, 50, 100),
+        const Rect.fromLTWH(55, 0, 50, 100),
         Paint()..color = Colors.red,
+      )
+      ..drawRect(
+        const Rect.fromLTWH(0, 0, 5, 100),
+        Paint()..color = Colors.green,
+      )
+      ..drawRect(
+        const Rect.fromLTWH(105, 0, 5, 100),
+        Paint()..color = Colors.purple,
       );
     final picture = source.endRecording();
-    final texture = picture.toImageSync(100, 100);
+    final texture = picture.toImageSync(110, 100);
     picture.dispose();
     final shader = ui.ImageShader(
       texture,
-      TileMode.mirror,
-      TileMode.mirror,
-      Matrix4.identity().storage,
+      TileMode.clamp,
+      TileMode.clamp,
+      Matrix4.translationValues(-5, 0, 0).storage,
       filterQuality: FilterQuality.medium,
     );
     final edges = LandscapeEdges()
@@ -59,12 +67,12 @@ void main() {
         ).toARGB32();
       }
 
-      expect(pixel(1, 25), Colors.blue.toARGB32());
-      expect(pixel(98, 25), Colors.red.toARGB32());
+      expect(pixel(1, 25), Colors.green.toARGB32());
+      expect(pixel(98, 25), Colors.purple.toARGB32());
       // The header baseline is y=40 after transformation; the radius
       // extends beyond it, through y=47. Neither gutter should turn pale.
-      expect(pixel(1, 44), Colors.blue.toARGB32());
-      expect(pixel(98, 44), Colors.red.toARGB32());
+      expect(pixel(1, 44), Colors.green.toARGB32());
+      expect(pixel(98, 44), Colors.purple.toARGB32());
       expect(pixel(1, 52), Colors.white.toARGB32());
       expect(pixel(98, 52), Colors.white.toARGB32());
       expect(

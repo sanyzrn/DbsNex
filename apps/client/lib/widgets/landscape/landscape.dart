@@ -21,6 +21,10 @@ part 'valley.dart';
 part 'water.dart';
 part 'wildlife.dart';
 
+// The depth transition exposes <2% on either side. Keep a little real
+// offscreen terrain for those gutters and the cached blur's filter footprint.
+const homeLandscapeBleed = .04;
+
 double _unit(num v) => v.clamp(0.0, 1.0).toDouble();
 double _ease(num v) {
   final u = _unit(v);
@@ -101,6 +105,7 @@ class _DamavandState extends State<Damavand>
     frame,
     repaint: frame,
     home: widget.home,
+    extended: widget.edges != null,
   );
   Timer? ambient;
   Ticker? ticker;
@@ -362,7 +367,7 @@ class _NativeScenePainter extends SnapshotPainter {
     Size sourceSize,
     double pixelRatio,
   ) {
-    edges?._hold(image, pixelRatio);
+    edges?._hold(image, pixelRatio, size.width);
     context.canvas
       ..save()
       ..translate(offset.dx, offset.dy)
@@ -448,8 +453,13 @@ class LandscapeFrame extends ChangeNotifier {
 }
 
 class LandscapePainter extends CustomPainter {
-  LandscapePainter(this.frame, {super.repaint, this.home = false});
-  final bool home;
+  LandscapePainter(
+    this.frame, {
+    super.repaint,
+    this.home = false,
+    this.extended = false,
+  });
+  final bool home, extended;
   final LandscapeFrame frame;
   final _land = _Terrain();
   double _topInset = 0;
@@ -502,10 +512,14 @@ class LandscapePainter extends CustomPainter {
       // Extend the sky through the system inset, keeping the sun and peak
       // below the toolbar without clipping light or stars at the status bar.
       final height = max(1.0, size.height - _topInset);
-      final scale = max(size.width / 900, height / 600);
+      final bleed = extended
+          ? size.width * homeLandscapeBleed / (1 + 2 * homeLandscapeBleed)
+          : 0.0;
+      final width = size.width - 2 * bleed;
+      final scale = max(width / 900, height / 600);
       final vertical = min(scale, height / 500);
       canvas.translate(
-        (size.width - 900 * scale) * .5,
+        bleed + (width - 900 * scale) * .5,
         _topInset + height * .29 - 60 * vertical,
       );
       canvas.scale(scale, vertical);

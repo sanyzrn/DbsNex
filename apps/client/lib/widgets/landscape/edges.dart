@@ -5,8 +5,14 @@ part of 'landscape.dart';
 class LandscapeEdges {
   ui.Image? _image;
   ui.ImageShader? _shader;
-  double _ratio = 1, _height = 0, _corner = 0, _shift = 0, _opacity = 0;
+  double _ratio = 1,
+      _height = 0,
+      _corner = 0,
+      _shift = 0,
+      _opacity = 0,
+      _bleed = 0;
   bool _flip = false;
+  bool get visible => _opacity > 0;
 
   void configure({
     required double height,
@@ -22,11 +28,12 @@ class LandscapeEdges {
     _flip = flip;
   }
 
-  void _hold(ui.Image image, double ratio) {
+  void _hold(ui.Image image, double ratio, double width) {
     if (_image?.isCloneOf(image) == true) return;
     _clear();
     _image = image.clone();
     _ratio = ratio;
+    _bleed = width * homeLandscapeBleed / (1 + 2 * homeLandscapeBleed);
   }
 
   void _clear() {
@@ -34,6 +41,62 @@ class LandscapeEdges {
     _shader = null;
     _image?.dispose();
     _image = null;
+  }
+
+  // Paint only the newly exposed real terrain into the input of the
+  // existing blur pass. The center is painted by the original Home snapshot.
+  void paintBlurMargins(Canvas canvas, Size size, double pad) {
+    if (_image == null || _opacity <= 0 || pad <= 0) return;
+    final bottom = (_height + _corner).clamp(0.0, size.height);
+    if (bottom <= 0) return;
+    _paintScene(canvas, size.width, Rect.fromLTRB(-pad, 0, 2, bottom));
+    _paintScene(
+      canvas,
+      size.width,
+      Rect.fromLTRB(size.width - 2, 0, size.width + pad, bottom),
+    );
+  }
+
+  void _paintScene(Canvas canvas, double width, Rect rect, {RRect? hole}) {
+    final image = _image;
+    if (image == null || _opacity <= 0) return;
+    final pixel = 1 / _ratio;
+    final shader = _shader ??= ui.ImageShader(
+      image,
+      TileMode.clamp,
+      TileMode.clamp,
+      Matrix4.diagonal3Values(pixel, pixel, 1).storage,
+      filterQuality: FilterQuality.medium,
+    );
+    canvas.save();
+    // The wider scene is centered around the original viewport.
+    canvas.translate(_flip ? width + _bleed : -_bleed, _shift);
+    canvas.scale(_flip ? -1 : 1, 1);
+    Rect local(Rect r) => _flip
+        ? Rect.fromLTRB(
+            width + _bleed - r.right,
+            r.top - _shift,
+            width + _bleed - r.left,
+            r.bottom - _shift,
+          )
+        : r.shift(Offset(_bleed, -_shift));
+    final paint = Paint()
+      ..shader = shader
+      ..color = Colors.white.withValues(alpha: _opacity);
+    if (hole == null) {
+      canvas.drawRect(local(rect), paint);
+    } else {
+      canvas.drawDRRect(
+        RRect.fromRectAndRadius(local(rect), Radius.zero),
+        RRect.fromRectAndCorners(
+          local(hole.outerRect),
+          topLeft: hole.tlRadius,
+          topRight: hole.trRadius,
+        ),
+        paint,
+      );
+    }
+    canvas.restore();
   }
 
   CustomPainter painter(
@@ -83,30 +146,20 @@ class _SkyEdges extends CustomPainter {
     canvas.translate(dx, dy);
     canvas.scale(scale, scale);
     if (image != null && (blur?.opacity ?? 0) < 1) {
-      final shader = scene._shader ??= ui.ImageShader(
-        image,
-        TileMode.mirror,
-        TileMode.mirror,
-        Matrix4.diagonal3Values(pixel, pixel, 1).storage,
-        filterQuality: FilterQuality.medium,
+      scene._paintScene(
+        canvas,
+        width,
+        outer,
+        hole: RRect.fromRectAndCorners(
+          inner,
+          topLeft: Radius.circular(radius),
+          topRight: Radius.circular(radius),
+        ),
       );
-      canvas.save();
-      canvas.translate(scene._flip ? width : 0, scene._shift);
-      canvas.scale(scene._flip ? -1 : 1, 1);
-      final shift = Offset(0, -scene._shift);
-      drawMargin(
-        outer.shift(shift),
-        inner.shift(shift),
-        Radius.circular(radius),
-        Paint()
-          ..shader = shader
-          ..color = Colors.white.withValues(alpha: scene._opacity),
-      );
-      canvas.restore();
     }
     final cached = blur;
     if (cached != null) {
-      // Reflect only the narrow exterior strip of the composite cached blur.
+      // Sample the real exterior strip of the composite cached blur.
       // The interior still uses its existing painter, opacity and clipping.
       final sx = size.width / cached.logicalSize.width;
       final sy = size.height / cached.logicalSize.height;

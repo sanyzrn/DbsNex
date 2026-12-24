@@ -311,33 +311,47 @@ class _HomeLandscapeState extends State<_HomeLandscape>
             foreground &&
             !widget.locked &&
             !scrolling;
+        final scenicChild = Transform.flip(
+          flipX: !rtl,
+          child: landscape.Damavand(
+            edges: widget.edges,
+            key: ValueKey(
+              widget.preview ? 'preview-damavand' : 'home-damavand',
+            ),
+            wind: config.wind,
+            motionScale: config.speed,
+            home: true,
+            running: canRun && routeCurrent,
+            // Keep clock and appearance current on the first revealed
+            // frame. Resume motion when the overlay actually leaves.
+            holdFrame:
+                !widget.preview &&
+                visible &&
+                foreground &&
+                !widget.searching &&
+                !widget.locked &&
+                (!routeCurrent || returning),
+            hour: hour,
+            season: season,
+            weather: weather,
+          ),
+        );
         return ValueListenableBuilder<double>(
           valueListenable: travel,
-          child: Transform.flip(
-            flipX: !rtl,
-            child: landscape.Damavand(
-              edges: widget.edges,
-              key: ValueKey(
-                widget.preview ? 'preview-damavand' : 'home-damavand',
-              ),
-              wind: config.wind,
-              motionScale: config.speed,
-              home: true,
-              running: canRun && routeCurrent,
-              // Keep clock and appearance current on the first revealed
-              // frame. Resume motion when the overlay actually leaves.
-              holdFrame:
-                  !widget.preview &&
-                  visible &&
-                  foreground &&
-                  !widget.searching &&
-                  !widget.locked &&
-                  (!routeCurrent || returning),
-              hour: hour,
-              season: season,
-              weather: weather,
-            ),
-          ),
+          child: widget.edges == null
+              ? scenicChild
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width =
+                        constraints.maxWidth *
+                        (1 + 2 * landscape.homeLandscapeBleed);
+                    return OverflowBox(
+                      minWidth: width,
+                      maxWidth: width,
+                      child: scenicChild,
+                    );
+                  },
+                ),
           builder: (context, offset, scene) {
             final remaining = widget.height - offset;
             final hidden = widget.searching || remaining <= 0;
