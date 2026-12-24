@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Landscape** — The edges blend smoothly into the blurred background while note details are open.
+
+- **Quick capture** — The discard button sits in the upper corner, uses the hold menu’s delete color, and fades in and out without shifting the editor.
+
+- **Developer Lab** — Compare Home scrolling and page transitions with Landscape on or off using on-device frame reports.
+
+- **Developer diagnostics** — Experiment with note-card borders, gradient, color intensity and corner roundness, and restore the original appearance at any time.
+
 ## v2.14.1
 
 - **Note details** — The blurred background catches up after changes, and tag buttons are easier to tap.

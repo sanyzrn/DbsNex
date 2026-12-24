@@ -15,10 +15,12 @@ class SmoothnessLabScreen extends StatefulWidget {
     super.key,
     required this.preferences,
     this.onMeasure,
+    this.onMeasureMotion,
   });
 
   final NexPreferences preferences;
   final VoidCallback? onMeasure;
+  final ValueChanged<NexMotionDiagnostic>? onMeasureMotion;
 
   @override
   State<SmoothnessLabScreen> createState() => _SmoothnessLabScreenState();
@@ -127,6 +129,43 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                 if (snapped != valueMs) onChanged(snapped);
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cardAppearanceSlider(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required int value,
+    required int maximum,
+    required String suffix,
+    String? overrideLabel,
+    required ValueChanged<int> onChanged,
+  }) {
+    final persian = Localizations.localeOf(context).languageCode == 'fa';
+    String formatted(int v) =>
+        nexDigits('$v', persian: persian) +
+        (suffix == '%' && persian ? '٪' : suffix);
+    return Padding(
+      padding: const EdgeInsets.all(NexSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [Text(label), Text(overrideLabel ?? formatted(value))],
+          ),
+          Slider(
+            key: key,
+            min: 0,
+            max: maximum.toDouble(),
+            divisions: maximum,
+            value: value.toDouble(),
+            semanticFormatterCallback: (v) => formatted(v.round()),
+            onChanged: (v) => onChanged(v.round()),
           ),
         ],
       ),
@@ -401,6 +440,38 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ),
                   ),
                 ],
+                if (widget.onMeasureMotion != null) ...[
+                  const SizedBox(height: NexSpacing.sm),
+                  FilledButton.icon(
+                    key: const ValueKey('smoothness-measure-scroll'),
+                    onPressed: () =>
+                        widget.onMeasureMotion!(NexMotionDiagnostic.scroll),
+                    icon: const Icon(Icons.swap_vert_rounded),
+                    label: Text(l10n.smoothnessLabScrollTitle),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      l10n.smoothnessLabScrollHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.sm),
+                  FilledButton.icon(
+                    key: const ValueKey('smoothness-measure-pages'),
+                    onPressed: () =>
+                        widget.onMeasureMotion!(NexMotionDiagnostic.pages),
+                    icon: const Icon(Icons.swap_horiz_rounded),
+                    label: Text(l10n.smoothnessLabPagesTitle),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      l10n.smoothnessLabPagesHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: NexSpacing.xs),
                 FilledButton.tonalIcon(
                   key: const ValueKey('smoothness-reset'),
@@ -417,6 +488,72 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                         },
                   icon: const Icon(Icons.restart_alt_rounded),
                   label: Text(l10n.smoothnessLabReset),
+                ),
+                const SizedBox(height: NexSpacing.lg),
+                Text(l10n.cardLabTitle, style: theme.textTheme.titleLarge),
+                const SizedBox(height: NexSpacing.xs),
+                Text(l10n.cardLabDescription, style: theme.textTheme.bodySmall),
+                const SizedBox(height: NexSpacing.sm),
+                _card(context, [
+                  NexSwitchTile(
+                    key: const ValueKey('card-lab-border'),
+                    secondary: const Icon(Icons.border_outer),
+                    title: Text(l10n.cardLabBorder),
+                    value: prefs.cardAppearance.border,
+                    onChanged: (value) =>
+                        unawaited(prefs.setCardAppearanceBorder(value)),
+                  ),
+                  NexSwitchTile(
+                    key: const ValueKey('card-lab-gradient'),
+                    secondary: const Icon(Icons.gradient),
+                    title: Text(l10n.cardLabGradient),
+                    value: prefs.cardAppearance.gradient,
+                    onChanged: (value) =>
+                        unawaited(prefs.setCardAppearanceGradient(value)),
+                  ),
+                  _cardAppearanceSlider(
+                    context,
+                    key: const ValueKey('card-lab-intensity'),
+                    label: l10n.cardLabIntensity,
+                    value:
+                        (prefs.cardAppearance.strengthFor(scheme.brightness) *
+                                100)
+                            .round(),
+                    maximum: NexCardAppearance.maxTintPercent,
+                    suffix: '%',
+                    onChanged: (value) =>
+                        unawaited(prefs.setCardAppearanceTint(value)),
+                  ),
+                  _cardAppearanceSlider(
+                    context,
+                    key: const ValueKey('card-lab-radius'),
+                    label: l10n.cardLabRadius,
+                    value:
+                        prefs.cardAppearance.cornerRadius ??
+                        NexRadius.xl.toInt(),
+                    maximum: NexCardAppearance.maxCornerRadius,
+                    overrideLabel: prefs.cardAppearance.cornerRadius == null
+                        ? l10n.cardLabDefaultRadius
+                        : null,
+                    suffix: '',
+                    onChanged: (value) =>
+                        unawaited(prefs.setCardAppearanceRadius(value)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(NexSpacing.md),
+                    child: Text(
+                      l10n.cardLabGridMedia,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ]),
+                FilledButton.tonalIcon(
+                  key: const ValueKey('card-lab-reset'),
+                  onPressed: prefs.cardAppearance.isDefault
+                      ? null
+                      : () => unawaited(prefs.resetCardAppearance()),
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: Text(l10n.cardLabReset),
                 ),
               ],
             ),

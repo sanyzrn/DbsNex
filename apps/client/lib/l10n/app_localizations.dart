@@ -12725,7 +12725,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabTitle.
   ///
   /// In en, this message translates to:
-  /// **'Smoothness lab'**
+  /// **'Developer Lab'**
   String get smoothnessLabTitle;
 
   /// No description provided for @smoothnessLabTemporary.
@@ -12749,7 +12749,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.'**
+  /// **'Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.'**
   String get smoothnessLabInfo;
 
   /// No description provided for @smoothnessLabDepthTitle.
@@ -12875,14 +12875,68 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabReset.
   ///
   /// In en, this message translates to:
-  /// **'Reset to defaults'**
+  /// **'Reset motion settings'**
   String get smoothnessLabReset;
 
   /// No description provided for @smoothnessLabResetDone.
   ///
   /// In en, this message translates to:
-  /// **'Smoothness lab reset to defaults'**
+  /// **'Motion settings reset to defaults'**
   String get smoothnessLabResetDone;
+
+  /// No description provided for @cardLabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card appearance'**
+  String get cardLabTitle;
+
+  /// No description provided for @cardLabDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Local experiment for list and grid cards. The original theme stays available with Reset.'**
+  String get cardLabDescription;
+
+  /// No description provided for @cardLabBorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Card border'**
+  String get cardLabBorder;
+
+  /// No description provided for @cardLabGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient fill'**
+  String get cardLabGradient;
+
+  /// No description provided for @cardLabIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Color intensity'**
+  String get cardLabIntensity;
+
+  /// No description provided for @cardLabRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Corner radius'**
+  String get cardLabRadius;
+
+  /// No description provided for @cardLabReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset card appearance'**
+  String get cardLabReset;
+
+  /// No description provided for @cardLabDefaultRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Original for each view'**
+  String get cardLabDefaultRadius;
+
+  /// No description provided for @cardLabGridMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos keep their original colors. Selection outlines remain visible.'**
+  String get cardLabGridMedia;
 
   /// No description provided for @smoothnessLabMeasure.
   ///
@@ -12907,6 +12961,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Measurement interrupted. Return to the lab and try again.'**
   String get smoothnessLabMeasureInterrupted;
+
+  /// No description provided for @smoothnessLabScrollTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure scrolling'**
+  String get smoothnessLabScrollTitle;
+
+  /// No description provided for @smoothnessLabScrollHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically scrolls down and up on Home, comparing Landscape on and off over the same distance. Keep the app in front and do not touch the screen.'**
+  String get smoothnessLabScrollHint;
+
+  /// No description provided for @smoothnessLabPagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure page transitions'**
+  String get smoothnessLabPagesTitle;
+
+  /// No description provided for @smoothnessLabPagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically opens Settings, Library and Plan and returns Home, with Landscape on and off. Keep the app in front and do not touch the screen.'**
+  String get smoothnessLabPagesHint;
+
+  /// No description provided for @smoothnessLabMotionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Home with normal motion and contrast, without search or selection.'**
+  String get smoothnessLabMotionUnavailable;
+
+  /// No description provided for @smoothnessLabScrollUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Home needs more scrollable content to compare the two Landscape settings.'**
+  String get smoothnessLabScrollUnavailable;
 }
 
 class _AppLocalizationsDelegate

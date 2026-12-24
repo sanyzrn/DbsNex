@@ -176,14 +176,20 @@ class NexNoteGridCard extends StatelessWidget {
   Widget _card(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
+    final appearance = NexCardAppearance.of(context);
+    final radius = appearance.radiusFor(NexRadius.xl);
     final metrics = NexGridMetrics.of(context);
     final picked = selected ?? false;
     // The wash of the kind's colour, shared with the list card (2.7.0):
     // kept low on purpose, tinted paper rather than a fill (2.6.29).
-    final wash = nexNoteWash(note.type.wireName, scheme, picked: picked);
-    final (:tint, :from, :to, :muted, :outline) = wash;
-    final ink = nexReadableOn(tint, from);
+    final wash = nexNoteWash(
+      note.type.wireName,
+      scheme,
+      picked: picked,
+      appearance: appearance,
+    );
+    final (:tint, :from, :to, :muted, :outline, :primaryInk, :kindInk) = wash;
+    final ink = kindInk;
     final content = _gridWords(note, strings);
     final l10n = AppLocalizations.of(context);
     final snippet = note.snippetPreview;
@@ -202,11 +208,14 @@ class NexNoteGridCard extends StatelessWidget {
     // of a tile, and drop one, the moment it was picked (2.7.2). The
     // padding below makes up the difference: the words sit at the same
     // place in every state, and only the edge changes.
-    final edge = picked
-        ? BorderSide(color: scheme.primary, width: 2)
-        : highContrast
-        ? BorderSide(color: scheme.outline, width: 1.5)
-        : BorderSide(color: tint.withValues(alpha: dark ? 0.16 : 0.10));
+    final edge = nexNoteCardEdge(
+      scheme,
+      tint,
+      appearance,
+      picked: picked,
+      highContrast: highContrast,
+      ground: from,
+    );
     final art = note.type == NoteType.link
         ? NexLinkArt.instance.of(note.id)
         : null;
@@ -248,24 +257,27 @@ class NexNoteGridCard extends StatelessWidget {
     );
     // The tile as words: every kind but a picture, and a file whose picture
     // could not be read.
-    Widget words(BuildContext context) => Material(
+    Widget baseWords(BuildContext context) => Material(
       type: MaterialType.transparency,
       child: Ink(
         decoration: ShapeDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [from, to],
-          ),
+          color: appearance.gradient ? null : from,
+          gradient: appearance.gradient
+              ? LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [from, to],
+                )
+              : null,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.xl),
+            borderRadius: BorderRadius.circular(radius),
             side: edge,
           ),
         ),
         child: InkWell(
           onTap: onTap,
           customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NexRadius.xl),
+            borderRadius: BorderRadius.circular(radius),
           ),
           child: Padding(
             padding: EdgeInsets.all(
@@ -327,6 +339,28 @@ class NexNoteGridCard extends StatelessWidget {
         ),
       ),
     );
+    Widget words(BuildContext context) {
+      final child = baseWords(context);
+      if (appearance.tintPercent == null ||
+          (primaryInk == scheme.onSurface &&
+              muted == scheme.onSurfaceVariant)) {
+        return child;
+      }
+      return Theme(
+        data: theme.copyWith(
+          colorScheme: scheme.copyWith(
+            onSurface: primaryInk,
+            onSurfaceVariant: muted,
+          ),
+          textTheme: theme.textTheme.apply(
+            bodyColor: primaryInk,
+            displayColor: primaryInk,
+          ),
+        ),
+        child: child,
+      );
+    }
+
     return Semantics(
       button: onTap != null,
       selected: selected,

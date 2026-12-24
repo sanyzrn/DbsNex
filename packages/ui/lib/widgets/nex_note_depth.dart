@@ -9,6 +9,14 @@ import 'package:flutter/scheduler.dart';
 
 import '../tokens/nex_tokens.dart';
 
+/// The already blurred Home texture, sampled outside a receding frame.
+/// It is owned by the depth surface, never recaptured by the edge painter.
+typedef NexDepthEdgeBlur = ({
+  ui.ImageShader shader,
+  Size logicalSize,
+  double opacity,
+});
+
 /// The source of a note detail transition. Nesting a surface gives the
 /// immediate sheet its own effect, independent of the page behind it.
 class NexNoteDepthSurface extends StatefulWidget {
@@ -16,14 +24,26 @@ class NexNoteDepthSurface extends StatefulWidget {
     super.key,
     this.transformKey,
     this.edgePainter,
+    this.edgeSnapshotPainter,
+    this.edgeSnapshotEnabled,
     required this.child,
   });
 
   final Key? transformKey;
 
   /// Optional continuation of a page background outside its receding frame.
-  final CustomPainter Function(double scale, double dy, double radius)?
+  final CustomPainter Function(
+    double scale,
+    double dy,
+    double radius,
+    NexDepthEdgeBlur? blur,
+  )?
   edgePainter;
+
+  /// Adds genuine offscreen background pixels to the same blur capture.
+  final void Function(Canvas canvas, Size logicalSize, double pad)?
+  edgeSnapshotPainter;
+  final bool Function()? edgeSnapshotEnabled;
   final Widget child;
 
   @override
@@ -68,6 +88,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   double _lastProgress = 0.0;
 
   ui.Image? _blurredImage;
+  ui.ImageShader? _blurredEdgeShader;
+  int _capturedPad = 0;
   Size? _capturedSize;
   double _capturedPixelRatio = 1.0;
   Object? _capturedThemeKey;
@@ -115,6 +137,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     _trailingRefresh?.cancel();
     _trailingRefresh = null;
     final previous = _blurredImage;
+    _blurredEdgeShader?.dispose();
+    _blurredEdgeShader = null;
+    _capturedPad = 0;
     _blurredImage = null;
     _capturedSize = null;
     _capturedThemeKey = null;
@@ -229,7 +254,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       return false;
     }
     ui.Image? raw;
+    ui.Image? blurred;
     ui.Picture? picture;
+    ui.ImageShader? rawShader;
     try {
       raw = boundary.toImageSync(pixelRatio: pixelRatio);
       final width = raw.width;
@@ -238,27 +265,74 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         return false;
       }
       final sigma = _maxBlurSigma * pixelRatio;
+      final extend =
+          _depthEnabled &&
+          widget.edgeSnapshotPainter != null &&
+          (widget.edgeSnapshotEnabled?.call() ?? true);
+      final pad = extend ? (width * .04).ceil() : 0;
+      final expandedWidth = width + 2 * pad;
+      final bounds = Rect.fromLTWH(
+        0,
+        0,
+        expandedWidth.toDouble(),
+        height.toDouble(),
+      );
       final recorder = ui.PictureRecorder();
-      final canvas = Canvas(
-        recorder,
-        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-      );
-      canvas.drawImage(
-        raw,
-        Offset.zero,
-        Paint()
-          ..imageFilter = ui.ImageFilter.blur(
-            sigmaX: sigma,
-            sigmaY: sigma,
-            tileMode: ui.TileMode.clamp,
+      final canvas = Canvas(recorder, bounds);
+      final filter = Paint()
+        ..imageFilter = ui.ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: ui.TileMode.clamp,
+        );
+      if (extend) {
+        // Assemble the true overscan and Home in the same picture before
+        // applying one blur. No additional readback or per-frame filtering.
+        canvas.saveLayer(bounds, filter);
+        canvas.translate(pad.toDouble(), 0);
+        rawShader = ui.ImageShader(
+          raw,
+          ui.TileMode.clamp,
+          ui.TileMode.clamp,
+          Matrix4.identity().storage,
+          filterQuality: FilterQuality.medium,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(
+            -pad.toDouble(),
+            0,
+            expandedWidth.toDouble(),
+            height.toDouble(),
           ),
-      );
+          Paint()..shader = rawShader,
+        );
+        canvas.scale(pixelRatio);
+        widget.edgeSnapshotPainter!(canvas, boundary.size, pad / pixelRatio);
+        canvas.restore();
+      } else {
+        canvas.drawImage(raw, Offset.zero, filter);
+      }
       picture = recorder.endRecording();
-      final blurred = picture.toImageSync(width, height);
+      blurred = picture.toImageSync(expandedWidth, height);
+      final matrix = Matrix4.diagonal3Values(1 / pixelRatio, 1 / pixelRatio, 1)
+        ..setTranslationRaw(-pad / pixelRatio, 0, 0);
+      final edgeShader = widget.edgePainter == null
+          ? null
+          : ui.ImageShader(
+              blurred,
+              ui.TileMode.clamp,
+              ui.TileMode.clamp,
+              matrix.storage,
+              filterQuality: FilterQuality.medium,
+            );
       _trailingRefresh?.cancel();
       _trailingRefresh = null;
       final previous = _blurredImage;
+      _blurredEdgeShader?.dispose();
+      _blurredEdgeShader = edgeShader;
+      _capturedPad = pad;
       _blurredImage = blurred;
+      blurred = null;
       _capturedSize = boundary.size;
       _capturedPixelRatio = pixelRatio;
       _capturedThemeKey = themeKey;
@@ -271,7 +345,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       return false;
     } finally {
       picture?.dispose();
+      rawShader?.dispose();
       raw?.dispose();
+      blurred?.dispose();
     }
   }
 
@@ -495,6 +571,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                                     image: cached,
                                     logicalSize: capturedSize,
                                     pixelRatio: _capturedPixelRatio,
+                                    pad: _capturedPad,
                                     opacity: focus,
                                   ),
                                   child: const SizedBox.expand(),
@@ -521,7 +598,18 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         return CustomPaint(
           painter: retreat == 0
               ? null
-              : edges(scale, offset * retreat, corner * retreat),
+              : edges(
+                  scale,
+                  offset * retreat,
+                  corner * retreat,
+                  blur && _blurredEdgeShader != null && capturedSize != null
+                      ? (
+                          shader: _blurredEdgeShader!,
+                          logicalSize: capturedSize,
+                          opacity: focus,
+                        )
+                      : null,
+                ),
           child: surface,
         );
       },
@@ -536,18 +624,20 @@ class _BlurredBackdropPainter extends CustomPainter {
     required this.image,
     required this.logicalSize,
     required this.pixelRatio,
+    required this.pad,
     required this.opacity,
   });
 
   final ui.Image image;
   final Size logicalSize;
   final double pixelRatio;
+  final int pad;
   final double opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
     final srcWidth = math.min(
-      image.width.toDouble(),
+      (image.width - 2 * pad).toDouble(),
       logicalSize.width * pixelRatio,
     );
     final srcHeight = math.min(
@@ -561,7 +651,7 @@ class _BlurredBackdropPainter extends CustomPainter {
     }
     canvas.drawImageRect(
       image,
-      Rect.fromLTWH(0, 0, srcWidth, srcHeight),
+      Rect.fromLTWH(pad.toDouble(), 0, srcWidth, srcHeight),
       Offset.zero & size,
       paint,
     );
@@ -572,6 +662,7 @@ class _BlurredBackdropPainter extends CustomPainter {
       !identical(old.image, image) ||
       old.logicalSize != logicalSize ||
       old.pixelRatio != pixelRatio ||
+      old.pad != pad ||
       old.opacity != opacity;
 }
 

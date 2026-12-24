@@ -8099,7 +8099,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get captureShowInTimeline => 'نمایش';
 
   @override
-  String get smoothnessLabTitle => 'آزمایش روانی';
+  String get smoothnessLabTitle => 'آزمایشگاه توسعه';
 
   @override
   String get smoothnessLabTemporary => 'موقت';
@@ -8112,7 +8112,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'ابزار عیب‌یابی توسعه‌دهنده برای بررسی روانی باز و بسته‌شدن پنل جزئیات یادداشت. هر تغییر فوراً اعمال می‌شود و منوی نگه‌داشتن و سایر انیمیشن‌ها بدون تغییر می‌مانند.';
+      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات، ظاهر کارت‌ها، اسکرول و انتقال صفحات. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
 
   @override
   String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';
@@ -8185,10 +8185,39 @@ class AppLocalizationsFa extends AppLocalizations {
       'نمایش فوری قاب و دکمه‌ها و به‌تعویق‌انداختن ساخت محتوای سنگین تا پایان انیمیشن بازشدن.';
 
   @override
-  String get smoothnessLabReset => 'بازگشت به پیش‌فرض';
+  String get smoothnessLabReset => 'بازنشانی تنظیمات حرکت';
 
   @override
-  String get smoothnessLabResetDone => 'تنظیمات آزمایش روانی به پیش‌فرض بازگشت';
+  String get smoothnessLabResetDone => 'تنظیمات حرکت به پیش‌فرض بازگشت';
+
+  @override
+  String get cardLabTitle => 'ظاهر کارت‌ها';
+
+  @override
+  String get cardLabDescription =>
+      'آزمایش محلی ظاهر کارت‌ها در لیست و گرید. با بازنشانی به ظاهر اصلی برگردید.';
+
+  @override
+  String get cardLabBorder => 'حاشیهٔ کارت';
+
+  @override
+  String get cardLabGradient => 'گرادیانت رنگ';
+
+  @override
+  String get cardLabIntensity => 'شدت رنگ';
+
+  @override
+  String get cardLabRadius => 'گردی گوشه‌ها';
+
+  @override
+  String get cardLabReset => 'بازنشانی ظاهر کارت‌ها';
+
+  @override
+  String get cardLabDefaultRadius => 'پیش‌فرض هر نما';
+
+  @override
+  String get cardLabGridMedia =>
+      'رنگ اصلی تصاویر و حاشیهٔ انتخاب کارت حفظ می‌شوند.';
 
   @override
   String get smoothnessLabMeasure => 'اندازه‌گیری لگ';
@@ -8203,5 +8232,27 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabMeasureInterrupted =>
-      'اندازه‌گیری متوقف شد. دوباره از آزمایش روانی شروع کنید.';
+      'اندازه‌گیری متوقف شد. دوباره از آزمایشگاه توسعه شروع کنید.';
+
+  @override
+  String get smoothnessLabScrollTitle => 'اندازه‌گیری روانی اسکرول';
+
+  @override
+  String get smoothnessLabScrollHint =>
+      'صفحهٔ خانه را خودکار در مسیری یکسان بالا و پایین می‌برد و چشم‌انداز روشن و خاموش را مقایسه می‌کند. در این مدت از برنامه خارج نشوید و صفحه را لمس نکنید.';
+
+  @override
+  String get smoothnessLabPagesTitle => 'اندازه‌گیری روانی انتقال صفحات';
+
+  @override
+  String get smoothnessLabPagesHint =>
+      'تنظیمات، کتابخانه و برنامه‌ریز را خودکار باز می‌کند و به خانه برمی‌گردد؛ با چشم‌انداز روشن و خاموش. در این مدت از برنامه خارج نشوید و صفحه را لمس نکنید.';
+
+  @override
+  String get smoothnessLabMotionUnavailable =>
+      'برای اندازه‌گیری، خانه را با حرکت و کنتراست عادی و بدون جست‌وجو یا انتخاب آیتم باز کنید.';
+
+  @override
+  String get smoothnessLabScrollUnavailable =>
+      'برای مقایسهٔ دو حالت چشم‌انداز، خانه باید محتوای قابل‌اسکرول بیشتری داشته باشد.';
 }

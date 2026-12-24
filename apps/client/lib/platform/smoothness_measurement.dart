@@ -26,6 +26,19 @@ List<NexSmoothnessLabConfig> nexMeasurementCases(NexSmoothnessLabConfig base) =>
         base.copyWith(depthEnabled: depth, depthBlurEnabled: blur),
     ];
 
+/// Compare exactly the same distance at both landscape settings. A short
+/// list is not a valid smoothness sample; never invent movement or overscroll.
+double? nexCommonScrollDistance(Iterable<double> extents, double viewport) {
+  if (!viewport.isFinite ||
+      viewport <= 0 ||
+      extents.isEmpty ||
+      extents.any((extent) => !extent.isFinite || extent <= 0)) {
+    return null;
+  }
+  final distance = extents.fold(viewport * 2, math.min);
+  return distance >= math.min(160.0, viewport * .5) ? distance : null;
+}
+
 /// Flutter reports timings in batches, particularly in release builds. Collect
 /// the whole run and classify by engine frame timestamps, not callback arrival.
 class NexFrameTrace {

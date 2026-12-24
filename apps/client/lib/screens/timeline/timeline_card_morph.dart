@@ -416,12 +416,14 @@ class _MorphCard extends SingleChildRenderObjectWidget {
     required this.identity,
     required this.primary,
     required this.insets,
+    required this.radius,
     required super.child,
   });
   final _CardMorph motion;
   final _GridTileKey identity;
   final bool primary;
   final EdgeInsets insets;
+  final double radius;
 
   @override
   _RenderMorphCard createRenderObject(BuildContext context) =>
@@ -538,10 +540,7 @@ class _RenderMorphCard extends rendering.RenderProxyBox {
       super.paint(context, offset + r.topLeft - face.topLeft);
       return;
     }
-    final clip = RRect.fromRectAndRadius(
-      r,
-      const Radius.circular(NexRadius.lg),
-    );
+    final clip = RRect.fromRectAndRadius(r, Radius.circular(input.radius));
     layer = context.pushClipRRect(
       needsCompositing,
       offset,

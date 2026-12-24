@@ -464,12 +464,14 @@ class _CardBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final picked = selected ?? false;
+    final appearance = NexCardAppearance.of(context);
     // The same wash of the kind's colour as a grid tile (2.7.0), so the two
     // layouts are one look: the kind is seen at a glance, quietly.
     final wash = nexNoteWash(
       note.type.wireName,
       theme.colorScheme,
       picked: picked,
+      appearance: appearance,
     );
     // What sits right on the card — the halo round the badges and the tag
     // dots — matches the wash where it sits, at the starting corner.
@@ -499,31 +501,31 @@ class _CardBody extends StatelessWidget {
       // High-contrast mode uses the full outline and a thicker edge.
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NexRadius.lg),
+        borderRadius: BorderRadius.circular(appearance.radiusFor(NexRadius.lg)),
         // Not dropped by a minimal appearance (2.8.1). Every designed palette
         // and soft appearance is minimal, so for almost everyone the 2.7.2
         // edge never drew: it is the note's kind, not a generic outline,
         // and the grid tile has always kept it.
-        side: picked
-            ? BorderSide(color: theme.colorScheme.primary, width: 2)
-            : MediaQuery.highContrastOf(context)
-            ? BorderSide(color: theme.colorScheme.outline, width: 1.5)
-            // The grid tile's own edge (2.7.2): a hairline of the kind's
-            // colour, so the two layouts draw a note the same way.
-            : BorderSide(
-                color: wash.tint.withValues(
-                  alpha: theme.brightness == Brightness.dark ? 0.16 : 0.10,
-                ),
-              ),
+        side: nexNoteCardEdge(
+          theme.colorScheme,
+          wash.tint,
+          appearance,
+          picked: picked,
+          highContrast: MediaQuery.highContrastOf(context),
+          ground: wash.from,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [wash.from, wash.to],
-          ),
+          color: appearance.gradient ? null : wash.from,
+          gradient: appearance.gradient
+              ? LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [wash.from, wash.to],
+                )
+              : null,
         ),
         child: InkWell(
           onTap: onTap,
@@ -549,15 +551,23 @@ class _CardBody extends StatelessWidget {
     // 4.5:1. When nothing needed walking the theme is left as it is.
     final scheme = theme.colorScheme;
     if (wash.muted == scheme.onSurfaceVariant &&
-        wash.outline == scheme.outline) {
+        wash.outline == scheme.outline &&
+        wash.primaryInk == scheme.onSurface) {
       return card;
     }
     return Theme(
       data: theme.copyWith(
         colorScheme: scheme.copyWith(
+          onSurface: wash.primaryInk,
           onSurfaceVariant: wash.muted,
           outline: wash.outline,
         ),
+        textTheme: wash.primaryInk == scheme.onSurface
+            ? null
+            : theme.textTheme.apply(
+                bodyColor: wash.primaryInk,
+                displayColor: wash.primaryInk,
+              ),
       ),
       child: card,
     );

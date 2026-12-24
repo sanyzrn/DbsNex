@@ -100,3 +100,55 @@ extension _CaptureDiscard on _CaptureSheetState {
     }
   }
 }
+
+/// Keep a stable editor width while the affordance fades in and out. Its
+/// glyph sits at the upper trailing corner (left in Persian); the whole
+/// 48dp slot is still tappable when shown.
+class _DraftDiscardCorner extends StatelessWidget {
+  const _DraftDiscardCorner({
+    required this.visible,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final bool visible;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = NexMotion.of(context, NexMotion.standard);
+    return SizedBox.square(
+      dimension: nexMinTapTarget,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: NexMotion.curve,
+        switchOutCurve: NexMotion.exitCurve,
+        layoutBuilder: (current, previous) => Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final leaving in previous)
+              ExcludeSemantics(
+                child: ExcludeFocus(child: IgnorePointer(child: leaving)),
+              ),
+            ?current,
+          ],
+        ),
+        child: visible
+            ? IconButton(
+                key: const ValueKey('capture-discard-draft'),
+                tooltip: tooltip,
+                icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                color: nexMenuErrorColor(context),
+                alignment: AlignmentDirectional.topEnd,
+                padding: const EdgeInsetsDirectional.only(
+                  top: NexSpacing.xs,
+                  end: NexSpacing.xs,
+                ),
+                onPressed: onPressed,
+              )
+            : const SizedBox.expand(),
+      ),
+    );
+  }
+}

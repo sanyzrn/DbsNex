@@ -1,14 +1,93 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/landscape_options.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
+import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
 
 void main() {
+  testWidgets('exterior samples the composite blur through the sky corners', (
+    tester,
+  ) async {
+    // Distinct offscreen colours prove that the margins sample the real
+    // extended cache, rather than mirroring or clamping the interior.
+    const size = Size(100, 100);
+    final source = ui.PictureRecorder();
+    Canvas(source)
+      ..drawRect(
+        const Rect.fromLTWH(5, 0, 50, 100),
+        Paint()..color = Colors.blue,
+      )
+      ..drawRect(
+        const Rect.fromLTWH(55, 0, 50, 100),
+        Paint()..color = Colors.red,
+      )
+      ..drawRect(
+        const Rect.fromLTWH(0, 0, 5, 100),
+        Paint()..color = Colors.green,
+      )
+      ..drawRect(
+        const Rect.fromLTWH(105, 0, 5, 100),
+        Paint()..color = Colors.purple,
+      );
+    final picture = source.endRecording();
+    final texture = picture.toImageSync(110, 100);
+    picture.dispose();
+    final shader = ui.ImageShader(
+      texture,
+      TileMode.clamp,
+      TileMode.clamp,
+      Matrix4.translationValues(-5, 0, 0).storage,
+      filterQuality: FilterQuality.medium,
+    );
+    final edges = LandscapeEdges()
+      ..configure(height: 40, corner: 8, shift: 0, opacity: 1, flip: true);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
+    edges
+        .painter(.9, 4, 0, (shader: shader, logicalSize: size, opacity: 1))
+        .paint(canvas, size);
+    final result = recorder.endRecording();
+    final image = result.toImageSync(100, 100);
+    try {
+      final rgba = (await tester.runAsync(() => image.toByteData()))!;
+      int pixel(int x, int y) {
+        final i = (y * 100 + x) * 4;
+        return Color.fromARGB(
+          rgba.getUint8(i + 3),
+          rgba.getUint8(i),
+          rgba.getUint8(i + 1),
+          rgba.getUint8(i + 2),
+        ).toARGB32();
+      }
+
+      expect(pixel(1, 25), Colors.green.toARGB32());
+      expect(pixel(98, 25), Colors.purple.toARGB32());
+      // The header baseline is y=40 after transformation; the radius
+      // extends beyond it, through y=47. Neither gutter should turn pale.
+      expect(pixel(1, 44), Colors.green.toARGB32());
+      expect(pixel(98, 44), Colors.purple.toARGB32());
+      expect(pixel(1, 52), Colors.white.toARGB32());
+      expect(pixel(98, 52), Colors.white.toARGB32());
+      expect(
+        pixel(50, 25),
+        Colors.white.toARGB32(),
+        reason: 'center is untouched',
+      );
+    } finally {
+      image.dispose();
+      result.dispose();
+      shader.dispose();
+      texture.dispose();
+    }
+  });
+
   for (final rtl in [true, false]) {
     testWidgets('no Settings sliver or pale depth gutters (rtl=$rtl)', (
       tester,

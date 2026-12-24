@@ -111,8 +111,8 @@ void main() {
 
   group('Settings UI (EN & FA)', () {
     for (final (locale, rowTitle, searchQuery, resetLabel) in [
-      ('en', 'Smoothness lab', 'blur', 'Reset to defaults'),
-      ('fa', 'آزمایش روانی', 'بلور', 'بازگشت به پیش‌فرض'),
+      ('en', 'Developer Lab', 'blur', 'Reset motion settings'),
+      ('fa', 'آزمایشگاه توسعه', 'بلور', 'بازنشانی تنظیمات حرکت'),
     ]) {
       testWidgets('hidden lab opens, toggles, and resets in $locale', (
         tester,

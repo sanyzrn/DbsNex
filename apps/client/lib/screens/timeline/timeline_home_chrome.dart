@@ -243,6 +243,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
     final navigator = Navigator.of(context);
     final homeRoute = _route;
     var measureSmoothness = false;
+    NexMotionDiagnostic? measureMotion;
     final page = switch (action) {
       HomeMenuAction.profile => ProfileScreen(
         services: widget.services,
@@ -259,6 +260,12 @@ extension _TimelineHomeChrome on TimelineScreenState {
                 measureSmoothness = true;
                 navigator.popUntil((route) => identical(route, homeRoute));
               },
+        onMeasureMotion: homeRoute == null
+            ? null
+            : (kind) {
+                measureMotion = kind;
+                navigator.popUntil((route) => identical(route, homeRoute));
+              },
       ),
       HomeMenuAction.layout => null,
     };
@@ -271,9 +278,16 @@ extension _TimelineHomeChrome on TimelineScreenState {
           )
         : NexPageRoute<void>(builder: (_) => page);
     await navigator.push<void>(route);
-    if (measureSmoothness) {
+    if (measureSmoothness || measureMotion != null) {
       await route.completed;
-      if (mounted) await _measureSmoothness();
+      if (mounted) {
+        final motion = measureMotion;
+        if (motion != null) {
+          await _measureHomeMotion(motion);
+        } else {
+          await _measureSmoothness();
+        }
+      }
     }
     if (mounted) await _model.loadCommitments();
   }
@@ -580,9 +594,14 @@ Widget _homeTitle(
 /// At the end of the Cupertino exit the moving Settings surface can sit
 /// over the sky for several frames with only a sliver of its width visible.
 class _HomeSettingsRoute extends NexPageRoute<void> {
-  _HomeSettingsRoute({required super.builder, required this.preferences});
+  _HomeSettingsRoute({
+    required super.builder,
+    required this.preferences,
+    this.landscapeOverride,
+  });
 
   final NexPreferences preferences;
+  final bool? landscapeOverride;
 
   @override
   Widget buildTransitions(
@@ -599,7 +618,7 @@ class _HomeSettingsRoute extends NexPageRoute<void> {
         // entry, interactive swipe and all earlier slide positions untouched.
         if (t < .25 &&
             animation.status == AnimationStatus.reverse &&
-            preferences.showDamavand &&
+            (landscapeOverride ?? preferences.showDamavand) &&
             exit.transform(t) * width <= 2) {
           return 0;
         }

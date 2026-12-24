@@ -47,11 +47,13 @@ class RecurringScreen extends StatefulWidget {
     required this.services,
     this.asPlan = false,
     this.initialPlanEntryId,
+    this.diagnosticReadOnly = false,
   });
 
   final NexServices services;
   final bool asPlan;
   final String? initialPlanEntryId;
+  final bool diagnosticReadOnly;
 
   static Future<void> show(
     BuildContext context, {
@@ -119,7 +121,7 @@ class _RecurringScreenState extends State<RecurringScreen>
 
   Future<void> _load() async {
     final services = widget.services;
-    await services.releaseDueNotes();
+    if (!widget.diagnosticReadOnly) await services.releaseDueNotes();
     final (commitments, scheduled) = await (
       services.commitments(),
       services.scheduledNotes(),
