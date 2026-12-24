@@ -372,10 +372,10 @@ void main() {
       ),
     );
     await tester.tap(find.text('Open'));
-    // Start the route, then advance into the ease-out portion of the 300ms
+    // Start the route, then advance into the ease-out portion of the 260ms
     // sheet rise (t ≈ 0.25 -> easeOutCubic(0.25) ≈ 0.58).
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 75));
+    await tester.pump(const Duration(milliseconds: 65));
     expect(blur, findsOneWidget);
     final clip = tester.renderObject<RenderClipRect>(
       find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
@@ -434,11 +434,14 @@ void main() {
 
     // The exit's last frames fall back under the threshold, and the layer
     // drops out before the route is gone.
-    Navigator.of(tester.element(find.text('Depth sheet'))).pop();
+    final detailContext = tester.element(find.text('Depth sheet'));
+    final exit = ModalRoute.of(detailContext)!.reverseTransitionDuration;
+    Navigator.of(detailContext).pop();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+    // Sample the original relative progress, not the old 220ms duration.
+    await tester.pump(exit * (150 / 220));
     expect(blur, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(exit * (60 / 220));
     expect(blur, findsNothing);
     await tester.pumpAndSettle();
     expect(blur, findsNothing);

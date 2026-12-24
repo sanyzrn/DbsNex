@@ -104,6 +104,7 @@ void main() {
     'native plan escapes user words and adds no paragraph padding',
     () async {
       await NexDailyNudgeNative.configure({
+        'version': 2,
         'title': '  مرور\nامروز ',
         'fallback': ['\n  A <tag> & B\r\n\n  متن فارسی  \n'],
         'days': <String, Object?>{},
@@ -348,15 +349,17 @@ void main() {
           text: 'DO NOT REUSE THIS CACHE',
           dateKey: '2026-11-03',
         );
-        final note = (await h.db.captureText('urgent-plan'))!;
+        final note = (await h.db.captureText('daily-plan'))!;
+        await h.db.setDueAt(note.id, DateTime.now(), repeat: NoteRepeat.daily);
         await h.db.setNoteEmoji(note.id, '🔥');
         await h.preferences.setDailyNudge(true);
         expect(await h.services.updateDailyNudge(), isNull);
         expect(plans, hasLength(1));
+        expect(plans.last['version'], 2);
         final days = plans.last['days'] as Map<Object?, Object?>;
         for (final day in days.values.cast<Map<Object?, Object?>>()) {
           expect(day['ai'], isFalse);
-          expect((day['bodies'] as List).join(), contains('urgent-plan'));
+          expect((day['bodies'] as List).join(), contains('daily-plan'));
           expect(
             (day['bodies'] as List).join(),
             isNot(contains('DO NOT REUSE')),
@@ -369,6 +372,13 @@ void main() {
           reason: 'unchanged input does not reschedule',
         );
         await h.services.setNoteEmoji(note.id, null);
+        await h.services.updateDailyNudge();
+        expect(
+          plans,
+          hasLength(1),
+          reason: 'marks do not affect the native plan',
+        );
+        await h.db.setDueAt(note.id, null);
         await h.services.updateDailyNudge();
         expect(plans, hasLength(2));
         expect(

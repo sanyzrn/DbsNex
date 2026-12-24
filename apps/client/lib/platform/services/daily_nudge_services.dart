@@ -96,7 +96,6 @@ extension NexDailyNudgeServices on NexServices {
                             n.content,
                             n.caption,
                             n.updatedAt.toIso8601String(),
-                            n.hasFireMark,
                             n.dueAt?.toIso8601String(),
                             n.dueRepeat.name,
                             n.reminderAckedAt?.toIso8601String(),

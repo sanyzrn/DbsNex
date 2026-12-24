@@ -16,7 +16,6 @@ void main() {
     required String text,
     DateTime? dueAt,
     DateTime? updatedAt,
-    bool urgent = false,
     bool deleted = false,
     DateTime? aside,
     NoteType type = NoteType.text,
@@ -25,7 +24,6 @@ void main() {
     id: id,
     type: type,
     content: text,
-    emoji: urgent ? '🔥' : null,
     dueAt: dueAt,
     createdAt: (updatedAt ?? at).subtract(const Duration(days: 2)),
     updatedAt: updatedAt ?? at,
@@ -143,20 +141,19 @@ void main() {
     expect(attention.items.last.title, 'renew the insurance');
   });
 
-  test('urgent is kept beside the status, not instead of it', () {
-    // The brief counts an urgent overdue note as overdue; the nudge gives it
-    // its own first line. One note, two surfaces, and the boolean is what
-    // lets both be right.
-    final item = nexAttention([
-      note(
-        id: 'fire',
-        text: 'the alarm code',
-        urgent: true,
-        dueAt: at.subtract(const Duration(hours: 2)),
-      ),
-    ], now: at).items.single;
-    expect(item.kind, NexAttentionKind.overdue);
-    expect(item.urgent, isTrue);
+  test('decorative marks do not alter status, score or ledger', () {
+    final original = note(
+      id: 'fire',
+      text: 'the alarm code',
+      dueAt: at.subtract(const Duration(hours: 2)),
+    );
+    final plain = nexAttention([original], now: at);
+    for (final mark in NoteEmoji.all) {
+      final marked = nexAttention([original.copyWith(emoji: mark)], now: at);
+      expect(marked.items.single.kind, NexAttentionKind.overdue);
+      expect(marked.items.single.score, plain.items.single.score);
+      expect(nexAttentionLedger(marked), nexAttentionLedger(plain));
+    }
   });
 
   test('similar notes are grouped and never merged', () {

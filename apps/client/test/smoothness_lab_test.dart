@@ -53,17 +53,19 @@ void main() {
   }
 
   group('defaults, persistence, and backup exclusion', () {
-    test('defaults match production motion tokens', () {
+    test('note detail defaults are faster without changing other sheets', () {
       const defaults = NexSmoothnessLabConfig();
       expect(defaults.isDefault, isTrue);
       expect(defaults.depthEnabled, isTrue);
       expect(defaults.depthBlurEnabled, isTrue);
-      expect(defaults.openDurationMs, NexMotion.enter.inMilliseconds);
-      expect(defaults.closeDurationMs, NexMotion.exit.inMilliseconds);
+      expect(defaults.openDurationMs, 260);
+      expect(defaults.closeDurationMs, 180);
       expect(defaults.curve, NexSmoothnessCurve.current);
       expect(defaults.openCurve, NexMotion.curve);
       expect(defaults.reverseCurve, NexMotion.sheet.reverseCurve);
-      expect(defaults.sheetAnimationStyle, same(NexMotion.sheet));
+      expect(defaults.sheetAnimationStyle.duration?.inMilliseconds, 260);
+      expect(defaults.sheetAnimationStyle.reverseDuration?.inMilliseconds, 180);
+      expect(defaults.sheetAnimationStyle.curve, NexMotion.sheet.curve);
       expect(defaults.loadMode, NexDetailLoadMode.immediate);
     });
 
@@ -102,6 +104,8 @@ void main() {
 
       await reloaded.resetSmoothnessLab();
       expect(reloaded.smoothnessLab.isDefault, isTrue);
+      expect(reloaded.smoothnessLab.openDurationMs, 260);
+      expect(reloaded.smoothnessLab.closeDurationMs, 180);
     });
   });
 

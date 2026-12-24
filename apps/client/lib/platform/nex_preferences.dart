@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart'
@@ -228,8 +229,9 @@ class NexPreferences extends _PreferencesStore
       !key.startsWith('sync.beta.') &&
       // A folder grant belongs to the phone that was given it.
       !key.startsWith('backup_folder.') &&
-      // Temporary diagnostic controls stay local to the device.
-      !key.startsWith('lab.smoothness.');
+      // Temporary diagnostic controls and shuffle history stay local.
+      !key.startsWith('lab.smoothness.') &&
+      key != _AppearancePreferences._randomThemeBagKey;
 
   @override
   Map<String, dynamic> backupSettings() {

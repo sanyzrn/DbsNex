@@ -54,11 +54,9 @@ void main() {
         expect(system, contains('Never call a completed goal unfinished'));
         expect(
           system,
-          contains(
-            'Prioritise notes marked URGENT, then notes with reminders, then ordinary',
-          ),
+          contains('Prioritise notes with reminders, then ordinary'),
         );
-        expect(system, contains('not a made-up deadline'));
+        expect(system, isNot(contains('URGENT')));
 
         if (style == NexBriefStyle.custom) {
           expect(system, contains('Report all completed habits'));

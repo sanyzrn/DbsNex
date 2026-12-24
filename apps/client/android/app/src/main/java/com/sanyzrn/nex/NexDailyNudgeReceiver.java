@@ -69,7 +69,8 @@ public final class NexDailyNudgeReceiver extends BroadcastReceiver {
      */
     public static boolean configure(Context context, String json) throws Exception {
         JSONObject plan = new JSONObject(json);
-        if (plan.optInt("version") != 1) throw new IllegalArgumentException("Unsupported daily plan");
+        if (!NexDailyDeliveryPolicy.supportsPlanVersion(plan.optInt("version")))
+            throw new IllegalArgumentException("Unsupported daily plan");
         // apply(), not commit(): the caller is a MethodChannel handler on the
         // main thread, and this value is handed straight to schedule() below,
         // so nothing waits on the disk write. A failure here cannot happen
@@ -174,6 +175,10 @@ public final class NexDailyNudgeReceiver extends BroadcastReceiver {
             if (json == null) return;
             JSONObject plan = new JSONObject(json);
             if (!flutter(context).getBoolean("flutter.nudge.on", false)) { cancel(context); return; }
+            // An upgrade can receive an alarm before the next app launch.
+            // Never deliver old fire-priority content; launch replaces the
+            // plan without changing the saved nudge settings or receipts.
+            if (!NexDailyDeliveryPolicy.supportsPlanVersion(plan.optInt("version"))) return;
             if (FIRE.equals(action) || RETRY.equals(action)) {
                 try {
                     deliver(context, plan, RETRY.equals(action));

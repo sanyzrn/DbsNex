@@ -203,6 +203,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutConsoleSections => 'Sections';
 
   @override
+  String get layoutRandomTheme => 'Random theme';
+
+  @override
   String get layoutShowSection => 'On the home screen';
 
   @override

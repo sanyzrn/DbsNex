@@ -200,6 +200,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get layoutConsoleSections => 'اجزا';
 
   @override
+  String get layoutRandomTheme => 'تم تصادفی';
+
+  @override
   String get layoutShowSection => 'روی صفحه‌ی اصلی';
 
   @override

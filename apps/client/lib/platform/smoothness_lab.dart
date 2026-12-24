@@ -52,8 +52,8 @@ class NexSmoothnessLabConfig {
     this.loadMode = NexDetailLoadMode.immediate,
   });
 
-  static const int defaultOpenDurationMs = 300;
-  static const int defaultCloseDurationMs = 220;
+  static const int defaultOpenDurationMs = 260;
+  static const int defaultCloseDurationMs = 180;
   static const int minDurationMs = 150;
   static const int maxDurationMs = 450;
   static const int durationStepMs = 10;
@@ -87,19 +87,14 @@ class NexSmoothnessLabConfig {
     NexSmoothnessCurve.softerEnd => Curves.easeOutQuint,
   };
 
-  AnimationStyle get sheetAnimationStyle {
-    if (openDurationMs == defaultOpenDurationMs &&
-        closeDurationMs == defaultCloseDurationMs &&
-        curve == NexSmoothnessCurve.current) {
-      return NexMotion.sheet;
-    }
-    return AnimationStyle(
-      duration: Duration(milliseconds: openDurationMs),
-      reverseDuration: Duration(milliseconds: closeDurationMs),
-      curve: openCurve,
-      reverseCurve: reverseCurve,
-    );
-  }
+  // Note details use their own quicker timing, while other sheets retain
+  // NexMotion.sheet. Respect saved diagnostic overrides and the shared curve.
+  AnimationStyle get sheetAnimationStyle => AnimationStyle(
+    duration: Duration(milliseconds: openDurationMs),
+    reverseDuration: Duration(milliseconds: closeDurationMs),
+    curve: openCurve,
+    reverseCurve: reverseCurve,
+  );
 
   NexSmoothnessLabConfig copyWith({
     bool? depthEnabled,

@@ -1226,7 +1226,7 @@ void _recapGroup() {
         // stopped being: somebody opening the app is checking whether anything
         // is waiting on them, not reading an essay about their week.
         expect(prompt, contains('One thing per line'));
-        expect(prompt, contains('Urgent notes first, then reminders'));
+        expect(prompt, contains('Reminders first, then what is unfinished'));
         expect(
           prompt,
           contains('Within reminders, prefer overdue and upcoming'),

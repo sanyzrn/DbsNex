@@ -55,8 +55,8 @@ void main() {
         of: card,
         matching: find.textContaining('filler note number 1'),
       ),
-      findsOneWidget,
-      reason: 'an urgent note beyond the window outranks filler',
+      findsNothing,
+      reason: 'a decorative mark does not outrank the newer notes',
     );
     await tester.pumpWidget(const SizedBox());
   });

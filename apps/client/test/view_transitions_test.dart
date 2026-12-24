@@ -99,7 +99,7 @@ void main() {
   }) async {
     final choice = find.byKey(ValueKey('layout-$key'));
     if (choice.evaluate().isNotEmpty) return;
-    final group = key.split('-').first;
+    final group = key.startsWith('density-') ? 'view' : key.split('-').first;
     await tester.tap(find.byKey(ValueKey('layout-console-$group')));
     if (settle) {
       await tester.pumpAndSettle();

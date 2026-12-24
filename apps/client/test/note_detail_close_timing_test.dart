@@ -10,7 +10,7 @@ import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
 
-/// The exit animation's 220ms are the screen's own. Nothing that rebuilds
+/// The exit animation's 180ms are the screen's own. Nothing that rebuilds
 /// rows — a post-close row read, the timeline refresh its answer can decide
 /// on, the refresh a collection always issues — belongs inside them: a
 /// rebuild behind the falling sheet is a dropped frame in exactly the frames

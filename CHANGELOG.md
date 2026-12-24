@@ -4,7 +4,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.14.1
+
 - **Note details** — The blurred background catches up after changes, and tag buttons are easier to tap.
+- **Note details** — Faster opening and closing motion, with the original curves and effects preserved.
+- **Landscape** — Fixed a brief white edge when returning from Settings and white margins when the Home screen recedes.
+- **Card marks** — All emoji marks are decorative; the fire mark no longer changes recap or daily nudge priority.
+- **Screen layout** — View and card size share a control, the redundant text-size control is gone, and Random theme chooses a fresh combination of theme and appearance mode.
 
 ## v2.14.0
 

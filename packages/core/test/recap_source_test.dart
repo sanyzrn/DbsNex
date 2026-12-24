@@ -94,7 +94,7 @@ void main() {
     },
   );
 
-  test('urgent notes lead reminders, including ones beyond the horizon', () {
+  test('marks do not outrank reminders, even beyond the horizon', () {
     final notes = [
       note(id: 'ordinary', content: 'a new thought'),
       note(
@@ -111,21 +111,23 @@ void main() {
       ),
     ];
     expect(nexRecapNoteIds(notes, now: now), [
-      'urgent',
       'reminder',
       'ordinary',
+      'urgent',
     ]);
-    expect(linesOf(notes).first, contains('URGENT text'));
-    expect(nexRecapNoteIds(notes, now: now, limit: 1), ['urgent']);
+    expect(linesOf(notes).join('\n'), isNot(contains('URGENT')));
+    expect(nexRecapNoteIds(notes, now: now, limit: 1), ['reminder']);
   });
 
-  test('an urgency change invalidates the source fingerprint', () {
+  test('all decorative marks preserve the source fingerprint', () {
     final ordinary = note(id: 'one', content: 'the same note');
-    final urgent = ordinary.copyWith(emoji: '🔥');
-    expect(
-      nexRecapSource([ordinary], now: now, forFingerprint: true),
-      isNot(nexRecapSource([urgent], now: now, forFingerprint: true)),
-    );
+    for (final mark in NoteEmoji.all) {
+      final marked = ordinary.copyWith(emoji: mark);
+      expect(
+        nexRecapSource([ordinary], now: now, forFingerprint: true),
+        nexRecapSource([marked], now: now, forFingerprint: true),
+      );
+    }
   });
 
   test('a note that is due is first, however old it is', () {
