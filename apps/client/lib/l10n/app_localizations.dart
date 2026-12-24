@@ -12997,6 +12997,552 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Home needs more scrollable content to compare the two Landscape settings.'**
   String get smoothnessLabScrollUnavailable;
+
+  /// No description provided for @calendarSecondaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show secondary date'**
+  String get calendarSecondaryTitle;
+
+  /// No description provided for @calendarSecondarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the matching Gregorian or Persian date softly beside the primary date in Plan'**
+  String get calendarSecondarySubtitle;
+
+  /// No description provided for @plannerViewFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get plannerViewFlow;
+
+  /// No description provided for @plannerViewTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get plannerViewTimeline;
+
+  /// No description provided for @plannerNextUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next'**
+  String get plannerNextUp;
+
+  /// No description provided for @plannerNowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get plannerNowLabel;
+
+  /// No description provided for @plannerAllClear.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear'**
+  String get plannerAllClear;
+
+  /// No description provided for @plannerNoTimedItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No timed items left today'**
+  String get plannerNoTimedItems;
+
+  /// No description provided for @plannerLoadFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get plannerLoadFree;
+
+  /// No description provided for @plannerLoadLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get plannerLoadLight;
+
+  /// No description provided for @plannerLoadBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get plannerLoadBalanced;
+
+  /// No description provided for @plannerLoadHeavy.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy'**
+  String get plannerLoadHeavy;
+
+  /// No description provided for @plannerHoursFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{span} open'**
+  String plannerHoursFree(String span);
+
+  /// No description provided for @plannerFreeSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'{span} free'**
+  String plannerFreeSlot(String span);
+
+  /// No description provided for @plannerScheduleHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add here'**
+  String get plannerScheduleHere;
+
+  /// No description provided for @plannerAllDayModules.
+  ///
+  /// In en, this message translates to:
+  /// **'All-day & tools'**
+  String get plannerAllDayModules;
+
+  /// No description provided for @plannerTomorrowPeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get plannerTomorrowPeek;
+
+  /// No description provided for @plannerTomorrowEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Open day'**
+  String get plannerTomorrowEmpty;
+
+  /// No description provided for @plannerTomorrowJump.
+  ///
+  /// In en, this message translates to:
+  /// **'Open tomorrow'**
+  String get plannerTomorrowJump;
+
+  /// No description provided for @plannerQuietDay.
+  ///
+  /// In en, this message translates to:
+  /// **'A quiet, open day'**
+  String get plannerQuietDay;
+
+  /// No description provided for @plannerQuietDayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add a reminder, recurring item, or scheduled note.'**
+  String get plannerQuietDayHint;
+
+  /// No description provided for @plannerModuleDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool due'**
+  String get plannerModuleDue;
+
+  /// No description provided for @plannerModulesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get plannerModulesLabel;
+
+  /// No description provided for @plannerModulesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load some tools · Retry'**
+  String get plannerModulesRetry;
+
+  /// No description provided for @plannerPrivateItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Private item'**
+  String get plannerPrivateItem;
+
+  /// No description provided for @plannerPrivateCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} private item(s)'**
+  String plannerPrivateCount(int count);
+
+  /// No description provided for @plannerOpenModule.
+  ///
+  /// In en, this message translates to:
+  /// **'Open tool'**
+  String get plannerOpenModule;
+
+  /// No description provided for @plannerDueSensitiveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial, health, and tool dates are excluded from bulk or automatic moves. Open the tool to update them.'**
+  String get plannerDueSensitiveNote;
+
+  /// No description provided for @plannerConflictCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} overlap'**
+  String plannerConflictCount(int count);
+
+  /// No description provided for @plannerConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Time overlaps'**
+  String get plannerConflictTitle;
+
+  /// No description provided for @plannerConflictSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review overlapping plans. Nothing moves without your confirmation.'**
+  String get plannerConflictSubtitle;
+
+  /// No description provided for @plannerConflictProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains a protected or tool date — update it inside its tool.'**
+  String get plannerConflictProtected;
+
+  /// No description provided for @plannerConflictSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested slot: {when}'**
+  String plannerConflictSuggested(String when);
+
+  /// No description provided for @plannerConflictMoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to {time}'**
+  String plannerConflictMoveAction(String time);
+
+  /// No description provided for @plannerConflictMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {when}'**
+  String plannerConflictMoved(String when);
+
+  /// No description provided for @plannerConflictNoSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'No open slot found today.'**
+  String get plannerConflictNoSlot;
+
+  /// No description provided for @plannerOverdueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} overdue'**
+  String plannerOverdueCount(int count);
+
+  /// No description provided for @plannerOverdueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue review'**
+  String get plannerOverdueTitle;
+
+  /// No description provided for @plannerOverdueSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which items to bring forward. Sensitive and tool dates stay untouched.'**
+  String get plannerOverdueSubtitle;
+
+  /// No description provided for @plannerOverdueMovableHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be rescheduled'**
+  String get plannerOverdueMovableHeading;
+
+  /// No description provided for @plannerOverdueProtectedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected & tool dates'**
+  String get plannerOverdueProtectedHeading;
+
+  /// No description provided for @plannerOverdueMoveSelectedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Move selected to today'**
+  String get plannerOverdueMoveSelectedToday;
+
+  /// No description provided for @plannerOverdueMoveSelectedTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Move selected to tomorrow'**
+  String get plannerOverdueMoveSelectedTomorrow;
+
+  /// No description provided for @plannerOverdueMoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {count} item(s) to {target}?'**
+  String plannerOverdueMoveConfirm(int count, String target);
+
+  /// No description provided for @plannerOverdueMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count} item(s)'**
+  String plannerOverdueMoved(int count);
+
+  /// No description provided for @plannerOverdueNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing overdue right now.'**
+  String get plannerOverdueNone;
+
+  /// No description provided for @plannerQuickAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New plan'**
+  String get plannerQuickAddTitle;
+
+  /// No description provided for @plannerQuickAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Tomorrow 5pm call Sam'**
+  String get plannerQuickAddHint;
+
+  /// No description provided for @plannerQuickAddTypeReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder'**
+  String get plannerQuickAddTypeReminder;
+
+  /// No description provided for @plannerQuickAddTypeRecurring.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring'**
+  String get plannerQuickAddTypeRecurring;
+
+  /// No description provided for @plannerQuickAddTypeScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled note'**
+  String get plannerQuickAddTypeScheduled;
+
+  /// No description provided for @plannerQuickAddSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to plan'**
+  String get plannerQuickAddSubmit;
+
+  /// No description provided for @plannerQuickAddSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to plan'**
+  String get plannerQuickAddSaved;
+
+  /// No description provided for @plannerQuickAddEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a short title first.'**
+  String get plannerQuickAddEmpty;
+
+  /// No description provided for @plannerQuickAddTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get plannerQuickAddTime;
+
+  /// No description provided for @plannerQuickAddDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get plannerQuickAddDate;
+
+  /// No description provided for @plannerQuickAddRepeatDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day'**
+  String get plannerQuickAddRepeatDaily;
+
+  /// No description provided for @plannerQuickAddRepeatWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Every week'**
+  String get plannerQuickAddRepeatWeekly;
+
+  /// No description provided for @plannerQuickAddRepeatOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Once'**
+  String get plannerQuickAddRepeatOnce;
+
+  /// No description provided for @plannerRescheduleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move plan'**
+  String get plannerRescheduleTitle;
+
+  /// No description provided for @plannerReschedulePlusHour.
+  ///
+  /// In en, this message translates to:
+  /// **'+1 hour'**
+  String get plannerReschedulePlusHour;
+
+  /// No description provided for @plannerRescheduleTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight'**
+  String get plannerRescheduleTonight;
+
+  /// No description provided for @plannerRescheduleTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get plannerRescheduleTomorrow;
+
+  /// No description provided for @plannerRescheduleNextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get plannerRescheduleNextWeek;
+
+  /// No description provided for @plannerRescheduleFirstFree.
+  ///
+  /// In en, this message translates to:
+  /// **'First open slot'**
+  String get plannerRescheduleFirstFree;
+
+  /// No description provided for @plannerReschedulePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick date & time'**
+  String get plannerReschedulePick;
+
+  /// No description provided for @plannerRescheduleConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm move'**
+  String get plannerRescheduleConfirmTitle;
+
+  /// No description provided for @plannerRescheduleConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Move “{title}” from {from} to {to}?'**
+  String plannerRescheduleConfirmBody(String title, String from, String to);
+
+  /// No description provided for @plannerMoveConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get plannerMoveConfirmButton;
+
+  /// No description provided for @plannerKeepButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get plannerKeepButton;
+
+  /// No description provided for @plannerManageRecurring.
+  ///
+  /// In en, this message translates to:
+  /// **'All recurring items'**
+  String get plannerManageRecurring;
+
+  /// No description provided for @plannerManageScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'All scheduled notes'**
+  String get plannerManageScheduled;
+
+  /// No description provided for @plannerExpandCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Open month calendar'**
+  String get plannerExpandCalendar;
+
+  /// No description provided for @plannerNextWeekJump.
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get plannerNextWeekJump;
+
+  /// No description provided for @plannerMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get plannerMorning;
+
+  /// No description provided for @plannerAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon'**
+  String get plannerAfternoon;
+
+  /// No description provided for @plannerEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get plannerEvening;
+
+  /// No description provided for @plannerProgressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String plannerProgressLabel(int done, int total);
+
+  /// No description provided for @plannerDurationMin.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String plannerDurationMin(int minutes);
+
+  /// No description provided for @plannerActionDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get plannerActionDone;
+
+  /// No description provided for @plannerActionReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get plannerActionReview;
+
+  /// No description provided for @plannerActionMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get plannerActionMove;
+
+  /// No description provided for @plannerJumpToToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get plannerJumpToToday;
+
+  /// No description provided for @plannerOpenItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get plannerOpenItem;
+
+  /// No description provided for @plannerQuickAddRepeatMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Every month'**
+  String get plannerQuickAddRepeatMonthly;
+
+  /// No description provided for @plannerQuickAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this plan. Please try again.'**
+  String get plannerQuickAddFailed;
+
+  /// No description provided for @plannerOverdueSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{moved} moved; {skipped} stayed (no open slot or changed)'**
+  String plannerOverdueSkipped(int moved, int skipped);
+
+  /// No description provided for @plannerMoveConflictChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This item changed or is no longer available. Refreshed.'**
+  String get plannerMoveConflictChanged;
+
+  /// No description provided for @plannerDoneOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Done opens {time}'**
+  String plannerDoneOpens(String time);
+
+  /// No description provided for @plannerRecurringUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring item updated'**
+  String get plannerRecurringUpdated;
+
+  /// No description provided for @plannerUndoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not undo because this item changed or its previous time has passed.'**
+  String get plannerUndoUnavailable;
 }
 
 class _AppLocalizationsDelegate

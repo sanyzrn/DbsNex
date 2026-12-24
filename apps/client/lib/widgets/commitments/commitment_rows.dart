@@ -697,7 +697,8 @@ extension _CommitmentList on _RecurringScreenState {
       case PlanEntryKind.dailyNudge:
         await _openPlanNudge();
       case PlanEntryKind.loanDue:
-        break; // Loans are never included in the widget snapshot.
+      case PlanEntryKind.moduleDue:
+        break; // Loans and module records never enter the widget snapshot.
     }
   }
 

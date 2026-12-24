@@ -3,6 +3,7 @@ import '../platform/plan_widget_snapshot.dart';
 import 'plan_calendar_model.dart';
 import 'plan_loan_dues.dart';
 import 'plan_calendar_sheets.dart';
+import 'planner/plan_hub.dart';
 import 'recurring_attachments.dart';
 import 'recurring_calendar.dart';
 import 'recurring_options.dart';
@@ -541,6 +542,12 @@ class _RecurringScreenState extends State<RecurringScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.asPlan) {
+      return PlanHub(
+        services: widget.services,
+        initialPlanEntryId: widget.initialPlanEntryId,
+      );
+    }
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final source = _all;

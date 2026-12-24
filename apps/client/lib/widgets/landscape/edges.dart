@@ -11,6 +11,7 @@ class LandscapeEdges {
       _shift = 0,
       _opacity = 0,
       _bleed = 0;
+  late Color _base;
   bool _flip = false;
   bool get visible => _opacity > 0;
 
@@ -19,12 +20,14 @@ class LandscapeEdges {
     required double corner,
     required double shift,
     required double opacity,
+    required Color base,
     required bool flip,
   }) {
     _height = height;
     _corner = corner;
     _shift = shift;
     _opacity = opacity;
+    _base = base;
     _flip = flip;
   }
 
@@ -80,12 +83,19 @@ class LandscapeEdges {
             r.bottom - _shift,
           )
         : r.shift(Offset(_bleed, -_shift));
-    final paint = Paint()
-      ..shader = shader
-      ..color = Colors.white.withValues(alpha: _opacity);
+    final paint = Paint()..shader = shader;
     if (hole == null) {
+      // The clamped Home snapshot already contains the faded sky. Replace
+      // it with terrain faded once against the same base, in this draw.
+      if (_opacity < 1) {
+        paint.colorFilter = ColorFilter.mode(
+          _base.withValues(alpha: 1 - _opacity),
+          BlendMode.srcOver,
+        );
+      }
       canvas.drawRect(local(rect), paint);
     } else {
+      paint.color = Colors.white.withValues(alpha: _opacity);
       canvas.drawDRRect(
         RRect.fromRectAndRadius(local(rect), Radius.zero),
         RRect.fromRectAndCorners(
@@ -129,7 +139,7 @@ class _SkyEdges extends CustomPainter {
     // The lower corners of the Home header extend past its nominal bottom.
     // Keep the extension through those corners, not a straight cut above them.
     final bottom = (scene._height + scene._corner).clamp(0.0, size.height);
-    if (bottom <= 0) return;
+    if (bottom <= pixel || width <= 2 * pixel) return;
     final outer = Rect.fromLTRB(-side, -dy / scale, width + side, bottom);
     final inner = Rect.fromLTRB(pixel, pixel, width - pixel, bottom);
     void drawMargin(Rect outer, Rect inner, Radius corner, Paint paint) {

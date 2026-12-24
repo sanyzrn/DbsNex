@@ -11,9 +11,9 @@ import 'package:nex_client/platform/os_capture_bridge.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 import 'package:nex_client/widgets/commitments_sheet.dart';
-import 'package:nex_client/widgets/recurring_calendar.dart';
 
 import 'support/nex_harness.dart';
+import 'support/planner_navigation.dart';
 
 class _WidgetCamera extends ImagePickerPlatform {
   ImageSource? requested;
@@ -154,11 +154,7 @@ void main() {
       tester.widget<RecurringScreen>(find.byType(RecurringScreen)).asPlan,
       isTrue,
     );
-    expect(find.byType(RecurringCalendar), findsOneWidget);
-    final today = tester.widget<IconButton>(
-      find.byKey(const ValueKey('plan-jump-today')),
-    );
-    expect(today.onPressed, isNull);
+    expectPlannerToday(tester, solar: services.solarCalendar);
     await tester.pumpWidget(const SizedBox());
   });
 

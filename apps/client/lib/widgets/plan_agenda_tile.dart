@@ -42,7 +42,7 @@ class PlanAgendaTile extends StatelessWidget {
     final accent = entry.isOverdue ? scheme.error : style.color;
     final muted = entry.isOptional || entry.isAdvanceAlert || entry.isDone;
 
-    final clock = entry.kind == PlanEntryKind.loanDue
+    final clock = entry.isDateOnly
         ? l10n.planDateOnly
         : nexDueClock(context, entry.at);
     final title = _headline(l10n);
@@ -227,6 +227,14 @@ class PlanAgendaTile extends StatelessWidget {
     if (entry.loanDue case final due?) {
       return due.lent ? l10n.planLoanReceivable : l10n.planLoanPayable;
     }
+    if (entry.moduleDue case final due?) {
+      if (due.isSensitive) {
+        return '${due.moduleTitle} · ${l10n.plannerPrivateItem}';
+      }
+      final label = due.label;
+      if (entry.title.isEmpty) return label ?? due.moduleTitle;
+      return label == null ? entry.title : '${entry.title} · $label';
+    }
     if (entry.title.isNotEmpty) return entry.title;
     final note = entry.note;
     if (note != null) return l10n.noteType(note.type.wireName);
@@ -314,6 +322,8 @@ class PlanAgendaTile extends StatelessWidget {
         return l10n.planArchiveReturnDetail;
       case PlanEntryKind.loanDue:
         return null;
+      case PlanEntryKind.moduleDue:
+        return entry.moduleDue?.moduleTitle;
       case PlanEntryKind.dailyNudge:
         return dailyNudgeMemories
             ? l10n.planNudgeWithMemories

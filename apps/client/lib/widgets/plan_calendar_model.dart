@@ -1,6 +1,6 @@
 import 'package:nex_core/nex_core.dart';
 
-/// Every kind of scheduled entry core Nex can place on the Plan calendar.
+/// Every kind of scheduled entry Nex can place on the Plan calendar.
 enum PlanEntryKind {
   recurring,
   scheduledNote,
@@ -8,16 +8,59 @@ enum PlanEntryKind {
   archiveReturn,
   dailyNudge,
   loanDue,
+  moduleDue,
 }
 
 /// Date-only loan metadata. No names or amounts enter the Plan model.
 typedef PlanLoanDue = ({String id, DateTime day, bool lent});
 
-/// Raw core Nex records fed into [buildPlanCalendarEntries].
+/// Projection of any active module's `duesBetween()` item into Plan.
+///
+/// When [isSensitive] is true (financial/health modules or `private: true`),
+/// consumers must never display [title] or money amounts in general surfaces;
+/// the model itself strips [title] before creating a [PlanAgendaEntry].
+class PlanModuleDue {
+  const PlanModuleDue({
+    required this.id,
+    required this.moduleId,
+    required this.moduleTitle,
+    required this.recordKind,
+    required this.recordId,
+    required this.at,
+    required this.kind,
+    this.title = '',
+    this.label,
+    this.isSensitive = false,
+    this.isDateOnly = true,
+    this.done = false,
+    this.passes = false,
+  });
+
+  final String id;
+  final String moduleId;
+  final String moduleTitle;
+  final String recordKind;
+  final String recordId;
+  final DateTime at;
+  final String kind;
+  final String title;
+  final String? label;
+  final bool isSensitive;
+  final bool isDateOnly;
+  final bool done;
+  final bool passes;
+
+  bool isOver(DateTime today) =>
+      done ||
+      (passes && at.isBefore(DateTime(today.year, today.month, today.day)));
+}
+
+/// Raw core Nex and active module records fed into [buildPlanCalendarEntries].
 class PlanCalendarData {
   const PlanCalendarData({
     this.commitments = const [],
     this.loanDues = const [],
+    this.moduleDues = const [],
     this.scheduledNotes = const [],
     this.reminderNotes = const [],
     this.archiveReturns = const [],
@@ -28,6 +71,7 @@ class PlanCalendarData {
 
   final List<NexCommitment> commitments;
   final List<PlanLoanDue> loanDues;
+  final List<PlanModuleDue> moduleDues;
   final List<ScheduledNote> scheduledNotes;
   final List<Note> reminderNotes;
   final List<Note> archiveReturns;
@@ -45,6 +89,7 @@ class PlanAgendaEntry {
     required this.title,
     this.commitment,
     this.loanDue,
+    this.moduleDue,
     this.note,
     this.scheduledNote,
     this.isNextOccurrence = false,
@@ -66,13 +111,20 @@ class PlanAgendaEntry {
   /// Local date and wall-clock time this entry falls on.
   final DateTime at;
 
-  /// Human-readable headline (empty when a media/file note has no text yet).
+  /// Human-readable headline (empty when a media/file note has no text yet,
+  /// or when a sensitive module item is masked for privacy).
   final String title;
 
   final NexCommitment? commitment;
   final PlanLoanDue? loanDue;
+  final PlanModuleDue? moduleDue;
   final Note? note;
   final ScheduledNote? scheduledNote;
+
+  bool get isDateOnly =>
+      kind == PlanEntryKind.loanDue || (moduleDue?.isDateOnly ?? false);
+
+  bool get isPrivateModuleItem => moduleDue?.isSensitive ?? false;
 
   /// True only for a recurring item's active [NexCommitment.dueAt] occurrence,
   /// which is the one that can be moved, snoozed or skipped.
@@ -377,6 +429,29 @@ Map<DateTime, List<PlanAgendaEntry>> buildPlanCalendarEntries(
         title: '',
         loanDue: due,
         isOverdue: due.day.isBefore(today),
+      ),
+    );
+  }
+
+  final seenModuleDues = <String>{};
+  for (final due in data.moduleDues) {
+    if (due.isOver(today)) continue;
+    final key = '${due.moduleId}:${due.id}';
+    if (!seenModuleDues.add(key)) continue;
+    final at = due.at.toLocal();
+    if (!inRange(at)) continue;
+    final day = _dateOnly(at);
+    // Keep sensitive module titles completely out of the shared agenda entry.
+    final safeTitle = due.isSensitive ? '' : due.title.trim();
+    add(
+      PlanAgendaEntry(
+        id: 'module:$key',
+        kind: PlanEntryKind.moduleDue,
+        at: at,
+        title: safeTitle,
+        moduleDue: due,
+        isDone: due.done,
+        isOverdue: !due.passes && day.isBefore(today),
       ),
     );
   }
