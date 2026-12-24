@@ -91,6 +91,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
                               : _FilterButton(
                                   inField: true,
                                   ink: ink.toolbar(scheme.onSurfaceVariant),
+                                  shadows: ink.shadows,
                                   active: _model.filtering,
                                   onPressed: () {
                                     if (_claimedByOverlay()) {
@@ -115,7 +116,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
             widget.onLock != null)
           IconButton(
             tooltip: l10n.securityLockNow,
-            icon: const Icon(Icons.lock_outline),
+            icon: Icon(Icons.lock_outline, shadows: ink.shadows),
             onPressed: () {
               if (widget.preferences.haptics) HapticFeedback.mediumImpact();
               widget.onLock!.call();
@@ -128,7 +129,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
         if (!widget.preferences.showSearchField && !_searching)
           IconButton(
             tooltip: l10n.search,
-            icon: const Icon(Icons.search),
+            icon: Icon(Icons.search, shadows: ink.shadows),
             // Not in the middle of picking notes (2.8.6).
             onPressed: _selecting ? null : () => unawaited(revealSearch()),
           ),
@@ -138,6 +139,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
           _FilterButton(
             buttonKey: const ValueKey('home-filter-in-bar'),
             ink: ink.toolbar(scheme.onSurfaceVariant),
+            shadows: ink.shadows,
             inField: true,
             enabled: !_selecting,
             active: desktop
@@ -154,7 +156,10 @@ extension _TimelineHomeChrome on TimelineScreenState {
           if (desktop)
             IconButton(
               tooltip: l10n.layoutTitle,
-              icon: const Icon(Icons.dashboard_customize_outlined),
+              icon: Icon(
+                Icons.dashboard_customize_outlined,
+                shadows: ink.shadows,
+              ),
               onPressed: _selecting ? null : () => unawaited(_openHomeLayout()),
             )
           else
@@ -213,10 +218,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
                 ),
                 name: prefs.displayName?.trim() ?? '',
                 size: 40,
-                ring: BorderSide(
-                  color: ink.toolbar(Theme.of(context).colorScheme.surface),
-                  width: 4 - 2.5 * ink.amount,
-                ),
+                ring: ink.profileRing(Theme.of(context).colorScheme.surface),
               ),
             ),
           ),
@@ -541,6 +543,7 @@ Widget _homeTitle(
               child: _WordmarkTile(
                 onTap: onTap,
                 ink: ink.toolbar(NexBrand.ink(theme.brightness)),
+                shadow: ink.shadows?.first,
                 accent: Color.lerp(
                   scheme.primary,
                   ink.colors?.toolbar ?? scheme.primary,

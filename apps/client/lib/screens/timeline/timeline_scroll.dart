@@ -6,6 +6,7 @@ part of '../timeline_screen.dart';
 mixin _TimelineScrollFields on _TimelineStateBase {
   final ValueNotifier<int> _frameReclip = ValueNotifier<int>(0);
   double? _lastClipTagTop;
+  double? _recapClipLimit;
   double _lastClipScrollOffset = 0;
   double? _tagPinOffset;
 

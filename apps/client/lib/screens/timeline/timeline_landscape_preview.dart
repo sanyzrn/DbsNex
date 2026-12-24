@@ -108,11 +108,8 @@ class _HomeLandscapePreviewState extends State<HomeLandscapePreview> {
                                             photo: null,
                                             name: '',
                                             size: 40,
-                                            ring: BorderSide(
-                                              color: ink.toolbar(
-                                                scheme.surface,
-                                              ),
-                                              width: 1.5,
+                                            ring: ink.profileRing(
+                                              scheme.surface,
                                             ),
                                           ),
                                         ),

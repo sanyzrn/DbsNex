@@ -21,7 +21,7 @@ extension _CaptureSettle on _CaptureSheetState {
       if (source == null) return;
       noteId = source.id;
       persisted = _persistedWire = source.content ?? '';
-      if (source.dueAt != null) {
+      if (source.dueAt != null && mounted && !_disposed) {
         _set(() => hasReminder = true);
       }
     } catch (error) {
@@ -213,13 +213,13 @@ extension _CaptureSettle on _CaptureSheetState {
     }
   }
 
-  Future<void> _retireDraft(String? id) async {
+  Future<void> _retireDraft(String? id, {bool discard = false}) async {
     final journal = widget.services.captureJournal;
     journal.complete(_draftId);
     if (id != null) {
       // Do not let a pending plain-text journal replay after its receipt is
       // purged. Keep the Link checkpoint until both removals succeed.
-      if (_kind == CaptureKind.link) await journal.flush();
+      if (discard || _kind == CaptureKind.link) await journal.flush();
       for (var attempt = 0; ; attempt++) {
         try {
           await widget.services.deleteNote(id, refresh: false);

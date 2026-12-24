@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'nex_brand.dart';
 
 /// How tall the search field's sliver is: the field itself plus its padding.
 const nexSearchHeaderExtent = nexMinTapTarget + NexSpacing.md * 2;
@@ -391,6 +392,7 @@ class NexSearchPill extends StatelessWidget {
                       if (showIcon) ...[
                         Icon(
                           Icons.search,
+                          shadows: nexSkyShadows(landscapeInk, landscapeAmount),
                           size: 20,
                           color: Color.lerp(
                             _ink(scheme.onSurfaceVariant),
@@ -474,6 +476,10 @@ class NexSearchPill extends StatelessWidget {
                                                     .textTheme
                                                     .bodyMedium
                                                     ?.copyWith(
+                                                      shadows: nexSkyShadows(
+                                                        landscapeInk,
+                                                        landscapeAmount,
+                                                      ),
                                                       color: _ink(
                                                         scheme.onSurfaceVariant,
                                                       ),
