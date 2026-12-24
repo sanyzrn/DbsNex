@@ -111,12 +111,14 @@ void main() {
     }
   });
 
-  for (final rtl in [true, false]) {
-    testWidgets('no Settings sliver or pale depth gutters (rtl=$rtl)', (
-      tester,
-    ) async {
-      const ratio = 1.5;
-      tester.view.physicalSize = const Size(576, 1280);
+  for (final (rtl, ratio) in [
+    for (final rtl in [true, false])
+      for (final ratio in [1.5, 2.5]) (rtl, ratio),
+  ]) {
+    testWidgets('landscape edges (rtl=$rtl, DPR=$ratio)', (tester) async {
+      tester.view.physicalSize = ratio == 1.5
+          ? const Size(576, 1280)
+          : const Size(1080, 2340);
       tester.view.devicePixelRatio = ratio;
       addTearDown(tester.view.reset);
       final h = await NexTestHarness.create();
@@ -146,15 +148,19 @@ void main() {
 
       // Sample the composited app. A snapshot of just the scene would miss
       // both the outgoing route on top and the page underneath the retreat.
-      Future<void> checkEdges() async {
+      Future<void> checkEdges([String phase = 'depth']) async {
         final pixels = await tester.runAsync(() async {
-          final image = await layer.toImage(pixelRatio: ratio);
+          final image = await (layer.debugLayer! as OffsetLayer).toImage(
+            Rect.fromLTWH(0, 0, layer.size.width, 321 / ratio),
+            pixelRatio: ratio,
+          );
           try {
             final data = (await image.toByteData())!;
             return [
               for (final y in [0, 5, 90, 320])
-                for (final x in [0, 1, 2, 575, 574, 573])
-                  data.getUint8(4 * (y * image.width + x)),
+                for (var i = 0; i < 4; i++)
+                  for (final x in [i, image.width - i - 1])
+                    data.getUint8(4 * (y * image.width + x)),
               data.getUint8(4 * (image.width ~/ 2)),
             ];
           } finally {
@@ -164,22 +170,59 @@ void main() {
         expect(
           pixels,
           everyElement(lessThan(140)),
-          reason: 'night sky on light theme',
+          reason: 'night sky on light theme, $phase',
         );
       }
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
       final settings = find.byType(SettingsSheet);
-      Navigator.of(tester.element(settings)).pop();
-      await tester.pump();
-      // The unmodified slide left 2.52, 1.25 and 0.22 physical pixels.
-      await tester.pump(const Duration(microseconds: 183326));
-      for (var i = 0; i < 3; i++) {
-        if (i > 0) await tester.pump(const Duration(microseconds: 16666));
-        final page = tester.getRect(settings);
-        expect(rtl ? page.right : 384 - page.left, closeTo(0, .001));
-        await checkEdges();
+      for (final swipe in [false, true]) {
+        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await tester.pumpAndSettle();
+        final width = layer.size.width;
+        if (swipe) {
+          final sign = rtl ? -1.0 : 1.0;
+          final gesture = await tester.startGesture(Offset(width / 2, 350));
+          await gesture.moveBy(Offset(sign * 30, 0));
+          await gesture.moveBy(Offset(sign * width * .45, 0));
+          await tester.pump();
+          await gesture.up();
+        } else {
+          Navigator.of(tester.element(settings)).pop();
+        }
+        await tester.pump();
+        expect(tester.widget<Damavand>(sky).holdFrame, isTrue);
+
+        // A swipe clears the screen early. Sample both sides of the drag
+        // reset (180 ms), the route dismissal (220 ms) and live frames.
+        var elapsed = 0;
+        for (final us in [
+          if (swipe) ...[
+            for (var i = 10; i <= 21; i++) i * 8333,
+            179000,
+            180000,
+            181000,
+          ],
+          for (var i = 22; i <= 26; i++) i * 8333,
+          220000,
+          for (var i = 1; i <= 18; i++) 220000 + i * 8333,
+        ]) {
+          await tester.pump(Duration(microseconds: us - elapsed));
+          elapsed = us;
+          final phase = 'swipe=$swipe, ${us}us';
+          await checkEdges(phase);
+          if (us < 220000) {
+            final page = tester.getRect(settings);
+            final visible = rtl ? page.right : width - page.left;
+            expect(
+              visible,
+              swipe ? lessThanOrEqualTo(.001) : closeTo(0, .001),
+              reason: phase,
+            );
+          }
+        }
+        expect(settings, findsNothing);
+        expect(tester.widget<Damavand>(sky).holdFrame, isFalse);
+        expect(tester.widget<Damavand>(sky).running, isTrue);
       }
       await tester.pumpAndSettle();
       await tester.tap(find.byType(NoteCard).first);
