@@ -485,6 +485,7 @@ class _RecurringCalendarState extends State<RecurringCalendar> {
       widget.onOpenLoanDue == null
           ? null
           : () => widget.onOpenLoanDue!(entry.loanDue!),
+    PlanEntryKind.moduleDue => null,
   };
 
   Widget _filterStrip(

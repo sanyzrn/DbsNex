@@ -48,17 +48,23 @@ void main() {
       );
 
       if (asPlan) {
-        final periodCard = find.byKey(const ValueKey('plan-jump-today'));
-        final initialTop = tester.getTopLeft(periodCard).dy;
-        await tester.drag(periodCard, const Offset(0, -100));
+        final weekRibbon = find.byKey(const ValueKey('plan-week-ribbon'));
+        final initialTop = tester.getTopLeft(weekRibbon).dy;
+        await tester.drag(weekRibbon, const Offset(0, -40));
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(periodCard).dy, lessThan(initialTop));
+        expect(tester.getTopLeft(weekRibbon).dy, lessThan(initialTop));
         expect(tester.getRect(title), titleBounds);
 
-        await tester.tap(find.byType(FloatingActionButton));
+        await tester.tap(find.byTooltip(l10n.moreActions));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.scheduledTitle), findsOneWidget);
-        expect(find.text(l10n.commitmentsTitle), findsOneWidget);
+        expect(find.text(l10n.plannerManageScheduled), findsOneWidget);
+        expect(find.text(l10n.plannerManageRecurring), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('plan-quick-add-fab')));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.plannerQuickAddTitle), findsOneWidget);
       }
     });
   }

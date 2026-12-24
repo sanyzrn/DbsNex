@@ -68,6 +68,12 @@ nexPlanKindStyle(BuildContext context, PlanEntryKind kind) {
       icon: Icons.swap_horiz_outlined,
       color: NexHue.slate.on(context),
     ),
+    PlanEntryKind.moduleDue => (
+      label: l10n.plannerModuleDue,
+      shortLabel: l10n.plannerModulesLabel,
+      icon: Icons.widgets_outlined,
+      color: NexHue.violet.on(context),
+    ),
     PlanEntryKind.dailyNudge => (
       label: l10n.nudgeTitle,
       shortLabel: l10n.nudgeTitle,

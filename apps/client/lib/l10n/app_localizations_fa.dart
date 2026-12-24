@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6997,9 +6996,12 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String timelineArrangeHint(String by) {
     String _temp0 = intl.Intl.selectLogic(by, {
-      'type': 'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
-      'tag': 'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
-      'other': 'جدیدترین‌ها بالا هستند. یادداشت‌های قدیمی‌تر بر اساس ماه دسته‌بندی می‌شوند.',
+      'type':
+          'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
+      'tag':
+          'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
+      'other':
+          'جدیدترین‌ها بالا هستند. یادداشت‌های قدیمی‌تر بر اساس ماه دسته‌بندی می‌شوند.',
     });
     return '$_temp0';
   }
@@ -8255,4 +8257,290 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get smoothnessLabScrollUnavailable =>
       'برای مقایسهٔ دو حالت چشم‌انداز، خانه باید محتوای قابل‌اسکرول بیشتری داشته باشد.';
+
+  @override
+  String get calendarSecondaryTitle => 'نمایش تاریخ دوم';
+
+  @override
+  String get calendarSecondarySubtitle =>
+      'نمایش کم‌رنگ تاریخ معادل میلادی یا شمسی کنار تاریخ اصلی در صفحهٔ برنامه';
+
+  @override
+  String get plannerViewFlow => 'جریان';
+
+  @override
+  String get plannerViewTimeline => 'خط زمان';
+
+  @override
+  String get plannerNextUp => 'برنامهٔ بعدی';
+
+  @override
+  String get plannerNowLabel => 'الان';
+
+  @override
+  String get plannerAllClear => 'همه انجام شد';
+
+  @override
+  String get plannerNoTimedItems => 'کار ساعت‌داری برای امروز باقی نمانده';
+
+  @override
+  String get plannerLoadFree => 'آزاد';
+
+  @override
+  String get plannerLoadLight => 'سبک';
+
+  @override
+  String get plannerLoadBalanced => 'متعادل';
+
+  @override
+  String get plannerLoadHeavy => 'شلوغ';
+
+  @override
+  String plannerHoursFree(String span) {
+    return '$span آزاد';
+  }
+
+  @override
+  String plannerFreeSlot(String span) {
+    return '$span وقت آزاد';
+  }
+
+  @override
+  String get plannerScheduleHere => 'ثبت اینجا';
+
+  @override
+  String get plannerAllDayModules => 'بی‌ساعت و ابزارها';
+
+  @override
+  String get plannerTomorrowPeek => 'فردا';
+
+  @override
+  String get plannerTomorrowEmpty => 'روز آزاد';
+
+  @override
+  String get plannerTomorrowJump => 'رفتن به فردا';
+
+  @override
+  String get plannerQuietDay => 'روزی آرام و آزاد';
+
+  @override
+  String get plannerQuietDayHint =>
+      'برای ثبت یادآور، کار تکرارشونده یا یادداشت زمان‌دار، دکمهٔ + را بزنید.';
+
+  @override
+  String get plannerModuleDue => 'سررسید ابزار';
+
+  @override
+  String get plannerModulesLabel => 'ابزارها';
+
+  @override
+  String get plannerModulesRetry =>
+      'بارگیری برخی ابزارها ممکن نشد · تلاش دوباره';
+
+  @override
+  String get plannerPrivateItem => 'مورد خصوصی';
+
+  @override
+  String plannerPrivateCount(int count) {
+    return '$count مورد خصوصی';
+  }
+
+  @override
+  String get plannerOpenModule => 'باز کردن ابزار';
+
+  @override
+  String get plannerDueSensitiveNote =>
+      'موعدهای مالی، سلامتی و ابزارها از جابه‌جایی عمومی و خودکار مستثنا هستند. برای تغییرشان خود ابزار را باز کنید.';
+
+  @override
+  String plannerConflictCount(int count) {
+    return '$count تداخل';
+  }
+
+  @override
+  String get plannerConflictTitle => 'تداخل‌های زمانی';
+
+  @override
+  String get plannerConflictSubtitle =>
+      'برنامه‌های هم‌پوشان را بررسی کنید. هیچ موردی بدون تأیید شما جابه‌جا نمی‌شود.';
+
+  @override
+  String get plannerConflictProtected =>
+      'شامل موعد حساس یا ابزار است؛ تغییر آن از داخل خود ابزار انجام می‌شود.';
+
+  @override
+  String plannerConflictSuggested(String when) {
+    return 'زمان پیشنهادی: $when';
+  }
+
+  @override
+  String plannerConflictMoveAction(String time) {
+    return 'انتقال به $time';
+  }
+
+  @override
+  String plannerConflictMoved(String when) {
+    return 'منتقل شد به $when';
+  }
+
+  @override
+  String get plannerConflictNoSlot => 'زمان خالی مناسبی در امروز پیدا نشد.';
+
+  @override
+  String plannerOverdueCount(int count) {
+    return '$count عقب‌افتاده';
+  }
+
+  @override
+  String get plannerOverdueTitle => 'بررسی عقب‌افتاده‌ها';
+
+  @override
+  String get plannerOverdueSubtitle =>
+      'انتخاب کنید کدام موارد جلو آورده شوند. موعدهای حساس و ابزارها دست‌نخورده می‌مانند.';
+
+  @override
+  String get plannerOverdueMovableHeading => 'قابل جابه‌جایی';
+
+  @override
+  String get plannerOverdueProtectedHeading => 'موعدهای محافظت‌شده و ابزارها';
+
+  @override
+  String get plannerOverdueMoveSelectedToday => 'انتقال انتخاب‌شده‌ها به امروز';
+
+  @override
+  String get plannerOverdueMoveSelectedTomorrow =>
+      'انتقال انتخاب‌شده‌ها به فردا';
+
+  @override
+  String plannerOverdueMoveConfirm(int count, String target) {
+    return '$count مورد به $target منتقل شود؟';
+  }
+
+  @override
+  String plannerOverdueMoved(int count) {
+    return '$count مورد منتقل شد';
+  }
+
+  @override
+  String get plannerOverdueNone => 'مورد عقب‌افتاده‌ای وجود ندارد.';
+
+  @override
+  String get plannerQuickAddTitle => 'برنامهٔ جدید';
+
+  @override
+  String get plannerQuickAddHint => 'مثلاً: فردا ساعت ۱۷ تماس با علی';
+
+  @override
+  String get plannerQuickAddTypeReminder => 'یادآور';
+
+  @override
+  String get plannerQuickAddTypeRecurring => 'تکرارشونده';
+
+  @override
+  String get plannerQuickAddTypeScheduled => 'یادداشت زمان‌دار';
+
+  @override
+  String get plannerQuickAddSubmit => 'افزودن به برنامه';
+
+  @override
+  String get plannerQuickAddSaved => 'به برنامه اضافه شد';
+
+  @override
+  String get plannerQuickAddEmpty => 'اول عنوان کوتاهی بنویسید.';
+
+  @override
+  String get plannerQuickAddTime => 'ساعت';
+
+  @override
+  String get plannerQuickAddDate => 'تاریخ';
+
+  @override
+  String get plannerQuickAddRepeatDaily => 'هر روز';
+
+  @override
+  String get plannerQuickAddRepeatWeekly => 'هر هفته';
+
+  @override
+  String get plannerQuickAddRepeatOnce => 'یک‌بار';
+
+  @override
+  String get plannerRescheduleTitle => 'جابه‌جایی برنامه';
+
+  @override
+  String get plannerReschedulePlusHour => '۱ ساعت دیگر';
+
+  @override
+  String get plannerRescheduleTonight => 'امشب';
+
+  @override
+  String get plannerRescheduleTomorrow => 'فردا';
+
+  @override
+  String get plannerRescheduleNextWeek => 'هفتهٔ آینده';
+
+  @override
+  String get plannerRescheduleFirstFree => 'اولین وقت آزاد';
+
+  @override
+  String get plannerReschedulePick => 'انتخاب تاریخ و ساعت';
+
+  @override
+  String get plannerRescheduleConfirmTitle => 'تأیید جابه‌جایی';
+
+  @override
+  String plannerRescheduleConfirmBody(String title, String from, String to) {
+    return '«$title» از $from به $to منتقل شود؟';
+  }
+
+  @override
+  String get plannerMoveConfirmButton => 'جابه‌جایی';
+
+  @override
+  String get plannerKeepButton => 'نگه‌داشتن';
+
+  @override
+  String get plannerManageRecurring => 'همهٔ تکرارشونده‌ها';
+
+  @override
+  String get plannerManageScheduled => 'یادداشت‌های زمان‌بندی‌شده';
+
+  @override
+  String get plannerExpandCalendar => 'باز کردن تقویم ماهانه';
+
+  @override
+  String get plannerNextWeekJump => 'هفتهٔ بعد';
+
+  @override
+  String get plannerMorning => 'صبح';
+
+  @override
+  String get plannerAfternoon => 'ظهر و عصر';
+
+  @override
+  String get plannerEvening => 'شب';
+
+  @override
+  String plannerProgressLabel(int done, int total) {
+    return '$done از $total انجام شده';
+  }
+
+  @override
+  String plannerDurationMin(int minutes) {
+    return '$minutes دقیقه';
+  }
+
+  @override
+  String get plannerActionDone => 'انجام';
+
+  @override
+  String get plannerActionReview => 'بررسی';
+
+  @override
+  String get plannerActionMove => 'جابه‌جایی';
+
+  @override
+  String get plannerJumpToToday => 'امروز';
+
+  @override
+  String get plannerOpenItem => 'باز کردن';
 }

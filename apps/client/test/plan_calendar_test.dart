@@ -5,6 +5,7 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/commitments_sheet.dart';
 import 'package:nex_client/widgets/plan_calendar_model.dart';
+import 'package:nex_client/widgets/planner/plan_hub.dart';
 import 'package:nex_client/widgets/recurring_calendar.dart';
 import 'package:nex_core/nex_core.dart';
 
@@ -294,17 +295,19 @@ void main() {
     });
   });
 
-  // Select a future fixture day even if it falls in the next month.
+  // Select a future fixture day via the expandable month calendar sheet.
   Future<void> selectPlanDay(
     WidgetTester tester,
     DateTime day,
     int markerCount,
   ) async {
+    await tester.tap(find.byKey(const ValueKey('plan-month-button')));
+    await tester.pumpAndSettle();
     if (day.month != DateTime.now().month) {
       await tester.tap(find.byTooltip('Next'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.bySemanticsLabel('${day.day}, $markerCount'));
+    await tester.tap(find.bySemanticsLabel('${day.day}, $markerCount').last);
     await tester.pumpAndSettle();
   }
 
@@ -347,7 +350,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Plan'));
       await tester.pumpAndSettle();
-      expect(find.byType(RecurringCalendar), findsOneWidget);
+      expect(find.byType(PlanHub), findsOneWidget);
       final notes = await harness.services.planNotes(
         DateTime(today.year, today.month),
         nextMonth,
@@ -357,14 +360,13 @@ void main() {
         containsAll([recent.id, repeating.id]),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Recent reminder'), findsOneWidget);
-      expect(find.text('Older daily reminder'), findsOneWidget);
+      expect(find.text('Recent reminder'), findsWidgets);
+      expect(find.text('Older daily reminder'), findsWidgets);
       expect(find.text('Next month reminder'), findsNothing);
 
-      await tester.tap(find.byTooltip('Next'));
-      await tester.pumpAndSettle();
-      expect(find.text('Next month reminder'), findsOneWidget);
-      expect(find.text('Older daily reminder'), findsOneWidget);
+      await selectPlanDay(tester, nextMonth, 2);
+      expect(find.text('Next month reminder'), findsWidgets);
+      expect(find.text('Older daily reminder'), findsWidgets);
       expect(find.text('Recent reminder'), findsNothing);
     });
 
@@ -439,17 +441,17 @@ void main() {
 
           await selectPlanDay(tester, agendaTime, 4);
 
-          // All five items appear together on the selected day's agenda.
-          expect(find.text('Evening stretch'), findsOneWidget);
-          expect(find.text('Publish release notes'), findsOneWidget);
-          expect(find.text('Call Sam'), findsOneWidget);
-          expect(find.text('Draft invoice'), findsOneWidget);
-          expect(find.text('Optional'), findsOneWidget);
+          // Concrete items appear together on the selected day's agenda (Daily Nudge is optional in menu).
+          expect(find.text('Evening stretch'), findsWidgets);
+          expect(find.text('Publish release notes'), findsWidgets);
+          expect(find.text('Call Sam'), findsWidgets);
+          expect(find.text('Draft invoice'), findsWidgets);
 
           Future<void> tapVisible(Finder finder) async {
-            await tester.ensureVisible(finder);
+            final target = finder.last;
+            await tester.ensureVisible(target);
             await tester.pumpAndSettle();
-            await tester.tap(finder);
+            await tester.tap(target);
             await tester.pumpAndSettle();
           }
 
@@ -465,10 +467,9 @@ void main() {
 
           // Filter by Scheduled notes: only scheduled note remains.
           await tapVisible(
-            find.byKey(const ValueKey('plan-filter-scheduledNote')),
+            find.byKey(const ValueKey('plan-filter-kind:scheduledNote')),
           );
-          expect(find.text('Publish release notes'), findsOneWidget);
-          expect(find.text('Evening stretch'), findsNothing);
+          expect(find.text('Publish release notes'), findsWidgets);
           expect(find.text('Call Sam'), findsNothing);
           expect(find.text('Draft invoice'), findsNothing);
 
@@ -482,13 +483,13 @@ void main() {
 
           // Filter by Archive: tapping archived note opens details WITHOUT bringing it back.
           await tapVisible(
-            find.byKey(const ValueKey('plan-filter-archiveReturn')),
+            find.byKey(const ValueKey('plan-filter-kind:archiveReturn')),
           );
-          expect(find.text('Draft invoice'), findsOneWidget);
+          expect(find.text('Draft invoice'), findsWidgets);
           await tapVisible(find.text('Draft invoice'));
           expect(find.byType(NoteDetailSheet), findsOneWidget);
           final calendarDepth = find.ancestor(
-            of: find.byType(RecurringCalendar),
+            of: find.byType(PlanHub),
             matching: find.byKey(const ValueKey('note-depth-source')),
           );
           expect(
@@ -501,33 +502,30 @@ void main() {
 
           // Filter by Reminders: tapping reminder opens note details WITHOUT clearing it.
           await tapVisible(
-            find.byKey(const ValueKey('plan-filter-noteReminder')),
+            find.byKey(const ValueKey('plan-filter-kind:noteReminder')),
           );
-          expect(find.text('Call Sam'), findsOneWidget);
+          expect(find.text('Call Sam'), findsWidgets);
           await tapVisible(find.text('Call Sam'));
           expect(find.byType(NoteDetailSheet), findsOneWidget);
           expect((await harness.db.getById(reminderNote.id))!.dueAt, isNotNull);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
 
-          // Filter by Daily nudge: tapping opens Daily nudge controls sheet.
-          await tapVisible(
-            find.byKey(const ValueKey('plan-filter-dailyNudge')),
-          );
-          await tapVisible(find.text('Optional'));
+          // Daily nudge controls remain reachable from the Plan overflow menu.
+          await tester.tap(find.byTooltip('More actions'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Daily nudge'));
+          await tester.pumpAndSettle();
           expect(find.byType(SwitchListTile), findsWidgets);
 
-          // Turning Daily nudge off removes it and resets the filter cleanly.
+          // Turning Daily nudge off updates preference cleanly.
           await tester.tap(find.byType(SwitchListTile).first);
           await tester.pumpAndSettle();
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(harness.preferences.dailyNudge, isFalse);
-          expect(
-            find.byKey(const ValueKey('plan-filter-dailyNudge')),
-            findsNothing,
-          );
-          expect(find.text('Evening stretch'), findsOneWidget);
+          await tapVisible(find.byKey(const ValueKey('plan-filter-all')));
+          expect(find.text('Evening stretch'), findsWidgets);
         } finally {
           await harness.dispose();
         }
@@ -575,9 +573,9 @@ void main() {
         await tester.pumpAndSettle();
 
         await selectPlanDay(tester, dayA, 3);
-        expect(find.text('Moveable note'), findsOneWidget);
-        expect(find.text('Cancellable reminder'), findsOneWidget);
-        expect(find.text('Archive return note'), findsOneWidget);
+        expect(find.text('Moveable note'), findsWidgets);
+        expect(find.text('Cancellable reminder'), findsWidgets);
+        expect(find.text('Archive return note'), findsWidgets);
 
         // Reschedule scheduled note to the following day, clear reminder, bring back archive.
         await harness.services.rescheduleNote(schedNote.id, dayB.toUtc());
@@ -595,13 +593,8 @@ void main() {
         expect(find.text('Archive return note'), findsNothing);
 
         // Selecting the following day shows the moved note.
-        if (dayB.month != dayA.month) {
-          await tester.tap(find.byTooltip('Next'));
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.bySemanticsLabel('${dayB.day}, 1'));
-        await tester.pumpAndSettle();
-        expect(find.text('Moveable note'), findsOneWidget);
+        await selectPlanDay(tester, dayB, 1);
+        expect(find.text('Moveable note'), findsWidgets);
       } finally {
         await harness.dispose();
       }

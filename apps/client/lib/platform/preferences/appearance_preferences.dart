@@ -207,6 +207,15 @@ mixin _AppearancePreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  /// Subtle secondary calendar hint (e.g. Gregorian beside Jalali in Plan).
+  /// Enabled by default so people switching between both calendars see both.
+  bool get showSecondaryCalendar =>
+      _prefs.getBool('appearance.secondary_calendar') ?? true;
+  Future<void> setSecondaryCalendar(bool enabled) async {
+    await _prefs.setBool('appearance.secondary_calendar', enabled);
+    _notifyNow();
+  }
+
   NexAppearanceMode get appearanceMode =>
       NexAppearanceMode.fromWire(_prefs.getString('appearance.theme'));
 

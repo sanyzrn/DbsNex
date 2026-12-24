@@ -4,6 +4,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Plan** — Redesigned into a compact hybrid daily planner with a quiet 7-day ribbon, expandable month calendar, Flow and Timeline views, overlap review, overdue triage, and quick add with smart date and time detection.
+- **Plan & tools** — Active tools with due dates now appear in Plan while keeping financial and health details private and protected from automatic or bulk moves.
+- **Calendar & dates** — Added a subtle secondary date alongside the primary date in Plan, enabled by default with a toggle in Language & Calendar settings.
+
 - **Landscape** — The edges blend smoothly into the blurred background while note details are open.
 
 - **Quick capture** — The discard button sits in the upper corner, uses the hold menu’s delete color, and fades in and out without shifting the editor.

@@ -313,6 +313,13 @@ class SettingsSheet extends StatelessWidget {
             ],
           ),
         ),
+        _SwitchRow(
+          icon: Icons.date_range_outlined,
+          title: l10n.calendarSecondaryTitle,
+          subtitle: l10n.calendarSecondarySubtitle,
+          value: preferences.showSecondaryCalendar,
+          onChanged: preferences.setSecondaryCalendar,
+        ),
         _Searchable(
           text: '${l10n.languagePreviewTitle} preview پیش‌نمایش',
           child: _LanguagePreview(solar: preferences.solarCalendar),

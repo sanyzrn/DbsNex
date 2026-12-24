@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7110,7 +7109,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(by, {
       'type':
           'Notes on shelves by kind, the newest few of each. Pins stay on top.',
-      'tag': 'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
+      'tag':
+          'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
       'other': 'Newest first, with recent days followed by months.',
     });
     return '$_temp0';
@@ -8378,4 +8378,288 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get smoothnessLabScrollUnavailable =>
       'Home needs more scrollable content to compare the two Landscape settings.';
+
+  @override
+  String get calendarSecondaryTitle => 'Show secondary date';
+
+  @override
+  String get calendarSecondarySubtitle =>
+      'Show the matching Gregorian or Persian date softly beside the primary date in Plan';
+
+  @override
+  String get plannerViewFlow => 'Flow';
+
+  @override
+  String get plannerViewTimeline => 'Timeline';
+
+  @override
+  String get plannerNextUp => 'Up next';
+
+  @override
+  String get plannerNowLabel => 'Now';
+
+  @override
+  String get plannerAllClear => 'All clear';
+
+  @override
+  String get plannerNoTimedItems => 'No timed items left today';
+
+  @override
+  String get plannerLoadFree => 'Open';
+
+  @override
+  String get plannerLoadLight => 'Light';
+
+  @override
+  String get plannerLoadBalanced => 'Balanced';
+
+  @override
+  String get plannerLoadHeavy => 'Busy';
+
+  @override
+  String plannerHoursFree(String span) {
+    return '$span open';
+  }
+
+  @override
+  String plannerFreeSlot(String span) {
+    return '$span free';
+  }
+
+  @override
+  String get plannerScheduleHere => 'Add here';
+
+  @override
+  String get plannerAllDayModules => 'All-day & tools';
+
+  @override
+  String get plannerTomorrowPeek => 'Tomorrow';
+
+  @override
+  String get plannerTomorrowEmpty => 'Open day';
+
+  @override
+  String get plannerTomorrowJump => 'Open tomorrow';
+
+  @override
+  String get plannerQuietDay => 'A quiet, open day';
+
+  @override
+  String get plannerQuietDayHint =>
+      'Tap + to add a reminder, recurring item, or scheduled note.';
+
+  @override
+  String get plannerModuleDue => 'Tool due';
+
+  @override
+  String get plannerModulesLabel => 'Tools';
+
+  @override
+  String get plannerModulesRetry => 'Couldn’t load some tools · Retry';
+
+  @override
+  String get plannerPrivateItem => 'Private item';
+
+  @override
+  String plannerPrivateCount(int count) {
+    return '$count private item(s)';
+  }
+
+  @override
+  String get plannerOpenModule => 'Open tool';
+
+  @override
+  String get plannerDueSensitiveNote =>
+      'Financial, health, and tool dates are excluded from bulk or automatic moves. Open the tool to update them.';
+
+  @override
+  String plannerConflictCount(int count) {
+    return '$count overlap';
+  }
+
+  @override
+  String get plannerConflictTitle => 'Time overlaps';
+
+  @override
+  String get plannerConflictSubtitle =>
+      'Review overlapping plans. Nothing moves without your confirmation.';
+
+  @override
+  String get plannerConflictProtected =>
+      'Contains a protected or tool date — update it inside its tool.';
+
+  @override
+  String plannerConflictSuggested(String when) {
+    return 'Suggested slot: $when';
+  }
+
+  @override
+  String plannerConflictMoveAction(String time) {
+    return 'Move to $time';
+  }
+
+  @override
+  String plannerConflictMoved(String when) {
+    return 'Moved to $when';
+  }
+
+  @override
+  String get plannerConflictNoSlot => 'No open slot found today.';
+
+  @override
+  String plannerOverdueCount(int count) {
+    return '$count overdue';
+  }
+
+  @override
+  String get plannerOverdueTitle => 'Overdue review';
+
+  @override
+  String get plannerOverdueSubtitle =>
+      'Choose which items to bring forward. Sensitive and tool dates stay untouched.';
+
+  @override
+  String get plannerOverdueMovableHeading => 'Can be rescheduled';
+
+  @override
+  String get plannerOverdueProtectedHeading => 'Protected & tool dates';
+
+  @override
+  String get plannerOverdueMoveSelectedToday => 'Move selected to today';
+
+  @override
+  String get plannerOverdueMoveSelectedTomorrow => 'Move selected to tomorrow';
+
+  @override
+  String plannerOverdueMoveConfirm(int count, String target) {
+    return 'Move $count item(s) to $target?';
+  }
+
+  @override
+  String plannerOverdueMoved(int count) {
+    return 'Moved $count item(s)';
+  }
+
+  @override
+  String get plannerOverdueNone => 'Nothing overdue right now.';
+
+  @override
+  String get plannerQuickAddTitle => 'New plan';
+
+  @override
+  String get plannerQuickAddHint => 'e.g. Tomorrow 5pm call Sam';
+
+  @override
+  String get plannerQuickAddTypeReminder => 'Reminder';
+
+  @override
+  String get plannerQuickAddTypeRecurring => 'Recurring';
+
+  @override
+  String get plannerQuickAddTypeScheduled => 'Scheduled note';
+
+  @override
+  String get plannerQuickAddSubmit => 'Add to plan';
+
+  @override
+  String get plannerQuickAddSaved => 'Added to plan';
+
+  @override
+  String get plannerQuickAddEmpty => 'Write a short title first.';
+
+  @override
+  String get plannerQuickAddTime => 'Time';
+
+  @override
+  String get plannerQuickAddDate => 'Date';
+
+  @override
+  String get plannerQuickAddRepeatDaily => 'Every day';
+
+  @override
+  String get plannerQuickAddRepeatWeekly => 'Every week';
+
+  @override
+  String get plannerQuickAddRepeatOnce => 'Once';
+
+  @override
+  String get plannerRescheduleTitle => 'Move plan';
+
+  @override
+  String get plannerReschedulePlusHour => '+1 hour';
+
+  @override
+  String get plannerRescheduleTonight => 'Tonight';
+
+  @override
+  String get plannerRescheduleTomorrow => 'Tomorrow';
+
+  @override
+  String get plannerRescheduleNextWeek => 'Next week';
+
+  @override
+  String get plannerRescheduleFirstFree => 'First open slot';
+
+  @override
+  String get plannerReschedulePick => 'Pick date & time';
+
+  @override
+  String get plannerRescheduleConfirmTitle => 'Confirm move';
+
+  @override
+  String plannerRescheduleConfirmBody(String title, String from, String to) {
+    return 'Move “$title” from $from to $to?';
+  }
+
+  @override
+  String get plannerMoveConfirmButton => 'Move';
+
+  @override
+  String get plannerKeepButton => 'Keep';
+
+  @override
+  String get plannerManageRecurring => 'All recurring items';
+
+  @override
+  String get plannerManageScheduled => 'All scheduled notes';
+
+  @override
+  String get plannerExpandCalendar => 'Open month calendar';
+
+  @override
+  String get plannerNextWeekJump => 'Next week';
+
+  @override
+  String get plannerMorning => 'Morning';
+
+  @override
+  String get plannerAfternoon => 'Afternoon';
+
+  @override
+  String get plannerEvening => 'Evening';
+
+  @override
+  String plannerProgressLabel(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String plannerDurationMin(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get plannerActionDone => 'Done';
+
+  @override
+  String get plannerActionReview => 'Review';
+
+  @override
+  String get plannerActionMove => 'Move';
+
+  @override
+  String get plannerJumpToToday => 'Today';
+
+  @override
+  String get plannerOpenItem => 'Open';
 }
