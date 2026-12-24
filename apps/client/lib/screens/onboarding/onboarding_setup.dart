@@ -80,7 +80,7 @@ class _SetupPage extends StatelessWidget {
             ),
             const SizedBox(height: NexSpacing.md),
             NexPanel(
-              title: l10n.theme,
+              title: l10n.appearanceModeSetting,
               icon: Icons.contrast,
               child: NexChoiceCards<NexAppearanceMode>(
                 selected: preferences.appearanceMode,

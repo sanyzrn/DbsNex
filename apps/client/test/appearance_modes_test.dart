@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/choice_cards.dart';
+import 'package:nex_client/widgets/timeline_view_choice.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -225,6 +226,32 @@ void main() {
         expect(find.byType(NexChoiceCards<NexAppearanceMode>), findsOneWidget);
         expect(tester.takeException(), isNull);
         await capture('settings');
+        if (output.isNotEmpty && mode == NexAppearanceMode.night) {
+          // Capture the real remaining settings and the full gallery as well:
+          // the compact fourth shortcut is a route, not a fourth palette.
+          final grouping = find.byType(NexTimelineArrangementPanel);
+          await tester.scrollUntilVisible(
+            grouping,
+            240,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await tester.ensureVisible(grouping);
+          await tester.pumpAndSettle();
+          await capture('settings_lower');
+          final gallery = find.byKey(const ValueKey('appearance-themes'));
+          await tester.scrollUntilVisible(
+            gallery,
+            -240,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await tester.ensureVisible(gallery);
+          await tester.tap(gallery);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await capture('theme_gallery');
+          Navigator.of(tester.element(find.byType(AppBar))).pop();
+          await tester.pumpAndSettle();
+        }
         if (mode == NexAppearanceMode.dark) {
           await h.preferences.setAccentSeed('#B61615');
           await h.preferences.setLiquidGlass(true);

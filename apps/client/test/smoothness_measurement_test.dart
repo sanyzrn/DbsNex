@@ -7,12 +7,14 @@ import 'package:nex_client/app_version.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/smoothness_lab.dart';
 import 'package:nex_client/platform/smoothness_measurement.dart';
+import 'package:nex_client/screens/about_screen.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/smoothness_lab_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/hidden_lab.dart';
 import 'support/nex_harness.dart';
 
 const _wallEpoch = 1700000000000000;
@@ -291,26 +293,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 40));
       }
 
-      // Open Settings -> Smoothness lab -> tap Measure lag.
+      // Open Settings -> About -> tap DbsStudio five times.
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsSheet), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.text('Smoothness lab'),
-        300,
-        scrollable: find
-            .descendant(
-              of: find.byType(SettingsSheet),
-              matching: find.byWidgetPredicate(
-                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-              ),
-            )
-            .first,
-      );
-      await tester.tap(find.text('Smoothness lab'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SmoothnessLabScreen), findsOneWidget);
+      await openHiddenSmoothnessLab(tester);
 
       // Seed a spent reminder right before measurement starts so we verify
       // the 20 test open/close passes do not retire it via didPushNext().
@@ -359,6 +346,8 @@ void main() {
       );
       expect(homeBuilds, 0, reason: 'route transitions must not rebuild Home');
       expect(find.byType(SmoothnessLabScreen), findsNothing);
+      expect(find.byType(AboutScreen), findsNothing);
+      expect(find.byType(SettingsSheet), findsNothing);
       expect(find.byType(NexAlertDialog), findsOneWidget);
       final report = tester
           .widget<SelectableText>(
@@ -425,20 +414,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Smoothness lab'),
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byType(SettingsSheet),
-            matching: find.byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            ),
-          )
-          .first,
-    );
-    await tester.tap(find.text('Smoothness lab'));
-    await tester.pumpAndSettle();
+    await openHiddenSmoothnessLab(tester);
     final measureButton = find.byKey(const ValueKey('smoothness-measure'));
     await tester.scrollUntilVisible(
       measureButton,

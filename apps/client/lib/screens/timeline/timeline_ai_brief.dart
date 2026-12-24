@@ -242,7 +242,7 @@ extension _TimelineAiBrief on TimelineScreenState {
           }
         },
       );
-
+      _lastBriefRefreshFailed = result.failed;
       if (!mounted || settings != _briefSettingsSignature()) return;
       // A changed library gets its own pass. Keep the last recap on screen
       // until a replacement has passed the persistence checks.

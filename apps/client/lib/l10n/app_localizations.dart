@@ -1892,11 +1892,23 @@ abstract class AppLocalizations {
   /// **'Open-source licences'**
   String get openSourceLicenses;
 
-  /// Settings row that opens the light/dark/system picker
+  /// Settings and gallery title for preset palettes
   ///
   /// In en, this message translates to:
   /// **'Theme'**
   String get theme;
+
+  /// No description provided for @appearanceModeSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance mode'**
+  String get appearanceModeSetting;
+
+  /// No description provided for @themeViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get themeViewAll;
 
   /// No description provided for @themeLight.
   ///
@@ -2495,8 +2507,14 @@ abstract class AppLocalizations {
   /// Heading of the attachments strip in a note
   ///
   /// In en, this message translates to:
-  /// **'Attached'**
+  /// **'Attachments'**
   String get attachmentsTitle;
+
+  /// The count and combined storage size beside the attachment heading
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{(1 file · {size})} other{({count} files · {size})}}'**
+  String attachmentsSummary(int count, String size);
 
   /// The chip beside Tag on a note with no attachments yet; opens the camera, photos or file choice.
   ///
@@ -12725,7 +12743,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.'**
+  /// **'Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.'**
   String get smoothnessLabInfo;
 
   /// No description provided for @smoothnessLabDepthTitle.

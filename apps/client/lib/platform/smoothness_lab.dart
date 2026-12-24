@@ -3,7 +3,7 @@ import 'package:nex_ui/nex_ui.dart';
 
 import 'nex_preferences.dart';
 
-/// Animation curves exposed by the temporary Smoothness lab.
+/// Animation curves exposed by the hidden Smoothness lab.
 enum NexSmoothnessCurve {
   current,
   fasterStart,
@@ -38,7 +38,7 @@ enum NexDetailLoadMode {
   };
 }
 
-/// Temporary diagnostic settings for note-detail open/close smoothness.
+/// Developer diagnostic settings for note-detail open/close smoothness.
 ///
 /// Defaults match production behavior exactly.
 @immutable

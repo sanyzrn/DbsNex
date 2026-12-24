@@ -43,9 +43,9 @@ extension _SettingsHome on SettingsSheet {
       card(['intelligence']),
       card([
         'appearance',
-        if (sections.containsKey('landscape')) 'landscape',
         'language',
         if (sections.containsKey('widgets')) 'widgets',
+        if (sections.containsKey('landscape')) 'landscape',
       ], heading: l10n.settingsPersonalization),
       card([
         'capture',
@@ -54,7 +54,6 @@ extension _SettingsHome on SettingsSheet {
       ], heading: l10n.settingsUsingNex),
       card(['security', 'data'], heading: l10n.settingsPrivacyAndData),
       card(['about']),
-      card(['smoothness_lab']),
     ];
   }
 }
@@ -253,7 +252,6 @@ class _CategoryRow extends StatelessWidget {
       badge: section.badge,
       trailing: switch (section.id) {
         'landscape' => const LandscapeBetaBadge(),
-        'smoothness_lab' => const SmoothnessLabTempBadge(),
         _ => null,
       },
       onTap: onTap,

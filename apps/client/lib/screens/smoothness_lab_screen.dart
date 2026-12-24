@@ -9,38 +9,7 @@ import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
 import '../widgets/nex_banner.dart';
 
-/// Marks the temporary Smoothness lab row and page header.
-class SmoothnessLabTempBadge extends StatelessWidget {
-  const SmoothnessLabTempBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(NexRadius.pill),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: NexSpacing.sm,
-          vertical: 2,
-        ),
-        child: Text(
-          l10n.smoothnessLabTemporary,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: scheme.onTertiaryContainer,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Temporary diagnostic screen for testing what drives perceived lag when
-/// opening or closing a note detail panel.
+/// Hidden developer diagnostic for testing note detail transitions.
 class SmoothnessLabScreen extends StatefulWidget {
   const SmoothnessLabScreen({
     super.key,
@@ -230,15 +199,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
       builder: (context, _) {
         final lab = prefs.smoothnessLab;
         return Scaffold(
-          appBar: NexAppBar(
-            title: Text(l10n.smoothnessLabTitle),
-            actions: const [
-              Padding(
-                padding: EdgeInsetsDirectional.only(end: NexSpacing.md),
-                child: Center(child: SmoothnessLabTempBadge()),
-              ),
-            ],
-          ),
+          appBar: NexAppBar(title: Text(l10n.smoothnessLabTitle)),
           body: NexScrollFrame(
             child: ListView(
               padding: EdgeInsets.fromLTRB(

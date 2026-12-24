@@ -210,7 +210,10 @@ void main() {
         final tags = find.byType(TagFilterRow);
         final start = tester.getRect(tags);
         final scene = tester.getRect(sky);
-        expect(find.byType(NexPullRefresh), findsNothing);
+        expect(
+          tester.widget<NexPullRefresh>(find.byType(NexPullRefresh)).enabled,
+          isFalse,
+        );
         final swipe = Offset(lang == 'fa' ? 330 : -330, 0);
         final slide = await tester.startGesture(
           tester.getCenter(keyed('home-pages')),

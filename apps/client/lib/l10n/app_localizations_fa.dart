@@ -1138,7 +1138,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get openSourceLicenses => 'پروانه‌های متن‌باز';
 
   @override
-  String get theme => 'پوسته';
+  String get theme => 'تم';
+
+  @override
+  String get appearanceModeSetting => 'حالت ظاهری';
+
+  @override
+  String get themeViewAll => 'مشاهدهٔ همه';
 
   @override
   String get themeLight => 'روشن';
@@ -1499,6 +1505,15 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get attachmentsTitle => 'پیوست‌ها';
+
+  @override
+  String attachmentsSummary(int count, String size) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '($countString فایل · $size)';
+  }
 
   @override
   String get attach => 'پیوست';
@@ -8094,7 +8109,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'ابزار موقت عیب‌یابی برای بررسی روانی باز و بسته‌شدن پنل جزئیات یادداشت. هر تغییر فوراً اعمال می‌شود و منوی نگه‌داشتن و سایر انیمیشن‌ها بدون تغییر می‌مانند.';
+      'ابزار عیب‌یابی توسعه‌دهنده برای بررسی روانی باز و بسته‌شدن پنل جزئیات یادداشت. هر تغییر فوراً اعمال می‌شود و منوی نگه‌داشتن و سایر انیمیشن‌ها بدون تغییر می‌مانند.';
 
   @override
   String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/hold_menu.dart';
 import 'package:nex_client/widgets/note_context_menu.dart';
+import 'package:nex_client/widgets/note_emoji_picker.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 /// The note's hold menu, which a tap outside must only close.
@@ -11,6 +12,66 @@ import 'package:nex_ui/nex_ui.dart';
 /// that tap carry on to whatever is underneath — opening another note, or
 /// pressing a button — where the date heading's menu does nothing but close.
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'hold and reaction motion use their own timing (reduced=$reduced)',
+      (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: reduced);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: NoteContextMenu(
+                entries: [NoteMenuEntry(NexHoldAction.copy, () {})],
+                onEmoji: (_) {},
+                child: const SizedBox(height: 80, child: Text('Hold this')),
+              ),
+            ),
+          ),
+        );
+        await tester.longPress(find.text('Hold this'));
+        await tester.pumpAndSettle();
+        final backdrop = find.byType(NexHoldMenuBackdrop);
+        final motion = tester
+            .widgetList<AnimatedBuilder>(
+              find.ancestor(
+                of: backdrop,
+                matching: find.byType(AnimatedBuilder),
+              ),
+            )
+            .map((builder) => builder.animation)
+            .whereType<AnimationController>()
+            .single;
+        expect(motion.duration, Duration(milliseconds: reduced ? 0 : 220));
+        expect(
+          motion.reverseDuration,
+          Duration(milliseconds: reduced ? 0 : 150),
+        );
+        await tester.tap(find.byKey(const ValueKey('note-emoji-more')));
+        await tester.pump();
+        final strip = find.byType(NoteEmojiStrip);
+        final expansion = tester.widget<TweenAnimationBuilder<double>>(
+          find.ancestor(
+            of: strip,
+            matching: find.byType(TweenAnimationBuilder<double>),
+          ),
+        );
+        expect(expansion.duration, Duration(milliseconds: reduced ? 0 : 190));
+        await tester.pumpAndSettle();
+        expect(tester.widget<NoteEmojiStrip>(strip).progress, 1);
+        // Generic transitions still use their original shared motion language.
+        expect(NexMotion.enter, const Duration(milliseconds: 300));
+        expect(NexMotion.standard, const Duration(milliseconds: 180));
+        expect(NexMotion.pop, const Duration(milliseconds: 260));
+      },
+    );
+  }
+
   testWidgets('a tap outside the hold menu only closes it', (tester) async {
     var pressed = 0;
     await tester.pumpWidget(

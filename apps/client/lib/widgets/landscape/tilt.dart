@@ -38,9 +38,10 @@ class LandscapeTilt {
         return;
       }
 
-      // Ignore hand tremor, then ease into the limit around 18 degrees.
+      // Keep the tremor dead zone and smooth bounded response, but reach the
+      // limit around 16 degrees for a slightly more responsive parallax.
       double axis(double delta) {
-        final u = ((delta.abs() - .012) / .31).clamp(0.0, 1.0);
+        final u = ((delta.abs() - .012) / .275).clamp(0.0, 1.0);
         return delta.sign * u * u * (3 - 2 * u);
       }
 

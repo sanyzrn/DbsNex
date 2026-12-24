@@ -1162,6 +1162,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get theme => 'Theme';
 
   @override
+  String get appearanceModeSetting => 'Appearance mode';
+
+  @override
+  String get themeViewAll => 'View all';
+
+  @override
   String get themeLight => 'Light';
 
   @override
@@ -1519,7 +1525,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editCaption => 'Edit caption';
 
   @override
-  String get attachmentsTitle => 'Attached';
+  String get attachmentsTitle => 'Attachments';
+
+  @override
+  String attachmentsSummary(int count, String size) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($countString files · $size)',
+      one: '(1 file · $size)',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get attach => 'Attach';
@@ -8210,7 +8231,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'Temporary diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.';
+      'Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.';
 
   @override
   String get smoothnessLabDepthTitle => 'Background depth effect';
