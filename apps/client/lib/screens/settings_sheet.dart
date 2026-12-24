@@ -85,6 +85,7 @@ class SettingsSheet extends StatelessWidget {
     required this.preferences,
     this.updates,
     this.onMeasureSmoothness,
+    this.onMeasureMotion,
   });
 
   final NexServices services;
@@ -93,6 +94,7 @@ class SettingsSheet extends StatelessWidget {
   /// Null in tests that do not care about updates.
   final UpdateService? updates;
   final VoidCallback? onMeasureSmoothness;
+  final ValueChanged<NexMotionDiagnostic>? onMeasureMotion;
 
   @override
   Widget build(BuildContext context) {
@@ -728,6 +730,7 @@ class SettingsSheet extends StatelessWidget {
                 services: services,
                 preferences: preferences,
                 onMeasureSmoothness: onMeasureSmoothness,
+                onMeasureMotion: onMeasureMotion,
               ),
             ),
           ),

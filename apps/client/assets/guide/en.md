@@ -416,3 +416,5 @@ The assistant follows the image and transcription switches in Intelligence, incl
 
 #### Card appearance experiments
 In the hidden developer lab, Card appearance allows independent border and gradient controls, a 0–100% color strength slider, and a 0–40 dp corner radius slider. Reset card appearance restores each view’s original look without changing the transition diagnostics. Photo and video previews retain their normal image colors and selection remains visible.
+
+**Measure scrolling / Measure page transitions.** In the same lab, choose either test and leave the device in the foreground without touching the screen. Each test compares Landscape off and on with four measured repeats after warm-up. Scrolling uses the same automatic travel distance in the existing loaded timeline; page measurements use the actual Settings, Library and Plan animations. The report can be copied and includes UI and raster timing, gap indicators and the reported display refresh rate (not presented FPS). Your stored settings and Home position are restored.

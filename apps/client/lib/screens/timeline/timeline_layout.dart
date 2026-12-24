@@ -61,7 +61,8 @@ extension _TimelineLayout on TimelineScreenState {
   }
 
   bool get _scenicHome =>
-      widget.preferences.showDamavand && !NexDesktopScope.isDesktop(context);
+      (_diagnosticLandscape ?? widget.preferences.showDamavand) &&
+      !NexDesktopScope.isDesktop(context);
 
   bool get _showsTagRow =>
       !NexDesktopScope.isDesktop(context) &&

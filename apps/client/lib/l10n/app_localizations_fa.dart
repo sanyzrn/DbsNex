@@ -8112,7 +8112,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات و ظاهر کارت‌ها. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
+      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات، ظاهر کارت‌ها، اسکرول و انتقال صفحات. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
 
   @override
   String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';
@@ -8233,4 +8233,26 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get smoothnessLabMeasureInterrupted =>
       'اندازه‌گیری متوقف شد. دوباره از آزمایشگاه توسعه شروع کنید.';
+
+  @override
+  String get smoothnessLabScrollTitle => 'اندازه‌گیری روانی اسکرول';
+
+  @override
+  String get smoothnessLabScrollHint =>
+      'صفحهٔ خانه را خودکار در مسیری یکسان بالا و پایین می‌برد و چشم‌انداز روشن و خاموش را مقایسه می‌کند. در این مدت از برنامه خارج نشوید و صفحه را لمس نکنید.';
+
+  @override
+  String get smoothnessLabPagesTitle => 'اندازه‌گیری روانی انتقال صفحات';
+
+  @override
+  String get smoothnessLabPagesHint =>
+      'تنظیمات، کتابخانه و برنامه‌ریز را خودکار باز می‌کند و به خانه برمی‌گردد؛ با چشم‌انداز روشن و خاموش. در این مدت از برنامه خارج نشوید و صفحه را لمس نکنید.';
+
+  @override
+  String get smoothnessLabMotionUnavailable =>
+      'برای اندازه‌گیری، خانه را با حرکت و کنتراست عادی و بدون جست‌وجو یا انتخاب آیتم باز کنید.';
+
+  @override
+  String get smoothnessLabScrollUnavailable =>
+      'برای مقایسهٔ دو حالت چشم‌انداز، خانه باید محتوای قابل‌اسکرول بیشتری داشته باشد.';
 }

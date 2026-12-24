@@ -8234,7 +8234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'Local developer experiments for note-detail motion and card appearance. Changes apply immediately and can be reset independently.';
+      'Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.';
 
   @override
   String get smoothnessLabDepthTitle => 'Background depth effect';
@@ -8356,4 +8356,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get smoothnessLabMeasureInterrupted =>
       'Measurement interrupted. Return to the lab and try again.';
+
+  @override
+  String get smoothnessLabScrollTitle => 'Measure scrolling';
+
+  @override
+  String get smoothnessLabScrollHint =>
+      'Automatically scrolls down and up on Home, comparing Landscape on and off over the same distance. Keep the app in front and do not touch the screen.';
+
+  @override
+  String get smoothnessLabPagesTitle => 'Measure page transitions';
+
+  @override
+  String get smoothnessLabPagesHint =>
+      'Automatically opens Settings, Library and Plan and returns Home, with Landscape on and off. Keep the app in front and do not touch the screen.';
+
+  @override
+  String get smoothnessLabMotionUnavailable =>
+      'Open Home with normal motion and contrast, without search or selection.';
+
+  @override
+  String get smoothnessLabScrollUnavailable =>
+      'Home needs more scrollable content to compare the two Landscape settings.';
 }

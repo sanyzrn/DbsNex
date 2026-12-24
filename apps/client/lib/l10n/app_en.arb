@@ -4168,7 +4168,7 @@
   "smoothnessLabTemporary": "Temporary",
   "smoothnessLabDefault": "Default",
   "smoothnessLabCustom": "Custom",
-  "smoothnessLabInfo": "Local developer experiments for note-detail motion and card appearance. Changes apply immediately and can be reset independently.",
+  "smoothnessLabInfo": "Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.",
   "smoothnessLabDepthTitle": "Background depth effect",
   "smoothnessLabDepthSubtitle": "Scale and round the page behind the detail panel",
   "smoothnessLabBlurTitle": "Background blur",
@@ -4205,5 +4205,11 @@
   "smoothnessLabMeasure": "Measure lag",
   "smoothnessLabMeasureHint": "Returns to Home and opens a text note automatically for about 30 seconds. Keep the app in front and do not touch the screen. No settings or notes are changed.",
   "smoothnessLabMeasureUnavailable": "Add a text note without a reminder to Home and enable normal motion and contrast before measuring.",
-  "smoothnessLabMeasureInterrupted": "Measurement interrupted. Return to the lab and try again."
+  "smoothnessLabMeasureInterrupted": "Measurement interrupted. Return to the lab and try again.",
+  "smoothnessLabScrollTitle": "Measure scrolling",
+  "smoothnessLabScrollHint": "Automatically scrolls down and up on Home, comparing Landscape on and off over the same distance. Keep the app in front and do not touch the screen.",
+  "smoothnessLabPagesTitle": "Measure page transitions",
+  "smoothnessLabPagesHint": "Automatically opens Settings, Library and Plan and returns Home, with Landscape on and off. Keep the app in front and do not touch the screen.",
+  "smoothnessLabMotionUnavailable": "Open Home with normal motion and contrast, without search or selection.",
+  "smoothnessLabScrollUnavailable": "Home needs more scrollable content to compare the two Landscape settings."
 }

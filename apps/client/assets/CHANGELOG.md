@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Developer Lab** — Compare Home scrolling and page transitions with Landscape on or off using on-device frame reports.
+
 - **Developer diagnostics** — Experiment with note-card borders, gradient, color intensity and corner roundness, and restore the original appearance at any time.
 
 ## v2.14.1

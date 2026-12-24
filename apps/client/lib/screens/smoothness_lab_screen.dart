@@ -15,10 +15,12 @@ class SmoothnessLabScreen extends StatefulWidget {
     super.key,
     required this.preferences,
     this.onMeasure,
+    this.onMeasureMotion,
   });
 
   final NexPreferences preferences;
   final VoidCallback? onMeasure;
+  final ValueChanged<NexMotionDiagnostic>? onMeasureMotion;
 
   @override
   State<SmoothnessLabScreen> createState() => _SmoothnessLabScreenState();
@@ -434,6 +436,38 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     padding: const EdgeInsets.only(top: NexSpacing.xs),
                     child: Text(
                       l10n.smoothnessLabMeasureHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+                if (widget.onMeasureMotion != null) ...[
+                  const SizedBox(height: NexSpacing.sm),
+                  FilledButton.icon(
+                    key: const ValueKey('smoothness-measure-scroll'),
+                    onPressed: () =>
+                        widget.onMeasureMotion!(NexMotionDiagnostic.scroll),
+                    icon: const Icon(Icons.swap_vert_rounded),
+                    label: Text(l10n.smoothnessLabScrollTitle),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      l10n.smoothnessLabScrollHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.sm),
+                  FilledButton.icon(
+                    key: const ValueKey('smoothness-measure-pages'),
+                    onPressed: () =>
+                        widget.onMeasureMotion!(NexMotionDiagnostic.pages),
+                    icon: const Icon(Icons.swap_horiz_rounded),
+                    label: Text(l10n.smoothnessLabPagesTitle),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: NexSpacing.xs),
+                    child: Text(
+                      l10n.smoothnessLabPagesHint,
                       style: theme.textTheme.bodySmall,
                     ),
                   ),

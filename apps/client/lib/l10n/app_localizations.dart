@@ -12749,7 +12749,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Local developer experiments for note-detail motion and card appearance. Changes apply immediately and can be reset independently.'**
+  /// **'Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.'**
   String get smoothnessLabInfo;
 
   /// No description provided for @smoothnessLabDepthTitle.
@@ -12961,6 +12961,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Measurement interrupted. Return to the lab and try again.'**
   String get smoothnessLabMeasureInterrupted;
+
+  /// No description provided for @smoothnessLabScrollTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure scrolling'**
+  String get smoothnessLabScrollTitle;
+
+  /// No description provided for @smoothnessLabScrollHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically scrolls down and up on Home, comparing Landscape on and off over the same distance. Keep the app in front and do not touch the screen.'**
+  String get smoothnessLabScrollHint;
+
+  /// No description provided for @smoothnessLabPagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure page transitions'**
+  String get smoothnessLabPagesTitle;
+
+  /// No description provided for @smoothnessLabPagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically opens Settings, Library and Plan and returns Home, with Landscape on and off. Keep the app in front and do not touch the screen.'**
+  String get smoothnessLabPagesHint;
+
+  /// No description provided for @smoothnessLabMotionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Home with normal motion and contrast, without search or selection.'**
+  String get smoothnessLabMotionUnavailable;
+
+  /// No description provided for @smoothnessLabScrollUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Home needs more scrollable content to compare the two Landscape settings.'**
+  String get smoothnessLabScrollUnavailable;
 }
 
 class _AppLocalizationsDelegate

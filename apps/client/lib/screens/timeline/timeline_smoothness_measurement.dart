@@ -296,3 +296,407 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
     }
   }
 }
+
+/// Two independent, opt-in runs against the real Home and destination routes.
+/// No persisted theme/settings changes, no synthetic notes, no idle tracing.
+extension _TimelineHomeMotionMeasurement on TimelineScreenState {
+  static const _scrollDuration = Duration(milliseconds: 900);
+  static const _betweenSamples = Duration(milliseconds: 220);
+
+  Future<void> _measureHomeMotion(NexMotionDiagnostic kind) async {
+    if (!mounted || _measuringSmoothness) return;
+    final l10n = AppLocalizations.of(context);
+    final home = _route;
+    if (home == null ||
+        !home.isCurrent ||
+        widget.locked ||
+        _searching ||
+        _selected.isNotEmpty ||
+        _claimedByOverlay() ||
+        NexDesktopScope.isDesktop(context) ||
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.highContrastOf(context) ||
+        _scroll.positions.length != 1 ||
+        !_scroll.position.hasContentDimensions) {
+      nexShowBanner(context, message: l10n.smoothnessLabMotionUnavailable);
+      return;
+    }
+    final scroll = kind == NexMotionDiagnostic.scroll;
+    final title = scroll
+        ? l10n.smoothnessLabScrollTitle
+        : l10n.smoothnessLabPagesTitle;
+    final navigator = Navigator.of(context);
+    final refreshRate = View.of(context).display.refreshRate;
+    final originalOffset = _scroll.offset;
+    final originalDockAway = _dockAway.value;
+    final originalDockTravel = _dockTravel;
+    final originalTickOffset = _lastTickOffset;
+    final trace = NexFrameTrace();
+    final samples = <String, List<NexFrameWindow>>{};
+    final states = [false, true];
+    const pages = ['Settings', 'Library', 'Plan'];
+    bool interrupted = false, insufficient = false;
+    double? distance;
+    int? initialNotes;
+    void pointer(PointerEvent event) {
+      if (event is PointerDownEvent) interrupted = true;
+    }
+
+    final binding = WidgetsBinding.instance;
+    final lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) interrupted = true;
+      },
+    );
+    bool active() => mounted && !interrupted && !widget.locked;
+    bool homeReady() =>
+        active() && home.isCurrent && _scroll.positions.length == 1;
+    Future<bool> prepare(bool landscape) async {
+      if (!homeReady()) return false;
+      _rebuild(() => _diagnosticLandscape = landscape);
+      await _finishPendingFrame();
+      if (!homeReady() || !_scroll.position.hasContentDimensions) return false;
+      _scroll.jumpTo(_scroll.position.minScrollExtent);
+      // The landscape is allowed to initialize and settle outside the sample.
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await _finishPendingFrame();
+      return homeReady() && _scroll.position.hasContentDimensions;
+    }
+
+    void add(String key, NexFrameWindow window) =>
+        (samples[key] ??= []).add(window);
+    String sceneKey(bool landscape) =>
+        landscape ? 'Landscape ON' : 'Landscape OFF';
+
+    _measuringSmoothness = true;
+    // Keep the loaded window constant and avoid haptic/housekeeping side
+    // effects. Actual row layout, clip, landscape and scrolling still run.
+    _diagnosticScrolling = true;
+    binding.pointerRouter.addGlobalRoute(pointer);
+    try {
+      try {
+        trace.start();
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        initialNotes = _model.notes.length;
+        if (scroll) {
+          final extents = <double>[];
+          double viewport = 0;
+          for (final landscape in states) {
+            if (!await prepare(landscape)) {
+              interrupted = true;
+              break;
+            }
+            final pos = _scroll.position;
+            extents.add(pos.maxScrollExtent - pos.minScrollExtent);
+            viewport = viewport == 0
+                ? pos.viewportDimension
+                : math.min(viewport, pos.viewportDimension);
+          }
+          if (!interrupted) {
+            distance = nexCommonScrollDistance(extents, viewport);
+            insufficient = distance == null;
+          }
+        }
+        // Each configuration gets its own warm-up, followed by 4 real runs.
+        // Keep the checked landscape mounted throughout its repeated samples.
+        for (final landscape in states) {
+          if (interrupted || insufficient) break;
+          if (!await prepare(landscape)) {
+            interrupted = true;
+            break;
+          }
+          final scene = sceneKey(landscape);
+          for (var pass = 0; pass <= 4 && !interrupted; pass++) {
+            if (!homeReady()) {
+              interrupted = true;
+              break;
+            }
+            if (scroll) {
+              final pos = _scroll.position;
+              final top = pos.minScrollExtent;
+              final bottom = top + distance!;
+              if (pos.maxScrollExtent + 1 < bottom ||
+                  (pos.pixels - top).abs() > 2) {
+                interrupted = true;
+                break;
+              }
+              final down = await _measureScrollWindow(bottom, homeReady);
+              await Future<void>.delayed(_betweenSamples);
+              final up = down == null
+                  ? null
+                  : await _measureScrollWindow(top, homeReady);
+              if (down == null || up == null) {
+                interrupted = true;
+                break;
+              }
+              if (pass > 0) {
+                add('$scene / DOWN', down);
+                add('$scene / UP', up);
+              }
+              await Future<void>.delayed(_betweenSamples);
+            } else {
+              // Alternate destination order within each configuration.
+              for (final page in pass.isEven ? pages : pages.reversed) {
+                if (!homeReady()) {
+                  interrupted = true;
+                  break;
+                }
+                final route = _diagnosticPageRoute(page, landscape);
+                final pair = await _measurePageWindow(navigator, route, active);
+                if (pair == null) {
+                  interrupted = true;
+                  break;
+                }
+                if (pass > 0) {
+                  add('$scene / $page OPEN', pair.open);
+                  add('$scene / $page BACK', pair.close);
+                }
+                await Future<void>.delayed(_betweenSamples);
+              }
+            }
+          }
+        }
+        // Allow release-mode engine timing batches to arrive. No idle frames
+        // are intentionally forced; only timestamps inside each run count.
+        if (!interrupted && !insufficient) {
+          await Future<void>.delayed(const Duration(milliseconds: 1600));
+        }
+      } on Object {
+        interrupted = true;
+      } finally {
+        trace.stop();
+        lifecycle.dispose();
+        binding.pointerRouter.removeGlobalRoute(pointer);
+        // Restore the real landscape preference (never changed), position and
+        // dock, even if a diagnostic was cancelled or a route was interrupted.
+        if (mounted) {
+          _rebuild(() => _diagnosticLandscape = null);
+          try {
+            await _finishPendingFrame();
+          } on Object {
+            // The app may have moved to background and stopped producing frames.
+          }
+          if (mounted &&
+              _scroll.positions.length == 1 &&
+              _scroll.position.hasContentDimensions) {
+            final pos = _scroll.position;
+            _scroll.jumpTo(
+              originalOffset.clamp(pos.minScrollExtent, pos.maxScrollExtent),
+            );
+            _dockTravel = originalDockTravel;
+            _lastTickOffset = originalTickOffset;
+            _setDockAway(originalDockAway);
+          }
+        }
+        _diagnosticScrolling = false;
+      }
+      if (!mounted || widget.locked || !home.isCurrent) return;
+      final expected = scroll ? 4 : 12;
+      if (insufficient) {
+        nexShowBanner(context, message: l10n.smoothnessLabScrollUnavailable);
+        return;
+      }
+      if (interrupted ||
+          samples.length != expected ||
+          samples.values.any((windows) => windows.length != 4)) {
+        nexShowBanner(context, message: l10n.smoothnessLabMeasureInterrupted);
+        return;
+      }
+      final mode = kReleaseMode
+          ? 'release'
+          : kProfileMode
+          ? 'profile'
+          : 'debug';
+      final prefs = widget.preferences;
+      final report = StringBuffer()
+        ..writeln(
+          'Nex $nexAppVersion ${scroll ? 'scroll' : 'page transition'} frame diagnostic ($mode)',
+        )
+        ..writeln(
+          'Home: ${prefs.timelineGrid ? 'grid' : 'list'} (${prefs.cardDensity.name}), '
+          'theme ${prefs.effectiveThemePreset}/${Theme.of(context).brightness.name}, '
+          'glass ${prefs.effectiveLiquidGlass ? 'ON' : 'OFF'}, loaded notes $initialNotes',
+        )
+        ..writeln(
+          'Display reported: ${refreshRate.toStringAsFixed(1)} Hz '
+          '(end: ${View.of(context).display.refreshRate.toStringAsFixed(1)} Hz); '
+          'captured ${trace.totalFrames} frames',
+        )
+        ..writeln(
+          '4 repeats per case, warm-up excluded; landscape varied in memory only.',
+        )
+        ..writeln(
+          scroll
+              ? 'Programmatic linear scroll: ${distance!.toStringAsFixed(1)} logical px per direction / ${_scrollDuration.inMilliseconds} ms. Existing loaded window only; not a finger/fling or network test.'
+              : 'Real Settings, Library and Plan route animations. Housekeeping and post-return refresh excluded; no edits or sync.',
+        )
+        ..writeln(
+          'UI/raster over nominal refresh budget, not display FPS. '
+          'Long gaps: vsync >1.5 nominal refresh intervals. '
+          'Raster output uses completion intervals within each run. Screen presentation is unknown.',
+        );
+      for (final (label, windows) in samples.entries.map(
+        (e) => (e.key, e.value),
+      )) {
+        report
+          ..writeln()
+          ..writeln('$label: ${trace.stats(windows, refreshRate).summary}');
+      }
+      final result = report.toString();
+      await nexShowDialog<void>(
+        context: context,
+        builder: (dialogContext) => NexAlertDialog(
+          title: Text(title),
+          scrollable: true,
+          content: NexDialogBody(
+            child: SelectableText(result, textDirection: TextDirection.ltr),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(
+                MaterialLocalizations.of(dialogContext).closeButtonLabel,
+              ),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                if (mounted) await nexCopy(context, result);
+              },
+              child: Text(l10n.copy),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _diagnosticScrolling = false;
+      _measuringSmoothness = false;
+    }
+  }
+
+  Future<NexFrameWindow?> _measureScrollWindow(
+    double target,
+    bool Function() ready,
+  ) async {
+    if (!ready()) return null;
+    final watch = Stopwatch()..start();
+    final start = DateTime.now().microsecondsSinceEpoch;
+    final pos = _scroll.position;
+    await pos
+        .animateTo(target, duration: _scrollDuration, curve: Curves.linear)
+        .timeout(const Duration(seconds: 4));
+    await _finishPendingFrame();
+    watch.stop();
+    if (!ready() ||
+        !identical(pos, _scroll.position) ||
+        (pos.pixels - target).abs() > 2)
+      return null;
+    return (
+      startWallUs: start,
+      endWallUs: DateTime.now().microsecondsSinceEpoch,
+      elapsedUs: watch.elapsedMicroseconds,
+    );
+  }
+
+  NexPageRoute<void> _diagnosticPageRoute(String page, bool landscape) {
+    final screen = switch (page) {
+      'Settings' => SettingsSheet(
+        services: widget.services,
+        preferences: widget.preferences,
+        updates: widget.updates,
+      ),
+      'Library' => LibraryScreen(
+        services: widget.services,
+        preferences: widget.preferences,
+      ),
+      'Plan' => RecurringScreen(
+        services: widget.services,
+        asPlan: true,
+        diagnosticReadOnly: true,
+      ),
+      _ => throw ArgumentError.value(page),
+    };
+    Widget builder(BuildContext _) => AbsorbPointer(child: screen);
+    return page == 'Settings'
+        ? _HomeSettingsRoute(
+            builder: builder,
+            preferences: widget.preferences,
+            landscapeOverride: landscape,
+          )
+        : NexPageRoute<void>(builder: builder);
+  }
+
+  Future<({NexFrameWindow open, NexFrameWindow close})?> _measurePageWindow(
+    NavigatorState navigator,
+    NexPageRoute<void> route,
+    bool Function() active,
+  ) async {
+    final openWatch = Stopwatch()..start();
+    final openStart = DateTime.now().microsecondsSinceEpoch;
+    final pushed = navigator.push<void>(route);
+    try {
+      // A freshly installed PageRoute can still report dismissed before its
+      // first frame. Keep that frame in the open window, then observe the
+      // actual running animation instead of treating its initial value as a pop.
+      await _finishPendingFrame();
+      final animation = route.animation;
+      if (animation == null || !active()) return null;
+      final opened = Completer<bool>();
+      void status(AnimationStatus status) {
+        if (opened.isCompleted) return;
+        if (status == AnimationStatus.completed) {
+          opened.complete(true);
+        } else if (status == AnimationStatus.reverse ||
+            status == AnimationStatus.dismissed) {
+          opened.complete(false);
+        }
+      }
+
+      animation.addStatusListener(status);
+      status(animation.status);
+      bool complete;
+      try {
+        complete = await Future.any<bool>([
+          opened.future,
+          pushed.then((_) => false),
+        ]).timeout(const Duration(seconds: 5));
+      } finally {
+        animation.removeStatusListener(status);
+      }
+      if (!complete || !active() || !route.isCurrent) return null;
+      await _finishPendingFrame();
+      openWatch.stop();
+      final openEnd = DateTime.now().microsecondsSinceEpoch;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!active() ||
+          !route.isCurrent ||
+          animation.status != AnimationStatus.completed)
+        return null;
+      final closeWatch = Stopwatch()..start();
+      final closeStart = DateTime.now().microsecondsSinceEpoch;
+      navigator.pop();
+      await route.completed.timeout(const Duration(seconds: 5));
+      await _finishPendingFrame();
+      closeWatch.stop();
+      if (!active()) return null;
+      return (
+        open: (
+          startWallUs: openStart,
+          endWallUs: openEnd,
+          elapsedUs: openWatch.elapsedMicroseconds,
+        ),
+        close: (
+          startWallUs: closeStart,
+          endWallUs: DateTime.now().microsecondsSinceEpoch,
+          elapsedUs: closeWatch.elapsedMicroseconds,
+        ),
+      );
+    } finally {
+      // Only remove the route we own, never another screen or OS intent.
+      if (route.isCurrent && navigator.mounted) {
+        navigator.pop();
+        await route.completed.timeout(const Duration(seconds: 5));
+      }
+    }
+  }
+}
