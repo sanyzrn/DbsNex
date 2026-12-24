@@ -655,6 +655,7 @@ class _CaptureSheetState extends State<CaptureSheet>
     }
     final composerBox = _ComposerBox(
       kind: shown,
+      textField: !_voiceOn,
       child: _voiceOn
           ? _ComposerRecorder(
               key: const ValueKey('capture-recorder'),
@@ -675,19 +676,13 @@ class _CaptureSheetState extends State<CaptureSheet>
                         child: _field(context, l10n),
                       ),
                     ),
-                    if (typed)
-                      IconButton(
-                        key: const ValueKey('capture-discard-draft'),
-                        tooltip: l10n.duplicateLinkDiscardDraft,
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 17,
-                        ),
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        onPressed: _closing
-                            ? null
-                            : () => unawaited(_askDiscard()),
-                      ),
+                    _DraftDiscardCorner(
+                      visible: typed,
+                      tooltip: l10n.duplicateLinkDiscardDraft,
+                      onPressed: _closing
+                          ? null
+                          : () => unawaited(_askDiscard()),
+                    ),
                   ],
                 ),
               ),

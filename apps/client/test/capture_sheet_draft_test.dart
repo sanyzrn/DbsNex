@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_ui/nex_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,6 +83,66 @@ void main() {
       ),
     );
     await tester.pump();
+  }
+
+  for (final language in ['en', 'fa']) {
+    testWidgets('draft bin fades at the trailing upper corner ($language)', (
+      tester,
+    ) async {
+      await boot();
+      await showSheet(tester, language: language);
+      await tester.pumpAndSettle();
+      final field = nexInputs();
+      final emptyRect = tester.getRect(field);
+      final discard = find.byKey(const ValueKey('capture-discard-draft'));
+      expect(discard, findsNothing);
+      await enterNexText(tester, field, 'Test');
+      await tester.pump();
+      await tester.pump(NexMotion.fast);
+      final fade = find
+          .ancestor(of: discard, matching: find.byType(FadeTransition))
+          .first;
+      expect(
+        tester.widget<FadeTransition>(fade).opacity.value,
+        inExclusiveRange(0, 1),
+      );
+      await tester.pumpAndSettle();
+      final button = tester.widget<IconButton>(discard);
+      expect(button.color, nexMenuErrorColor(tester.element(discard)));
+      final glyph = tester.getRect(
+        find.descendant(
+          of: discard,
+          matching: find.byIcon(Icons.delete_outline_rounded),
+        ),
+      );
+      final target = tester.getRect(discard);
+      expect(target.size, const Size.square(nexMinTapTarget));
+      expect(glyph.top - target.top, lessThanOrEqualTo(NexSpacing.sm));
+      expect(
+        language == 'fa'
+            ? glyph.left - target.left
+            : target.right - glyph.right,
+        lessThanOrEqualTo(NexSpacing.sm),
+      );
+      expect(tester.getRect(field).width, emptyRect.width);
+      await enterNexText(tester, field, '');
+      await tester.pump();
+      await tester.pump(NexMotion.fast);
+      expect(discard, findsOneWidget);
+      expect(
+        tester.widget<FadeTransition>(fade).opacity.value,
+        inExclusiveRange(0, 1),
+      );
+      expect(
+        find.ancestor(of: discard, matching: find.byType(IgnorePointer)),
+        findsWidgets,
+      );
+      await tester.pumpAndSettle();
+      expect(discard, findsNothing);
+      expect(tester.getRect(field).width, emptyRect.width);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    });
   }
 
   for (final language in ['en', 'fa']) {
