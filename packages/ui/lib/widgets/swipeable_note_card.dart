@@ -309,7 +309,11 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   /// release, for a controller nothing ever used.
   late final AnimationController _offset;
 
-  double _width = 0;
+  double get _width {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.width : 0;
+  }
+
   double get _open => _width * 0.45;
 
   /// The sign the current gesture is allowed to move in. Locked on drag start
@@ -487,115 +491,114 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _width = constraints.maxWidth;
-        Widget card = Semantics(
-          // Both edges' actions, whatever they are bound to — a swipe is not
-          // reachable without sight, so this is the only way to run them.
-          customSemanticsActions: {
-            for (final leading in const [true, false])
-              if (widget.resolveAction(isLeading: leading) case final spec?)
-                CustomSemanticsAction(label: spec.label): () =>
-                    widget.onAction(spec.action),
-          },
-          child: RawGestureDetector(
-            behavior: HitTestBehavior.opaque,
-            gestures: {
-              _SidewaysDragRecognizer:
-                  GestureRecognizerFactoryWithHandlers<_SidewaysDragRecognizer>(
-                    () => _SidewaysDragRecognizer(
-                      debugOwner: this,
-                      widthOf: () => _width,
-                      isClosed: () => _isClosed,
-                    ),
-                    (instance) => instance
-                      ..onStart = _onDragStart
-                      ..onUpdate = _onDragUpdate
-                      ..onEnd = _onDragEnd
-                      ..onCancel = _close,
-                  ),
-            },
-            child: AnimatedBuilder(
-              animation: _offset,
-              builder: (context, child) {
-                final dx = _offset.value;
-                // The spring settles to within a tolerance of zero rather than
-                // exactly zero, so an equality test here would leave a
-                // sub-pixel panel — and its label — alive in the tree forever.
-                final revealed = _actionFor(dx);
-                return Stack(
-                  children: [
-                    // Built only while open, so a closed card cannot leak its
-                    // action labels into the widget tree, the semantics tree,
-                    // or a hit test.
-                    if (revealed != null)
-                      Positioned.fill(
-                        // The same gutter the card keeps, so the panel starts
-                        // where the card starts and the two look like one
-                        // object rather than a card floating over a bar.
-                        child: Padding(
-                          padding: widget.insets ?? nexCardInsetsFor(context),
-                          child: Align(
-                            // Physical, not directional: whichever way the card
-                            // actually moved is the side the space opened on.
-                            alignment: dx > 0
-                                ? Alignment.centerLeft
-                                : Alignment.centerRight,
-                            child: _ActionPanel(
-                              width: dx.abs(),
-                              progress: (dx.abs() / (_width * _commitFraction))
-                                  .clamp(0, 1),
-                              spec: revealed,
-                              // Past the commit point the panel says so, so the
-                              // user knows letting go will act rather than open.
-                              committed: dx.abs() >= _width * _commitFraction,
-                              theme: theme,
-                              onPressed: () => _run(revealed),
-                            ),
-                          ),
-                        ),
-                      ),
-                    Transform.translate(
-                      offset: Offset(dx, 0),
-                      // While open, the card is a handle and nothing else:
-                      // a tap on it puts it away. It used to reach the card
-                      // underneath, and since the list closes every open card
-                      // the moment a finger lands, the tap then arrived at a
-                      // card that looked closed — and opened the note.
-                      // Same structure open or closed, so the note card is
-                      // never rebuilt from scratch by the switch.
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _isClosed ? null : _close,
-                        child: AbsorbPointer(
-                          absorbing: !_isClosed,
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-              // Passed through the builder so the card's own subtree is never
-              // rebuilt while the offset animates.
-              child: RepaintBoundary(child: widget.child),
-            ),
-          ),
-        );
-
-        final reorderIndex = widget.reorderIndex;
-        if (reorderIndex != null) {
-          card = _MiddleZoneReorderListener(
-            index: reorderIndex,
-            widthOf: () => _width,
-            isClosed: () => _isClosed,
-            child: card,
-          );
-        }
-        return card;
+    // Avoid a per-card LayoutBuilder: each LayoutBuilder owns a BuildScope,
+    // which caused focus notifications inside cards on route changes to mark
+    // the entire timeline RenderViewport dirty for layout. Width is only read
+    // lazily during pointer/swipe gestures via the laid-out RenderBox.
+    Widget card = Semantics(
+      // Both edges' actions, whatever they are bound to — a swipe is not
+      // reachable without sight, so this is the only way to run them.
+      customSemanticsActions: {
+        for (final leading in const [true, false])
+          if (widget.resolveAction(isLeading: leading) case final spec?)
+            CustomSemanticsAction(label: spec.label): () =>
+                widget.onAction(spec.action),
       },
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _SidewaysDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<_SidewaysDragRecognizer>(
+                () => _SidewaysDragRecognizer(
+                  debugOwner: this,
+                  widthOf: () => _width,
+                  isClosed: () => _isClosed,
+                ),
+                (instance) => instance
+                  ..onStart = _onDragStart
+                  ..onUpdate = _onDragUpdate
+                  ..onEnd = _onDragEnd
+                  ..onCancel = _close,
+              ),
+        },
+        child: AnimatedBuilder(
+          animation: _offset,
+          builder: (context, child) {
+            final dx = _offset.value;
+            // The spring settles to within a tolerance of zero rather than
+            // exactly zero, so an equality test here would leave a
+            // sub-pixel panel — and its label — alive in the tree forever.
+            final revealed = _actionFor(dx);
+            return Stack(
+              children: [
+                // Built only while open, so a closed card cannot leak its
+                // action labels into the widget tree, the semantics tree,
+                // or a hit test.
+                if (revealed != null)
+                  Positioned.fill(
+                    // The same gutter the card keeps, so the panel starts
+                    // where the card starts and the two look like one
+                    // object rather than a card floating over a bar.
+                    child: Padding(
+                      padding: widget.insets ?? nexCardInsetsFor(context),
+                      child: Align(
+                        // Physical, not directional: whichever way the card
+                        // actually moved is the side the space opened on.
+                        alignment: dx > 0
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
+                        child: _ActionPanel(
+                          width: dx.abs(),
+                          progress: (dx.abs() / (_width * _commitFraction))
+                              .clamp(0, 1),
+                          spec: revealed,
+                          // Past the commit point the panel says so, so the
+                          // user knows letting go will act rather than open.
+                          committed: dx.abs() >= _width * _commitFraction,
+                          theme: theme,
+                          onPressed: () => _run(revealed),
+                        ),
+                      ),
+                    ),
+                  ),
+                Transform.translate(
+                  offset: Offset(dx, 0),
+                  // While open, the card is a handle and nothing else:
+                  // a tap on it puts it away. It used to reach the card
+                  // underneath, and since the list closes every open card
+                  // the moment a finger lands, the tap then arrived at a
+                  // card that looked closed — and opened the note.
+                  // Same structure open or closed, so the note card is
+                  // never rebuilt from scratch by the switch.
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _isClosed ? null : _close,
+                    child: AbsorbPointer(
+                      absorbing: !_isClosed,
+                      child: child,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+          // Passed through the builder so the card's own subtree is never
+          // rebuilt while the offset animates.
+          child: RepaintBoundary(child: widget.child),
+        ),
+      ),
     );
+
+    final reorderIndex = widget.reorderIndex;
+    if (reorderIndex != null) {
+      card = _MiddleZoneReorderListener(
+        index: reorderIndex,
+        widthOf: () => _width,
+        isClosed: () => _isClosed,
+        child: card,
+      );
+    }
+    return card;
   }
 }
 

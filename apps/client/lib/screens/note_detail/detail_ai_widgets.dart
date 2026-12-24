@@ -86,76 +86,74 @@ class _AiToolChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final circle = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.18)
+            : done
+            ? scheme.primary.withValues(alpha: 0.08)
+            : scheme.surfaceContainerLowest,
+        border: Border.all(
+          width: selected ? 1.5 : 1,
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.6)
+              : scheme.outlineVariant,
+        ),
+      ),
+      child: Center(
+        child: SizedBox.square(
+          dimension: 22,
+          child: running
+              ? Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: scheme.primary,
+                    // Frozen at half-turned under reduce-motion (F-08).
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
+                )
+              : glyph != null
+              ? IconTheme.merge(
+                  data: IconThemeData(size: 22, color: scheme.primary),
+                  child: glyph!,
+                )
+              : Icon(icon, size: 22, color: scheme.primary),
+        ),
+      ),
+    );
     final body = SizedBox.square(
       dimension: 48,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: AnimatedContainer(
-              duration: NexMotion.of(context, NexMotion.standard),
-              curve: NexMotion.curve,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected
-                    ? scheme.primary.withValues(alpha: 0.18)
-                    : done
-                    ? scheme.primary.withValues(alpha: 0.08)
-                    : scheme.surfaceContainerLowest,
-                border: Border.all(
-                  width: selected ? 1.5 : 1,
-                  color: selected
-                      ? scheme.primary.withValues(alpha: 0.6)
-                      : scheme.outlineVariant,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: SizedBox.square(
-                dimension: 22,
-                child: running
-                    ? Padding(
-                        padding: const EdgeInsets.all(3),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: scheme.primary,
-                          // Frozen at half-turned under reduce-motion
-                          // (F-08).
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? 0.5
-                              : null,
-                        ),
-                      )
-                    : IconTheme.merge(
-                        data: IconThemeData(size: 22, color: scheme.primary),
-                        child: glyph ?? Icon(icon),
+      child: done && !running
+          ? Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(child: circle),
+                PositionedDirectional(
+                  end: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 17,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: scheme.surfaceContainerLow,
+                        width: 2,
                       ),
-              ),
-            ),
-          ),
-          if (done && !running)
-            PositionedDirectional(
-              end: -1,
-              bottom: -1,
-              child: Container(
-                width: 17,
-                height: 17,
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: scheme.surfaceContainerLow,
-                    width: 2,
+                    ),
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 11,
+                      color: scheme.onPrimary,
+                    ),
                   ),
                 ),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 11,
-                  color: scheme.onPrimary,
-                ),
-              ),
-            ),
-        ],
-      ),
+              ],
+            )
+          : circle,
     );
     return Tooltip(
       message: tooltip ?? label,

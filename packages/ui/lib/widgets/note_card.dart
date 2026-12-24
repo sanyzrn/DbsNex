@@ -11,6 +11,7 @@ import '../tokens/nex_text_direction.dart';
 import '../tokens/nex_tokens.dart';
 import '../tokens/nex_note_wash.dart';
 import 'nex_code_text.dart';
+import 'nex_chip.dart';
 import 'nex_card_parts.dart';
 
 part 'note_card_bell.dart';
@@ -1356,14 +1357,13 @@ class TagChip extends StatelessWidget {
   final VoidCallback? onRemove;
   final NexCardStrings strings;
   @override
-  Widget build(BuildContext context) => InputChip(
-    visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+  Widget build(BuildContext context) => NexChip(
+    inputStyle: true,
+    compact: compact,
     // A chip's default tap target is 48px tall — half again the chip itself,
     // and on a card it is decoration rather than a control, so that padding
     // was pure card height. A removable chip *is* a control and keeps it.
-    materialTapTargetSize: compact && onRemove == null
-        ? MaterialTapTargetSize.shrinkWrap
-        : null,
+    shrinkWrap: compact && onRemove == null,
     label: Text(strings.tagName?.call(tag) ?? tag.name),
     avatar: tag.color == null
         ? null

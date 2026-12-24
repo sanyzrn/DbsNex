@@ -144,7 +144,7 @@ extension _DetailAttachments on _NoteDetailSheetState {
         (!_read && note.attachmentCount > 0)) {
       return null;
     }
-    return ActionChip(
+    return NexChip(
       key: const ValueKey('attachment-add'),
       avatar: const Icon(Icons.attach_file, size: 16),
       label: Text(l10n.attach),

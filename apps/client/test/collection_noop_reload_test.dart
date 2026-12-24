@@ -166,11 +166,11 @@ void main() {
       await tester.pumpWidget(harness.app());
       await tester.pumpAndSettle();
       await tester.tap(find.byType(NoteCard).first);
-      await waitFor(tester, find.widgetWithText(ActionChip, 'alpha'));
+      await waitFor(tester, find.widgetWithText(NexChip, 'alpha'));
 
       // Follow the real thread-chip route and return to the sheet.
-      final chip = tester.widget<ActionChip>(
-        find.widgetWithText(ActionChip, 'alpha'),
+      final chip = tester.widget<NexChip>(
+        find.widgetWithText(NexChip, 'alpha'),
       );
       expect(chip.onPressed, isNotNull);
       chip.onPressed!();
@@ -198,10 +198,10 @@ void main() {
       await tester.pumpWidget(harness.app());
       await tester.pumpAndSettle();
       await tester.tap(find.byType(NoteCard).first);
-      await waitFor(tester, find.widgetWithText(ActionChip, 'alpha'));
+      await waitFor(tester, find.widgetWithText(NexChip, 'alpha'));
 
-      final chip = tester.widget<ActionChip>(
-        find.widgetWithText(ActionChip, 'alpha'),
+      final chip = tester.widget<NexChip>(
+        find.widgetWithText(NexChip, 'alpha'),
       );
       chip.onPressed!();
       await waitFor(tester, find.byType(ThreadScreen));

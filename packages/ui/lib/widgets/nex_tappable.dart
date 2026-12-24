@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/nex_tokens.dart';
+import 'nex_press.dart';
 
 /// A control that is at least [nexMinTapTarget] across and says where the
 /// keyboard is.
@@ -47,7 +48,6 @@ class NexTappable extends StatefulWidget {
 
 class _NexTappableState extends State<NexTappable> {
   bool _focused = false;
-  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -70,16 +70,8 @@ class _NexTappableState extends State<NexTappable> {
         child: GestureDetector(
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
           behavior: HitTestBehavior.opaque,
-          child: AnimatedScale(
-            scale: _pressed ? 0.97 : 1,
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : NexMotion.fast,
-            curve: NexMotion.curve,
+          child: NexPress(
             child: ConstrainedBox(
               // Transparent padding out to the minimum, so the target is large
               // without the control looking it.

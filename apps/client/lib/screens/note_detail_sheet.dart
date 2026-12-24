@@ -580,6 +580,25 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
     // long note that does not scroll, so the way to close it from the last
     // line — sat right under the status bar, and pulling it down opened the
     // phone's notification shade instead of closing the note.
+    final scroll = !_heavyReady
+        ? _deferredDetailScroll(
+            context,
+            note,
+            l10n,
+            archived: archived,
+            screenHeight: screenHeight,
+          )
+        : _detailScroll(
+            context,
+            note,
+            l10n,
+            archived: archived,
+            snippet: snippet,
+            mediaExists: hasMedia,
+            mediaBytes: media.bytes,
+          );
+    final hasOverscrollWrapper =
+        context.findAncestorWidgetOfExactType<NexDismissOnOverscroll>() != null;
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: screenHeight * nexNoteSheetMaxHeight,
@@ -591,25 +610,9 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
           Flexible(
             // A long note's sheet is almost entirely content, so the handle
             // at the top was the only part of it that could be dragged shut.
-            child: NexDismissOnOverscroll(
-              child: !_heavyReady
-                  ? _deferredDetailScroll(
-                      context,
-                      note,
-                      l10n,
-                      archived: archived,
-                      screenHeight: screenHeight,
-                    )
-                  : _detailScroll(
-                      context,
-                      note,
-                      l10n,
-                      archived: archived,
-                      snippet: snippet,
-                      mediaExists: hasMedia,
-                      mediaBytes: media.bytes,
-                    ),
-            ),
+            child: hasOverscrollWrapper
+                ? scroll
+                : NexDismissOnOverscroll(child: scroll),
           ),
           // The actions are pinned below the scroll rather than sitting at the
           // end of it: a long note would otherwise bury them under a screenful

@@ -41,6 +41,7 @@ class FoldedNote extends StatefulWidget {
   const FoldedNote({
     super.key,
     required this.text,
+    this.fontSizeDelta = 0,
     this.onTapLink,
     this.onHoldLink,
     this.onCopyCode,
@@ -48,6 +49,7 @@ class FoldedNote extends StatefulWidget {
     this.contentBuilder,
   });
   final String text;
+  final double fontSizeDelta;
 
   /// Null detects markup; text files keep their declared format.
   final bool? markdown;
@@ -383,6 +385,7 @@ class _FoldedNoteState extends State<FoldedNote> {
       _sliceWidgets.add(
         _ExpandedSlice(
           text: _sliceTexts[i],
+          fontSizeDelta: widget.fontSizeDelta,
           markdown: _sliceMarkdown,
           literalHtml: _literalHtml,
           direction: _sliceDirection,
@@ -402,7 +405,13 @@ class _FoldedNoteState extends State<FoldedNote> {
     if (widget.contentBuilder != null) {
       return widget.contentBuilder!(context, text);
     }
-    final style = Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.62);
+    final base = Theme.of(context).textTheme.bodyLarge;
+    final style = base?.copyWith(
+      fontSize: widget.fontSizeDelta == 0
+          ? base.fontSize
+          : (base.fontSize ?? 15) + widget.fontSizeDelta,
+      height: 1.62,
+    );
     return NexSelectionArea(
       levelHighlight: true,
       child: _literalHtml
@@ -512,6 +521,7 @@ class _FoldedNoteState extends State<FoldedNote> {
 class _ExpandedSlice extends StatelessWidget {
   const _ExpandedSlice({
     required this.text,
+    this.fontSizeDelta = 0,
     required this.markdown,
     required this.literalHtml,
     required this.direction,
@@ -522,6 +532,7 @@ class _ExpandedSlice extends StatelessWidget {
   });
 
   final String text;
+  final double fontSizeDelta;
   final bool markdown;
   final bool literalHtml;
   final TextDirection? direction;
@@ -532,7 +543,13 @@ class _ExpandedSlice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.62);
+    final base = Theme.of(context).textTheme.bodyLarge;
+    final style = base?.copyWith(
+      fontSize: fontSizeDelta == 0
+          ? base.fontSize
+          : (base.fontSize ?? 15) + fontSizeDelta,
+      height: 1.62,
+    );
     return RepaintBoundary(
       child: literalHtml
           ? _htmlSource(text, style)

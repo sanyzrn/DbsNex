@@ -1169,7 +1169,7 @@ void main() {
 
       final chip = find.descendant(
         of: find.byType(NoteDetailSheet),
-        matching: find.widgetWithText(InputChip, 'Errands'),
+        matching: find.widgetWithText(NexChip, 'Errands'),
       );
       expect(chip, findsOneWidget);
       // The chip's own delete affordance — there's no avatar on an

@@ -640,6 +640,35 @@ class NexSheetHandle extends StatelessWidget {
           unawaited(Navigator.of(context).maybePop());
         };
     final name = label ?? MaterialLocalizations.of(context).closeButtonLabel;
+    final handle = InkWell(
+      key: const ValueKey('nex-sheet-handle'),
+      onTap: close,
+      excludeFromSemantics: true,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: scheme.primary.withValues(alpha: 0.12),
+      child: SizedBox(
+        width: double.infinity,
+        height: height,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: NexSpacing.sm),
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color:
+                    color ??
+                    scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       button: true,
       label: name,
@@ -647,38 +676,9 @@ class NexSheetHandle extends StatelessWidget {
       child: Tooltip(
         message: name,
         excludeFromSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            key: const ValueKey('nex-sheet-handle'),
-            onTap: close,
-            excludeFromSemantics: true,
-            splashFactory: NoSplash.splashFactory,
-            highlightColor: Colors.transparent,
-            hoverColor: Colors.transparent,
-            focusColor: scheme.primary.withValues(alpha: 0.12),
-            child: SizedBox(
-              width: double.infinity,
-              height: height,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: NexSpacing.sm),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color:
-                          color ??
-                          scheme.onSurfaceVariant.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        child: Material.maybeOf(context) != null
+            ? handle
+            : Material(type: MaterialType.transparency, child: handle),
       ),
     );
   }

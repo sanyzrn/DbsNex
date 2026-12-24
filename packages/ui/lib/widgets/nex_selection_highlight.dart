@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show SelectionGeometry;
 
 /// Paints a level highlight across font runs on the same visual row.
@@ -15,9 +15,11 @@ class NexSelectionHighlight extends StatefulWidget {
 
 class _NexSelectionHighlightState extends State<NexSelectionHighlight> {
   final _selection = StaticSelectionContainerDelegate();
+  late final _rects = _SelectionRectNotifier(_selection);
 
   @override
   void dispose() {
+    _rects.dispose();
     _selection.dispose();
     super.dispose();
   }
@@ -32,11 +34,41 @@ class _NexSelectionHighlightState extends State<NexSelectionHighlight> {
       child: SelectionContainer(
         delegate: _selection,
         child: CustomPaint(
-          painter: _HighlightPainter(_selection, color),
+          painter: _HighlightPainter(_rects, color),
           child: widget.child,
         ),
       ),
     );
+  }
+}
+
+/// Only notifies the highlight painter when the painted rects actually change.
+/// `SelectionArea` fires a post-mount notification when selectables register
+/// even with no active selection; passing that straight to `CustomPainter`
+/// forced an extra full-body repaint on Frame 2 of opening a note.
+class _SelectionRectNotifier extends ChangeNotifier {
+  _SelectionRectNotifier(this._source) {
+    _source.addListener(_onChanged);
+  }
+
+  final ValueListenable<SelectionGeometry> _source;
+  List<Rect> _rects = const [];
+
+  List<Rect> get rects => _rects;
+
+  void _onChanged() {
+    final raw = _source.value.selectionRects;
+    final next = raw.isEmpty ? const <Rect>[] : nexLevelSelectionRects(raw);
+    if (_rects.isEmpty && next.isEmpty) return;
+    if (listEquals(_rects, next)) return;
+    _rects = next;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _source.removeListener(_onChanged);
+    super.dispose();
   }
 }
 
@@ -115,12 +147,12 @@ List<Rect> nexLevelSelectionRects(List<Rect> source) {
 class _HighlightPainter extends CustomPainter {
   _HighlightPainter(this.selection, this.color) : super(repaint: selection);
 
-  final ValueListenable<SelectionGeometry> selection;
+  final _SelectionRectNotifier selection;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rects = nexLevelSelectionRects(selection.value.selectionRects);
+    final rects = selection.rects;
     if (rects.isEmpty) return;
     final path = Path();
     for (final rect in rects) {
