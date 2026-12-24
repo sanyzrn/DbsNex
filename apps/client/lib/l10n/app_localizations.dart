@@ -4277,7 +4277,7 @@ abstract class AppLocalizations {
   /// No description provided for @captureDiscardBody.
   ///
   /// In en, this message translates to:
-  /// **'This removes the draft and any unsaved attachments. You can start again in this panel.'**
+  /// **'This removes the draft and any unsaved attachments, then returns you Home.'**
   String get captureDiscardBody;
 
   /// No description provided for @captureDiscardBoth.

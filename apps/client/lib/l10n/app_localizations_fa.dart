@@ -2625,7 +2625,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get captureDiscardBody =>
-      'پیش‌نویس و پیوست‌های ثبت‌نشده پاک می‌شوند. می‌توانید در همین پنل دوباره بنویسید.';
+      'پیش‌نویس و پیوست‌های ثبت‌نشده پاک می‌شوند و به صفحهٔ خانه برمی‌گردید.';
 
   @override
   String get captureDiscardBoth =>
@@ -7569,7 +7569,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get codeWrap => 'شکستن خط‌های بلند';
 
   @override
-  String get codeHint => 'کد را بنویسید یا بچسبانید';
+  String get codeHint => 'Paste or type code';
 
   @override
   String get codeLanguage => 'زبان';

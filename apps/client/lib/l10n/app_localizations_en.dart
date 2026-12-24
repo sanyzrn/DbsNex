@@ -2658,7 +2658,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureDiscardBody =>
-      'This removes the draft and any unsaved attachments. You can start again in this panel.';
+      'This removes the draft and any unsaved attachments, then returns you Home.';
 
   @override
   String get captureDiscardBoth =>

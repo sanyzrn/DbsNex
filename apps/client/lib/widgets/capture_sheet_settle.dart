@@ -216,14 +216,25 @@ extension _CaptureSettle on _CaptureSheetState {
   Future<void> _retireDraft(String? id, {bool discard = false}) async {
     final journal = widget.services.captureJournal;
     journal.complete(_draftId);
+    // Do not let a pending plain-text journal replay after its receipt is
+    // purged. Explicit deletion must also retire an uncertain first insert.
+    // A native link with no provisional text receipt has its own checkpoint;
+    // normal link settlement must not wait on the plain-text journal.
+    if (discard || (id != null && _kind == CaptureKind.link)) {
+      await journal.flush();
+    }
     if (id != null) {
-      // Do not let a pending plain-text journal replay after its receipt is
-      // purged. Keep the Link checkpoint until both removals succeed.
-      if (discard || _kind == CaptureKind.link) await journal.flush();
+      // Keep the Link checkpoint until both removals succeed.
       for (var attempt = 0; ; attempt++) {
         try {
           await widget.services.deleteNote(id, refresh: false);
-          await widget.services.purgeNote(id);
+          final purged = await widget.services.purgeNote(id);
+          // A false purge can legitimately retain a sync tombstone, or the
+          // note may already be gone. A restored active note, however, is
+          // not a successful discard and must leave the capture open.
+          if (discard && !purged && await widget.services.noteExists(id)) {
+            throw StateError('Discarded note is still active');
+          }
           break;
         } catch (_) {
           if (attempt == 1) rethrow;

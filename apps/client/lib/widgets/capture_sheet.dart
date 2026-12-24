@@ -43,6 +43,7 @@ part 'capture_sheet_discard.dart';
 part 'capture_sheet_code.dart';
 part 'capture_sheet_modes.dart';
 part 'capture_sheet_parts.dart';
+part 'capture_sheet_kind_bar.dart';
 part 'capture_sheet_paste_icon.dart';
 part 'capture_sheet_settle.dart';
 
@@ -132,7 +133,6 @@ class _CaptureSheetState extends State<CaptureSheet>
 
   bool _allowClose = false;
   bool _askingDiscard = false;
-  int _editorGeneration = 0;
   bool _closing = false;
   bool _savedOnClose = false;
   bool _scheduling = false;
@@ -322,6 +322,8 @@ class _CaptureSheetState extends State<CaptureSheet>
   }
 
   void changed(String value) {
+    // A delayed IME update must not recreate a draft after confirmed discard.
+    if (_askingDiscard && _closing) return;
     // The sheet's build reads the typed text only through what can change a
     // widget: its emptiness — the schedule hint, the send affordance, the
     // paste/clear side action — and, in a link box, whether the words will
@@ -640,6 +642,11 @@ class _CaptureSheetState extends State<CaptureSheet>
     super.dispose();
   }
 
+  Widget _captureInset(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+    child: child,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -653,40 +660,59 @@ class _CaptureSheetState extends State<CaptureSheet>
       _hintCounted = true;
       unawaited(widget.preferences.countScheduleHint());
     }
-    final composerBox = _ComposerBox(
-      kind: shown,
-      textField: !_voiceOn,
-      child: _voiceOn
-          ? _ComposerRecorder(
-              key: const ValueKey('capture-recorder'),
-              recorder: _voice == _Voice.on ? _recorder : null,
-              watch: _recordWatch,
-              color: nexNoteTypeTint('voice', Theme.of(context).colorScheme),
-            )
-          : KeyedSubtree(
-              key: const ValueKey('capture-field'),
-              child: TextFieldTapRegion(
-                child: Row(
-                  key: _inputRowKey,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: KeyedSubtree(
-                        key: ValueKey(_editorGeneration),
-                        child: _field(context, l10n),
+    final code = shown == CaptureKind.code;
+    final editorDirection = code
+        ? TextDirection.ltr
+        : Directionality.of(context);
+    final textField = !_voiceOn;
+    // Keep the 48dp target in the *existing* sheet gutter plus the narrow
+    // composer inset. It is an independent overlay, never a Row sibling
+    // that reserves its own full width or catches taps inside the editor.
+    final composerBox = TextFieldTapRegion(
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          _captureInset(
+            _ComposerBox(
+              kind: shown,
+              textField: textField,
+              editorDirection: editorDirection,
+              child: _voiceOn
+                  ? _ComposerRecorder(
+                      key: const ValueKey('capture-recorder'),
+                      recorder: _voice == _Voice.on ? _recorder : null,
+                      watch: _recordWatch,
+                      color: nexNoteTypeTint(
+                        'voice',
+                        Theme.of(context).colorScheme,
+                      ),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('capture-field'),
+                      child: Row(
+                        key: _inputRowKey,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [Expanded(child: _field(context, l10n))],
                       ),
                     ),
-                    _DraftDiscardCorner(
-                      visible: typed,
-                      tooltip: l10n.duplicateLinkDiscardDraft,
-                      onPressed: _closing
-                          ? null
-                          : () => unawaited(_askDiscard()),
-                    ),
-                  ],
+            ),
+          ),
+          if (textField)
+            Positioned(
+              top: 0,
+              left: editorDirection == TextDirection.rtl ? 0 : null,
+              right: editorDirection == TextDirection.ltr ? 0 : null,
+              child: Directionality(
+                textDirection: editorDirection,
+                child: _DraftDiscardCorner(
+                  visible: typed,
+                  tooltip: l10n.duplicateLinkDiscardDraft,
+                  onPressed: _closing ? null : () => unawaited(_askDiscard()),
                 ),
               ),
             ),
+        ],
+      ),
     );
     return PopScope(
       canPop: _allowClose,
@@ -695,9 +721,9 @@ class _CaptureSheetState extends State<CaptureSheet>
       },
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
-          NexSpacing.md,
+          0,
           NexSpacing.xs,
-          NexSpacing.md,
+          0,
           MediaQuery.viewInsetsOf(context).bottom + NexSpacing.md,
         ),
         child: LayoutBuilder(
@@ -705,27 +731,33 @@ class _CaptureSheetState extends State<CaptureSheet>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _KindBar(
-                shown: _kind,
-                // Closing no longer dims the chips: the words are settled and
-                // the sheet is on its way out — a sheet that greys itself at
-                // the moment of success looks like one that failed. Taps are
-                // simply ignored ([_select] guards on [_closing]).
-                recording: _voiceOn,
-                onSelect: _select,
+              _captureInset(
+                _KindBar(
+                  shown: _kind,
+                  // Closing no longer dims the chips: the words are settled and
+                  // the sheet is on its way out — a sheet that greys itself at
+                  // the moment of success looks like one that failed. Taps are
+                  // simply ignored ([_select] guards on [_closing]).
+                  recording: _voiceOn,
+                  onSelect: _select,
+                ),
               ),
               const SizedBox(height: NexSpacing.sm),
               if (sheetConstraints.hasBoundedHeight)
                 Flexible(fit: FlexFit.loose, child: composerBox)
               else
                 composerBox,
-              _ComposerFootnote(
-                kind: shown,
-                controller: controller,
-                scheduleHint: showScheduleHint,
+              _captureInset(
+                _ComposerFootnote(
+                  kind: shown,
+                  controller: controller,
+                  scheduleHint: showScheduleHint,
+                ),
               ),
               const SizedBox(height: NexSpacing.xs),
-              _actionBar(context, l10n, shown: shown, typed: typed),
+              _captureInset(
+                _actionBar(context, l10n, shown: shown, typed: typed),
+              ),
             ],
           ),
         ),

@@ -11,6 +11,8 @@ import 'package:nex_client/platform/backup_policy.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
+import 'package:nex_client/widgets/nex_dialog.dart';
+import 'package:nex_client/widgets/nex_paragraph_editor.dart';
 import 'package:nex_client/widgets/reminder_wheel.dart';
 
 import 'support/in_process_db.dart';
@@ -21,7 +23,7 @@ import 'support/text_input.dart';
 /// typed while it is in the air is the whole of this file.
 void main() {
   late Directory tmp;
-  late InProcessDb db;
+  late _DiscardDb db;
   late NexServices services;
   late NexPreferences preferences;
   final committed = <String>[];
@@ -34,7 +36,7 @@ void main() {
     final backupDir = p.join(tmp.path, 'backups');
     Directory(mediaDir).createSync(recursive: true);
     Directory(backupDir).createSync(recursive: true);
-    db = InProcessDb(
+    db = _DiscardDb(
       dbPath: dbPath,
       deviceId: 'test',
       captureDelay: captureDelay,
@@ -117,12 +119,16 @@ void main() {
       );
       final target = tester.getRect(discard);
       expect(target.size, const Size.square(nexMinTapTarget));
-      expect(glyph.top - target.top, lessThanOrEqualTo(NexSpacing.sm));
+      final outer = tester.getRect(
+        find.byKey(const ValueKey('capture-composer-box')),
+      );
+      expect(glyph.top - outer.top, lessThanOrEqualTo(NexSpacing.sm + 2));
+      expect(outer.contains(glyph.topLeft), isTrue);
+      expect(outer.contains(glyph.bottomRight), isTrue);
+      expect(target.overlaps(tester.getRect(field)), isFalse);
       expect(
-        language == 'fa'
-            ? glyph.left - target.left
-            : target.right - glyph.right,
-        lessThanOrEqualTo(NexSpacing.sm),
+        language == 'fa' ? glyph.left - outer.left : outer.right - glyph.right,
+        lessThanOrEqualTo(NexSpacing.sm + 2),
       );
       expect(tester.getRect(field).width, emptyRect.width);
       await enterNexText(tester, field, '');
@@ -145,42 +151,112 @@ void main() {
     });
   }
 
+  // Use the real modal capture route; a root Scaffold cannot exercise
+  // returning Home or the two route exit animations.
+  const openCapture = ValueKey('open-capture');
+  Future<void> showModalCapture(
+    WidgetTester tester, {
+    String language = 'en',
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: Locale(language),
+        theme: language == 'fa' ? ThemeData.dark() : ThemeData.light(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              key: openCapture,
+              onPressed: () => nexShowSheet<void>(
+                context: context,
+                dismissible: false,
+                swipeToClose: true,
+                builder: (_) => CaptureSheet(
+                  services: services,
+                  preferences: preferences,
+                  onCamera: () {},
+                  onGallery: () {},
+                  onFile: () {},
+                  onCommitted: committed.add,
+                ),
+              ),
+              child: const Text('Open capture'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(openCapture));
+    await tester.pumpAndSettle();
+  }
+
+  // Let the real journal filesystem operations and fake clock alternate.
+  Future<void> waitForDiscard(
+    WidgetTester tester,
+    bool Function() finished,
+  ) async {
+    for (var i = 0; i < 80 && !finished(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpAndSettle();
+    expect(finished(), isTrue);
+  }
+
   for (final language in ['en', 'fa']) {
-    testWidgets('discard only this draft and keep typing ($language)', (
+    testWidgets('discard only this draft and return Home ($language)', (
       tester,
     ) async {
       await boot(captureDelay: const Duration(milliseconds: 900));
       final seed = services.captureText('Keep me');
       await tester.pump(const Duration(seconds: 1));
       final original = await seed;
-      await showSheet(tester, language: language);
+      await showModalCapture(tester, language: language);
       final discard = find.byKey(const ValueKey('capture-discard-draft'));
-      final l = AppLocalizations.of(tester.element(find.byType(CaptureSheet)));
+      final sheet = find.byType(CaptureSheet);
+      final l = AppLocalizations.of(tester.element(sheet));
       expect(discard, findsNothing);
       await enterNexText(tester, nexInputs(), 'Discard me');
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(discard);
       await tester.pumpAndSettle();
+      final dialog = find.byType(NexAlertDialog);
+      final route = ModalRoute.of(tester.element(dialog))!;
+      expect(route.transitionDuration, NexMotion.standard);
+      expect(route.reverseTransitionDuration, NexMotion.fast);
       await tester.tap(find.text(l.cancel));
       await tester.pumpAndSettle();
+      expect(sheet, findsOneWidget);
       expect(nexInputController(tester, nexInputs()).text, 'Discard me');
+
       await tester.tap(discard);
       await tester.pumpAndSettle();
+      tester.testTextInput.log.clear();
       await tester.tap(find.text(l.discard));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      // Confirmation is still reversing: do not pop the capture route yet.
+      expect(sheet, findsOneWidget);
+      final field = tester.widget<NexParagraphEditor>(nexInputs());
+      expect(field.focusNode!.canRequestFocus, isFalse);
       await tester.pump(const Duration(seconds: 1));
-      // Let the real journal filesystem operations and fake clock alternate.
-      for (var i = 0; i < 50 && discard.evaluate().isNotEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump();
-      }
-      await tester.pumpAndSettle();
-      expect(discard, findsNothing);
-      expect(nexInputController(tester, nexInputs()).text, isEmpty);
+      await waitForDiscard(tester, () => sheet.evaluate().isEmpty);
+      expect(dialog, findsNothing);
+      expect(find.byKey(openCapture).hitTestable(), findsOneWidget);
+      expect(
+        tester.testTextInput.log.map((call) => call.method),
+        isNot(contains('TextInput.show')),
+        reason: 'successful deletion must not reopen the keyboard',
+      );
       expect(services.captureJournal.pending(), isEmpty);
       expect((await db.timeline()).single.id, original!.id);
+
+      // A fresh capture has its own receipt; the deleted text never returns.
+      await tester.tap(find.byKey(openCapture));
+      await tester.pumpAndSettle();
+      expect(nexInputController(tester, nexInputs()).text, isEmpty);
       await enterNexText(tester, nexInputs(), 'Next');
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
@@ -189,6 +265,53 @@ void main() {
         (await db.timeline()).map((n) => n.content),
         unorderedEquals(['Next', 'Keep me']),
       );
+    });
+  }
+
+  for (final failure in ['delete', 'purge', 'restored purge']) {
+    testWidgets('failed $failure keeps the live draft and capture open', (
+      tester,
+    ) async {
+      await boot();
+      await showModalCapture(tester);
+      final discard = find.byKey(const ValueKey('capture-discard-draft'));
+      final sheet = find.byType(CaptureSheet);
+      final l = AppLocalizations.of(tester.element(sheet));
+      await enterNexText(tester, nexInputs(), 'Keep my draft');
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      final id = (await db.timeline()).single.id;
+      // The retirement path retries once; refuse both attempts.
+      if (failure == 'delete') {
+        db.failDeletes = 2;
+      } else if (failure == 'purge') {
+        db.failPurges = 2;
+      } else {
+        db.restoreBeforePurge = 2;
+      }
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.discard));
+      await tester.pump();
+      await waitForDiscard(
+        tester,
+        () =>
+            discard.evaluate().isNotEmpty &&
+            tester.widget<IconButton>(discard).onPressed != null &&
+            find.byType(NexAlertDialog).evaluate().isEmpty,
+      );
+      expect(sheet, findsOneWidget);
+      expect(nexInputController(tester, nexInputs()).text, 'Keep my draft');
+      expect((await db.timeline()).single.id, id);
+      expect(services.captureJournal.pending().single.text, 'Keep my draft');
+
+      // Try the same discard again: no duplicate receipt and no stale dialog.
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.discard));
+      await tester.pump();
+      await waitForDiscard(tester, () => sheet.evaluate().isEmpty);
+      expect((await db.timeline()), isEmpty);
+      expect(services.captureJournal.pending(), isEmpty);
     });
   }
 
@@ -559,4 +682,49 @@ void main() {
 
     expect((await db.timeline(limit: 50)).single.content, 'first, then more');
   });
+}
+
+// Keep failure injection local to this test file rather than expanding the
+// shared database harness.
+class _DiscardDb extends InProcessDb {
+  _DiscardDb({
+    required super.dbPath,
+    required super.deviceId,
+    super.captureDelay,
+  });
+
+  int failDeletes = 0;
+  int failPurges = 0;
+  int restoreBeforePurge = 0;
+
+  @override
+  Future<void> deleteNote(String id) async {
+    if (failDeletes > 0) {
+      failDeletes--;
+      throw StateError('delete refused by the test');
+    }
+    await super.deleteNote(id);
+  }
+
+  @override
+  Future<bool> purgeNote(
+    String id, {
+    bool syncConfigured = false,
+    bool textOnly = false,
+  }) async {
+    if (failPurges > 0) {
+      failPurges--;
+      throw StateError('purge refused by the test');
+    }
+    if (restoreBeforePurge > 0) {
+      restoreBeforePurge--;
+      await undelete(id);
+      return false;
+    }
+    return super.purgeNote(
+      id,
+      syncConfigured: syncConfigured,
+      textOnly: textOnly,
+    );
+  }
 }

@@ -69,6 +69,8 @@ void main() {
       final l10n = AppLocalizations.of(tester.element(sheet));
       final row = find.byType(NexTextField);
       final initial = tester.getRect(row);
+      final box = find.byKey(const ValueKey('capture-composer-box'));
+      final initialBox = tester.getRect(box);
       for (final label in [
         l10n.checklist,
         l10n.link,
@@ -79,9 +81,93 @@ void main() {
           find.descendant(of: sheet, matching: find.text(label)),
         );
         await tester.pumpAndSettle();
-        expect(tester.getRect(row), initial, reason: label);
+        final rtl = language == 'fa' && label != l10n.code;
+        final expected = language == 'fa' && label == l10n.code
+            ? initial.translate(-NexSpacing.md, 0)
+            : initial;
+        expect(tester.getRect(row), expected, reason: label);
+        expect(tester.getRect(box), initialBox, reason: label);
+        final logicalStart = rtl
+            ? initialBox.right - expected.right
+            : expected.left - initialBox.left;
+        expect(logicalStart, NexSpacing.md + 1);
+        if (label == l10n.code) {
+          final input = tester.widget<NexTextField>(row);
+          expect(input.textDirection, TextDirection.ltr);
+          expect(input.decoration.hintText, 'Paste or type code');
+        }
       }
     });
+  }
+
+  for (final language in ['fa', 'en']) {
+    testWidgets(
+      'draft bin uses only the trailing gutter in every kind ($language)',
+      (tester) async {
+        await open(tester, language: language);
+        final sheet = find.byType(CaptureSheet);
+        final l10n = AppLocalizations.of(tester.element(sheet));
+        final row = find.byType(NexTextField);
+        final box = find.byKey(const ValueKey('capture-composer-box'));
+        final discard = find.byKey(const ValueKey('capture-discard-draft'));
+        for (final label in [
+          l10n.captureKindNote,
+          l10n.checklist,
+          l10n.link,
+          l10n.code,
+        ]) {
+          await tester.tap(
+            find.descendant(of: sheet, matching: find.text(label)),
+          );
+          await tester.pumpAndSettle();
+          final empty = tester.getRect(row);
+          final outer = tester.getRect(box);
+          final rtl = language == 'fa' && label != l10n.code;
+          expect(empty.top - outer.top, NexSpacing.xs + 1);
+          expect(outer.bottom - empty.bottom, NexSpacing.xs + 1);
+          expect(
+            rtl ? outer.right - empty.right : empty.left - outer.left,
+            NexSpacing.md + 1,
+          );
+          expect(
+            rtl ? empty.left - outer.left : outer.right - empty.right,
+            nexMinTapTarget - NexSpacing.md + 1,
+          );
+          await enterNexText(tester, nexInputs(), 'Test');
+          await tester.pumpAndSettle();
+          final typedRect = tester.getRect(row);
+          final typedBox = tester.getRect(box);
+          expect(typedRect.size, empty.size);
+          expect(typedRect.left - typedBox.left, empty.left - outer.left);
+          expect(discard, findsOneWidget);
+          final target = tester.getRect(discard);
+          expect(target.size, const Size.square(nexMinTapTarget));
+          expect(target.overlaps(typedRect), isFalse);
+          final glyph = tester.getRect(
+            find.descendant(
+              of: discard,
+              matching: find.byIcon(Icons.delete_outline_rounded),
+            ),
+          );
+          expect(typedBox.contains(glyph.topLeft), isTrue);
+          expect(typedBox.contains(glyph.bottomRight), isTrue);
+          expect(
+            glyph.top - typedBox.top,
+            lessThanOrEqualTo(NexSpacing.sm + 2),
+          );
+          if (rtl) {
+            expect(glyph.right, lessThanOrEqualTo(typedRect.left));
+          } else {
+            expect(glyph.left, greaterThanOrEqualTo(typedRect.right));
+          }
+          await enterNexText(tester, nexInputs(), '');
+          await tester.pumpAndSettle();
+          expect(discard, findsNothing);
+          expect(tester.getSize(row), empty.size);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('capture kinds keep the text, caret and keyboard', (

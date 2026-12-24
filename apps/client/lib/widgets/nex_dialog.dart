@@ -53,22 +53,29 @@ Future<T?> nexShowDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
-}) {
+  bool compactMotion = false,
+  bool awaitDismissal = false,
+}) async {
   final navigator = Navigator.of(context, rootNavigator: true);
-  return navigator.push<T>(
-    _NexDialogRoute<T>(
-      context: context,
-      builder: builder,
-      barrierDismissible: barrierDismissible,
-      barrierColor: context.nexVisualStyle.liquidGlass
-          ? Colors.black.withValues(alpha: 0.24)
-          // Explicit null disables DialogRoute's scrim instead of using its
-          // default, leaving dialogs visually merged with the sheet below.
-          : Theme.of(context).dialogTheme.barrierColor ?? Colors.black54,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      themes: InheritedTheme.capture(from: context, to: navigator.context),
-    ),
+  final route = _NexDialogRoute<T>(
+    context: context,
+    builder: builder,
+    barrierDismissible: barrierDismissible,
+    barrierColor: context.nexVisualStyle.liquidGlass
+        ? Colors.black.withValues(alpha: 0.24)
+        // Explicit null disables DialogRoute's scrim instead of using its
+        // default, leaving dialogs visually merged with the sheet below.
+        : Theme.of(context).dialogTheme.barrierColor ?? Colors.black54,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    compactMotion: compactMotion,
+    reduceMotion: MediaQuery.disableAnimationsOf(context),
   );
+  final result = await navigator.push<T>(route);
+  // A result is normally delivered while the dialog is still fading out.
+  // A caller which will leave its own sheet must wait for the overlay to go.
+  if (awaitDismissal) await route.completed;
+  return result;
 }
 
 class _NexDialogRoute<T> extends DialogRoute<T> {
@@ -79,15 +86,23 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
     super.barrierColor,
     super.barrierLabel,
     super.themes,
+    required this.compactMotion,
+    required this.reduceMotion,
   });
 
+  final bool compactMotion;
+  final bool reduceMotion;
   CurvedAnimation? _eased;
 
   @override
-  Duration get transitionDuration => NexMotion.enter;
+  Duration get transitionDuration => compactMotion
+      ? (reduceMotion ? Duration.zero : NexMotion.standard)
+      : NexMotion.enter;
 
   @override
-  Duration get reverseTransitionDuration => NexMotion.exit;
+  Duration get reverseTransitionDuration => compactMotion
+      ? (reduceMotion ? Duration.zero : NexMotion.fast)
+      : NexMotion.exit;
 
   @override
   Widget buildTransitions(
@@ -108,6 +123,17 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
       );
     }
     final eased = _eased!;
+    if (compactMotion) {
+      // A quick question over a capture sheet should not travel again while
+      // the keyboard is changing the available height beneath it.
+      return FadeTransition(
+        opacity: eased,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.98, end: 1).animate(eased),
+          child: child,
+        ),
+      );
+    }
     return FadeTransition(
       opacity: eased,
       child: SlideTransition(

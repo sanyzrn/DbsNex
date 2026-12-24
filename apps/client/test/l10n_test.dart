@@ -35,6 +35,8 @@ void main() {
     'remindRepeatingAt',
     'vaultCvv2',
     // Keep standard language abbreviations in both locales.
+    // The code editor is always LTR, including its English placeholder.
+    'codeHint',
     'codeLanguageHtml',
     'codeLanguageCss',
     'codeLanguagePhp',
