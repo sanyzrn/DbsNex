@@ -217,9 +217,12 @@ extension _CaptureSettle on _CaptureSheetState {
     final journal = widget.services.captureJournal;
     journal.complete(_draftId);
     // Do not let a pending plain-text journal replay after its receipt is
-    // purged. Even when no insert landed, the discard must retire the
-    // journal before reporting success.
-    if (discard || _kind == CaptureKind.link) await journal.flush();
+    // purged. Explicit deletion must also retire an uncertain first insert.
+    // A native link with no provisional text receipt has its own checkpoint;
+    // normal link settlement must not wait on the plain-text journal.
+    if (discard || (id != null && _kind == CaptureKind.link)) {
+      await journal.flush();
+    }
     if (id != null) {
       // Keep the Link checkpoint until both removals succeed.
       for (var attempt = 0; ; attempt++) {
