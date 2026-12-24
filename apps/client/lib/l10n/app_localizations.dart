@@ -13526,6 +13526,18 @@ abstract class AppLocalizations {
   /// **'This item changed or is no longer available. Refreshed.'**
   String get plannerMoveConflictChanged;
 
+  /// No description provided for @plannerDoneOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Done opens {time}'**
+  String plannerDoneOpens(String time);
+
+  /// No description provided for @plannerRecurringUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring item updated'**
+  String get plannerRecurringUpdated;
+
   /// No description provided for @plannerUndoUnavailable.
   ///
   /// In en, this message translates to:

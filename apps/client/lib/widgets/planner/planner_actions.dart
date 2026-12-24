@@ -221,10 +221,8 @@ extension _PlanHubActions on _PlanHubState {
       if (!before.canComplete(now)) {
         nexShowBanner(
           context,
-          message: nexLabel(
-            context,
-            'Done opens ${nexDueExact(context, before.completionOpensAt, solarCalendar: _solar)}',
-            'ثبت انجام از ${nexDueExact(context, before.completionOpensAt, solarCalendar: _solar)} ممکن است',
+          message: l10n.plannerDoneOpens(
+            nexDueExact(context, before.completionOpensAt, solarCalendar: _solar),
           ),
         );
         return;
@@ -244,11 +242,7 @@ extension _PlanHubActions on _PlanHubState {
         }
         nexShowBanner(
           context,
-          message: nexLabel(
-            context,
-            'Recurring item updated',
-            'تعهد به‌روز شد',
-          ),
+          message: l10n.plannerRecurringUpdated,
           actionLabel: l10n.undo,
           onAction: () => unawaited(_restoreCommitment(before, saved.rev)),
         );

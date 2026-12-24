@@ -368,6 +368,7 @@ class _HomeLandscapeState extends State<_HomeLandscape>
               corner: widget.radius,
               shift: shift,
               opacity: amount,
+              base: base,
               flip: !rtl,
             );
             final foreground = _LandscapeInk.on(

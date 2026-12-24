@@ -266,18 +266,19 @@ DateTime? planFindFirstFreeSlot(
 }) {
   final dayStart = DateTime(day.year, day.month, day.day, planDayStartHour);
   final dayEnd = DateTime(day.year, day.month, day.day, 22);
-  var candidate = after.isBefore(dayStart) ? dayStart : after;
-  // Round up to the nearest 15-minute boundary.
-  final mod = candidate.minute % 15;
-  if (mod != 0 || candidate.second != 0 || candidate.millisecond != 0) {
-    candidate = DateTime(
-      candidate.year,
-      candidate.month,
-      candidate.day,
-      candidate.hour,
-      candidate.minute + (15 - mod),
+  DateTime roundUp(DateTime time) {
+    final elapsed = Duration(
+      minutes: time.minute % 15,
+      seconds: time.second,
+      milliseconds: time.millisecond,
+      microseconds: time.microsecond,
     );
+    return elapsed == Duration.zero
+        ? time
+        : time.add(const Duration(minutes: 15) - elapsed);
   }
+
+  var candidate = after.isBefore(dayStart) ? dayStart : roundUp(after);
   final busy = [
     for (final e in dayEntries)
       if (!e.isDone &&
@@ -297,14 +298,7 @@ DateTime? planFindFirstFreeSlot(
       }
     }
     if (bump == null) return candidate;
-    final rem = bump.minute % 15;
-    candidate = DateTime(
-      bump.year,
-      bump.month,
-      bump.day,
-      bump.hour,
-      bump.minute + (rem == 0 ? 0 : 15 - rem),
-    );
+    candidate = roundUp(bump);
   }
   return null;
 }

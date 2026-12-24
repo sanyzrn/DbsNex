@@ -2835,5 +2835,7 @@
   "plannerQuickAddFailed": "ثبت برنامه انجام نشد. دوباره تلاش کنید.",
   "plannerOverdueSkipped": "{moved} مورد منتقل شد؛ {skipped} مورد باقی ماند (نبود وقت آزاد یا تغییر هم‌زمان)",
   "plannerMoveConflictChanged": "این مورد تغییر کرده یا دیگر در دسترس نیست. فهرست تازه شد.",
+  "plannerDoneOpens": "ثبت انجام از {time} ممکن است",
+  "plannerRecurringUpdated": "تعهد به‌روز شد",
   "plannerUndoUnavailable": "بازگردانی ممکن نشد؛ این مورد تغییر کرده یا زمان قبلی گذشته است."
 }

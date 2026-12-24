@@ -8558,6 +8558,14 @@ class AppLocalizationsFa extends AppLocalizations {
       'این مورد تغییر کرده یا دیگر در دسترس نیست. فهرست تازه شد.';
 
   @override
+  String plannerDoneOpens(String time) {
+    return 'ثبت انجام از $time ممکن است';
+  }
+
+  @override
+  String get plannerRecurringUpdated => 'تعهد به‌روز شد';
+
+  @override
   String get plannerUndoUnavailable =>
       'بازگردانی ممکن نشد؛ این مورد تغییر کرده یا زمان قبلی گذشته است.';
 }

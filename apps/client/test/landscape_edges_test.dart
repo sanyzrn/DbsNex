@@ -47,12 +47,34 @@ void main() {
       filterQuality: FilterQuality.medium,
     );
     final edges = LandscapeEdges()
-      ..configure(height: 40, corner: 8, shift: 0, opacity: 1, flip: true);
+      ..configure(
+        height: 40,
+        corner: 8,
+        shift: 0,
+        opacity: 1,
+        base: Colors.white,
+        flip: true,
+      );
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
     edges
         .painter(.9, 4, 0, (shader: shader, logicalSize: size, opacity: 1))
         .paint(canvas, size);
+    // A subpixel sliver has no room for the inset cutout.
+    canvas.save();
+    canvas.translate(0, 60);
+    edges.configure(
+      height: .5,
+      corner: 0,
+      shift: 0,
+      opacity: .5,
+      base: Colors.white,
+      flip: true,
+    );
+    edges
+        .painter(.9, 4, 12, (shader: shader, logicalSize: size, opacity: 1))
+        .paint(canvas, size);
+    canvas.restore();
     final result = recorder.endRecording();
     final image = result.toImageSync(100, 100);
     try {
@@ -67,6 +89,7 @@ void main() {
         ).toARGB32();
       }
 
+      expect(pixel(1, 62), Colors.white.toARGB32());
       expect(pixel(1, 25), Colors.green.toARGB32());
       expect(pixel(98, 25), Colors.purple.toARGB32());
       // The header baseline is y=40 after transformation; the radius
@@ -167,6 +190,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(sky).width, closeTo(original.width * .965, .01));
       await checkEdges();
+      if (!rtl) {
+        // The faded gutter must replace the clamped snapshot. Its colour
+        // should be independent of the pixels already underneath.
+        final edges = tester.widget<Damavand>(sky).edges!
+          ..configure(
+            height: 40,
+            corner: 0,
+            shift: -25,
+            opacity: .5,
+            base: Colors.white,
+            flip: true,
+          );
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        for (final background in [Colors.black, Colors.white]) {
+          canvas.drawRect(
+            const Rect.fromLTWH(0, 0, 4, 4),
+            Paint()..color = background,
+          );
+          edges.paintBlurMargins(canvas, layer.size, 4);
+          canvas.translate(8, 0);
+        }
+        final picture = recorder.endRecording();
+        final image = picture.toImageSync(12, 4);
+        picture.dispose();
+        try {
+          final data = (await tester.runAsync(() => image.toByteData()))!;
+          expect(data.getUint32(0), data.getUint32(32));
+          expect(data.getUint8(0), inInclusiveRange(125, 210));
+        } finally {
+          image.dispose();
+        }
+      }
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(tester.getRect(sky), original);

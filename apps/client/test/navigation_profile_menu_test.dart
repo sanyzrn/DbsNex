@@ -14,12 +14,13 @@ import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/screens/tools_screen.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 import 'package:nex_client/widgets/commitments_sheet.dart';
-import 'package:nex_client/widgets/recurring_calendar.dart';
+import 'package:nex_client/widgets/planner/plan_hub.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
+import 'support/planner_navigation.dart';
 import 'support/text_input.dart';
 
 class _BadgeUpdates extends UpdateService {
@@ -262,44 +263,40 @@ void main() {
     await back();
 
     await tap(l.planTitle);
-    expect(find.byType(RecurringCalendar), findsOneWidget);
+    expectPlannerToday(tester, solar: true);
     expect(find.text(l.commitmentAdd), findsNothing);
-    expect(find.text(l.scheduledTitle), findsNothing);
-    expect(find.text(l.commitmentsTitle), findsNothing);
-    expect(
-      tester.widget<RecurringCalendar>(find.byType(RecurringCalendar)).solar,
-      isTrue,
-    );
+    expect(find.text(l.plannerManageScheduled), findsNothing);
+    expect(find.text(l.plannerManageRecurring), findsNothing);
     expect(find.text('Water the plants'), findsOneWidget);
     Future<void> planAction(String label) async {
+      final anchor = tester.getRect(find.byTooltip(l.moreActions));
       await tap(l.moreActions);
       final action = find.text(label);
-      expect(
-        tester.getBottomLeft(action).dy,
-        lessThan(tester.getTopLeft(find.byTooltip(l.moreActions)).dy),
-      );
+      expect(action.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(action).dy, greaterThan(anchor.top));
       await tester.tap(action);
       await tester.pumpAndSettle();
     }
 
-    await planAction(l.commitmentAdd);
+    await planAction(l.plannerManageRecurring);
+    expect(find.byType(PlanHub), findsNothing);
+    expect(find.byType(RecurringScreen), findsOneWidget);
+    expect(find.text('Water the plants'), findsOneWidget);
+    expect(find.text('Check the boiler'), findsOneWidget);
+    expect(find.text(l.commitmentAdd), findsOneWidget);
+    await tester.tap(find.text(l.commitmentAdd));
+    await tester.pumpAndSettle();
     expect(find.byType(CommitmentEditor), findsOneWidget);
     expect(
       tester.widget<CommitmentEditor>(find.byType(CommitmentEditor)).existing,
       isNull,
     );
     await tap(l.cancel);
-    expect(find.byType(RecurringCalendar), findsOneWidget);
-
-    await planAction(l.commitmentsTitle);
-    expect(find.byType(RecurringCalendar), findsNothing);
-    expect(find.text('Water the plants'), findsOneWidget);
-    expect(find.text('Check the boiler'), findsOneWidget);
-    expect(find.text(l.commitmentAdd), findsOneWidget);
+    expect(find.byType(RecurringScreen), findsOneWidget);
     await back();
-    expect(find.byType(RecurringCalendar), findsOneWidget);
+    expectPlannerToday(tester, solar: true);
 
-    await planAction(l.scheduledTitle);
+    await planAction(l.plannerManageScheduled);
     expect(find.byType(ScheduledScreen), findsOneWidget);
     await back();
     await back();

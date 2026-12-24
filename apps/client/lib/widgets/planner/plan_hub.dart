@@ -18,7 +18,6 @@ import '../../platform/reminders.dart';
 import '../../screens/scheduled_screen.dart';
 import '../commitments_sheet.dart';
 import '../due_label.dart';
-import '../feature_label.dart';
 import '../module_peek.dart';
 import '../nex_banner.dart';
 import '../nex_shelf.dart';

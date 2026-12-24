@@ -4314,5 +4314,8 @@
   "plannerOverdueSkipped": "{moved} moved; {skipped} stayed (no open slot or changed)",
   "@plannerOverdueSkipped": {"placeholders": {"moved": {"type": "int"}, "skipped": {"type": "int"}}},
   "plannerMoveConflictChanged": "This item changed or is no longer available. Refreshed.",
+  "plannerDoneOpens": "Done opens {time}",
+  "@plannerDoneOpens": {"placeholders": {"time": {"type": "String"}}},
+  "plannerRecurringUpdated": "Recurring item updated",
   "plannerUndoUnavailable": "Could not undo because this item changed or its previous time has passed."
 }

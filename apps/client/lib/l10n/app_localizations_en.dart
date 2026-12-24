@@ -8680,6 +8680,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'This item changed or is no longer available. Refreshed.';
 
   @override
+  String plannerDoneOpens(String time) {
+    return 'Done opens $time';
+  }
+
+  @override
+  String get plannerRecurringUpdated => 'Recurring item updated';
+
+  @override
   String get plannerUndoUnavailable =>
       'Could not undo because this item changed or its previous time has passed.';
 }
