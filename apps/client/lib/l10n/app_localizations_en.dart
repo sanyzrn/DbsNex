@@ -8221,7 +8221,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureShowInTimeline => 'Show';
 
   @override
-  String get smoothnessLabTitle => 'Smoothness lab';
+  String get smoothnessLabTitle => 'Developer Lab';
 
   @override
   String get smoothnessLabTemporary => 'Temporary';
@@ -8234,7 +8234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.';
+      'Local developer experiments for note-detail motion and card appearance. Changes apply immediately and can be reset independently.';
 
   @override
   String get smoothnessLabDepthTitle => 'Background depth effect';
@@ -8308,10 +8308,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows the frame and actions immediately, then builds heavy content after the opening animation finishes.';
 
   @override
-  String get smoothnessLabReset => 'Reset to defaults';
+  String get smoothnessLabReset => 'Reset motion settings';
 
   @override
-  String get smoothnessLabResetDone => 'Smoothness lab reset to defaults';
+  String get smoothnessLabResetDone => 'Motion settings reset to defaults';
 
   @override
   String get cardLabTitle => 'Card appearance';

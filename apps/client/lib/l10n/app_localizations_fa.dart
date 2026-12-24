@@ -8099,7 +8099,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get captureShowInTimeline => 'نمایش';
 
   @override
-  String get smoothnessLabTitle => 'آزمایش روانی';
+  String get smoothnessLabTitle => 'آزمایشگاه توسعه';
 
   @override
   String get smoothnessLabTemporary => 'موقت';
@@ -8112,7 +8112,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'ابزار عیب‌یابی توسعه‌دهنده برای بررسی روانی باز و بسته‌شدن پنل جزئیات یادداشت. هر تغییر فوراً اعمال می‌شود و منوی نگه‌داشتن و سایر انیمیشن‌ها بدون تغییر می‌مانند.';
+      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات و ظاهر کارت‌ها. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
 
   @override
   String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';
@@ -8185,10 +8185,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'نمایش فوری قاب و دکمه‌ها و به‌تعویق‌انداختن ساخت محتوای سنگین تا پایان انیمیشن بازشدن.';
 
   @override
-  String get smoothnessLabReset => 'بازگشت به پیش‌فرض';
+  String get smoothnessLabReset => 'بازنشانی تنظیمات حرکت';
 
   @override
-  String get smoothnessLabResetDone => 'تنظیمات آزمایش روانی به پیش‌فرض بازگشت';
+  String get smoothnessLabResetDone => 'تنظیمات حرکت به پیش‌فرض بازگشت';
 
   @override
   String get cardLabTitle => 'ظاهر کارت‌ها';
@@ -8232,5 +8232,5 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabMeasureInterrupted =>
-      'اندازه‌گیری متوقف شد. دوباره از آزمایش روانی شروع کنید.';
+      'اندازه‌گیری متوقف شد. دوباره از آزمایشگاه توسعه شروع کنید.';
 }

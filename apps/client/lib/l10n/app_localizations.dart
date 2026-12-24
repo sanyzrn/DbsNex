@@ -12725,7 +12725,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabTitle.
   ///
   /// In en, this message translates to:
-  /// **'Smoothness lab'**
+  /// **'Developer Lab'**
   String get smoothnessLabTitle;
 
   /// No description provided for @smoothnessLabTemporary.
@@ -12749,7 +12749,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Developer diagnostic tool for note-detail open and close transitions. Every change applies immediately and leaves Hold Menu and other animations untouched.'**
+  /// **'Local developer experiments for note-detail motion and card appearance. Changes apply immediately and can be reset independently.'**
   String get smoothnessLabInfo;
 
   /// No description provided for @smoothnessLabDepthTitle.
@@ -12875,13 +12875,13 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabReset.
   ///
   /// In en, this message translates to:
-  /// **'Reset to defaults'**
+  /// **'Reset motion settings'**
   String get smoothnessLabReset;
 
   /// No description provided for @smoothnessLabResetDone.
   ///
   /// In en, this message translates to:
-  /// **'Smoothness lab reset to defaults'**
+  /// **'Motion settings reset to defaults'**
   String get smoothnessLabResetDone;
 
   /// No description provided for @cardLabTitle.
