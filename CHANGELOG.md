@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-## v2.13.7
+## v2.14.0
 
 - **Home** — Pull down to refresh the classic Home again; Landscape keeps its dedicated recap refresh.
 - **Card menu and attachments** — The hold menu and mark picker respond faster, and attachment count and size sit together.
