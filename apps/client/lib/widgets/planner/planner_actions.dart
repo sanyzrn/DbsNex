@@ -222,7 +222,11 @@ extension _PlanHubActions on _PlanHubState {
         nexShowBanner(
           context,
           message: l10n.plannerDoneOpens(
-            nexDueExact(context, before.completionOpensAt, solarCalendar: _solar),
+            nexDueExact(
+              context,
+              before.completionOpensAt,
+              solarCalendar: _solar,
+            ),
           ),
         );
         return;
