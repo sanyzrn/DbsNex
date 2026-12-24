@@ -64,9 +64,12 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   ui.Image? _blurredImage;
   Size? _capturedSize;
   double _capturedPixelRatio = 1.0;
+  Object? _capturedThemeKey;
   int _paintEpoch = 0;
   int _capturedEpoch = -1;
   Duration? _lastCaptureTimeStamp;
+  Timer? _trailingRefresh;
+  int _followGeneration = 0;
   bool _refreshScheduled = false;
   bool _lowMemory = false;
   int _debugBlurCaptureCount = 0;
@@ -103,12 +106,24 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   }
 
   void _disposeBlurredImage() {
+    _trailingRefresh?.cancel();
+    _trailingRefresh = null;
     final previous = _blurredImage;
     _blurredImage = null;
     _capturedSize = null;
+    _capturedThemeKey = null;
     _capturedEpoch = -1;
     _lastCaptureTimeStamp = null;
     previous?.dispose();
+  }
+
+  Object _themeKeyOf(BuildContext context) {
+    final theme = Theme.of(context);
+    return (
+      theme.brightness,
+      theme.colorScheme.surface.toARGB32(),
+      theme.scaffoldBackgroundColor.toARGB32(),
+    );
   }
 
   void _onChildPainted() {
@@ -124,8 +139,24 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       final last = _lastCaptureTimeStamp;
       if (last != null) {
         final delta = now - last;
-        if (delta > Duration.zero && delta < _settledRefreshCooldown) return;
+        if (delta > Duration.zero && delta < _settledRefreshCooldown) {
+          // Coalesce bursts without dropping the final state.
+          _trailingRefresh ??= Timer(_settledRefreshCooldown - delta, () {
+            _trailingRefresh = null;
+            if (mounted &&
+                _blurredImage != null &&
+                _blurEnabled &&
+                !_lowMemory &&
+                _driver.status == AnimationStatus.completed &&
+                _paintEpoch != _capturedEpoch) {
+              _scheduleBlurRefresh();
+            }
+          });
+          return;
+        }
       }
+      _trailingRefresh?.cancel();
+      _trailingRefresh = null;
       _scheduleBlurRefresh();
     }
   }
@@ -144,6 +175,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         return;
       }
       final targetScale = _targetBlurPixelRatio(context);
+      final targetTheme = _themeKeyOf(context);
       final boundary = _boundary();
       if (boundary == null || !boundary.hasSize || boundary.size.isEmpty) {
         return;
@@ -152,8 +184,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       if (_blurredImage == null ||
           _paintEpoch != _capturedEpoch ||
           _capturedPixelRatio != targetScale ||
+          _capturedThemeKey != targetTheme ||
           sizeChanged) {
-        if (_captureBlurredSnapshot(targetScale)) {
+        if (_captureBlurredSnapshot(targetScale, targetTheme)) {
           setState(() {});
         }
       }
@@ -174,7 +207,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   /// at [_maxBlurSigma]. Subsequent open, settle, drag, cancel, and close
   /// frames composite this texture directly without per-frame BackdropFilter
   /// readbacks or blur shaders.
-  bool _captureBlurredSnapshot(double pixelRatio) {
+  bool _captureBlurredSnapshot(double pixelRatio, Object themeKey) {
     final boundary = _boundary();
     if (boundary == null || !boundary.hasSize || boundary.size.isEmpty) {
       return false;
@@ -211,10 +244,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       );
       picture = recorder.endRecording();
       final blurred = picture.toImageSync(width, height);
+      _trailingRefresh?.cancel();
+      _trailingRefresh = null;
       final previous = _blurredImage;
       _blurredImage = blurred;
       _capturedSize = boundary.size;
       _capturedPixelRatio = pixelRatio;
+      _capturedThemeKey = themeKey;
       _capturedEpoch = _paintEpoch;
       _lastCaptureTimeStamp = WidgetsBinding.instance.currentFrameTimeStamp;
       _debugBlurCaptureCount++;
@@ -258,9 +294,10 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     // Attach the animation and read the laid-out cover in one post-frame pass
     // so the surface does not rebuild twice on the opening frame, and capture
     // the pre-blurred backdrop after Frame 1 has already finished painting.
+    final generation = ++_followGeneration;
     var completed = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !completed) {
+      if (mounted && !completed && generation == _followGeneration) {
         _lowMemory = false;
         _cover = measureCover?.call() ?? Size.zero;
         _opaqueContent = opaqueContent;
@@ -270,10 +307,12 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         _reverseCurve = reverseCurve;
         _initialEntry = animation.status == AnimationStatus.forward;
         _lastProgress = animation.value;
-        // Defer blur snapshot capture off Frame 1 so opening the sheet never
-        // competes with snapshot rasterization. Frame 2+ (while sigma is still
-        // below _visibleBlurSigma) captures once before the first blurred frame.
-        if (!blur ||
+        // Always release any prior route's cached texture (e.g. rapid close +
+        // reopen) and defer fresh capture off Frame 1 so opening the sheet
+        // never competes with snapshot rasterization.
+        if (!identical(_driver.parent, animation)) {
+          _disposeBlurredImage();
+        } else if (!blur ||
             MediaQuery.disableAnimationsOf(context) ||
             MediaQuery.highContrastOf(context)) {
           _disposeBlurredImage();
@@ -318,9 +357,12 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final targetScale = _targetBlurPixelRatio(context);
+    final targetTheme = _themeKeyOf(context);
     if ((disableAnimations || highContrast) && _blurredImage != null) {
       _disposeBlurredImage();
-    } else if (_blurredImage != null && _capturedPixelRatio != targetScale) {
+    } else if (_blurredImage != null &&
+        (_capturedPixelRatio != targetScale ||
+            _capturedThemeKey != targetTheme)) {
       _scheduleBlurRefresh();
     }
     return AnimatedBuilder(
@@ -347,7 +389,10 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         const corner = (NexRadius.xl + NexRadius.pill) / 2;
         final blur =
             _blurEnabled && sigma >= _visibleBlurSigma && !highContrast;
-        if (_blurEnabled && !highContrast && !disableAnimations && !_lowMemory) {
+        if (_blurEnabled &&
+            !highContrast &&
+            !disableAnimations &&
+            !_lowMemory) {
           final boundary = _boundary();
           final sizeChanged =
               boundary != null &&
@@ -357,7 +402,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
             // A large frame jump reached visible sigma before Frame 2's
             // post-frame capture ran: capture from the already-painted layer
             // now, falling back to BackdropFilter for one frame if dirty.
-            _captureBlurredSnapshot(targetScale);
+            _captureBlurredSnapshot(targetScale, targetTheme);
           } else if ((progress > 0 && _blurredImage == null) ||
               (blur && sizeChanged)) {
             _scheduleBlurRefresh();
@@ -385,6 +430,19 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         } else {
           coverFraction = progress;
         }
+        final exposedClip = _ExposedArea(
+          _cover,
+          coverFraction,
+          scale,
+          animation.status == AnimationStatus.reverse && _opaqueContent != null
+              ? _contentBounds
+              : null,
+        );
+        // When an opaque sheet covers the lower portion of the receding source,
+        // clipping outside its RepaintBoundary lets the rasterizer skip
+        // overdrawing hidden timeline cards without altering visible pixels or
+        // invalidating the full-height snapshot boundary.
+        final clipSource = retreat > 0 && _opaqueContent != null;
         final cached = _blurredImage;
         final capturedSize = _capturedSize;
         // Leave the theme's real backdrop exposed at the edges. Painting a
@@ -403,20 +461,16 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
               fit: StackFit.passthrough,
               clipBehavior: Clip.none,
               children: [
-                child!,
+                ClipRect(
+                  clipBehavior: clipSource ? Clip.hardEdge : Clip.none,
+                  clipper: clipSource ? exposedClip : null,
+                  child: child!,
+                ),
                 if (blur)
                   Positioned.fill(
                     child: IgnorePointer(
                       child: ClipRect(
-                        clipper: _ExposedArea(
-                          _cover,
-                          coverFraction,
-                          scale,
-                          animation.status == AnimationStatus.reverse &&
-                                  _opaqueContent != null
-                              ? _contentBounds
-                              : null,
-                        ),
+                        clipper: exposedClip,
                         child: cached != null && capturedSize != null
                             ? RepaintBoundary(
                                 child: CustomPaint(

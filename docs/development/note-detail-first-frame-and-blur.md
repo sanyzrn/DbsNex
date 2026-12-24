@@ -113,9 +113,16 @@ Measured on a `1080 × 2340 @ 2.75x` Home screen (`392.7 × 850.9` logical dp,
     as the tapped card's `InkRipple`) so an entire open -> drag -> cancel -> close
     reuses exactly **1** cached texture.
   - Detects settled live background updates (e.g., edits, sync, theme changes)
-    via `_PaintEpochObserver` (with a `120 ms` cooldown against continuous
-    animations) and refreshes automatically; also invalidates on viewport resize
-    or DPR change.
+    via `_PaintEpochObserver` + theme-key checks (coalescing bursts with a
+    `120 ms` trailing refresh so rapid updates never go stale), and invalidates
+    on viewport resize or DPR change.
+  - Releases prior cached textures on every new `follow()` call and guards
+    against out-of-order post-frame callbacks during rapid open/close.
+  - Clips the receding source surface behind full-width opaque sheets
+    (`_opaqueContent != null && retreat > 0`) outside its `RepaintBoundary` so
+    depth transitions do not overdraw occluded timeline cards (software raster
+    with `depth=ON, blur=OFF` at `2.75x`: `14.37 ms -> 11.01 ms`, `-23.4%`),
+    without changing visible pixels or clipping translucent glass sheets.
   - Disposes immediately on `route.completed`, forced `Navigator.removeRoute`,
     widget `dispose()`, high-contrast / reduce-motion toggles, and
     `didHaveMemoryPressure()` (seamlessly falling back to bounded `BackdropFilter`

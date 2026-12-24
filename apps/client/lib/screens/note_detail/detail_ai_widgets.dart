@@ -114,12 +114,10 @@ class _AiToolChip extends StatelessWidget {
                     value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
                   ),
                 )
-              : glyph != null
-              ? IconTheme.merge(
+              : IconTheme(
                   data: IconThemeData(size: 22, color: scheme.primary),
-                  child: glyph!,
-                )
-              : Icon(icon, size: 22, color: scheme.primary),
+                  child: glyph ?? Icon(icon),
+                ),
         ),
       ),
     );

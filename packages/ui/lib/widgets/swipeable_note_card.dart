@@ -573,10 +573,7 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _isClosed ? null : _close,
-                    child: AbsorbPointer(
-                      absorbing: !_isClosed,
-                      child: child,
-                    ),
+                    child: AbsorbPointer(absorbing: !_isClosed, child: child),
                   ),
                 ),
               ],

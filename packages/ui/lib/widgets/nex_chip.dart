@@ -85,20 +85,21 @@ class NexChip extends StatelessWidget {
     )!;
     final labelPadding = chipTheme.labelPadding ?? defaultLabelPadding;
     final avatarBox = chipTheme.avatarBoxConstraints;
-    final vPad = compact ? 2.0 : 6.0;
-    final minVisualHeight = compact ? 24.0 : 32.0;
+    // Match M3 _RenderChip layout exactly: EdgeInsets.all(8.0) base padding,
+    // with VisualDensity.compact adjusting vertical height by -4dp (-2dp/side).
+    final vPad = compact ? 6.0 : 8.0;
+    final minVisualHeight = compact ? 28.0 : 32.0;
 
     final hasAvatar = avatar != null;
     final hasDelete = onDeleted != null;
-    final horizontalStart = hasAvatar ? 8.0 : 4.0;
-    final horizontalEnd = hasDelete ? 6.0 : 4.0;
+    final borderInset = shape.dimensions.resolve(Directionality.of(context));
 
     final content = Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        horizontalStart,
-        vPad,
-        horizontalEnd,
-        vPad,
+      padding: EdgeInsets.fromLTRB(
+        8.0 + borderInset.left,
+        vPad + borderInset.top,
+        8.0 + borderInset.right,
+        vPad + borderInset.bottom,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -130,16 +131,14 @@ class NexChip extends StatelessWidget {
             Semantics(
               button: true,
               label: MaterialLocalizations.of(context).deleteButtonTooltip,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              onTap: onDeleted,
+              child: InkWell(
                 onTap: onDeleted,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Icon(
-                    Icons.clear,
-                    size: iconSize,
-                    color: chipTheme.deleteIconColor ?? scheme.onSurfaceVariant,
-                  ),
+                customBorder: const CircleBorder(),
+                child: Icon(
+                  Icons.clear,
+                  size: iconSize,
+                  color: chipTheme.deleteIconColor ?? scheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -152,14 +151,19 @@ class NexChip extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minVisualHeight),
         child: interactive
-            ? InkWell(
-                onTap: onPressed,
-                customBorder: shape,
-                child: content,
-              )
+            ? InkWell(onTap: onPressed, customBorder: shape, child: content)
             : content,
       ),
     );
+    if (side != BorderSide.none) {
+      // Match Material+Ink's foreground border pass on subpixel vertical
+      // alignment so dark-mode chip outlines render identically to M3 RawChip.
+      pill = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(shape: shape),
+        child: pill,
+      );
+    }
 
     if (!shrinkWrap) {
       final minTarget = compact ? nexMinTapTarget - 8.0 : nexMinTapTarget;

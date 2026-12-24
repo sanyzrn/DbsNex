@@ -96,69 +96,69 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('NexTappable mounts with zero active tickers and animates press', (
+  testWidgets(
+    'NexTappable mounts with zero active tickers and animates press',
+    (tester) async {
+      var tapped = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(),
+          home: Scaffold(
+            body: Center(
+              child: NexTappable(
+                shape: const CircleBorder(),
+                semanticLabel: 'Action',
+                onTap: () => tapped++,
+                child: const SizedBox.square(dimension: 40),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(AnimatedScale), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(
+        tester.getSize(find.byType(NexTappable)),
+        const Size.square(nexMinTapTarget),
+      );
+
+      await tester.tap(find.byType(NexTappable));
+      await tester.pumpAndSettle();
+      expect(tapped, 1);
+    },
+  );
+
+  testWidgets('NexSelectionHighlight skips spurious empty-to-empty repaints', (
     tester,
   ) async {
-    var tapped = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: nexLightTheme(),
+      const MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: NexTappable(
-              shape: const CircleBorder(),
-              semanticLabel: 'Action',
-              onTap: () => tapped++,
-              child: const SizedBox.square(dimension: 40),
-            ),
+          body: NexSelectionArea(
+            levelHighlight: true,
+            child: Text('Selectable body text'),
           ),
         ),
       ),
     );
+    await tester.pump();
 
-    expect(find.byType(AnimatedScale), findsNothing);
-    expect(tester.binding.transientCallbackCount, 0);
-    expect(
-      tester.getSize(find.byType(NexTappable)),
-      const Size.square(nexMinTapTarget),
+    final customPaint = tester.renderObject<RenderCustomPaint>(
+      find
+          .descendant(
+            of: find.byType(NexSelectionHighlight),
+            matching: find.byType(CustomPaint),
+          )
+          .first,
     );
+    final beforeLayer = customPaint.debugLayer;
 
-    await tester.tap(find.byType(NexTappable));
-    await tester.pumpAndSettle();
-    expect(tapped, 1);
+    // Pump additional frames right after mount (when SelectionArea registers
+    // selectables with empty geometry): no repaint should be scheduled.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(customPaint.debugNeedsPaint, isFalse);
+    expect(customPaint.debugLayer, same(beforeLayer));
   });
-
-  testWidgets(
-    'NexSelectionHighlight skips spurious empty-to-empty repaints',
-    (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: NexSelectionArea(
-              levelHighlight: true,
-              child: Text('Selectable body text'),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      final customPaint = tester.renderObject<RenderCustomPaint>(
-        find
-            .descendant(
-              of: find.byType(NexSelectionHighlight),
-              matching: find.byType(CustomPaint),
-            )
-            .first,
-      );
-      final beforeLayer = customPaint.debugLayer;
-
-      // Pump additional frames right after mount (when SelectionArea registers
-      // selectables with empty geometry): no repaint should be scheduled.
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(customPaint.debugNeedsPaint, isFalse);
-      expect(customPaint.debugLayer, same(beforeLayer));
-    },
-  );
 }

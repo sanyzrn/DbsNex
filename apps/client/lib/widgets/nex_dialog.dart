@@ -659,9 +659,7 @@ class NexSheetHandle extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color:
-                    color ??
-                    scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                color: color ?? scheme.onSurfaceVariant.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

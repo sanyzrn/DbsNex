@@ -240,8 +240,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
           text: note.content ?? '',
           fontSizeDelta: 1,
           onTapLink: _openHref,
-          onHoldLink: (href, at) =>
-              unawaited(_showLinkMenu(context, href, at)),
+          onHoldLink: (href, at) => unawaited(_showLinkMenu(context, href, at)),
           onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
         ),
       ),

@@ -138,7 +138,8 @@ void main() {
             matching: find.byType(RawChip),
           ),
           findsNothing,
-          reason: 'detail sheet chips must use lightweight NexChip, not RawChip',
+          reason:
+              'detail sheet chips must use lightweight NexChip, not RawChip',
         );
         expect(
           homeBoundary.debugAsymmetricPaintCount - beforePaintCount,
@@ -468,6 +469,95 @@ void main() {
     );
 
     testWidgets(
+      'trailing refresh handles rapid settled updates, theme switch, and rapid reopen without leaks',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final darkMode = ValueNotifier<bool>(false);
+        final bgColor = ValueNotifier<Color>(Colors.white);
+        addTearDown(darkMode.dispose);
+        addTearDown(bgColor.dispose);
+        final depthKey = GlobalKey<NexNoteDepthSurfaceState>();
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<bool>(
+            valueListenable: darkMode,
+            builder: (_, dark, _) => MaterialApp(
+              theme: dark ? nexDarkTheme() : nexLightTheme(),
+              home: NexNoteDepthSurface(
+                key: depthKey,
+                child: ValueListenableBuilder<Color>(
+                  valueListenable: bgColor,
+                  builder: (_, color, _) => Scaffold(
+                    backgroundColor: dark ? null : color,
+                    body: Center(
+                      child: Builder(
+                        builder: (context) => GestureDetector(
+                          onTap: () => nexShowNoteDepthSheet<void>(
+                            context: context,
+                            builder: (_) => const SizedBox(
+                              width: double.infinity,
+                              height: 300,
+                              child: Text('Burst sheet'),
+                            ),
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text('Open'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final state = depthKey.currentState!;
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(state.debugHasCachedBlur, isTrue);
+        final initialCaptures = state.debugBlurCaptureCount;
+
+        // Burst two background changes within the 120ms cooldown: the second
+        // must still land via the trailing refresh rather than going stale.
+        bgColor.value = Colors.amber.shade100;
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        final afterFirst = state.debugBlurCaptureCount;
+        expect(afterFirst, greaterThan(initialCaptures));
+
+        bgColor.value = Colors.teal.shade100;
+        await tester.pump(const Duration(milliseconds: 30));
+        await tester.pump(const Duration(milliseconds: 140));
+        await tester.pump();
+        expect(state.debugBlurCaptureCount, greaterThan(afterFirst));
+
+        // Live theme switch refreshes the cached blur.
+        final beforeTheme = state.debugBlurCaptureCount;
+        darkMode.value = true;
+        await tester.pumpAndSettle();
+        expect(state.debugBlurCaptureCount, greaterThan(beforeTheme));
+
+        // Rapid close and immediate reopen before exit completes must dispose
+        // the old texture cleanly and settle without timers or leaks.
+        Navigator.of(tester.element(find.text('Burst sheet'))).pop();
+        await tester.pump(const Duration(milliseconds: 40));
+        await tester.tap(find.text('Open'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        if (find.text('Burst sheet').evaluate().isNotEmpty) {
+          Navigator.of(tester.element(find.text('Burst sheet'))).pop();
+          await tester.pumpAndSettle();
+        }
+        expect(state.debugHasCachedBlur, isFalse);
+      },
+    );
+
+    testWidgets(
       'skips snapshot capture when blur is off, high-contrast is on, or motion is reduced',
       (tester) async {
         tester.view.physicalSize = const Size(400, 800);
@@ -489,10 +579,8 @@ void main() {
                         config: const NexSmoothnessLabConfig(
                           depthBlurEnabled: false,
                         ),
-                        builder: (_) => const SizedBox(
-                          height: 240,
-                          child: Text('No blur'),
-                        ),
+                        builder: (_) =>
+                            const SizedBox(height: 240, child: Text('No blur')),
                       ),
                       child: const Text('Open'),
                     ),
@@ -587,9 +675,7 @@ void main() {
                     as RenderRepaintBoundary;
             final img = await boundary.toImage(pixelRatio: 2.75);
             try {
-              return (await img.toByteData(
-                format: ui.ImageByteFormat.rawRgba,
-              ))!
+              return (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!
                   .buffer
                   .asUint8List();
             } finally {
@@ -609,9 +695,7 @@ void main() {
                     as RenderRepaintBoundary;
             final img = await boundary.toImage(pixelRatio: 2.75);
             try {
-              return (await img.toByteData(
-                format: ui.ImageByteFormat.rawRgba,
-              ))!
+              return (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!
                   .buffer
                   .asUint8List();
             } finally {
