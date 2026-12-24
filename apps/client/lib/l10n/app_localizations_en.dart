@@ -8314,6 +8314,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smoothnessLabResetDone => 'Smoothness lab reset to defaults';
 
   @override
+  String get cardLabTitle => 'Card appearance';
+
+  @override
+  String get cardLabDescription =>
+      'Local experiment for list and grid cards. The original theme stays available with Reset.';
+
+  @override
+  String get cardLabBorder => 'Card border';
+
+  @override
+  String get cardLabGradient => 'Gradient fill';
+
+  @override
+  String get cardLabIntensity => 'Color intensity';
+
+  @override
+  String get cardLabRadius => 'Corner radius';
+
+  @override
+  String get cardLabReset => 'Reset card appearance';
+
+  @override
+  String get cardLabDefaultRadius => 'Original for each view';
+
+  @override
+  String get cardLabGridMedia =>
+      'Photos keep their original colors. Selection outlines remain visible.';
+
+  @override
   String get smoothnessLabMeasure => 'Measure lag';
 
   @override

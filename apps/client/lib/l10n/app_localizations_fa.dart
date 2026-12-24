@@ -8191,6 +8191,35 @@ class AppLocalizationsFa extends AppLocalizations {
   String get smoothnessLabResetDone => 'تنظیمات آزمایش روانی به پیش‌فرض بازگشت';
 
   @override
+  String get cardLabTitle => 'ظاهر کارت‌ها';
+
+  @override
+  String get cardLabDescription =>
+      'آزمایش محلی ظاهر کارت‌ها در لیست و گرید. با بازنشانی به ظاهر اصلی برگردید.';
+
+  @override
+  String get cardLabBorder => 'حاشیهٔ کارت';
+
+  @override
+  String get cardLabGradient => 'گرادیانت رنگ';
+
+  @override
+  String get cardLabIntensity => 'شدت رنگ';
+
+  @override
+  String get cardLabRadius => 'گردی گوشه‌ها';
+
+  @override
+  String get cardLabReset => 'بازنشانی ظاهر کارت‌ها';
+
+  @override
+  String get cardLabDefaultRadius => 'پیش‌فرض هر نما';
+
+  @override
+  String get cardLabGridMedia =>
+      'رنگ اصلی تصاویر و حاشیهٔ انتخاب کارت حفظ می‌شوند.';
+
+  @override
   String get smoothnessLabMeasure => 'اندازه‌گیری لگ';
 
   @override

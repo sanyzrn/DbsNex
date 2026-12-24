@@ -12884,6 +12884,60 @@ abstract class AppLocalizations {
   /// **'Smoothness lab reset to defaults'**
   String get smoothnessLabResetDone;
 
+  /// No description provided for @cardLabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card appearance'**
+  String get cardLabTitle;
+
+  /// No description provided for @cardLabDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Local experiment for list and grid cards. The original theme stays available with Reset.'**
+  String get cardLabDescription;
+
+  /// No description provided for @cardLabBorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Card border'**
+  String get cardLabBorder;
+
+  /// No description provided for @cardLabGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient fill'**
+  String get cardLabGradient;
+
+  /// No description provided for @cardLabIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Color intensity'**
+  String get cardLabIntensity;
+
+  /// No description provided for @cardLabRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Corner radius'**
+  String get cardLabRadius;
+
+  /// No description provided for @cardLabReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset card appearance'**
+  String get cardLabReset;
+
+  /// No description provided for @cardLabDefaultRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Original for each view'**
+  String get cardLabDefaultRadius;
+
+  /// No description provided for @cardLabGridMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos keep their original colors. Selection outlines remain visible.'**
+  String get cardLabGridMedia;
+
   /// No description provided for @smoothnessLabMeasure.
   ///
   /// In en, this message translates to:

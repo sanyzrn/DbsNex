@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Developer diagnostics** — Experiment with note-card borders, gradient, color intensity and corner roundness, and restore the original appearance at any time.
+
 ## v2.14.1
 
 - **Note details** — The blurred background catches up after changes, and tag buttons are easier to tap.

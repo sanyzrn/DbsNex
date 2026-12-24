@@ -413,3 +413,6 @@ A backup from an unsupported newer database format is refused before your curren
 The assistant follows the image and transcription switches in Intelligence, including changes made while a conversation is open. Local search shows keyword matches promptly; queries shorter than three characters stay local, and meaning searches wait for a typing pause. Continuing to type cancels the superseded cloud query.
 
 **Assistant history.** The history button groups saved conversations by time and shows a short reply preview; the open conversation is highlighted. Tap a row to resume it, use its **More actions → Delete** to remove it, or **New conversation** to start again. Nex asks you to confirm before deleting one conversation or clearing the entire history.
+
+#### Card appearance experiments
+In the hidden developer lab, Card appearance allows independent border and gradient controls, a 0–100% color strength slider, and a 0–40 dp corner radius slider. Reset card appearance restores each view’s original look without changing the transition diagnostics. Photo and video previews retain their normal image colors and selection remains visible.

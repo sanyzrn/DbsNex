@@ -24,6 +24,7 @@ Object nexAppConfiguration(NexPreferences prefs) => (
   prefs.liquidGlass,
   prefs.backgroundPattern,
   prefs.cardDensity,
+  prefs.cardAppearance,
   prefs.uiScale,
   prefs.solarCalendar,
   prefs.onboardingComplete,

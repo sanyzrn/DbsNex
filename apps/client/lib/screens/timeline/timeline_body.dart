@@ -634,12 +634,12 @@ extension _TimelineBody on TimelineScreenState {
         l10n: l10n,
         build: (label) {
           final wide = _usesWideListTile(note);
+          final radius = NexCardAppearance.of(context)
+              .radiusFor(wide ? NexRadius.xl : NexRadius.lg);
           final card = _listCard(
             note,
             cardStrings,
-            cardOutline: row.primary
-                ? _viewedOutline(note, wide ? NexRadius.xl : NexRadius.lg)
-                : null,
+            cardOutline: row.primary ? _viewedOutline(note, radius) : null,
           );
           return _DayMark(
             label: label,
@@ -649,7 +649,7 @@ extension _TimelineBody on TimelineScreenState {
                   ? _spotlightAnchor
                   : null,
               active: _spotlightId == note.id && _spotlightReady,
-              radius: wide ? NexRadius.xl : NexRadius.lg,
+              radius: radius,
               onDone: () {
                 if (mounted && _spotlightId == note.id) {
                   _rebuild(() => _spotlightId = null);
@@ -681,7 +681,7 @@ extension _TimelineBody on TimelineScreenState {
                     onEmoji: (emoji) =>
                         unawaited(widget.services.setNoteEmoji(note.id, emoji)),
                     cardInsets: nexCardInsetsFor(context),
-                    cardRadius: wide ? NexRadius.xl : NexRadius.lg,
+                    cardRadius: radius,
                     entriesBuilder: (menuContext, width) =>
                         _holdEntries(note, menuContext, width),
                     onHold: _selecting ? () => _pickNote(note) : null,
