@@ -24,156 +24,6 @@ String _kindLabel(AppLocalizations l10n, CaptureKind kind) => switch (kind) {
   CaptureKind.link => l10n.link,
 };
 
-/// What is being captured, chosen at the top of the sheet.
-///
-/// The ways of using the same text field. Media lives below it.
-class _KindBar extends StatelessWidget {
-  const _KindBar({
-    required this.shown,
-    required this.recording,
-    required this.onSelect,
-  });
-
-  final CaptureKind shown;
-  final bool recording;
-  final ValueChanged<CaptureKind> onSelect;
-
-  static const _order = [
-    CaptureKind.note,
-    CaptureKind.checklist,
-    CaptureKind.link,
-    CaptureKind.code,
-  ];
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    explicitChildNodes: true,
-    label: AppLocalizations.of(context).captureKinds,
-    // Keep every capture kind visible at larger text sizes.
-    child: Wrap(
-      children: [
-        for (final kind in _order)
-          _KindChip(
-            kind: kind,
-            selected: kind == shown,
-            // While recording, only the recorder's own buttons decide.
-            enabled: !recording,
-            onTap: () => onSelect(kind),
-          ),
-      ],
-    ),
-  );
-}
-
-class _KindChip extends StatelessWidget {
-  const _KindChip({
-    required this.kind,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final CaptureKind kind;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final tint = nexNoteTypeTint(_wire(kind), scheme);
-    final label = _kindLabel(AppLocalizations.of(context), kind);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Tooltip(
-        message: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // The empty margin remains tappable, with the same tap feedback.
-          // Only the visible capsule below owns ink and keyboard activation.
-          onTap: enabled
-              ? () {
-                  unawaited(Feedback.forTap(context));
-                  onTap();
-                }
-              : null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: nexMinTapTarget,
-              minHeight: nexMinTapTarget,
-            ),
-            child: Center(
-              widthFactor: 1,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: selected ? 1 : 0),
-                duration: NexMotion.of(context, NexMotion.morph),
-                curve: NexMotion.moveCurve,
-                builder: (context, t, _) {
-                  final glyph = Color.lerp(
-                    scheme.onSurfaceVariant,
-                    tint,
-                    t,
-                  )!.withValues(alpha: enabled ? 1 : 0.38);
-                  return Material(
-                    type: MaterialType.transparency,
-                    shape: const StadiumBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: enabled ? onTap : null,
-                      customBorder: const StadiumBorder(),
-                      // The outer target owns the full accessible tap area.
-                      excludeFromSemantics: true,
-                      child: Ink(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: NexSpacing.sm + NexSpacing.xs,
-                          vertical: NexSpacing.sm,
-                        ),
-                        decoration: ShapeDecoration(
-                          shape: const StadiumBorder(),
-                          color: tint.withValues(alpha: 0.16 * t),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_kindIcon(kind), size: 20, color: glyph),
-                            const SizedBox(width: NexSpacing.xs),
-                            Flexible(
-                              child: ExcludeSemantics(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: scheme.onSurface.withValues(
-                                      alpha: enabled ? 1 : 0.38,
-                                    ),
-                                    // One weight for every chip: a bolder selected
-                                    // label was wider, so the row jumped sideways the
-                                    // instant a kind was tapped while its colour was
-                                    // still fading in.
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The composer's height transition — and nothing at all with reduced
 /// motion, where a zero-length `AnimatedSize` re-dirties itself inside its
 /// own layout (Flutter's own assertion) as the box changes height.
@@ -208,11 +58,13 @@ class _ComposerBox extends StatelessWidget {
   const _ComposerBox({
     required this.kind,
     required this.textField,
+    required this.editorDirection,
     required this.child,
   });
 
   final CaptureKind kind;
   final bool textField;
+  final TextDirection editorDirection;
   final Widget child;
 
   @override
@@ -221,23 +73,32 @@ class _ComposerBox extends StatelessWidget {
     final tint = nexNoteTypeTint(_wire(kind), scheme);
     final dark = scheme.brightness == Brightness.dark;
     final morph = NexMotion.of(context, NexMotion.morph);
+    // 32dp plus the outer 16dp sheet gutter is the smallest 4pt-grid
+    // inset that keeps the full 48dp delete target outside the text field.
+    // The box is unchanged vertically: 4dp here + the field's own 8dp.
+    final padding = EdgeInsetsDirectional.fromSTEB(
+      NexSpacing.md,
+      NexSpacing.xs,
+      textField ? nexMinTapTarget - NexSpacing.md : NexSpacing.md,
+      NexSpacing.xs,
+    ).resolve(editorDirection);
     return AnimatedContainer(
+      key: const ValueKey('capture-composer-box'),
       duration: morph,
       curve: NexMotion.moveCurve,
-      padding: EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.xs,
-        textField ? NexSpacing.xs : NexSpacing.md,
-        NexSpacing.xs,
-      ),
+      constraints: textField
+          ? const BoxConstraints(minHeight: nexMinTapTarget)
+          : null,
       decoration: BoxDecoration(
         color: tint.withValues(alpha: dark ? 0.12 : 0.07),
         borderRadius: BorderRadius.circular(NexRadius.lg),
         border: Border.all(color: tint.withValues(alpha: 0.3)),
       ),
-      child: _ComposerSize(
-        duration: morph,
-        child: AnimatedSwitcher(
+      child: Padding(
+        padding: padding,
+        child: _ComposerSize(
+          duration: morph,
+          child: AnimatedSwitcher(
           duration: morph,
           switchInCurve: NexMotion.curve,
           switchOutCurve: NexMotion.exitCurve,
@@ -259,6 +120,7 @@ class _ComposerBox extends StatelessWidget {
             ],
           ),
           child: child,
+          ),
         ),
       ),
     );

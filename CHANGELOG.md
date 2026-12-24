@@ -4,15 +4,17 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.14.2
+
 - **Random theme** — Shuffle the appearance mode, theme and accent together, with 50 curated colors including every theme’s own accent.
 
 - **Plan** — Redesigned into a compact hybrid daily planner with a quiet 7-day ribbon, expandable month calendar, Flow and Timeline views, overlap review, overdue triage, and quick add with smart date and time detection. Free-time suggestions now round past busy periods that end a fraction of a minute after a quarter hour.
 - **Plan & tools** — Active tools with due dates now appear in Plan while keeping financial and health details private and protected from automatic or bulk moves.
 - **Calendar & dates** — Added a subtle secondary date alongside the primary date in Plan, enabled by default with a toggle in Language & Calendar settings.
 
-- **Landscape** — The edges blend smoothly into the blurred background while note details are open.
+- **Landscape** — The edges blend smoothly into the blurred background while note details are open, and the brief white seam when returning from Settings is gone.
 
-- **Quick capture** — The discard button sits in the upper corner, uses the hold menu’s delete color, and fades in and out without shifting the editor.
+- **Quick capture** — The discard button fades in and out in the upper corner, leaving more room to write without shifting the editor. Code always uses a left-to-right field with an English hint and the bin on the right. Confirming deletion of the whole draft returns you Home with a smoother confirmation dialog. The selected capture type now glides smoothly between the four choices.
 
 - **Developer Lab** — Compare Home scrolling and page transitions with Landscape on or off using on-device frame reports.
 
