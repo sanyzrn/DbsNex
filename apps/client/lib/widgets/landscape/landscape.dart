@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:nex_ui/widgets/nex_note_depth.dart' show NexDepthEdgeBlur;
 
 import '../../platform/landscape_options.dart' show Season, Weather;
 import 'tilt.dart';

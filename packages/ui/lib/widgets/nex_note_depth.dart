@@ -9,6 +9,14 @@ import 'package:flutter/scheduler.dart';
 
 import '../tokens/nex_tokens.dart';
 
+/// The already blurred Home texture, sampled outside a receding frame.
+/// It is owned by the depth surface, never recaptured by the edge painter.
+typedef NexDepthEdgeBlur = ({
+  ui.ImageShader shader,
+  Size logicalSize,
+  double opacity,
+});
+
 /// The source of a note detail transition. Nesting a surface gives the
 /// immediate sheet its own effect, independent of the page behind it.
 class NexNoteDepthSurface extends StatefulWidget {
@@ -22,7 +30,12 @@ class NexNoteDepthSurface extends StatefulWidget {
   final Key? transformKey;
 
   /// Optional continuation of a page background outside its receding frame.
-  final CustomPainter Function(double scale, double dy, double radius)?
+  final CustomPainter Function(
+    double scale,
+    double dy,
+    double radius,
+    NexDepthEdgeBlur? blur,
+  )?
   edgePainter;
   final Widget child;
 
@@ -68,6 +81,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   double _lastProgress = 0.0;
 
   ui.Image? _blurredImage;
+  ui.ImageShader? _blurredEdgeShader;
   Size? _capturedSize;
   double _capturedPixelRatio = 1.0;
   Object? _capturedThemeKey;
@@ -115,6 +129,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     _trailingRefresh?.cancel();
     _trailingRefresh = null;
     final previous = _blurredImage;
+    _blurredEdgeShader?.dispose();
+    _blurredEdgeShader = null;
     _blurredImage = null;
     _capturedSize = null;
     _capturedThemeKey = null;
@@ -229,6 +245,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       return false;
     }
     ui.Image? raw;
+    ui.Image? blurred;
     ui.Picture? picture;
     try {
       raw = boundary.toImageSync(pixelRatio: pixelRatio);
@@ -254,11 +271,29 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
           ),
       );
       picture = recorder.endRecording();
-      final blurred = picture.toImageSync(width, height);
+      blurred = picture.toImageSync(width, height);
+      // A tiny reflected extension of the *same* texture matches the blur
+      // inside the transformed page; this never performs another blur pass.
+      final edgeShader = widget.edgePainter == null
+          ? null
+          : ui.ImageShader(
+              blurred,
+              ui.TileMode.mirror,
+              ui.TileMode.mirror,
+              Matrix4.diagonal3Values(
+                1 / pixelRatio,
+                1 / pixelRatio,
+                1,
+              ).storage,
+              filterQuality: FilterQuality.medium,
+            );
       _trailingRefresh?.cancel();
       _trailingRefresh = null;
       final previous = _blurredImage;
+      _blurredEdgeShader?.dispose();
+      _blurredEdgeShader = edgeShader;
       _blurredImage = blurred;
+      blurred = null;
       _capturedSize = boundary.size;
       _capturedPixelRatio = pixelRatio;
       _capturedThemeKey = themeKey;
@@ -272,6 +307,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     } finally {
       picture?.dispose();
       raw?.dispose();
+      blurred?.dispose();
     }
   }
 
@@ -521,7 +557,18 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         return CustomPaint(
           painter: retreat == 0
               ? null
-              : edges(scale, offset * retreat, corner * retreat),
+              : edges(
+                  scale,
+                  offset * retreat,
+                  corner * retreat,
+                  blur && _blurredEdgeShader != null && capturedSize != null
+                      ? (
+                          shader: _blurredEdgeShader!,
+                          logicalSize: capturedSize,
+                          opacity: focus,
+                        )
+                      : null,
+                ),
           child: surface,
         );
       },

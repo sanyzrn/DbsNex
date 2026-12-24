@@ -351,6 +351,7 @@ class _HomeLandscapeState extends State<_HomeLandscape>
             final shift = reduce ? 0.0 : -offset * .26;
             widget.edges?.configure(
               height: bar + remaining,
+              corner: widget.radius,
               shift: shift,
               opacity: amount,
               flip: !rtl,

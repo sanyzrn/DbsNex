@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Landscape** — The edges blend smoothly into the blurred background while note details are open.
+
 ## v2.14.1
 
 - **Note details** — The blurred background catches up after changes, and tag buttons are easier to tap.
