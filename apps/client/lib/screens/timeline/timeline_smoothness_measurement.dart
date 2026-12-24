@@ -589,8 +589,9 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
     watch.stop();
     if (!ready() ||
         !identical(pos, _scroll.position) ||
-        (pos.pixels - target).abs() > 2)
+        (pos.pixels - target).abs() > 2) {
       return null;
+    }
     return (
       startWallUs: start,
       endWallUs: DateTime.now().microsecondsSinceEpoch,
@@ -670,8 +671,9 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (!active() ||
           !route.isCurrent ||
-          animation.status != AnimationStatus.completed)
+          animation.status != AnimationStatus.completed) {
         return null;
+      }
       final closeWatch = Stopwatch()..start();
       final closeStart = DateTime.now().microsecondsSinceEpoch;
       navigator.pop();
