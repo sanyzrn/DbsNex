@@ -13501,6 +13501,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get plannerOpenItem;
+
+  /// No description provided for @plannerQuickAddRepeatMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Every month'**
+  String get plannerQuickAddRepeatMonthly;
+
+  /// No description provided for @plannerQuickAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this plan. Please try again.'**
+  String get plannerQuickAddFailed;
+
+  /// No description provided for @plannerOverdueSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{moved} moved; {skipped} stayed (no open slot or changed)'**
+  String plannerOverdueSkipped(int moved, int skipped);
+
+  /// No description provided for @plannerMoveConflictChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This item changed or is no longer available. Refreshed.'**
+  String get plannerMoveConflictChanged;
+
+  /// No description provided for @plannerUndoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not undo because this item changed or its previous time has passed.'**
+  String get plannerUndoUnavailable;
 }
 
 class _AppLocalizationsDelegate

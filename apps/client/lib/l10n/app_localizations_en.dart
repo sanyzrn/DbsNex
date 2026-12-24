@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7109,8 +7110,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(by, {
       'type':
           'Notes on shelves by kind, the newest few of each. Pins stay on top.',
-      'tag':
-          'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
+      'tag': 'Notes on shelves by tag; a note with two tags is on both. Pins stay on top.',
       'other': 'Newest first, with recent days followed by months.',
     });
     return '$_temp0';
@@ -8662,4 +8662,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plannerOpenItem => 'Open';
+
+  @override
+  String get plannerQuickAddRepeatMonthly => 'Every month';
+
+  @override
+  String get plannerQuickAddFailed =>
+      'Could not save this plan. Please try again.';
+
+  @override
+  String plannerOverdueSkipped(int moved, int skipped) {
+    return '$moved moved; $skipped stayed (no open slot or changed)';
+  }
+
+  @override
+  String get plannerMoveConflictChanged =>
+      'This item changed or is no longer available. Refreshed.';
+
+  @override
+  String get plannerUndoUnavailable =>
+      'Could not undo because this item changed or its previous time has passed.';
 }

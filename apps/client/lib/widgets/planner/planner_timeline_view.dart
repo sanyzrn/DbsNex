@@ -7,8 +7,8 @@ import '../../platform/display_date.dart';
 import '../due_label.dart';
 import '../nex_shelf.dart';
 import '../plan_calendar_model.dart';
+import 'planner_entry_style.dart';
 import 'planner_logic.dart';
-import 'planner_sheets.dart';
 
 /// Compact hourly time-block rail for the Hybrid Planner's Timeline lens.
 ///

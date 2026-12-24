@@ -2830,5 +2830,10 @@
   "plannerActionReview": "بررسی",
   "plannerActionMove": "جابه‌جایی",
   "plannerJumpToToday": "امروز",
-  "plannerOpenItem": "باز کردن"
+  "plannerOpenItem": "باز کردن",
+  "plannerQuickAddRepeatMonthly": "هر ماه",
+  "plannerQuickAddFailed": "ثبت برنامه انجام نشد. دوباره تلاش کنید.",
+  "plannerOverdueSkipped": "{moved} مورد منتقل شد؛ {skipped} مورد باقی ماند (نبود وقت آزاد یا تغییر هم‌زمان)",
+  "plannerMoveConflictChanged": "این مورد تغییر کرده یا دیگر در دسترس نیست. فهرست تازه شد.",
+  "plannerUndoUnavailable": "بازگردانی ممکن نشد؛ این مورد تغییر کرده یا زمان قبلی گذشته است."
 }

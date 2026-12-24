@@ -199,9 +199,13 @@ class PlanConflicts {
 }
 
 /// Detects genuinely overlapping active timed entries on a single day.
+///
+/// When [notBefore] is supplied (for example, `now + 15m` when viewing today),
+/// suggested free slots are guaranteed not to land in the past.
 PlanConflicts planDetectConflicts(
   List<PlanAgendaEntry> dayEntries, {
   required DateTime day,
+  DateTime? notBefore,
 }) {
   final timed = [
     for (final e in dayEntries)
@@ -221,14 +225,19 @@ PlanConflicts planDetectConflicts(
         final movable = canRescheduleInBulk(b)
             ? b
             : (canRescheduleInBulk(a) ? a : null);
-        final suggestion = movable == null
-            ? null
-            : planFindFirstFreeSlot(
-                dayEntries,
-                day: day,
-                after: aEnd,
-                ignoreEntryId: movable.id,
-              );
+        DateTime? suggestion;
+        if (movable != null) {
+          var after = movable.id == a.id ? bEnd : aEnd;
+          if (notBefore != null && after.isBefore(notBefore)) {
+            after = notBefore;
+          }
+          suggestion = planFindFirstFreeSlot(
+            dayEntries,
+            day: day,
+            after: after,
+            ignoreEntryId: movable.id,
+          );
+        }
         pairs.add(
           PlanConflictPair(
             first: a,
@@ -466,6 +475,26 @@ String planSecondaryMonthLabel(
   return '$mA – $mB';
 }
 
+/// Unified recurrence choice shared by quick add and [planParseQuickEntry].
+enum PlannerRecurrence {
+  once,
+  daily,
+  weekly,
+  monthly;
+
+  NoteRepeat toNoteRepeat() => switch (this) {
+    PlannerRecurrence.daily => NoteRepeat.daily,
+    PlannerRecurrence.weekly => NoteRepeat.weekly,
+    PlannerRecurrence.once || PlannerRecurrence.monthly => NoteRepeat.once,
+  };
+
+  NexCadence toCadence() => switch (this) {
+    PlannerRecurrence.weekly => NexCadence.weeks,
+    PlannerRecurrence.monthly => NexCadence.months,
+    PlannerRecurrence.once || PlannerRecurrence.daily => NexCadence.days,
+  };
+}
+
 /// Result of parsing a quick-add line in Persian or English.
 class ParsedQuickEntry {
   const ParsedQuickEntry({
@@ -474,6 +503,7 @@ class ParsedQuickEntry {
     this.hour,
     this.minute,
     this.repeat = NoteRepeat.once,
+    this.recurrence = PlannerRecurrence.once,
     this.suggestRecurring = false,
   });
 
@@ -482,6 +512,7 @@ class ParsedQuickEntry {
   final int? hour;
   final int? minute;
   final NoteRepeat repeat;
+  final PlannerRecurrence recurrence;
   final bool suggestRecurring;
 
   bool get hasDate => day != null;
@@ -498,39 +529,42 @@ ParsedQuickEntry planParseQuickEntry(
   final title = raw.trim();
   if (title.isEmpty) return const ParsedQuickEntry(title: '');
   final norm = _normalizeDigits(title).toLowerCase();
+  final compact = norm.replaceAll('\u200c', ' ');
   final today = DateTime(now.year, now.month, now.day);
 
   DateTime? day;
-  if (norm.contains('پس‌فردا') ||
-      norm.contains('پس فردا') ||
-      norm.contains('day after tomorrow')) {
+  if (compact.contains('پس فردا') || compact.contains('day after tomorrow')) {
     day = DateTime(today.year, today.month, today.day + 2);
-  } else if (norm.contains('فردا') || norm.contains('tomorrow')) {
+  } else if (compact.contains('فردا') || _hasWord(compact, 'tomorrow')) {
     day = DateTime(today.year, today.month, today.day + 1);
-  } else if (norm.contains('امروز') || norm.contains('today')) {
+  } else if (compact.contains('امروز') || _hasWord(compact, 'today')) {
     day = today;
   } else {
+    // Compound Persian weekdays MUST be checked before plain «شنبه» so
+    // یکشنبه / دوشنبه / سه‌شنبه / چهارشنبه / پنجشنبه never match Saturday.
     const weekdays = <(String, int)>[
-      ('شنبه', DateTime.saturday),
-      ('یکشنبه', DateTime.sunday),
-      ('یک‌شنبه', DateTime.sunday),
-      ('دوشنبه', DateTime.monday),
-      ('سه‌شنبه', DateTime.tuesday),
-      ('سه شنبه', DateTime.tuesday),
       ('چهارشنبه', DateTime.wednesday),
+      ('چهار شنبه', DateTime.wednesday),
       ('پنجشنبه', DateTime.thursday),
-      ('پنج‌شنبه', DateTime.thursday),
+      ('پنج شنبه', DateTime.thursday),
+      ('یکشنبه', DateTime.sunday),
+      ('یک شنبه', DateTime.sunday),
+      ('سه شنبه', DateTime.tuesday),
+      ('سه‌شنبه', DateTime.tuesday),
+      ('دوشنبه', DateTime.monday),
+      ('دو شنبه', DateTime.monday),
       ('جمعه', DateTime.friday),
-      ('saturday', DateTime.saturday),
-      ('sunday', DateTime.sunday),
-      ('monday', DateTime.monday),
-      ('tuesday', DateTime.tuesday),
+      ('شنبه', DateTime.saturday),
       ('wednesday', DateTime.wednesday),
       ('thursday', DateTime.thursday),
+      ('saturday', DateTime.saturday),
+      ('tuesday', DateTime.tuesday),
+      ('monday', DateTime.monday),
+      ('sunday', DateTime.sunday),
       ('friday', DateTime.friday),
     ];
     for (final (token, weekday) in weekdays) {
-      if (norm.contains(token)) {
+      if (_hasStandaloneWeekday(compact, token)) {
         var delta = (weekday - today.weekday) % 7;
         if (delta == 0) delta = 7;
         day = DateTime(today.year, today.month, today.day + delta);
@@ -539,21 +573,25 @@ ParsedQuickEntry planParseQuickEntry(
     }
   }
 
-  NoteRepeat repeat = NoteRepeat.once;
+  var recurrence = PlannerRecurrence.once;
   var suggestRecurring = false;
-  if (norm.contains('هر روز') ||
-      norm.contains('daily') ||
-      norm.contains('every day')) {
-    repeat = NoteRepeat.daily;
+  if (compact.contains('هر روز') ||
+      compact.contains('هرروز') ||
+      _hasWord(compact, 'daily') ||
+      compact.contains('every day')) {
+    recurrence = PlannerRecurrence.daily;
     suggestRecurring = true;
-  } else if (norm.contains('هر هفته') ||
-      norm.contains('weekly') ||
-      norm.contains('every week')) {
-    repeat = NoteRepeat.weekly;
+  } else if (compact.contains('هر هفته') ||
+      compact.contains('هرهفته') ||
+      _hasWord(compact, 'weekly') ||
+      compact.contains('every week')) {
+    recurrence = PlannerRecurrence.weekly;
     suggestRecurring = true;
-  } else if (norm.contains('هر ماه') ||
-      norm.contains('monthly') ||
-      norm.contains('every month')) {
+  } else if (compact.contains('هر ماه') ||
+      compact.contains('هرماه') ||
+      _hasWord(compact, 'monthly') ||
+      compact.contains('every month')) {
+    recurrence = PlannerRecurrence.monthly;
     suggestRecurring = true;
   }
 
@@ -561,7 +599,7 @@ ParsedQuickEntry planParseQuickEntry(
   int? minute;
   final match = RegExp(
     r'(?:(ساعت)\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(صبح|ظهر|عصر|شب|am|pm)?',
-  ).firstMatch(norm);
+  ).firstMatch(compact);
   if (match != null) {
     final hasCue =
         match.group(1) != null ||
@@ -589,9 +627,22 @@ ParsedQuickEntry planParseQuickEntry(
     day: day,
     hour: hour,
     minute: minute,
-    repeat: repeat,
+    repeat: recurrence.toNoteRepeat(),
+    recurrence: recurrence,
     suggestRecurring: suggestRecurring,
   );
+}
+
+bool _hasWord(String text, String word) =>
+    RegExp('(?<![a-z])${RegExp.escape(word)}(?![a-z])').hasMatch(text);
+
+bool _hasStandaloneWeekday(String text, String token) {
+  final isLatin = RegExp(r'^[a-z]+$').hasMatch(token);
+  if (isLatin) return _hasWord(text, token);
+  final pattern = token == 'شنبه'
+      ? r'(?<![\u0600-\u06FF\u200c])شنبه(?![\u0600-\u06FF])'
+      : '(?<![\\u0600-\\u06FF])${RegExp.escape(token)}(?![\\u0600-\\u06FF])';
+  return RegExp(pattern).hasMatch(text);
 }
 
 String _normalizeDigits(String input) {

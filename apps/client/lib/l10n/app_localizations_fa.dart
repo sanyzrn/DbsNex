@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6996,12 +6997,9 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String timelineArrangeHint(String by) {
     String _temp0 = intl.Intl.selectLogic(by, {
-      'type':
-          'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
-      'tag':
-          'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
-      'other':
-          'جدیدترین‌ها بالا هستند. یادداشت‌های قدیمی‌تر بر اساس ماه دسته‌بندی می‌شوند.',
+      'type': 'یادداشت‌ها در قفسه‌های هر نوع، با چند تای تازه‌ترِ هر کدام. سنجاق‌شده‌ها بالا می‌مانند.',
+      'tag': 'یادداشت‌ها در قفسه‌های هر تگ؛ یادداشتی با دو تگ در هر دو هست. سنجاق‌شده‌ها بالا می‌مانند.',
+      'other': 'جدیدترین‌ها بالا هستند. یادداشت‌های قدیمی‌تر بر اساس ماه دسته‌بندی می‌شوند.',
     });
     return '$_temp0';
   }
@@ -8543,4 +8541,23 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get plannerOpenItem => 'باز کردن';
+
+  @override
+  String get plannerQuickAddRepeatMonthly => 'هر ماه';
+
+  @override
+  String get plannerQuickAddFailed => 'ثبت برنامه انجام نشد. دوباره تلاش کنید.';
+
+  @override
+  String plannerOverdueSkipped(int moved, int skipped) {
+    return '$moved مورد منتقل شد؛ $skipped مورد باقی ماند (نبود وقت آزاد یا تغییر هم‌زمان)';
+  }
+
+  @override
+  String get plannerMoveConflictChanged =>
+      'این مورد تغییر کرده یا دیگر در دسترس نیست. فهرست تازه شد.';
+
+  @override
+  String get plannerUndoUnavailable =>
+      'بازگردانی ممکن نشد؛ این مورد تغییر کرده یا زمان قبلی گذشته است.';
 }

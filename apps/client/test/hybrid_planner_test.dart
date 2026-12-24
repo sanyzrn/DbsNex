@@ -9,6 +9,7 @@ import 'package:nex_client/widgets/commitments_sheet.dart';
 import 'package:nex_client/widgets/plan_calendar_model.dart';
 import 'package:nex_client/widgets/planner/plan_hub.dart';
 import 'package:nex_client/widgets/planner/planner_logic.dart';
+import 'package:nex_client/widgets/planner/planner_module_loader.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
@@ -267,6 +268,89 @@ void main() {
       expect(en.minute, 0);
       expect(en.suggestRecurring, isTrue);
       expect(en.repeat, NoteRepeat.weekly);
+    });
+
+    test('parses compound Persian weekdays before plain Saturday', () {
+      // Thursday 2026-12-24
+      final now = DateTime(2026, 12, 24, 9, 0);
+      final cases = <(String, DateTime)>[
+        ('جمعه ساعت ۱۰', DateTime(2026, 12, 25)),
+        ('شنبه ساعت ۱۰', DateTime(2026, 12, 26)),
+        ('یکشنبه ساعت ۱۰', DateTime(2026, 12, 27)),
+        ('یک‌شنبه ساعت ۱۰', DateTime(2026, 12, 27)),
+        ('دوشنبه ساعت ۱۰', DateTime(2026, 12, 28)),
+        ('سه‌شنبه ساعت ۱۰', DateTime(2026, 12, 29)),
+        ('سه شنبه ساعت ۱۰', DateTime(2026, 12, 29)),
+        ('چهارشنبه ساعت ۱۰', DateTime(2026, 12, 30)),
+        ('پنجشنبه ساعت ۱۰', DateTime(2026, 12, 31)),
+        ('پنج‌شنبه ساعت ۱۰', DateTime(2026, 12, 31)),
+      ];
+      for (final (phrase, expectedDay) in cases) {
+        final parsed = planParseQuickEntry(phrase, anchorDay: now, now: now);
+        expect(parsed.day, expectedDay, reason: 'phrase: $phrase');
+        expect(parsed.hour, 10, reason: 'hour for: $phrase');
+      }
+      final monthlyFa = planParseQuickEntry(
+        'هر ماه پرداخت شارژ',
+        anchorDay: now,
+        now: now,
+      );
+      expect(monthlyFa.recurrence, PlannerRecurrence.monthly);
+      expect(monthlyFa.suggestRecurring, isTrue);
+
+      final monthlyEn = planParseQuickEntry(
+        'monthly rent check',
+        anchorDay: now,
+        now: now,
+      );
+      expect(monthlyEn.recurrence, PlannerRecurrence.monthly);
+      expect(monthlyEn.suggestRecurring, isTrue);
+
+      expect(
+        planParseQuickEntry('12am alarm', anchorDay: now, now: now).hour,
+        0,
+      );
+      expect(
+        planParseQuickEntry('12pm lunch', anchorDay: now, now: now).hour,
+        12,
+      );
+    });
+
+    test('conflict suggestion respects notBefore and protected first item', () {
+      final day = DateTime(2026, 12, 24);
+      final a = PlanAgendaEntry(
+        id: 'a',
+        kind: PlanEntryKind.noteReminder,
+        at: DateTime(2026, 12, 24, 9, 0),
+        title: 'Flexible call',
+        note: makeNote(id: 'a', content: 'Flexible call'),
+      );
+      final b = PlanAgendaEntry(
+        id: 'b',
+        kind: PlanEntryKind.moduleDue,
+        at: DateTime(2026, 12, 24, 9, 15),
+        title: '',
+        moduleDue: PlanModuleDue(
+          id: 'ch1',
+          moduleId: 'cheques',
+          moduleTitle: 'Cheques',
+          recordKind: 'cheque',
+          recordId: 'ch1',
+          at: DateTime(2026, 12, 24, 9, 15),
+          kind: 'cheque-out',
+          isSensitive: true,
+          isDateOnly: false,
+        ),
+      );
+
+      final conflicts = planDetectConflicts(
+        [a, b],
+        day: day,
+        notBefore: DateTime(2026, 12, 24, 15, 0),
+      );
+      expect(conflicts.pairs, hasLength(1));
+      expect(conflicts.pairs.single.movable?.id, 'a');
+      expect(conflicts.pairs.single.suggestedAt, DateTime(2026, 12, 24, 15, 0));
     });
 
     test('formats secondary dates accurately between Jalali and Gregorian', () {
@@ -548,5 +632,215 @@ void main() {
       }
       expect(fixed.year, 2026);
     });
+
+    testWidgets(
+      'Quick Add preserves weekly/monthly cadence and manual repeat override',
+      (tester) async {
+        final harness = await NexTestHarness.create(
+          preferences: {'appearance.solar_calendar': false},
+        );
+        addTearDown(harness.dispose);
+        final fixed = DateTime(2026, 12, 24, 10, 0);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PlanHub(services: harness.services, clock: () => fixed),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Weekly phrase -> NexCadence.weeks
+        await tester.tap(find.byKey(const ValueKey('plan-quick-add-fab')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('planner-quick-add-input')),
+          'Team sync weekly',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('planner-quick-add-submit')),
+        );
+        await tester.pumpAndSettle();
+
+        // Monthly phrase -> NexCadence.months
+        await tester.tap(find.byKey(const ValueKey('plan-quick-add-fab')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('planner-quick-add-input')),
+          'Building fee monthly',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('planner-quick-add-submit')),
+        );
+        await tester.pumpAndSettle();
+
+        // Daily phrase manually overridden to Monthly -> NexCadence.months
+        await tester.tap(find.byKey(const ValueKey('plan-quick-add-fab')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('planner-quick-add-input')),
+          'Stretch daily',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('planner-quick-add-repeat')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('planner-quick-add-repeat')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('planner-quick-add-submit')),
+        );
+        await tester.pumpAndSettle();
+
+        final commitments = await harness.services.commitments();
+        final byTitle = {for (final c in commitments) c.title: c.cadence};
+        expect(byTitle['Team sync weekly'], NexCadence.weeks);
+        expect(byTitle['Building fee monthly'], NexCadence.months);
+        expect(byTitle['Stretch daily'], NexCadence.months);
+      },
+    );
+
+    testWidgets(
+      'bulk overdue move skips items when target day is full instead of forcing past/conflicting times',
+      (tester) async {
+        final harness = await NexTestHarness.create(
+          preferences: {'appearance.solar_calendar': false},
+        );
+        addTearDown(harness.dispose);
+        // Late evening with only 21:00..22:00 remaining, already blocked.
+        final fixed = DateTime(2026, 12, 24, 21, 0);
+        final blocker = (await harness.services.captureText('Late block'))!;
+        await harness.services.setDueAt(
+          blocker.id,
+          DateTime(2026, 12, 24, 21, 15).toUtc(),
+        );
+        final blocker2 = (await harness.services.captureText('Late block 2'))!;
+        await harness.services.setDueAt(
+          blocker2.id,
+          DateTime(2026, 12, 24, 21, 30).toUtc(),
+        );
+        final overdue = (await harness.services.captureText('Unmoved task'))!;
+        final originalAt = DateTime(2026, 12, 22, 10, 0);
+        await harness.services.setDueAt(overdue.id, originalAt.toUtc());
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PlanHub(services: harness.services, clock: () => fixed),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('plan-overdue-pill')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Move selected to today'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Move'));
+        await tester.pumpAndSettle();
+
+        // Must stay on its original overdue time (never forced into past/overlap).
+        expect(
+          (await harness.db.getById(overdue.id))!.dueAt!.toLocal(),
+          originalAt,
+        );
+        expect(find.textContaining('0 moved; 1 stayed'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'PlanModuleDuesLoader clears disabled modules immediately and preserves active ones on partial refresh',
+      (tester) async {
+        final harness = await NexTestHarness.create(
+          preferences: {'appearance.solar_calendar': false},
+        );
+        addTearDown(harness.dispose);
+        await harness.preferences.setModuleOn(
+          const ChequeManagerModule().id,
+          true,
+        );
+        await harness.preferences.setModuleOn(const HabitsModule().id, true);
+
+        final chequeStore = NexModuleStore(
+          harness.services,
+          const ChequeManagerModule().id,
+        );
+        await chequeStore.put('cheque', 'ch-live', {
+          'v': 1,
+          'bank': 'Mellat',
+          'account': '',
+          'number': '100200',
+          'sayad': '',
+          'note': '',
+          'direction': 'outgoing',
+          'purpose': 'payment',
+          'unit': 'toman',
+          'status': 'active',
+          'sayadState': 'unknown',
+          'due': '2026-12-24',
+          'followUp': '',
+          'amountRial': 50000000,
+          'person': {'name': 'Private Party'},
+          'events': <Object?>[],
+          'remind': false,
+          'reminderDays': <int>[],
+          'minutes': 540,
+        });
+
+        List<PlanModuleDue> latest = const [];
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PlanModuleDuesLoader(
+              services: harness.services,
+              from: DateTime(2026, 12, 1),
+              to: DateTime(2026, 12, 31),
+              builder: (context, dues, hasErrors, retry) {
+                latest = dues;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(latest.where((d) => d.moduleId == 'cheques'), hasLength(1));
+        expect(latest.single.title, isEmpty);
+        expect(latest.single.isSensitive, isTrue);
+
+        // Trigger a write in habits while cheques stays enabled.
+        final habitStore = NexModuleStore(
+          harness.services,
+          const HabitsModule().id,
+        );
+        await habitStore.put('habit', 'h1', {
+          'name': 'Read',
+          'schedule': 'daily',
+          'createdAt': '2026-12-01T00:00:00.000',
+        });
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        // Cheques must NOT be dropped by a partial habits update.
+        expect(latest.where((d) => d.moduleId == 'cheques'), hasLength(1));
+
+        // Disabling cheques clears its entries immediately.
+        await harness.preferences.setModuleOn(
+          const ChequeManagerModule().id,
+          false,
+        );
+        await tester.pump();
+        expect(latest.where((d) => d.moduleId == 'cheques'), isEmpty);
+      },
+    );
   });
 }
