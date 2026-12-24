@@ -7,6 +7,8 @@ import 'package:nex_ui/nex_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../platform/nex_preferences.dart';
+import '../../platform/route_observer.dart';
+import '../route_probe.dart';
 import 'nex_tips.dart';
 import 'tip_schedule.dart';
 
@@ -47,11 +49,14 @@ class NexHomeTip extends StatefulWidget {
   State<NexHomeTip> createState() => _NexHomeTipState();
 }
 
-class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
+class _NexHomeTipState extends State<NexHomeTip>
+    with WidgetsBindingObserver, RouteAware {
   NexTip? _tip;
   late NexTipState _state = NexTipState.parse(widget.preferences.tipState);
   Timer? _recheck;
+  ModalRoute<Object?>? _route;
   bool _routeCurrent = true;
+  bool _evaluatedOnce = false;
 
   DateTime get _now => widget.clock?.call() ?? DateTime.now();
 
@@ -65,13 +70,50 @@ class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final current = ModalRoute.isCurrentOf(context) != false;
-    if (current && !_routeCurrent && widget.compactBuilder != null) {
-      // The panel may have dismissed or acted on this same scheduled tip.
-      _state = NexTipState.parse(widget.preferences.tipState);
+    if (!_evaluatedOnce) {
+      _evaluatedOnce = true;
+      _evaluate(rebuild: false);
     }
+  }
+
+  void _attachRoute(ModalRoute<Object?>? route) {
+    if (identical(route, _route)) return;
+    if (_route != null) nexRouteObserver.unsubscribe(this);
+    _route = route;
+    if (route is ModalRoute<void>) {
+      nexRouteObserver.subscribe(this, route);
+    }
+    final current = route?.isCurrent ?? true;
+    if (_routeCurrent == current) return;
     _routeCurrent = current;
-    _evaluate(rebuild: false);
+    _evaluate();
+  }
+
+  @override
+  void didPushNext() {
+    _routeCurrent = false;
+    _recheck?.cancel();
+  }
+
+  @override
+  void didPopNext() {
+    _routeCurrent = true;
+    final route = _route;
+    final exit = route == null ? null : nexRouteObserver.exitAbove(route);
+    void refresh() {
+      if (!mounted || !_routeCurrent) return;
+      if (widget.compactBuilder != null) {
+        // The panel may have dismissed or acted on this same scheduled tip.
+        _state = NexTipState.parse(widget.preferences.tipState);
+      }
+      _evaluate();
+    }
+
+    if (exit != null) {
+      unawaited(exit.then<void>((_) => refresh()));
+    } else {
+      refresh();
+    }
   }
 
   @override
@@ -103,6 +145,7 @@ class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   @override
   void dispose() {
     _recheck?.cancel();
+    if (_route != null) nexRouteObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     widget.preferences.removeListener(_evaluate);
     super.dispose();
@@ -161,34 +204,37 @@ class _NexHomeTipState extends State<NexHomeTip> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final tip = widget.hidden ? null : _tip;
+    final Widget body;
     if (widget.compactBuilder case final compact?) {
-      return NexAnimatedSize(
+      body = NexAnimatedSize(
         child: tip == null ? const SizedBox.shrink() : compact(),
       );
+    } else {
+      body = NexAnimatedSize(
+        duration: NexMotion.standard,
+        reverseDuration: NexMotion.standard,
+        child: AnimatedSwitcher(
+          duration: NexMotion.of(context, NexMotion.standard),
+          child: tip == null
+              ? const SizedBox(width: double.infinity)
+              : _TipCard(
+                  key: ValueKey('home-tip-${tip.id}'),
+                  tip: tip,
+                  // Someone who keeps closing them is offered a way out.
+                  offerOff: _state.ignored >= 2,
+                  onClose: () => _close(tip),
+                  onAction: tip.target == null
+                      ? null
+                      : () => _close(tip, acted: true),
+                  onTurnOff: () {
+                    _close(tip);
+                    unawaited(widget.preferences.setShowTips(false));
+                  },
+                ),
+        ),
+      );
     }
-    return NexAnimatedSize(
-      duration: NexMotion.standard,
-      reverseDuration: NexMotion.standard,
-      child: AnimatedSwitcher(
-        duration: NexMotion.of(context, NexMotion.standard),
-        child: tip == null
-            ? const SizedBox(width: double.infinity)
-            : _TipCard(
-                key: ValueKey('home-tip-${tip.id}'),
-                tip: tip,
-                // Someone who keeps closing them is offered a way out.
-                offerOff: _state.ignored >= 2,
-                onClose: () => _close(tip),
-                onAction: tip.target == null
-                    ? null
-                    : () => _close(tip, acted: true),
-                onTurnOff: () {
-                  _close(tip);
-                  unawaited(widget.preferences.setShowTips(false));
-                },
-              ),
-      ),
-    );
+    return NexRouteProbe(onRoute: _attachRoute, child: body);
   }
 }
 

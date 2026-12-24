@@ -106,16 +106,33 @@ mixin _AiPreferences on _PreferencesStore {
   AiProviderConfig get aiProvider =>
       configFor(AiProviderWire.fromWire(_prefs.getString('ai.provider')));
 
+  static const _providerSettingKeys = [
+    'baseUrl',
+    'model',
+    'transcriptionModel',
+    'embeddingModelId',
+    'transcriptionUrl',
+    'embeddingUrl',
+    'images',
+    'audio',
+    'embeddings',
+    'video',
+    'checkedAt',
+    'checkedFor',
+  ];
+
   /// What is stored for [provider] specifically, whether or not it is the
   /// active one — how the provider screen fills its fields in when the user
   /// is only looking at (not yet saving) a different provider.
-  AiProviderConfig configFor(AiProvider provider) => AiProviderConfig.fromMap({
-    'provider': provider.wireName,
-    'apiKey': _secureApiKeys[provider.wireName] ?? '',
-    for (final name in const AiProviderConfig().toMap().keys)
-      if (name != 'provider' && name != 'apiKey')
-        name: _prefs.getString('ai.$name.${provider.wireName}') ?? '',
-  });
+  AiProviderConfig configFor(AiProvider provider) {
+    final wire = provider.wireName;
+    return AiProviderConfig.fromMap({
+      'provider': wire,
+      'apiKey': _secureApiKeys[wire] ?? '',
+      for (final name in _providerSettingKeys)
+        name: _prefs.getString('ai.$name.$wire') ?? '',
+    });
+  }
 
   /// Which language the model answers in — independent of [locale].
   ///

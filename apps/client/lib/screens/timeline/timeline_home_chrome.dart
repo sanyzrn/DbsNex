@@ -54,6 +54,17 @@ extension _TimelineHomeChrome on TimelineScreenState {
           : _homeTitle(
               context,
               ink,
+              availableWidth:
+                  MediaQuery.sizeOf(context).width -
+                  2 * NexSpacing.md -
+                  (_searching
+                      ? 0
+                      : nexMinTapTarget +
+                            NexSpacing.sm +
+                            (widget.preferences.appLockEnabled &&
+                                    widget.onLock != null
+                                ? nexMinTapTarget
+                                : 0)),
               onTap: _scrollToTop,
               searching: _searching,
               search: !searchInBar
@@ -512,49 +523,50 @@ extension _TimelineHomeChrome on TimelineScreenState {
 Widget _homeTitle(
   BuildContext context,
   _LandscapeInk ink, {
+  double? availableWidth,
   required VoidCallback onTap,
   required Widget? search,
   bool searching = false,
 }) {
   final theme = Theme.of(context);
   final scheme = theme.colorScheme;
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      // The mark gives its room to the field as search opens:
-      // a query wants the whole width, and the screen is plainly
-      // still Nex. It also steps aside on a bar too narrow to
-      // hold both the mark and a usable field — a 320dp phone's
-      // title row — so the field is never left with a handful of
-      // pixels to type in. The field itself never drops.
-      const minSearchField = 180.0;
-      final markRoom =
-          16 * NexBrand.wordBounds.width / NexBrand.wordBounds.height +
-          NexSpacing.md +
-          NexSpacing.xs;
-      final markShown =
-          !searching &&
-          (search == null || constraints.maxWidth >= markRoom + minSearchField);
-      return Row(
-        children: [
-          NexInlineReveal(
-            shown: markShown,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.md),
-              child: _WordmarkTile(
-                onTap: onTap,
-                ink: ink.toolbar(NexBrand.ink(theme.brightness)),
-                shadow: ink.shadows?.first,
-                accent: Color.lerp(
-                  scheme.primary,
-                  ink.colors?.toolbar ?? scheme.primary,
-                  ink.amount * .83,
-                )!,
-              ),
+  const minSearchField = 180.0;
+  final markRoom =
+      16 * NexBrand.wordBounds.width / NexBrand.wordBounds.height +
+      NexSpacing.md +
+      NexSpacing.xs;
+
+  Widget buildRow(double maxWidth) {
+    final markShown =
+        !searching && (search == null || maxWidth >= markRoom + minSearchField);
+    return Row(
+      children: [
+        NexInlineReveal(
+          shown: markShown,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: NexSpacing.md),
+            child: _WordmarkTile(
+              onTap: onTap,
+              ink: ink.toolbar(NexBrand.ink(theme.brightness)),
+              shadow: ink.shadows?.first,
+              accent: Color.lerp(
+                scheme.primary,
+                ink.colors?.toolbar ?? scheme.primary,
+                ink.amount * .83,
+              )!,
             ),
           ),
-          if (search != null) Expanded(child: search),
-        ],
-      );
-    },
+        ),
+        if (search != null) Expanded(child: search),
+      ],
+    );
+  }
+
+  // When the phone app bar already knows its width, avoid a LayoutBuilder so
+  // focus and route changes inside the bar never mark _ScaffoldLayout dirty
+  // for layout or repaint Home's cached depth layer.
+  if (availableWidth != null) return buildRow(availableWidth);
+  return LayoutBuilder(
+    builder: (context, constraints) => buildRow(constraints.maxWidth),
   );
 }

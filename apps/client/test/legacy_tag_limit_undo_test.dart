@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
+import 'package:nex_ui/nex_ui.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'support/nex_harness.dart';
@@ -63,10 +64,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'fourth'), findsOneWidget);
+    expect(find.widgetWithText(NexChip, 'fourth'), findsOneWidget);
 
     // The ✕ on the fourth tag.
-    final chip = find.widgetWithText(InputChip, 'fourth');
+    final chip = find.widgetWithText(NexChip, 'fourth');
     await tester.tap(
       find.descendant(of: chip, matching: find.byType(Icon)).first,
     );

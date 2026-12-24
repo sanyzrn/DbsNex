@@ -307,73 +307,77 @@ extension _DetailAiPanel on _NoteDetailSheetState {
   /// What Nex AI can do with this note, each as a labelled tool (2.3.3).
   /// A tool whose output is kept names the result it fills, so once there is
   /// one the tool shows it instead of asking again.
-  List<_AiTool> _aiTools(Note note, AppLocalizations l10n) => [
-    if (note.isImageMedia && widget.services.imageReadingAvailable)
-      _AiTool(
-        icon: Icons.image_search_outlined,
-        label: l10n.aiDescribeImage,
-        resultId: 'image',
-        running: _readingMedia,
-        onRun: () => unawaited(_readMedia()),
-      ),
-    if (note.isAudioMedia && widget.services.audioTranscriptionAvailable)
-      _AiTool(
-        icon: Icons.transcribe_outlined,
-        label: l10n.aiTranscribeAudio,
-        resultId: 'transcript',
-        running: _readingMedia,
-        onRun: () => unawaited(_readMedia()),
-      ),
-    if (widget.services.canAnalyzeVideo(note))
-      _AiTool(
-        icon: Icons.smart_display_outlined,
-        label: l10n.aiAnalyzeVideo,
-        resultId: 'summary',
-        running: _summarizing,
-        onRun: () => unawaited(_analyzeVideo(note.id)),
-      ),
-    // Not beside "Analyze video": a YouTube page's text is its title and a
-    // line of description, and a summary of that is not a summary of the
-    // video.
-    if (widget.preferences case final preferences?
-        when preferences.effectiveAiCapabilities.summarization &&
-            aiTextAvailableWith(preferences.aiProvider) &&
-            !widget.services.canAnalyzeVideo(note) &&
-            CloudAIAdapter.hasSummaryWorthwhileText(note.aiSourceText))
-      _AiTool(
-        glyph: const NexSummariseIcon(),
-        label: l10n.summarize,
-        resultId: 'summary',
-        running: _summarizing,
-        onRun: () => unawaited(_summarize(note.id)),
-      ),
-    if (widget.preferences case final preferences?
-        when TranslateSheet.availableFor(preferences) &&
-            _hasTranslationSource(note))
-      _AiTool(
-        icon: Icons.translate,
-        label: l10n.translate,
-        resultId: 'translation',
-        onRun: _openTranslation,
-      ),
-    if (widget.preferences case final preferences?
-        when AiChatSheet.availableFor(preferences))
-      _AiTool(
-        icon: Icons.forum_outlined,
-        label: note.snippetPreview == null
-            ? l10n.askAboutNote
-            : l10n.askAboutCode,
-        onRun: () => _askAbout(note, preferences),
-      ),
-    if (widget.preferences?.effectiveAiCapabilities.tagSuggestions == true &&
-        widget.services.aiIsUsable)
-      _AiTool(
-        icon: Icons.label_outline,
-        label: l10n.aiTagsAction,
-        running: _loadingAi,
-        onRun: () => unawaited(_loadTagSuggestions()),
-      ),
-  ];
+  List<_AiTool> _aiTools(Note note, AppLocalizations l10n) {
+    final preferences = widget.preferences;
+    final caps = preferences?.effectiveAiCapabilities;
+    final provider = preferences?.aiProvider;
+    final canAnalyzeVideo = widget.services.canAnalyzeVideo(note);
+    return [
+      if (note.isImageMedia && widget.services.imageReadingAvailable)
+        _AiTool(
+          icon: Icons.image_search_outlined,
+          label: l10n.aiDescribeImage,
+          resultId: 'image',
+          running: _readingMedia,
+          onRun: () => unawaited(_readMedia()),
+        ),
+      if (note.isAudioMedia && widget.services.audioTranscriptionAvailable)
+        _AiTool(
+          icon: Icons.transcribe_outlined,
+          label: l10n.aiTranscribeAudio,
+          resultId: 'transcript',
+          running: _readingMedia,
+          onRun: () => unawaited(_readMedia()),
+        ),
+      if (canAnalyzeVideo)
+        _AiTool(
+          icon: Icons.smart_display_outlined,
+          label: l10n.aiAnalyzeVideo,
+          resultId: 'summary',
+          running: _summarizing,
+          onRun: () => unawaited(_analyzeVideo(note.id)),
+        ),
+      // Not beside "Analyze video": a YouTube page's text is its title and a
+      // line of description, and a summary of that is not a summary of the
+      // video.
+      if (preferences != null &&
+          caps!.summarization &&
+          aiTextAvailableWith(provider!) &&
+          !canAnalyzeVideo &&
+          CloudAIAdapter.hasSummaryWorthwhileText(note.aiSourceText))
+        _AiTool(
+          glyph: const NexSummariseIcon(),
+          label: l10n.summarize,
+          resultId: 'summary',
+          running: _summarizing,
+          onRun: () => unawaited(_summarize(note.id)),
+        ),
+      if (preferences != null &&
+          TranslateSheet.availableFor(preferences) &&
+          _hasTranslationSource(note))
+        _AiTool(
+          icon: Icons.translate,
+          label: l10n.translate,
+          resultId: 'translation',
+          onRun: _openTranslation,
+        ),
+      if (preferences != null && AiChatSheet.availableFor(preferences))
+        _AiTool(
+          icon: Icons.forum_outlined,
+          label: note.snippetPreview == null
+              ? l10n.askAboutNote
+              : l10n.askAboutCode,
+          onRun: () => _askAbout(note, preferences),
+        ),
+      if (caps?.tagSuggestions == true && widget.services.aiIsUsable)
+        _AiTool(
+          icon: Icons.label_outline,
+          label: l10n.aiTagsAction,
+          running: _loadingAi,
+          onRun: () => unawaited(_loadTagSuggestions()),
+        ),
+    ];
+  }
 
   void _askAbout(Note note, NexPreferences preferences) {
     unawaited(
@@ -641,7 +645,7 @@ extension _DetailAiPanel on _NoteDetailSheetState {
                             summary: selected.id == 'summary',
                             expanded: _showAi,
                             onExpand: () => _rebuild(() => _showAi = !_showAi),
-                            onAgain: _againFor(selected.id, note),
+                            onAgain: _againFor(selected.id, tools),
                             onCopy: () =>
                                 unawaited(_copyDerivedText(selected.text)),
                             onCaption: note.type == NoteType.text
@@ -706,7 +710,7 @@ extension _DetailAiPanel on _NoteDetailSheetState {
                                   runSpacing: NexSpacing.xs,
                                   children: [
                                     for (final suggestion in _suggestions)
-                                      ActionChip(
+                                      NexChip(
                                         avatar: const Icon(Icons.add, size: 16),
                                         label: Text(
                                           suggestion.name,
@@ -762,11 +766,10 @@ extension _DetailAiPanel on _NoteDetailSheetState {
 
   /// "Run again" for a result a tool here can make afresh; null for one it
   /// cannot (an attachment's reading, a file's own text).
-  VoidCallback? _againFor(String id, Note note) {
-    final tool = _aiTools(
-      note,
-      AppLocalizations.of(context),
-    ).where((t) => t.resultId == id && id != 'translation').firstOrNull;
+  VoidCallback? _againFor(String id, List<_AiTool> tools) {
+    final tool = tools
+        .where((t) => t.resultId == id && id != 'translation')
+        .firstOrNull;
     if (tool == null || tool.running) return null;
     return tool.onRun;
   }

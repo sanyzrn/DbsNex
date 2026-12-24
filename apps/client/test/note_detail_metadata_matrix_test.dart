@@ -66,7 +66,7 @@ void main() {
       await tester.pumpAndSettle();
       final l = lookupAppLocalizations(locale);
       final captionAction = find.byKey(const ValueKey('detail-caption-add'));
-      final tagAction = find.widgetWithText(ActionChip, l.tag);
+      final tagAction = find.widgetWithText(NexChip, l.tag);
       final attachmentAction = find.byKey(const ValueKey('attachment-add'));
       final filledCaption = find.byKey(const ValueKey('detail-filled-caption'));
       final filledTag = find.text(tagName);
@@ -83,7 +83,7 @@ void main() {
       expect(tagTitle, hasTag ? findsOneWidget : findsNothing);
       expect(addAnotherTag, hasTag ? findsOneWidget : findsNothing);
       if (hasTag) {
-        final add = tester.widget<ActionChip>(addAnotherTag);
+        final add = tester.widget<NexChip>(addAnotherTag);
         expect((add.label as Icon).icon, Icons.add);
         expect(add.tooltip, l.addTag);
         expect(
@@ -126,7 +126,7 @@ void main() {
       expect(attachmentAction, findsOneWidget);
       expect(
         tester.widget(attachmentAction),
-        hasAttachment ? isA<InkWell>() : isA<ActionChip>(),
+        hasAttachment ? isA<InkWell>() : isA<NexChip>(),
       );
       final filled = [
         if (hasCaption) filledCaption,

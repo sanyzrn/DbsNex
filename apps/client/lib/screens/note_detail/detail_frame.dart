@@ -116,7 +116,7 @@ extension _DetailFrame on _NoteDetailSheetState {
         groupEmptyActions && (note.caption?.trim().isEmpty ?? true);
     final attachAction = _attachChip(note, l10n);
     final captionAction = showCaptionAction
-        ? ActionChip(
+        ? NexChip(
             key: const ValueKey('detail-caption-add'),
             avatar: const Icon(Icons.notes_rounded, size: 16),
             label: Text(l10n.caption),
@@ -127,13 +127,13 @@ extension _DetailFrame on _NoteDetailSheetState {
     final hasTags = note.tags.isNotEmpty;
     final canAddTag = note.tags.length < nexMaxTagsPerNote;
     final tagAction = hasTags
-        ? ActionChip(
+        ? NexChip(
             key: const ValueKey('detail-add-another-tag'),
             label: const Icon(Icons.add, size: 16),
             tooltip: l10n.addTag,
             onPressed: canAddTag ? _addTag : null,
           )
-        : ActionChip(
+        : NexChip(
             avatar: const Icon(Icons.add, size: 16),
             label: Text(l10n.tag),
             onPressed: canAddTag ? _addTag : null,
@@ -152,7 +152,7 @@ extension _DetailFrame on _NoteDetailSheetState {
       if (!groupEmptyActions) ?attachAction,
       // Threads stay with the tags, never in the empty-actions row.
       for (final thread in _threads)
-        ActionChip(
+        NexChip(
           avatar: const Icon(Icons.timeline_outlined, size: 16),
           label: Text(thread.name, textDirection: nexDirectionOf(thread.name)),
           onPressed: () => unawaited(_openThread(thread)),
@@ -238,37 +238,45 @@ class _EmptyDetailActions extends StatelessWidget {
 
   final List<Widget> children;
 
+  Widget _singleRow(BuildContext context) => ChipTheme(
+    // The default avatar reserves a full chip-height slot for a 16dp
+    // icon, which clips the English label in equal-width cells.
+    data: ChipTheme.of(context).copyWith(
+      avatarBoxConstraints: const BoxConstraints.tightFor(width: 16),
+      labelPadding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
+    ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 7 * nexMinTapTarget),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const SizedBox(width: NexSpacing.xs),
+            Flexible(child: child),
+          ],
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     if (scale > 1.3) {
       return Wrap(spacing: NexSpacing.xs, children: children);
     }
+    // Skip LayoutBuilder on normal phone widths so chips inflate during build
+    // rather than inside flushLayout() on the sheet's opening frame.
+    if (!NexDesktopScope.isDesktop(context) &&
+        MediaQuery.sizeOf(context).width >= 320) {
+      return _singleRow(context);
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 5 * nexMinTapTarget + NexSpacing.sm) {
           return Wrap(spacing: NexSpacing.xs, children: children);
         }
-        // The default avatar reserves a full chip-height slot for a 16dp
-        // icon, which clips the English label in equal-width cells.
-        return ChipTheme(
-          data: ChipTheme.of(context).copyWith(
-            avatarBoxConstraints: const BoxConstraints.tightFor(width: 16),
-            labelPadding: const EdgeInsets.symmetric(horizontal: NexSpacing.xs),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 7 * nexMinTapTarget),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (index, child) in children.indexed) ...[
-                  if (index > 0) const SizedBox(width: NexSpacing.xs),
-                  Flexible(child: child),
-                ],
-              ],
-            ),
-          ),
-        );
+        return _singleRow(context);
       },
     );
   }
@@ -314,9 +322,14 @@ class _ActionRow extends StatelessWidget {
         ),
     ];
     final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
+    if (!largeText || actions.length <= 2) {
+      return Row(
+        children: [for (final action in actions) Expanded(child: action)],
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (largeText && actions.length > 2 && constraints.maxWidth < 400) {
+        if (constraints.maxWidth < 400) {
           return Wrap(
             children: [
               for (final action in actions)
@@ -420,10 +433,13 @@ class _DetailAction extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconTheme.merge(
-                    data: IconThemeData(size: 22, color: color),
-                    child: glyph ?? Icon(icon, size: 22, color: color),
-                  ),
+                  if (glyph != null)
+                    IconTheme.merge(
+                      data: IconThemeData(size: 22, color: color),
+                      child: glyph!,
+                    )
+                  else
+                    Icon(icon, size: 22, color: color),
                   const SizedBox(height: 3),
                   Text(
                     label,

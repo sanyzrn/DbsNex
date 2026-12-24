@@ -206,7 +206,6 @@ extension _DetailTypeBody on _NoteDetailSheetState {
 
   Widget _noteTextCard(BuildContext context, Note note) {
     final theme = Theme.of(context);
-    final textStyle = theme.textTheme.bodyLarge;
     final scheme = theme.colorScheme;
     final visual = context.nexVisualStyle;
     final highContrast = MediaQuery.highContrastOf(context);
@@ -236,22 +235,13 @@ extension _DetailTypeBody on _NoteDetailSheetState {
       child: Padding(
         padding: const EdgeInsets.all(_noteBodyInset),
         // Scope the extra point here so folded and expanded text share it,
-        // without changing typography anywhere else FoldedNote is used.
-        child: Theme(
-          data: theme.copyWith(
-            textTheme: theme.textTheme.copyWith(
-              bodyLarge: textStyle?.copyWith(
-                fontSize: (textStyle.fontSize ?? 15) + 1,
-              ),
-            ),
-          ),
-          child: FoldedNote(
-            text: note.content ?? '',
-            onTapLink: _openHref,
-            onHoldLink: (href, at) =>
-                unawaited(_showLinkMenu(context, href, at)),
-            onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
-          ),
+        // without cloning ThemeData or changing typography elsewhere.
+        child: FoldedNote(
+          text: note.content ?? '',
+          fontSizeDelta: 1,
+          onTapLink: _openHref,
+          onHoldLink: (href, at) => unawaited(_showLinkMenu(context, href, at)),
+          onCopyCode: (code) => unawaited(_copyCodeSpan(context, code)),
         ),
       ),
     );

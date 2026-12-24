@@ -45,11 +45,11 @@ void main() {
         tester.element(find.byType(NoteDetailSheet)),
       );
       final addCaption = find.byKey(const ValueKey('detail-caption-add'));
-      final addTag = find.widgetWithText(ActionChip, l.tag);
+      final addTag = find.widgetWithText(NexChip, l.tag);
       final addAttachment = find.byKey(const ValueKey('attachment-add'));
       await tester.ensureVisible(addCaption);
       expect(find.text(l.noCaption), findsNothing);
-      expect(tester.widget<ActionChip>(addCaption).tooltip, l.addCaption);
+      expect(tester.widget<NexChip>(addCaption).tooltip, l.addCaption);
       final positions = [
         tester.getCenter(addCaption),
         tester.getCenter(addTag),
@@ -188,7 +188,7 @@ void main() {
     await tester.pumpAndSettle();
     final l = lookupAppLocalizations(const Locale('fa'));
     final caption = find.byKey(const ValueKey('detail-caption-add'));
-    final tag = find.widgetWithText(ActionChip, l.tag);
+    final tag = find.widgetWithText(NexChip, l.tag);
     final file = find.byKey(ValueKey('attachment-${attachment.id}'));
     final addAnother = find.byKey(const ValueKey('attachment-add'));
     expect(find.text(l.noCaption), findsNothing);
@@ -250,8 +250,8 @@ void main() {
       expect(find.text(l.noCaption), findsNothing);
       expect(existing, findsOneWidget);
       expect(find.text(l.attachmentsTitle), findsNothing);
-      expect(tester.widget<ActionChip>(caption).tooltip, l.addCaption);
-      expect(tester.widget<ActionChip>(attachment).tooltip, l.attachAdd);
+      expect(tester.widget<NexChip>(caption).tooltip, l.addCaption);
+      expect(tester.widget<NexChip>(attachment).tooltip, l.attachAdd);
       expect(tester.getCenter(caption).dy, tester.getCenter(attachment).dy);
       expect(
         tester.getBottomLeft(existing).dy,
