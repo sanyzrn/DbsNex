@@ -12881,7 +12881,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardLabDescription.
   ///
   /// In en, this message translates to:
-  /// **'Customize list and grid cards. Changes are visible immediately, and Reset restores their original look.'**
+  /// **'Customize list and grid cards. Changes are visible immediately in the previews.'**
   String get cardLabDescription;
 
   /// No description provided for @cardLabBorder.

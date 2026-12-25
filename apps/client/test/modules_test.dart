@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/feedback_service.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/modules/module_segments.dart';
 import 'package:nex_client/modules/module_plans.dart';
 import 'package:nex_client/modules/module_registry.dart';
 import 'package:nex_client/screens/modules_screen.dart';
@@ -137,7 +138,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l10n.modulesSearchEmpty), findsOneWidget);
         expect(find.text(l10n.modulesResults), findsOneWidget);
-        expect(find.byType(SegmentedButton<bool>), findsNothing);
+        expect(find.byType(NexAdaptiveSegments<bool>), findsNothing);
         expect(card, findsNothing);
         final keyword = language == 'en'
             ? cycle.title(l10n).toUpperCase()
@@ -222,7 +223,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('plan-device-info')), findsOneWidget);
     expect(find.text(l10n.modulesResults), findsOneWidget);
-    expect(find.byType(SegmentedButton<bool>), findsNothing);
+    expect(find.byType(NexAdaptiveSegments<bool>), findsNothing);
     await tester.enterText(search, '');
     await tester.pumpAndSettle();
     expect(find.text('Nothing added yet'), findsOneWidget);

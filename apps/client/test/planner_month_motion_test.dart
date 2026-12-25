@@ -1,0 +1,159 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/widgets/plan_calendar_model.dart';
+import 'package:nex_client/widgets/planner/planner_month_sheet.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+final _viewport = find.byKey(const ValueKey('plan-month-viewport'));
+final _loading = find.descendant(
+  of: find.byKey(const ValueKey('plan-month-loading-slot')),
+  matching: find.byType(LinearProgressIndicator),
+);
+final _heading = find.byKey(const ValueKey('plan-month-heading'));
+Finder _grid(DateTime month) =>
+    find.byKey(ValueKey('plan-month-grid-${month.toIso8601String()}'));
+
+Future<void> _openSheet(
+  WidgetTester tester, {
+  required DateTime initial,
+  bool solar = false,
+  Locale locale = const Locale('en'),
+  Future<Map<DateTime, List<PlanAgendaEntry>>> Function(DateTime, DateTime)?
+  load,
+}) async {
+  tester.view.physicalSize = const Size(400, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => unawaited(
+              nexShowPlannerMonthSheet(
+                context,
+                selectedDay: initial,
+                today: initial,
+                solar: solar,
+                showSecondary: true,
+                byDay: const {},
+                loadMonth: load ?? (_, _) async => {},
+              ),
+            ),
+            child: const Text('Open calendar'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open calendar'));
+  await tester.pump();
+  await tester.pump(NexMotion.enter);
+}
+
+String _month(WidgetTester tester) => tester.widget<Text>(_heading).data!;
+
+void main() {
+  testWidgets('six fixed rows and no jump during loading, arrows slide', (
+    tester,
+  ) async {
+    final pending = <Completer<Map<DateTime, List<PlanAgendaEntry>>>>[];
+    await _openSheet(
+      tester,
+      initial: DateTime(2026, 2, 15),
+      load: (_, _) {
+        final load = Completer<Map<DateTime, List<PlanAgendaEntry>>>();
+        pending.add(load);
+        return load.future;
+      },
+    );
+    expect(pending, hasLength(1));
+    final bounds = tester.getRect(_viewport);
+    expect(_loading, findsOneWidget);
+    pending.first.complete({});
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_viewport), bounds);
+    expect(_month(tester), 'February 2026');
+    final old = _grid(DateTime(2026, 2));
+    final original = tester.getCenter(old).dx;
+    final next = find.byTooltip('Next');
+    await tester.tap(next);
+    await tester.pump();
+    await tester.pump(NexMotion.standard ~/ 2);
+    expect(tester.getCenter(old).dx, lessThan(original));
+    expect(tester.getRect(_viewport), bounds);
+    await tester.pump(NexMotion.standard);
+    expect(_month(tester), 'March 2026');
+    expect(_loading, findsOneWidget);
+    expect(tester.getRect(_viewport), bounds);
+    expect(pending, hasLength(2));
+
+    // A previous month's late reply must not clear the active loading slot.
+    await tester.tap(next);
+    await tester.pump();
+    await tester.pump(NexMotion.standard);
+    expect(_month(tester), 'April 2026');
+    expect(pending, hasLength(3));
+    pending[1].complete({});
+    await tester.pump();
+    expect(_loading, findsOneWidget);
+    expect(tester.getRect(_viewport), bounds);
+    pending[2].complete({});
+    await tester.pumpAndSettle();
+    expect(_loading, findsNothing);
+    expect(tester.getRect(_viewport), bounds);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'RTL swipe crosses Jalali year by one month, with fixed geometry',
+    (tester) async {
+      await _openSheet(
+        tester,
+        initial: DateTime(2026, 3, 15),
+        solar: true,
+        locale: const Locale('fa'),
+      );
+      await tester.pumpAndSettle();
+      expect(_month(tester), 'اسفند ۱۴۰۴');
+      final bounds = tester.getRect(_viewport);
+      await tester.fling(_viewport, const Offset(210, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(_month(tester), 'فروردین ۱۴۰۵');
+      expect(tester.getRect(_viewport), bounds);
+      await tester.fling(_viewport, const Offset(-210, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(_month(tester), 'اسفند ۱۴۰۴');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'reduced motion waits until swipe release and switches in place',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _openSheet(tester, initial: DateTime(2026, 2, 15));
+      await tester.pumpAndSettle();
+      final old = _grid(DateTime(2026, 2));
+      final bounds = tester.getRect(old);
+      final swipe = await tester.startGesture(tester.getCenter(_viewport));
+      await swipe.moveBy(const Offset(-150, 0));
+      await tester.pump();
+      expect(tester.getRect(old), bounds);
+      await swipe.up();
+      await tester.pumpAndSettle();
+      expect(_month(tester), 'March 2026');
+      expect(tester.getRect(_grid(DateTime(2026, 3))), bounds);
+    },
+  );
+}

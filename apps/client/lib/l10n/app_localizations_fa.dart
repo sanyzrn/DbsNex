@@ -8188,7 +8188,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get cardLabDescription =>
-      'ظاهر کارت‌ها را در نمای فهرستی و شبکه‌ای دلخواه کنید. تغییرها همان لحظه دیده می‌شوند و با بازنشانی به ظاهر اصلی برمی‌گردید.';
+      'ظاهر کارت‌ها را در نمای فهرستی و شبکه‌ای دلخواه کنید. تغییرها همان لحظه در پیش‌نمایش دیده می‌شوند.';
 
   @override
   String get cardLabBorder => 'حاشیهٔ کارت';

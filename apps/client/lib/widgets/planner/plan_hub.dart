@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
@@ -64,8 +65,8 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   DateTime get _today => DateUtils.dateOnly(_now);
 
   late DateTime _selected = _today;
-  // Initially aligned to the chosen calendar's week. A ribbon swipe shifts
-  // both this seven-day window and the selected date by one calendar day.
+  // Today starts in the middle of the seven-day window. A ribbon swipe
+  // shifts both the window and selected date by one calendar day.
   DateTime? _ribbonAnchor;
   late bool _ribbonSolar;
   final ScrollController _agendaScroll = ScrollController();
@@ -178,7 +179,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     return DateTime(day.year, day.month, day.day - back);
   }
 
-  DateTime get _ribbonStart => _ribbonAnchor ?? _weekStart(_selected);
+  DateTime get _ribbonStart => _ribbonAnchor ?? _offsetDay(_selected, -3);
 
   DateTime _offsetDay(DateTime day, int offset) =>
       DateTime(day.year, day.month, day.day + offset);
@@ -291,7 +292,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
         ribbonStart ??
         (next.isBefore(currentStart) ||
                 next.isAfter(_offsetDay(currentStart, 6))
-            ? _weekStart(next)
+            ? _offsetDay(next, -3)
             : currentStart);
     if (next == _selected && nextStart == currentStart) return;
     setState(() {
@@ -311,9 +312,9 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   );
 
   void _jumpToday() {
-    _selectDay(_today, ribbonStart: _weekStart(_today));
-    // The header remains reachable after scrolling deep into an agenda. Show
-    // the freshly selected day and ribbon immediately, even if it was today.
+    _selectDay(_today, ribbonStart: _offsetDay(_today, -3));
+    // The fixed bottom calendar remains reachable when the agenda scrolls.
+    // Jump to the current day's summary even when today was already selected.
     if (_agendaScroll.hasClients) {
       _agendaScroll.jumpTo(_agendaScroll.position.minScrollExtent);
     }
@@ -352,8 +353,6 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     required VoidCallback retryModules,
     required Map<DateTime, List<PlanAgendaEntry>> byDay,
   }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final persian = l10n.localeName.startsWith('fa');
     final weekStart = _ribbonStart;
@@ -406,36 +405,6 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       appBar: NexAppBar(
         title: Text(l10n.planTitle),
         actions: [
-          // A stable, full-sized action stays reachable even when the agenda
-          // has been scrolled and the seven-day ribbon is no longer visible.
-          if (MediaQuery.sizeOf(context).width < 380 ||
-              MediaQuery.textScalerOf(context).scale(14) > 18)
-            IconButton(
-              key: const ValueKey('plan-jump-today'),
-              tooltip: l10n.plannerJumpToToday,
-              color: scheme.primary,
-              onPressed: _jumpToday,
-              icon: const Icon(Icons.today_outlined),
-            )
-          else
-            TextButton(
-              key: const ValueKey('plan-jump-today'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.square(nexMinTapTarget),
-                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
-              ),
-              onPressed: _jumpToday,
-              child: Text(l10n.plannerJumpToToday),
-            ),
-          _monthButton(
-            context,
-            l10n: l10n,
-            title: monthChipTitle,
-            subtitle: monthAlt,
-            scheme: scheme,
-            theme: theme,
-            onTap: () => unawaited(_openMonthSheet(moduleDues, byDay)),
-          ),
           NexPopupMenuButton<_HubMenuAction>(
             tooltip: l10n.moreActions,
             onSelected: (action) => unawaited(_openMenuAction(action)),
@@ -459,12 +428,15 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        key: const ValueKey('plan-quick-add-fab'),
-        heroTag: null,
-        tooltip: l10n.plannerQuickAddTitle,
-        onPressed: () => unawaited(_openQuickAdd()),
-        child: const Icon(Icons.add),
+      bottomNavigationBar: _calendarDock(
+        context,
+        l10n: l10n,
+        byDay: byDay,
+        persian: persian,
+        monthTitle: monthChipTitle,
+        monthSubtitle: monthAlt,
+        onOpenMonth: () => unawaited(_openMonthSheet(moduleDues, byDay)),
+        onAdd: () => unawaited(_openQuickAdd()),
       ),
       body: NexScrollFrame(
         child: CustomScrollView(
@@ -479,8 +451,6 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
               ),
               sliver: SliverList.list(
                 children: [
-                  _weekRibbon(context, byDay, persian),
-                  const SizedBox(height: NexSpacing.sm),
                   _compactPulseRow(
                     context,
                     l10n: l10n,
@@ -534,7 +504,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
                     ),
                   const SizedBox(height: NexSpacing.md),
                   _tomorrowPeek(context, l10n, tomorrow, tomorrowEntries),
-                  SizedBox(height: nexFabClearance + nexBottomInset(context)),
+                  const SizedBox(height: NexSpacing.sm),
                 ],
               ),
             ),

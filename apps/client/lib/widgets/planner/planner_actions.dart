@@ -695,7 +695,7 @@ extension _PlanHubActions on _PlanHubState {
       if (DateUtils.isSameDay(picked, _today)) {
         _jumpToday();
       } else {
-        _selectDay(picked, ribbonStart: _weekStart(picked));
+        _selectDay(picked, ribbonStart: _offsetDay(picked, -3));
       }
     }
   }

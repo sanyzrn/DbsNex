@@ -41,6 +41,22 @@ Future<void> _openPlanner(
 }
 
 void main() {
+  testWidgets('today starts centered even when the week starts on today', (
+    tester,
+  ) async {
+    await _openPlanner(tester, fixed: DateTime(2026, 12, 28, 10));
+    final before = DateTime(2026, 12, 28);
+    _expectSelected(tester, before);
+    final center = tester.getCenter(_ribbon).dx;
+    expect(tester.getCenter(_cell(before)).dx, closeTo(center, 1));
+    await tester.tap(_cell(DateTime(2026, 12, 30)));
+    await tester.pumpAndSettle();
+    await tester.tap(_today);
+    await tester.pumpAndSettle();
+    _expectSelected(tester, before);
+    expect(tester.getCenter(_cell(before)).dx, closeTo(center, 1));
+  });
+
   testWidgets('a slow LTR swipe slides and selects one day across a year', (
     tester,
   ) async {
@@ -76,7 +92,7 @@ void main() {
     _expectSelected(tester, newFirst);
     expect(newBounds.contains(tester.getCenter(_cell(oldFirst))), isFalse);
 
-    // One tap jumps straight back to today and the original calendar week.
+    // One tap jumps straight back to today and the centered seven-day window.
     expect(
       tester.getSize(_today).height,
       greaterThanOrEqualTo(nexMinTapTarget),

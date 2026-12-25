@@ -8311,7 +8311,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardLabDescription =>
-      'Customize list and grid cards. Changes are visible immediately, and Reset restores their original look.';
+      'Customize list and grid cards. Changes are visible immediately in the previews.';
 
   @override
   String get cardLabBorder => 'Card border';

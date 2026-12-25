@@ -4192,7 +4192,7 @@
   "smoothnessLabReset": "Reset motion settings",
   "smoothnessLabResetDone": "Motion settings reset to defaults",
   "cardLabTitle": "Card appearance",
-  "cardLabDescription": "Customize list and grid cards. Changes are visible immediately, and Reset restores their original look.",
+  "cardLabDescription": "Customize list and grid cards. Changes are visible immediately in the previews.",
   "cardLabBorder": "Card border",
   "cardLabGradient": "Gradient fill",
   "cardLabIntensity": "Color intensity",

@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import 'module_shelves.dart';
 import '../modules/module_plans.dart';
 import '../modules/module_registry.dart';
+import '../modules/module_segments.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/feedback_service.dart';
 import '../platform/nex_services.dart';
@@ -409,8 +410,7 @@ class _ModulesScreenState extends State<ModulesScreen>
                 ),
                 const SizedBox(height: NexSpacing.sm),
                 if (!searching)
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
+                  NexAdaptiveSegments<bool>(
                     segments: [
                       ButtonSegment(
                         value: false,

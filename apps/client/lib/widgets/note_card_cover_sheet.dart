@@ -92,15 +92,6 @@ class _NoteCardCoverSheetState extends State<NoteCardCoverSheet> {
         children: [
           Text(l10n.noteCardCover, style: theme.textTheme.titleLarge),
           const SizedBox(height: NexSpacing.md),
-          SizedBox(
-            height: NexSpacing.xl * 3,
-            child: NexCardCoverFace(
-              key: const ValueKey('cover-preview'),
-              cover: _cover,
-              radius: NexCardAppearance.of(context).radiusFor(NexRadius.lg),
-            ),
-          ),
-          const SizedBox(height: NexSpacing.md),
           _ColorChoice(
             label: l10n.noteCardCoverBackground,
             hex: _background!,
@@ -116,7 +107,6 @@ class _NoteCardCoverSheetState extends State<NoteCardCoverSheet> {
               maxLength: NoteCardCover.maxCharacters,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
               buildCounter:
                   (
                     context, {
@@ -134,6 +124,7 @@ class _NoteCardCoverSheetState extends State<NoteCardCoverSheet> {
               decoration: InputDecoration(labelText: l10n.noteCardCoverText),
             ),
           ),
+          const SizedBox(height: NexSpacing.sm),
           _ColorChoice(
             label: l10n.noteCardCoverTextColor,
             hex: _foreground!,
@@ -171,6 +162,12 @@ class _ColorChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton.tonal(
+    // The global filled-button theme also colors tonal buttons. Keep these
+    // secondary choices quiet so Save remains the only primary action.
+    style: FilledButton.styleFrom(
+      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+      foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+    ),
     onPressed: onTap,
     child: Row(
       children: [

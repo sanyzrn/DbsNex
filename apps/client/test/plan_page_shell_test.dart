@@ -17,8 +17,8 @@ void main() {
     ) async {
       tester.view.physicalSize = const Size(400, 460);
       tester.view.devicePixelRatio = 1;
-      tester.view.padding = const FakeViewPadding(top: 32);
-      tester.view.viewPadding = const FakeViewPadding(top: 32);
+      tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+      tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 24);
       addTearDown(tester.view.reset);
       final harness = await NexTestHarness.create();
       addTearDown(harness.dispose);
@@ -48,18 +48,68 @@ void main() {
       );
 
       if (asPlan) {
+        final dock = find.byKey(const ValueKey('plan-calendar-dock'));
         final weekRibbon = find.byKey(const ValueKey('plan-week-ribbon'));
-        final initialTop = tester.getTopLeft(weekRibbon).dy;
-        await tester.drag(weekRibbon, const Offset(0, -40));
+        final today = find.byKey(const ValueKey('plan-jump-today'));
+        final month = find.byKey(const ValueKey('plan-month-button'));
+        final add = find.byKey(const ValueKey('plan-quick-add-fab'));
+        final dockBounds = tester.getRect(dock);
+        expect(dockBounds.bottom, lessThanOrEqualTo(460 - 24));
+        expect(
+          tester.getRect(scroll).bottom,
+          lessThanOrEqualTo(dockBounds.top),
+        );
+        expect(
+          tester.getRect(weekRibbon).bottom,
+          lessThan(tester.getRect(today).top),
+        );
+        for (final action in [today, month, add]) {
+          expect(dockBounds.contains(tester.getCenter(action)), isTrue);
+          expect(
+            tester.getSize(action).height,
+            greaterThanOrEqualTo(nexMinTapTarget),
+          );
+        }
+        if (language == 'fa') {
+          expect(
+            tester.getCenter(month).dx,
+            greaterThan(tester.getCenter(today).dx),
+          );
+          expect(
+            tester.getCenter(add).dx,
+            lessThan(tester.getCenter(today).dx),
+          );
+        } else {
+          expect(
+            tester.getCenter(month).dx,
+            lessThan(tester.getCenter(today).dx),
+          );
+          expect(
+            tester.getCenter(add).dx,
+            greaterThan(tester.getCenter(today).dx),
+          );
+        }
+        final lens = find.byKey(const ValueKey('plan-lens-toggle'));
+        final summary = find
+            .ancestor(of: lens, matching: find.byType(NexSurface))
+            .first;
+        expect(
+          tester.getSize(lens).width,
+          closeTo(tester.getSize(summary).width - 2 * (NexSpacing.sm + 2), 1),
+        );
+        final controller = tester.widget<CustomScrollView>(scroll).controller!;
+        await tester.drag(scroll, const Offset(0, -80));
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(weekRibbon).dy, lessThan(initialTop));
+        expect(controller.offset, greaterThan(0));
+        expect(tester.getRect(dock), dockBounds);
         expect(tester.getRect(title), titleBounds);
 
-        // The Today action remains in the header when the ribbon scrolls
-        // away, and returns to the current day at the top in one tap.
-        await tester.tap(find.byKey(const ValueKey('plan-jump-today')));
+        // The Today action remains in the fixed bottom calendar and returns
+        // to the current day at the top in one tap.
+        await tester.tap(today);
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(weekRibbon).dy, initialTop);
+        expect(controller.offset, 0);
+        expect(tester.getRect(dock), dockBounds);
 
         await tester.tap(find.byTooltip(l10n.moreActions));
         await tester.pumpAndSettle();

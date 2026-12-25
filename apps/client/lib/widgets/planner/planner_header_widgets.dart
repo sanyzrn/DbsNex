@@ -13,84 +13,209 @@ extension _PlanHubCards on _PlanHubState {
     );
   }
 
-  Widget _monthButton(
+  Widget _calendarDock(
     BuildContext context, {
     required AppLocalizations l10n,
-    required String title,
-    required String? subtitle,
-    required ColorScheme scheme,
-    required ThemeData theme,
-    required VoidCallback onTap,
+    required Map<DateTime, List<PlanAgendaEntry>> byDay,
+    required bool persian,
+    required String monthTitle,
+    required String? monthSubtitle,
+    required VoidCallback onOpenMonth,
+    required VoidCallback onAdd,
   }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 380;
-    return Tooltip(
-      message: l10n.plannerExpandCalendar,
-      child: InkWell(
-        key: const ValueKey('plan-month-button'),
-        borderRadius: BorderRadius.circular(NexRadius.pill),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: nexMinTapTarget,
-            maxWidth: width * (compact ? .36 : .43),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: NexSpacing.sm + 2,
-              vertical: NexSpacing.xs,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!compact) ...[
-                  Icon(
-                    Icons.calendar_month_outlined,
-                    size: 18,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: NexSpacing.xs),
-                ],
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.0,
+    final compact = width < 360;
+    final scale = MediaQuery.textScalerOf(context);
+    final controlHeight = math.max(
+      nexMinTapTarget,
+      scale.scale(theme.textTheme.labelMedium?.fontSize ?? 12) * 1.4 +
+          (monthSubtitle == null
+              ? 0
+              : scale.scale(theme.textTheme.labelSmall?.fontSize ?? 11) * 1.4) +
+          NexSpacing.sm,
+    );
+    // A real scaffold bottom bar reserves its height in the agenda viewport.
+    // It never overlays the last row, even with gesture/three-button insets.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          NexSpacing.md,
+          NexSpacing.xs,
+          NexSpacing.md,
+          NexSpacing.sm,
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: NexSurface(
+              key: const ValueKey('plan-calendar-dock'),
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(NexRadius.xl),
+              padding: const EdgeInsets.all(NexSpacing.sm),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _weekRibbon(context, byDay, persian),
+                  Divider(height: NexSpacing.lg, color: scheme.outlineVariant),
+                  SizedBox(
+                    height: controlHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: _monthButton(
+                            context,
+                            l10n: l10n,
+                            title: monthTitle,
+                            subtitle: monthSubtitle,
+                            compact: compact,
+                            scheme: scheme,
+                            theme: theme,
+                            onTap: onOpenMonth,
                           ),
                         ),
-                    ],
+                        const SizedBox(width: NexSpacing.sm),
+                        Expanded(
+                          flex: 2,
+                          child: Tooltip(
+                            message: l10n.plannerJumpToToday,
+                            child: TextButton(
+                              key: const ValueKey('plan-jump-today'),
+                              style: TextButton.styleFrom(
+                                backgroundColor: scheme.primaryContainer,
+                                foregroundColor: scheme.onPrimaryContainer,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: NexSpacing.xs,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    NexRadius.lg,
+                                  ),
+                                ),
+                              ),
+                              onPressed: _jumpToday,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (!compact) ...[
+                                    const Icon(Icons.today_outlined, size: 18),
+                                    const SizedBox(width: NexSpacing.xs),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      l10n.plannerJumpToToday,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: NexSpacing.sm),
+                        SizedBox(
+                          width: nexMinTapTarget,
+                          child: Tooltip(
+                            message: l10n.plannerQuickAddTitle,
+                            child: FilledButton(
+                              key: const ValueKey('plan-quick-add-fab'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: Size.zero,
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    NexRadius.lg,
+                                  ),
+                                ),
+                              ),
+                              onPressed: onAdd,
+                              child: const Icon(Icons.add),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 2),
-                Icon(
-                  Icons.expand_more,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _monthButton(
+    BuildContext context, {
+    required AppLocalizations l10n,
+    required String title,
+    required String? subtitle,
+    required bool compact,
+    required ColorScheme scheme,
+    required ThemeData theme,
+    required VoidCallback onTap,
+  }) => Tooltip(
+    message: l10n.plannerExpandCalendar,
+    child: Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(NexRadius.lg),
+      child: InkWell(
+        key: const ValueKey('plan-month-button'),
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
+          child: Row(
+            children: [
+              if (!compact) ...[
+                Icon(
+                  Icons.calendar_month_outlined,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: NexSpacing.xs),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.0,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.expand_more, size: 18, color: scheme.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _weekRibbon(
     BuildContext context,
@@ -390,61 +515,55 @@ extension _PlanHubCards on _PlanHubState {
             ],
           ),
           const SizedBox(height: NexSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: nextUp == null
-                    ? Text(
-                        l10n.plannerNoTimedItems,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      )
-                    : InkWell(
-                        borderRadius: BorderRadius.circular(NexRadius.sm),
-                        onTap: () => unawaited(_openEntry(nextUp)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: NexSpacing.xs,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: scheme.primary,
-                                ),
-                              ),
-                              const SizedBox(width: NexSpacing.xs + 2),
-                              Expanded(
-                                child: Text(
-                                  '${l10n.plannerNextUp}: '
-                                  '${nexDueClock(context, nextUp.at)} · '
-                                  '${nexPlanEntryTitle(l10n, nextUp)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textDirection: nexDirectionOf(
-                                    nexPlanEntryTitle(l10n, nextUp),
-                                  ),
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
+          nextUp == null
+              ? Text(
+                  l10n.plannerNoTimedItems,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                )
+              : InkWell(
+                  borderRadius: BorderRadius.circular(NexRadius.sm),
+                  onTap: () => unawaited(_openEntry(nextUp)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: NexSpacing.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: scheme.primary,
                           ),
                         ),
-                      ),
-              ),
-              const SizedBox(width: NexSpacing.sm),
-              SizedBox(width: 152, child: lensSwitch),
-            ],
-          ),
+                        const SizedBox(width: NexSpacing.xs + 2),
+                        Expanded(
+                          child: Text(
+                            '${l10n.plannerNextUp}: '
+                            '${nexDueClock(context, nextUp.at)} · '
+                            '${nexPlanEntryTitle(l10n, nextUp)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textDirection: nexDirectionOf(
+                              nexPlanEntryTitle(l10n, nextUp),
+                            ),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+          const SizedBox(height: NexSpacing.sm),
+          lensSwitch,
         ],
       ),
     );
