@@ -423,9 +423,9 @@ class SqliteNoteRepository implements NoteRepository {
 INSERT INTO notes (
   id, type, content, media_uri, media_hash, duration_ms,
   created_at, updated_at, deleted_at, device_id, rev, sync_state,
-  caption, title, link_excerpt, mime_type, emoji,
+  caption, title, link_excerpt, mime_type, emoji, card_cover,
   transcript_text, ocr_text, summary_text
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ''',
         [
           note.id,
@@ -445,6 +445,7 @@ INSERT INTO notes (
           note.linkExcerpt,
           note.mimeType,
           note.emoji,
+          note.cardCover?.encode(),
           note.transcriptText,
           note.ocrText,
           note.summaryText,
@@ -703,6 +704,16 @@ WHERE id = ? AND deleted_at IS NULL
     db.execute(
       'UPDATE notes SET emoji = ? WHERE id = ? AND deleted_at IS NULL AND emoji IS NOT ?',
       [emoji, noteId, emoji],
+    );
+  }
+
+  /// Pure local appearance: do not move the note or change its revision.
+  void setNoteCardCover(String noteId, NoteCardCover? cover) {
+    final encoded = cover?.encode();
+    db.execute(
+      'UPDATE notes SET card_cover = ? WHERE id = ? '
+      'AND deleted_at IS NULL AND card_cover IS NOT ?',
+      [encoded, noteId, encoded],
     );
   }
 

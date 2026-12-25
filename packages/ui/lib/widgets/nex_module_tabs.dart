@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../tokens/nex_tokens.dart';
 
 /// The shared strip for switching between a module's peer destinations.
-/// Keep filters and form values in chips/segments, not in this navigation bar.
+/// The same track can draw a single-choice segmented control; the caller owns
+/// the selected value and what it means, not this presentation widget.
 ///
 /// This controls presentation and taps only. The caller still owns pages,
 /// selection, persistence, and swipe/back handling. A swipe-driven host may
@@ -17,6 +18,7 @@ class NexModuleTabs<T> extends StatelessWidget {
     required this.onChanged,
     this.keyFor,
     this.pagePosition,
+    this.compact = false,
   });
 
   final List<ButtonSegment<T>> tabs;
@@ -24,6 +26,9 @@ class NexModuleTabs<T> extends StatelessWidget {
   final ValueChanged<T>? onChanged;
   final Key Function(T)? keyFor;
   final Animation<double>? pagePosition;
+
+  /// A slimmer painted track for inline choices, with the same 48dp targets.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -67,53 +72,66 @@ class NexModuleTabs<T> extends StatelessWidget {
       ),
     );
 
-    return DecoratedBox(
+    const inset = 3.0;
+    // The compact track is 44dp high for a normal 48dp tap target. Its 2dp
+    // transparent margins still respond to taps and large text may grow it.
+    final trackMargin = compact ? NexSpacing.xs / 2 : 0.0;
+    final contentInset = compact ? 0.0 : inset;
+    final track = DecoratedBox(
+      key: const ValueKey('nex-module-tab-track'),
       decoration: BoxDecoration(
         borderRadius: radius,
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth / tabs.length;
+    );
+    final buttons = Padding(
+      padding: EdgeInsets.symmetric(horizontal: inset, vertical: contentInset),
+      child: foreground,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 2 * inset) / tabs.length;
 
-            Widget layers(Widget buttons) => Stack(
-              children: [
-                if (index >= 0)
-                  if (position != null)
-                    PositionedDirectional(
-                      start:
-                          position.value.clamp(0, tabs.length - 1).toDouble() *
+        Widget layers(Widget buttons) => Stack(
+          children: [
+            Positioned.fill(
+              top: trackMargin,
+              bottom: trackMargin,
+              child: track,
+            ),
+            if (index >= 0)
+              if (position != null)
+                PositionedDirectional(
+                  start:
+                      inset +
+                      position.value.clamp(0, tabs.length - 1).toDouble() *
                           width,
-                      width: width,
-                      top: 0,
-                      bottom: 0,
-                      child: pill,
-                    )
-                  else
-                    AnimatedPositionedDirectional(
-                      start: index * width,
-                      width: width,
-                      top: 0,
-                      bottom: 0,
-                      duration: NexMotion.of(context, NexMotion.standard),
-                      curve: NexMotion.moveCurve,
-                      child: pill,
-                    ),
-                buttons,
-              ],
-            );
+                  width: width,
+                  top: trackMargin + inset,
+                  bottom: trackMargin + inset,
+                  child: pill,
+                )
+              else
+                AnimatedPositionedDirectional(
+                  start: inset + index * width,
+                  width: width,
+                  top: trackMargin + inset,
+                  bottom: trackMargin + inset,
+                  duration: NexMotion.of(context, NexMotion.standard),
+                  curve: NexMotion.moveCurve,
+                  child: pill,
+                ),
+            buttons,
+          ],
+        );
 
-            if (position == null) return layers(foreground);
-            return AnimatedBuilder(
-              animation: position,
-              child: foreground,
-              builder: (_, child) => layers(child!),
-            );
-          },
-        ),
-      ),
+        if (position == null) return layers(buttons);
+        return AnimatedBuilder(
+          animation: position,
+          child: buttons,
+          builder: (_, child) => layers(child!),
+        );
+      },
     );
   }
 }

@@ -1,12 +1,15 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
+import 'package:nex_client/platform/appearance_mode.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_ui/nex_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
@@ -293,6 +296,52 @@ void main() {
       }
     });
   }
+
+  testWidgets('random theme keeps the reading anchor when view changes', (
+    tester,
+  ) async {
+    for (var i = 0; i < 54; i++) {
+      await harness.services.captureText('Reading $i');
+    }
+    await harness.services.refreshTimeline();
+    await harness.preferences.setAppearanceMode(NexAppearanceMode.light);
+    await harness.preferences.setTimelineGrid(false);
+    await open(tester);
+    final tagRow = find.byType(TagFilterRow);
+    final scroll = tester
+        .state<ScrollableState>(
+          find.ancestor(of: tagRow, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    scroll.jumpTo(2180);
+    await tester.pumpAndSettle();
+    final line = tester.getBottomLeft(tagRow).dy;
+    final row = tester
+        .widgetList<NoteCard>(find.byType(NoteCard))
+        .firstWhere((w) => tester.getTopLeft(face(w.note.id)).dy > line + 8);
+    final card = face(row.note.id);
+    final top = tester.getTopLeft(card).dy;
+    // Choose a deterministic seed whose first boolean is grid; the single
+    // bag entry keeps that draw independent of a shuffle.
+    var seed = 0;
+    while (!Random(seed).nextBool()) {
+      seed++;
+    }
+    final storage = await SharedPreferences.getInstance();
+    await storage.setStringList('appearance.random_theme_bag', [
+      'paper:night:#1976D2',
+    ]);
+    await harness.preferences.randomizeTheme(
+      Brightness.light,
+      random: Random(seed),
+    );
+    await tester.pumpAndSettle();
+    expect(harness.preferences.timelineGrid, isTrue);
+    expect(Theme.of(tester.element(card)).brightness, Brightness.dark);
+    expect(scroll.pixels, greaterThan(1000));
+    expect(tester.getTopLeft(card).dy, closeTo(top, 1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('regrouping keeps the note visible from its second tag shelf', (
     tester,

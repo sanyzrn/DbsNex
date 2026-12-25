@@ -363,6 +363,10 @@ class InProcessDb implements NexDb {
       _repo.setNoteEmoji(id, emoji);
 
   @override
+  Future<void> setNoteCardCover(String id, NoteCardCover? cover) async =>
+      _repo.setNoteCardCover(id, cover);
+
+  @override
   Future<void> unpinNote(String id) async => _repo.unpinNote(id);
 
   @override

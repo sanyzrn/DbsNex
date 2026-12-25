@@ -1958,18 +1958,6 @@ abstract class AppLocalizations {
   /// **'Comfort Mode'**
   String get comfortMode;
 
-  /// No description provided for @liquidGlass.
-  ///
-  /// In en, this message translates to:
-  /// **'Liquid glass'**
-  String get liquidGlass;
-
-  /// No description provided for @liquidGlassSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Frosted floating controls, menus and sheets. Your theme and note readability stay intact.'**
-  String get liquidGlassSubtitle;
-
   /// Settings row that opens the accent-colour picker
   ///
   /// In en, this message translates to:
@@ -12749,7 +12737,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.'**
+  /// **'Local developer experiments for note-detail motion, scrolling and page transitions. Changes apply immediately and can be reset independently.'**
   String get smoothnessLabInfo;
 
   /// No description provided for @smoothnessLabDepthTitle.
@@ -12893,7 +12881,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardLabDescription.
   ///
   /// In en, this message translates to:
-  /// **'Local experiment for list and grid cards. The original theme stays available with Reset.'**
+  /// **'Customize list and grid cards. Changes are visible immediately in the previews.'**
   String get cardLabDescription;
 
   /// No description provided for @cardLabBorder.
@@ -13621,6 +13609,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not undo because this item changed or its previous time has passed.'**
   String get plannerUndoUnavailable;
+
+  /// No description provided for @noteCardCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get noteCardCover;
+
+  /// No description provided for @noteCardCoverRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cover'**
+  String get noteCardCoverRemove;
+
+  /// No description provided for @noteCardCoverBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover color'**
+  String get noteCardCoverBackground;
+
+  /// No description provided for @noteCardCoverText.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover text (optional)'**
+  String get noteCardCoverText;
+
+  /// No description provided for @noteCardCoverTextColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Text color'**
+  String get noteCardCoverTextColor;
+
+  /// No description provided for @noteCardCoverFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the card cover. Try again.'**
+  String get noteCardCoverFailed;
 }
 
 class _AppLocalizationsDelegate

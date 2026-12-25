@@ -2,6 +2,7 @@ import '../files/file_kind.dart';
 import '../text/code_snippet.dart';
 import 'checklist.dart';
 import 'note_emoji.dart';
+import 'note_card_cover.dart';
 import 'tag.dart';
 
 /// Note types. Generic `file` ships in Phase 2 (ADR-008 deferred out of v1).
@@ -94,6 +95,7 @@ class Note {
     this.tags = const [],
     this.pinnedAt,
     this.emoji,
+    this.cardCover,
     this.setAsideAt,
     this.setAsideUntil,
     this.dueAt,
@@ -157,6 +159,9 @@ class Note {
   /// One local decorative reaction, independent of recap and nudge priority.
   final String? emoji;
   bool get hasFireMark => emoji == NoteEmoji.fire;
+
+  /// Optional device-local solid cover for the home timeline only.
+  final NoteCardCover? cardCover;
 
   /// When this note was put to one side, or null.
   ///
@@ -452,6 +457,8 @@ class Note {
     DateTime? pinnedAt,
     String? emoji,
     bool clearEmoji = false,
+    NoteCardCover? cardCover,
+    bool clearCardCover = false,
     bool clearPinnedAt = false,
     DateTime? setAsideAt,
     DateTime? setAsideUntil,
@@ -504,6 +511,7 @@ class Note {
       // point at.
       pinnedAt: clearPinnedAt ? null : (pinnedAt ?? this.pinnedAt),
       emoji: clearEmoji ? null : emoji ?? this.emoji,
+      cardCover: clearCardCover ? null : cardCover ?? this.cardCover,
       setAsideAt: clearSetAside ? null : (setAsideAt ?? this.setAsideAt),
       setAsideUntil: clearSetAside
           ? null
@@ -573,6 +581,9 @@ class Note {
           : (row['is_urgent'] == 1 || row['is_urgent'] == true
                 ? NoteEmoji.fire
                 : null),
+      cardCover: row.containsKey('card_cover')
+          ? NoteCardCover.decode(row['card_cover'])
+          : null,
       dueAt: (row['due_at'] as String?) != null
           ? DateTime.parse(row['due_at']! as String).toUtc()
           : null,
@@ -639,6 +650,7 @@ bool nexSameNote(Note a, Note b) {
       a.mimeType != b.mimeType ||
       a.pinnedAt != b.pinnedAt ||
       a.emoji != b.emoji ||
+      a.cardCover != b.cardCover ||
       a.setAsideAt != b.setAsideAt ||
       a.setAsideUntil != b.setAsideUntil ||
       a.dueAt != b.dueAt ||

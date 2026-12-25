@@ -1172,13 +1172,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get comfortMode => 'حالت آسایش';
 
   @override
-  String get liquidGlass => 'لیکویید گلس';
-
-  @override
-  String get liquidGlassSubtitle =>
-      'جلوهٔ شیشه‌ای برای کنترل‌های شناور، منوها و شیت‌ها؛ با حفظ تم و خوانایی یادداشت‌ها.';
-
-  @override
   String get accentColorSetting => 'رنگ تاکید';
 
   @override
@@ -8112,7 +8105,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات، ظاهر کارت‌ها، اسکرول و انتقال صفحات. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
+      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات، اسکرول و انتقال صفحات. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
 
   @override
   String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';
@@ -8195,7 +8188,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get cardLabDescription =>
-      'آزمایش محلی ظاهر کارت‌ها در لیست و گرید. با بازنشانی به ظاهر اصلی برگردید.';
+      'ظاهر کارت‌ها را در نمای فهرستی و شبکه‌ای دلخواه کنید. تغییرها همان لحظه در پیش‌نمایش دیده می‌شوند.';
 
   @override
   String get cardLabBorder => 'حاشیهٔ کارت';
@@ -8614,4 +8607,22 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get plannerUndoUnavailable =>
       'بازگردانی ممکن نشد؛ این مورد تغییر کرده یا زمان قبلی گذشته است.';
+
+  @override
+  String get noteCardCover => 'روکش';
+
+  @override
+  String get noteCardCoverRemove => 'حذف روکش';
+
+  @override
+  String get noteCardCoverBackground => 'رنگ روکش';
+
+  @override
+  String get noteCardCoverText => 'متن روکش (اختیاری)';
+
+  @override
+  String get noteCardCoverTextColor => 'رنگ متن';
+
+  @override
+  String get noteCardCoverFailed => 'روکش کارت ذخیره نشد. دوباره امتحان کنید.';
 }

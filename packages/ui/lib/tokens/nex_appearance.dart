@@ -467,13 +467,11 @@ class NexGlassSurface extends StatelessWidget {
   /// scrolling page or blurring a second time inside a glass sheet.
   final bool blur;
 
-  /// What to draw outside the glass appearance.
+  /// The plain surface used by the app. The legacy optical theme remains a
+  /// shared UI contract but is no longer selected by the client.
   ///
-  /// Null keeps the old behaviour — nothing at all, for a caller that is
-  /// already sitting on a surface of its own and only wanted the blur when
-  /// there was one. Anything that floats over the page has to pass a colour,
-  /// or it is text on whatever line of somebody's note happens to be behind
-  /// it for every reader who has glass switched off.
+  /// Null leaves callers on their own already-painted surface. Anything
+  /// floating over the page must pass a colour to keep text readable.
   final Color? fallbackColor;
 
   @override

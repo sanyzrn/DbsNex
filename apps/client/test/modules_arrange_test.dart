@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/modules/module_segments.dart';
 import 'package:nex_client/modules/module_plans.dart';
 import 'package:nex_client/modules/module_registry.dart';
 import 'package:nex_client/modules/nex_module_store.dart';
@@ -348,7 +349,7 @@ void main() {
       final l10n = lookupAppLocalizations(Locale(locale));
       Finder key(String value) => find.byKey(ValueKey(value));
       final explore = find.descendant(
-        of: find.byType(SegmentedButton<bool>),
+        of: find.byType(NexAdaptiveSegments<bool>),
         matching: find.textContaining(l10n.modulesExplore),
       );
       await tester.ensureVisible(explore);

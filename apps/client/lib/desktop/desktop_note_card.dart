@@ -42,6 +42,20 @@ class _NexDesktopNoteCardState extends State<NexDesktopNoteCard> {
 
   @override
   Widget build(BuildContext context) {
+    final cover = widget.note.cardCover;
+    if (cover == null) return _uncovered(context);
+    return NexCoveredNoteCard(
+      cover: cover,
+      radius: NexRadius.md,
+      emptyLabel: widget.strings.noteOfType(widget.note.type.name),
+      onTap: widget.onTap,
+      selected: widget.selected,
+      cardOutline: widget.cardOutline,
+      sizingChild: _uncovered,
+    );
+  }
+
+  Widget _uncovered(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final note = widget.note;
     final tint = nexParseTagColor(note.tags.firstOrNull?.color);

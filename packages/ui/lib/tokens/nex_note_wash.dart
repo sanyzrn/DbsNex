@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'nex_contrast.dart';
 import 'nex_tokens.dart';
 
-/// Local developer experiment; null values preserve the shipped defaults.
+/// Card appearance preferences; null values preserve the shipped defaults.
 @immutable
 class NexCardAppearance {
   const NexCardAppearance({

@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Card appearance** — Customize borders, gradient, color strength and corner roundness in Appearance settings, with live previews, redesigned sliders and individual color-strength and corner resets.
+- **Card covers** — Enable Cover in Gestures and menus, then hold a note to add a solid-color cover with your own short text and text color. The cover changes only the card, not the note.
+- **Random theme** — Shuffle the List or Grid layout along with appearance mode, theme and accent.
+- **Plan** — Today is centered in the bottom seven-day ribbon; swipe one day at a time, or move smoothly between months in a stable-height calendar. Flow and Timeline share a compact sliding switch.
+
 ## v2.14.2
 
 - **Random theme** — Shuffle the appearance mode, theme and accent together, with 50 curated colors including every theme’s own accent.

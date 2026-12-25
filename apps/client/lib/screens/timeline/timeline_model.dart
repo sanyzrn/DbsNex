@@ -624,6 +624,7 @@ class TimelineModel extends ChangeNotifier {
         a.mimeType == b.mimeType &&
         a.pinnedAt == b.pinnedAt &&
         a.emoji == b.emoji &&
+        a.cardCover == b.cardCover &&
         a.setAsideAt == b.setAsideAt &&
         a.setAsideUntil == b.setAsideUntil &&
         a.dueAt == b.dueAt &&

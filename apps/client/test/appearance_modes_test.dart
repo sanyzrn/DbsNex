@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/platform/app_configuration.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/widgets/choice_cards.dart';
@@ -70,6 +71,31 @@ void main() {
       final raw = await SharedPreferences.getInstance();
       expect(raw.getString('appearance.theme'), 'dark');
       expect(raw.getString('appearance.theme_preset'), 'forest');
+      expect(raw.getBool('appearance.liquid_glass_v2'), isTrue);
+    },
+  );
+
+  test(
+    'retired glass settings survive restore without changing the app',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'appearance.liquid_glass': true,
+        'appearance.liquid_glass_v2': true,
+        'appearance.liquid_glass_v3': true,
+      });
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await NexPreferences.load();
+      final configuration = nexAppConfiguration(prefs);
+      expect(prefs.effectiveLiquidGlass, isFalse);
+      final backup = prefs.backupSettings();
+      await prefs.setLiquidGlass(false);
+      expect(nexAppConfiguration(prefs), configuration);
+      await prefs.restoreSettings(backup);
+      expect(nexAppConfiguration(prefs), configuration);
+      expect(prefs.liquidGlass, isTrue);
+      expect(prefs.effectiveLiquidGlass, isFalse);
+      final raw = await SharedPreferences.getInstance();
+      expect(raw.getBool('appearance.liquid_glass'), isTrue);
       expect(raw.getBool('appearance.liquid_glass_v2'), isTrue);
     },
   );
@@ -146,19 +172,14 @@ void main() {
         app().darkTheme!.colorScheme.primary,
         isNot(NexSoftDarkColors.accentText),
       );
-      // The choice is kept either way. While the material is paused (2.6.26)
-      // it reaches neither theme; once it is back, it reaches both, and the
-      // dock, the bar and every sheet follow it.
+      // A retired choice stays on disk but never reaches either theme.
       expect(h.preferences.liquidGlass, isTrue);
-      expect(h.preferences.effectiveLiquidGlass, nexLiquidGlassAvailable);
+      expect(h.preferences.effectiveLiquidGlass, isFalse);
       expect(
         app().darkTheme!.extension<NexVisualStyle>()!.liquidGlass,
-        nexLiquidGlassAvailable,
+        isFalse,
       );
-      expect(
-        app().theme!.extension<NexVisualStyle>()!.liquidGlass,
-        nexLiquidGlassAvailable,
-      );
+      expect(app().theme!.extension<NexVisualStyle>()!.liquidGlass, isFalse);
       await h.preferences.setAppearanceMode(NexAppearanceMode.system);
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
       await tester.pumpAndSettle();
@@ -257,7 +278,7 @@ void main() {
           await h.preferences.setLiquidGlass(true);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          await capture('accent_paused_glass');
+          await capture('accent_legacy_preference');
         }
       });
     }

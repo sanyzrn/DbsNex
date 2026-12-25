@@ -64,6 +64,7 @@ enum _DbCommand {
   toggleChecklistItem,
   pinNote,
   setNoteEmoji,
+  setNoteCardCover,
   nudgeSnapshot,
   unpinNote,
   pinnedNoteCount,

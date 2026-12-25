@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -62,10 +65,42 @@ class _PlannerMonthSheet extends StatefulWidget {
 }
 
 class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
-  late DateTime _anchor = DateUtils.dateOnly(widget.initialSelected);
+  // One virtual page per month. PageView's native drag and page snapping
+  // keep both months at the same height while the next one enters naturally.
+  static const _startPage = 12000;
+  static const _pageCount = _startPage * 2 + 1;
+  final PageController _pages = PageController(initialPage: _startPage);
+  int _page = _startPage;
+  DateTime get _anchor => _monthAt(_page);
   late Map<DateTime, List<PlanAgendaEntry>> _byDay = widget.initialByDay;
   bool _loading = false;
   int _loadGen = 0;
+  double _reducedDrag = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // The agenda's range may only contain part of the selected month.
+    unawaited(_loadCurrent());
+  }
+
+  @override
+  void dispose() {
+    _loadGen++;
+    _pages.dispose();
+    super.dispose();
+  }
+
+  DateTime _monthAt(int page) {
+    final offset = page - _startPage;
+    if (!widget.solar) {
+      final initial = widget.initialSelected;
+      return DateTime(initial.year, initial.month + offset);
+    }
+    final initial = nexPersianDate(widget.initialSelected);
+    final monthIndex = initial.year * 12 + initial.month - 1 + offset;
+    return nexGregorianDate(monthIndex ~/ 12, monthIndex % 12 + 1, 1);
+  }
 
   (DateTime, DateTime) _monthBounds(DateTime anchor) {
     if (widget.solar) {
@@ -91,34 +126,47 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     return DateTime(day.year, day.month, day.day - back);
   }
 
-  Future<void> _step(int direction) async {
-    DateTime next;
-    if (widget.solar) {
-      final p = nexPersianDate(_anchor);
-      var m = p.month + direction;
-      var y = p.year;
-      if (m < 1) {
-        m = 12;
-        y--;
-      } else if (m > 12) {
-        m = 1;
-        y++;
-      }
-      next = nexGregorianDate(y, m, 1);
+  void _step(int direction) {
+    if (!_pages.hasClients) return;
+    final target = (_page + direction).clamp(0, _pageCount - 1).toInt();
+    if (target == _page) return;
+    final duration = NexMotion.of(context, NexMotion.standard);
+    if (duration == Duration.zero) {
+      _pages.jumpToPage(target);
     } else {
-      next = DateTime(_anchor.year, _anchor.month + direction);
+      unawaited(
+        _pages.animateToPage(
+          target,
+          duration: duration,
+          curve: NexMotion.curve,
+        ),
+      );
     }
+  }
+
+  void _onPageChanged(int page) {
+    if (page == _page) return;
+    setState(() => _page = page);
+    unawaited(_loadCurrent());
+  }
+
+  Future<void> _loadCurrent() async {
     final gen = ++_loadGen;
-    setState(() {
-      _anchor = next;
-      _loading = true;
-    });
-    final (from, to) = _monthBounds(next);
+    final (from, to) = _monthBounds(_anchor);
+    setState(() => _loading = true);
     try {
       final loaded = await widget.loadMonth(from, to);
       if (!mounted || gen != _loadGen) return;
       setState(() {
-        _byDay = {..._byDay, ...loaded};
+        // Replace the loaded range, including dates whose entries were
+        // removed since the original agenda snapshot. Older async reads may
+        // never overwrite the newly selected page or its loading state.
+        _byDay = {
+          for (final entry in _byDay.entries)
+            if (entry.key.isBefore(from) || entry.key.isAfter(to))
+              entry.key: entry.value,
+          ...loaded,
+        };
         _loading = false;
       });
     } catch (_) {
@@ -148,19 +196,6 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
             persian: persian,
           )
         : null;
-    final start = _weekStart(from);
-    final days = <DateTime>[
-      for (
-        var d = start;
-        !d.isAfter(to);
-        d = DateTime(d.year, d.month, d.day + 1)
-      )
-        d,
-    ];
-    while (days.length % 7 != 0) {
-      final last = days.last;
-      days.add(DateTime(last.year, last.month, last.day + 1));
-    }
     final narrow = MaterialLocalizations.of(context).narrowWeekdays;
     final firstIndex = widget.solar ? 6 : 1;
     final today = DateUtils.dateOnly(widget.today);
@@ -182,10 +217,18 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(monthTitle, style: theme.textTheme.titleLarge),
+                    Text(
+                      monthTitle,
+                      key: const ValueKey('plan-month-heading'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge,
+                    ),
                     if (secondaryHint != null)
                       Text(
                         secondaryHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -196,12 +239,12 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
               IconButton(
                 tooltip: l10n.planPreviousPeriod,
                 icon: const Icon(Icons.navigate_before),
-                onPressed: () => unawaited(_step(-1)),
+                onPressed: () => _step(-1),
               ),
               IconButton(
                 tooltip: l10n.planNextPeriod,
                 icon: const Icon(Icons.navigate_next),
-                onPressed: () => unawaited(_step(1)),
+                onPressed: () => _step(1),
               ),
             ],
           ),
@@ -233,12 +276,19 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
               ],
             ),
           ),
-          if (_loading) ...[
-            const SizedBox(height: NexSpacing.xs),
-            LinearProgressIndicator(
-              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
-            ),
-          ],
+          const SizedBox(height: NexSpacing.xs),
+          // Reserved whether loading or idle; async completion cannot resize
+          // the sheet or move the weekday and date rows by a pixel.
+          SizedBox(
+            key: const ValueKey('plan-month-loading-slot'),
+            height: NexSpacing.xs,
+            child: _loading
+                ? LinearProgressIndicator(
+                    minHeight: NexSpacing.xs,
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  )
+                : null,
+          ),
           const SizedBox(height: NexSpacing.sm),
           Row(
             children: [
@@ -257,28 +307,114 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
             ],
           ),
           const SizedBox(height: NexSpacing.xs),
-          for (var row = 0; row < days.length ~/ 7; row++)
-            Row(
-              children: [
-                for (final day in days.skip(row * 7).take(7))
-                  Expanded(
-                    child: _monthCell(
-                      context,
-                      day,
-                      inRange: !day.isBefore(from) && !day.isAfter(to),
-                      isSelected: DateUtils.isSameDay(
-                        day,
-                        widget.initialSelected,
-                      ),
-                      isToday: DateUtils.isSameDay(day, today),
-                      load: planDayLoad(_byDay[day] ?? const []),
-                      persian: persian,
-                    ),
-                  ),
-              ],
-            ),
+          _monthViewport(context, today: today, persian: persian),
         ],
       ),
+    );
+  }
+
+  Widget _monthViewport(
+    BuildContext context, {
+    required DateTime today,
+    required bool persian,
+  }) {
+    final theme = Theme.of(context);
+    final scaled = MediaQuery.textScalerOf(context)
+        .scale(theme.textTheme.titleSmall?.fontSize ?? 14);
+    final rowHeight = math.max(
+      nexMinTapTarget + NexSpacing.xs,
+      scaled * 1.5 + NexSpacing.lg,
+    );
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final pages = PageView.builder(
+      controller: _pages,
+      key: const ValueKey('plan-month-page-view'),
+      itemCount: _pageCount,
+      physics: reduced ? const NeverScrollableScrollPhysics() : null,
+      onPageChanged: _onPageChanged,
+      itemBuilder: (context, index) => _monthGrid(
+        context,
+        anchor: _monthAt(index),
+        today: today,
+        rowHeight: rowHeight,
+        persian: persian,
+      ),
+    );
+    // Reduced motion still accepts both swipe directions but changes month
+    // in place on release rather than tracking an animated page underneath.
+    return SizedBox(
+      key: const ValueKey('plan-month-viewport'),
+      height: rowHeight * 6,
+      child: reduced
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              onHorizontalDragStart: (_) => _reducedDrag = 0,
+              onHorizontalDragUpdate: (details) =>
+                  _reducedDrag += details.primaryDelta ?? 0,
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                final direction = _reducedDrag.abs() >= nexMinTapTarget
+                    ? _reducedDrag.sign.toInt()
+                    : velocity.abs() >= 160 &&
+                          _reducedDrag.abs() >= NexSpacing.sm
+                    ? velocity.sign.toInt()
+                    : 0;
+                if (direction == 0) return;
+                final rtl = Directionality.of(context) == TextDirection.rtl;
+                _step(rtl ? direction : -direction);
+              },
+              child: pages,
+            )
+          : pages,
+    );
+  }
+
+  Widget _monthGrid(
+    BuildContext context, {
+    required DateTime anchor,
+    required DateTime today,
+    required double rowHeight,
+    required bool persian,
+  }) {
+    final (from, to) = _monthBounds(anchor);
+    final start = _weekStart(from);
+    // All Gregorian and Jalali months fit the same 42 slots. Entirely empty
+    // rows have the same height as occupied rows, and empty cells are inert.
+    return Column(
+      key: ValueKey('plan-month-grid-${from.toIso8601String()}'),
+      children: [
+        for (var row = 0; row < 6; row++)
+          SizedBox(
+            height: rowHeight,
+            child: Row(
+              children: [
+                for (var column = 0; column < 7; column++)
+                  () {
+                    final day = DateTime(
+                      start.year,
+                      start.month,
+                      start.day + row * 7 + column,
+                    );
+                    return Expanded(
+                      child: _monthCell(
+                        context,
+                        day,
+                        inRange: !day.isBefore(from) && !day.isAfter(to),
+                        isSelected: DateUtils.isSameDay(
+                          day,
+                          widget.initialSelected,
+                        ),
+                        isToday: DateUtils.isSameDay(day, today),
+                        load: planDayLoad(_byDay[day] ?? const []),
+                        persian: persian,
+                      ),
+                    );
+                  }(),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -291,7 +427,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     required PlanDayLoad load,
     required bool persian,
   }) {
-    if (!inRange) return const SizedBox(height: nexMinTapTarget);
+    if (!inRange) return const SizedBox.expand();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dayNum = widget.solar ? nexPersianDate(day).day : day.day;
@@ -316,6 +452,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         ? scheme.onPrimaryContainer
         : scheme.onSurface;
     return Semantics(
+      key: ValueKey('plan-month-day-${day.toIso8601String()}'),
       button: true,
       excludeSemantics: true,
       selected: isSelected,
@@ -327,7 +464,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         borderRadius: BorderRadius.circular(NexRadius.md),
         onTap: () => Navigator.pop(context, day),
         child: Container(
-          height: nexMinTapTarget,
+          height: double.infinity,
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: bg,

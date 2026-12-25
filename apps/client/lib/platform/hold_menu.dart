@@ -6,7 +6,7 @@ import '../widgets/feature_label.dart';
 /// Everything a note's hold menu can offer: every action on the note's detail
 /// sheet, its More menu included.
 ///
-/// Which of them the menu shows is the user's choice (Settings → Capture →
+/// Which of them the menu shows is the user's choice (Settings → Gestures and menus →
 /// Hold menu). The default is the five people reach for from the timeline
 /// itself; Open and Add tag used to be in it, and both are one tap away
 /// anyway — tap the card, swipe the card.
@@ -38,6 +38,7 @@ enum NexHoldAction {
   translate,
   summarize,
   details,
+  cover,
   delete;
 
   static const defaults = [pin, setAside, copy, edit, remind, delete];
@@ -49,7 +50,7 @@ enum NexHoldAction {
 
   static NexHoldAction? fromWire(String value) => _byWire[value];
 
-  /// Select is always available; Settings chooses the rest.
+  /// Select is always available; Settings chooses the rest (including cover).
   bool get choosable => this != select;
 
   static Iterable<NexHoldAction> get choices =>
@@ -77,6 +78,7 @@ enum NexHoldAction {
     translate => Icons.translate,
     summarize => Icons.summarize_outlined,
     details => Icons.info_outline,
+    cover => Icons.palette_outlined,
     delete => Icons.delete_outline,
   };
 
@@ -108,6 +110,7 @@ enum NexHoldAction {
       translate => l10n.translate,
       summarize => l10n.summarize,
       details => l10n.details,
+      cover => l10n.noteCardCover,
       delete => l10n.delete,
     };
   }

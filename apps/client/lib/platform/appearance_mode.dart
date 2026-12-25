@@ -6,13 +6,6 @@ import 'package:flutter/material.dart' show Brightness, ThemeMode;
 /// material — a stored ID is honoured, never rewritten.
 const nexThemePresetsAvailable = true;
 
-/// Paused again in 2.6.26 (owner's decision): the material was too heavy on
-/// the owner's phone, and the switch is gone from Appearance until it is
-/// reworked. Nothing is cleared: someone who had it on keeps the stored
-/// choice under `appearance.liquid_glass_v3`, and it applies again once this
-/// is true. Rebuilt as 2.6.21; each earlier generation was a fresh opt-in.
-const nexLiquidGlassAvailable = false;
-
 /// Dark and Night share Flutter's dark brightness. System follows Light
 /// and Dark; the OLED Night appearance is selected explicitly.
 enum NexAppearanceMode {

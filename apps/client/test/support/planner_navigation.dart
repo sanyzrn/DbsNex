@@ -21,5 +21,8 @@ void expectPlannerToday(WidgetTester tester, {required bool solar}) {
     tester.widget<Semantics>(selected).properties.label,
     startsWith('$digits, '),
   );
-  expect(find.byKey(const ValueKey('plan-jump-today')), findsNothing);
+  // Today is now a permanently reachable, idempotent header action.
+  final jumpToday = find.byKey(const ValueKey('plan-jump-today'));
+  expect(jumpToday, findsOneWidget);
+  expect(tester.getSize(jumpToday).height, greaterThanOrEqualTo(48));
 }

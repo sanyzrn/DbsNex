@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +62,7 @@ void main() {
   });
 
   test(
-    'random theme exhausts all triples, persists and preserves other options',
+    'random theme exhausts all triples, shuffles view and preserves options',
     () async {
       SharedPreferences.setMockInitialValues({
         'appearance.theme': 'system',
@@ -89,6 +91,8 @@ void main() {
         resolvedSeed(prefs),
       );
       final seen = <(String, NexAppearanceMode, String)>{};
+      final views = <bool>{};
+      final random = Random(31);
       for (var i = 0; i < combinations.length; i++) {
         // Simulate leaving and resuming Nex halfway through each cycle.
         if (i == combinations.length ~/ 2) {
@@ -98,7 +102,8 @@ void main() {
         var notifications = 0;
         void onChanged() => notifications++;
         prefs.addListener(onChanged);
-        await prefs.randomizeTheme(Brightness.light);
+        await prefs.randomizeTheme(Brightness.light, random: random);
+        views.add(prefs.timelineGrid);
         prefs.removeListener(onChanged);
         expect(notifications, 1, reason: 'single reveal per complete triple');
         final picked = (
@@ -119,7 +124,7 @@ void main() {
       ), isNot(previous));
       expect(nexRandomThemeAccentSeeds, contains(resolvedSeed(prefs)));
       expect(prefs.uiScale, 1.15);
-      expect(prefs.timelineGrid, isTrue);
+      expect(views, {false, true});
       expect(prefs.liquidGlass, isTrue);
       expect(prefs.effectiveLiquidGlass, isFalse);
       final backup =

@@ -78,7 +78,8 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     _notifyNow();
   }
 
-  // These experiments stay in the local diagnostic namespace, not backups.
+  // Card appearance is now in Settings. Keep the original local keys so
+  // choices made in the Developer Lab survive the move unchanged.
   static const _cardBorder = 'lab.smoothness.card_border';
   static const _cardGradient = 'lab.smoothness.card_gradient';
   static const _cardTint = 'lab.smoothness.card_tint_percent';
@@ -101,18 +102,30 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
       _setBool(_cardGradient, value);
 
   Future<void> setCardAppearanceTint(int value) async {
-    await _prefs.setInt(
-      _cardTint,
-      value.clamp(0, NexCardAppearance.maxTintPercent),
-    );
+    final clamped = value.clamp(0, NexCardAppearance.maxTintPercent);
+    if (_prefs.getInt(_cardTint) == clamped) return;
+    await _prefs.setInt(_cardTint, clamped);
     _notifyNow();
   }
 
   Future<void> setCardAppearanceRadius(int value) async {
-    await _prefs.setInt(
-      _cardRadius,
-      value.clamp(0, NexCardAppearance.maxCornerRadius),
-    );
+    final clamped = value.clamp(0, NexCardAppearance.maxCornerRadius);
+    if (_prefs.getInt(_cardRadius) == clamped) return;
+    await _prefs.setInt(_cardRadius, clamped);
+    _notifyNow();
+  }
+
+  /// Restores the theme's own wash without affecting the other card controls.
+  Future<void> resetCardAppearanceTint() async {
+    if (!_prefs.containsKey(_cardTint)) return;
+    await _prefs.remove(_cardTint);
+    _notifyNow();
+  }
+
+  /// Restores each view's native radius, rather than storing one common size.
+  Future<void> resetCardAppearanceRadius() async {
+    if (!_prefs.containsKey(_cardRadius)) return;
+    await _prefs.remove(_cardRadius);
     _notifyNow();
   }
 

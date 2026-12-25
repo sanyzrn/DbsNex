@@ -197,6 +197,11 @@ extension NexScheduledServices on NexServices {
     await refreshTimeline();
   }
 
+  Future<void> setNoteCardCover(String id, NoteCardCover? cover) async {
+    await worker.setNoteCardCover(id, cover);
+    await refreshTimeline();
+  }
+
   Future<void> unpinNote(String id) => _afterLibraryWrite(worker.unpinNote(id));
 
   Future<int> pinnedNoteCount() => worker.pinnedNoteCount();

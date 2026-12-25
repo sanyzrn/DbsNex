@@ -984,7 +984,7 @@ void main() {
       // Choose DigiPay inside the sheet.
       await tester.tap(
         find.descendant(
-          of: find.byType(SegmentedButton<String>),
+          of: find.byType(NexAdaptiveSegments<String>),
           matching: find.text('DigiPay'),
         ),
       );

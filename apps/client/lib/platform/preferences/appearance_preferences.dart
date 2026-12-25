@@ -77,16 +77,13 @@ mixin _AppearancePreferences on _PreferencesStore {
   // where a warmer look lives now.
   bool get comfortMode => false;
 
-  // The rebuilt material is a fresh opt-in, as each generation before it
-  // was: `liquid_glass` (v1) retired with the first redesign,
-  // `liquid_glass_v2` retired with the pause, and a choice stored under
-  // either must not silently switch this materially different look on.
-  // Toggling the switch writes only the current key.
+  // Legacy stored preference. Liquid Glass has been retired from the app.
+  // Leave all generations' keys intact: an old install or backup is safe to
+  // read, but its choice never affects the current UI or theme configuration.
   bool get liquidGlass => _prefs.getBool('appearance.liquid_glass_v3') ?? false;
 
-  /// The choice stays on disk while Liquid Glass is unavailable, but the
-  /// visual material is disabled until its switch becomes available again.
-  bool get effectiveLiquidGlass => nexLiquidGlassAvailable && liquidGlass;
+  /// Compatibility query for callers checking a legacy choice.
+  bool get effectiveLiquidGlass => false;
 
   bool get editPhotoBeforeCapture =>
       _prefs.getBool('capture.edit_photo_before_save') ?? false;
@@ -138,10 +135,15 @@ mixin _AppearancePreferences on _PreferencesStore {
   };
 
   /// Shuffle all valid theme, explicit appearance and accent combinations
-  /// without replacement. Publish all three together for a single reveal.
-  Future<void> randomizeTheme(Brightness platformBrightness) async {
+  /// without replacement, and independently choose the Home display. Publish
+  /// all four together so the normal card reflow preserves the reading anchor.
+  Future<void> randomizeTheme(
+    Brightness platformBrightness, {
+    Random? random,
+  }) async {
     if (_randomizingTheme) return;
     _randomizingTheme = true;
+    final rng = random ?? Random();
     try {
       final currentPair =
           '$effectiveThemePreset:${appearanceMode.resolve(platformBrightness).wireName}';
@@ -164,7 +166,7 @@ mixin _AppearancePreferences on _PreferencesStore {
       // last remaining combination was selected manually, it is already visible.
       if (bag.length == 1 && bag.single == current) bag.clear();
       if (bag.isEmpty) {
-        bag.addAll(_randomThemeChoices.toList()..shuffle(Random()));
+        bag.addAll(_randomThemeChoices.toList()..shuffle(rng));
       }
 
       // Prefer changing both the theme/mode pair and the accent; never repeat
@@ -186,6 +188,7 @@ mixin _AppearancePreferences on _PreferencesStore {
       await Future.wait([
         _prefs.setString('appearance.theme_preset', next[0]),
         _prefs.setString('appearance.theme', next[1]),
+        _prefs.setBool('appearance.timeline_grid', rng.nextBool()),
         if (seed == nativeSeed)
           _prefs.remove('appearance.accent_seed')
         else

@@ -144,6 +144,7 @@ abstract interface class NexDb {
 
   Future<bool> pinNote(String id);
   Future<void> setNoteEmoji(String id, String? emoji);
+  Future<void> setNoteCardCover(String id, NoteCardCover? cover);
 
   Future<void> unpinNote(String id);
 
