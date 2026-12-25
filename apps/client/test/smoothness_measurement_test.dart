@@ -367,6 +367,17 @@ void main() {
         ),
       );
 
+      tester.view.display.refreshRate = 120.0;
+      addTearDown(tester.view.display.reset);
+      NexDisplayDiagnostics.debugSnapshotOverride = () async =>
+          const NexDisplaySnapshot(
+            refreshRate: 60.0,
+            activeModeId: 1,
+            activeModeRefreshRate: 60.0,
+            renderMode: 'surface',
+          );
+      addTearDown(() => NexDisplayDiagnostics.debugSnapshotOverride = null);
+
       final harness = await NexTestHarness.create(name: 'nex_smooth_meas_');
       addTearDown(harness.dispose);
 
@@ -458,6 +469,13 @@ void main() {
           .data!;
 
       expect(report, contains('Nex $nexAppVersion detail frame diagnostic'));
+      expect(report, contains('Display reported: 120.0 Hz'));
+      expect(
+        report,
+        contains(
+          'Budget refresh rate: 60.0 Hz (16.67 ms; source: native active)',
+        ),
+      );
       expect(report, contains('Depth OFF, blur OFF'));
       expect(report, contains('Depth ON, blur OFF'));
       expect(report, contains('Depth OFF, blur ON'));

@@ -144,6 +144,20 @@ class NexDisplaySnapshot {
     return buf.toString().trimRight();
   }
 
+  /// Verified live native refresh rate reported by Android.
+  ///
+  /// Prefers `Display.getRefreshRate()` (which reflects seamless refresh-rate
+  /// switches and Android 12+ per-app frame-rate overrides) and falls back to
+  /// `Display.Mode.getRefreshRate()`. Returns `null` when neither is a valid
+  /// positive finite rate.
+  double? get verifiedRefreshRate {
+    final live = refreshRate;
+    if (live != null && live.isFinite && live > 0) return live;
+    final mode = activeModeRefreshRate;
+    if (mode != null && mode.isFinite && mode > 0) return mode;
+    return null;
+  }
+
   /// Compact one-line summary embedded in Developer Lab transition reports.
   String get compactLine {
     String hz(double? v) => v == null ? 'n/a' : '${v.toStringAsFixed(1)} Hz';
@@ -156,6 +170,41 @@ class NexDisplaySnapshot {
         '${rates.isEmpty ? '' : ' (modes $rates Hz)'}, '
         'renderMode=${renderMode ?? 'n/a'}';
   }
+}
+
+/// Selects the refresh rate used to compute diagnostic frame budgets
+/// (`over budget` and `long gaps`).
+///
+/// Prefers verified native Android readings captured during active motion
+/// (before idle flush delays, so adaptive/LTPO panels do not read an idle rate)
+/// over stale Flutter `View.display.refreshRate` values.
+({double refreshRate, String source}) nexDiagnosticBudgetRefreshRate({
+  NexDisplaySnapshot? active,
+  NexDisplaySnapshot? start,
+  NexDisplaySnapshot? end,
+  required double fallbackHz,
+}) {
+  if (active?.verifiedRefreshRate case final hz?) {
+    return (refreshRate: hz, source: 'native active');
+  }
+  if (end?.verifiedRefreshRate case final hz?) {
+    return (refreshRate: hz, source: 'native end');
+  }
+  if (start?.verifiedRefreshRate case final hz?) {
+    return (refreshRate: hz, source: 'native start');
+  }
+  return (refreshRate: fallbackHz, source: 'Flutter fallback');
+}
+
+/// Formats the selected budget refresh rate line for Developer Lab reports.
+String nexFormatBudgetRefreshLine(
+  ({double refreshRate, String source}) budget,
+) {
+  final hz = budget.refreshRate;
+  final valid = hz.isFinite && hz > 0;
+  final hzText = valid ? '${hz.toStringAsFixed(1)} Hz' : 'n/a';
+  final msText = valid ? '${(1000 / hz).toStringAsFixed(2)} ms' : 'n/a';
+  return 'Budget refresh rate: $hzText ($msText; source: ${budget.source})';
 }
 
 /// Summary of one native Android `Choreographer.FrameCallback` probe window.

@@ -282,6 +282,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       services: widget.services,
       from: from,
       to: to,
+      clock: widget.clock,
       builder: (context, moduleDues, moduleErrors, retryModules) {
         final byDay = _buildByDay(moduleDues, from: from, to: to);
         return _buildScaffold(

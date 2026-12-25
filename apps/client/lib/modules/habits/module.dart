@@ -83,4 +83,12 @@ class HabitsModule extends NexStoredModule {
     DateTime from,
     DateTime to,
   ) => habitsHomeDues(store, from, to);
+
+  @override
+  Future<List<ModuleDue>> duesAt(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to,
+    DateTime now,
+  ) => habitsHomeDues(store, from, to, now: now);
 }

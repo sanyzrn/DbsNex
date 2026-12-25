@@ -19,13 +19,16 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   AppLocalizations l10n, {
   required DateTime from,
   required DateTime to,
+  DateTime? now,
 }) async {
+  final at = now ?? DateTime.now();
   final modules = [
     for (final m in nexModulesOn(services.preferences))
       if (m is NexStoredModule) m,
   ];
   final rawResults = await Future.wait([
-    for (final module in modules) _safeReadModule(services, module, from, to),
+    for (final module in modules)
+      _safeReadModule(services, module, from, to, at),
   ]);
   final persian = l10n.localeName.startsWith('fa');
   final out = <PlanModuleDue>[];
@@ -42,12 +45,14 @@ Future<({List<ModuleDue> dues, bool failed})> _safeReadModule(
   NexStoredModule module,
   DateTime from,
   DateTime to,
+  DateTime now,
 ) async {
   try {
-    final list = await module.dues(
+    final list = await module.duesAt(
       NexModuleStore(services, module.id),
       from,
       to,
+      now,
     );
     return (dues: list, failed: false);
   } catch (_) {
@@ -104,12 +109,14 @@ class PlanModuleDuesLoader extends StatefulWidget {
     required this.services,
     required this.from,
     required this.to,
+    this.clock,
     required this.builder,
   });
 
   final NexServices services;
   final DateTime from;
   final DateTime to;
+  final DateTime Function()? clock;
   final Widget Function(
     BuildContext context,
     List<PlanModuleDue> dues,
@@ -146,7 +153,9 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
       _detach(oldWidget.services);
       _attach();
       unawaited(_reloadRange(clearExisting: true));
-    } else if (oldWidget.from != widget.from || oldWidget.to != widget.to) {
+    } else if (oldWidget.from != widget.from ||
+        oldWidget.to != widget.to ||
+        oldWidget.clock != widget.clock) {
       unawaited(_reloadRange(clearExisting: true));
     }
   }
@@ -222,6 +231,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
     final modules = _modules();
     final from = widget.from;
     final to = widget.to;
+    final now = widget.clock?.call() ?? DateTime.now();
     final services = widget.services;
 
     if (clearExisting &&
@@ -241,7 +251,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
 
     await Future.wait([
       for (final m in modules)
-        _safeReadModule(services, m, from, to).then((result) {
+        _safeReadModule(services, m, from, to, now).then((result) {
           if (!mounted ||
               rangeGen != _rangeGen ||
               _moduleGen[m.id] != expected[m.id] ||
@@ -257,6 +267,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
     final rangeGen = _rangeGen;
     final from = widget.from;
     final to = widget.to;
+    final now = widget.clock?.call() ?? DateTime.now();
     final services = widget.services;
     final active = {for (final m in _modules()) m.id: m};
     final expected = <String, int>{};
@@ -269,7 +280,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
     await Future.wait([
       for (final id in ids)
         if (active[id] case final module?)
-          _safeReadModule(services, module, from, to).then((result) {
+          _safeReadModule(services, module, from, to, now).then((result) {
             if (!mounted ||
                 rangeGen != _rangeGen ||
                 _moduleGen[id] != expected[id] ||

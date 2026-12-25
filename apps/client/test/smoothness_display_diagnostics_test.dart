@@ -1,7 +1,9 @@
+import 'dart:ui' show FrameTiming;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
-import 'package:nex_client/platform/display_diagnostics.dart';
+import 'package:nex_client/platform/smoothness_measurement.dart';
 import 'package:nex_client/screens/smoothness_lab_display.dart';
 import 'package:nex_client/screens/smoothness_lab_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -228,6 +230,8 @@ void main() {
         expect(report, findsOneWidget);
         final reportText = tester.widget<SelectableText>(report).data!;
         expect(reportText, contains('minimal animation benchmark'));
+        expect(reportText, contains('Budget refresh rate: 120.0 Hz'));
+        expect(reportText, contains('source: native active'));
         expect(reportText, contains('Idle Choreographer'));
         expect(reportText, contains('Active Choreographer'));
         expect(reportText, contains('Minimal rect (2.0 s)'));
@@ -235,6 +239,127 @@ void main() {
       },
     );
   }
+
+  test('diagnostic frame budget prefers verified native rate over stale Flutter 120 Hz', () {
+    // Seamless/override case: panel mode stays 120 Hz while Display.getRefreshRate is 60 Hz.
+    const override60 = NexDisplaySnapshot(
+      refreshRate: 60.0,
+      activeModeRefreshRate: 120.0,
+    );
+    expect(override60.verifiedRefreshRate, 60.0);
+
+    // Invalid live rate falls back to activeModeRefreshRate; both invalid -> null.
+    const fallbackToMode = NexDisplaySnapshot(
+      refreshRate: 0.0,
+      activeModeRefreshRate: 90.0,
+    );
+    expect(fallbackToMode.verifiedRefreshRate, 90.0);
+    const invalid = NexDisplaySnapshot(
+      refreshRate: double.nan,
+      activeModeRefreshRate: -1.0,
+    );
+    expect(invalid.verifiedRefreshRate, isNull);
+
+    // Active native reading beats idle-dropped end reading and stale Flutter 120 Hz.
+    final activeWins = nexDiagnosticBudgetRefreshRate(
+      start: const NexDisplaySnapshot(refreshRate: 120.0),
+      active: const NexDisplaySnapshot(refreshRate: 60.0),
+      end: const NexDisplaySnapshot(refreshRate: 24.0),
+      fallbackHz: 120.0,
+    );
+    expect(activeWins.refreshRate, 60.0);
+    expect(activeWins.source, 'native active');
+    expect(
+      nexFormatBudgetRefreshLine(activeWins),
+      'Budget refresh rate: 60.0 Hz (16.67 ms; source: native active)',
+    );
+
+    // LTPO active 120 Hz is preserved even if idle flush drops end snapshot to 60 Hz.
+    final ltpo120 = nexDiagnosticBudgetRefreshRate(
+      start: const NexDisplaySnapshot(refreshRate: 120.0),
+      active: const NexDisplaySnapshot(refreshRate: 120.0),
+      end: const NexDisplaySnapshot(refreshRate: 60.0),
+      fallbackHz: 120.0,
+    );
+    expect(ltpo120.refreshRate, 120.0);
+    expect(ltpo120.source, 'native active');
+
+    // Missing/invalid native snapshots fall back to Flutter cleanly.
+    final fallback = nexDiagnosticBudgetRefreshRate(
+      active: invalid,
+      end: null,
+      start: null,
+      fallbackHz: 120.0,
+    );
+    expect(fallback.refreshRate, 120.0);
+    expect(fallback.source, 'Flutter fallback');
+
+    // 11 ms UI + 16.67 ms vsync cadence: slow under stale 120 Hz (8.33 ms),
+    // on-budget under verified native 60 Hz (16.67 ms).
+    FrameTiming frame(int i) {
+      final vsync = 1000000 + i * 16667;
+      return FrameTiming(
+        vsyncStart: vsync,
+        buildStart: vsync + 500,
+        buildFinish: vsync + 11500, // 11.0 ms build
+        rasterStart: vsync + 11600,
+        rasterFinish: vsync + 14600, // 3.0 ms raster
+        rasterFinishWallTime: vsync + 14600,
+      );
+    }
+
+    final frames = [frame(0), frame(1), frame(2)];
+    final windows = [
+      (startWallUs: 1000000, endWallUs: 1060000, elapsedUs: 60000),
+    ];
+    final staleStats = NexFrameStats.from(frames, windows, 120.0);
+    final nativeStats = NexFrameStats.from(
+      frames,
+      windows,
+      activeWins.refreshRate,
+    );
+    expect(staleStats.slowFrames, 3);
+    expect(staleStats.longGaps, 2);
+    expect(nativeStats.slowFrames, 0);
+    expect(nativeStats.longGaps, 0);
+  });
+
+  testWidgets(
+    'minimal benchmark reports native 60 Hz budget when Flutter View.display is stale 120 Hz',
+    (tester) async {
+      tester.view.display.refreshRate = 120.0;
+      addTearDown(tester.view.display.reset);
+      NexDisplayDiagnostics.debugSnapshotOverride = () async =>
+          _fakeSnapshot(activeHz: 60.0);
+      NexDisplayDiagnostics.debugProbeOverride = (ms) async =>
+          _fakeProbe(durationMs: ms, hz: 60.0);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const NexMinimalMotionBenchmarkScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('minimal-bench-run')));
+      await tester.pumpAndSettle();
+
+      final report = tester
+          .widget<SelectableText>(
+            find.byKey(const ValueKey('minimal-bench-report')),
+          )
+          .data!;
+      expect(report, contains('Flutter View.display: 120.0 Hz'));
+      expect(
+        report,
+        contains(
+          'Budget refresh rate: 60.0 Hz (16.67 ms; source: native active)',
+        ),
+      );
+    },
+  );
 
   testWidgets('minimal benchmark respects reduced motion without animating', (
     tester,

@@ -94,17 +94,12 @@ class _NexPressState extends State<NexPress>
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    // Skip AnimatedBuilder + Transform on initial unpressed mounts; allocate
-    // them lazily once a press actually starts.
-    final feedback = controller == null
-        ? widget.child
-        : AnimatedBuilder(
-            animation: controller,
-            child: widget.child,
-            builder: (context, child) =>
-                Transform.scale(scale: _currentScale, child: child),
-          );
+    final feedback = AnimatedBuilder(
+      animation: _controller ?? kAlwaysDismissedAnimation,
+      child: widget.child,
+      builder: (context, child) =>
+          Transform.scale(scale: _currentScale, child: child),
+    );
     if (widget.onTap != null) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,

@@ -304,6 +304,7 @@ class _NexMinimalMotionBenchmarkScreenState
       await _controller.forward(from: 0);
       watch.stop();
       final endWallUs = DateTime.now().microsecondsSinceEpoch;
+      final nativeActive = await NexDisplayDiagnostics.snapshot();
       final activeProbe = await activeProbeFuture;
       if (kReleaseMode) {
         await Future<void>.delayed(_releaseFlushDelay);
@@ -313,17 +314,19 @@ class _NexMinimalMotionBenchmarkScreenState
       final nativeEnd = await NexDisplayDiagnostics.snapshot();
       if (!mounted) return;
       final flutterEndHz = View.of(context).display.refreshRate;
-      final effectiveHz =
-          nativeEnd?.activeModeRefreshRate ??
-          nativeStart?.activeModeRefreshRate ??
-          flutterStartHz;
+      final budget = nexDiagnosticBudgetRefreshRate(
+        active: nativeActive,
+        start: nativeStart,
+        end: nativeEnd,
+        fallbackHz: flutterStartHz,
+      );
       final stats = trace.stats([
         (
           startWallUs: startWallUs,
           endWallUs: endWallUs,
           elapsedUs: watch.elapsedMicroseconds,
         ),
-      ], effectiveHz);
+      ], budget.refreshRate);
       final mode = kReleaseMode
           ? 'release'
           : kProfileMode
@@ -339,9 +342,13 @@ class _NexMinimalMotionBenchmarkScreenState
       if (nativeStart != null) {
         buf.writeln('Start ${nativeStart.compactLine}');
       }
+      if (nativeActive != null) {
+        buf.writeln('Active ${nativeActive.compactLine}');
+      }
       if (nativeEnd != null) {
         buf.writeln('End ${nativeEnd.compactLine}');
       }
+      buf.writeln(nexFormatBudgetRefreshLine(budget));
       if (idleProbe != null) {
         buf.writeln(idleProbe.formatSummary(label: 'Idle Choreographer'));
       }

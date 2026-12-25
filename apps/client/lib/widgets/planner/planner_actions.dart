@@ -665,7 +665,13 @@ extension _PlanHubActions on _PlanHubState {
             from,
             DateTime(to.year, to.month, to.day + 1),
           ),
-          nexLoadPlanModuleDues(widget.services, l10n, from: from, to: to),
+          nexLoadPlanModuleDues(
+            widget.services,
+            l10n,
+            from: from,
+            to: to,
+            now: _now,
+          ),
         ).wait;
         return buildPlanCalendarEntries(
           PlanCalendarData(
