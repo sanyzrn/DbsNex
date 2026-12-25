@@ -285,41 +285,27 @@ class _EmptyDetailActions extends StatelessWidget {
 /// Keeps the note's own primary actions visible when available. Secondary note actions
 /// live in the More menu; AI has its own workspace below the content.
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.groups});
+  const _ActionRow({required this.visible, required this.buildMore});
 
-  final List<List<_DetailAction>> groups;
+  final List<_DetailAction> visible;
+  final List<_DetailAction> Function(BuildContext context) buildMore;
 
   @override
   Widget build(BuildContext context) {
-    final all = groups.expand((group) => group).toList();
-    // The short toolbar takes the three highest-ranked actions — the ones
-    // the note's own kind is opened to do: a link's Open, a file's Open, a
-    // text's Edit, and Share and Copy after them. Finding them by comparing
-    // translated labels and icon codes is why a link's Open — the one thing
-    // a link is for — always fell into More: its icon was never one the
-    // picker looked for, in any language.
-    final ranked =
-        <({int rank, int at, _DetailAction action})>[
-          for (final (at, action) in all.indexed)
-            if (action.primaryRank < _DetailAction.unranked)
-              (rank: action.primaryRank, at: at, action: action),
-        ]..sort(
-          (a, b) => a.rank == b.rank
-              ? a.at.compareTo(b.at)
-              : a.rank.compareTo(b.rank),
-        );
-    final visible = [for (final each in ranked.take(3)) each.action];
-    final remaining = all.where((action) => !visible.contains(action)).toList();
     final actions = <Widget>[
       ...visible,
-      if (remaining.isNotEmpty)
-        Builder(
-          builder: (anchor) => _DetailAction(
-            icon: Icons.more_horiz,
-            label: AppLocalizations.of(context).moreActions,
-            onPressed: () => _showMore(anchor, remaining),
-          ),
+      Builder(
+        builder: (anchor) => _DetailAction(
+          icon: Icons.more_horiz,
+          label: AppLocalizations.of(context).moreActions,
+          onPressed: () {
+            final remaining = buildMore(anchor);
+            if (remaining.isNotEmpty) {
+              unawaited(_showMore(anchor, remaining));
+            }
+          },
         ),
+      ),
     ];
     final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
     if (!largeText || actions.length <= 2) {

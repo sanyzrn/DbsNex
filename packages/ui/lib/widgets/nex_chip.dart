@@ -173,10 +173,7 @@ class NexChip extends StatelessWidget {
       pill = Semantics(
         button: true,
         enabled: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(onTap: onPressed, customBorder: shape, child: pill),
-        ),
+        child: InkWell(onTap: onPressed, customBorder: shape, child: pill),
       );
     }
     if (hasDelete) {
@@ -185,6 +182,29 @@ class NexChip extends StatelessWidget {
       final end = Directionality.of(context) == TextDirection.rtl
           ? borderInset.left
           : borderInset.right;
+      Widget deleteInk = InkWell(
+        onTap: onDeleted,
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(end: NexSpacing.sm + end),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Icon(
+              Icons.clear,
+              size: iconSize,
+              color: chipTheme.deleteIconColor ?? scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+      // When the chip body is interactive, its fill is painted via Ink on the
+      // shared Material below so both InkWells share one Material instead of
+      // nesting two. Read-only deletable chips paint their fill via
+      // DecoratedBox, so the delete button keeps its own transparent Material
+      // above that fill.
+      if (!interactive) {
+        deleteInk = Material(type: MaterialType.transparency, child: deleteInk);
+      }
       pill = Stack(
         children: [
           pill,
@@ -197,33 +217,15 @@ class NexChip extends StatelessWidget {
               button: true,
               child: Tooltip(
                 message: MaterialLocalizations.of(context).deleteButtonTooltip,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: onDeleted,
-                    customBorder: const CircleBorder(),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        end: NexSpacing.sm + end,
-                      ),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Icon(
-                          Icons.clear,
-                          size: iconSize,
-                          color:
-                              chipTheme.deleteIconColor ??
-                              scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: deleteInk,
               ),
             ),
           ),
         ],
       );
+    }
+    if (interactive) {
+      pill = Material(type: MaterialType.transparency, child: pill);
     }
 
     if (tooltip != null && enabled) {

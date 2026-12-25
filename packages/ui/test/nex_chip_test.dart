@@ -240,4 +240,70 @@ void main() {
     expect(customPaint.debugNeedsPaint, isFalse);
     expect(customPaint.debugLayer, same(beforeLayer));
   });
+
+  testWidgets(
+    'NexChip with both tap and delete shares one Material and NexPress defers Transform until pressed',
+    (tester) async {
+      var tapped = 0;
+      var deleted = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(),
+          home: Scaffold(
+            body: Column(
+              children: [
+                NexChip(
+                  inputStyle: true,
+                  label: const Text('Tag'),
+                  onPressed: () => tapped++,
+                  onDeleted: () => deleted++,
+                ),
+                NexPress(
+                  child: TextButton(
+                    onPressed: () {},
+                    child: const Text('Action'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byType(NexChip),
+          matching: find.byType(Material),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NexPress),
+          matching: find.byType(Transform),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Tag'));
+      await tester.tap(find.byIcon(Icons.clear));
+      await tester.pumpAndSettle();
+      expect([tapped, deleted], [1, 1]);
+
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('Action')),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(
+        find.descendant(
+          of: find.byType(NexPress),
+          matching: find.byType(Transform),
+        ),
+        findsOneWidget,
+      );
+      await press.up();
+      await tester.pumpAndSettle();
+    },
+  );
 }

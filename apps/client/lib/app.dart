@@ -667,7 +667,12 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
                                 preferences: prefs,
                                 timelineKey: timelineKey,
                                 updates: _updates,
-                                child: child!,
+                                // Nex uses no Hero widgets (every FAB sets
+                                // heroTag: null). Suppressing MaterialApp's
+                                // default HeroController removes its offstage
+                                // Frame-1 measurement pass and full-tree hero
+                                // walk on every NexPageRoute push.
+                                child: HeroControllerScope.none(child: child!),
                               ),
                             ),
                           ),

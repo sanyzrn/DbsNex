@@ -1,6 +1,129 @@
 part of '../note_detail_sheet.dart';
 
 extension _DetailActionList on _NoteDetailSheetState {
+  /// Builds only the up-to-three primary toolbar actions needed for Frame 1,
+  /// deferring the remaining More-menu actions until More is tapped.
+  List<_DetailAction> _primaryDetailActions(
+    Note note,
+    AppLocalizations l10n, {
+    required bool archived,
+    required bool isText,
+    required bool hasMedia,
+    required bool canSave,
+    required bool copyable,
+    required bool editableImage,
+  }) {
+    final candidates = <_DetailAction>[
+      if (hasMedia && note.type == NoteType.file)
+        _DetailAction(
+          icon: Icons.open_in_new,
+          label: l10n.open,
+          primaryRank: 1,
+          onPressed: _openExternally,
+        ),
+      if (nexCanShare)
+        _DetailAction(
+          icon: Icons.ios_share,
+          label: l10n.share,
+          primaryRank: 2,
+          onPressed: _share,
+        ),
+      if (canSave)
+        _DetailAction(
+          icon: Icons.save_alt,
+          label: l10n.saveToDevice,
+          primaryRank: 3,
+          onPressed: _saveToDevice,
+        ),
+      if (copyable)
+        _DetailAction(
+          icon: Icons.copy_outlined,
+          label: l10n.copy,
+          primaryRank: 3,
+          onPressed: _copyText,
+        ),
+      if (isText && widget.preferences != null)
+        _DetailAction(
+          icon: Icons.edit_outlined,
+          label: l10n.edit,
+          primaryRank: 1,
+          onPressed: _editContent,
+        ),
+      if (editableImage && !archived)
+        _DetailAction(
+          icon: Icons.crop_rotate,
+          label: l10n.edit,
+          primaryRank: 1,
+          onPressed: () => unawaited(_editImage()),
+        ),
+      if (note.type == NoteType.checklist &&
+          !archived &&
+          widget.preferences != null)
+        _DetailAction(
+          icon: Icons.edit_outlined,
+          label: l10n.edit,
+          primaryRank: 1,
+          onPressed: _editChecklist,
+        ),
+      if (note.type == NoteType.link)
+        _DetailAction(
+          icon: Icons.open_in_new,
+          label: l10n.openLink,
+          primaryRank: 1,
+          onPressed: _openLink,
+        ),
+    ];
+    final ranked =
+        [
+          for (final (at, action) in candidates.indexed)
+            (at: at, action: action),
+        ]..sort(
+          (a, b) => a.action.primaryRank == b.action.primaryRank
+              ? a.at.compareTo(b.at)
+              : a.action.primaryRank.compareTo(b.action.primaryRank),
+        );
+    return [for (final each in ranked.take(3)) each.action];
+  }
+
+  /// Lazily builds the overflow actions for the More menu when tapped.
+  List<_DetailAction> _moreDetailActions(
+    BuildContext context,
+    Note note,
+    AppLocalizations l10n, {
+    required bool archived,
+    required bool isText,
+    required NexCodeSnippet? snippet,
+    required bool hasMedia,
+    required bool canSave,
+    required bool copyable,
+    required bool editableImage,
+  }) {
+    final all = _detailActionGroups(
+      context,
+      note,
+      l10n,
+      archived: archived,
+      isText: isText,
+      snippet: snippet,
+      hasMedia: hasMedia,
+      canSave: canSave,
+      copyable: copyable,
+      editableImage: editableImage,
+    ).expand((group) => group).toList();
+    final ranked =
+        <({int rank, int at, _DetailAction action})>[
+          for (final (at, action) in all.indexed)
+            if (action.primaryRank < _DetailAction.unranked)
+              (rank: action.primaryRank, at: at, action: action),
+        ]..sort(
+          (a, b) => a.rank == b.rank
+              ? a.at.compareTo(b.at)
+              : a.rank.compareTo(b.rank),
+        );
+    final visible = [for (final each in ranked.take(3)) each.action];
+    return all.where((action) => !visible.contains(action)).toList();
+  }
+
   List<List<_DetailAction>> _detailActionGroups(
     BuildContext context,
     Note note,

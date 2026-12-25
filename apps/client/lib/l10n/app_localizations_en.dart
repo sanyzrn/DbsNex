@@ -8380,6 +8380,51 @@ class AppLocalizationsEn extends AppLocalizations {
       'Home needs more scrollable content to compare the two Landscape settings.';
 
   @override
+  String get smoothnessLabDisplayTitle => 'Display & VSync diagnostics';
+
+  @override
+  String get smoothnessLabDisplayRefresh => 'Refresh display info';
+
+  @override
+  String get smoothnessLabDisplayUnavailable =>
+      'Native Android display telemetry is unavailable on this platform.';
+
+  @override
+  String get smoothnessLabChoreographerTitle => 'Probe Choreographer';
+
+  @override
+  String get smoothnessLabChoreographerRunning => 'Probing VSync callbacks…';
+
+  @override
+  String get smoothnessLabChoreographerHint =>
+      'Measures live Android Choreographer callback delivery while idle to separate VSync pacing from UI/raster load.';
+
+  @override
+  String get smoothnessLabChoreographerUnavailable =>
+      'Native Choreographer probe is only available on Android.';
+
+  @override
+  String get smoothnessLabMinimalBenchTitle => 'Minimal animation benchmark';
+
+  @override
+  String get smoothnessLabMinimalBenchHint =>
+      'Runs a trivial single-rect animation with no cards, glass or blur, pairing Flutter frame timings with native Choreographer readings.';
+
+  @override
+  String get smoothnessLabMinimalBenchRun => 'Run benchmark';
+
+  @override
+  String get smoothnessLabMinimalBenchRunning => 'Running minimal benchmark…';
+
+  @override
+  String get smoothnessLabMinimalBenchReducedMotion =>
+      'Enable normal animations to run the minimal animation benchmark.';
+
+  @override
+  String get smoothnessLabMinimalBenchVisualLabel =>
+      'Minimal animation benchmark indicator';
+
+  @override
   String get calendarSecondaryTitle => 'Show secondary date';
 
   @override

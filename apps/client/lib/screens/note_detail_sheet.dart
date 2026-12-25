@@ -634,8 +634,18 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _ActionRow(
-                  groups: _detailActionGroups(
-                    context,
+                  visible: _primaryDetailActions(
+                    note,
+                    l10n,
+                    archived: archived,
+                    isText: isText,
+                    hasMedia: hasMedia,
+                    canSave: canSave,
+                    copyable: copyable,
+                    editableImage: editableImage,
+                  ),
+                  buildMore: (anchor) => _moreDetailActions(
+                    anchor,
                     note,
                     l10n,
                     archived: archived,

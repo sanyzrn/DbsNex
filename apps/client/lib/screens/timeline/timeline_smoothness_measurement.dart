@@ -34,6 +34,8 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
 
     final display = View.of(context).display;
     final refreshRate = display.refreshRate;
+    final nativeStart = await NexDisplayDiagnostics.snapshot();
+    if (!mounted || widget.locked || !home.isCurrent) return;
     final base = widget.preferences.smoothnessLab;
     final cases = nexMeasurementCases(base);
     final trace = NexFrameTrace();
@@ -100,6 +102,8 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
         return;
       }
 
+      final nativeEnd = await NexDisplayDiagnostics.snapshot();
+      if (!mounted || widget.locked || !home.isCurrent) return;
       final mode = kReleaseMode
           ? 'release'
           : kProfileMode
@@ -124,7 +128,14 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
           'Display reported: ${refreshRate.toStringAsFixed(1)} Hz '
           '(end: ${View.of(context).display.refreshRate.toStringAsFixed(1)} Hz); '
           'captured ${trace.totalFrames} frames',
-        )
+        );
+      if (nativeStart != null) {
+        report.writeln('Start ${nativeStart.compactLine}');
+      }
+      if (nativeEnd != null) {
+        report.writeln('End ${nativeEnd.compactLine}');
+      }
+      report
         ..writeln(
           'Open ${base.openDurationMs} ms / close ${base.closeDurationMs} ms; '
           'curve ${base.curve.wireName}; load ${base.loadMode.wireName}',
@@ -133,8 +144,9 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
         ..writeln(
           'UI/raster over nominal refresh budget, not display FPS. '
           'Long gaps: vsync >1.5 nominal refresh intervals. '
+          'F1 sched = request to buildStart; F2 sched = vsyncStart to buildStart. '
           'Raster output uses completion intervals within each run. '
-          'First raster includes start-up latency. Screen presentation is unknown.',
+          'Screen presentation is unknown.',
         );
       for (final (i, config) in cases.indexed) {
         report
@@ -327,6 +339,8 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         : l10n.smoothnessLabPagesTitle;
     final navigator = Navigator.of(context);
     final refreshRate = View.of(context).display.refreshRate;
+    final nativeStart = await NexDisplayDiagnostics.snapshot();
+    if (!mounted || widget.locked || !home.isCurrent) return;
     final originalOffset = _scroll.offset;
     final originalDockAway = _dockAway.value;
     final originalDockTravel = _dockTravel;
@@ -502,6 +516,8 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         nexShowBanner(context, message: l10n.smoothnessLabMeasureInterrupted);
         return;
       }
+      final nativeEnd = await NexDisplayDiagnostics.snapshot();
+      if (!mounted || widget.locked || !home.isCurrent) return;
       final mode = kReleaseMode
           ? 'release'
           : kProfileMode
@@ -521,7 +537,14 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
           'Display reported: ${refreshRate.toStringAsFixed(1)} Hz '
           '(end: ${View.of(context).display.refreshRate.toStringAsFixed(1)} Hz); '
           'captured ${trace.totalFrames} frames',
-        )
+        );
+      if (nativeStart != null) {
+        report.writeln('Start ${nativeStart.compactLine}');
+      }
+      if (nativeEnd != null) {
+        report.writeln('End ${nativeEnd.compactLine}');
+      }
+      report
         ..writeln(
           '4 repeats per case, warm-up excluded; landscape varied in memory only.',
         )
@@ -533,6 +556,7 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         ..writeln(
           'UI/raster over nominal refresh budget, not display FPS. '
           'Long gaps: vsync >1.5 nominal refresh intervals. '
+          'F1 sched = request to buildStart; F2 sched = vsyncStart to buildStart. '
           'Raster output uses completion intervals within each run. Screen presentation is unknown.',
         );
       for (final (label, windows) in samples.entries.map(
