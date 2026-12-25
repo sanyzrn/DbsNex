@@ -4,10 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.14.3
+
 - **Card appearance** — Customize borders, gradient, color strength and corner roundness in Appearance settings, with live previews, redesigned sliders and individual color-strength and corner resets.
 - **Card covers** — Enable Cover in Gestures and menus, then hold a note to add a solid-color cover with your own short text and text color. The cover changes only the card, not the note.
 - **Random theme** — Shuffle the List or Grid layout along with appearance mode, theme and accent.
 - **Plan** — Today is centered in the bottom seven-day ribbon; swipe one day at a time, or move smoothly between months in a stable-height calendar. Flow and Timeline share a compact sliding switch.
+- **Modules** — Single-choice controls use a compact sliding selection capsule wherever the choices fit, with stable button positions.
+- **Developer Lab** — Added Android display-rate diagnostics, an animation benchmark and detailed first-frame timing reports. Opening pages and note details also avoids some unnecessary work.
 
 ## v2.14.2
 
