@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Card appearance** — Customize borders, gradient, color strength and corner roundness in Appearance settings, with a live preview and a reset.
+- **Card covers** — Hold a note to add a solid-color cover with your own short text and text color. The cover changes only the card, not the note.
+- **Random theme** — Shuffle the List or Grid layout along with appearance mode, theme and accent.
+- **Plan** — Return to today in one tap and glide through the seven-day ribbon one day at a time.
+
 ## v2.14.2
 
 - **Random theme** — Shuffle the appearance mode, theme and accent together, with 50 curated colors including every theme’s own accent.

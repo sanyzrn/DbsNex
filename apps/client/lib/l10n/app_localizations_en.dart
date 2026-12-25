@@ -1193,13 +1193,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get comfortMode => 'Comfort Mode';
 
   @override
-  String get liquidGlass => 'Liquid glass';
-
-  @override
-  String get liquidGlassSubtitle =>
-      'Frosted floating controls, menus and sheets. Your theme and note readability stay intact.';
-
-  @override
   String get accentColorSetting => 'Accent color';
 
   @override
@@ -8234,7 +8227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.';
+      'Local developer experiments for note-detail motion, scrolling and page transitions. Changes apply immediately and can be reset independently.';
 
   @override
   String get smoothnessLabDepthTitle => 'Background depth effect';
@@ -8318,7 +8311,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardLabDescription =>
-      'Local experiment for list and grid cards. The original theme stays available with Reset.';
+      'Customize list and grid cards. Changes are visible immediately, and Reset restores their original look.';
 
   @override
   String get cardLabBorder => 'Card border';
@@ -8735,4 +8728,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plannerUndoUnavailable =>
       'Could not undo because this item changed or its previous time has passed.';
+
+  @override
+  String get noteCardCover => 'Cover';
+
+  @override
+  String get noteCardCoverRemove => 'Remove cover';
+
+  @override
+  String get noteCardCoverBackground => 'Cover color';
+
+  @override
+  String get noteCardCoverText => 'Cover text (optional)';
+
+  @override
+  String get noteCardCoverTextColor => 'Text color';
+
+  @override
+  String get noteCardCoverFailed => 'Could not save the card cover. Try again.';
 }

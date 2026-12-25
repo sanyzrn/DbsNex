@@ -55,6 +55,12 @@ void main() {
         expect(tester.getTopLeft(weekRibbon).dy, lessThan(initialTop));
         expect(tester.getRect(title), titleBounds);
 
+        // The Today action remains in the header when the ribbon scrolls
+        // away, and returns to the current day at the top in one tap.
+        await tester.tap(find.byKey(const ValueKey('plan-jump-today')));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(weekRibbon).dy, initialTop);
+
         await tester.tap(find.byTooltip(l10n.moreActions));
         await tester.pumpAndSettle();
         expect(find.text(l10n.plannerManageScheduled), findsOneWidget);

@@ -247,6 +247,10 @@ mixin _DbClient implements NexDb {
       _send<void>(_DbCommand.setNoteEmoji, {'id': id, 'emoji': emoji});
 
   @override
+  Future<void> setNoteCardCover(String id, NoteCardCover? cover) =>
+      _send<void>(_DbCommand.setNoteCardCover, {'id': id, 'cover': cover});
+
+  @override
   Future<NexNudgeSnapshot> nudgeSnapshot() =>
       _send<NexNudgeSnapshot>(_DbCommand.nudgeSnapshot);
 

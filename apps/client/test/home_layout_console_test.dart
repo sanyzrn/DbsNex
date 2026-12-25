@@ -285,7 +285,7 @@ void main() {
 
       final saved = await NexPreferences.load();
       expect(saved.showGreeting, !wasGreeting);
-      expect(saved.timelineGrid, isTrue);
+      expect(saved.timelineGrid, p.timelineGrid);
       expect(saved.timelineArrangement, NexTimelineArrangement.tag);
       expect(saved.cardDensity, NexCardDensity.compact);
       expect(saved.uiScale, scale);
@@ -296,7 +296,11 @@ void main() {
       expect(
         find.descendant(
           of: _key('view'),
-          matching: find.byIcon(Icons.grid_view_outlined),
+          matching: find.byIcon(
+            p.timelineGrid
+                ? Icons.grid_view_outlined
+                : Icons.view_agenda_outlined,
+          ),
         ),
         findsOneWidget,
       );

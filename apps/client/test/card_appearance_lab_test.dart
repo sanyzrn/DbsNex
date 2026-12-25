@@ -8,6 +8,7 @@ import 'package:nex_client/screens/smoothness_lab_screen.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 void main() {
@@ -80,24 +81,28 @@ void main() {
   });
 
   for (final locale in ['fa', 'en']) {
-    testWidgets('four independent controls and reset in $locale', (
+    testWidgets('Appearance exposes four live controls and reset in $locale', (
       tester,
     ) async {
-      final h = await NexTestHarness.create(name: 'card_lab_controls_');
+      final h = await NexTestHarness.create(
+        name: 'card_settings_controls_',
+        preferences: {'appearance.locale': locale},
+      );
       addTearDown(h.dispose);
       tester.view.physicalSize = const Size(320, 760);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: Locale(locale),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SmoothnessLabScreen(preferences: h.preferences),
-        ),
-      );
+      await tester.pumpWidget(h.app());
       await tester.pumpAndSettle();
-      final scroll = find.byType(Scrollable).first;
+      await openHomeSettings(tester);
+      final category = find.byKey(
+        const ValueKey('settings-category-appearance'),
+      );
+      await tester.ensureVisible(category);
+      await tester.pumpAndSettle();
+      await tester.tap(category);
+      await tester.pumpAndSettle();
+      final scroll = find.byType(Scrollable).last;
       Future<void> tap(String id) async {
         final finder = find.byKey(ValueKey(id));
         await tester.scrollUntilVisible(finder, 250, scrollable: scroll);
@@ -107,13 +112,21 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap('card-lab-border');
-      await tap('card-lab-gradient');
-      final tint = find.byKey(const ValueKey('card-lab-intensity'));
+      final preview = find.byKey(
+        const ValueKey('card-appearance-preview-list'),
+      );
+      await tester.scrollUntilVisible(preview, 200, scrollable: scroll);
+      await tester.pumpAndSettle();
+      ShapeDecoration decoration() =>
+          tester.widget<DecoratedBox>(preview).decoration as ShapeDecoration;
+      expect(decoration().gradient, isNotNull);
+      await tap('card-appearance-border');
+      await tap('card-appearance-gradient');
+      final tint = find.byKey(const ValueKey('card-appearance-intensity'));
       await tester.scrollUntilVisible(tint, 200, scrollable: scroll);
       tester.widget<Slider>(tint).onChanged!(30);
       await tester.pumpAndSettle();
-      final radius = find.byKey(const ValueKey('card-lab-radius'));
+      final radius = find.byKey(const ValueKey('card-appearance-radius'));
       await tester.scrollUntilVisible(radius, 200, scrollable: scroll);
       tester.widget<Slider>(radius).onChanged!(6);
       await tester.pumpAndSettle();
@@ -126,11 +139,51 @@ void main() {
           cornerRadius: 6,
         ),
       );
-      await tap('card-lab-reset');
+      await tester.scrollUntilVisible(preview, -200, scrollable: scroll);
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+      final painted = decoration();
+      final scheme = Theme.of(tester.element(preview)).colorScheme;
+      final expected = nexNoteWash(
+        'text',
+        scheme,
+        appearance: h.preferences.cardAppearance,
+      );
+      expect(painted.gradient, isNull);
+      expect(painted.color, expected.from);
+      final border = painted.shape as RoundedRectangleBorder;
+      expect(border.side.color, Colors.transparent);
+      expect(border.borderRadius, BorderRadius.circular(6));
+      await tap('card-appearance-reset');
       expect(h.preferences.cardAppearance.isDefault, isTrue);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Developer Lab no longer offers card appearance', (tester) async {
+    final h = await NexTestHarness.create(name: 'card_settings_no_lab_');
+    addTearDown(h.dispose);
+    tester.view.physicalSize = const Size(400, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SmoothnessLabScreen(preferences: h.preferences),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final lab = find.byType(SmoothnessLabScreen);
+    final l10n = AppLocalizations.of(tester.element(lab));
+    expect(find.text(l10n.cardLabTitle), findsNothing);
+    expect(find.byKey(const ValueKey('card-appearance-panel')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('smoothness-depth-switch')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   for (final grid in [false, true]) {
     testWidgets(

@@ -348,7 +348,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('switching glass on opens out from the tap that asked for it', (
+  testWidgets('retired glass choice never triggers a theme reveal', (
     tester,
   ) async {
     final h = await open(tester);
@@ -359,27 +359,12 @@ void main() {
           w is CustomPaint &&
           w.painter.runtimeType.toString() == '_RevealPainter',
     );
-    if (!nexLiquidGlassAvailable) {
-      // Paused (2.6.26): a stored choice changes nothing on screen, so there
-      // is nothing to reveal.
-      await h.preferences.setLiquidGlass(true);
+    for (final choice in [true, false]) {
+      await h.preferences.setLiquidGlass(choice);
       await tester.pump();
+      expect(h.preferences.effectiveLiquidGlass, isFalse);
       expect(overlay(), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      return;
     }
-    // On: the material change is a theme change, and it arrives as a reveal.
-    await h.preferences.setLiquidGlass(true);
-    await tester.pump();
-    expect(h.preferences.effectiveLiquidGlass, isTrue);
-    expect(overlay(), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(overlay(), findsNothing);
-    // Off: the same, in reverse.
-    await h.preferences.setLiquidGlass(false);
-    await tester.pump();
-    expect(h.preferences.effectiveLiquidGlass, isFalse);
-    expect(overlay(), findsOneWidget);
     await tester.pumpAndSettle();
     expect(overlay(), findsNothing);
     expect(tester.takeException(), isNull);

@@ -374,6 +374,10 @@ extension _TimelineNoteActions on TimelineScreenState {
         action,
         () => unawaited(_openNote(note, run: action)),
       ),
+      NexHoldAction.cover => NoteMenuEntry(
+        action,
+        () => unawaited(_editCardCover(note)),
+      ),
       NexHoldAction.delete => NoteMenuEntry(
         action,
         () => unawaited(deleteWithUndo(note)),
@@ -386,8 +390,25 @@ extension _TimelineNoteActions on TimelineScreenState {
     };
     return [
       entry(NexHoldAction.select)!,
+      entry(NexHoldAction.cover)!,
       for (final action in prefs.holdMenuActions) ?entry(action),
     ];
+  }
+
+  Future<void> _editCardCover(Note note) async {
+    final result = await showNoteCardCover(context, note.cardCover);
+    if (!mounted || result == null) return;
+    try {
+      await widget.services.setNoteCardCover(note.id, result.cover);
+    } catch (_) {
+      if (mounted) {
+        nexShowBanner(
+          context,
+          message: AppLocalizations.of(context).noteCardCoverFailed,
+          kind: NexBannerKind.failed,
+        );
+      }
+    }
   }
 
   /// Puts [notes] to one side — off the home screen, still in the library.
@@ -602,6 +623,7 @@ extension _TimelineNoteActions on TimelineScreenState {
         old.syncState != fresh.syncState ||
         old.pinnedAt != fresh.pinnedAt ||
         old.emoji != fresh.emoji ||
+        old.cardCover != fresh.cardCover ||
         old.setAsideAt != fresh.setAsideAt ||
         old.setAsideUntil != fresh.setAsideUntil ||
         old.dueAt != fresh.dueAt ||

@@ -130,7 +130,6 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
           'Home: ${prefs.timelineGrid ? 'grid' : 'list'} '
           '(${prefs.cardDensity.name}), '
           'theme ${prefs.effectiveThemePreset}/$brightness, '
-          'glass ${prefs.effectiveLiquidGlass ? 'ON' : 'OFF'}, '
           'damavand ${prefs.showDamavand ? 'ON' : 'OFF'}',
         )
         ..writeln(
@@ -563,7 +562,7 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         ..writeln(
           'Home: ${prefs.timelineGrid ? 'grid' : 'list'} (${prefs.cardDensity.name}), '
           'theme ${prefs.effectiveThemePreset}/${Theme.of(context).brightness.name}, '
-          'glass ${prefs.effectiveLiquidGlass ? 'ON' : 'OFF'}, loaded notes $initialNotes',
+          'loaded notes $initialNotes',
         )
         ..writeln(
           'Display reported: ${refreshRate.toStringAsFixed(1)} Hz '

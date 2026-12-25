@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -33,6 +35,7 @@ import 'planner_timeline_view.dart';
 
 part 'planner_actions.dart';
 part 'planner_header_widgets.dart';
+part 'planner_week_ribbon.dart';
 part 'planner_day_widgets.dart';
 
 enum _HubMenuAction { recurring, scheduled, dailyNudge }
@@ -61,6 +64,11 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   DateTime get _today => DateUtils.dateOnly(_now);
 
   late DateTime _selected = _today;
+  // Initially aligned to the chosen calendar's week. A ribbon swipe shifts
+  // both this seven-day window and the selected date by one calendar day.
+  DateTime? _ribbonAnchor;
+  late bool _ribbonSolar;
+  final ScrollController _agendaScroll = ScrollController();
   bool _timelineMode = false;
   String? _filterKey; // null, 'kind:<name>', or 'mod:<id>'
   bool _allDayExpanded = true;
@@ -89,6 +97,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _ribbonSolar = _solar;
     _attachServices(widget.services);
     _startClock();
     unawaited(_reloadCore());
@@ -100,6 +109,8 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     if (oldWidget.services != widget.services) {
       _detachServices(oldWidget.services);
       _attachServices(widget.services);
+      _ribbonAnchor = null;
+      _ribbonSolar = _solar;
       _requestedNotesRange = null;
       _loadedOnce = false;
       unawaited(_reloadCore());
@@ -128,7 +139,16 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   }
 
   void _onPrefsChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final solar = _solar;
+    final calendarChanged = solar != _ribbonSolar;
+    setState(() {
+      if (calendarChanged) {
+        _ribbonAnchor = null;
+        _ribbonSolar = solar;
+      }
+    });
+    if (calendarChanged) unawaited(_ensureNotesForSelected());
   }
 
   @override
@@ -144,6 +164,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   @override
   void dispose() {
     _minuteTick?.cancel();
+    _agendaScroll.dispose();
     _detachServices(widget.services);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -157,16 +178,20 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     return DateTime(day.year, day.month, day.day - back);
   }
 
+  DateTime get _ribbonStart => _ribbonAnchor ?? _weekStart(_selected);
+
+  DateTime _offsetDay(DateTime day, int offset) =>
+      DateTime(day.year, day.month, day.day + offset);
+
   /// Window spanning overdue lookback (60 days) and upcoming horizon so the
   /// week ribbon, overdue review, and tomorrow peek share one fast read.
   (DateTime, DateTime) _dataWindow() {
     final today = _today;
-    final weekStart = _weekStart(_selected);
-    final weekEnd = DateTime(
-      weekStart.year,
-      weekStart.month,
-      weekStart.day + 7,
-    );
+    // Include the neighbours revealed during a swipe, and round outward to
+    // real weeks to avoid reloading modules on every one-day step outside the
+    // ordinary horizon.
+    final weekStart = _weekStart(_offsetDay(_ribbonStart, -1));
+    final weekEnd = _offsetDay(_weekStart(_offsetDay(_ribbonStart, 7)), 7);
     final overdueStart = DateTime(today.year, today.month, today.day - 60);
     final horizonEnd = DateTime(today.year, today.month, today.day + 35);
     final from = weekStart.isBefore(overdueStart) ? weekStart : overdueStart;
@@ -255,20 +280,44 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     now: _now,
   );
 
-  void _selectDay(DateTime day) {
+  void _selectDay(
+    DateTime day, {
+    DateTime? ribbonStart,
+    bool ensureNotes = true,
+  }) {
     final next = DateUtils.dateOnly(day);
-    if (next == _selected) return;
+    final currentStart = _ribbonStart;
+    final nextStart =
+        ribbonStart ??
+        (next.isBefore(currentStart) ||
+                next.isAfter(_offsetDay(currentStart, 6))
+            ? _weekStart(next)
+            : currentStart);
+    if (next == _selected && nextStart == currentStart) return;
     setState(() {
-      _selected = next;
-      _filterKey = null;
-      _allDayTouched = false;
+      _ribbonAnchor = nextStart;
+      if (next != _selected) {
+        _selected = next;
+        _filterKey = null;
+        _allDayTouched = false;
+      }
     });
-    unawaited(_ensureNotesForSelected());
+    if (ensureNotes) unawaited(_ensureNotesForSelected());
   }
 
-  void _stepWeek(int direction) => _selectDay(
-    DateTime(_selected.year, _selected.month, _selected.day + 7 * direction),
+  void _stepDay(int direction) => _selectDay(
+    _offsetDay(_selected, direction),
+    ribbonStart: _offsetDay(_ribbonStart, direction),
   );
+
+  void _jumpToday() {
+    _selectDay(_today, ribbonStart: _weekStart(_today));
+    // The header remains reachable after scrolling deep into an agenda. Show
+    // the freshly selected day and ribbon immediately, even if it was today.
+    if (_agendaScroll.hasClients) {
+      _agendaScroll.jumpTo(_agendaScroll.position.minScrollExtent);
+    }
+  }
 
   String _entryFilterKey(PlanAgendaEntry entry) {
     if (entry.moduleDue case final due?) return 'mod:${due.moduleId}';
@@ -307,7 +356,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final persian = l10n.localeName.startsWith('fa');
-    final weekStart = _weekStart(_selected);
+    final weekStart = _ribbonStart;
     final monthChipTitle = _monthChipTitle(context, _selected, persian);
     final monthAlt = _showSecondary
         ? planSecondaryMonthLabel(
@@ -357,6 +406,27 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       appBar: NexAppBar(
         title: Text(l10n.planTitle),
         actions: [
+          // A stable, full-sized action stays reachable even when the agenda
+          // has been scrolled and the seven-day ribbon is no longer visible.
+          if (MediaQuery.sizeOf(context).width < 380 ||
+              MediaQuery.textScalerOf(context).scale(14) > 18)
+            IconButton(
+              key: const ValueKey('plan-jump-today'),
+              tooltip: l10n.plannerJumpToToday,
+              color: scheme.primary,
+              onPressed: _jumpToday,
+              icon: const Icon(Icons.today_outlined),
+            )
+          else
+            TextButton(
+              key: const ValueKey('plan-jump-today'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size.square(nexMinTapTarget),
+                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
+              ),
+              onPressed: _jumpToday,
+              child: Text(l10n.plannerJumpToToday),
+            ),
           _monthButton(
             context,
             l10n: l10n,
@@ -398,6 +468,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       ),
       body: NexScrollFrame(
         child: CustomScrollView(
+          controller: _agendaScroll,
           slivers: [
             SliverPadding(
               padding: const EdgeInsetsDirectional.fromSTEB(

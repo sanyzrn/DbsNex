@@ -189,7 +189,9 @@ extension _PlanHubActions on _PlanHubState {
         );
         return;
       }
-      _setHubState(() => _selected = DateUtils.dateOnly(when));
+      // Keep the ribbon aligned when quick add chooses a date outside the
+      // current rolling window. _reloadCore below also refreshes this range.
+      _selectDay(when, ensureNotes: false);
       nexShowBanner(
         context,
         message: AppLocalizations.of(context).plannerQuickAddSaved,
@@ -689,6 +691,12 @@ extension _PlanHubActions on _PlanHubState {
         );
       },
     );
-    if (picked != null && mounted) _selectDay(picked);
+    if (picked != null && mounted) {
+      if (DateUtils.isSameDay(picked, _today)) {
+        _jumpToday();
+      } else {
+        _selectDay(picked, ribbonStart: _weekStart(picked));
+      }
+    }
   }
 }

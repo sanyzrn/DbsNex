@@ -223,6 +223,12 @@ class _Worker {
       _DbCommand.setNoteEmoji => NexDbWorker._voided(
         () => repo.setNoteEmoji(arg('id')! as String, arg('emoji') as String?),
       ),
+      _DbCommand.setNoteCardCover => NexDbWorker._voided(
+        () => repo.setNoteCardCover(
+          arg('id')! as String,
+          arg('cover') as NoteCardCover?,
+        ),
+      ),
       _DbCommand.unpinNote => NexDbWorker._voided(
         () => repo.unpinNote(arg('id')! as String),
       ),

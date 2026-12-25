@@ -165,7 +165,21 @@ class NexNoteGridCard extends StatelessWidget {
       NexGridMetrics.of(context).heightFor(context);
 
   @override
-  Widget build(BuildContext context) => note.type == NoteType.link
+  Widget build(BuildContext context) {
+    final cover = note.cardCover;
+    if (cover == null) return _uncovered(context);
+    return NexCoveredNoteCard(
+      cover: cover,
+      radius: NexCardAppearance.of(context).radiusFor(NexRadius.xl),
+      emptyLabel: strings.noteOfType(note.type.name),
+      onTap: onTap,
+      selected: selected,
+      cardOutline: cardOutline,
+      sizingChild: _uncovered,
+    );
+  }
+
+  Widget _uncovered(BuildContext context) => note.type == NoteType.link
       // A link's picture can arrive after its tile is built (2.8.3).
       ? ListenableBuilder(
           listenable: NexLinkArt.instance,

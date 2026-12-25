@@ -13,6 +13,7 @@ import '../tokens/nex_note_wash.dart';
 import 'nex_code_text.dart';
 import 'nex_chip.dart';
 import 'nex_card_parts.dart';
+import 'nex_card_cover.dart';
 
 part 'note_card_bell.dart';
 part 'note_card_footnote.dart';
@@ -384,36 +385,48 @@ class NoteCard extends StatelessWidget {
         constraints: expanded || flexible
             ? BoxConstraints(minHeight: height)
             : BoxConstraints.tightFor(height: height),
-        child: Semantics(
-          button: onTap != null,
-          selected: selected,
-          label: _label(),
-          // Not `excludeSemantics`. That collapsed the whole card into one
-          // string, so a screen-reader user could not reach the date, an
-          // individual tag, or the preview separately — a long undifferentiated
-          // announcement with nothing inside it to navigate to.
-          explicitChildNodes: true,
-          child: NexNoteEmojiBadge(
-            emoji: note.emoji,
-            cardOutline: cardOutline,
-            child: _CardBody(
-              note: note,
-              onTap: onTap,
-              onLeadingTap: onLeadingTap,
-              previewOverride: previewOverride,
-              strings: strings,
-              showDue: showDue,
-              expanded: expanded,
-              selected: selected,
-              ringing: ringing,
-              timelinePreview: timelinePreview,
-              onToggleChecklistItem: onToggleChecklistItem,
-            ),
-          ),
-        ),
+        child: timelinePreview && note.cardCover != null
+            ? NexCoveredNoteCard(
+                cover: note.cardCover!,
+                radius: NexCardAppearance.of(context).radiusFor(NexRadius.lg),
+                emptyLabel: strings.noteOfType(note.type.name),
+                onTap: onTap,
+                selected: selected,
+                cardOutline: cardOutline,
+                sizingChild: (_) => _uncoveredCard(),
+              )
+            : _uncoveredCard(),
       ),
     );
   }
+
+  Widget _uncoveredCard() => Semantics(
+    button: onTap != null,
+    selected: selected,
+    label: _label(),
+    // Not `excludeSemantics`. That collapsed the whole card into one
+    // string, so a screen-reader user could not reach the date, an
+    // individual tag, or the preview separately — a long undifferentiated
+    // announcement with nothing inside it to navigate to.
+    explicitChildNodes: true,
+    child: NexNoteEmojiBadge(
+      emoji: note.emoji,
+      cardOutline: cardOutline,
+      child: _CardBody(
+        note: note,
+        onTap: onTap,
+        onLeadingTap: onLeadingTap,
+        previewOverride: previewOverride,
+        strings: strings,
+        showDue: showDue,
+        expanded: expanded,
+        selected: selected,
+        ringing: ringing,
+        timelinePreview: timelinePreview,
+        onToggleChecklistItem: onToggleChecklistItem,
+      ),
+    ),
+  );
 
   /// The card's own announcement: what kind of note, and what it says.
   ///

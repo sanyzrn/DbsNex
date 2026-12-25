@@ -38,6 +38,7 @@ enum NexHoldAction {
   translate,
   summarize,
   details,
+  cover,
   delete;
 
   static const defaults = [pin, setAside, copy, edit, remind, delete];
@@ -49,8 +50,8 @@ enum NexHoldAction {
 
   static NexHoldAction? fromWire(String value) => _byWire[value];
 
-  /// Select is always available; Settings chooses the rest.
-  bool get choosable => this != select;
+  /// Select and cover are always available; Settings chooses the rest.
+  bool get choosable => this != select && this != cover;
 
   static Iterable<NexHoldAction> get choices =>
       values.where((action) => action.choosable);
@@ -77,6 +78,7 @@ enum NexHoldAction {
     translate => Icons.translate,
     summarize => Icons.summarize_outlined,
     details => Icons.info_outline,
+    cover => Icons.palette_outlined,
     delete => Icons.delete_outline,
   };
 
@@ -108,6 +110,7 @@ enum NexHoldAction {
       translate => l10n.translate,
       summarize => l10n.summarize,
       details => l10n.details,
+      cover => l10n.noteCardCover,
       delete => l10n.delete,
     };
   }

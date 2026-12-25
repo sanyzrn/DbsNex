@@ -366,30 +366,16 @@ void main() {
     }
   });
 
-  testWidgets('the glass choice reaches the dock material', (tester) async {
+  testWidgets('a retired glass choice leaves the dock unchanged', (
+    tester,
+  ) async {
     await preferences.setLiquidGlass(true);
     await open(tester);
     expect(preferences.liquidGlass, isTrue);
-    expect(preferences.effectiveLiquidGlass, nexLiquidGlassAvailable);
+    expect(preferences.effectiveLiquidGlass, isFalse);
     final dockContext = tester.element(find.byType(NexNavigationDock));
     final visual = Theme.of(dockContext).extension<NexVisualStyle>()!;
-    expect(visual.liquidGlass, nexLiquidGlassAvailable);
-    if (!nexLiquidGlassAvailable) {
-      // Paused (2.6.26): a stored choice draws the plain dock, which still
-      // opens capture.
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsWidgets);
-      expect(tester.takeException(), isNull);
-      return;
-    }
-    // The dock is the floating material: more backdrop through it than a
-    // reading panel, and the lit edge that makes it read as a pane.
-    final transmission =
-        visual.floatingGlassWash.over(Colors.white).r -
-        visual.floatingGlassWash.over(Colors.black).r;
-    expect(transmission, greaterThan(0.24));
-    expect(visual.glassSpecular.a, greaterThan(0.3));
+    expect(visual.liquidGlass, isFalse);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsWidgets);

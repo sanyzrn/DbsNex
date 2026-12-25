@@ -78,7 +78,8 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     _notifyNow();
   }
 
-  // These experiments stay in the local diagnostic namespace, not backups.
+  // Card appearance is now in Settings. Keep the original local keys so
+  // choices made in the Developer Lab survive the move unchanged.
   static const _cardBorder = 'lab.smoothness.card_border';
   static const _cardGradient = 'lab.smoothness.card_gradient';
   static const _cardTint = 'lab.smoothness.card_tint_percent';

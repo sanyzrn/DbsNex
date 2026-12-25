@@ -531,8 +531,6 @@
   "themePresetsPaused": "Temporarily unavailable. Your saved themes are kept.",
   "themeSystem": "System",
   "comfortMode": "Comfort Mode",
-  "liquidGlass": "Liquid glass",
-  "liquidGlassSubtitle": "Frosted floating controls, menus and sheets. Your theme and note readability stay intact.",
   "accentColorSetting": "Accent color",
   "@accentColorSetting": {
     "description": "Settings row that opens the accent-colour picker"
@@ -4168,7 +4166,7 @@
   "smoothnessLabTemporary": "Temporary",
   "smoothnessLabDefault": "Default",
   "smoothnessLabCustom": "Custom",
-  "smoothnessLabInfo": "Local developer experiments for note-detail motion, card appearance, scrolling and page transitions. Changes apply immediately and can be reset independently.",
+  "smoothnessLabInfo": "Local developer experiments for note-detail motion, scrolling and page transitions. Changes apply immediately and can be reset independently.",
   "smoothnessLabDepthTitle": "Background depth effect",
   "smoothnessLabDepthSubtitle": "Scale and round the page behind the detail panel",
   "smoothnessLabBlurTitle": "Background blur",
@@ -4194,7 +4192,7 @@
   "smoothnessLabReset": "Reset motion settings",
   "smoothnessLabResetDone": "Motion settings reset to defaults",
   "cardLabTitle": "Card appearance",
-  "cardLabDescription": "Local experiment for list and grid cards. The original theme stays available with Reset.",
+  "cardLabDescription": "Customize list and grid cards. Changes are visible immediately, and Reset restores their original look.",
   "cardLabBorder": "Card border",
   "cardLabGradient": "Gradient fill",
   "cardLabIntensity": "Color intensity",
@@ -4330,5 +4328,11 @@
   "plannerDoneOpens": "Done opens {time}",
   "@plannerDoneOpens": {"placeholders": {"time": {"type": "String"}}},
   "plannerRecurringUpdated": "Recurring item updated",
-  "plannerUndoUnavailable": "Could not undo because this item changed or its previous time has passed."
+  "plannerUndoUnavailable": "Could not undo because this item changed or its previous time has passed.",
+  "noteCardCover": "Cover",
+  "noteCardCoverRemove": "Remove cover",
+  "noteCardCoverBackground": "Cover color",
+  "noteCardCoverText": "Cover text (optional)",
+  "noteCardCoverTextColor": "Text color",
+  "noteCardCoverFailed": "Could not save the card cover. Try again."
 }

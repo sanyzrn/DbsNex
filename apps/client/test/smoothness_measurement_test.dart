@@ -390,6 +390,7 @@ void main() {
         NexSmoothnessCurve.fasterStart,
       );
       final beforeLab = harness.preferences.smoothnessLab;
+      await harness.preferences.setLiquidGlass(true);
 
       const secretNoteText = 'Private note text that must never leak';
       for (var index = 0; index < 7; index++) {
@@ -469,6 +470,7 @@ void main() {
           .data!;
 
       expect(report, contains('Nex $nexAppVersion detail frame diagnostic'));
+      expect(report.toLowerCase(), isNot(contains('glass')));
       expect(report, contains('Display reported: 120.0 Hz'));
       expect(
         report,
@@ -489,6 +491,8 @@ void main() {
 
       // Preferences must be untouched.
       expect(harness.preferences.smoothnessLab, beforeLab);
+      expect(harness.preferences.liquidGlass, isTrue);
+      expect(harness.preferences.effectiveLiquidGlass, isFalse);
 
       // Spent reminder must not have been retired/mutated during measurement.
       final reminderAfter = await harness.services.getById(reminder.id);

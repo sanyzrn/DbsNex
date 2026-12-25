@@ -21,57 +21,76 @@ extension _PlanHubCards on _PlanHubState {
     required ColorScheme scheme,
     required ThemeData theme,
     required VoidCallback onTap,
-  }) => Tooltip(
-    message: l10n.plannerExpandCalendar,
-    child: InkWell(
-      key: const ValueKey('plan-month-button'),
-      borderRadius: BorderRadius.circular(NexRadius.pill),
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: NexSpacing.sm + 2,
-            vertical: NexSpacing.xs,
+  }) {
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 380;
+    return Tooltip(
+      message: l10n.plannerExpandCalendar,
+      child: InkWell(
+        key: const ValueKey('plan-month-button'),
+        borderRadius: BorderRadius.circular(NexRadius.pill),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: nexMinTapTarget,
+            maxWidth: width * (compact ? .36 : .43),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.calendar_month_outlined,
-                size: 18,
-                color: scheme.primary,
-              ),
-              const SizedBox(width: NexSpacing.xs),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
-                    ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: NexSpacing.sm + 2,
+              vertical: NexSpacing.xs,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!compact) ...[
+                  Icon(
+                    Icons.calendar_month_outlined,
+                    size: 18,
+                    color: scheme.primary,
                   ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.0,
-                      ),
-                    ),
+                  const SizedBox(width: NexSpacing.xs),
                 ],
-              ),
-              const SizedBox(width: 2),
-              Icon(Icons.expand_more, size: 18, color: scheme.onSurfaceVariant),
-            ],
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.0,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.expand_more,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _weekRibbon(
     BuildContext context,
@@ -80,40 +99,36 @@ extension _PlanHubCards on _PlanHubState {
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final start = _weekStart(_selected);
-    final days = [
-      for (var i = 0; i < 7; i++)
-        DateTime(start.year, start.month, start.day + i),
-    ];
+    final start = _ribbonStart;
     final labels = MaterialLocalizations.of(context).narrowWeekdays;
-    final firstIndex = _solar ? 6 : 1;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
-    return GestureDetector(
-      key: const ValueKey('plan-week-ribbon'),
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragEnd: (details) {
-        final v = details.primaryVelocity ?? 0;
-        if (v.abs() < 160) return;
-        final forward = isRtl ? v > 0 : v < 0;
-        _stepWeek(forward ? 1 : -1);
-      },
-      child: Row(
-        children: [
-          for (var i = 0; i < days.length; i++)
-            Expanded(
-              child: _ribbonCell(
-                context,
-                day: days[i],
-                weekday: labels[(firstIndex + i) % 7],
-                entries: byDay[days[i]] ?? const [],
-                persian: persian,
-                scheme: scheme,
-                theme: theme,
-              ),
-            ),
-        ],
-      ),
+    return _PlanWeekRibbon(
+      start: start,
+      selected: _selected,
+      onStep: _stepDay,
+      cells: [
+        // Prebuild one neighbouring date on either side. The clipped strip
+        // slides by exactly one cell, so these dates enter naturally.
+        for (var i = -1; i <= 7; i++)
+          () {
+            final day = _offsetDay(start, i);
+            final cell = _ribbonCell(
+              context,
+              day: day,
+              weekday: labels[day.weekday % 7],
+              entries: byDay[day] ?? const [],
+              persian: persian,
+              scheme: scheme,
+              theme: theme,
+            );
+            return Expanded(
+              key: ValueKey(day),
+              child: i < 0 || i > 6
+                  ? ExcludeSemantics(child: IgnorePointer(child: cell))
+                  : cell,
+            );
+          }(),
+      ],
     );
   }
 
@@ -150,6 +165,7 @@ extension _PlanHubCards on _PlanHubState {
         : scheme.primary;
 
     return Semantics(
+      key: ValueKey('plan-ribbon-day-${day.toIso8601String()}'),
       button: true,
       excludeSemantics: true,
       selected: isSelected,
@@ -262,7 +278,6 @@ extension _PlanHubCards on _PlanHubState {
       PlanLoadLevel.busy => NexHue.amber.on(context),
     };
     final nextUp = planNextUp(selectedAll, _now, selectedDay: _selected);
-    final showToday = !DateUtils.isSameDay(_selected, _today);
 
     final lensSwitch = NexAdaptiveSegments<bool>(
       key: const ValueKey('plan-lens-toggle'),
@@ -360,39 +375,14 @@ extension _PlanHubCards on _PlanHubState {
                         ),
                       ],
                     ),
-                    if (secondary != null || showToday)
-                      Row(
-                        children: [
-                          if (secondary != null)
-                            Flexible(
-                              child: Text(
-                                secondary,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          if (showToday) ...[
-                            if (secondary != null)
-                              const SizedBox(width: NexSpacing.sm),
-                            InkWell(
-                              key: const ValueKey('plan-jump-today'),
-                              borderRadius: BorderRadius.circular(
-                                NexRadius.pill,
-                              ),
-                              onTap: () => _selectDay(_today),
-                              child: Text(
-                                l10n.plannerJumpToToday,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                    if (secondary != null)
+                      Text(
+                        secondary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),

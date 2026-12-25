@@ -245,7 +245,7 @@ class _NexDisplayRateSectionState extends State<NexDisplayRateSection> {
 }
 
 /// Zero-overhead single-rect animation benchmark pushed via [NexPageRoute].
-/// Isolates platform VSync/display cadence from Home cards, blur, and glass.
+/// Isolates platform VSync/display cadence from Home cards and blur.
 class NexMinimalMotionBenchmarkScreen extends StatefulWidget {
   const NexMinimalMotionBenchmarkScreen({super.key});
 

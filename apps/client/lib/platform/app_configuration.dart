@@ -21,7 +21,6 @@ Object nexAppConfiguration(NexPreferences prefs) => (
   prefs.themePreset,
   prefs.accentSeed,
   prefs.comfortMode,
-  prefs.liquidGlass,
   prefs.backgroundPattern,
   prefs.cardDensity,
   prefs.cardAppearance,

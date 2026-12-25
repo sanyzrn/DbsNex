@@ -263,17 +263,16 @@ on every action line, the words in `bodyMedium`, and red for what destroys.
 - [ ] New text a person writes follows §4; a search box is `NexSearchField`.
 - [ ] Every menu is `NexPopupMenuButton` + `nexMenuItem`, an icon on each line (Menus).
 
-## 10. Optional glass material (2.0)
+## 10. Shared surfaces
 
 **Still (2.5.3)** is the flat exception to decorative treatments, selected as
 an ordinary palette. `NexVisualStyle.minimal` removes decorative borders,
-shadows, motifs and glass from the shared surfaces and home controls. Keep
+shadows and motifs from the shared surfaces and home controls. Keep
 selection fills, user tag colours, focus/error indicators and high-contrast
-outlines meaningful. The stored glass preference is not changed; other
-palettes retain their existing material. Its warm neutral/sage light and dark
+outlines meaningful; other palettes retain their existing material. Its warm neutral/sage light and dark
 foreground pairs are held at 4.5:1 or above by `still_theme_test.dart`.
 
-Liquid glass is an independent opt-in in Appearance, off by default. Keep note cards and reading surfaces opaque; use `NexSurface` for shared Settings/Tools panels, `NexAppBar` for page headers, `NexAlertDialog` for confirmation dialogs and `NexPopupMenuButton` for popup menus. `NexGlassSurface` handles bounded floating chrome and sheets; `NexGlassBar` handles header bands. Use the active palette's wash, a bounded backdrop blur and a fine inner optical rim. High contrast falls back to a solid surface. Do not add perpetual sheen animations or a blur to each row of a scrolling list.
+Keep note cards and reading surfaces opaque; use `NexSurface` for shared Settings/Tools panels, `NexAppBar` for page headers, `NexAlertDialog` for confirmation dialogs and `NexPopupMenuButton` for popup menus. Liquid Glass is retired from the client; its legacy theme and surface APIs remain in the shared UI package for compatibility, but must not be reactivated by a saved preference. When using the existing `NexGlassSurface` wrapper for floating chrome or sheets, keep its plain-surface fallback and the active palette's high-contrast outline. The separate note-detail depth/blur controls are unaffected. Do not add a blur to each row of a scrolling list.
 
 Swipe actions keep standard Material icons. A short, one-shot scale/lift pulse
 acknowledges reveal and threshold changes, then returns to rest even while the

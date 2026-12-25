@@ -72,6 +72,7 @@ part 'settings/settings_profile.dart';
 part 'settings/settings_data.dart';
 part 'settings/settings_gestures.dart';
 part 'settings/settings_appearance.dart';
+part 'settings/settings_card_appearance.dart';
 part 'settings/settings_palettes.dart';
 part 'settings/settings_language.dart';
 part 'settings/settings_intelligence.dart';
@@ -220,7 +221,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.palette_outlined,
           title: l10n.theme,
           keywords:
-              '${nexLiquidGlassAvailable ? '${l10n.liquidGlass} ${l10n.liquidGlassSubtitle} ' : ''}dark light mode accent colour color palette text size font card size density compact app icon تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون',
+              'dark light mode accent colour color palette text size font card size density compact app icon ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون',
           value: nexThemePresetLabel(context, preferences.effectiveThemePreset),
           onTap: () => Navigator.push(
             context,

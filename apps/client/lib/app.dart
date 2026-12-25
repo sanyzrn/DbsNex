@@ -531,9 +531,8 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     final preset = prefs.effectiveThemePreset;
     final texture = nexThemeTexture(preset);
     // Scaffolds see through to the app's background whenever it shows
-    // anything: glass, a pattern, or a theme's motif along the bottom.
+    // a pattern or a theme's motif along the bottom.
     final transparentScaffold =
-        prefs.effectiveLiquidGlass ||
         prefs.backgroundPattern != NexBackgroundPattern.plain ||
         texture != NexThemeTexture.none;
     final night = prefs.appearanceMode == NexAppearanceMode.night;
@@ -542,7 +541,6 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       preset,
       accentSeed,
       prefs.comfortMode,
-      prefs.effectiveLiquidGlass,
       transparentScaffold,
       font,
     );
@@ -550,7 +548,6 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       preset,
       accentSeed,
       prefs.comfortMode,
-      prefs.effectiveLiquidGlass,
       transparentScaffold,
       font,
       night,
@@ -560,7 +557,6 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
       preset: preset,
       accent: accentSeed,
       comfortMode: prefs.comfortMode,
-      liquidGlass: prefs.effectiveLiquidGlass,
       transparentScaffold: transparentScaffold,
       fontFamily: font,
     );
@@ -702,7 +698,6 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
             prefs.effectiveThemePreset,
             prefs.accentSeed,
             prefs.backgroundPattern,
-            prefs.effectiveLiquidGlass,
           ),
           child: NexSmoothnessLabScope(
             preferences: prefs,

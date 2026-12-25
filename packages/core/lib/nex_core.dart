@@ -25,6 +25,7 @@ export 'models/link_url.dart';
 export 'models/memory_record.dart';
 export 'models/note.dart';
 export 'models/note_emoji.dart';
+export 'models/note_card_cover.dart';
 export 'models/nudge_snapshot.dart';
 export 'models/note_attachment.dart';
 export 'models/note_embedding.dart';

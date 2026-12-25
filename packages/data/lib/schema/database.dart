@@ -260,6 +260,8 @@ CREATE TABLE IF NOT EXISTS note_tags (
         }
       });
     }
+    // Local card decoration is backed up with the library, never synced.
+    _addColumnIfMissing('notes', 'card_cover', 'TEXT');
     _addColumnIfMissing('notes', 'sort_order', 'INTEGER');
     // Put to one side, off the home timeline: when, and until when (null =
     // until brought back). Local only, like pinned_at.
@@ -966,6 +968,7 @@ CREATE TABLE notes_rebuilt (
   due_clears INTEGER,
   pinned_at TEXT,
   emoji TEXT,
+  card_cover TEXT,
   is_urgent INTEGER NOT NULL DEFAULT 0,
   set_aside_at TEXT,
   set_aside_until TEXT,

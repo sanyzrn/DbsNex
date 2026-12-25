@@ -228,21 +228,8 @@ class _ThemeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              // Offered only while the material is enabled.
-              if (nexLiquidGlassAvailable) ...[
-                const SizedBox(height: NexSpacing.md),
-                _SettingsCard(
-                  children: [
-                    _SwitchRow(
-                      icon: Icons.blur_on_rounded,
-                      title: l10n.liquidGlass,
-                      subtitle: l10n.liquidGlassSubtitle,
-                      value: preferences.effectiveLiquidGlass,
-                      onChanged: preferences.setLiquidGlass,
-                    ),
-                  ],
-                ),
-              ],
+              const SizedBox(height: NexSpacing.md),
+              _CardAppearancePanel(preferences: preferences),
               if (NexAppIcons.supported) ...[
                 const SizedBox(height: NexSpacing.md),
                 _SettingsCard(

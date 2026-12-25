@@ -4,6 +4,7 @@ library;
 export 'widgets/nex_app_bar.dart';
 export 'widgets/nex_chip.dart';
 export 'widgets/nex_card_parts.dart';
+export 'widgets/nex_card_cover.dart';
 export 'widgets/nex_alert_dialog.dart';
 export 'widgets/nex_surface.dart';
 export 'widgets/nex_scroll_frame.dart';
