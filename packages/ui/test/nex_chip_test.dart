@@ -240,4 +240,38 @@ void main() {
     expect(customPaint.debugNeedsPaint, isFalse);
     expect(customPaint.debugLayer, same(beforeLayer));
   });
+
+  testWidgets('NexChip with both tap and delete shares one Material', (
+    tester,
+  ) async {
+    var tapped = 0;
+    var deleted = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: nexLightTheme(),
+        home: Scaffold(
+          body: NexChip(
+            inputStyle: true,
+            label: const Text('Tag'),
+            onPressed: () => tapped++,
+            onDeleted: () => deleted++,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byType(NexChip),
+        matching: find.byType(Material),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Tag'));
+    await tester.tap(find.byIcon(Icons.clear));
+    await tester.pumpAndSettle();
+    expect([tapped, deleted], [1, 1]);
+  });
 }

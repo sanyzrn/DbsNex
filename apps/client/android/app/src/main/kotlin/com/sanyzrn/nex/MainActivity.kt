@@ -166,10 +166,16 @@ open class MainActivity : FlutterFragmentActivity() {
     }
 
     private var landscapeTilt: NexLandscapeTilt? = null
+    private var displayDiagnostics: NexDisplayDiagnostics? = null
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         landscapeTilt = NexLandscapeTilt(this, engine.dartExecutor.binaryMessenger)
+        displayDiagnostics = NexDisplayDiagnostics(
+            this,
+            engine.dartExecutor.binaryMessenger,
+            getRenderMode().name.lowercase(),
+        )
         MethodChannel(engine.dartExecutor.binaryMessenger, "nex/daily_nudge")
             .setMethodCallHandler { call, result ->
                 try {
@@ -702,6 +708,8 @@ open class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         landscapeTilt?.dispose()
         landscapeTilt = null
+        displayDiagnostics?.dispose()
+        displayDiagnostics = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

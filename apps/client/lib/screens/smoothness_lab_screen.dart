@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
 import '../widgets/nex_banner.dart';
+import 'smoothness_lab_display.dart';
 
 /// Hidden developer diagnostic for testing note detail transitions.
 class SmoothnessLabScreen extends StatefulWidget {
@@ -555,6 +556,8 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   icon: const Icon(Icons.restart_alt_rounded),
                   label: Text(l10n.cardLabReset),
                 ),
+                const SizedBox(height: NexSpacing.lg),
+                const NexDisplayRateSection(),
               ],
             ),
           ),

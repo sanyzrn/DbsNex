@@ -12998,6 +12998,84 @@ abstract class AppLocalizations {
   /// **'Home needs more scrollable content to compare the two Landscape settings.'**
   String get smoothnessLabScrollUnavailable;
 
+  /// No description provided for @smoothnessLabDisplayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Display & VSync diagnostics'**
+  String get smoothnessLabDisplayTitle;
+
+  /// No description provided for @smoothnessLabDisplayRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh display info'**
+  String get smoothnessLabDisplayRefresh;
+
+  /// No description provided for @smoothnessLabDisplayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Android display telemetry is unavailable on this platform.'**
+  String get smoothnessLabDisplayUnavailable;
+
+  /// No description provided for @smoothnessLabChoreographerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe Choreographer'**
+  String get smoothnessLabChoreographerTitle;
+
+  /// No description provided for @smoothnessLabChoreographerRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Probing VSync callbacks…'**
+  String get smoothnessLabChoreographerRunning;
+
+  /// No description provided for @smoothnessLabChoreographerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Measures live Android Choreographer callback delivery while idle to separate VSync pacing from UI/raster load.'**
+  String get smoothnessLabChoreographerHint;
+
+  /// No description provided for @smoothnessLabChoreographerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Choreographer probe is only available on Android.'**
+  String get smoothnessLabChoreographerUnavailable;
+
+  /// No description provided for @smoothnessLabMinimalBenchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal animation benchmark'**
+  String get smoothnessLabMinimalBenchTitle;
+
+  /// No description provided for @smoothnessLabMinimalBenchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs a trivial single-rect animation with no cards, glass or blur, pairing Flutter frame timings with native Choreographer readings.'**
+  String get smoothnessLabMinimalBenchHint;
+
+  /// No description provided for @smoothnessLabMinimalBenchRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run benchmark'**
+  String get smoothnessLabMinimalBenchRun;
+
+  /// No description provided for @smoothnessLabMinimalBenchRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running minimal benchmark…'**
+  String get smoothnessLabMinimalBenchRunning;
+
+  /// No description provided for @smoothnessLabMinimalBenchReducedMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable normal animations to run the minimal animation benchmark.'**
+  String get smoothnessLabMinimalBenchReducedMotion;
+
+  /// No description provided for @smoothnessLabMinimalBenchVisualLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal animation benchmark indicator'**
+  String get smoothnessLabMinimalBenchVisualLabel;
+
   /// No description provided for @calendarSecondaryTitle.
   ///
   /// In en, this message translates to:

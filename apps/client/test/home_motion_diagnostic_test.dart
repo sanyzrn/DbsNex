@@ -55,6 +55,18 @@ void main() {
       tester.view.physicalSize = const Size(412, 880);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      if (kind == 'scroll') {
+        tester.view.display.refreshRate = 120.0;
+        addTearDown(tester.view.display.reset);
+        NexDisplayDiagnostics.debugSnapshotOverride = () async =>
+            const NexDisplaySnapshot(
+              refreshRate: 60.0,
+              activeModeId: 1,
+              activeModeRefreshRate: 60.0,
+              renderMode: 'surface',
+            );
+        addTearDown(() => NexDisplayDiagnostics.debugSnapshotOverride = null);
+      }
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
       await h.preferences.setShowDamavand(false);
@@ -96,10 +108,18 @@ void main() {
       expect(text, contains('4 repeats'));
       expect(seen, contains('Landscape'));
       if (kind == 'scroll') {
+        expect(text, contains('Display reported: 120.0 Hz'));
+        expect(
+          text,
+          contains(
+            'Budget refresh rate: 60.0 Hz (16.67 ms; source: native active)',
+          ),
+        );
         expect(text, contains('Landscape ON / DOWN'));
         expect(text, contains('Landscape OFF / UP'));
         expect(text, contains('Programmatic linear scroll'));
       } else {
+        expect(text, contains('source: Flutter fallback'));
         for (final page in ['Settings', 'Library', 'Plan']) {
           expect(seen, contains(page));
           expect(text, contains('Landscape ON / $page OPEN'));

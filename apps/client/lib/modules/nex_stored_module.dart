@@ -48,6 +48,15 @@ abstract class NexStoredModule extends NexModule {
     DateTime to,
   ) async => const [];
 
+  /// Like [dues], evaluated against [now] for modules whose due items depend
+  /// on which day is currently "today" (such as Habits). Defaults to [dues].
+  Future<List<ModuleDue>> duesAt(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to,
+    DateTime now,
+  ) => dues(store, from, to);
+
   /// Two lines for its pinned tile and the facts of its quick view (2.8.5);
   /// null for the tile's plain «open to view». Read on the home screen, so
   /// it is quick and reads only this module's own records.

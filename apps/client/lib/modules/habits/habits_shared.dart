@@ -120,9 +120,10 @@ String? habitsDueLabel(AppLocalizations l10n, String kind) {
 Future<List<ModuleDue>> habitsHomeDues(
   NexModuleStore store,
   DateTime from,
-  DateTime to,
-) async {
-  final left = (await HabitsShared.load(store)).duesBetween(from, to);
+  DateTime to, {
+  DateTime? now,
+}) async {
+  final left = (await HabitsShared.load(store)).duesBetween(from, to, now: now);
   if (left.isEmpty) return const [];
   return [
     ModuleDue(

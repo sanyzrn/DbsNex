@@ -8257,6 +8257,52 @@ class AppLocalizationsFa extends AppLocalizations {
       'برای مقایسهٔ دو حالت چشم‌انداز، خانه باید محتوای قابل‌اسکرول بیشتری داشته باشد.';
 
   @override
+  String get smoothnessLabDisplayTitle => 'تشخیص نمایشگر و VSync';
+
+  @override
+  String get smoothnessLabDisplayRefresh => 'به‌روزرسانی اطلاعات نمایشگر';
+
+  @override
+  String get smoothnessLabDisplayUnavailable =>
+      'اطلاعات بومی نمایشگر اندروید روی این پلتفرم در دسترس نیست.';
+
+  @override
+  String get smoothnessLabChoreographerTitle => 'بررسی Choreographer';
+
+  @override
+  String get smoothnessLabChoreographerRunning =>
+      'در حال اندازه‌گیری فریم‌های VSync…';
+
+  @override
+  String get smoothnessLabChoreographerHint =>
+      'نرخ واقعی ارسال VSync توسط Choreographer اندروید را در حالت بیکار می‌سنجد تا محدودیت زمان‌بندی از بار رندر جدا شود.';
+
+  @override
+  String get smoothnessLabChoreographerUnavailable =>
+      'بررسی بومی Choreographer فقط روی اندروید در دسترس است.';
+
+  @override
+  String get smoothnessLabMinimalBenchTitle => 'بنچمارک انیمیشن حداقلی';
+
+  @override
+  String get smoothnessLabMinimalBenchHint =>
+      'یک انیمیشن بسیار سبک بدون کارت، شیشه یا بلور اجرا می‌کند و زمان‌بندی فریم فلاتر را کنار نرخ Choreographer بومی گزارش می‌دهد.';
+
+  @override
+  String get smoothnessLabMinimalBenchRun => 'اجرای بنچمارک';
+
+  @override
+  String get smoothnessLabMinimalBenchRunning => 'در حال اجرای بنچمارک…';
+
+  @override
+  String get smoothnessLabMinimalBenchReducedMotion =>
+      'برای اجرای بنچمارک انیمیشن حداقلی، کاهش حرکت سیستم را خاموش کنید.';
+
+  @override
+  String get smoothnessLabMinimalBenchVisualLabel =>
+      'نشانگر بنچمارک انیمیشن حداقلی';
+
+  @override
   String get calendarSecondaryTitle => 'نمایش تاریخ دوم';
 
   @override

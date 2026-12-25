@@ -81,9 +81,14 @@
         </intent>
     </queries>
 
+    <!-- Productivity category declares Nex accurately as a notes and planning
+         app on API 26+ (safely ignored on API 24-25) and prevents game-mode
+         heuristics such as Android 15 game_default_frame_rate_override from
+         misclassifying an uncategorized SurfaceView app. -->
     <application
         android:label="Nex"
         android:name="${applicationName}"
+        android:appCategory="productivity"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:enableOnBackInvokedCallback="true"

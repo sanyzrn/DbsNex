@@ -23,13 +23,14 @@ FrameTiming frame(
   int monotonicVsyncUs, {
   int vsyncOverhead = 100,
   int build = 3000,
+  int rasterQueue = 0,
   int raster = 4000,
   int? wallOffset,
   int? rasterFinishWallTime,
 }) {
   final buildStart = monotonicVsyncUs + vsyncOverhead;
   final buildFinish = buildStart + build;
-  final rasterStart = buildFinish;
+  final rasterStart = buildFinish + rasterQueue;
   final rasterFinish = rasterStart + raster;
   return FrameTiming(
     vsyncStart: monotonicVsyncUs,
@@ -105,6 +106,104 @@ void main() {
     expect(stats.summary, contains('UI p50/p95/max 4.00/18.00/18.00 ms'));
     expect(stats.summary, contains('raster p50/p95/max 6.00/12.00/12.00 ms'));
     expect(stats.summary, isNot(contains('low frame count')));
+  });
+
+  test('separates scheduling wait, UI, raster queue wait, and raster for Frame 1 and Frame 2', () {
+    // Window 1: request at 90000us.
+    // F1 vsync=100000 (+10ms wait), overhead=2000 (+2ms -> schedWait=12ms),
+    //    UI=15ms, rasterQueue=3ms, raster=10ms -> total=40ms.
+    // F2 vsync=116700 (gap=16.7ms), overhead=1300 (schedWait=1.3ms),
+    //    UI=5ms, rasterQueue=1.5ms, raster=8ms -> totalSpan=15.8ms.
+    // Window 2: request at 300000us.
+    // F1 vsync=316000, overhead=500 (schedWait=16.5ms),
+    //    UI=20ms, rasterQueue=4ms, raster=12ms -> total=52.5ms.
+    // F2 vsync=349400 (gap=33.4ms), overhead=2000 (schedWait=2ms),
+    //    UI=7ms, rasterQueue=2ms, raster=9ms -> totalSpan=20ms.
+    final stats = NexFrameStats.from(
+      [
+        frame(
+          100000,
+          vsyncOverhead: 2000,
+          build: 15000,
+          rasterQueue: 3000,
+          raster: 10000,
+        ),
+        frame(
+          116700,
+          vsyncOverhead: 1300,
+          build: 5000,
+          rasterQueue: 1500,
+          raster: 8000,
+        ),
+        frame(
+          316000,
+          vsyncOverhead: 500,
+          build: 20000,
+          rasterQueue: 4000,
+          raster: 12000,
+        ),
+        frame(
+          349400,
+          vsyncOverhead: 2000,
+          build: 7000,
+          rasterQueue: 2000,
+          raster: 9000,
+        ),
+      ],
+      [
+        (
+          startWallUs: _wallEpoch + 90000,
+          endWallUs: _wallEpoch + 150000,
+          elapsedUs: 60000,
+        ),
+        (
+          startWallUs: _wallEpoch + 300000,
+          endWallUs: _wallEpoch + 380000,
+          elapsedUs: 80000,
+        ),
+      ],
+      60,
+    );
+
+    expect(stats.firstFrame.samples, 2);
+    expect(stats.firstFrame.schedWaitP50Ms, closeTo(12.0, 0.001));
+    expect(stats.firstFrame.schedWaitMaxMs, closeTo(16.5, 0.001));
+    expect(stats.firstFrame.uiP50Ms, closeTo(15.0, 0.001));
+    expect(stats.firstFrame.uiMaxMs, closeTo(20.0, 0.001));
+    expect(stats.firstFrame.rasterQueueP50Ms, closeTo(3.0, 0.001));
+    expect(stats.firstFrame.rasterQueueMaxMs, closeTo(4.0, 0.001));
+    expect(stats.firstFrame.rasterP50Ms, closeTo(10.0, 0.001));
+    expect(stats.firstFrame.rasterMaxMs, closeTo(12.0, 0.001));
+    expect(stats.firstFrame.totalP50Ms, closeTo(40.0, 0.001));
+    expect(stats.firstFrame.totalMaxMs, closeTo(52.5, 0.001));
+
+    expect(stats.secondFrame.samples, 2);
+    expect(stats.secondFrame.schedWaitP50Ms, closeTo(1.3, 0.001));
+    expect(stats.secondFrame.schedWaitMaxMs, closeTo(2.0, 0.001));
+    expect(stats.secondFrame.uiP50Ms, closeTo(5.0, 0.001));
+    expect(stats.secondFrame.uiMaxMs, closeTo(7.0, 0.001));
+    expect(stats.secondFrame.rasterQueueP50Ms, closeTo(1.5, 0.001));
+    expect(stats.secondFrame.rasterQueueMaxMs, closeTo(2.0, 0.001));
+    expect(stats.secondFrame.rasterP50Ms, closeTo(8.0, 0.001));
+    expect(stats.secondFrame.rasterMaxMs, closeTo(9.0, 0.001));
+    expect(stats.secondFrame.totalP50Ms, closeTo(15.8, 0.001));
+    expect(stats.secondFrame.totalMaxMs, closeTo(20.0, 0.001));
+    expect(stats.secondFrame.vsyncGapP50Ms, closeTo(16.7, 0.001));
+    expect(stats.secondFrame.vsyncGapMaxMs, closeTo(33.4, 0.001));
+
+    expect(
+      stats.summary,
+      contains(
+        'F1 sched/UI/queue/raster p50 12.00/15.00/3.00/10.00 max 16.50/20.00/4.00/12.00 ms',
+      ),
+    );
+    expect(
+      stats.summary,
+      contains(
+        'F2 sched/UI/queue/raster p50 1.30/5.00/1.50/8.00 max 2.00/7.00/2.00/9.00 ms',
+      ),
+    );
+    expect(stats.summary, contains('vsync +16.70/33.40 ms'));
   });
 
   test('captures boundary frames and keeps open and close windows strictly separate', () {
@@ -268,6 +367,17 @@ void main() {
         ),
       );
 
+      tester.view.display.refreshRate = 120.0;
+      addTearDown(tester.view.display.reset);
+      NexDisplayDiagnostics.debugSnapshotOverride = () async =>
+          const NexDisplaySnapshot(
+            refreshRate: 60.0,
+            activeModeId: 1,
+            activeModeRefreshRate: 60.0,
+            renderMode: 'surface',
+          );
+      addTearDown(() => NexDisplayDiagnostics.debugSnapshotOverride = null);
+
       final harness = await NexTestHarness.create(name: 'nex_smooth_meas_');
       addTearDown(harness.dispose);
 
@@ -359,6 +469,13 @@ void main() {
           .data!;
 
       expect(report, contains('Nex $nexAppVersion detail frame diagnostic'));
+      expect(report, contains('Display reported: 120.0 Hz'));
+      expect(
+        report,
+        contains(
+          'Budget refresh rate: 60.0 Hz (16.67 ms; source: native active)',
+        ),
+      );
       expect(report, contains('Depth OFF, blur OFF'));
       expect(report, contains('Depth ON, blur OFF'));
       expect(report, contains('Depth OFF, blur ON'));

@@ -34,11 +34,14 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
 
     final display = View.of(context).display;
     final refreshRate = display.refreshRate;
+    final nativeStart = await NexDisplayDiagnostics.snapshot();
+    if (!mounted || widget.locked || !home.isCurrent) return;
     final base = widget.preferences.smoothnessLab;
     final cases = nexMeasurementCases(base);
     final trace = NexFrameTrace();
     final opening = List.generate(cases.length, (_) => <NexFrameWindow>[]);
     final closing = List.generate(cases.length, (_) => <NexFrameWindow>[]);
+    NexDisplaySnapshot? nativeActive;
     var interrupted = false;
     final lifecycle = AppLifecycleListener(
       onStateChange: (state) {
@@ -84,6 +87,12 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
             await Future<void>.delayed(const Duration(milliseconds: 180));
           }
         }
+        // Sample native display rate right after active animations finish and
+        // before the idle flush delay so adaptive/LTPO panels do not read an
+        // idle rate.
+        if (ready()) {
+          nativeActive = await NexDisplayDiagnostics.snapshot();
+        }
         // Engine callbacks in a release build can be batched for about a
         // second after the last rendered frame.
         await Future<void>.delayed(const Duration(milliseconds: 1600));
@@ -100,6 +109,14 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
         return;
       }
 
+      final nativeEnd = await NexDisplayDiagnostics.snapshot();
+      if (!mounted || widget.locked || !home.isCurrent) return;
+      final budget = nexDiagnosticBudgetRefreshRate(
+        active: nativeActive,
+        start: nativeStart,
+        end: nativeEnd,
+        fallbackHz: refreshRate,
+      );
       final mode = kReleaseMode
           ? 'release'
           : kProfileMode
@@ -124,7 +141,18 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
           'Display reported: ${refreshRate.toStringAsFixed(1)} Hz '
           '(end: ${View.of(context).display.refreshRate.toStringAsFixed(1)} Hz); '
           'captured ${trace.totalFrames} frames',
-        )
+        );
+      if (nativeStart != null) {
+        report.writeln('Start ${nativeStart.compactLine}');
+      }
+      if (nativeActive != null) {
+        report.writeln('Active ${nativeActive.compactLine}');
+      }
+      if (nativeEnd != null) {
+        report.writeln('End ${nativeEnd.compactLine}');
+      }
+      report
+        ..writeln(nexFormatBudgetRefreshLine(budget))
         ..writeln(
           'Open ${base.openDurationMs} ms / close ${base.closeDurationMs} ms; '
           'curve ${base.curve.wireName}; load ${base.loadMode.wireName}',
@@ -133,8 +161,9 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
         ..writeln(
           'UI/raster over nominal refresh budget, not display FPS. '
           'Long gaps: vsync >1.5 nominal refresh intervals. '
+          'F1 sched = request to buildStart; F2 sched = vsyncStart to buildStart. '
           'Raster output uses completion intervals within each run. '
-          'First raster includes start-up latency. Screen presentation is unknown.',
+          'Screen presentation is unknown.',
         );
       for (final (i, config) in cases.indexed) {
         report
@@ -143,8 +172,12 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
             'Depth ${config.depthEnabled ? 'ON' : 'OFF'}, '
             'blur ${config.depthBlurEnabled ? 'ON' : 'OFF'}',
           )
-          ..writeln('OPEN: ${trace.stats(opening[i], refreshRate).summary}')
-          ..writeln('CLOSE: ${trace.stats(closing[i], refreshRate).summary}');
+          ..writeln(
+            'OPEN: ${trace.stats(opening[i], budget.refreshRate).summary}',
+          )
+          ..writeln(
+            'CLOSE: ${trace.stats(closing[i], budget.refreshRate).summary}',
+          );
       }
       final result = report.toString();
       await nexShowDialog<void>(
@@ -327,12 +360,15 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         : l10n.smoothnessLabPagesTitle;
     final navigator = Navigator.of(context);
     final refreshRate = View.of(context).display.refreshRate;
+    final nativeStart = await NexDisplayDiagnostics.snapshot();
+    if (!mounted || widget.locked || !home.isCurrent) return;
     final originalOffset = _scroll.offset;
     final originalDockAway = _dockAway.value;
     final originalDockTravel = _dockTravel;
     final originalTickOffset = _lastTickOffset;
     final trace = NexFrameTrace();
     final samples = <String, List<NexFrameWindow>>{};
+    NexDisplaySnapshot? nativeActive;
     final states = [false, true];
     const pages = ['Settings', 'Library', 'Plan'];
     bool interrupted = false, insufficient = false;
@@ -456,9 +492,13 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
             }
           }
         }
-        // Allow release-mode engine timing batches to arrive. No idle frames
-        // are intentionally forced; only timestamps inside each run count.
+        // Sample native display rate before the idle flush delay so
+        // adaptive/LTPO panels do not read an idle rate, then allow
+        // release-mode engine timing batches to arrive.
         if (!interrupted && !insufficient) {
+          if (active()) {
+            nativeActive = await NexDisplayDiagnostics.snapshot();
+          }
           await Future<void>.delayed(const Duration(milliseconds: 1600));
         }
       } on Object {
@@ -502,6 +542,14 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         nexShowBanner(context, message: l10n.smoothnessLabMeasureInterrupted);
         return;
       }
+      final nativeEnd = await NexDisplayDiagnostics.snapshot();
+      if (!mounted || widget.locked || !home.isCurrent) return;
+      final budget = nexDiagnosticBudgetRefreshRate(
+        active: nativeActive,
+        start: nativeStart,
+        end: nativeEnd,
+        fallbackHz: refreshRate,
+      );
       final mode = kReleaseMode
           ? 'release'
           : kProfileMode
@@ -521,7 +569,18 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
           'Display reported: ${refreshRate.toStringAsFixed(1)} Hz '
           '(end: ${View.of(context).display.refreshRate.toStringAsFixed(1)} Hz); '
           'captured ${trace.totalFrames} frames',
-        )
+        );
+      if (nativeStart != null) {
+        report.writeln('Start ${nativeStart.compactLine}');
+      }
+      if (nativeActive != null) {
+        report.writeln('Active ${nativeActive.compactLine}');
+      }
+      if (nativeEnd != null) {
+        report.writeln('End ${nativeEnd.compactLine}');
+      }
+      report
+        ..writeln(nexFormatBudgetRefreshLine(budget))
         ..writeln(
           '4 repeats per case, warm-up excluded; landscape varied in memory only.',
         )
@@ -533,6 +592,7 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
         ..writeln(
           'UI/raster over nominal refresh budget, not display FPS. '
           'Long gaps: vsync >1.5 nominal refresh intervals. '
+          'F1 sched = request to buildStart; F2 sched = vsyncStart to buildStart. '
           'Raster output uses completion intervals within each run. Screen presentation is unknown.',
         );
       for (final (label, windows) in samples.entries.map(
@@ -540,7 +600,9 @@ extension _TimelineHomeMotionMeasurement on TimelineScreenState {
       )) {
         report
           ..writeln()
-          ..writeln('$label: ${trace.stats(windows, refreshRate).summary}');
+          ..writeln(
+            '$label: ${trace.stats(windows, budget.refreshRate).summary}',
+          );
       }
       final result = report.toString();
       await nexShowDialog<void>(
