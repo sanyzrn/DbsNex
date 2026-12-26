@@ -117,41 +117,137 @@ class _PlanWeekRibbonState extends State<_PlanWeekRibbon>
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth / 7;
-      // Once a drag is accepted, Flutter reports a PointerCancelEvent as
-      // onHorizontalDragEnd, even with zero velocity. Intercept the raw
-      // cancellation so it always settles back, never changes the day.
-      return Listener(
-        onPointerCancel: (_) => _finish(0, cancelled: true),
-        child: GestureDetector(
-          key: const ValueKey('plan-week-ribbon'),
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragStart: (_) => _begin(),
-          onHorizontalDragUpdate: (details) =>
-              _update(details.primaryDelta ?? 0, width),
-          onHorizontalDragEnd: (details) =>
-              _finish(details.primaryVelocity ?? 0),
-          onHorizontalDragCancel: () => _finish(0, cancelled: true),
-          child: ClipRect(
-            child: AnimatedBuilder(
-              animation: _offset,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(_offset.value * width, 0),
-                child: child,
-              ),
-              child: OverflowBox(
-                fit: OverflowBoxFit.deferToChild,
-                minWidth: width * 9,
-                maxWidth: width * 9,
-                child: Row(children: widget.cells),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
+  Widget build(BuildContext context) => Listener(
+    // Once a drag is accepted, Flutter reports a PointerCancelEvent as
+    // onHorizontalDragEnd, even with zero velocity. Intercept the raw
+    // cancellation so it always settles back, never changes the day.
+    onPointerCancel: (_) => _finish(0, cancelled: true),
+    child: GestureDetector(
+      key: const ValueKey('plan-week-ribbon'),
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: (_) => _begin(),
+      onHorizontalDragUpdate: (details) =>
+          _update(details.primaryDelta ?? 0, (context.size?.width ?? 0) / 7),
+      onHorizontalDragEnd: (details) => _finish(details.primaryVelocity ?? 0),
+      onHorizontalDragCancel: () => _finish(0, cancelled: true),
+      child: _RibbonStrip(
+        offset: _offset,
+        child: Row(children: widget.cells),
+      ),
+    ),
   );
+}
+
+/// Lays out a 9-day row at 9/7 of the viewport width and shifts it by
+/// [offset] cell widths during drag/settle without deferring build into
+/// `LayoutBuilder` or rebuilding widgets on animation frames.
+class _RibbonStrip extends SingleChildRenderObjectWidget {
+  const _RibbonStrip({required this.offset, required super.child});
+
+  final Animation<double> offset;
+
+  @override
+  _RenderRibbonStrip createRenderObject(BuildContext context) =>
+      _RenderRibbonStrip(offset);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderRibbonStrip renderObject,
+  ) {
+    renderObject.offset = offset;
+  }
+}
+
+class _RenderRibbonStrip extends RenderShiftedBox {
+  _RenderRibbonStrip(this._offset) : super(null);
+
+  Animation<double> _offset;
+  final LayerHandle<ClipRectLayer> _clipHandle = LayerHandle<ClipRectLayer>();
+
+  set offset(Animation<double> value) {
+    if (identical(_offset, value)) return;
+    if (attached) _offset.removeListener(_onTick);
+    _offset = value;
+    if (attached) _offset.addListener(_onTick);
+    _updateChildOffset();
+    markNeedsPaint();
+  }
+
+  void _onTick() {
+    _updateChildOffset();
+    markNeedsPaint();
+  }
+
+  void _updateChildOffset() {
+    final child = this.child;
+    if (child == null || !hasSize) return;
+    final cellWidth = size.width / 7;
+    (child.parentData! as BoxParentData).offset = Offset(
+      (_offset.value - 1) * cellWidth,
+      0,
+    );
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _offset.addListener(_onTick);
+  }
+
+  @override
+  void detach() {
+    _offset.removeListener(_onTick);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _clipHandle.layer = null;
+    super.dispose();
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    final width = constraints.maxWidth;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    final stripWidth = width * 9 / 7;
+    child.layout(
+      BoxConstraints(
+        minWidth: stripWidth,
+        maxWidth: stripWidth,
+        minHeight: constraints.minHeight,
+        maxHeight: constraints.maxHeight,
+      ),
+      parentUsesSize: true,
+    );
+    size = constraints.constrain(Size(width, child.size.height));
+    _updateChildOffset();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null || size.isEmpty) {
+      _clipHandle.layer = null;
+      return;
+    }
+    _clipHandle.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      Offset.zero & size,
+      super.paint,
+      oldLayer: _clipHandle.layer,
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (!(Offset.zero & size).contains(position)) return false;
+    return super.hitTestChildren(result, position: position);
+  }
 }

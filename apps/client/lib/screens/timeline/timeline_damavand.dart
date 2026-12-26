@@ -323,14 +323,16 @@ class _HomeLandscapeState extends State<_HomeLandscape>
             home: true,
             running: canRun && routeCurrent,
             // Keep clock and appearance current on the first revealed
-            // frame. Resume motion when the overlay actually leaves.
+            // frame, and keep the scene snapshotted across scrolling so
+            // Impeller composites one texture instead of re-rasterizing the
+            // full vector scene on every scroll frame.
             holdFrame:
                 !widget.preview &&
                 visible &&
                 foreground &&
                 !widget.searching &&
                 !widget.locked &&
-                (!routeCurrent || returning),
+                (!routeCurrent || returning || scrolling),
             hour: hour,
             season: season,
             weather: weather,

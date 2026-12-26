@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' as ui show Gradient, lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -67,6 +67,10 @@ class _ProfileConstellationState extends State<ProfileConstellation>
 
   (int, int)? _geometryKey;
   _ConstellationGeometry? _geometry;
+  ModalRoute<dynamic>? _route;
+  Animation<double>? _primary;
+  Animation<double>? _secondary;
+  bool _disableAnimations = false;
 
   _ConstellationGeometry _geometryFor(int seed, int stars) {
     final key = (seed, stars);
@@ -75,21 +79,60 @@ class _ProfileConstellationState extends State<ProfileConstellation>
     return _geometry = _ConstellationGeometry.build(seed, stars);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (ProfileConstellation.enabled &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      if (!_sky.isAnimating) _sky.repeat();
-    } else {
+  static bool _inFlight(Animation<double>? animation) =>
+      animation != null &&
+      (animation.status == AnimationStatus.forward ||
+          animation.status == AnimationStatus.reverse);
+
+  void _syncSky() {
+    if (!ProfileConstellation.enabled || _disableAnimations) {
       _sky
         ..stop()
         ..value = 0;
+      return;
     }
+    // Pause ambient constellation motion while the route is offstage or
+    // sliding in or out so it does not repaint transition frames at 120 Hz.
+    // Read `offstage` live on the route: ModalRoute flips it without always
+    // triggering didChangeDependencies.
+    if ((_route?.offstage ?? false) ||
+        _inFlight(_primary) ||
+        _inFlight(_secondary)) {
+      _sky.stop(canceled: false);
+      return;
+    }
+    if (!_sky.isAnimating) _sky.repeat();
+  }
+
+  void _onRouteStatus(AnimationStatus _) {
+    if (mounted) _syncSky();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final route = ModalRoute.of(context);
+    _route = route;
+    final nextPrimary = route?.animation;
+    final nextSecondary = route?.secondaryAnimation;
+    if (!identical(nextPrimary, _primary)) {
+      _primary?.removeStatusListener(_onRouteStatus);
+      _primary = nextPrimary;
+      _primary?.addStatusListener(_onRouteStatus);
+    }
+    if (!identical(nextSecondary, _secondary)) {
+      _secondary?.removeStatusListener(_onRouteStatus);
+      _secondary = nextSecondary;
+      _secondary?.addStatusListener(_onRouteStatus);
+    }
+    _syncSky();
   }
 
   @override
   void dispose() {
+    _primary?.removeStatusListener(_onRouteStatus);
+    _secondary?.removeStatusListener(_onRouteStatus);
     _sky.dispose();
     super.dispose();
   }
@@ -274,12 +317,10 @@ class ConstellationPainter extends CustomPainter {
       _sparkLinePaint.color = color.withValues(alpha: 0.6 * fade);
       canvas.drawLine(from, at, _sparkLinePaint);
       const sparkGlowRadius = 11.0;
-      _glowPaint.shader = RadialGradient(
-        colors: [
-          color.withValues(alpha: 0.34 * fade),
-          color.withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromCircle(center: at, radius: sparkGlowRadius));
+      _glowPaint.shader = ui.Gradient.radial(at, sparkGlowRadius, [
+        color.withValues(alpha: 0.34 * fade),
+        color.withValues(alpha: 0.0),
+      ]);
       canvas.drawCircle(at, sparkGlowRadius, _glowPaint);
       _dotPaint.color = color.withValues(alpha: 0.9 * fade);
       canvas.drawCircle(at, 1.8, _dotPaint);
@@ -294,15 +335,13 @@ class ConstellationPainter extends CustomPainter {
       final twinkle =
           0.5 + 0.5 * math.sin(2 * math.pi * (t * 3 * star.turns + star.phase));
       final glow = math.max(lit[i], 0.0);
-      final alpha = lerpDouble(0.34, 0.66, twinkle)! + 0.34 * glow;
+      final alpha = ui.lerpDouble(0.34, 0.66, twinkle)! + 0.34 * glow;
       if (glow > 0.05) {
         final haloRadius = star.radius + 9;
-        _glowPaint.shader = RadialGradient(
-          colors: [
-            color.withValues(alpha: 0.25 * glow),
-            color.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromCircle(center: points[i], radius: haloRadius));
+        _glowPaint.shader = ui.Gradient.radial(points[i], haloRadius, [
+          color.withValues(alpha: 0.25 * glow),
+          color.withValues(alpha: 0.0),
+        ]);
         canvas.drawCircle(points[i], haloRadius, _glowPaint);
       }
       _dotPaint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));

@@ -1,12 +1,145 @@
 part of '../settings_sheet.dart';
 
+/// Lightweight descriptor for one category on the Settings front page.
+/// Avoids instantiating all ~40 child rows, inline choice cards, and search
+/// keywords until a category is opened or a search query is entered.
+class _CategoryMeta {
+  const _CategoryMeta({
+    required this.id,
+    required this.icon,
+    required this.title,
+    this.summary,
+    this.badge = false,
+    this.onDirectTap,
+  });
+
+  final String id;
+  final IconData icon;
+  final String title;
+  final String? summary;
+  final bool badge;
+  final VoidCallback? onDirectTap;
+}
+
 extension _SettingsHome on SettingsSheet {
+  Map<String, _CategoryMeta> _homeCategories(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final items = <_CategoryMeta>[
+      _CategoryMeta(
+        id: 'appearance',
+        icon: Icons.palette_outlined,
+        title: l10n.appearance,
+        summary: nexThemePresetLabel(context, preferences.effectiveThemePreset),
+        onDirectTap: () => Navigator.push(
+          context,
+          NexPageRoute<void>(
+            builder: (_) => _ThemeScreen(preferences: preferences),
+          ),
+        ),
+      ),
+      if (!NexDesktopScope.isDesktop(context))
+        _CategoryMeta(
+          id: 'landscape',
+          icon: Icons.landscape_outlined,
+          title: l10n.settingsLandscape,
+          onDirectTap: LandscapeScene.values.length == 1
+              ? () => Navigator.push(
+                  context,
+                  NexPageRoute<void>(
+                    builder: (_) =>
+                        LandscapeScene.values.single.preview(preferences),
+                  ),
+                )
+              : null,
+        ),
+      _CategoryMeta(
+        id: 'language',
+        icon: Icons.translate,
+        title: l10n.settingsLanguageAndCalendar,
+        summary:
+            '${switch (preferences.locale?.languageCode) {
+              'en' => 'English',
+              'fa' => 'فارسی',
+              _ => l10n.languageSystem,
+            }} · ${preferences.solarCalendar ? l10n.calendarPersian : l10n.calendarGregorian}',
+      ),
+      _CategoryMeta(
+        id: 'capture',
+        icon: Icons.edit_note_outlined,
+        title: l10n.capture,
+      ),
+      _CategoryMeta(
+        id: 'gestures',
+        icon: Icons.swipe_outlined,
+        title: l10n.settingsGesturesAndMenus,
+        summary:
+            '${nexSwipeActionLabel(l10n, preferences.leadingAction)} · '
+            '${nexSwipeActionLabel(l10n, preferences.trailingAction)}',
+      ),
+      _CategoryMeta(
+        id: 'notifications',
+        icon: Icons.notifications_outlined,
+        title: l10n.settingsRemindersAndNotifications,
+        summary: preferences.dailyNudge
+            ? '${l10n.nudgeTitle} · ${TimeOfDay(hour: preferences.dailyNudgeMinutes ~/ 60, minute: preferences.dailyNudgeMinutes % 60).format(context)}'
+            : null,
+      ),
+      if (defaultTargetPlatform == TargetPlatform.android)
+        _CategoryMeta(
+          id: 'widgets',
+          icon: Icons.widgets_outlined,
+          title: l10n.widgetSettingsTitle,
+          summary: _widgetFilterSummary(l10n, preferences),
+          onDirectTap: () => Navigator.push(
+            context,
+            NexPageRoute<void>(
+              builder: (_) => WidgetSettingsScreen(
+                preferences: preferences,
+                services: services,
+              ),
+            ),
+          ),
+        ),
+      _CategoryMeta(
+        id: 'intelligence',
+        icon: Icons.auto_awesome_outlined,
+        title: l10n.intelligence,
+        summary: preferences.aiEnabled
+            ? nexProviderName(l10n, preferences.aiProvider.provider)
+            : l10n.intelligenceOff,
+      ),
+      _CategoryMeta(
+        id: 'security',
+        icon: Icons.shield_outlined,
+        title: l10n.settingsSecurityAndPrivacy,
+        summary: preferences.appLockEnabled
+            ? preferences.appLockBiometricOnly
+                  ? l10n.securityBiometric
+                  : l10n.securityDevicePasscode
+            : l10n.securityOff,
+      ),
+      _CategoryMeta(
+        id: 'data',
+        icon: Icons.import_export,
+        title: l10n.dataAndBackup,
+      ),
+      _CategoryMeta(
+        id: 'about',
+        icon: Icons.info_outline,
+        title: l10n.about,
+        summary: l10n.installedVersion(nexAppVersion),
+        badge: updates?.hasUpdate ?? false,
+      ),
+    ];
+    return {for (final item in items) item.id: item};
+  }
+
   /// Groups only the links, not the settings inside them. Search and
-  /// category navigation still use the same section definitions.
+  /// category navigation still build full section definitions on demand.
   List<Widget> _home(BuildContext context, AppLocalizations l10n) {
-    final sections = {
-      for (final section in _groups(context, l10n)) section.id: section,
-    };
+    final categories = _homeCategories(context, l10n);
 
     Widget card(List<String> ids, {String? heading}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -31,8 +164,8 @@ extension _SettingsHome on SettingsSheet {
           children: [
             for (final id in ids)
               _CategoryRow(
-                section: sections[id]!,
-                onTap: () => _open(context, sections[id]!),
+                category: categories[id]!,
+                onTap: () => _openCategory(context, categories[id]!),
               ),
           ],
         ),
@@ -44,8 +177,8 @@ extension _SettingsHome on SettingsSheet {
       card([
         'appearance',
         'language',
-        if (sections.containsKey('widgets')) 'widgets',
-        if (sections.containsKey('landscape')) 'landscape',
+        if (categories.containsKey('widgets')) 'widgets',
+        if (categories.containsKey('landscape')) 'landscape',
       ], heading: l10n.settingsPersonalization),
       card([
         'capture',
@@ -237,20 +370,20 @@ class _SettingsCard extends StatelessWidget {
 
 /// A category on the Settings front page.
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.section, required this.onTap});
+  const _CategoryRow({required this.category, required this.onTap});
 
-  final _Section section;
+  final _CategoryMeta category;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => KeyedSubtree(
-    key: ValueKey('settings-category-${section.id}'),
+    key: ValueKey('settings-category-${category.id}'),
     child: _Row(
-      icon: section.icon,
-      title: section.title,
-      value: section.summary,
-      badge: section.badge,
-      trailing: switch (section.id) {
+      icon: category.icon,
+      title: category.title,
+      value: category.summary,
+      badge: category.badge,
+      trailing: switch (category.id) {
         'landscape' => const LandscapeBetaBadge(),
         _ => null,
       },
@@ -374,9 +507,8 @@ class _Row extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: enabled ? 1 : 0.5,
-    child: ListTile(
+  Widget build(BuildContext context) {
+    final tile = ListTile(
       enabled: enabled,
       contentPadding: _rowPadding,
       leading: _IconTile(icon, badge: badge),
@@ -392,8 +524,9 @@ class _Row extends StatelessWidget {
               nexTick();
               onTap!();
             },
-    ),
-  );
+    );
+    return enabled ? tile : Opacity(opacity: 0.5, child: tile);
+  }
 }
 
 /// One setting that is simply on or off.
@@ -415,24 +548,22 @@ class _SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final callback = onChanged;
-    return Opacity(
-      opacity: callback == null ? 0.6 : 1,
-      child: NexSwitchTile(
-        contentPadding: _rowPadding,
-        secondary: _IconTile(icon),
-        title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle!),
-        value: value,
-        // A bump, not a tick: a switch is a thing changing state, not a
-        // selection moving across a set of options.
-        onChanged: callback == null
-            ? null
-            : (next) {
-                nexBump();
-                callback(next);
-              },
-      ),
+    final tile = NexSwitchTile(
+      contentPadding: _rowPadding,
+      secondary: _IconTile(icon),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      value: value,
+      // A bump, not a tick: a switch is a thing changing state, not a
+      // selection moving across a set of options.
+      onChanged: callback == null
+          ? null
+          : (next) {
+              nexBump();
+              callback(next);
+            },
     );
+    return callback == null ? Opacity(opacity: 0.6, child: tile) : tile;
   }
 }
 

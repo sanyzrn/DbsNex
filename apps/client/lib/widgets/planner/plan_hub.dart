@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -50,11 +50,13 @@ class PlanHub extends StatefulWidget {
     required this.services,
     this.initialPlanEntryId,
     this.clock,
+    this.diagnosticReadOnly = false,
   });
 
   final NexServices services;
   final String? initialPlanEntryId;
   final DateTime Function()? clock;
+  final bool diagnosticReadOnly;
 
   @override
   State<PlanHub> createState() => _PlanHubState();
@@ -87,6 +89,8 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   int _dataRevision = 0;
   int _coreLoadGen = 0;
   int _rangeLoadGen = 0;
+  Object? _byDayCacheKey;
+  Map<DateTime, List<PlanAgendaEntry>>? _byDayCache;
 
   Timer? _minuteTick;
   StreamSubscription<void>? _planChanges;
@@ -206,7 +210,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     final services = widget.services;
     final (from, to) = _dataWindow();
     try {
-      await services.releaseDueNotes();
+      if (!widget.diagnosticReadOnly) await services.releaseDueNotes();
       final (commitments, scheduled, notes) = await (
         services.commitments(),
         services.scheduledNotes(),
@@ -265,21 +269,54 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     List<PlanModuleDue> moduleDues, {
     required DateTime from,
     required DateTime to,
-  }) => buildPlanCalendarEntries(
-    PlanCalendarData(
-      commitments: _commitments,
-      moduleDues: moduleDues,
-      scheduledNotes: _scheduledNotes,
-      reminderNotes: _notes,
-      archiveReturns: _notes,
-      dailyNudgeEnabled: widget.services.preferences.dailyNudge,
-      dailyNudgeMinutes: widget.services.preferences.dailyNudgeMinutes,
-      dailyNudgeMemories: widget.services.preferences.dailyNudgeMemories,
-    ),
-    from: from,
-    to: to,
-    now: _now,
-  );
+  }) {
+    final prefs = widget.services.preferences;
+    final now = _now;
+    final nowMinute =
+        (now.year * 100000000) +
+        (now.month * 1000000) +
+        (now.day * 10000) +
+        (now.hour * 100) +
+        now.minute;
+    final key = (
+      from,
+      to,
+      _dataRevision,
+      identityHashCode(moduleDues),
+      moduleDues.length,
+      prefs.dailyNudge,
+      prefs.dailyNudgeMinutes,
+      prefs.dailyNudgeMemories,
+      nowMinute,
+    );
+    if (_byDayCacheKey == key && _byDayCache != null) return _byDayCache!;
+    final Map<DateTime, List<PlanAgendaEntry>> built;
+    if (_commitments.isEmpty &&
+        _scheduledNotes.isEmpty &&
+        _notes.isEmpty &&
+        moduleDues.isEmpty &&
+        !prefs.dailyNudge) {
+      built = const <DateTime, List<PlanAgendaEntry>>{};
+    } else {
+      built = buildPlanCalendarEntries(
+        PlanCalendarData(
+          commitments: _commitments,
+          moduleDues: moduleDues,
+          scheduledNotes: _scheduledNotes,
+          reminderNotes: _notes,
+          archiveReturns: _notes,
+          dailyNudgeEnabled: prefs.dailyNudge,
+          dailyNudgeMinutes: prefs.dailyNudgeMinutes,
+          dailyNudgeMemories: prefs.dailyNudgeMemories,
+        ),
+        from: from,
+        to: to,
+        now: now,
+      );
+    }
+    _byDayCacheKey = key;
+    return _byDayCache = built;
+  }
 
   void _selectDay(
     DateTime day, {

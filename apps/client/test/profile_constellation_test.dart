@@ -80,4 +80,59 @@ void main() {
     // The repeating sky is gone, so the test can end.
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('pauses sky animation while its route is sliding in or out', (
+    tester,
+  ) async {
+    ProfileConstellation.enabled = true;
+    addTearDown(() => ProfileConstellation.enabled = false);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: nav,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: SizedBox.expand()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    nav.currentState!.push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 300),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        pageBuilder: (_, _, _) => const Scaffold(
+          body: SizedBox(
+            width: 300,
+            height: 120,
+            child: ProfileConstellation(name: 'Saeed', color: Colors.black),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    final painter =
+        tester.widget<CustomPaint>(sky()).painter! as ConstellationPainter;
+    final atPush = painter.sky.value;
+    // Mid-entrance: constellation stays paused so it does not repaint at 120 Hz.
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(painter.sky.value, atPush);
+
+    // Once the route finishes entering, motion starts cleanly.
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final afterSettle = painter.sky.value;
+    expect(afterSettle, greaterThan(atPush));
+
+    // Mid-exit: pauses again until gone.
+    nav.currentState!.pop();
+    await tester.pump();
+    final atPop = painter.sky.value;
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(painter.sky.value, atPop);
+
+    await tester.pumpAndSettle();
+  });
 }

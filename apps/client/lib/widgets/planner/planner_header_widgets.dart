@@ -301,9 +301,7 @@ extension _PlanHubCards on _PlanHubState {
       child: InkWell(
         borderRadius: BorderRadius.circular(NexRadius.md),
         onTap: () => _selectDay(day),
-        child: AnimatedContainer(
-          duration: NexMotion.of(context, NexMotion.standard),
-          curve: NexMotion.curve,
+        child: Container(
           constraints: const BoxConstraints(minHeight: nexMinTapTarget),
           margin: const EdgeInsets.symmetric(horizontal: 2),
           padding: const EdgeInsets.symmetric(vertical: NexSpacing.xs + 2),
@@ -365,6 +363,8 @@ extension _PlanHubCards on _PlanHubState {
     );
   }
 
+  static final _weekdayFormats = <String, DateFormat>{};
+
   Widget _compactPulseRow(
     BuildContext context, {
     required AppLocalizations l10n,
@@ -375,11 +375,14 @@ extension _PlanHubCards on _PlanHubState {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
-    final weekday = DateFormat.EEEE(locale).format(_selected);
-    final primaryNum = _solar ? nexPersianDate(_selected).day : _selected.day;
-    final primaryMonth = _solar
+    final weekday = (_weekdayFormats[locale] ??= DateFormat.EEEE(
+      locale,
+    )).format(_selected);
+    final persianSelected = _solar ? nexPersianDate(_selected) : null;
+    final primaryNum = persianSelected?.day ?? _selected.day;
+    final primaryMonth = persianSelected != null
         ? nexCalendarMonthName(
-            nexPersianDate(_selected).month,
+            persianSelected.month,
             solar: true,
             persian: persian,
           )

@@ -1,20 +1,20 @@
 part of 'landscape.dart';
 
 extension _Water on _Scene {
+  static final _lakeClip = Path()
+    ..moveTo(50, 350)
+    ..quadraticBezierTo(298, 362, 480, 356)
+    ..quadraticBezierTo(600, 354, 814, 350)
+    ..lineTo(814, 485)
+    ..lineTo(50, 485)
+    ..close();
+
   void lake(Color haze, Color deep) {
     final water = tone(0x224779, 0x379cb3, 0xc16e79);
     c.save();
     depth(10);
     // Keep the far edge tucked behind the last ridge at every tilt.
-    c.clipPath(
-      Path()
-        ..moveTo(50, 350)
-        ..quadraticBezierTo(298, 362, 480, 356)
-        ..quadraticBezierTo(600, 354, 814, 350)
-        ..lineTo(814, 485)
-        ..lineTo(50, 485)
-        ..close(),
-    );
+    c.clipPath(_lakeClip);
     gradient(
       350,
       423,

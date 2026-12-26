@@ -112,16 +112,16 @@ class SettingsSheet extends StatelessWidget {
   /// Opens a category. One that holds a single screen opens that screen
   /// directly: a page whose only content is a link to another page is a
   /// tap that shows nothing.
-  void _open(BuildContext context, _Section section) {
-    if (section.children case [_Row(:final onTap?)]) {
-      onTap();
+  void _openCategory(BuildContext context, _CategoryMeta category) {
+    if (category.onDirectTap case final tap?) {
+      tap();
       return;
     }
     unawaited(
       Navigator.push(
         context,
         NexPageRoute<void>(
-          builder: (_) => _SettingsCategoryScreen(sheet: this, id: section.id),
+          builder: (_) => _SettingsCategoryScreen(sheet: this, id: category.id),
         ),
       ),
     );
