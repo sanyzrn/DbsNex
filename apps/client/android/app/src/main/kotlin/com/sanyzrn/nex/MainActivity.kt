@@ -62,6 +62,12 @@ open class MainActivity : FlutterFragmentActivity() {
         // splash's own background still follows the qualifier — the
         // handoff is the part that is ours.
         if (isChosenNight()) window.setBackgroundDrawableResource(android.R.color.black)
+        if (!closesAfterShare) NexDisplayRefreshRate.apply(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!closesAfterShare) NexDisplayRefreshRate.apply(this)
     }
 
     /** Night on its own, not Soft Dark following the system's dark mode. */

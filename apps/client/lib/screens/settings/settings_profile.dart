@@ -21,6 +21,19 @@ class _SettingsLanding extends StatefulWidget {
 
 class _SettingsLandingState extends State<_SettingsLanding> {
   final _homeScroll = ScrollController(keepScrollOffset: false);
+  late Listenable _listenable = _buildListenable();
+
+  Listenable _buildListenable() =>
+      Listenable.merge([widget.sheet.preferences, ?widget.sheet.updates]);
+
+  @override
+  void didUpdateWidget(covariant _SettingsLanding oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.sheet.preferences, widget.sheet.preferences) ||
+        !identical(oldWidget.sheet.updates, widget.sheet.updates)) {
+      _listenable = _buildListenable();
+    }
+  }
 
   @override
   void dispose() {
@@ -58,7 +71,7 @@ class _SettingsLandingState extends State<_SettingsLanding> {
             children: [
               Expanded(
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([preferences, ?sheet.updates]),
+                  listenable: _listenable,
                   builder: (context, _) => NexScrollFrame(
                     cardInset: _settingsCardInset,
                     child: ListView(

@@ -47,6 +47,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// How much each shelf holds, said on its tile; null until counted.
   LibraryShelfCounts? _counts;
   int? _followingCount;
+  LibraryShelfCounts? _pendingCounts;
+  int? _pendingFollowing;
+  bool _commitScheduled = false;
 
   NexServices get services => widget.services;
   NexPreferences get preferences => widget.preferences;
@@ -58,14 +61,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
     unawaited(_countFollowing());
   }
 
+  /// Coalesces shelf and following count updates that land in the same turn
+  /// into one rebuild without blocking SQLite counts on filesystem I/O.
+  void _scheduleCommit() {
+    if (_commitScheduled) return;
+    _commitScheduled = true;
+    scheduleMicrotask(() {
+      _commitScheduled = false;
+      if (!mounted) return;
+      final nextCounts = _pendingCounts ?? _counts;
+      final nextFollowing = _pendingFollowing ?? _followingCount;
+      _pendingCounts = null;
+      _pendingFollowing = null;
+      if (nextCounts == _counts && nextFollowing == _followingCount) return;
+      setState(() {
+        _counts = nextCounts;
+        _followingCount = nextFollowing;
+      });
+    });
+  }
+
   Future<void> _count() async {
     try {
       final counts = await services.worker.libraryShelfCounts();
-      if (!mounted) return;
-      // A sub-page that closed without a change must not repaint these
-      // tiles mid pop-transition; equal records need no second reading.
-      if (_counts == counts) return;
-      setState(() => _counts = counts);
+      if (!mounted || _counts == counts) return;
+      _pendingCounts = counts;
+      _scheduleCommit();
     } catch (_) {
       // The tiles still open their pages; only the counts are missing.
     }
@@ -76,7 +97,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
       await services.following.open();
       final count = services.following.sources.length;
       if (!mounted || _followingCount == count) return;
-      setState(() => _followingCount = count);
+      _pendingFollowing = count;
+      _scheduleCommit();
     } catch (_) {
       // The tile still opens Following; only the count is missing.
     }

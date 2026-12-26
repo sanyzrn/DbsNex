@@ -269,6 +269,8 @@ class _NexSwipeBackState extends State<_NexSwipeBack>
 
   @override
   void dispose() {
+    _primary.removeStatusListener(_onRouteStatus);
+    _secondary.removeStatusListener(_onRouteStatus);
     _settle.dispose();
     super.dispose();
   }
@@ -295,14 +297,32 @@ class _NexSwipeBackState extends State<_NexSwipeBack>
   Animation<double> _primary = kAlwaysCompleteAnimation;
   Animation<double> _secondary = kAlwaysDismissedAnimation;
   Listenable _routeAnimations = Listenable.merge(const []);
+  bool _wasMoving = false;
+
+  void _onRouteStatus(AnimationStatus _) {
+    final next = _moving;
+    if (next == _wasMoving || !mounted) return;
+    setState(() => _wasMoving = next);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    _primary = route?.animation ?? kAlwaysCompleteAnimation;
-    _secondary = route?.secondaryAnimation ?? kAlwaysDismissedAnimation;
-    _routeAnimations = Listenable.merge([_primary, _secondary]);
+    final nextPrimary = route?.animation ?? kAlwaysCompleteAnimation;
+    final nextSecondary =
+        route?.secondaryAnimation ?? kAlwaysDismissedAnimation;
+    if (!identical(nextPrimary, _primary) ||
+        !identical(nextSecondary, _secondary)) {
+      _primary.removeStatusListener(_onRouteStatus);
+      _secondary.removeStatusListener(_onRouteStatus);
+      _primary = nextPrimary;
+      _secondary = nextSecondary;
+      _primary.addStatusListener(_onRouteStatus);
+      _secondary.addStatusListener(_onRouteStatus);
+      _routeAnimations = Listenable.merge([_primary, _secondary]);
+    }
+    _wasMoving = _moving;
   }
 
   /// Whether something is on screen beside this page right now, so that being
@@ -382,11 +402,14 @@ class _NexSwipeBackState extends State<_NexSwipeBack>
 
   @override
   Widget build(BuildContext context) {
-    final surface = ListenableBuilder(
-      listenable: _routeAnimations,
-      builder: (context, child) =>
-          NexRouteBackground.surface(context, moving: _moving, child: child!),
-      child: widget.child,
+    _wasMoving = _moving;
+    // Isolate the page in its own RepaintBoundary so route transitions and
+    // patterned backdrop repaints never re-record the destination page.
+    final surface = NexRouteBackground.surface(
+      context,
+      moving: _wasMoving,
+      repaint: _routeAnimations,
+      child: RepaintBoundary(child: widget.child),
     );
     if (!widget.enabled) return surface;
     return GestureDetector(

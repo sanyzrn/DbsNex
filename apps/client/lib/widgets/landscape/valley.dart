@@ -148,6 +148,25 @@ class _Terrain {
 }
 
 extension _Valley on _Scene {
+  static final _farBank = Path()
+    ..moveTo(175, 372)
+    ..quadraticBezierTo(287, 373, 370, 395);
+
+  static final _cabinFront = Path()
+    ..moveTo(-37, 0)
+    ..lineTo(-37, -23)
+    ..lineTo(-16, -45)
+    ..lineTo(5, -23)
+    ..lineTo(5, 0)
+    ..close();
+
+  static final _cabinRoof = Path()
+    ..moveTo(-18, -47)
+    ..lineTo(22, -47)
+    ..lineTo(45, -20)
+    ..lineTo(3, -20)
+    ..close();
+
   void valley() {
     final deep = tone(0x0c2043, 0x0c4350, 0x242342);
     final haze = tone(0x49659f, 0xb5dcd9, 0xffaa8d);
@@ -185,7 +204,7 @@ extension _Valley on _Scene {
           _fade(haze, .38 + fog * .42),
         ]);
       }
-      if (i == 3) {
+      if (i == 3 && 1 - day > .001) {
         for (int j = 0; j < 54; j++) {
           final x = 535 + (j * 193) % 335,
               y = 332 - (x - 535) * .16 + 6 * sin(j * 68);
@@ -224,9 +243,7 @@ extension _Valley on _Scene {
     c.drawPath(land.pineLight, ink(_fade(rim, .28 + .51 * frost)));
     // The far bank has a thin, luminous waterline.
     c.drawPath(
-      Path()
-        ..moveTo(175, 372)
-        ..quadraticBezierTo(287, 373, 370, 395),
+      _farBank,
       ink(_fade(horizon, .52))
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
@@ -384,7 +401,7 @@ extension _Valley on _Scene {
     ellipse(0, 0, 58, 6, _fade(dark, .56));
     rect(19, -48, 7, 24, dark);
     rect(18, -50, 9, 3, dark);
-    poly([-37, 0, -37, -23, -16, -45, 5, -23, 5, 0], timber);
+    c.drawPath(_cabinFront, ink(timber));
     rect(4, -24, 35, 24, dark);
     for (int i = 1; i <= 5; i++) {
       line(-36, -4.0 * i, 3, -4.0 * i, .72, _fade(dark, .58));
@@ -394,7 +411,7 @@ extension _Valley on _Scene {
       tone(0x6384a2, 0xe7f1fa, 0xffd6c2),
       frost,
     );
-    poly([-18, -47, 22, -47, 45, -20, 3, -20], roof);
+    c.drawPath(_cabinRoof, ink(roof));
     for (int i = 0; i < 7; i++) {
       line(-15 + i * 5.0, -45, 5 + i * 5.0, -21, .9, _fade(dark, .4));
     }

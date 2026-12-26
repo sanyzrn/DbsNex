@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../tokens/nex_tokens.dart';
 
@@ -53,22 +56,18 @@ class NexModuleTabs<T> extends StatelessWidget {
     );
     final foreground = Material(
       type: MaterialType.transparency,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, tab) in tabs.indexed)
-              Expanded(
-                child: _TabButton<T>(
-                  tab: tab,
-                  tabKey: keyFor?.call(tab.value),
-                  selected: i == index,
-                  onChanged: onChanged,
-                  radius: radius,
-                ),
-              ),
-          ],
-        ),
+      child: _EqualTabRow(
+        textDirection: Directionality.of(context),
+        children: [
+          for (final (i, tab) in tabs.indexed)
+            _TabButton<T>(
+              tab: tab,
+              tabKey: keyFor?.call(tab.value),
+              selected: i == index,
+              onChanged: onChanged,
+              radius: radius,
+            ),
+        ],
       ),
     );
 
@@ -134,6 +133,89 @@ class NexModuleTabs<T> extends StatelessWidget {
       },
     );
   }
+}
+
+class _TabRowParentData extends ContainerBoxParentData<RenderBox> {}
+
+/// Equal-width, equal-height tab row without [IntrinsicHeight]'s dry-layout pass.
+class _EqualTabRow extends MultiChildRenderObjectWidget {
+  const _EqualTabRow({required this.textDirection, required super.children});
+
+  final TextDirection textDirection;
+
+  @override
+  _RenderEqualTabRow createRenderObject(BuildContext context) =>
+      _RenderEqualTabRow(textDirection);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderEqualTabRow renderObject,
+  ) {
+    renderObject.textDirection = textDirection;
+  }
+}
+
+class _RenderEqualTabRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _TabRowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _TabRowParentData> {
+  _RenderEqualTabRow(this._textDirection);
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _TabRowParentData) {
+      child.parentData = _TabRowParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final count = childCount;
+    final width = constraints.maxWidth;
+    if (count == 0) {
+      size = constraints.smallest;
+      return;
+    }
+    final cellWidth = width / count;
+    final loose = BoxConstraints(
+      minWidth: cellWidth,
+      maxWidth: cellWidth,
+      minHeight: constraints.minHeight,
+      maxHeight: constraints.maxHeight,
+    );
+    var maxHeight = 0.0;
+    for (var c = firstChild; c != null; c = childAfter(c)) {
+      c.layout(loose, parentUsesSize: true);
+      maxHeight = math.max(maxHeight, c.size.height);
+    }
+    final tight = BoxConstraints.tightFor(width: cellWidth, height: maxHeight);
+    final rtl = _textDirection == TextDirection.rtl;
+    var index = 0;
+    for (var c = firstChild; c != null; c = childAfter(c), index++) {
+      if (c.size.height != maxHeight) {
+        c.layout(tight, parentUsesSize: true);
+      }
+      final slot = rtl ? count - 1 - index : index;
+      (c.parentData! as _TabRowParentData).offset = Offset(slot * cellWidth, 0);
+    }
+    size = constraints.constrain(Size(width, maxHeight));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 class _TabButton<T> extends StatelessWidget {

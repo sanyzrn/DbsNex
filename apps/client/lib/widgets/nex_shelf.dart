@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 /// The pieces the redesigned pages share: tiles in a tool's own colour, two
@@ -101,23 +102,124 @@ Widget nexShelfPairs(List<Widget> tiles) => Column(
     for (var i = 0; i < tiles.length; i += 2)
       Padding(
         padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: tiles[i]),
-              // An odd one out takes the whole row rather than leaving a
-              // hole beside it.
-              if (i + 1 < tiles.length) ...[
-                const SizedBox(width: 12),
-                Expanded(child: tiles[i + 1]),
-              ],
-            ],
-          ),
-        ),
+        child: i + 1 < tiles.length
+            ? _EqualHeightPair(gap: 12, children: [tiles[i], tiles[i + 1]])
+            // An odd one out takes the whole row rather than leaving a
+            // hole beside it.
+            : SizedBox(width: double.infinity, child: tiles[i]),
       ),
   ],
 );
+
+class _ShelfPairParentData extends ContainerBoxParentData<RenderBox> {}
+
+/// Two side-by-side shelf tiles stretched to the taller tile's height without
+/// running [IntrinsicHeight]'s recursive dry-layout pass on every tile.
+class _EqualHeightPair extends MultiChildRenderObjectWidget {
+  const _EqualHeightPair({required this.gap, required super.children});
+
+  final double gap;
+
+  @override
+  _RenderEqualHeightPair createRenderObject(BuildContext context) =>
+      _RenderEqualHeightPair(gap, Directionality.of(context));
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderEqualHeightPair renderObject,
+  ) {
+    renderObject
+      ..gap = gap
+      ..textDirection = Directionality.of(context);
+  }
+}
+
+class _RenderEqualHeightPair extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _ShelfPairParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _ShelfPairParentData> {
+  _RenderEqualHeightPair(this._gap, this._textDirection);
+
+  double _gap;
+  set gap(double value) {
+    if (_gap == value) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _ShelfPairParentData) {
+      child.parentData = _ShelfPairParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final first = firstChild;
+    final second = first == null ? null : childAfter(first);
+    if (first == null) {
+      size = constraints.smallest;
+      return;
+    }
+    final width = constraints.maxWidth;
+    if (second == null) {
+      first.layout(
+        BoxConstraints(
+          minWidth: width,
+          maxWidth: width,
+          minHeight: constraints.minHeight,
+          maxHeight: constraints.maxHeight,
+        ),
+        parentUsesSize: true,
+      );
+      (first.parentData! as _ShelfPairParentData).offset = Offset.zero;
+      size = constraints.constrain(Size(width, first.size.height));
+      return;
+    }
+    final cellWidth = math.max(0.0, (width - _gap) / 2);
+    final loose = BoxConstraints(
+      minWidth: cellWidth,
+      maxWidth: cellWidth,
+      minHeight: constraints.minHeight,
+      maxHeight: constraints.maxHeight,
+    );
+    first.layout(loose, parentUsesSize: true);
+    second.layout(loose, parentUsesSize: true);
+    final height = math.max(first.size.height, second.size.height);
+    final tight = BoxConstraints.tightFor(width: cellWidth, height: height);
+    if (first.size.height != height) first.layout(tight, parentUsesSize: true);
+    if (second.size.height != height) {
+      second.layout(tight, parentUsesSize: true);
+    }
+    final rtl = _textDirection == TextDirection.rtl;
+    (first.parentData! as _ShelfPairParentData).offset = Offset(
+      rtl ? cellWidth + _gap : 0,
+      0,
+    );
+    (second.parentData! as _ShelfPairParentData).offset = Offset(
+      rtl ? 0 : cellWidth + _gap,
+      0,
+    );
+    size = constraints.constrain(Size(width, height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
 
 class NexShelfTile extends StatelessWidget {
   const NexShelfTile({

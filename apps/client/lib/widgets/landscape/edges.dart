@@ -69,7 +69,7 @@ class LandscapeEdges {
       TileMode.clamp,
       TileMode.clamp,
       Matrix4.diagonal3Values(pixel, pixel, 1).storage,
-      filterQuality: FilterQuality.medium,
+      filterQuality: FilterQuality.low,
     );
     canvas.save();
     // The wider scene is centered around the original viewport.
@@ -96,13 +96,11 @@ class LandscapeEdges {
       canvas.drawRect(local(rect), paint);
     } else {
       paint.color = Colors.white.withValues(alpha: _opacity);
-      canvas.drawDRRect(
-        RRect.fromRectAndRadius(local(rect), Radius.zero),
-        RRect.fromRectAndCorners(
-          local(hole.outerRect),
-          topLeft: hole.tlRadius,
-          topRight: hole.trRadius,
-        ),
+      _drawExteriorMargin(
+        canvas,
+        local(rect),
+        local(hole.outerRect),
+        hole.tlRadius,
         paint,
       );
     }
@@ -142,13 +140,6 @@ class _SkyEdges extends CustomPainter {
     if (bottom <= pixel || width <= 2 * pixel) return;
     final outer = Rect.fromLTRB(-side, -dy / scale, width + side, bottom);
     final inner = Rect.fromLTRB(pixel, pixel, width - pixel, bottom);
-    void drawMargin(Rect outer, Rect inner, Radius corner, Paint paint) {
-      canvas.drawDRRect(
-        RRect.fromRectAndRadius(outer, Radius.zero),
-        RRect.fromRectAndCorners(inner, topLeft: corner, topRight: corner),
-        paint,
-      );
-    }
 
     canvas.save();
     // Both layers use exactly the same page coordinates as the transformed
@@ -180,7 +171,8 @@ class _SkyEdges extends CustomPainter {
         rect.right / sx,
         rect.bottom / sy,
       );
-      drawMargin(
+      _drawExteriorMargin(
+        canvas,
         rescale(outer),
         rescale(inner),
         Radius.elliptical(radius / sx, radius / sy),
@@ -199,4 +191,57 @@ class _SkyEdges extends CustomPainter {
       dy != old.dy ||
       radius != old.radius ||
       blur != old.blur;
+}
+
+/// Paints `outer \ inner` (where [inner] has rounded top corners and square
+/// bottom corners) as three disjoint edge rects plus two small corner
+/// spandrels. Avoids a full-width `drawDRRect` stencil pass on Impeller while
+/// shading identical pixels with zero overlap.
+void _drawExteriorMargin(
+  Canvas canvas,
+  Rect outer,
+  Rect inner,
+  Radius corner,
+  Paint paint,
+) {
+  if (inner.top > outer.top) {
+    canvas.drawRect(
+      Rect.fromLTRB(outer.left, outer.top, outer.right, inner.top),
+      paint,
+    );
+  }
+  if (inner.left > outer.left) {
+    canvas.drawRect(
+      Rect.fromLTRB(outer.left, inner.top, inner.left, outer.bottom),
+      paint,
+    );
+  }
+  if (outer.right > inner.right) {
+    canvas.drawRect(
+      Rect.fromLTRB(inner.right, inner.top, outer.right, outer.bottom),
+      paint,
+    );
+  }
+  final rx = min(corner.x, inner.width / 2);
+  final ry = min(corner.y, inner.height);
+  if (rx <= 0 || ry <= 0) return;
+  final arc = Radius.elliptical(rx, ry);
+  final spandrels = Path()
+    ..moveTo(inner.left, inner.top)
+    ..lineTo(inner.left + rx, inner.top)
+    ..arcToPoint(
+      Offset(inner.left, inner.top + ry),
+      radius: arc,
+      clockwise: false,
+    )
+    ..close()
+    ..moveTo(inner.right, inner.top)
+    ..lineTo(inner.right, inner.top + ry)
+    ..arcToPoint(
+      Offset(inner.right - rx, inner.top),
+      radius: arc,
+      clockwise: false,
+    )
+    ..close();
+  canvas.drawPath(spandrels, paint);
 }

@@ -375,7 +375,9 @@ class _NativeScenePainter extends SnapshotPainter {
       ..drawImage(
         image,
         Offset.zero,
-        Paint()..filterQuality = FilterQuality.medium,
+        // Drawn at 1:1 native pixel density; bilinear filtering avoids
+        // generating a full GPU mipmap pyramid on the first held frame.
+        Paint()..filterQuality = FilterQuality.low,
       )
       ..restore();
   }
@@ -631,23 +633,35 @@ class _Scene extends _Sunlight {
     return p;
   }
 
-  void rect(double x, double y, double w, double h, Color color) =>
-      c.drawRect(Rect.fromLTWH(x, y, w, h), ink(color));
-  void disc(double x, double y, double r, Color color) =>
-      c.drawCircle(Offset(x, y), r, ink(color));
-  void ellipse(double x, double y, double rx, double ry, Color color) =>
-      c.drawOval(
-        Rect.fromCenter(center: Offset(x, y), width: 2 * rx, height: 2 * ry),
-        ink(color),
-      );
-  void line(double x, double y, double x1, double y1, double w, Color color) =>
-      c.drawLine(
-        Offset(x, y),
-        Offset(x1, y1),
-        ink(color)
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = w,
-      );
+  void rect(double x, double y, double w, double h, Color color) {
+    if (color.a <= 0.001) return;
+    c.drawRect(Rect.fromLTWH(x, y, w, h), ink(color));
+  }
+
+  void disc(double x, double y, double r, Color color) {
+    if (color.a <= 0.001) return;
+    c.drawCircle(Offset(x, y), r, ink(color));
+  }
+
+  void ellipse(double x, double y, double rx, double ry, Color color) {
+    if (color.a <= 0.001) return;
+    c.drawOval(
+      Rect.fromCenter(center: Offset(x, y), width: 2 * rx, height: 2 * ry),
+      ink(color),
+    );
+  }
+
+  void line(double x, double y, double x1, double y1, double w, Color color) {
+    if (color.a <= 0.001) return;
+    c.drawLine(
+      Offset(x, y),
+      Offset(x1, y1),
+      ink(color)
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = w,
+    );
+  }
+
   void gradient(
     double a,
     double b,
@@ -670,6 +684,7 @@ class _Scene extends _Sunlight {
   }
 
   void glow(double x, double y, double radius, Color color) {
+    if (color.a <= 0.001) return;
     c.drawCircle(
       Offset(x, y),
       radius,
