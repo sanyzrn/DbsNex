@@ -661,6 +661,7 @@ class _Scene extends _Sunlight {
         ..strokeWidth = w,
     );
   }
+
   void gradient(
     double a,
     double b,

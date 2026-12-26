@@ -375,8 +375,9 @@ extension _PlanHubCards on _PlanHubState {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
-    final weekday = (_weekdayFormats[locale] ??= DateFormat.EEEE(locale))
-        .format(_selected);
+    final weekday = (_weekdayFormats[locale] ??= DateFormat.EEEE(
+      locale,
+    )).format(_selected);
     final persianSelected = _solar ? nexPersianDate(_selected) : null;
     final primaryNum = persianSelected?.day ?? _selected.day;
     final primaryMonth = persianSelected != null

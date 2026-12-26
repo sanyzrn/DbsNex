@@ -279,10 +279,10 @@ class _MediaTileState extends State<_MediaTile> {
     final radius = BorderRadius.circular(
       NexCardAppearance.of(context).radiusFor(NexRadius.xl),
     );
-    // Inset the photo by 1 physical pixel (underneath the tile border) so the
-    // outer antialiased clip never blends an unshaded bright photo pixel at
-    // fractional scroll positions — avoiding a per-tile GPU saveLayer on every
-    // scroll frame.
+    // Scissor-clip the photo paint by 1 physical pixel (underneath the tile
+    // border) while preserving its full-tile layout bounds. This keeps the
+    // outer antialiased clip from blending an unshaded bright photo pixel at
+    // fractional scroll positions without paying for a per-tile GPU saveLayer.
     final photoInset = 1.0 / MediaQuery.devicePixelRatioOf(context);
     final tile = ClipRRect(
       clipBehavior: Clip.antiAlias,
@@ -310,11 +310,9 @@ class _MediaTileState extends State<_MediaTile> {
                     fit: StackFit.expand,
                     children: [
                       ColoredBox(color: widget.tint.withValues(alpha: 0.18)),
-                      Positioned.fill(
-                        top: photoInset,
-                        bottom: photoInset,
-                        left: photoInset,
-                        right: photoInset,
+                      ClipRect(
+                        clipBehavior: Clip.hardEdge,
+                        clipper: _PhysicalInsetClipper(photoInset),
                         child: NexCardPart.media.wrap(context, picture),
                       ),
                       // A fall-off at the top for the mark and a deeper one at
@@ -538,4 +536,20 @@ class _PlayBadge extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _PhysicalInsetClipper extends CustomClipper<Rect> {
+  const _PhysicalInsetClipper(this.inset);
+  final double inset;
+
+  @override
+  Rect getClip(Size size) {
+    final dx = inset.clamp(0.0, size.width / 2);
+    final dy = inset.clamp(0.0, size.height / 2);
+    return Rect.fromLTRB(dx, dy, size.width - dx, size.height - dy);
+  }
+
+  @override
+  bool shouldReclip(_PhysicalInsetClipper oldClipper) =>
+      oldClipper.inset != inset;
 }

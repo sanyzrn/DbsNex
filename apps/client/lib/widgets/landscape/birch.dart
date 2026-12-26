@@ -94,12 +94,10 @@ extension _Birch on _Scene {
     ..close();
 
   void pathToCabin(Color earth, Color haze) {
-    gradient(
-      372,
-      500,
-      [_fade(haze, .56), _fade(earth, .22)],
-      path: _cabinTrail,
-    );
+    gradient(372, 500, [
+      _fade(haze, .56),
+      _fade(earth, .22),
+    ], path: _cabinTrail);
     if (home) return;
     final random = Random(229);
     for (int i = 0; i < 110; i++) {

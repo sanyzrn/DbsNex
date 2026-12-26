@@ -170,10 +170,7 @@ void main() {
         expect(
           tester
               .widget<SnapshotWidget>(
-                find.descendant(
-                  of: sky,
-                  matching: find.byType(SnapshotWidget),
-                ),
+                find.descendant(of: sky, matching: find.byType(SnapshotWidget)),
               )
               .controller
               .allowSnapshotting,

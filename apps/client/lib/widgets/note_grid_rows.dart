@@ -429,3 +429,35 @@ class _AdaptiveGridLayout extends SliverGridLayout {
     return offsets[lastRow] + heights[lastRow];
   }
 }
+
+/// Grid columns follow the actual sliver width without rebuilding on scroll.
+class NexGridColumnsDelegate extends SliverGridDelegate {
+  const NexGridColumnsDelegate({
+    required this.metrics,
+    required this.mainAxisExtent,
+    this.rows,
+  });
+
+  final NexGridMetrics metrics;
+  final double mainAxisExtent;
+  final NexGridRows? rows;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) =>
+      rows?._layoutFor(
+        constraints.crossAxisExtent,
+        axisDirectionIsReversed(constraints.crossAxisDirection),
+      ) ??
+      SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: metrics.columnsFor(constraints.crossAxisExtent),
+        mainAxisExtent: mainAxisExtent,
+        crossAxisSpacing: NexSpacing.sm,
+        mainAxisSpacing: NexSpacing.sm,
+      ).getLayout(constraints);
+
+  @override
+  bool shouldRelayout(NexGridColumnsDelegate oldDelegate) =>
+      !identical(oldDelegate.metrics, metrics) ||
+      oldDelegate.mainAxisExtent != mainAxisExtent ||
+      !identical(oldDelegate.rows, rows);
+}

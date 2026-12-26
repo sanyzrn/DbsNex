@@ -4,8 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Smoother display refresh rate** — On Android devices with multiple refresh-rate modes (90/120 Hz), Nex now requests the display's highest smooth refresh rate while respecting Battery Saver and your system refresh-rate limit.
-- **Faster page & note opening** — Opening Settings, Plan, Library, and note details now skips unnecessary first-frame work and avoids repainting pages while sliding, reducing opening hitches and keeping scrolling smoother — including with Landscape on and across photo tiles.
+## v2.14.4
+
+- **Smoother Android refresh rate** — On Android devices with multiple refresh-rate modes (90/120 Hz), Nex now requests the display's highest smooth refresh rate while respecting Battery Saver and your system refresh-rate limit.
+- **Faster page & note opening** — Opening Settings, Plan, Library, and note details now skips unnecessary first-frame work and avoids repainting pages while sliding, reducing opening hitches.
+- **Smoother scrolling & depth transitions** — Home scrolling stays steadier with Landscape on and across photo tiles, and opening or closing note details does less redundant graphics work.
 
 ## v2.14.3
 

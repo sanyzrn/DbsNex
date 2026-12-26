@@ -340,9 +340,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
     return true;
   }
 
-  void _applyBatch(
-    Map<String, ({List<ModuleDue> dues, bool failed})> updates,
-  ) {
+  void _applyBatch(Map<String, ({List<ModuleDue> dues, bool failed})> updates) {
     if (updates.isEmpty) return;
     var changed = false;
     for (final entry in updates.entries) {

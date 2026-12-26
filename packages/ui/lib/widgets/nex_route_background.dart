@@ -112,11 +112,7 @@ class _RenderRouteBackground extends RenderProxyBox {
     super.detach();
   }
 
-  void update(
-    NexRouteBackground background,
-    bool moving,
-    Listenable? repaint,
-  ) {
+  void update(NexRouteBackground background, bool moving, Listenable? repaint) {
     final backgroundChanged =
         _background.anchor != background.anchor ||
         _background.base != background.base ||

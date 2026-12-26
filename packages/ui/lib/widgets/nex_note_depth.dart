@@ -9,6 +9,8 @@ import 'package:flutter/scheduler.dart';
 
 import '../tokens/nex_tokens.dart';
 
+part 'nex_note_depth_layer.dart';
+
 /// The already blurred Home texture, sampled outside a receding frame.
 /// It is owned by the depth surface, never recaptured by the edge painter.
 typedef NexDepthEdgeBlur = ({
@@ -440,6 +442,42 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     return origin & box.size;
   }
 
+  Widget _wrapSurface({
+    required Matrix4 transform,
+    required double radius,
+    required Widget child,
+    CustomClipper<Rect>? sourceClip,
+    Widget? overlay,
+    CustomPainter? edgePainter,
+  }) {
+    final surface = Transform(
+      key: widget.transformKey ?? const ValueKey('note-depth-source'),
+      alignment: Alignment.topCenter,
+      transform: transform,
+      child: ClipRRect(
+        clipBehavior: radius == 0 ? Clip.none : Clip.antiAlias,
+        borderRadius: radius == 0
+            ? BorderRadius.zero
+            : BorderRadius.circular(radius),
+        child: Stack(
+          fit: StackFit.passthrough,
+          clipBehavior: Clip.none,
+          children: [
+            ClipRect(
+              clipBehavior: sourceClip != null ? Clip.hardEdge : Clip.none,
+              clipper: sourceClip,
+              child: child,
+            ),
+            ?overlay,
+          ],
+        ),
+      ),
+    );
+    return widget.edgePainter == null
+        ? surface
+        : CustomPaint(painter: edgePainter, child: surface);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -453,24 +491,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         final animation = _driver;
         if (animation.value == 0.0 && _blurredImage == null) {
           _lastProgress = 0.0;
-          final surface = Transform(
-            key: widget.transformKey ?? const ValueKey('note-depth-source'),
-            alignment: Alignment.topCenter,
-            transform: _identity,
-            child: ClipRRect(
-              clipBehavior: Clip.none,
-              borderRadius: BorderRadius.zero,
-              child: Stack(
-                fit: StackFit.passthrough,
-                clipBehavior: Clip.none,
-                children: [
-                  ClipRect(clipBehavior: Clip.none, child: child!),
-                ],
-              ),
-            ),
-          );
-          final edges = widget.edgePainter;
-          return edges == null ? surface : CustomPaint(child: surface);
+          return _wrapSurface(transform: _identity, radius: 0, child: child!);
         }
         final disableAnimations = MediaQuery.disableAnimationsOf(context);
         final highContrast = MediaQuery.highContrastOf(context);
@@ -552,73 +573,49 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
               ? _contentBounds
               : null,
         );
-        // When an opaque sheet covers the lower portion of the receding source,
-        // clipping outside its RepaintBoundary lets the rasterizer skip
-        // overdrawing hidden timeline cards without altering visible pixels or
-        // invalidating the full-height snapshot boundary.
         final clipSource = retreat > 0 && _opaqueContent != null;
         final cached = _blurredImage;
         final capturedSize = _capturedSize;
-        // Leave the theme's real backdrop exposed at the edges. Painting a
-        // second wash here also tinted transparent pages below their app bar.
-        final surface = Transform(
-          key: widget.transformKey ?? const ValueKey('note-depth-source'),
-          alignment: Alignment.topCenter,
+        final overlay = !blur
+            ? null
+            : Positioned.fill(
+                child: IgnorePointer(
+                  child: ClipRect(
+                    clipper: exposedClip,
+                    child: cached != null && capturedSize != null
+                        ? RepaintBoundary(
+                            child: CustomPaint(
+                              key: const ValueKey('note-depth-blur'),
+                              painter: _BlurredBackdropPainter(
+                                image: cached,
+                                logicalSize: capturedSize,
+                                pixelRatio: _capturedPixelRatio,
+                                pad: _capturedPad,
+                                opacity: focus,
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
+                          )
+                        : BackdropFilter(
+                            key: const ValueKey('note-depth-blur'),
+                            filter: ui.ImageFilter.blur(
+                              sigmaX: sigma,
+                              sigmaY: sigma,
+                              tileMode: ui.TileMode.clamp,
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                  ),
+                ),
+              );
+        final edges = widget.edgePainter;
+        return _wrapSurface(
           transform: Matrix4.diagonal3Values(scale, scale, 1)
             ..setEntry(1, 3, offset * retreat),
-          child: ClipRRect(
-            clipBehavior: retreat == 0 ? Clip.none : Clip.antiAlias,
-            borderRadius: retreat == 0
-                ? BorderRadius.zero
-                : BorderRadius.circular(corner * retreat),
-            child: Stack(
-              fit: StackFit.passthrough,
-              clipBehavior: Clip.none,
-              children: [
-                ClipRect(
-                  clipBehavior: clipSource ? Clip.hardEdge : Clip.none,
-                  clipper: clipSource ? exposedClip : null,
-                  child: child!,
-                ),
-                if (blur)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: ClipRect(
-                        clipper: exposedClip,
-                        child: cached != null && capturedSize != null
-                            ? RepaintBoundary(
-                                child: CustomPaint(
-                                  key: const ValueKey('note-depth-blur'),
-                                  painter: _BlurredBackdropPainter(
-                                    image: cached,
-                                    logicalSize: capturedSize,
-                                    pixelRatio: _capturedPixelRatio,
-                                    pad: _capturedPad,
-                                    opacity: focus,
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                              )
-                            : BackdropFilter(
-                                key: const ValueKey('note-depth-blur'),
-                                filter: ui.ImageFilter.blur(
-                                  sigmaX: sigma,
-                                  sigmaY: sigma,
-                                  tileMode: ui.TileMode.clamp,
-                                ),
-                                child: const SizedBox.expand(),
-                              ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-        final edges = widget.edgePainter;
-        if (edges == null) return surface;
-        return CustomPaint(
-          painter: retreat == 0
+          radius: corner * retreat,
+          sourceClip: clipSource ? exposedClip : null,
+          overlay: overlay,
+          edgePainter: edges == null || retreat == 0
               ? null
               : edges(
                   scale,
@@ -632,182 +629,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                         )
                       : null,
                 ),
-          child: surface,
+          child: child!,
         );
       },
     );
   }
-}
-
-/// Paints the pre-blurred backdrop image clipped to the exposed strip, fading
-/// its alpha with the transition's focus curve in a single textured draw call.
-class _BlurredBackdropPainter extends CustomPainter {
-  const _BlurredBackdropPainter({
-    required this.image,
-    required this.logicalSize,
-    required this.pixelRatio,
-    required this.pad,
-    required this.opacity,
-  });
-
-  final ui.Image image;
-  final Size logicalSize;
-  final double pixelRatio;
-  final int pad;
-  final double opacity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final srcWidth = math.min(
-      (image.width - 2 * pad).toDouble(),
-      logicalSize.width * pixelRatio,
-    );
-    final srcHeight = math.min(
-      image.height.toDouble(),
-      logicalSize.height * pixelRatio,
-    );
-    if (srcWidth <= 0 || srcHeight <= 0 || size.isEmpty) return;
-    // The 1.0x blurred texture is always upscaled on HiDPI displays; bilinear
-    // filtering avoids generating an unused GPU mipmap pyramid on Frame 2.
-    final paint = Paint()..filterQuality = FilterQuality.low;
-    if (opacity < 1.0) {
-      paint.color = Color.fromRGBO(255, 255, 255, opacity.clamp(0.0, 1.0));
-    }
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(pad.toDouble(), 0, srcWidth, srcHeight),
-      Offset.zero & size,
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BlurredBackdropPainter old) =>
-      !identical(old.image, image) ||
-      old.logicalSize != logicalSize ||
-      old.pixelRatio != pixelRatio ||
-      old.pad != pad ||
-      old.opacity != opacity;
-}
-
-/// Nested boundaries (e.g. a card or app bar) can repaint independently.
-/// Observe scene composition on the existing source layer. Unchanged,
-/// retained subtrees skip [OffsetLayer.addToScene].
-class _DepthBoundary extends RepaintBoundary {
-  const _DepthBoundary({
-    super.key,
-    required this.onPaint,
-    required super.child,
-  });
-
-  final ValueChanged<_DepthLayer> onPaint;
-
-  @override
-  RenderRepaintBoundary createRenderObject(BuildContext context) =>
-      _DepthRenderBoundary(onPaint);
-}
-
-class _DepthRenderBoundary extends RenderRepaintBoundary {
-  _DepthRenderBoundary(this.onPaint);
-
-  final ValueChanged<_DepthLayer> onPaint;
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    (layer! as _DepthLayer).fullPaint = true;
-    super.paint(context, offset);
-  }
-
-  @override
-  OffsetLayer updateCompositedLayer({required OffsetLayer? oldLayer}) =>
-      oldLayer ?? _DepthLayer(onPaint);
-}
-
-class _DepthLayer extends OffsetLayer {
-  _DepthLayer(this.onPaint);
-
-  bool fullPaint = false;
-
-  final ValueChanged<_DepthLayer> onPaint;
-
-  // A FollowerLayer disables retained rendering even when nothing changes.
-  // If the refresh frame itself recomposed a nested layer, distinguish
-  // presenting that refresh from a new paint. No tree walk on normal frames.
-  List<PictureLayer>? _presenting;
-
-  void checkPresentation() {
-    final pictures = <PictureLayer>[];
-    if (!_collect(this, pictures)) return;
-    _presenting = pictures;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _presenting = null);
-    });
-  }
-
-  static bool _collect(ContainerLayer root, List<PictureLayer> pictures) {
-    var follower = false;
-    for (
-      Layer? layer = root.firstChild;
-      layer != null;
-      layer = layer.nextSibling
-    ) {
-      if (layer is PictureLayer) pictures.add(layer);
-      if (layer is FollowerLayer) follower = true;
-      if (layer is ContainerLayer && _collect(layer, pictures)) follower = true;
-    }
-    return follower;
-  }
-
-  @override
-  void addToScene(ui.SceneBuilder builder) {
-    super.addToScene(builder);
-    if (WidgetsBinding.instance.schedulerPhase !=
-        SchedulerPhase.persistentCallbacks) {
-      return;
-    }
-    final previous = _presenting;
-    _presenting = null;
-    if (previous != null && !fullPaint) {
-      final current = <PictureLayer>[];
-      if (_collect(this, current) && listEquals(previous, current)) return;
-    }
-    onPaint(this);
-    fullPaint = false;
-  }
-}
-
-class _ExposedArea extends CustomClipper<Rect> {
-  const _ExposedArea(this.cover, this.progress, this.scale, this.bounds);
-  final Rect? Function()? bounds;
-  final Size cover;
-  final double progress;
-  final double scale;
-
-  @override
-  Rect getClip(Size size) {
-    final full = Offset.zero & size;
-    if (cover.width < size.width * scale) return full;
-    // A flipped curve is conservative, but can include most of an opaque
-    // sheet during pop. Trim only pixels covered by its actual layout.
-    // The source's downward lift adds a few more safe pixels of overlap.
-    var top = size.height - cover.height * progress;
-    final content = bounds?.call();
-    final inset = size.width * (1 - scale) / 2;
-    if (content != null &&
-        content.left <= inset &&
-        content.right >= size.width - inset &&
-        content.bottom >= size.height &&
-        content.top < top) {
-      top = content.top;
-    }
-    final bottom = (top + NexRadius.xl) / scale;
-    return Rect.fromLTRB(0, 0, size.width, bottom.clamp(0, size.height));
-  }
-
-  @override
-  bool shouldReclip(_ExposedArea old) =>
-      old.bounds != bounds ||
-      old.cover != cover ||
-      old.progress != progress ||
-      old.scale != scale;
 }

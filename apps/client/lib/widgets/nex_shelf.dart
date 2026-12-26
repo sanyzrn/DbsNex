@@ -103,10 +103,7 @@ Widget nexShelfPairs(List<Widget> tiles) => Column(
       Padding(
         padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
         child: i + 1 < tiles.length
-            ? _EqualHeightPair(
-                gap: 12,
-                children: [tiles[i], tiles[i + 1]],
-              )
+            ? _EqualHeightPair(gap: 12, children: [tiles[i], tiles[i + 1]])
             // An odd one out takes the whole row rather than leaving a
             // hole beside it.
             : SizedBox(width: double.infinity, child: tiles[i]),

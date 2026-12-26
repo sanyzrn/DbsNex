@@ -23,6 +23,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'nex_selection_highlight.dart';
+
 import 'package:flutter/rendering.dart' show SelectedContent;
 
 /// [items] without the entries other apps put there.
