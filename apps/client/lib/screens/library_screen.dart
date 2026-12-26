@@ -54,42 +54,49 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_count());
-    unawaited(_countFollowing());
+    unawaited(_loadCounts());
   }
 
-  Future<void> _count() async {
-    try {
-      final counts = await services.worker.libraryShelfCounts();
-      if (!mounted) return;
-      // A sub-page that closed without a change must not repaint these
-      // tiles mid pop-transition; equal records need no second reading.
-      if (_counts == counts) return;
-      setState(() => _counts = counts);
-    } catch (_) {
-      // The tiles still open their pages; only the counts are missing.
+  /// Fetches both shelf counts in parallel and commits one rebuild instead of
+  /// two mid-transition `setState` bursts.
+  Future<void> _loadCounts() async {
+    Future<LibraryShelfCounts?> readLibrary() async {
+      try {
+        return await services.worker.libraryShelfCounts();
+      } catch (_) {
+        // The tiles still open their pages; only the counts are missing.
+        return null;
+      }
     }
-  }
 
-  Future<void> _countFollowing() async {
-    try {
-      await services.following.open();
-      final count = services.following.sources.length;
-      if (!mounted || _followingCount == count) return;
-      setState(() => _followingCount = count);
-    } catch (_) {
-      // The tile still opens Following; only the count is missing.
+    Future<int?> readFollowing() async {
+      try {
+        await services.following.open();
+        return services.following.sources.length;
+      } catch (_) {
+        // The tile still opens Following; only the count is missing.
+        return null;
+      }
     }
+
+    final (counts, following) = await (readLibrary(), readFollowing()).wait;
+    if (!mounted) return;
+    final nextCounts = counts ?? _counts;
+    final nextFollowing = following ?? _followingCount;
+    // A sub-page that closed without a change must not repaint these tiles
+    // mid pop-transition; equal values need no second reading.
+    if (nextCounts == _counts && nextFollowing == _followingCount) return;
+    setState(() {
+      _counts = nextCounts;
+      _followingCount = nextFollowing;
+    });
   }
 
   /// Opens [page], and counts again on the way back: a tag renamed into
   /// another, a thread made, the trash emptied.
   Future<void> _open(Widget page) async {
     await Navigator.push(context, NexPageRoute<void>(builder: (_) => page));
-    if (mounted) {
-      await _count();
-      unawaited(_countFollowing());
-    }
+    if (mounted) await _loadCounts();
   }
 
   @override

@@ -138,6 +138,9 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
   StreamSubscription<String>? _changes;
   Timer? _debounce;
   int _rangeGen = 0;
+  int _projectionRevision = 0;
+  (int, String)? _projectedKey;
+  List<PlanModuleDue> _projected = const <PlanModuleDue>[];
 
   @override
   void initState() {
@@ -205,6 +208,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
           _pendingModules.remove(id);
           _moduleGen[id] = (_moduleGen[id] ?? 0) + 1;
         }
+        _projectionRevision++;
       });
     }
     if (added.isNotEmpty) {
@@ -239,6 +243,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
       setState(() {
         _rawByModule.clear();
         _failedModules.clear();
+        _projectionRevision++;
       });
     }
 
@@ -249,18 +254,19 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
       expected[m.id] = gen;
     }
 
-    await Future.wait([
-      for (final m in modules)
-        _safeReadModule(services, m, from, to, now).then((result) {
-          if (!mounted ||
-              rangeGen != _rangeGen ||
-              _moduleGen[m.id] != expected[m.id] ||
-              !_activeIds.contains(m.id)) {
-            return;
-          }
-          _applyResult(m.id, result);
-        }),
+    final results = await Future.wait([
+      for (final m in modules) _safeReadModule(services, m, from, to, now),
     ]);
+    if (!mounted || rangeGen != _rangeGen) return;
+
+    final updates = <String, ({List<ModuleDue> dues, bool failed})>{};
+    for (var i = 0; i < modules.length; i++) {
+      final id = modules[i].id;
+      if (_moduleGen[id] == expected[id] && _activeIds.contains(id)) {
+        updates[id] = results[i];
+      }
+    }
+    _applyBatch(updates);
   }
 
   Future<void> _loadModules(List<String> ids) async {
@@ -270,69 +276,89 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
     final now = widget.clock?.call() ?? DateTime.now();
     final services = widget.services;
     final active = {for (final m in _modules()) m.id: m};
+    final targets = <(String, NexStoredModule)>[];
     final expected = <String, int>{};
     for (final id in ids) {
+      final module = active[id];
+      if (module == null) continue;
       final gen = (_moduleGen[id] ?? 0) + 1;
       _moduleGen[id] = gen;
       expected[id] = gen;
+      targets.add((id, module));
     }
 
-    await Future.wait([
-      for (final id in ids)
-        if (active[id] case final module?)
-          _safeReadModule(services, module, from, to, now).then((result) {
-            if (!mounted ||
-                rangeGen != _rangeGen ||
-                _moduleGen[id] != expected[id] ||
-                !_activeIds.contains(id)) {
-              return;
-            }
-            _applyResult(id, result);
-          }),
+    final results = await Future.wait([
+      for (final (_, module) in targets)
+        _safeReadModule(services, module, from, to, now),
     ]);
+    if (!mounted || rangeGen != _rangeGen) return;
+
+    final updates = <String, ({List<ModuleDue> dues, bool failed})>{};
+    for (var i = 0; i < targets.length; i++) {
+      final id = targets[i].$1;
+      if (_moduleGen[id] == expected[id] && _activeIds.contains(id)) {
+        updates[id] = results[i];
+      }
+    }
+    _applyBatch(updates);
   }
 
-  void _applyResult(
+  bool _mutateModuleResult(
     String moduleId,
     ({List<ModuleDue> dues, bool failed}) result,
   ) {
-    setState(() {
-      if (result.failed) {
-        // Keep no stale data for a module whose current read failed.
-        _rawByModule.remove(moduleId);
-        _failedModules.add(moduleId);
-      } else {
-        _failedModules.remove(moduleId);
-        if (result.dues.isEmpty) {
-          _rawByModule.remove(moduleId);
-        } else {
-          // Strip sensitive titles defensively at storage boundary too.
-          final moduleSensitive = nexSensitivePlanModuleIds.contains(moduleId);
-          _rawByModule[moduleId] = [
-            for (final due in result.dues)
-              if (moduleSensitive || due.private)
-                ModuleDue(
-                  id: due.id,
-                  recordKind: due.recordKind,
-                  recordId: due.recordId,
-                  at: due.at,
-                  title: '',
-                  kind: due.kind,
-                  labelEn: due.labelEn,
-                  labelFa: due.labelFa,
-                  done: due.done,
-                  private: true,
-                  passes: due.passes,
-                )
-              else
-                due,
-          ];
-        }
-      }
-    });
+    if (result.failed) {
+      final removed = _rawByModule.remove(moduleId) != null;
+      final addedFail = _failedModules.add(moduleId);
+      return removed || addedFail;
+    }
+    final clearedFail = _failedModules.remove(moduleId);
+    if (result.dues.isEmpty) {
+      return _rawByModule.remove(moduleId) != null || clearedFail;
+    }
+    // Strip sensitive titles defensively at storage boundary too.
+    final moduleSensitive = nexSensitivePlanModuleIds.contains(moduleId);
+    _rawByModule[moduleId] = [
+      for (final due in result.dues)
+        if (moduleSensitive || due.private)
+          ModuleDue(
+            id: due.id,
+            recordKind: due.recordKind,
+            recordId: due.recordId,
+            at: due.at,
+            title: '',
+            kind: due.kind,
+            labelEn: due.labelEn,
+            labelFa: due.labelFa,
+            done: due.done,
+            private: true,
+            passes: due.passes,
+          )
+        else
+          due,
+    ];
+    return true;
+  }
+
+  void _applyBatch(
+    Map<String, ({List<ModuleDue> dues, bool failed})> updates,
+  ) {
+    if (updates.isEmpty) return;
+    var changed = false;
+    for (final entry in updates.entries) {
+      if (_mutateModuleResult(entry.key, entry.value)) changed = true;
+    }
+    if (!changed) return;
+    setState(() => _projectionRevision++);
   }
 
   List<PlanModuleDue> _project(AppLocalizations l10n) {
+    final key = (_projectionRevision, l10n.localeName);
+    if (_projectedKey == key) return _projected;
+    if (_rawByModule.isEmpty) {
+      _projectedKey = key;
+      return _projected = const <PlanModuleDue>[];
+    }
     final persian = l10n.localeName.startsWith('fa');
     final out = <PlanModuleDue>[];
     for (final module in _modules()) {
@@ -340,7 +366,8 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
       if (dues == null || dues.isEmpty) continue;
       out.addAll(_projectModuleDues(module, dues, l10n, persian: persian));
     }
-    return out;
+    _projectedKey = key;
+    return _projected = out;
   }
 
   @override

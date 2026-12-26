@@ -84,16 +84,22 @@ extension _Birch on _Scene {
     c.restore();
   }
 
+  static final _cabinTrail = Path()
+    ..moveTo(675, 372)
+    ..cubicTo(669, 396, 790, 395, 709, 422)
+    ..cubicTo(658, 439, 503, 440, 596, 512)
+    ..lineTo(517, 512)
+    ..cubicTo(434, 429, 650, 437, 698, 415)
+    ..cubicTo(772, 392, 652, 393, 668, 372)
+    ..close();
+
   void pathToCabin(Color earth, Color haze) {
-    final trail = Path()
-      ..moveTo(675, 372)
-      ..cubicTo(669, 396, 790, 395, 709, 422)
-      ..cubicTo(658, 439, 503, 440, 596, 512)
-      ..lineTo(517, 512)
-      ..cubicTo(434, 429, 650, 437, 698, 415)
-      ..cubicTo(772, 392, 652, 393, 668, 372)
-      ..close();
-    gradient(372, 500, [_fade(haze, .56), _fade(earth, .22)], path: trail);
+    gradient(
+      372,
+      500,
+      [_fade(haze, .56), _fade(earth, .22)],
+      path: _cabinTrail,
+    );
     if (home) return;
     final random = Random(229);
     for (int i = 0; i < 110; i++) {

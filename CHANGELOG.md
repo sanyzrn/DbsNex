@@ -4,6 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Smoother display refresh rate** — On Android devices with multiple refresh-rate modes (90/120 Hz), Nex now requests the display's highest smooth refresh rate while respecting Battery Saver and your system refresh-rate limit.
+- **Faster page & note opening** — Opening Settings, Plan, Library, and note details now skips unnecessary first-frame work and avoids repainting pages while sliding, reducing opening hitches and keeping scrolling smoother — including with Landscape on and across photo tiles.
+
 ## v2.14.3
 
 - **Card appearance** — Customize borders, gradient, color strength and corner roundness in Appearance settings, with live previews, redesigned sliders and individual color-strength and corner resets.

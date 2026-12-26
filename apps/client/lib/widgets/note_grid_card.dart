@@ -716,23 +716,34 @@ class _Mark extends StatelessWidget {
         : null;
     final ink = picked ? scheme.onPrimary : tint;
     final glyphSize = size * 0.52;
-    final disc = AnimatedContainer(
-      duration: NexMotion.of(context, NexMotion.fast),
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: picked
-            ? scheme.primary
-            : scheme.surfaceContainerLowest.withValues(alpha: 0.9),
-        border: selected == false
-            ? Border.all(color: scheme.outline, width: 1.5)
-            : null,
-      ),
-      child: icon == null
-          ? NexNoteCardGlyph(note, size: glyphSize, color: ink)
-          : Icon(icon, size: glyphSize, color: ink),
+    final decoration = BoxDecoration(
+      shape: BoxShape.circle,
+      color: picked
+          ? scheme.primary
+          : scheme.surfaceContainerLowest.withValues(alpha: 0.9),
+      border: selected == false
+          ? Border.all(color: scheme.outline, width: 1.5)
+          : null,
     );
+    final glyph = icon == null
+        ? NexNoteCardGlyph(note, size: glyphSize, color: ink)
+        : Icon(icon, size: glyphSize, color: ink);
+    // Avoid allocating an AnimationController + Ticker for every grid card
+    // scrolled into view when selection mode is inactive.
+    final disc = selected == null
+        ? Container(
+            width: size,
+            height: size,
+            decoration: decoration,
+            child: glyph,
+          )
+        : AnimatedContainer(
+            duration: NexMotion.of(context, NexMotion.fast),
+            width: size,
+            height: size,
+            decoration: decoration,
+            child: glyph,
+          );
     final markedDisc = switch (orbitGround) {
       final ground? => NexNoteMarkerOrbit(
         note: note,

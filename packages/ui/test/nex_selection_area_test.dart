@@ -115,4 +115,54 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'defers SelectionArea during forward route transition and activates on settle or touch',
+    (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          home: const Scaffold(body: SizedBox.expand()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Activates automatically after the route settles.
+      nav.currentState!.push(
+        NexPageRoute<void>(
+          builder: (_) => const Scaffold(
+            body: NexSelectionArea(child: Text('Deferred note text')),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text('Deferred note text'), findsOneWidget);
+      expect(find.byType(SelectionArea), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionArea), findsOneWidget);
+
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      // 2. Activates immediately on touch even mid-transition.
+      nav.currentState!.push(
+        NexPageRoute<void>(
+          builder: (_) => const Scaffold(
+            body: Center(
+              child: NexSelectionArea(child: Text('Touch early text')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byType(SelectionArea), findsNothing);
+      await tester.tap(find.text('Touch early text'));
+      await tester.pump();
+      expect(find.byType(SelectionArea), findsOneWidget);
+      await tester.pumpAndSettle();
+    },
+  );
 }

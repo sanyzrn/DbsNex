@@ -59,6 +59,10 @@ class _FrameClipper extends CustomClipper<Path> {
   final double? Function()? topRevealFrom;
   final Listenable? revealListenable;
 
+  Size? _cachedSize;
+  double? _cachedRevealY;
+  Path? _cachedPath;
+
   @override
   Path getClip(Size size) {
     final headerTop = roundTop ? topRevealFrom?.call() : null;
@@ -66,18 +70,36 @@ class _FrameClipper extends CustomClipper<Path> {
     final normalDepth = radius + NexRadius.xs;
     final topDepth = math.min(normalDepth, size.height / 2);
     final squareTop = y != null && y <= 0 && topDepth == normalDepth;
+    // Normalize to a single sentinel when fully square (-1) or fully rounded
+    // (null) so scrolling outside the narrow reveal band reuses one cached Path.
+    final effectiveY = squareTop
+        ? -1.0
+        : (y == null || y >= topDepth)
+        ? null
+        : y;
+    if (_cachedPath != null &&
+        _cachedSize == size &&
+        _cachedRevealY == effectiveY) {
+      return _cachedPath!;
+    }
     final path = nexScrollOpening(
       size,
       cardInset: inset,
       cardRadius: radius,
       top: roundTop && !squareTop,
     );
-    if (y == null || squareTop || y >= topDepth) return path;
-    return Path.combine(
-      PathOperation.union,
-      path,
-      Path()..addRect(Rect.fromLTRB(0, math.max(0, y), size.width, topDepth)),
-    );
+    final result = effectiveY == null || squareTop
+        ? path
+        : Path.combine(
+            PathOperation.union,
+            path,
+            Path()..addRect(
+              Rect.fromLTRB(0, math.max(0, effectiveY), size.width, topDepth),
+            ),
+          );
+    _cachedSize = size;
+    _cachedRevealY = effectiveY;
+    return _cachedPath = result;
   }
 
   @override

@@ -166,9 +166,23 @@ void main() {
         await drag.moveBy(const Offset(0, -40));
         await tester.pump();
         expect(tester.widget<Damavand>(sky).running, isFalse);
+        expect(tester.widget<Damavand>(sky).holdFrame, isTrue);
+        expect(
+          tester
+              .widget<SnapshotWidget>(
+                find.descendant(
+                  of: sky,
+                  matching: find.byType(SnapshotWidget),
+                ),
+              )
+              .controller
+              .allowSnapshotting,
+          isTrue,
+        );
         await drag.up();
         await tester.pumpAndSettle();
         expect(tester.widget<Damavand>(sky).running, isTrue);
+        expect(tester.widget<Damavand>(sky).holdFrame, isFalse);
         expect(tester.takeException(), isNull);
       },
     );

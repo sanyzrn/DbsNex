@@ -171,4 +171,64 @@ void main() {
       },
     );
   }
+
+  for (final pattern in [
+    NexBackgroundPattern.plain,
+    NexBackgroundPattern.aurora,
+  ]) {
+    testWidgets(
+      'destination page child does not repaint per frame during slide ($pattern)',
+      (tester) async {
+        final navigator = GlobalKey<NavigatorState>();
+        var childPaints = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigator,
+            theme: nexLightTheme(),
+            builder: (context, child) =>
+                NexAppBackground(pattern: pattern, child: child!),
+            home: const Scaffold(body: SizedBox.expand()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        navigator.currentState!.push(
+          NexPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: CustomPaint(
+                painter: _PaintCounter(() => childPaints++),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+        expect(childPaints, 1);
+
+        navigator.currentState!.pop();
+        await tester.pump();
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+        expect(childPaints, 1);
+      },
+    );
+  }
+}
+
+class _PaintCounter extends CustomPainter {
+  _PaintCounter(this.onPaint);
+  final VoidCallback onPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint();
+
+  @override
+  bool shouldRepaint(covariant _PaintCounter oldDelegate) => false;
 }

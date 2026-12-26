@@ -69,10 +69,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   /// animation (such as a button ripple) repaints on consecutive frames.
   static const _settledRefreshCooldown = Duration(milliseconds: 120);
 
+  static final _identity = Matrix4.identity();
+
   // Keep the builder attached across routes. A normal dismissal has already
   // painted progress zero, so detaching must not schedule another Home frame.
   final _driver = ProxyAnimation(kAlwaysDismissedAnimation);
   final _boundaryKey = GlobalKey();
+  bool _observing = false;
   GlobalKey? _opaqueContent;
   Size _cover = Size.zero;
   bool _blurEnabled = true;
@@ -112,14 +115,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   Size? get debugCachedBlurSize => _capturedSize;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    if (_observing) WidgetsBinding.instance.removeObserver(this);
     _disposeBlurredImage();
     super.dispose();
   }
@@ -294,8 +291,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
           raw,
           ui.TileMode.clamp,
           ui.TileMode.clamp,
-          Matrix4.identity().storage,
-          filterQuality: FilterQuality.medium,
+          _identity.storage,
+          filterQuality: FilterQuality.low,
         );
         canvas.drawRect(
           Rect.fromLTWH(
@@ -323,7 +320,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
               ui.TileMode.clamp,
               ui.TileMode.clamp,
               matrix.storage,
-              filterQuality: FilterQuality.medium,
+              filterQuality: FilterQuality.low,
             );
       _trailingRefresh?.cancel();
       _trailingRefresh = null;
@@ -377,6 +374,10 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   }) {
     final animation = route.animation;
     if (animation == null) return;
+    if (!_observing) {
+      _observing = true;
+      WidgetsBinding.instance.addObserver(this);
+    }
     // The modal builds in the Navigator overlay, not in this surface.
     // Attach the animation and read the laid-out cover in one post-frame pass
     // so the surface does not rebuild twice on the opening frame, and capture
@@ -441,17 +442,6 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
 
   @override
   Widget build(BuildContext context) {
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final highContrast = MediaQuery.highContrastOf(context);
-    final targetScale = _targetBlurPixelRatio(context);
-    final targetTheme = _themeKeyOf(context);
-    if ((disableAnimations || highContrast) && _blurredImage != null) {
-      _disposeBlurredImage();
-    } else if (_blurredImage != null &&
-        (_capturedPixelRatio != targetScale ||
-            _capturedThemeKey != targetTheme)) {
-      _scheduleBlurRefresh();
-    }
     return AnimatedBuilder(
       animation: _driver,
       child: _DepthBoundary(
@@ -461,6 +451,38 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       ),
       builder: (context, child) {
         final animation = _driver;
+        if (animation.value == 0.0 && _blurredImage == null) {
+          _lastProgress = 0.0;
+          final surface = Transform(
+            key: widget.transformKey ?? const ValueKey('note-depth-source'),
+            alignment: Alignment.topCenter,
+            transform: _identity,
+            child: ClipRRect(
+              clipBehavior: Clip.none,
+              borderRadius: BorderRadius.zero,
+              child: Stack(
+                fit: StackFit.passthrough,
+                clipBehavior: Clip.none,
+                children: [
+                  ClipRect(clipBehavior: Clip.none, child: child!),
+                ],
+              ),
+            ),
+          );
+          final edges = widget.edgePainter;
+          return edges == null ? surface : CustomPaint(child: surface);
+        }
+        final disableAnimations = MediaQuery.disableAnimationsOf(context);
+        final highContrast = MediaQuery.highContrastOf(context);
+        final targetScale = _targetBlurPixelRatio(context);
+        final targetTheme = _themeKeyOf(context);
+        if ((disableAnimations || highContrast) && _blurredImage != null) {
+          _disposeBlurredImage();
+        } else if (_blurredImage != null &&
+            (_capturedPixelRatio != targetScale ||
+                _capturedThemeKey != targetTheme)) {
+          _scheduleBlurRefresh();
+        }
         final progress = disableAnimations ? 0.0 : animation.value;
         // Start the retreat on the sheet's ease-out curve, so its movement
         // settles together with the panel. Keep focus gradual while most of
@@ -645,7 +667,9 @@ class _BlurredBackdropPainter extends CustomPainter {
       logicalSize.height * pixelRatio,
     );
     if (srcWidth <= 0 || srcHeight <= 0 || size.isEmpty) return;
-    final paint = Paint()..filterQuality = FilterQuality.medium;
+    // The 1.0x blurred texture is always upscaled on HiDPI displays; bilinear
+    // filtering avoids generating an unused GPU mipmap pyramid on Frame 2.
+    final paint = Paint()..filterQuality = FilterQuality.low;
     if (opacity < 1.0) {
       paint.color = Color.fromRGBO(255, 255, 255, opacity.clamp(0.0, 1.0));
     }

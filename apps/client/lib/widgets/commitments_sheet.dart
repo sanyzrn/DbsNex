@@ -77,9 +77,20 @@ class _RecurringScreenState extends State<RecurringScreen>
   Timer? _clock;
   StreamSubscription<void>? _planChanges;
 
+  bool _observing = false;
+
   @override
   void initState() {
     super.initState();
+    // When acting as the Plan wrapper, PlanHub owns data loading, listeners,
+    // and minute ticks; running them here too duplicates DB work and triggers
+    // an extra mid-transition rebuild on Frame 2.
+    if (!widget.asPlan) _startObserving();
+  }
+
+  void _startObserving() {
+    if (_observing) return;
+    _observing = true;
     WidgetsBinding.instance.addObserver(this);
     widget.services.preferences.addListener(_onPrefs);
     _planChanges = widget.services.planChanges.listen(
@@ -87,6 +98,27 @@ class _RecurringScreenState extends State<RecurringScreen>
     );
     _startClock();
     unawaited(_load().then((_) => _openInitialPlanEntry()));
+  }
+
+  void _stopObserving(NexServices services) {
+    if (!_observing) return;
+    _observing = false;
+    services.preferences.removeListener(_onPrefs);
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_planChanges?.cancel());
+    _planChanges = null;
+    _clock?.cancel();
+    _clock = null;
+  }
+
+  @override
+  void didUpdateWidget(covariant RecurringScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asPlan != widget.asPlan ||
+        oldWidget.services != widget.services) {
+      _stopObserving(oldWidget.services);
+      if (!widget.asPlan) _startObserving();
+    }
   }
 
   void _onPrefs() {
@@ -103,6 +135,7 @@ class _RecurringScreenState extends State<RecurringScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_observing) return;
     if (state == AppLifecycleState.resumed) {
       _startClock();
       unawaited(_load());
@@ -113,10 +146,7 @@ class _RecurringScreenState extends State<RecurringScreen>
 
   @override
   void dispose() {
-    widget.services.preferences.removeListener(_onPrefs);
-    WidgetsBinding.instance.removeObserver(this);
-    unawaited(_planChanges?.cancel());
-    _clock?.cancel();
+    _stopObserving(widget.services);
     super.dispose();
   }
 
@@ -546,6 +576,7 @@ class _RecurringScreenState extends State<RecurringScreen>
       return PlanHub(
         services: widget.services,
         initialPlanEntryId: widget.initialPlanEntryId,
+        diagnosticReadOnly: widget.diagnosticReadOnly,
       );
     }
     final l10n = AppLocalizations.of(context);

@@ -59,6 +59,7 @@ class _MediaTile extends StatefulWidget {
 
 class _MediaTileState extends State<_MediaTile> {
   final _pressed = ValueNotifier(false);
+  bool _everPressed = false;
 
   @override
   void dispose() {
@@ -278,17 +279,22 @@ class _MediaTileState extends State<_MediaTile> {
     final radius = BorderRadius.circular(
       NexCardAppearance.of(context).radiusFor(NexRadius.xl),
     );
-    // Composite the photo and scrim before antialiasing the outer edge.
-    // Applying fractional clip coverage separately to the two layers lets
-    // bright pixels through. Only this media tile needs an offscreen layer.
+    // Inset the photo by 1 physical pixel (underneath the tile border) so the
+    // outer antialiased clip never blends an unshaded bright photo pixel at
+    // fractional scroll positions — avoiding a per-tile GPU saveLayer on every
+    // scroll frame.
+    final photoInset = 1.0 / MediaQuery.devicePixelRatioOf(context);
     final tile = ClipRRect(
-      clipBehavior: Clip.antiAliasWithSaveLayer,
+      clipBehavior: Clip.antiAlias,
       borderRadius: radius,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: widget.onTap,
-          onHighlightChanged: (down) => _pressed.value = down,
+          onHighlightChanged: (down) {
+            if (down && !_everPressed) _everPressed = true;
+            _pressed.value = down;
+          },
           child: Stack(
             // Clip only at the rounded tile above. A second rectangular clip
             // would cut off the scrim's bleed at fractional scroll positions.
@@ -296,8 +302,7 @@ class _MediaTileState extends State<_MediaTile> {
             fit: StackFit.expand,
             children: [
               // Isolate the drifting photo + scrim so per-scroll-frame parallax
-              // updates never repaint the static foreground chrome or blurred
-              // caption shadows.
+              // updates never repaint the static foreground chrome.
               Positioned.fill(
                 child: RepaintBoundary(
                   child: Stack(
@@ -305,7 +310,13 @@ class _MediaTileState extends State<_MediaTile> {
                     fit: StackFit.expand,
                     children: [
                       ColoredBox(color: widget.tint.withValues(alpha: 0.18)),
-                      NexCardPart.media.wrap(context, picture),
+                      Positioned.fill(
+                        top: photoInset,
+                        bottom: photoInset,
+                        left: photoInset,
+                        right: photoInset,
+                        child: NexCardPart.media.wrap(context, picture),
+                      ),
                       // A fall-off at the top for the mark and a deeper one at
                       // the foot for the words: legible on a white page or a
                       // bright sky. Extend it under the outer clip so fractional
@@ -398,7 +409,10 @@ class _MediaTileState extends State<_MediaTile> {
                           fontWeight: FontWeight.w600,
                           height: 1.3,
                           shadows: const [
-                            Shadow(color: Color(0x66000000), blurRadius: 6),
+                            Shadow(
+                              color: Color(0x88000000),
+                              offset: Offset(0, 1),
+                            ),
                           ],
                         ),
                       ),
@@ -419,13 +433,16 @@ class _MediaTileState extends State<_MediaTile> {
               ),
               ValueListenableBuilder<bool>(
                 valueListenable: _pressed,
-                builder: (context, down, _) => IgnorePointer(
-                  child: AnimatedOpacity(
-                    opacity: down ? 1 : 0,
-                    duration: NexMotion.of(context, NexMotion.fast),
-                    child: const ColoredBox(color: Color(0x24000000)),
-                  ),
-                ),
+                builder: (context, down, _) {
+                  if (!_everPressed) return const SizedBox.shrink();
+                  return IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: down ? 1 : 0,
+                      duration: NexMotion.of(context, NexMotion.fast),
+                      child: const ColoredBox(color: Color(0x24000000)),
+                    ),
+                  );
+                },
               ),
               // The edge, over the picture: picked, high contrast, or the
               // kind's hairline.

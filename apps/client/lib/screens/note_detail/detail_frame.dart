@@ -501,25 +501,22 @@ class _DetailHeading extends StatelessWidget {
             ),
           ),
         ),
-        // One run of text with the clock inside it, so at the largest sizes
-        // it wraps rather than running off the sheet.
-        Text.rich(
-          TextSpan(
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: Icon(
-                  Icons.schedule,
-                  size: 14,
+        // Plain Row avoids RenderParagraph's multi-pass WidgetSpan placeholder
+        // layout on Frame 1 while still wrapping long dates at large text sizes.
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule, size: 14, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                when,
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              TextSpan(text: ' $when'),
-            ],
-          ),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+            ),
+          ],
         ),
       ],
     );

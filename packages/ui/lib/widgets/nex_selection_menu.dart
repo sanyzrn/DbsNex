@@ -71,34 +71,106 @@ class NexSelectionArea extends StatefulWidget {
 }
 
 class _NexSelectionAreaState extends State<NexSelectionArea> {
-  final _key = GlobalKey<SelectionAreaState>();
-  final _focus = FocusNode();
+  GlobalKey<SelectionAreaState>? _key;
+  FocusNode? _focus;
+  ModalRoute<dynamic>? _route;
+  Animation<double>? _routeAnimation;
+  bool _active = false;
+  bool _initialized = false;
 
   void _clear() {
-    final region = _key.currentState?.selectableRegion;
+    final region = _key?.currentState?.selectableRegion;
     region
       ?..hideToolbar()
       ..clearSelection();
-    _focus.unfocus();
+    _focus?.unfocus();
+  }
+
+  void _detachRoute() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _routeAnimation = null;
+  }
+
+  void _activate() {
+    _detachRoute();
+    if (_active || !mounted) return;
+    setState(() => _active = true);
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.forward || (_route?.offstage ?? false)) {
+      return;
+    }
+    _detachRoute();
+    if (_active || !mounted) return;
+    // Mount SelectionArea after the route's settling frame finishes so opening
+    // a detail sheet does not inflate SelectableRegion on Frame 1 or mid-rise.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_active) setState(() => _active = true);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_active) return;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final route = ModalRoute.of(context);
+    _route = route;
+    final animation = route?.animation;
+    // PageRoute builds offstage on Frame 1 with a synthetic completed
+    // animation for Hero measurement before its real forward animation begins.
+    // Attach to route.animation (a persistent ProxyAnimation) immediately so
+    // we observe both the offstage->forward switch and the final completion.
+    final offstage = route?.offstage ?? false;
+    if (disableAnimations ||
+        route == null ||
+        animation == null ||
+        (!offstage && animation.status != AnimationStatus.forward)) {
+      _detachRoute();
+      _active = true;
+      _initialized = true;
+      return;
+    }
+    if (!_initialized || !identical(animation, _routeAnimation)) {
+      _detachRoute();
+      _routeAnimation = animation;
+      animation.addStatusListener(_onRouteStatus);
+      _initialized = true;
+    }
   }
 
   @override
   void dispose() {
-    _focus.dispose();
+    _detachRoute();
+    _focus?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => TextFieldTapRegion(
-    onTapOutside: (_) => _clear(),
-    child: SelectionArea(
-      key: _key,
-      focusNode: _focus,
-      contextMenuBuilder: nexSelectionMenu,
-      onSelectionChanged: widget.onSelectionChanged,
-      child: widget.levelHighlight
-          ? NexSelectionHighlight(child: widget.child)
-          : widget.child,
-    ),
-  );
+  Widget build(BuildContext context) {
+    if (!_active) {
+      // Same text layout and pixels without SelectableRegion's Frame-1 cost;
+      // touching the text before the rise finishes activates selection at once.
+      return Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _activate(),
+        child: widget.child,
+      );
+    }
+    final key = _key ??= GlobalKey<SelectionAreaState>();
+    final focus = _focus ??= FocusNode();
+    return TextFieldTapRegion(
+      onTapOutside: (_) => _clear(),
+      child: SelectionArea(
+        key: key,
+        focusNode: focus,
+        contextMenuBuilder: nexSelectionMenu,
+        onSelectionChanged: widget.onSelectionChanged,
+        child: widget.levelHighlight
+            ? NexSelectionHighlight(child: widget.child)
+            : widget.child,
+      ),
+    );
+  }
 }
