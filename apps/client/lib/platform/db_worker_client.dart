@@ -7,6 +7,10 @@ part of 'db_worker.dart';
 mixin _DbClient implements NexDb {
   Future<T> _send<T>(_DbCommand command, [Map<String, Object?> args]);
 
+  @override
+  Future<PlanEdit?> editPlan(PlanEdit edit) =>
+      _send<PlanEdit?>(_DbCommand.editPlan, {'edit': edit});
+
   /* ------------------------------------------------------------- reading */
 
   @override

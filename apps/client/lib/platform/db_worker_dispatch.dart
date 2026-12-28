@@ -88,6 +88,11 @@ class _Worker {
     // SendPort — the previous synchronous handler sent the Future itself and
     // the awaiting side hung or cast-failed.
     return switch (message.command) {
+      _DbCommand.editPlan => (arg('edit')! as PlanEdit).apply(
+        repo,
+        commitments,
+        scheduled,
+      ),
       _DbCommand.timeline || _DbCommand.loadMore => search.timeline(
         limit: arg('limit')! as int,
         offset: arg('offset')! as int,

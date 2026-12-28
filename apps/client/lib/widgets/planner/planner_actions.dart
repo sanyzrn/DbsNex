@@ -235,7 +235,10 @@ extension _PlanHubActions on _PlanHubState {
       }
       _working = true;
       try {
-        final saved = await services.markCommitmentMet(before.id, at: now);
+        final next = before.complete(now);
+        final saved = next == null
+            ? null
+            : await services.applyPlanEdit(RecurringEdit(before, next));
         await _reloadCore();
         if (!mounted) return;
         if (saved == null) {
@@ -250,7 +253,7 @@ extension _PlanHubActions on _PlanHubState {
           context,
           message: l10n.plannerRecurringUpdated,
           actionLabel: l10n.undo,
-          onAction: () => unawaited(_restoreCommitment(before, saved.rev)),
+          onAction: () => unawaited(_undoEdits([saved])),
         );
       } catch (_) {
         if (mounted) {
@@ -270,17 +273,30 @@ extension _PlanHubActions on _PlanHubState {
       final note = entry.note!;
       _working = true;
       try {
-        await services.worker.markReminderAcked(note.id, now.toUtc());
-        if (note.dueRepeat == NoteRepeat.once) {
-          await services.reminders.cancel(note.id);
-        }
-        if (note.dueClears) {
-          await services.clearAnswered(note.id, done: true, note: note);
-        }
-        await services.refreshTimeline();
+        final at =
+            note.dueRepeat == NoteRepeat.once ||
+                DateUtils.isSameDay(now, entry.at)
+            ? now
+            : entry.at;
+        final receipt = await services.applyPlanEdit(
+          ReminderEdit.done(note, at),
+        );
         await _reloadCore();
         if (!mounted) return;
-        nexShowBanner(context, message: l10n.planReminderDone);
+        if (receipt == null) {
+          nexShowBanner(
+            context,
+            message: l10n.plannerMoveConflictChanged,
+            kind: NexBannerKind.failed,
+          );
+          return;
+        }
+        nexShowBanner(
+          context,
+          message: l10n.planReminderDone,
+          actionLabel: l10n.undo,
+          onAction: () => unawaited(_undoEdits([receipt])),
+        );
       } catch (_) {
         if (mounted) {
           nexShowBanner(
@@ -295,237 +311,90 @@ extension _PlanHubActions on _PlanHubState {
     }
   }
 
-  void _sayUndoUnavailable() {
+  Future<void> _undoEdits(List<PlanEdit> receipts) async {
+    final count = await widget.services.undoPlanEdits(receipts);
     if (!mounted) return;
+    await _reloadCore();
+    if (!mounted || count == receipts.length) return;
+    final l10n = AppLocalizations.of(context);
+    final fa = l10n.localeName.startsWith('fa');
+    final skipped = nexDigits('${receipts.length - count}', persian: fa);
     nexShowBanner(
       context,
-      message: AppLocalizations.of(context).plannerUndoUnavailable,
       kind: NexBannerKind.failed,
+      message: receipts.length == 1
+          ? l10n.plannerUndoUnavailable
+          : fa
+          ? 'واگرد $skipped مورد به دلیل تغییر یا خطا ممکن نبود.'
+          : 'Could not undo $skipped items due to changes or errors.',
     );
   }
 
-  Future<void> _restoreCommitment(NexCommitment before, int expectedRev) async {
-    try {
-      final latest = (await widget.services.commitments())
-          .where((c) => c.id == before.id)
-          .firstOrNull;
-      if (latest == null || latest.rev != expectedRev) {
-        _sayUndoUnavailable();
-        return;
-      }
-      await widget.services.saveCommitment(
-        NexCommitment(
-          id: before.id,
-          title: before.title,
-          cadence: before.cadence,
-          every: before.every,
-          dueAt: before.dueAt,
-          createdAt: before.createdAt,
-          updatedAt: DateTime.now(),
-          lead: before.lead,
-          windowStart: before.windowStart,
-          windowEnd: before.windowEnd,
-          lastMetAt: before.lastMetAt,
-          metToday: before.metToday,
-          metTodayOn: before.metTodayOn,
-          paused: before.paused,
-          notify: before.notify,
-          details: before.details,
-          rev: latest.rev + 1,
-        ),
-      );
-      await _reloadCore();
-    } catch (_) {
-      _sayUndoUnavailable();
-    }
-  }
-
-  Future<void> _restoreScheduled(
-    String id,
-    DateTime previousAt,
-    DateTime movedTo,
-  ) async {
-    try {
-      final current = (await widget.services.scheduledNotes())
-          .where((s) => s.id == id)
-          .firstOrNull;
-      if (current == null ||
-          current.releaseAt.toUtc() != movedTo.toUtc() ||
-          !previousAt.toUtc().isAfter(DateTime.now().toUtc())) {
-        _sayUndoUnavailable();
-        return;
-      }
-      final ok = await widget.services.rescheduleNote(id, previousAt.toUtc());
-      if (!ok) {
-        _sayUndoUnavailable();
-        return;
-      }
-      await _reloadCore();
-    } catch (_) {
-      _sayUndoUnavailable();
-    }
-  }
-
-  Future<void> _restoreReminder(
-    String id,
-    DateTime previousAt,
-    DateTime movedTo,
-    NoteRepeat repeat,
-    bool clears,
-  ) async {
-    try {
-      final current = await widget.services.worker.getById(id);
-      if (current == null ||
-          current.isDeleted ||
-          current.dueAt?.toUtc() != movedTo.toUtc()) {
-        _sayUndoUnavailable();
-        return;
-      }
-      await widget.services.setDueAt(
-        id,
-        previousAt.toUtc(),
-        repeat: repeat,
-        clears: clears,
-      );
-      await _reloadCore();
-    } catch (_) {
-      _sayUndoUnavailable();
-    }
-  }
-
-  /// Applies a user-confirmed move after re-reading the record to guard
-  /// against concurrent edits, sensitivity changes, and failed writes.
   Future<_MoveOutcome> _applyMove(
     PlanAgendaEntry entry,
     DateTime target, {
-    bool showBanner = true,
+    List<PlanEdit>? batch,
   }) async {
+    if (!mounted) return _MoveOutcome.changedOrUnavailable;
     final services = widget.services;
     final l10n = AppLocalizations.of(context);
     final persian = l10n.localeName.startsWith('fa');
-    final previousAt = entry.at;
-
     try {
+      final PlanEdit edit;
       switch (entry.kind) {
         case PlanEntryKind.recurring:
           final before = entry.commitment;
-          if (before == null || !entry.isNextOccurrence) {
+          if (before == null ||
+              !entry.isNextOccurrence ||
+              before.dueAt.isAtSameMomentAs(target)) {
             return _MoveOutcome.changedOrUnavailable;
           }
-          final latest = (await services.commitments())
-              .where((c) => c.id == before.id)
-              .firstOrNull;
-          if (latest == null || latest.paused || latest.rev != before.rev) {
-            return _MoveOutcome.changedOrUnavailable;
-          }
-          final saved = await services.saveCommitment(
-            latest.copyWith(
+          edit = RecurringEdit(
+            before,
+            before.copyWith(
               dueAt: target,
               updatedAt: DateTime.now(),
               details: {
-                ...latest.details,
-                'scheduledDue': latest.scheduledDue.toIso8601String(),
+                ...before.details,
+                'scheduledDue': before.scheduledDue.toIso8601String(),
               },
             ),
           );
-          if (showBanner && mounted) {
-            nexShowBanner(
-              context,
-              message: l10n.plannerConflictMoved(
-                nexReadableDate(
-                  target,
-                  solar: _solar,
-                  persian: persian,
-                  time: true,
-                ),
-              ),
-              actionLabel: l10n.undo,
-              onAction: () => unawaited(_restoreCommitment(latest, saved.rev)),
-            );
-          }
-          return _MoveOutcome.moved;
-
         case PlanEntryKind.scheduledNote:
-          final s = entry.scheduledNote;
-          if (s == null) return _MoveOutcome.changedOrUnavailable;
-          if (!target.isAfter(DateTime.now())) {
-            return _MoveOutcome.pastRejected;
-          }
-          final latest = (await services.scheduledNotes())
-              .where((x) => x.id == s.id)
-              .firstOrNull;
-          if (latest == null ||
-              latest.releaseAt.toUtc() != s.releaseAt.toUtc()) {
-            return _MoveOutcome.changedOrUnavailable;
-          }
-          final moved = await services.rescheduleNote(s.id, target.toUtc());
-          if (!moved) return _MoveOutcome.failed;
-          if (showBanner && mounted) {
-            nexShowBanner(
-              context,
-              message: l10n.plannerConflictMoved(
-                nexReadableDate(
-                  target,
-                  solar: _solar,
-                  persian: persian,
-                  time: true,
-                ),
-              ),
-              actionLabel: l10n.undo,
-              onAction: () =>
-                  unawaited(_restoreScheduled(s.id, previousAt, target)),
-            );
-          }
-          return _MoveOutcome.moved;
-
+          final scheduled = entry.scheduledNote;
+          if (scheduled == null) return _MoveOutcome.changedOrUnavailable;
+          if (!target.isAfter(DateTime.now())) return _MoveOutcome.pastRejected;
+          edit = ArrivalEdit(scheduled, target.toUtc());
         case PlanEntryKind.noteReminder:
-          final n = entry.note;
-          if (n == null) return _MoveOutcome.changedOrUnavailable;
-          final latest = await services.worker.getById(n.id);
-          if (latest == null ||
-              latest.isDeleted ||
-              latest.dueAt?.toUtc() != n.dueAt?.toUtc() ||
-              latest.dueRepeat != n.dueRepeat ||
-              latest.reminderAckedAt != n.reminderAckedAt) {
-            return _MoveOutcome.changedOrUnavailable;
-          }
-          await services.setDueAt(
-            n.id,
-            target.toUtc(),
-            repeat: latest.dueRepeat,
-            clears: latest.dueClears,
-          );
-          if (showBanner && mounted) {
-            nexShowBanner(
-              context,
-              message: l10n.plannerConflictMoved(
-                nexReadableDate(
-                  target,
-                  solar: _solar,
-                  persian: persian,
-                  time: true,
-                ),
-              ),
-              actionLabel: l10n.undo,
-              onAction: () => unawaited(
-                _restoreReminder(
-                  n.id,
-                  previousAt,
-                  target,
-                  latest.dueRepeat,
-                  latest.dueClears,
-                ),
-              ),
-            );
-          }
-          return _MoveOutcome.moved;
-
-        case PlanEntryKind.archiveReturn:
-        case PlanEntryKind.dailyNudge:
-        case PlanEntryKind.loanDue:
-        case PlanEntryKind.moduleDue:
+          final note = entry.note;
+          if (note == null) return _MoveOutcome.changedOrUnavailable;
+          edit = ReminderEdit.move(note, target.toUtc());
+        default:
           return _MoveOutcome.changedOrUnavailable;
       }
+      final receipt = await services.applyPlanEdit(
+        edit,
+        refresh: batch == null,
+      );
+      if (receipt == null) return _MoveOutcome.changedOrUnavailable;
+      if (batch != null) {
+        batch.add(receipt);
+      } else if (mounted) {
+        nexShowBanner(
+          context,
+          message: l10n.plannerConflictMoved(
+            nexReadableDate(
+              target,
+              solar: _solar,
+              persian: persian,
+              time: true,
+            ),
+          ),
+          actionLabel: l10n.undo,
+          onAction: () => unawaited(_undoEdits([receipt])),
+        );
+      }
+      return _MoveOutcome.moved;
     } catch (_) {
       return _MoveOutcome.failed;
     }
@@ -595,6 +464,8 @@ extension _PlanHubActions on _PlanHubState {
         ? DateTime(_today.year, _today.month, _today.day + 1)
         : _today;
     final occupied = List<PlanAgendaEntry>.of(byDay[targetDay] ?? const []);
+    final services = widget.services;
+    final receipts = <PlanEdit>[];
     var movedCount = 0;
     var skippedCount = entries.length - safe.length;
 
@@ -614,7 +485,7 @@ extension _PlanHubActions on _PlanHubState {
         skippedCount++;
         continue;
       }
-      final outcome = await _applyMove(entry, slot, showBanner: false);
+      final outcome = await _applyMove(entry, slot, batch: receipts);
       if (outcome == _MoveOutcome.moved) {
         occupied.add(
           PlanAgendaEntry(
@@ -630,23 +501,20 @@ extension _PlanHubActions on _PlanHubState {
       }
     }
 
+    if (receipts.isNotEmpty) await services.finishPlanEdits();
+    if (!mounted) return;
     await _reloadCore();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
-    if (movedCount == 0 && skippedCount > 0) {
-      nexShowBanner(
-        context,
-        message: l10n.plannerOverdueSkipped(0, skippedCount),
-        kind: NexBannerKind.failed,
-      );
-    } else if (skippedCount > 0) {
-      nexShowBanner(
-        context,
-        message: l10n.plannerOverdueSkipped(movedCount, skippedCount),
-      );
-    } else if (movedCount > 0) {
-      nexShowBanner(context, message: l10n.plannerOverdueMoved(movedCount));
-    }
+    nexShowBanner(
+      context,
+      message: skippedCount > 0
+          ? l10n.plannerOverdueSkipped(movedCount, skippedCount)
+          : l10n.plannerOverdueMoved(movedCount),
+      kind: receipts.isEmpty ? NexBannerKind.failed : NexBannerKind.done,
+      actionLabel: receipts.isEmpty ? null : l10n.undo,
+      onAction: receipts.isEmpty ? null : () => unawaited(_undoEdits(receipts)),
+    );
   }
 
   Future<void> _openMonthSheet(

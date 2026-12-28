@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- Undo completed reminders and bulk moves in Plan. Later edits are preserved.
 - Home cards keep the full time label. Photo and video corners are rounded. Save to device appears for available files and code snippets. The Persian month view shows Gregorian days when the secondary calendar is on.
 
 ## v2.14.4

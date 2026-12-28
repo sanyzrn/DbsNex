@@ -195,3 +195,65 @@ extension NexRingingServices on NexServices {
     await refreshTimeline();
   }
 }
+
+extension NexPlanEdits on NexServices {
+  /// Only the planner owns this undo. Do not emit reminderCleared, whose
+  /// timeline action intentionally restores a note *without* its reminder.
+  Future<PlanEdit?> applyPlanEdit(PlanEdit edit, {bool refresh = true}) async {
+    final receipt = await _inReminderLane(() async {
+      final result = await worker.editPlan(edit);
+      if (result == null) return null;
+      try {
+        switch (result) {
+          case ReminderEdit(:final expected):
+            final id = expected.id;
+            if (edit is ReminderEdit && edit.answered != null) {
+              await reminders.cancel(id);
+              if (ringing.value.contains(id)) {
+                await _setRinging({...ringing.value}..remove(id));
+              }
+            }
+            if (!expected.isDeleted &&
+                (expected.dueRepeat != NoteRepeat.once ||
+                    expected.reminderAckedAt == null)) {
+              await reminders.schedule(expected);
+            }
+          case RecurringEdit(:final expected):
+            await reminders.scheduleCommitment(expected);
+          case ArrivalEdit(:final expected):
+            await reminders.scheduleArrival(expected);
+            await _armScheduledTimer();
+        }
+      } catch (error) {
+        // A platform alarm failure must not discard a committed receipt.
+        unawaited(NexCrashLog.handled('plan.alarm', error));
+      }
+      return result;
+    });
+    if (refresh && receipt != null) await finishPlanEdits();
+    return receipt;
+  }
+
+  Future<void> finishPlanEdits() async {
+    if (!_planController.isClosed) _planController.add(null);
+    _queueDailyNudge();
+    try {
+      await refreshTimeline();
+    } catch (error) {
+      unawaited(NexCrashLog.handled('plan.refresh', error));
+    }
+  }
+
+  Future<int> undoPlanEdits(List<PlanEdit> receipts) async {
+    var restored = 0;
+    for (final receipt in receipts.reversed) {
+      try {
+        if (await applyPlanEdit(receipt, refresh: false) != null) restored++;
+      } catch (error) {
+        unawaited(NexCrashLog.handled('plan.undo', error));
+      }
+    }
+    if (restored > 0) await finishPlanEdits();
+    return restored;
+  }
+}
