@@ -313,17 +313,39 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     );
   }
 
+  // The monthly grid uses smaller date numerals than the surrounding
+  // headings; the secondary calendar is a quiet second line, not a second
+  // number competing for the width of the same seven-column cell.
+  TextStyle _primaryDayStyle(ThemeData theme) => theme.textTheme.bodySmall!;
+
+  TextStyle _secondaryDayStyle(ThemeData theme) {
+    final style = theme.textTheme.labelSmall!;
+    return style.copyWith(
+      fontSize: ((style.fontSize ?? 12) * .75).roundToDouble(),
+      fontWeight: FontWeight.w500,
+    );
+  }
+
   Widget _monthViewport(
     BuildContext context, {
     required DateTime today,
     required bool persian,
   }) {
     final theme = Theme.of(context);
-    final scaled = MediaQuery.textScalerOf(context)
-        .scale(theme.textTheme.titleSmall?.fontSize ?? 14);
+    final scaler = MediaQuery.textScalerOf(context);
+    final scaled = scaler.scale(theme.textTheme.titleSmall?.fontSize ?? 14);
+    double lineHeight(TextStyle style) =>
+        scaler.scale(style.fontSize ?? 13) * (style.height ?? 1.4);
+    final dateHeight =
+        lineHeight(_primaryDayStyle(theme)) +
+        (widget.solar && widget.showSecondary
+            ? lineHeight(_secondaryDayStyle(theme)) + NexSpacing.xs / 2
+            : 0);
+    // Keep the existing six-row viewport unless larger accessibility text
+    // needs more room for both dates and the agenda indicator.
     final rowHeight = math.max(
       nexMinTapTarget + NexSpacing.xs,
-      scaled * 1.5 + NexSpacing.lg,
+      math.max(scaled * 1.5 + NexSpacing.lg, dateHeight + NexSpacing.md),
     );
     final reduced = MediaQuery.disableAnimationsOf(context);
     final pages = PageView.builder(
@@ -457,9 +479,9 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         : scheme.onSurface;
     final number = Text(
       primary,
-      style: theme.textTheme.titleSmall?.copyWith(
+      style: _primaryDayStyle(theme).copyWith(
         color: fg,
-        fontWeight: isSelected || isToday ? FontWeight.w700 : null,
+        fontWeight: isSelected || isToday ? FontWeight.w700 : FontWeight.w600,
       ),
     );
     return Semantics(
@@ -491,19 +513,19 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
               else
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       number,
-                      const SizedBox(width: NexSpacing.xs),
+                      const SizedBox(height: NexSpacing.xs / 2),
                       Text(
                         secondary,
                         key: ValueKey(
                           'plan-gregorian-${day.toIso8601String()}',
                         ),
-                        style: theme.textTheme.labelSmall?.copyWith(
+                        style: _secondaryDayStyle(theme).copyWith(
                           color: fg.withValues(
-                            alpha: isSelected || isToday ? .88 : .74,
+                            alpha: isSelected || isToday ? .88 : .82,
                           ),
                         ),
                       ),

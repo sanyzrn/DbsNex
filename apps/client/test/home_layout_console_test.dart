@@ -165,6 +165,9 @@ void main() {
       await openFullHomeLayout(tester);
       final sheet = find.byType(HomeLayoutSheet);
       final context = tester.element(sheet);
+      // The live preview must stay undimmed but the transparent barrier
+      // still dismisses the sheet (the end of this flow tests that).
+      expect(ModalRoute.of(context)!.barrierColor, Colors.transparent);
       final l = AppLocalizations.of(context);
       expect(l.localeName, locale);
       expect(find.text(l.layoutConsoleSections), findsOneWidget);
@@ -266,6 +269,10 @@ void main() {
       expect(p.themePreset, 'paper');
       expect(p.appearanceMode, NexAppearanceMode.night);
       expect(Theme.of(tester.element(sheet)).brightness, Brightness.dark);
+      expect(
+        ModalRoute.of(tester.element(sheet))!.barrierColor,
+        Colors.transparent,
+      );
       expect(p.accentSeed, '#1976D2');
       expect(p.accentSeed, isNot(accent));
       expect(p.uiScale, scale);
