@@ -104,6 +104,7 @@ void main() {
         ),
         home: Scaffold(
           body: NoteDetailSheet(
+            key: ValueKey(noteId),
             services: h.services,
             preferences: h.preferences,
             noteId: noteId,
@@ -201,12 +202,14 @@ void main() {
     });
 
     await openDetail(tester, h, checklist.id);
+    expect(find.byIcon(Icons.save_alt), findsNothing);
     final rowInk = tester.widget<InkWell>(
       find.ancestor(of: find.text('Buy milk'), matching: find.byType(InkWell)),
     );
     expect(rowInk.onTap, isNull);
 
     final l10n = await openDetail(tester, h, snippet.id);
+    expect(find.byTooltip(l10n.saveToDevice), findsOneWidget);
     expect(find.text(l10n.askAboutCode), findsNothing);
     expect(find.byKey(const ValueKey('note-ai-workspace')), findsNothing);
     await tester.pumpWidget(const SizedBox());
@@ -326,6 +329,7 @@ void main() {
       });
 
       var l10n = await openDetail(tester, h, photo.id);
+      expect(find.byTooltip(l10n.saveToDevice), findsNothing);
       expect(find.text(l10n.mediaUnavailable), findsOneWidget);
       expect(find.byIcon(Icons.crop_rotate), findsNothing);
       expect(find.byIcon(Icons.open_in_new), findsNothing);

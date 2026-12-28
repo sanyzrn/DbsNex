@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- Home cards keep the full time label. Photo and video corners are rounded. Save to device appears for available files and code snippets. The Persian month view shows Gregorian days when the secondary calendar is on.
+
 ## v2.14.4
 
 - **Smoother Android refresh rate** — On Android devices with multiple refresh-rate modes (90/120 Hz), Nex now requests the display's highest smooth refresh rate while respecting Battery Saver and your system refresh-rate limit.

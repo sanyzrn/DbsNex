@@ -420,7 +420,6 @@ class _MediaTileState extends State<_MediaTile> {
                       _Foot(
                         note: note,
                         strings: widget.strings,
-                        roomForBoth: metrics.showKind,
                         ground: ground,
                         muted: muted,
                         listMarkers: widget.listMarkers,

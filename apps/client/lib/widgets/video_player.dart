@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import 'rounded_media.dart';
+
 import 'package:flutter/services.dart';
 import 'package:nex_core/nex_core.dart' show nexDigits;
 import 'package:nex_ui/nex_ui.dart';
@@ -266,7 +269,12 @@ class _NexVideoPlayerState extends State<NexVideoPlayer>
                           child: Center(
                             child: AspectRatio(
                               aspectRatio: ratio > 0 ? ratio : 16 / 9,
-                              child: VideoPlayer(_controller!),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  NexRadius.md,
+                                ),
+                                child: VideoPlayer(_controller!),
+                              ),
                             ),
                           ),
                         )
@@ -274,6 +282,7 @@ class _NexVideoPlayerState extends State<NexVideoPlayer>
                         Image.memory(
                           _poster!,
                           fit: BoxFit.contain,
+                          frameBuilder: nexRoundedFrame,
                           excludeFromSemantics: true,
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         )

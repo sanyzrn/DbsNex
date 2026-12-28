@@ -1,5 +1,6 @@
 import '../platform/crash_reporter.dart';
 import '../widgets/card_audio.dart';
+import '../widgets/rounded_media.dart';
 import '../widgets/folded_note.dart';
 import '../widgets/note_emoji_picker.dart';
 
@@ -552,13 +553,19 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
           );
     final hasMedia = media.exists;
     final copyable = _hasCopyableText(note, snippet);
-    // A text-only note exports the same source it copies. Generate the file
-    // name and export content only when Save is actually pressed.
+    // Use the same fenced-block parser as the reader, without materialising
+    // a large source file during the opening transition.
     final canSave = switch (note.type) {
-      NoteType.text ||
-      NoteType.checklist => (note.mediaUri?.isNotEmpty ?? false) || copyable,
-      _ => nexSaveTargetFor(note) != null,
+      NoteType.text =>
+        _heavyReady
+            ? snippet != null && copyable
+            : note.snippetPreview != null &&
+                  (_hasNonWhitespace(note.snippetPreview?.code) ||
+                      _hasNonWhitespace(_snippetFor(note)?.code)),
+      NoteType.checklist || NoteType.link => false,
+      _ => hasMedia,
     };
+    final waitingForFile = !_heavyReady && note.mediaUri != null;
     final editableImage = hasMedia && isImageCandidate && media.isImage;
     final screenHeight = MediaQuery.sizeOf(context).height;
     // The sheet is as tall as what is in it, up to almost the whole screen.
@@ -633,28 +640,34 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _ActionRow(
-                  visible: _primaryDetailActions(
-                    note,
-                    l10n,
-                    archived: archived,
-                    isText: isText,
-                    hasMedia: hasMedia,
-                    canSave: canSave,
-                    copyable: copyable,
-                    editableImage: editableImage,
-                  ),
-                  buildMore: (anchor) => _moreDetailActions(
-                    anchor,
-                    note,
-                    l10n,
-                    archived: archived,
-                    isText: isText,
-                    snippet: snippet,
-                    hasMedia: hasMedia,
-                    canSave: canSave,
-                    copyable: copyable,
-                    editableImage: editableImage,
+                Visibility(
+                  visible: !waitingForFile,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _ActionRow(
+                    visible: _primaryDetailActions(
+                      note,
+                      l10n,
+                      archived: archived,
+                      isText: isText,
+                      hasMedia: hasMedia,
+                      canSave: canSave || waitingForFile,
+                      copyable: copyable,
+                      editableImage: editableImage,
+                    ),
+                    buildMore: (anchor) => _moreDetailActions(
+                      anchor,
+                      note,
+                      l10n,
+                      archived: archived,
+                      isText: isText,
+                      snippet: snippet,
+                      hasMedia: hasMedia,
+                      canSave: canSave,
+                      copyable: copyable,
+                      editableImage: editableImage,
+                    ),
                   ),
                 ),
               ],

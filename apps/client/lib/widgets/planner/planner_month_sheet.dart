@@ -431,6 +431,10 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dayNum = widget.solar ? nexPersianDate(day).day : day.day;
+    final secondary = widget.solar && widget.showSecondary
+        ? nexDigits('${day.day}', persian: persian)
+        : null;
+    final primary = nexDigits('$dayNum', persian: persian);
     final dotColor = isSelected
         ? scheme.onPrimary
         : switch (load.level) {
@@ -451,13 +455,21 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         : isToday
         ? scheme.onPrimaryContainer
         : scheme.onSurface;
+    final number = Text(
+      primary,
+      style: theme.textTheme.titleSmall?.copyWith(
+        color: fg,
+        fontWeight: isSelected || isToday ? FontWeight.w700 : null,
+      ),
+    );
     return Semantics(
       key: ValueKey('plan-month-day-${day.toIso8601String()}'),
       button: true,
       excludeSemantics: true,
       selected: isSelected,
       label:
-          '${nexDigits('$dayNum', persian: persian)}, '
+          '$primary, '
+          '${secondary == null ? '' : '${AppLocalizations.of(context).calendarGregorian} $secondary, '}'
           '${nexDigits('${load.totalCount}', persian: persian)}',
       onTap: () => Navigator.pop(context, day),
       child: InkWell(
@@ -474,13 +486,30 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                nexDigits('$dayNum', persian: persian),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: fg,
-                  fontWeight: isSelected || isToday ? FontWeight.w700 : null,
+              if (secondary == null)
+                number
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      number,
+                      const SizedBox(width: NexSpacing.xs),
+                      Text(
+                        secondary,
+                        key: ValueKey(
+                          'plan-gregorian-${day.toIso8601String()}',
+                        ),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: fg.withValues(
+                            alpha: isSelected || isToday ? .88 : .74,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 2),
               Container(
                 width: 5,

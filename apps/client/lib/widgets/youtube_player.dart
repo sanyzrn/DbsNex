@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'rounded_media.dart';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -345,7 +348,10 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
                   key: _surface,
                   height: (width / ratio).clamp(200.0, 420.0),
                   child: controller != null
-                      ? WebViewWidget(controller: controller)
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(NexRadius.md),
+                          child: WebViewWidget(controller: controller),
+                        )
                       : ListenableBuilder(
                           listenable: NexLinkArt.instance,
                           builder: (context, _) {
@@ -359,6 +365,7 @@ class _NexYouTubePlayerState extends State<NexYouTubePlayer>
                                   Image.file(
                                     cover,
                                     fit: BoxFit.contain,
+                                    frameBuilder: nexRoundedFrame,
                                     excludeFromSemantics: true,
                                     errorBuilder: (_, _, _) =>
                                         const SizedBox.shrink(),

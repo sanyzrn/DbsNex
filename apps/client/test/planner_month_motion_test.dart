@@ -60,6 +60,26 @@ Future<void> _openSheet(
 String _month(WidgetTester tester) => tester.widget<Text>(_heading).data!;
 
 void main() {
+  for (final solar in [true, false]) {
+    testWidgets('Gregorian day in solar cells only ($solar)', (tester) async {
+      final day = DateTime(2025, 3, 20);
+      await _openSheet(
+        tester,
+        initial: day,
+        solar: solar,
+        locale: const Locale('fa'),
+      );
+      await tester.pumpAndSettle();
+      final secondary = find.byKey(
+        ValueKey('plan-gregorian-${day.toIso8601String()}'),
+      );
+      if (solar) {
+        expect(tester.widget<Text>(secondary).data, '۲۰');
+      } else {
+        expect(secondary, findsNothing);
+      }
+    });
+  }
   testWidgets('six fixed rows and no jump during loading, arrows slide', (
     tester,
   ) async {

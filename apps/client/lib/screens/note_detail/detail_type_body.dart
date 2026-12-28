@@ -91,7 +91,7 @@ extension _DetailTypeBody on _NoteDetailSheetState {
       // hands it to the OS, so the note behaves like the same file
       // does in a file manager.
       InkWell(
-        onTap: _openExternally,
+        onTap: mediaExists ? _openExternally : null,
         borderRadius: BorderRadius.circular(NexRadius.lg),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -143,11 +143,12 @@ extension _DetailTypeBody on _NoteDetailSheetState {
                 icon: const Icon(Icons.folder_outlined, size: 18),
                 color: Theme.of(context).colorScheme.secondary,
               ),
-              Icon(
-                Icons.open_in_new,
-                size: 18,
-                color: Theme.of(context).colorScheme.secondary,
-              ),
+              if (mediaExists)
+                Icon(
+                  Icons.open_in_new,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.secondary,
+                ),
             ],
           ),
         ),
