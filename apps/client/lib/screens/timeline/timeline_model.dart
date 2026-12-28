@@ -63,29 +63,11 @@ class TimelineModel extends ChangeNotifier {
   List<Note> _notes = const [];
   FolderIndex folders = FolderIndex.empty;
   // Search, tools and filtered views always address the original note.
-  List<Note> _homeNotes = const [];
-  List<Note> get homeNotes =>
-      filtering || folders.owner.isEmpty ? _notes : _homeNotes;
-  void _groupHome() {
-    if (!filtering && folders.owner.isNotEmpty) {
-      _homeNotes = [
-        for (final n in _notes)
-          if (!folders.owner.containsKey(n.id)) n,
-      ];
-      if (_homeNotes.length < 12 && _notes.length >= services.timelineWindow) {
-        scheduleMicrotask(() {
-          if (_disposed || filtering || _homeNotes.length >= 12) return;
-          if (_loadingMore) {
-            _fillPending = true;
-          } else {
-            loadMore();
-          }
-        });
-      }
-    } else {
-      _homeNotes = const [];
-    }
-  }
+  bool get groupedHome =>
+      !filtering &&
+      folders.folders.isNotEmpty &&
+      preferences.timelineArrangement == NexTimelineArrangement.time;
+  List<Note> get homeNotes => groupedHome ? folders.outside : _notes;
 
   /// The first timeline read threw and there is nothing to show instead.
   /// Only ever true while [all] is null: once data is on screen, a failed
@@ -220,7 +202,6 @@ class TimelineModel extends ChangeNotifier {
   /// delivers a scroll notification per frame, not one per gesture.
   bool _loadingMore = false;
   bool _exhausted = false;
-  bool _fillPending = false;
 
   /// What the last notification was about — set by [_notifyOf] immediately
   /// before notifying, read by listeners that run inside that notification.
@@ -246,6 +227,10 @@ class TimelineModel extends ChangeNotifier {
     if (all == null) return null;
     for (final note in all) {
       if (note.id == id) return note;
+    }
+    if (!groupedHome) return null;
+    for (final n in folders.outside) {
+      if (n.id == id) return n;
     }
     return null;
   }
@@ -434,41 +419,27 @@ class TimelineModel extends ChangeNotifier {
   /// other mutation already goes through, so there is nothing to do here
   /// with what comes back beyond remembering whether it was empty.
   void loadMore() {
-    if (_loadingMore || _exhausted) return;
+    if (_loadingMore) return;
+    if (groupedHome) {
+      _loadingMore = true;
+      unawaited(
+        services.loadOutsidePage().whenComplete(() => _loadingMore = false),
+      );
+      return;
+    }
+    if (_exhausted) return;
     _loadingMore = true;
     unawaited(
       services
           .loadMoreTimeline()
           .then((more) => _exhausted = !more)
-          .whenComplete(() {
-            _loadingMore = false;
-            if (!_fillPending) return;
-            _fillPending = false;
-            if (!_disposed &&
-                !filtering &&
-                folders.owner.isNotEmpty &&
-                _homeNotes.length < 12) {
-              loadMore();
-            }
-          }),
+          .whenComplete(() => _loadingMore = false),
     );
   }
 
-  /// Back near the top of a list that was scrolled deep: lets the service drop
-  /// the depth it kept, so later changes read one page again.
   void trimWindow() {
+    if (groupedHome) services.trimOutsidePage();
     if (services.timelineWindow <= NexServices.timelineBaseWindow + 100) return;
-    // Keep the first visible page when most of the window is in folders.
-    if (!filtering &&
-        folders.owner.isNotEmpty &&
-        _notes
-                .take(NexServices.timelineBaseWindow)
-                .where((n) => !folders.owner.containsKey(n.id))
-                .take(12)
-                .length <
-            12) {
-      return;
-    }
     services.trimTimelineWindow();
     _exhausted = false;
   }
@@ -482,6 +453,12 @@ class TimelineModel extends ChangeNotifier {
     // An exhausted page must not hide rows that were already loaded earlier.
     await services.refreshTimeline();
     if (_disposed) return false;
+    if (groupedHome && !folders.owner.containsKey(noteId)) {
+      while (!_disposed && byId(noteId) == null) {
+        if (!await services.loadOutsidePage()) return byId(noteId) != null;
+      }
+      return !_disposed;
+    }
     while (!_disposed && byId(noteId) == null) {
       final more = await services.loadMoreTimeline();
       if (!more) return byId(noteId) != null;
@@ -511,7 +488,7 @@ class TimelineModel extends ChangeNotifier {
     if (kept.length == all.length) return;
     _all = List.unmodifiable(kept);
     _notes = visible(_all!);
-    _groupHome();
+
     _notifyOf(TimelineChange.notes);
   }
 
@@ -579,7 +556,7 @@ class TimelineModel extends ChangeNotifier {
     if (!_disposed) {
       _filterPasses++;
       _notes = visible(_all ?? const <Note>[]);
-      _groupHome();
+
       _notifyOf(TimelineChange.filters);
     }
     return Future<void>.value();
@@ -612,7 +589,7 @@ class TimelineModel extends ChangeNotifier {
     if (!changed) return false;
     _filterPasses++;
     _notes = visible(delivered);
-    _groupHome();
+
     _notifyOf(windowOnly ? TimelineChange.window : TimelineChange.notes);
     return true;
   }

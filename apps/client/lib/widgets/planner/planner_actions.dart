@@ -251,7 +251,9 @@ extension _PlanHubActions on _PlanHubState {
         }
         nexShowBanner(
           context,
-          message: l10n.plannerRecurringUpdated,
+          message: services.planAlarmFailed(saved)
+              ? _alarmWarning
+              : l10n.plannerRecurringUpdated,
           actionLabel: l10n.undo,
           onAction: () => unawaited(_undoEdits([saved])),
         );
@@ -293,7 +295,9 @@ extension _PlanHubActions on _PlanHubState {
         }
         nexShowBanner(
           context,
-          message: l10n.planReminderDone,
+          message: services.planAlarmFailed(receipt)
+              ? _alarmWarning
+              : l10n.planReminderDone,
           actionLabel: l10n.undo,
           onAction: () => unawaited(_undoEdits([receipt])),
         );
@@ -311,22 +315,31 @@ extension _PlanHubActions on _PlanHubState {
     }
   }
 
+  String get _alarmWarning =>
+      AppLocalizations.of(context).planAlarmUpdateFailed;
   Future<void> _undoEdits(List<PlanEdit> receipts) async {
     final count = await widget.services.undoPlanEdits(receipts);
     if (!mounted) return;
     await _reloadCore();
-    if (!mounted || count == receipts.length) return;
+    if (!mounted) return;
+    final alarmFailed = receipts.any(widget.services.planAlarmFailed);
+    if (count == receipts.length && !alarmFailed) return;
+    final expired = receipts.whereType<ArrivalEdit>().any(
+      (r) => !r.target.isAfter(DateTime.now()),
+    );
     final l10n = AppLocalizations.of(context);
     final fa = l10n.localeName.startsWith('fa');
     final skipped = nexDigits('${receipts.length - count}', persian: fa);
     nexShowBanner(
       context,
       kind: NexBannerKind.failed,
-      message: receipts.length == 1
+      message: count == receipts.length
+          ? _alarmWarning
+          : expired && receipts.length == 1
+          ? l10n.planUndoExpired
+          : receipts.length == 1
           ? l10n.plannerUndoUnavailable
-          : fa
-          ? 'واگرد $skipped مورد به دلیل تغییر یا خطا ممکن نبود.'
-          : 'Could not undo $skipped items due to changes or errors.',
+          : l10n.planUndoSkipped(skipped),
     );
   }
 
@@ -382,14 +395,16 @@ extension _PlanHubActions on _PlanHubState {
       } else if (mounted) {
         nexShowBanner(
           context,
-          message: l10n.plannerConflictMoved(
-            nexReadableDate(
-              target,
-              solar: _solar,
-              persian: persian,
-              time: true,
-            ),
-          ),
+          message: services.planAlarmFailed(receipt)
+              ? _alarmWarning
+              : l10n.plannerConflictMoved(
+                  nexReadableDate(
+                    target,
+                    solar: _solar,
+                    persian: persian,
+                    time: true,
+                  ),
+                ),
           actionLabel: l10n.undo,
           onAction: () => unawaited(_undoEdits([receipt])),
         );
@@ -508,7 +523,9 @@ extension _PlanHubActions on _PlanHubState {
     final l10n = AppLocalizations.of(context);
     nexShowBanner(
       context,
-      message: skippedCount > 0
+      message: receipts.any(services.planAlarmFailed)
+          ? _alarmWarning
+          : skippedCount > 0
           ? l10n.plannerOverdueSkipped(movedCount, skippedCount)
           : l10n.plannerOverdueMoved(movedCount),
       kind: receipts.isEmpty ? NexBannerKind.failed : NexBannerKind.done,

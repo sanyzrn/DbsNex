@@ -12,11 +12,22 @@ mixin _DbClient implements NexDb {
       _send<PlanEdit?>(_DbCommand.editPlan, {'edit': edit});
 
   @override
-  Future<FolderIndex> folderIndex() =>
-      _send<FolderIndex>(_DbCommand.folderIndex);
+  Future<FolderIndex> folderIndex({int homeLimit = 0}) =>
+      _send<FolderIndex>(_DbCommand.folderIndex, {'homeLimit': homeLimit});
   @override
-  Future<List<Note>> folderContents(String id) =>
-      _send<List<Note>>(_DbCommand.folderContents, {'id': id});
+  Future<List<Note>> folderContents(
+    String id, {
+    int limit = -1,
+    int offset = 0,
+    bool byType = false,
+    String? first,
+  }) => _send<List<Note>>(_DbCommand.folderContents, {
+    'id': id,
+    'limit': limit,
+    'offset': offset,
+    'byType': byType,
+    'first': first,
+  });
   @override
   Future<FolderChange?> changeFolder(FolderChange change) =>
       _send<FolderChange?>(_DbCommand.changeFolder, {'change': change});

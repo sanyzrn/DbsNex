@@ -9,8 +9,6 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:io';
 
-// foundation exports its own Summary (a diagnostics type); the one this file
-// returns is nex_core's AI summary.
 import 'package:flutter/foundation.dart' hide Summary;
 import 'package:http/http.dart' as http show Client;
 import 'package:meta/meta.dart' show useResult;
@@ -72,6 +70,7 @@ part 'services/attachment_services.dart';
 part 'services/backup_services.dart';
 part 'services/integrity_services.dart';
 part 'services/library_services.dart';
+part 'services/folder_services.dart';
 part 'services/daily_nudge_services.dart';
 part 'services/brief_services.dart';
 part 'services/scheduled_services.dart';

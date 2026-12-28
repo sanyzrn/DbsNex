@@ -45,7 +45,9 @@ extension _TimelineGrid on TimelineScreenState {
     // Retain the measured height cache across Compact/Readable toggles.
     if (sizing != null) _gridMotion.rowSizing = sizing;
     NexGridRows? adaptiveRows(_NoteGroup group) =>
-        sizing == null ? null : _adaptiveGridRows(group, sizing);
+        sizing == null || group.folders.isNotEmpty
+        ? null
+        : _adaptiveGridRows(group, sizing);
     const padding = EdgeInsets.fromLTRB(
       NexSpacing.md,
       NexSpacing.xs,
@@ -66,7 +68,7 @@ extension _TimelineGrid on TimelineScreenState {
           ),
           body: () => SliverMainAxisGroup(
             slivers: [
-              if (group.notes.isNotEmpty)
+              if (group.notes.isNotEmpty || group.folders.isNotEmpty)
                 SliverPadding(
                   padding: padding,
                   sliver: SliverGrid.builder(
@@ -75,13 +77,21 @@ extension _TimelineGrid on TimelineScreenState {
                       mainAxisExtent: height,
                       rows: adaptiveRows(group),
                     ),
-                    itemCount: group.notes.length,
+                    itemCount: group.notes.length + group.folders.length,
                     findChildIndexCallback: (key) => key is ValueKey<String>
                         ? group.noteIndices[key.value]
                         : null,
                     addRepaintBoundaries: false,
                     itemBuilder: (context, i) {
-                      final note = group.notes[i];
+                      final row = group.rows[i];
+                      if (row.folder case final f?) {
+                        return _GridMotionTile(
+                          motion: _gridMotion,
+                          identity: (group.key, row.key),
+                          tile: _folderTile(f, group, grid: true),
+                        );
+                      }
+                      final note = row.note!;
                       return _GridMotionTile(
                         motion: _gridMotion,
                         identity: (group.key, note.id),

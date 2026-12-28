@@ -94,7 +94,7 @@ enum NexHoldAction {
       remind => l10n.remind,
       share => l10n.share,
       addTag => l10n.addTag,
-      folder => nexLabel(context, 'Add to folder', 'افزودن به پوشه'),
+      folder => l10n.homeFolderAdd,
       thread => l10n.threads,
       setAside => l10n.setAside,
       caption => l10n.caption,

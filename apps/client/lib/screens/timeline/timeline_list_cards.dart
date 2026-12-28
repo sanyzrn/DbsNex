@@ -70,7 +70,9 @@ extension _TimelineListCards on TimelineScreenState {
   // The portion whose extent is guaranteed by NoteCard's tight layout.
   // Readable tiles, expanded previews and standard captions can grow.
   int _fixedListPrefix(_NoteGroup group, NexCardDensity density) {
-    if (density == NexCardDensity.readable) return 0;
+    if (group.folders.isNotEmpty || density == NexCardDensity.readable) {
+      return 0;
+    }
     final prefs = widget.preferences;
     final firstVariable = group.notes.indexWhere(
       (note) =>
@@ -100,16 +102,21 @@ extension _TimelineListCards on TimelineScreenState {
     NexCardStrings strings, {
     bool interactive = true,
     Widget? cardOutline,
+    VoidCallback? folderOpen,
+    VoidCallback? folderPick,
+    bool? folderSelected,
   }) {
     final density = NexCardDensity.of(context);
     final expanded = widget.preferences.isNoteExpanded(note.id);
-    final selected = interactive && _selecting
+    final selected = folderOpen != null
+        ? folderSelected
+        : interactive && _selecting
         ? _selected.contains(note.id)
         : null;
     final ringing =
         interactive && widget.services.ringing.value.contains(note.id);
-    final onTap = interactive ? () => _tapNote(note) : null;
-    final onPick = interactive ? () => _pickNote(note) : null;
+    final onTap = folderOpen ?? (interactive ? () => _tapNote(note) : null);
+    final onPick = folderPick ?? (interactive ? () => _pickNote(note) : null);
     if (_usesWideListTile(note)) {
       return Padding(
         padding: nexCardInsetsFor(context),
@@ -127,7 +134,9 @@ extension _TimelineListCards on TimelineScreenState {
             previewWidth: constraints.maxWidth,
             listMarkers: true,
             onToggleItem:
-                interactive && !_selecting && note.type == NoteType.checklist
+                interactive &&
+                    selected == null &&
+                    note.type == NoteType.checklist
                 ? (index) => unawaited(
                     widget.services.toggleChecklistItem(note.id, index),
                   )

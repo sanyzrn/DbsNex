@@ -2,10 +2,17 @@ part of 'in_process_db.dart';
 
 mixin _LibraryDb implements NexDb {
   @override
-  Future<FolderIndex> folderIndex() async => SqliteHomeFolders(_repo).index();
+  Future<FolderIndex> folderIndex({int homeLimit = 0}) async =>
+      SqliteHomeFolders(_repo).index(homeLimit: homeLimit);
   @override
-  Future<List<Note>> folderContents(String id) async =>
-      SqliteHomeFolders(_repo).contents(id);
+  Future<List<Note>> folderContents(
+    String id, {
+    int limit = -1,
+    int offset = 0,
+    bool byType = false,
+    String? first,
+  }) async => SqliteHomeFolders(_repo)
+      .contents(id, limit: limit, offset: offset, byType: byType, first: first);
   @override
   Future<FolderChange?> changeFolder(FolderChange change) async =>
       SqliteHomeFolders(_repo).change(change);

@@ -112,8 +112,8 @@ extension _TimelineSelection on TimelineScreenState {
     _rebuild(_selected.clear);
   }
 
-  Future<void> _tagSelected() async {
-    final notes = _selectedNotes;
+  Future<void> _tagSelected([List<Note>? members]) async {
+    final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
     final all = await widget.services.listTags();
     if (!mounted) return;
@@ -177,8 +177,8 @@ extension _TimelineSelection on TimelineScreenState {
     }
   }
 
-  Future<void> _threadSelected() async {
-    final notes = _selectedNotes;
+  Future<void> _threadSelected([List<Note>? members]) async {
+    final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
     await showThreadPickerFor(
       context,
@@ -200,8 +200,8 @@ extension _TimelineSelection on TimelineScreenState {
 
   /// Puts every selected note to one side, the way a single card's Set aside
   /// does — one question about until when, one undo for the lot.
-  Future<void> _setAsideSelected() async {
-    final notes = _selectedNotes;
+  Future<void> _setAsideSelected([List<Note>? members]) async {
+    final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
     final count = await nexSetAsideNotes(
       context: context,
@@ -212,8 +212,8 @@ extension _TimelineSelection on TimelineScreenState {
     if (count > 0 && mounted) _endSelection();
   }
 
-  Future<void> _shareSelected() async {
-    final notes = _selectedNotes;
+  Future<void> _shareSelected([List<Note>? members]) async {
+    final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
     if (!await nexShareNotes(notes)) {
       if (mounted) {
@@ -227,9 +227,9 @@ extension _TimelineSelection on TimelineScreenState {
     if (mounted) _endSelection();
   }
 
-  Future<void> _copySelected() async {
+  Future<void> _copySelected([List<Note>? members]) async {
     final l10n = AppLocalizations.of(context);
-    final notes = _selectedNotes;
+    final notes = members ?? _selectedNotes;
     final words = [for (final note in notes) ?await nexCopyTextOf(note)];
     if (!mounted) return;
     if (words.isEmpty) {
@@ -244,9 +244,9 @@ extension _TimelineSelection on TimelineScreenState {
   }
 
   /// Deletes them all at once, with one Undo that brings them all back.
-  Future<void> _deleteSelected() async {
+  Future<void> _deleteSelected([List<Note>? members]) async {
     final l10n = AppLocalizations.of(context);
-    final notes = _selectedNotes;
+    final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
     if (widget.preferences.haptics) unawaited(HapticFeedback.mediumImpact());
     try {
@@ -255,7 +255,7 @@ extension _TimelineSelection on TimelineScreenState {
       }
       if (mounted) {
         final ids = {for (final note in notes) note.id};
-        _deleteDust.play(ids);
+        if (members == null) _deleteDust.play(ids);
         _gridMotion.arm(ids, restoring: false);
         _model.removeNotes(ids);
         unawaited(_model.loadFilterTags());
@@ -277,7 +277,12 @@ extension _TimelineSelection on TimelineScreenState {
     // margins left 328 and the last button hung past the capsule (UX-02).
     // As on the navigation dock, the outer margin gives way before any
     // target does, and only a phone narrower still scrolls the row.
-    final actions = nexCanShare ? 7 : 6;
+    final folders = _pickedFolders;
+    final actions = folders.isNotEmpty
+        ? 1
+        : nexCanShare
+        ? 7
+        : 6;
     final needed = actions * nexMinTapTarget + NexSpacing.sm * 2;
     final width = math.min(
       math.max((viewport - NexSpacing.md * 2).clamp(0.0, 420.0), needed),
@@ -389,34 +394,42 @@ extension _TimelineSelection on TimelineScreenState {
                 child: _SelectionRow(
                   fits: fits,
                   children: [
-                    for (final button in <Widget>[
-                      action(Icons.label_outline, l10n.addTag, _tagSelected),
-                      action(
-                        Icons.timeline_outlined,
-                        l10n.threads,
-                        _threadSelected,
-                      ),
-                      action(
-                        Icons.folder_outlined,
-                        nexLabel(context, 'Folder', 'پوشه'),
-                        _folderSelected,
-                      ),
-                      action(
-                        Icons.archive_outlined,
-                        l10n.setAside,
-                        _setAsideSelected,
-                      ),
-                      if (nexCanShare)
-                        action(Icons.ios_share, l10n.share, _shareSelected),
-                      action(Icons.copy_outlined, l10n.copy, _copySelected),
+                    if (folders.isNotEmpty)
                       action(
                         Icons.delete_outline,
                         l10n.delete,
-                        _deleteSelected,
+                        _deletePickedFolders,
                         color: scheme.error,
-                      ),
-                    ])
-                      staggered(button),
+                      )
+                    else
+                      for (final button in <Widget>[
+                        action(Icons.label_outline, l10n.addTag, _tagSelected),
+                        action(
+                          Icons.timeline_outlined,
+                          l10n.threads,
+                          _threadSelected,
+                        ),
+                        action(
+                          Icons.folder_outlined,
+                          AppLocalizations.of(context).homeFolderLabel,
+                          _folderSelected,
+                        ),
+                        action(
+                          Icons.archive_outlined,
+                          l10n.setAside,
+                          _setAsideSelected,
+                        ),
+                        if (nexCanShare)
+                          action(Icons.ios_share, l10n.share, _shareSelected),
+                        action(Icons.copy_outlined, l10n.copy, _copySelected),
+                        action(
+                          Icons.delete_outline,
+                          l10n.delete,
+                          _deleteSelected,
+                          color: scheme.error,
+                        ),
+                      ])
+                        staggered(button),
                   ],
                 ),
               ),

@@ -183,11 +183,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     final (from, to) = _monthBounds(_anchor);
     final monthTitle = widget.solar
         ? '${nexCalendarMonthName(nexPersianDate(from).month, solar: true, persian: persian)} '
-              '${nexDigits('${nexPersianDate(from).year}', persian: persian)}'
-        : nexDigits(
-            MaterialLocalizations.of(context).formatMonthYear(from),
-            persian: persian,
-          );
+              '${nexDigits('${nexPersianDate(from).year}', persian: true)}'
+        : '${nexCalendarMonthName(from.month, solar: false, persian: persian)} ${from.year}';
     final secondaryHint = widget.showSecondary
         ? planSecondaryMonthLabel(
             from,
@@ -339,7 +336,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         scaler.scale(style.fontSize ?? 13) * (style.height ?? 1.4);
     final dateHeight =
         lineHeight(_primaryDayStyle(theme)) +
-        (widget.solar && widget.showSecondary
+        (widget.showSecondary
             ? lineHeight(_secondaryDayStyle(theme)) + NexSpacing.xs / 2
             : 0);
     // Keep the existing six-row viewport unless larger accessibility text
@@ -453,11 +450,19 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     if (!inRange) return const SizedBox.expand();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dayNum = widget.solar ? nexPersianDate(day).day : day.day;
-    final secondary = widget.solar && widget.showSecondary
-        ? nexDigits('${day.day}', persian: persian)
-        : null;
-    final primary = nexDigits('$dayNum', persian: persian);
+    final solarDay = widget.solar || widget.showSecondary
+        ? nexDigits('${nexPersianDate(day).day}', persian: true)
+        : '';
+    final civilDay = '${day.day}';
+    final primary = widget.solar ? solarDay : civilDay;
+    final secondary = !widget.showSecondary
+        ? null
+        : widget.solar
+        ? civilDay
+        : solarDay;
+    final l = AppLocalizations.of(context);
+    String dateLabel(bool solar) =>
+        '${solar ? l.calendarPersian : l.calendarGregorian} ${nexDisplayDate(day, solar: solar, persian: solar)}';
     final dotColor = isSelected
         ? scheme.onPrimary
         : switch (load.level) {
@@ -491,8 +496,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
       excludeSemantics: true,
       selected: isSelected,
       label:
-          '$primary, '
-          '${secondary == null ? '' : '${AppLocalizations.of(context).calendarGregorian} $secondary, '}'
+          '${dateLabel(widget.solar)}, '
+          '${secondary == null ? '' : '${dateLabel(!widget.solar)}, '}'
           '${nexDigits('${load.totalCount}', persian: persian)}',
       onTap: () => Navigator.pop(context, day),
       child: InkWell(
@@ -522,7 +527,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
                       Text(
                         secondary,
                         key: ValueKey(
-                          'plan-gregorian-${day.toIso8601String()}',
+                          'plan-${widget.solar ? 'gregorian' : 'persian'}-${day.toIso8601String()}',
                         ),
                         style: _secondaryDayStyle(theme).copyWith(
                           color: fg.withValues(

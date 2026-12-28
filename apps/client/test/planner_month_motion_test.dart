@@ -21,6 +21,7 @@ Future<void> _openSheet(
   WidgetTester tester, {
   required DateTime initial,
   bool solar = false,
+  bool showSecondary = true,
   Locale locale = const Locale('en'),
   Size size = const Size(400, 800),
   double textScale = 1,
@@ -51,7 +52,7 @@ Future<void> _openSheet(
                 selectedDay: initial,
                 today: initial,
                 solar: solar,
-                showSecondary: true,
+                showSecondary: showSecondary,
                 byDay: const {},
                 loadMonth: load ?? (_, _) async => {},
               ),
@@ -109,7 +110,7 @@ void main() {
             );
             final primary = find.descendant(
               of: cell,
-              matching: find.text(persian ? '۳۰' : '30'),
+              matching: find.text('۳۰'),
             );
             final secondary = find.byKey(
               ValueKey('plan-gregorian-${day.toIso8601String()}'),
@@ -157,25 +158,54 @@ void main() {
   }
 
   for (final solar in [true, false]) {
-    testWidgets('Gregorian day in solar cells only ($solar)', (tester) async {
-      final day = DateTime(2025, 3, 20);
-      await _openSheet(
-        tester,
-        initial: day,
-        solar: solar,
-        locale: const Locale('fa'),
-      );
-      await tester.pumpAndSettle();
-      final secondary = find.byKey(
-        ValueKey('plan-gregorian-${day.toIso8601String()}'),
-      );
-      if (solar) {
-        expect(tester.widget<Text>(secondary).data, '۲۰');
-      } else {
-        expect(secondary, findsNothing);
-      }
-    });
+    testWidgets(
+      'calendar-specific digits and optional secondary date ($solar)',
+      (tester) async {
+        final day = DateTime(2025, 3, 20);
+        await _openSheet(
+          tester,
+          initial: day,
+          solar: solar,
+          locale: const Locale('fa'),
+        );
+        await tester.pumpAndSettle();
+        final secondary = find.byKey(
+          ValueKey('plan-gregorian-${day.toIso8601String()}'),
+        );
+        if (solar) {
+          expect(tester.widget<Text>(secondary).data, '20');
+        } else {
+          expect(secondary, findsNothing);
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(ValueKey('plan-persian-${day.toIso8601String()}')),
+                )
+                .data,
+            '۳۰',
+          );
+          expect(
+            find.descendant(
+              of: find.byKey(
+                ValueKey('plan-month-day-${day.toIso8601String()}'),
+              ),
+              matching: find.text('20'),
+            ),
+            findsOneWidget,
+          );
+        }
+      },
+    );
   }
+  testWidgets('secondary calendars can be hidden', (t) async {
+    final day = DateTime(2025, 3, 20);
+    await _openSheet(t, initial: day, showSecondary: false);
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('plan-persian-${day.toIso8601String()}')),
+      findsNothing,
+    );
+  });
   testWidgets('six fixed rows and no jump during loading, arrows slide', (
     tester,
   ) async {

@@ -103,6 +103,14 @@ void main() {
           final bounds = tester.getRect(find.byType(NexNoteGridCard));
           expect(tester.getRect(age).intersect(bounds), tester.getRect(age));
           if (markers) {
+            final reminder = find.descendant(
+              of: find.byKey(const ValueKey('grid-reminder')),
+              matching: find.byType(Text),
+            );
+            expect(
+              tester.widget<Text>(reminder).overflow,
+              isNot(TextOverflow.ellipsis),
+            );
             expect(
               tester
                   .getRect(age)

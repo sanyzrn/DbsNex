@@ -1,9 +1,8 @@
 import '../platform/crash_reporter.dart';
 import '../widgets/home_folder_actions.dart';
-import '../widgets/feature_label.dart';
 
 import 'package:nex_data/nex_data.dart'
-    show HomeFolder, FolderChange, FolderAction, FolderPreview;
+    show HomeFolder, FolderChange, FolderAction;
 
 import 'dart:async';
 import 'dart:io';
@@ -174,6 +173,7 @@ part 'timeline/timeline_scroll.dart';
 part 'timeline/timeline_sticky_day.dart';
 part 'timeline/timeline_body.dart';
 part 'timeline/timeline_folders.dart';
+part 'timeline/timeline_folder_tiles.dart';
 part 'timeline/timeline_selection.dart';
 part 'timeline/timeline_commands.dart';
 part 'timeline/timeline_rows.dart';

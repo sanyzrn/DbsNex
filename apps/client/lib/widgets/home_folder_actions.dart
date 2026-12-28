@@ -1,15 +1,21 @@
+import 'dart:io';
+
+import 'package:nex_core/nex_core.dart';
+
+import '../platform/link_art.dart';
+import '../platform/tile_previews.dart';
+
 import 'package:flutter/material.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/nex_services.dart';
-import 'feature_label.dart';
 import 'nex_banner.dart';
 import 'nex_dialog.dart';
 
 String folderRemoveLabel(BuildContext context) =>
-    nexLabel(context, 'Remove from folder', 'خروج از پوشه');
+    AppLocalizations.of(context).homeFolderRemove;
 
 Future<String?> askHomeFolderName(BuildContext context, {String? initial}) =>
     nexShowDialog<String>(
@@ -20,9 +26,9 @@ Future<String?> askHomeFolderName(BuildContext context, {String? initial}) =>
         initial: initial ?? '',
         maxLength: 60,
         title: initial == null
-            ? nexLabel(ctx, 'Create new folder', 'ساخت پوشهٔ جدید')
+            ? AppLocalizations.of(ctx).homeFolderCreate
             : AppLocalizations.of(ctx).rename,
-        label: nexLabel(ctx, 'Folder name', 'نام پوشه'),
+        label: AppLocalizations.of(ctx).homeFolderName,
         action: AppLocalizations.of(ctx).save,
       ),
     );
@@ -34,18 +40,49 @@ Future<FolderChange?> saveHomeFolder(
 ) async {
   try {
     final result = await services.changeFolder(change);
-    if (result != null) return result;
+    if (result != null) {
+      if (context.mounted &&
+          result.action == FolderAction.revert &&
+          result.selection.isNotEmpty) {
+        final host = NexBannerHost.of(context);
+        final l = AppLocalizations.of(context);
+        final fa = l.localeName.startsWith('fa');
+        final count = nexDigits('${result.selection.length}', persian: fa);
+        final name = '\u2068${change.folder.name}\u2069';
+        final remove = change.action == FolderAction.remove;
+        host?.show(
+          message: remove
+              ? l.homeFolderRemoved(count, name)
+              : l.homeFolderMoved(count, name),
+          actionLabel: l.undo,
+          onAction: () async {
+            var skipped = result.selection.length;
+            try {
+              final undone = await services.changeFolder(result);
+              if (undone != null) skipped = undone.skipped;
+            } catch (_) {
+              /* Keep the original result visible on failure. */
+            }
+            if (skipped > 0) {
+              host.show(
+                kind: NexBannerKind.failed,
+                message: l.homeFolderSkipped(
+                  nexDigits('$skipped', persian: fa),
+                ),
+              );
+            }
+          },
+        );
+      }
+      return result;
+    }
   } catch (_) {
     // A failed transaction leaves both the previous layout and selection intact.
   }
   if (context.mounted) {
     nexShowBanner(
       context,
-      message: nexLabel(
-        context,
-        'Could not update the folder. Check the selection and try again.',
-        'پوشه تغییر نکرد. انتخاب را بررسی و دوباره تلاش کنید.',
-      ),
+      message: AppLocalizations.of(context).homeFolderFailed,
       kind: NexBannerKind.failed,
     );
   }
@@ -73,20 +110,12 @@ Future<bool> chooseHomeFolder(
             children: [
               ListTile(
                 leading: const Icon(Icons.create_new_folder_outlined),
-                title: Text(
-                  nexLabel(ctx, 'Create new folder', 'ساخت پوشهٔ جدید'),
-                ),
+                title: Text(AppLocalizations.of(ctx).homeFolderCreate),
                 onTap: () => Navigator.pop(ctx, false),
               ),
               ListTile(
                 leading: const Icon(Icons.folder_open_outlined),
-                title: Text(
-                  nexLabel(
-                    ctx,
-                    'Add to existing folder',
-                    'افزودن به پوشهٔ موجود',
-                  ),
-                ),
+                title: Text(AppLocalizations.of(ctx).homeFolderExisting),
                 onTap: () => Navigator.pop(ctx, true),
               ),
             ],
@@ -98,47 +127,7 @@ Future<bool> chooseHomeFolder(
     }
     final target = await nexShowSheet<String>(
       context: context,
-      builder: (ctx) {
-        final counts = <String, int>{};
-        for (final f in selection.values.whereType<String>()) {
-          counts[f] = (counts[f] ?? 0) + 1;
-        }
-        return ListView.builder(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(NexSpacing.md),
-          itemCount: folders.length + (multiple ? 0 : 1),
-          itemBuilder: (_, i) {
-            if (!multiple && i == 0) {
-              return ListTile(
-                leading: const Icon(Icons.create_new_folder_outlined),
-                title: Text(
-                  nexLabel(ctx, 'Create new folder', 'ساخت پوشهٔ جدید'),
-                ),
-                onTap: () => Navigator.pop(ctx, ''),
-              );
-            }
-            final folder = folders[multiple ? i : i - 1];
-            final n = counts[folder.id] ?? 0;
-            return ListTile(
-              key: ValueKey('pick-folder-${folder.id}'),
-              enabled: n != selection.length,
-              leading: const Icon(Icons.folder_outlined),
-              title: Text(
-                folder.name,
-                textDirection: nexDirectionOf(folder.name),
-              ),
-              trailing: n == 0
-                  ? null
-                  : Icon(
-                      n == selection.length
-                          ? Icons.check_circle
-                          : Icons.remove_circle_outline,
-                    ),
-              onTap: () => Navigator.pop(ctx, folder.id),
-            );
-          },
-        );
-      },
+      builder: (_) => _FolderPicker(folders, selection, multiple),
     );
     if (!context.mounted || target == null) return false;
     if (target.isNotEmpty) {
@@ -191,4 +180,242 @@ Future<bool> removeFromHomeFolder(
         ),
       ) !=
       null;
+}
+
+class _FolderPicker extends StatefulWidget {
+  const _FolderPicker(this.folders, this.selection, this.multiple);
+  final List<HomeFolder> folders;
+  final Map<String, String?> selection;
+  final bool multiple;
+  @override
+  State<_FolderPicker> createState() => _FolderPickerState();
+}
+
+class _FolderPickerState extends State<_FolderPicker> {
+  final query = TextEditingController();
+  final counts = <String, int>{};
+  final duplicate = <String, int>{};
+  @override
+  void initState() {
+    super.initState();
+    for (final id in widget.selection.values.whereType<String>()) {
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    final names = <String, List<String>>{};
+    for (final f in widget.folders) {
+      (names[f.name.toLowerCase()] ??= []).add(f.id);
+    }
+    for (final ids in names.values.where((v) => v.length > 1)) {
+      ids.sort();
+      for (var i = 0; i < ids.length; i++) {
+        duplicate[ids[i]] = i + 1;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filter = query.text.trim().toLowerCase();
+    final matches = widget.folders
+        .where((f) => f.name.toLowerCase().contains(filter))
+        .toList();
+    final create = !widget.multiple && filter.isEmpty;
+    final fa = AppLocalizations.of(context).localeName.startsWith('fa');
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            counts.isEmpty
+                ? AppLocalizations.of(context).homeFolderAdd
+                : AppLocalizations.of(context).homeFolderMove,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (widget.folders.length > 6)
+            Padding(
+              padding: const EdgeInsets.all(NexSpacing.md),
+              child: NexSearchField(
+                controller: query,
+                hintText: AppLocalizations.of(context).homeFolderFind,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+          if (matches.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(NexSpacing.md),
+              child: Text(AppLocalizations.of(context).homeFolderNoMatch),
+            ),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(NexSpacing.sm),
+              itemCount: matches.length + (create ? 1 : 0),
+              itemBuilder: (_, i) {
+                if (create && i == 0) {
+                  return ListTile(
+                    leading: const Icon(Icons.create_new_folder_outlined),
+                    title: Text(AppLocalizations.of(context).homeFolderCreate),
+                    onTap: () => Navigator.pop(context, ''),
+                  );
+                }
+                final f = matches[create ? i - 1 : i], n = counts[f.id] ?? 0;
+                final number = duplicate[f.id];
+                final count = f.visible.length;
+                final l = AppLocalizations.of(context);
+                final label = count == 1
+                    ? l.homeFolderItem
+                    : l.homeFolderItems(nexDigits('$count', persian: fa));
+                return ListTile(
+                  key: ValueKey('pick-folder-${f.id}'),
+                  enabled: n != widget.selection.length,
+                  leading: SizedBox.square(
+                    dimension: 40,
+                    child: f.cover == null
+                        ? FolderMiniatures(f.preview)
+                        : NexCardCoverFace(
+                            cover: f.cover!,
+                            radius: NexRadius.md,
+                          ),
+                  ),
+                  title: Text(
+                    f.name,
+                    textDirection: nexDirectionOf(f.name),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    nexDigits(
+                      number == null ? label : '#$number · $label',
+                      persian: fa,
+                    ),
+                  ),
+                  trailing: n == 0
+                      ? null
+                      : Icon(
+                          n == widget.selection.length
+                              ? Icons.check_circle
+                              : Icons.remove_circle_outline,
+                        ),
+                  onTap: () => Navigator.pop(context, f.id),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FolderMiniatures extends StatelessWidget {
+  const FolderMiniatures(this.samples, {super.key});
+  final List<FolderPreview> samples;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    final columns = samples.length == 1 ? 1 : 2;
+    Widget tile(int i) {
+      final item = i < samples.length ? samples[i] : null;
+      final icon = switch (item?.type) {
+        NoteType.photo => Icons.photo_outlined,
+        NoteType.file => Icons.description_outlined,
+        NoteType.link => Icons.link,
+        NoteType.video => Icons.play_arrow_rounded,
+        NoteType.checklist => Icons.checklist,
+        NoteType.voice => Icons.graphic_eq,
+        _ => Icons.notes_rounded,
+      };
+      final frame = item?.type == NoteType.video && item?.media != null
+          ? NexTilePreviews.knownFrame(item!.media!)?.bytes
+          : null;
+      final image = item?.type == NoteType.link
+          ? NexLinkArt.instance.of(item!.id)?.icon
+          : item?.type == NoteType.photo && item?.media != null
+          ? File(item!.media!)
+          : null;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.all(NexSpacing.xs / 2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(NexRadius.sm),
+              color: scheme.surface.withValues(alpha: item == null ? .32 : 1),
+            ),
+            child: item == null
+                ? null
+                : Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: item.emoji != null
+                          ? Text(item.emoji!)
+                          : frame != null || image != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(NexRadius.sm),
+                              child: Image(
+                                image: ResizeImage.resizeIfNeeded(
+                                  96,
+                                  null,
+                                  frame != null
+                                      ? MemoryImage(frame)
+                                      : FileImage(image!) as ImageProvider,
+                                ),
+                                fit: BoxFit.cover,
+                                width: 64,
+                                height: 64,
+                                errorBuilder: (_, _, _) =>
+                                    Icon(icon, color: scheme.primary),
+                              ),
+                            )
+                          : (item.type == NoteType.text ||
+                                    item.type == NoteType.link) &&
+                                item.label.isNotEmpty
+                          ? SizedBox(
+                              width: 44,
+                              child: Text(
+                                item.label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall,
+                                textAlign: TextAlign.center,
+                                textDirection: nexDirectionOf(item.label),
+                              ),
+                            )
+                          : Icon(icon, color: scheme.primary),
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: .62),
+        borderRadius: BorderRadius.circular(NexRadius.md),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(NexSpacing.xs),
+        child: samples.isEmpty
+            ? Icon(Icons.folder_open_rounded, color: scheme.primary)
+            : Column(
+                children: [
+                  for (final i in [0, if (samples.length > 2) 2])
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [tile(i), if (columns > 1) tile(i + 1)],
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
 }

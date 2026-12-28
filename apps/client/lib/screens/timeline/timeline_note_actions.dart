@@ -742,7 +742,8 @@ extension _TimelineNoteActions on TimelineScreenState {
     final prefs = widget.preferences;
     final result = await nexShowNoteDepthSheet<DetailResult>(
       context: context,
-      source: folderId == null ? _noteDepth.currentState : null,
+      source: folderId == null ? _noteDepth.currentState : _folderDepth,
+      localScrim: folderId != null,
       customAccent:
           prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
       onRoute: (route) => closed ??= route.completed,

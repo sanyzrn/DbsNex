@@ -568,7 +568,6 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
       NoteType.checklist || NoteType.link => false,
       _ => hasMedia,
     };
-    final waitingForFile = !_heavyReady && note.mediaUri != null;
     final editableImage = hasMedia && isImageCandidate && media.isImage;
     final screenHeight = MediaQuery.sizeOf(context).height;
     // The sheet is as tall as what is in it, up to almost the whole screen.
@@ -643,34 +642,28 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Visibility(
-                  visible: !waitingForFile,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: _ActionRow(
-                    visible: _primaryDetailActions(
-                      note,
-                      l10n,
-                      archived: archived,
-                      isText: isText,
-                      hasMedia: hasMedia,
-                      canSave: canSave || waitingForFile,
-                      copyable: copyable,
-                      editableImage: editableImage,
-                    ),
-                    buildMore: (anchor) => _moreDetailActions(
-                      anchor,
-                      note,
-                      l10n,
-                      archived: archived,
-                      isText: isText,
-                      snippet: snippet,
-                      hasMedia: hasMedia,
-                      canSave: canSave,
-                      copyable: copyable,
-                      editableImage: editableImage,
-                    ),
+                _ActionRow(
+                  visible: _primaryDetailActions(
+                    note,
+                    l10n,
+                    archived: archived,
+                    isText: isText,
+                    hasMedia: hasMedia,
+                    canSave: canSave,
+                    copyable: copyable,
+                    editableImage: editableImage,
+                  ),
+                  buildMore: (anchor) => _moreDetailActions(
+                    anchor,
+                    note,
+                    l10n,
+                    archived: archived,
+                    isText: isText,
+                    snippet: snippet,
+                    hasMedia: hasMedia,
+                    canSave: canSave,
+                    copyable: copyable,
+                    editableImage: editableImage,
                   ),
                 ),
               ],

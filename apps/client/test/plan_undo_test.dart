@@ -33,6 +33,26 @@ void main() {
   }
 
   test(
+    'Undo restores only the originally ringing item without a new due time',
+    () async {
+      final s = h.services;
+      final n = await alarm(
+        'Active',
+        at: DateTime.now().subtract(const Duration(minutes: 1)),
+      );
+      s.ringing.value = {n.id};
+      final receipt = (await s.applyPlanEdit(
+        ReminderEdit.done(n, DateTime.now()),
+      ))!;
+      expect(s.ringing.value, isEmpty);
+      expect(await s.undoPlanEdits([receipt]), 1);
+      final restored = (await h.db.getById(n.id))!;
+      expect(restored.dueAt, n.dueAt);
+      expect(restored.reminderAckedAt, isNull);
+      expect(s.ringing.value, contains(n.id));
+    },
+  );
+  test(
     'recurring undo restores cadence and preserves a later change',
     () async {
       final before = await h.services.saveCommitment(

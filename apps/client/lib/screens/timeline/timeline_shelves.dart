@@ -33,9 +33,36 @@ extension _TimelineShelves on TimelineScreenState {
     final view = _homeFilterKey;
     final before = _rowsCache.view;
     _rowsCache.view = view;
+    final folders = _model.groupedHome
+        ? _model.folders.folders
+        : const <HomeFolder>[];
+    final old = _rowsCache._folders;
+    if (before == view &&
+        old != null &&
+        !_searching &&
+        !identical(folders, old) &&
+        (old.length != folders.length ||
+            old.indexed.any(
+              (e) =>
+                  e.$2.id != folders[e.$1].id ||
+                  e.$2.revision != folders[e.$1].revision,
+            ))) {
+      _gridMotion.reflowFilter(
+        _rowsCache._groups,
+        _model.homeNotes,
+        folders: folders,
+      );
+      return;
+    }
     if (before != null && before != view && !_searching) {
       _cardMorph.reset();
-      if (_gridMotion.reflowFilter(_rowsCache._groups, _model.notes)) return;
+      if (_gridMotion.reflowFilter(
+        _rowsCache._groups,
+        _model.homeNotes,
+        folders: folders,
+      )) {
+        return;
+      }
       _gridMotion.reset();
       // Desktop keeps its original whole-view transition.
       _dissolve.capture(context, _stickyLine);
@@ -68,15 +95,18 @@ extension _TimelineShelves on TimelineScreenState {
           compact: compact,
           label: group.label,
           count: group.count,
+          hasFolders: group.folders.isNotEmpty,
           leading: _shelfMark(group),
           alwaysCount: shelf?.kind != NexShelfKind.pinned,
           collapsed: _model.collapsedGroups.contains(group.key),
           onToggle: () => unawaited(_toggleGroup(group.key)),
           picking: _selecting,
-          onAsk: AiChatSheet.availableFor(widget.preferences)
+          onAsk:
+              group.notes.isNotEmpty &&
+                  AiChatSheet.availableFor(widget.preferences)
               ? () => unawaited(_askAboutGroup(group))
               : null,
-          onDelete: group.complete
+          onDelete: group.complete && group.notes.isNotEmpty
               ? () => unawaited(_deleteGroup(group, l10n))
               : null,
           onMoveUp: at > 0 ? () => _moveShelf(group, movable, -1) : null,

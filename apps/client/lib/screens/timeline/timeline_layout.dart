@@ -101,7 +101,7 @@ extension _TimelineLayout on TimelineScreenState {
         !_searching &&
         _model.all != null &&
         _model.notes.isEmpty &&
-        (_model.filtering || _model.folders.folders.isEmpty);
+        !_model.groupedHome;
     final scenic = _scenicHome;
     // Restore the original model-recap gesture only on classic Home;
     // scenic Home has its explicit refresh control on the recap slide.

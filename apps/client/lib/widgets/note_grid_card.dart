@@ -604,12 +604,15 @@ class _Foot extends StatelessWidget {
                         painter.dispose();
                         _footFits[key] = fits;
                       }
-                      return Text(
-                        fits || short == null ? full : short,
+                      final text = Text(
+                        fits ? full : short ?? full,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
                         style: style,
                       );
+                      return fits
+                          ? text
+                          : FittedBox(fit: BoxFit.scaleDown, child: text);
                     },
                   ),
                 ),

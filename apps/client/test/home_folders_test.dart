@@ -156,10 +156,11 @@ void main() {
         FolderChange(FolderAction.trash, s.homeFolders.find('a')!),
       ))!;
       await s.undelete(ids.first);
-      expect(s.homeFolders.find('a')!.visible, [ids.first]);
+      expect(s.homeFolders.find('a'), isNull);
       final partial = await s.changeFolder(second);
       expect(partial!.deleted.keys, [ids.last]);
-      expect(s.homeFolders.find('a')!.visible, unorderedEquals(ids));
+      expect(partial.skipped, 1);
+      expect(s.homeFolders.find('a')!.visible, [ids.last]);
     },
   );
 
@@ -247,6 +248,7 @@ void main() {
       for (var i = 0; i < 16 && model.homeNotes.isEmpty; i++) {
         await Future<void>.delayed(Duration.zero);
       }
+      expect(s.timelineWindow, NexServices.timelineBaseWindow);
       expect(model.homeNotes.single.id, outside.id);
       model.trimWindow();
       await Future<void>.delayed(Duration.zero);

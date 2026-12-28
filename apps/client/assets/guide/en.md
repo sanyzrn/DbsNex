@@ -85,11 +85,11 @@ All collapsed cards share the selected density’s height at the current text si
 
 ## Find and organize
 
-**Home folders.** Hold a card or open More actions and choose **Add to folder**. To move several notes together, select them and tap **Folder**. A note belongs to one folder at a time. Search and filters still show the original note. Tags, threads and individual pins stay with it.
+**Home folders.** Hold a card or open More actions and choose **Add to folder**. To move several notes together, select them and tap **Folder**. A note belongs to one folder at a time. Folders appear alongside notes in the time view. Search, filters and grouping by tag or type show the original notes. For a long destination list, search by folder name. Tap Undo to reverse a move. Tags, threads and individual pins stay with it.
 
-Open a folder and use its menu to rename or pin it, set or clear its cover, or sort by time or type. Sorting by type becomes available when the folder contains different kinds of notes. Choose **Remove from folder** to return selected items to Home. An empty folder stays until you delete it.
+Hold a folder or open its menu to rename or pin it, set or clear its cover, or sort by time or type. Sorting by type becomes available when the folder contains different kinds of notes. Choose **Remove from folder** to return selected items to Home. An empty folder stays until you delete it.
 
-**Delete folder only** keeps the notes. **Delete folder and items** moves them to Trash after confirmation, including archived items. Tap Undo to bring them back. Folder layout is local to this device and included in database backups. It does not sync across devices.
+**Delete folder only** keeps each note in its current state. **Delete folder and items** moves all remaining members to Trash after confirmation, including archived and scheduled notes. Only Undo can bring back the deleted folder. Restoring a note from Trash returns it to its original folder if that folder still exists. Folder layout is local to this device and included in database backups. It does not sync across devices.
 
 Tap anywhere in the search field and type part of a word: **tor** also finds **Generator**. Results come best match first. With semantic search on (**Settings → Intelligence**), notes about the same thing follow, even when they share no word with the query, marked **Found by meaning**: always after the notes that contain your words, and only the few closest. In the build with on-device models, **Settings → Intelligence → On-device search** downloads a small search model (about 160 MB) that does this on your phone: no internet, no provider, and nothing you write sent anywhere for it. It also powers related notes and the notes the assistant finds before it answers. It only finds — it does not chat. The chips beside the field narrow results by type, tag or date, and `tag:` and `type:` still work in the field itself — `type:` in Persian too (`type:عکس`), and `tag:` whichever form of ک or ی the tag was written with. When nothing matches, Nex offers the closest thing you actually wrote. Before you type, your last few searches are there to tap again, beside the ones you saved; the button beside them clears them. Tap **Clear** to erase the query and keep searching. Use **Close** on an empty field or go Back to leave. Searches enter Recent when you submit them from the keyboard or open a result. Tapping outside a filled field hides the keyboard. Tapping outside an empty field exits search.
 
@@ -163,7 +163,7 @@ A reminder brings one note back at the time you choose, once or repeating. A one
 
 ## Plan
 
-Use Undo after marking a reminder done or moving overdue items. A reminder set to remove its note is restored with the note. Items changed since the move are skipped. In the Persian month view the secondary calendar adds the Gregorian day beside each date.
+Use Undo after marking a reminder done or moving overdue items. A reminder set to remove its note is restored with the note. Items changed since the move are skipped. In either month view, turn on the secondary calendar to see the other date below each day. Solar Hijri dates use Persian digits and Gregorian dates use Western digits.
 
 Each active card shows the time remaining and its exact next date and time, including hourly repeats that also show today's progress. Amounts and snooze status appear when set. Countdowns refresh once a minute while Nex is in the foreground; paused items have no running countdown.
 

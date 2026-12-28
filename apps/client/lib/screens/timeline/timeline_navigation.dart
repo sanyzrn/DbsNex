@@ -453,7 +453,7 @@ extension _TimelineNavigation on TimelineScreenState {
     if (!current()) return;
     // A grouped card has no anchor on Home. Reveal it in its own sheet,
     // leaving the ringing reminder unanswered until the user actually opens it.
-    if (!desktop) {
+    if (!desktop && _model.groupedHome) {
       final index = widget.services.homeFolders;
       final owner = index.owner[noteId];
       final folder = owner == null ? null : index.find(owner);
