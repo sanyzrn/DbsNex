@@ -24,6 +24,7 @@ enum NexHoldAction {
   remind,
   share,
   addTag,
+  folder,
   thread,
   setAside,
   caption,
@@ -41,7 +42,7 @@ enum NexHoldAction {
   cover,
   delete;
 
-  static const defaults = [pin, setAside, copy, edit, remind, delete];
+  static const defaults = [pin, setAside, copy, edit, remind, folder, delete];
 
   static final _byWire = <String, NexHoldAction>{
     for (final action in values)
@@ -64,6 +65,7 @@ enum NexHoldAction {
     remind => Icons.notifications_outlined,
     share => Icons.ios_share,
     addTag => Icons.label_outline,
+    folder => Icons.create_new_folder_outlined,
     thread => Icons.timeline_outlined,
     setAside => Icons.archive_outlined,
     caption => Icons.short_text,
@@ -92,6 +94,7 @@ enum NexHoldAction {
       remind => l10n.remind,
       share => l10n.share,
       addTag => l10n.addTag,
+      folder => nexLabel(context, 'Add to folder', 'افزودن به پوشه'),
       thread => l10n.threads,
       setAside => l10n.setAside,
       caption => l10n.caption,

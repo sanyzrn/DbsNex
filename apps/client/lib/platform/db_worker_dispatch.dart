@@ -88,6 +88,13 @@ class _Worker {
     // SendPort — the previous synchronous handler sent the Future itself and
     // the awaiting side hung or cast-failed.
     return switch (message.command) {
+      _DbCommand.folderIndex => SqliteHomeFolders(repo).index(),
+      _DbCommand.folderContents => SqliteHomeFolders(
+        repo,
+      ).contents(arg('id')! as String),
+      _DbCommand.changeFolder => SqliteHomeFolders(
+        repo,
+      ).change(arg('change')! as FolderChange),
       _DbCommand.editPlan => (arg('edit')! as PlanEdit).apply(
         repo,
         commitments,

@@ -1,6 +1,14 @@
 part of 'in_process_db.dart';
 
 mixin _LibraryDb implements NexDb {
+  @override
+  Future<FolderIndex> folderIndex() async => SqliteHomeFolders(_repo).index();
+  @override
+  Future<List<Note>> folderContents(String id) async =>
+      SqliteHomeFolders(_repo).contents(id);
+  @override
+  Future<FolderChange?> changeFolder(FolderChange change) async =>
+      SqliteHomeFolders(_repo).change(change);
   TagService get _tags;
   int failReminders = 0;
   SqliteNoteRepository get _repo;

@@ -206,8 +206,10 @@ extension _TimelineNoteActions on TimelineScreenState {
   List<NoteMenuEntry> _holdEntries(
     Note note,
     BuildContext menuContext,
-    double width,
-  ) {
+    double width, {
+    String? folderId,
+    VoidCallback? select,
+  }) {
     final prefs = widget.preferences;
     final l10n = AppLocalizations.of(context);
     final words = note.copyText ?? '';
@@ -240,7 +242,7 @@ extension _TimelineNoteActions on TimelineScreenState {
     NoteMenuEntry? entry(NexHoldAction action) => switch (action) {
       NexHoldAction.select => NoteMenuEntry(
         action,
-        () => _toggleSelected(note),
+        select ?? () => _toggleSelected(note),
       ),
       NexHoldAction.pin => NoteMenuEntry(
         action,
@@ -254,7 +256,7 @@ extension _TimelineNoteActions on TimelineScreenState {
             : NoteMenuEntry(action, () => unawaited(_copyNote(note))),
       NexHoldAction.edit => NoteMenuEntry(
         action,
-        () => unawaited(_openNote(note, edit: true)),
+        () => unawaited(_openNote(note, folderId: folderId, edit: true)),
       ),
       NexHoldAction.remind => NoteMenuEntry(
         action,
@@ -286,7 +288,7 @@ extension _TimelineNoteActions on TimelineScreenState {
               ),
       NexHoldAction.open => NoteMenuEntry(
         action,
-        () => unawaited(_openNote(note)),
+        () => unawaited(_openNote(note, folderId: folderId)),
       ),
       NexHoldAction.openFile =>
         note.mediaUri == null
@@ -318,21 +320,24 @@ extension _TimelineNoteActions on TimelineScreenState {
                     ))
             ? NoteMenuEntry(
                 action,
-                () => unawaited(_openNote(note, run: action)),
+                () =>
+                    unawaited(_openNote(note, folderId: folderId, run: action)),
               )
             : null,
       NexHoldAction.describeImage =>
         note.isImageMedia && widget.services.imageReadingAvailable
             ? NoteMenuEntry(
                 action,
-                () => unawaited(_openNote(note, run: action)),
+                () =>
+                    unawaited(_openNote(note, folderId: folderId, run: action)),
               )
             : null,
       NexHoldAction.transcribeAudio =>
         note.isAudioMedia && widget.services.audioTranscriptionAvailable
             ? NoteMenuEntry(
                 action,
-                () => unawaited(_openNote(note, run: action)),
+                () =>
+                    unawaited(_openNote(note, folderId: folderId, run: action)),
               )
             : null,
       NexHoldAction.ask =>
@@ -349,7 +354,8 @@ extension _TimelineNoteActions on TimelineScreenState {
             ? null
             : NoteMenuEntry(
                 action,
-                () => unawaited(_openNote(note, run: action)),
+                () =>
+                    unawaited(_openNote(note, folderId: folderId, run: action)),
               ),
       NexHoldAction.summarize =>
         !prefs.effectiveAiCapabilities.summarization ||
@@ -358,7 +364,26 @@ extension _TimelineNoteActions on TimelineScreenState {
             ? null
             : NoteMenuEntry(
                 action,
-                () => unawaited(_openNote(note, run: action)),
+                () =>
+                    unawaited(_openNote(note, folderId: folderId, run: action)),
+              ),
+      NexHoldAction.folder =>
+        NexDesktopScope.isDesktop(menuContext)
+            ? null
+            : NoteMenuEntry(
+                action,
+                () => unawaited(
+                  folderId == null
+                      ? chooseHomeFolder(context, widget.services, [note.id])
+                      : removeFromHomeFolder(
+                          context,
+                          widget.services,
+                          folderId,
+                          [note.id],
+                        ),
+                ),
+                label: folderId == null ? null : folderRemoveLabel(context),
+                icon: folderId == null ? null : Icons.drive_file_move_outline,
               ),
       NexHoldAction.thread => NoteMenuEntry(
         action,
@@ -372,7 +397,7 @@ extension _TimelineNoteActions on TimelineScreenState {
       ),
       NexHoldAction.caption || NexHoldAction.details => NoteMenuEntry(
         action,
-        () => unawaited(_openNote(note, run: action)),
+        () => unawaited(_openNote(note, folderId: folderId, run: action)),
       ),
       NexHoldAction.cover => NoteMenuEntry(
         action,
@@ -648,10 +673,12 @@ extension _TimelineNoteActions on TimelineScreenState {
     Note note, {
     bool edit = false,
     NexHoldAction? run,
+    String? folderId,
   }) async {
     final (result: result, :closed) = await _showTimelineNote(
       note.id,
       note: note,
+      folderId: folderId,
       edit: edit,
       run: run,
     );
@@ -695,12 +722,14 @@ extension _TimelineNoteActions on TimelineScreenState {
     Note? note,
     bool edit = false,
     NexHoldAction? run,
+    String? folderId,
   }) async {
     // The modal route changes the sheet offset every frame. Keep the
     // contents in their own layer through the rise, drag and reversal.
     final details = RepaintBoundary(
       key: const ValueKey('note-detail-paint'),
       child: NoteDetailSheet(
+        folderId: folderId,
         editOnOpen: edit,
         runOnOpen: run,
         services: widget.services,
@@ -713,7 +742,7 @@ extension _TimelineNoteActions on TimelineScreenState {
     final prefs = widget.preferences;
     final result = await nexShowNoteDepthSheet<DetailResult>(
       context: context,
-      source: _noteDepth.currentState,
+      source: folderId == null ? _noteDepth.currentState : null,
       customAccent:
           prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
       onRoute: (route) => closed ??= route.completed,

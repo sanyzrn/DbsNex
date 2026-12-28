@@ -34,6 +34,7 @@ export 'package:nex_core/nex_core.dart'
 
 export 'module_photo_reference.dart';
 export 'repositories/plan_edit.dart';
+export 'repositories/home_folders.dart';
 export 'repositories/attachment_repository.dart';
 export 'repositories/attachment_text.dart';
 export 'repositories/commitment_repository.dart';

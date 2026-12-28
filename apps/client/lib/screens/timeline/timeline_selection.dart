@@ -5,7 +5,7 @@ part of '../timeline_screen.dart';
 /// It starts from a card's hold menu — Select, always the first line — and
 /// from then on a tap on a card picks it or puts it back instead of opening
 /// it. The dock along the bottom gives way to a bar of what can be done to
-/// all of them together: tag, thread, pin, share, copy, delete. Putting the
+/// all of them together: tag, thread, folder, share, copy, delete. Putting the
 /// last one back ends it, as does the bar's close button or Back.
 ///
 /// Swiping a card does nothing meanwhile: a swipe acts on one note, and in
@@ -187,38 +187,15 @@ extension _TimelineSelection on TimelineScreenState {
     );
   }
 
-  /// Pins them all, or — when every one is already pinned — unpins them
-  /// all: the same toggle a single card's Pin is.
-  Future<void> _pinSelected() async {
-    final l10n = AppLocalizations.of(context);
-    final notes = _selectedNotes;
-    if (notes.isEmpty) return;
-    final unpin = notes.every((note) => note.pinnedAt != null);
-    var changed = 0;
-    var limit = false;
-    for (final note in notes) {
-      if (unpin) {
-        await widget.services.unpinNote(note.id);
-        changed++;
-      } else if (note.pinnedAt == null) {
-        if (!await widget.services.pinNote(note.id)) {
-          limit = true;
-          break;
-        }
-        changed++;
-      }
-    }
-    await widget.services.refreshTimeline();
-    if (!mounted) return;
-    _endSelection();
-    nexShowBanner(
+  Future<void> _folderSelected() async {
+    final ids = [for (final n in _selectedNotes) n.id];
+    final changed = await chooseHomeFolder(
       context,
-      message: limit
-          ? l10n.pinLimitReached
-          : unpin
-          ? l10n.selectionUnpinned(changed)
-          : l10n.selectionPinned(changed),
+      widget.services,
+      ids,
+      multiple: true,
     );
+    if (changed && mounted) _endSelection();
   }
 
   /// Puts every selected note to one side, the way a single card's Set aside
@@ -320,10 +297,6 @@ extension _TimelineSelection on TimelineScreenState {
       onPressed: () => unawaited(run()),
       icon: Icon(icon),
     );
-    final selectedNotes = _selectedNotes;
-    final allPinned =
-        selectedNotes.isNotEmpty &&
-        selectedNotes.every((n) => n.pinnedAt != null);
     var beat = 1;
     Widget staggered(Widget child) => _StaggerIn(index: beat++, child: child);
     return Column(
@@ -424,9 +397,9 @@ extension _TimelineSelection on TimelineScreenState {
                         _threadSelected,
                       ),
                       action(
-                        allPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                        allPinned ? l10n.unpin : l10n.pin,
-                        _pinSelected,
+                        Icons.folder_outlined,
+                        nexLabel(context, 'Folder', 'پوشه'),
+                        _folderSelected,
                       ),
                       action(
                         Icons.archive_outlined,

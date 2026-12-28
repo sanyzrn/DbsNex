@@ -5,23 +5,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The hold menu's contents are the user's to choose.
 void main() {
-  test('by default: pin, set aside, copy, edit, remind and delete', () async {
-    // Open and Add tag left the default: the card opens with a tap and tags
-    // with a swipe, so both were a longer way to something already one
-    // gesture away.
-    SharedPreferences.setMockInitialValues({});
-    final preferences = await NexPreferences.load();
-    expect(preferences.holdMenuActions, [
-      NexHoldAction.pin,
-      NexHoldAction.setAside,
-      NexHoldAction.copy,
-      NexHoldAction.edit,
-      NexHoldAction.remind,
-      NexHoldAction.delete,
-    ]);
-    expect(NexHoldAction.choices, contains(NexHoldAction.cover));
-    expect(preferences.holdMenuActions, isNot(contains(NexHoldAction.cover)));
-  });
+  test(
+    'by default: pin, set aside, copy, edit, remind, folder and delete',
+    () async {
+      // Open and Add tag left the default: the card opens with a tap and tags
+      // with a swipe, so both were a longer way to something already one
+      // gesture away.
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await NexPreferences.load();
+      expect(preferences.holdMenuActions, [
+        NexHoldAction.pin,
+        NexHoldAction.setAside,
+        NexHoldAction.copy,
+        NexHoldAction.edit,
+        NexHoldAction.remind,
+        NexHoldAction.folder,
+        NexHoldAction.delete,
+      ]);
+      expect(NexHoldAction.choices, contains(NexHoldAction.cover));
+      expect(preferences.holdMenuActions, isNot(contains(NexHoldAction.cover)));
+    },
+  );
 
   test('cover is opt-in and its choice survives a reload', () async {
     SharedPreferences.setMockInitialValues({

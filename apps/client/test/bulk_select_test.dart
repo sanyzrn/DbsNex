@@ -335,35 +335,58 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('pin pins them all, and again unpins them all', (tester) async {
-    await open(tester);
-    await select(tester, 'alpha note');
-    await tester.tap(card('beta note'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: bar(), matching: find.byTooltip('Pin')),
-    );
-    await tester.pumpAndSettle();
-    var notes = await harness.services.timeline();
-    expect(
-      notes.where((n) => n.pinnedAt != null).map((n) => n.content).toSet(),
-      {'alpha note', 'beta note'},
-    );
-    nexHideBanner();
-    await tester.pumpAndSettle();
-
-    await select(tester, 'alpha note');
-    await tester.tap(card('beta note'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: bar(), matching: find.byTooltip('Unpin')),
-    );
-    await tester.pumpAndSettle();
-    notes = await harness.services.timeline();
-    expect(notes.where((n) => n.pinnedAt != null), isEmpty);
-    nexHideBanner();
-    await tester.pumpAndSettle();
-  });
+  testWidgets(
+    'folder cancel keeps selection, save groups both, remove restores both',
+    (tester) async {
+      await open(tester);
+      await select(tester, 'alpha note');
+      await tester.tap(card('beta note'));
+      await tester.pumpAndSettle();
+      final action = find.descendant(
+        of: bar(),
+        matching: find.byTooltip('Folder'),
+      );
+      expect(
+        find.descendant(of: bar(), matching: find.byTooltip('Pin')),
+        findsNothing,
+      );
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('folder-name')), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(selectedOf(tester, 'alpha note'), isTrue);
+      expect(selectedOf(tester, 'beta note'), isTrue);
+      expect(harness.services.homeFolders.folders, isEmpty);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('folder-name')),
+        'Research',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('folder-save')));
+      await tester.pumpAndSettle();
+      expect(bar(), findsNothing);
+      expect(card('alpha note'), findsNothing);
+      expect(card('beta note'), findsNothing);
+      expect(card('gamma note'), findsOneWidget);
+      await tester.tap(find.text('Research'));
+      await tester.pumpAndSettle();
+      expect(card('alpha note'), findsOneWidget);
+      await select(tester, 'alpha note');
+      await tester.tap(card('beta note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Remove from folder'));
+      await tester.pumpAndSettle();
+      expect(find.text('This folder is empty'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Research'), findsOneWidget);
+      expect(card('alpha note'), findsOneWidget);
+      expect(card('beta note'), findsOneWidget);
+    },
+  );
 
   testWidgets('delete takes them all, and one Undo brings them all back', (
     tester,

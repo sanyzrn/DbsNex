@@ -3,6 +3,8 @@ part of '../nex_services.dart';
 class _RefreshTimelineState {
   Future<void>? flight;
   bool queued = false;
+  FolderIndex folders = FolderIndex.empty;
+  int folderGeneration = 0;
 }
 
 final _refreshTimelineStates = Expando<_RefreshTimelineState>(
@@ -14,6 +16,53 @@ final _refreshTimelineStates = Expando<_RefreshTimelineState>(
 extension NexLibraryServices on NexServices {
   _RefreshTimelineState get _refreshState =>
       _refreshTimelineStates[this] ??= _RefreshTimelineState();
+
+  FolderIndex get homeFolders => _refreshState.folders;
+  Future<void> _readFolders() async {
+    final state = _refreshState;
+    final generation = ++state.folderGeneration;
+    try {
+      final index = await worker.folderIndex();
+      if (generation == state.folderGeneration &&
+          !state.folders.matches(index)) {
+        state.folders = index;
+      }
+    } catch (error) {
+      // A damaged index must never make the notes themselves inaccessible.
+      if (generation == state.folderGeneration) {
+        state.folders = FolderIndex.empty;
+      }
+      unawaited(NexCrashLog.handled('folders.load', error));
+    }
+  }
+
+  Future<FolderChange?> changeFolder(FolderChange change) async {
+    final result = await worker.changeFolder(change);
+    if (result != null && result.deleted.isNotEmpty) {
+      await _inReminderLane(() async {
+        for (final id in result.deleted.keys) {
+          try {
+            if (change.action == FolderAction.trash) {
+              await reminders.cancel(id);
+            } else {
+              final note = await worker.getById(id);
+              if (note?.dueAt != null) await reminders.schedule(note!);
+            }
+          } catch (error) {
+            unawaited(NexCrashLog.handled('folders.alarm', error));
+          }
+        }
+      });
+      if (!_planController.isClosed) _planController.add(null);
+    }
+    try {
+      await refreshTimeline();
+    } catch (error) {
+      // Preserve the receipt even when reloading the library fails.
+      unawaited(NexCrashLog.handled('folders.refresh', error));
+    }
+    return result;
+  }
 
   /// Takes a tag off a note, and tells every timeline listener the note
   /// changed — the tag chips on the cards are baked into the stream's note
@@ -544,7 +593,10 @@ extension NexLibraryServices on NexServices {
   /// loadMore only on a fresh graph. A write or refresh racing this read
   /// owns the canonical window and must never be replaced by this result.
   Future<List<Note>> openTimeline() async {
-    final notes = await worker.timeline(limit: NexServices.timelineBaseWindow);
+    final (notes, _) = await (
+      worker.timeline(limit: NexServices.timelineBaseWindow),
+      _readFolders(),
+    ).wait;
     if (!_closed &&
         _timelineReads == 0 &&
         _lastTimeline == null &&
@@ -582,7 +634,10 @@ extension NexLibraryServices on NexServices {
       // the outbox before spending a round trip, so this scheduling is free
       // for an idle library.
       _scheduleAutoSync();
-      final notes = await worker.timeline(limit: _timelineWindow);
+      final (notes, _) = await (
+        worker.timeline(limit: _timelineWindow),
+        _readFolders(),
+      ).wait;
       // A restore/restart may have closed this graph while the worker's
       // response was in flight. Its old snapshot has no listeners to update.
       if (_closed || _timelineController.isClosed) return;

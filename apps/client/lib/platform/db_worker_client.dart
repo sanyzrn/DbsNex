@@ -11,6 +11,15 @@ mixin _DbClient implements NexDb {
   Future<PlanEdit?> editPlan(PlanEdit edit) =>
       _send<PlanEdit?>(_DbCommand.editPlan, {'edit': edit});
 
+  @override
+  Future<FolderIndex> folderIndex() =>
+      _send<FolderIndex>(_DbCommand.folderIndex);
+  @override
+  Future<List<Note>> folderContents(String id) =>
+      _send<List<Note>>(_DbCommand.folderContents, {'id': id});
+  @override
+  Future<FolderChange?> changeFolder(FolderChange change) =>
+      _send<FolderChange?>(_DbCommand.changeFolder, {'change': change});
   /* ------------------------------------------------------------- reading */
 
   @override

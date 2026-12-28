@@ -466,6 +466,7 @@ extension _TimelineBody on TimelineScreenState {
         search: _search,
         preferences: widget.preferences,
         holdResults: hold,
+        wrapCard: _searchFolderMenu,
         onUseSaved: (query) {
           _search.query.value = TextEditingValue(
             text: query,
@@ -528,16 +529,18 @@ extension _TimelineBody on TimelineScreenState {
     // the filter row with it — so the filter that caused it could not be
     // cleared without restarting the app.
     // Grouped by date or arranged on type/tag shelves (ADR-043).
+    final desktop = NexDesktopScope.isDesktop(context);
+    final showFolders =
+        !desktop && !_model.filtering && _model.folders.folders.isNotEmpty;
     final groups = _rowsCache.assemble(
       context,
-      notes: _model.notes,
+      notes: showFolders ? _model.homeNotes : _model.notes,
       l10n: l10n,
       solar: widget.preferences.solarCalendar,
       now: widget.clock().toLocal(),
       arrange: _arrangeNow(),
     );
 
-    final desktop = NexDesktopScope.isDesktop(context);
     final beforeLayout = _cardMorph._layout;
     final beforeGroups = _cardMorph._previousGroups;
     _cardMorph.prepare(groups, desktop: desktop);
@@ -554,6 +557,7 @@ extension _TimelineBody on TimelineScreenState {
       solarCalendar: widget.preferences.solarCalendar,
     );
     return [
+      if (showFolders) _folderSliver(),
       if (desktop)
         ..._desktopSlivers(groups, l10n)
       else if (widget.preferences.timelineGrid)
@@ -575,7 +579,7 @@ extension _TimelineBody on TimelineScreenState {
             body: () => _listSliver(group, l10n, cardStrings, archive: archive),
           ),
       ],
-      if (_model.notes.isEmpty)
+      if (_model.notes.isEmpty && !showFolders)
         SliverFillRemaining(
           hasScrollBody: false,
           child: all.isEmpty && !_model.filtering

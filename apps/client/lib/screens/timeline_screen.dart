@@ -1,4 +1,9 @@
 import '../platform/crash_reporter.dart';
+import '../widgets/home_folder_actions.dart';
+import '../widgets/feature_label.dart';
+
+import 'package:nex_data/nex_data.dart'
+    show HomeFolder, FolderChange, FolderAction, FolderPreview;
 
 import 'dart:async';
 import 'dart:io';
@@ -32,7 +37,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 
 import '../app_version.dart';
-
 import '../documents/text_import.dart';
 import '../platform/cycle_reminders.dart';
 import '../platform/reminders.dart';
@@ -139,7 +143,6 @@ import 'note_detail_sheet.dart';
 import 'threads_screen.dart';
 import 'photo_preview_screen.dart';
 import 'settings_sheet.dart';
-
 part 'timeline/timeline_screen_ties.dart';
 part 'timeline/timeline_ai_brief.dart';
 part 'timeline/timeline_last_viewed.dart';
@@ -170,6 +173,7 @@ part 'timeline/timeline_dock_slot.dart';
 part 'timeline/timeline_scroll.dart';
 part 'timeline/timeline_sticky_day.dart';
 part 'timeline/timeline_body.dart';
+part 'timeline/timeline_folders.dart';
 part 'timeline/timeline_selection.dart';
 part 'timeline/timeline_commands.dart';
 part 'timeline/timeline_rows.dart';
@@ -194,18 +198,12 @@ class TimelineScreen extends StatefulWidget {
   final OsCaptureBridge? osCapture;
   final DateTime Function() clock;
 
-  /// Feeds the home-screen widgets, so a fresh recap reaches them.
-  ///
-  /// Null in tests and on any platform with no widgets. The bridge watches
-  /// the timeline stream by itself and needs no help with notes; the recap
-  /// is the one thing it cannot see coming, because it is filed without
-  /// notifying listeners on purpose — see [NexWidgetBridge.refresh].
+  /// The widget bridge watches the timeline. Recaps also need an explicit refresh.
   final NexWidgetBridge? widgets;
 
   /// Whether the app lock is covering this screen.
   final bool locked;
 
-  /// Null in tests that do not care about updates.
   final UpdateService? updates;
 
   /// Closes the app lock now, without waiting for the app to be left.

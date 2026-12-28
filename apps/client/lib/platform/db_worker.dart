@@ -34,6 +34,9 @@ part 'db_worker_modules.dart';
 /// run on the UI thread (09-ai.md).
 enum _DbCommand {
   editPlan,
+  folderIndex,
+  folderContents,
+  changeFolder,
   timeline,
   loadMore,
   search,

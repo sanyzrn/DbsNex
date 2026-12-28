@@ -1,6 +1,7 @@
 import '../platform/crash_reporter.dart';
 import '../widgets/card_audio.dart';
 import '../widgets/rounded_media.dart';
+import '../widgets/home_folder_actions.dart';
 import '../widgets/folded_note.dart';
 import '../widgets/note_emoji_picker.dart';
 
@@ -116,12 +117,14 @@ class NoteDetailSheet extends StatefulWidget {
     this.editOnOpen = false,
     this.runOnOpen,
     this.initialNote,
+    this.folderId,
     this.articleFetcher,
     this.articleBrowserOpener,
   });
 
   final NexServices services;
   final String noteId;
+  final String? folderId;
   final NexArticleFetcher? articleFetcher;
   final NexBrowserOpener? articleBrowserOpener;
 

@@ -192,6 +192,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
         foregroundColor: tint,
         iconColor: tint,
         minimumSize: const Size(180, nexMinTapTarget),
+        maximumSize: entry.action == NexHoldAction.folder
+            ? Size(NoteEmojiStrip.width, double.infinity)
+            : null,
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: NexSpacing.md,
         ),

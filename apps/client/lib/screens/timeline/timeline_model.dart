@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart' show FolderIndex;
 
 import '../../platform/nex_preferences.dart';
 import '../../platform/nex_services.dart';
@@ -60,6 +61,31 @@ class TimelineModel extends ChangeNotifier {
   /// [all], narrowed by the filters.
   List<Note> get notes => _notes;
   List<Note> _notes = const [];
+  FolderIndex folders = FolderIndex.empty;
+  // Search, tools and filtered views always address the original note.
+  List<Note> _homeNotes = const [];
+  List<Note> get homeNotes =>
+      filtering || folders.owner.isEmpty ? _notes : _homeNotes;
+  void _groupHome() {
+    if (!filtering && folders.owner.isNotEmpty) {
+      _homeNotes = [
+        for (final n in _notes)
+          if (!folders.owner.containsKey(n.id)) n,
+      ];
+      if (_homeNotes.length < 12 && _notes.length >= services.timelineWindow) {
+        scheduleMicrotask(() {
+          if (_disposed || filtering || _homeNotes.length >= 12) return;
+          if (_loadingMore) {
+            _fillPending = true;
+          } else {
+            loadMore();
+          }
+        });
+      }
+    } else {
+      _homeNotes = const [];
+    }
+  }
 
   /// The first timeline read threw and there is nothing to show instead.
   /// Only ever true while [all] is null: once data is on screen, a failed
@@ -194,6 +220,7 @@ class TimelineModel extends ChangeNotifier {
   /// delivers a scroll notification per frame, not one per gesture.
   bool _loadingMore = false;
   bool _exhausted = false;
+  bool _fillPending = false;
 
   /// What the last notification was about — set by [_notifyOf] immediately
   /// before notifying, read by listeners that run inside that notification.
@@ -413,7 +440,17 @@ class TimelineModel extends ChangeNotifier {
       services
           .loadMoreTimeline()
           .then((more) => _exhausted = !more)
-          .whenComplete(() => _loadingMore = false),
+          .whenComplete(() {
+            _loadingMore = false;
+            if (!_fillPending) return;
+            _fillPending = false;
+            if (!_disposed &&
+                !filtering &&
+                folders.owner.isNotEmpty &&
+                _homeNotes.length < 12) {
+              loadMore();
+            }
+          }),
     );
   }
 
@@ -421,6 +458,17 @@ class TimelineModel extends ChangeNotifier {
   /// the depth it kept, so later changes read one page again.
   void trimWindow() {
     if (services.timelineWindow <= NexServices.timelineBaseWindow + 100) return;
+    // Keep the first visible page when most of the window is in folders.
+    if (!filtering &&
+        folders.owner.isNotEmpty &&
+        _notes
+                .take(NexServices.timelineBaseWindow)
+                .where((n) => !folders.owner.containsKey(n.id))
+                .take(12)
+                .length <
+            12) {
+      return;
+    }
     services.trimTimelineWindow();
     _exhausted = false;
   }
@@ -463,6 +511,7 @@ class TimelineModel extends ChangeNotifier {
     if (kept.length == all.length) return;
     _all = List.unmodifiable(kept);
     _notes = visible(_all!);
+    _groupHome();
     _notifyOf(TimelineChange.notes);
   }
 
@@ -530,6 +579,7 @@ class TimelineModel extends ChangeNotifier {
     if (!_disposed) {
       _filterPasses++;
       _notes = visible(_all ?? const <Note>[]);
+      _groupHome();
       _notifyOf(TimelineChange.filters);
     }
     return Future<void>.value();
@@ -552,11 +602,17 @@ class TimelineModel extends ChangeNotifier {
   /// and a reminder tick or a settings save can deliver the same window again
   /// — allocated a new note list for a screen that was not going to rebuild.
   bool _take(List<Note> delivered, {bool windowOnly = false}) {
-    final changed = _all == null || !_sameNotes(_all!, delivered);
+    final next = services.homeFolders;
+    final changed =
+        _all == null ||
+        !identical(folders, next) ||
+        !_sameNotes(_all!, delivered);
+    folders = next;
     _all = delivered;
     if (!changed) return false;
     _filterPasses++;
     _notes = visible(delivered);
+    _groupHome();
     _notifyOf(windowOnly ? TimelineChange.window : TimelineChange.notes);
     return true;
   }

@@ -442,6 +442,7 @@ extension _TimelineNavigation on TimelineScreenState {
   Future<void> _revealSpotlight(String noteId) async {
     final l10n = AppLocalizations.of(context);
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final desktop = NexDesktopScope.isDesktop(context);
     final generation = ++_revealGeneration;
     bool current() =>
         mounted && generation == _revealGeneration && _spotlightId == noteId;
@@ -449,7 +450,20 @@ extension _TimelineNavigation on TimelineScreenState {
     // scroll offset when lifting filters to reveal it.
     _homeOffsetBeforeFilter = null;
     await _model.clearFilters();
-    if (!current() || !await _model.ensureLoaded(noteId) || !current()) return;
+    if (!current()) return;
+    // A grouped card has no anchor on Home. Reveal it in its own sheet,
+    // leaving the ringing reminder unanswered until the user actually opens it.
+    if (!desktop) {
+      final index = widget.services.homeFolders;
+      final owner = index.owner[noteId];
+      final folder = owner == null ? null : index.find(owner);
+      if (folder != null && folder.visible.contains(noteId)) {
+        _rebuild(() => _spotlightId = null);
+        await _openFolder(folder, spotlight: noteId);
+        return;
+      }
+    }
+    if (!await _model.ensureLoaded(noteId) || !current()) return;
     final note = _model.byId(noteId);
     final shelf = note == null ? null : await _revealShelf(note);
     if (!current()) return;
@@ -468,7 +482,8 @@ extension _TimelineNavigation on TimelineScreenState {
     if (!current() || !_scroll.hasClients) return;
     // Start at a lower-bound estimate. Headers, footnotes and expanded cards
     // can only add height, then viewport steps materialize the lazy target.
-    final index = _model.notes.indexWhere((n) => n.id == noteId);
+    final visible = desktop ? _model.notes : _model.homeNotes;
+    final index = visible.indexWhere((n) => n.id == noteId);
     if (_spotlightAnchor.currentContext == null && index >= 0) {
       final estimate = widget.preferences.timelineGrid
           ? _gridOffsetEstimate(index)

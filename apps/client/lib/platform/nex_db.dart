@@ -12,6 +12,9 @@ import 'package:nex_data/nex_data.dart';
 /// Everything here returns a Future even where an implementation could answer
 /// synchronously — the contract is the isolate boundary, not any one backend.
 abstract interface class NexDb {
+  Future<FolderIndex> folderIndex();
+  Future<List<Note>> folderContents(String id);
+  Future<FolderChange?> changeFolder(FolderChange change);
   Future<PlanEdit?> editPlan(PlanEdit edit);
   Future<List<Note>> timeline({int limit, int offset, String? tagId});
   Future<NexNudgeSnapshot> nudgeSnapshot();

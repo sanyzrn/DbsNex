@@ -1,0 +1,395 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/platform/appearance_mode.dart';
+import 'package:nex_ui/nex_ui.dart';
+import 'package:nex_client/widgets/note_spotlight.dart';
+import 'package:nex_client/platform/db_worker.dart';
+import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/timeline/timeline_model.dart';
+import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart';
+
+import 'support/nex_harness.dart';
+import 'support/text_input.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late NexTestHarness h;
+  late NexServices s;
+  setUp(() async {
+    h = await NexTestHarness.create();
+    s = h.services;
+  });
+  tearDown(() => h.dispose());
+
+  Future<HomeFolder> create(String id, List<String> ids) async {
+    expect(
+      await s.changeFolder(
+        FolderChange(
+          FolderAction.create,
+          HomeFolder(id, 'Project $id'),
+          selection: s.homeFolders.selection(ids),
+        ),
+      ),
+      isNotNull,
+    );
+    return s.homeFolders.find(id)!;
+  }
+
+  test(
+    'original notes survive grouping, filtering, search and dissolution',
+    () async {
+      final n = (await s.captureText('alpha needle'))!;
+      await s.pinNote(n.id);
+      await s.addTag(noteId: n.id, name: 'Work');
+      final thread = await s.createThread('Test', noteIds: [n.id]);
+      final folder = await create('a', [n.id]);
+      final model = TimelineModel(services: s, preferences: h.preferences);
+      addTearDown(model.dispose);
+      await model.load();
+      expect(model.homeNotes, isEmpty);
+      expect(model.notes.single.id, n.id);
+      await model.selectType(NoteType.text);
+      expect(model.homeNotes.single.id, n.id);
+      await model.selectType(null);
+      expect(model.homeNotes, isEmpty);
+      expect(
+        (await h.db.search(const SearchFilters(query: 'needle'))).single.id,
+        n.id,
+      );
+      expect((await s.threadsForNote(n.id)).single.id, thread.id);
+      final member = (await h.db.folderContents(folder.id)).single;
+      expect(member.tags.single.name, 'Work');
+      expect(member.pinnedAt, isNotNull);
+      final undo = await s.changeFolder(
+        FolderChange(FolderAction.dissolve, folder),
+      );
+      expect(s.homeFolders.owner, isEmpty);
+      expect((await h.db.getById(n.id))!.pinnedAt, member.pinnedAt);
+      await create('b', [n.id]);
+      await s.changeFolder(undo!);
+      expect(s.homeFolders.find('a')!.visible, isEmpty);
+      expect(s.homeFolders.owner[n.id], 'b');
+    },
+  );
+
+  test('a stale mixed move is atomic and never duplicates members', () async {
+    final ids = [
+      for (var i = 0; i < 6; i++) (await s.captureText('Note $i'))!.id,
+    ];
+    final a = await create('a', ids);
+    final b = await create('b', []);
+    expect(a.preview, hasLength(4));
+    expect(a.visible, hasLength(6));
+    expect(
+      await s.changeFolder(
+        FolderChange(
+          FolderAction.assign,
+          b,
+          selection: {ids.first: 'a', ids.last: null},
+        ),
+      ),
+      isNull,
+    );
+    expect((await h.db.folderContents('a')), hasLength(6));
+    await s.changeFolder(
+      FolderChange(
+        FolderAction.assign,
+        b,
+        selection: {ids.first: 'a', ids.last: 'a'},
+      ),
+    );
+    expect(s.homeFolders.find('a')!.visible, hasLength(4));
+    expect(
+      s.homeFolders.find('b')!.visible,
+      unorderedEquals([ids.first, ids.last]),
+    );
+    expect(await s.changeFolder(FolderChange(FolderAction.trash, a)), isNull);
+    expect(await h.db.deletedNotes(), isEmpty);
+  });
+
+  test(
+    'archive and scheduled content do not leak into folder previews',
+    () async {
+      final n = (await s.captureText('Private'))!;
+      await create('a', [n.id]);
+      await s.setAside(n.id);
+      expect(s.homeFolders.find('a')!.preview, isEmpty);
+      expect(await h.db.folderContents('a'), isEmpty);
+      await s.bringBack(n.id);
+      expect(s.homeFolders.find('a')!.visible, [n.id]);
+      final scheduled = await s.scheduleNote(
+        n.id,
+        DateTime.now().toUtc().add(const Duration(days: 2)),
+      );
+      expect(scheduled, isNotNull);
+      expect(s.homeFolders.find('a')!.preview, isEmpty);
+      expect(await h.db.folderContents('a'), isEmpty);
+      expect(
+        await s.changeFolder(
+          FolderChange(
+            FolderAction.assign,
+            s.homeFolders.find('a')!,
+            selection: {n.id: null},
+          ),
+        ),
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'trash and undo restore memberships while respecting later restores',
+    () async {
+      final ids = [
+        for (var i = 0; i < 2; i++) (await s.captureText('Trash $i'))!.id,
+      ];
+      final f = await create('a', ids);
+      final undo = (await s.changeFolder(FolderChange(FolderAction.trash, f)))!;
+      expect(s.homeFolders.folders, isEmpty);
+      expect(await h.db.deletedNotes(), hasLength(2));
+      await s.changeFolder(undo);
+      expect(s.homeFolders.find('a')!.visible, unorderedEquals(ids));
+      expect(await h.db.deletedNotes(), isEmpty);
+      expect(await s.changeFolder(undo), isNull);
+      final second = (await s.changeFolder(
+        FolderChange(FolderAction.trash, s.homeFolders.find('a')!),
+      ))!;
+      await s.undelete(ids.first);
+      expect(s.homeFolders.find('a')!.visible, [ids.first]);
+      final partial = await s.changeFolder(second);
+      expect(partial!.deleted.keys, [ids.last]);
+      expect(s.homeFolders.find('a')!.visible, unorderedEquals(ids));
+    },
+  );
+
+  test(
+    'rename, cover, sort and pin survive reopening a database backup',
+    () async {
+      final n = (await s.captureText('Backup'))!;
+      final a = await create('a', [n.id]);
+      await create('b', []);
+      final cover = NoteCardCover(
+        background: '#bbffee',
+        foreground: '#001122',
+        text: 'Sky',
+      );
+      await s.changeFolder(
+        FolderChange(
+          FolderAction.update,
+          a.edit(name: 'Sky', pinned: true, byType: true, cover: cover),
+        ),
+      );
+      final db = NexDatabase.open(s.dbPath);
+      final snapshot = NexBackupArchive.snapshotDatabase(
+        database: db,
+        backupDir: s.backupDir,
+      );
+      db.close();
+      final restored = NexDatabase.open(snapshot.path);
+      addTearDown(restored.close);
+      final index = SqliteHomeFolders(SqliteNoteRepository(restored)).index();
+      expect(index.folders.first.name, 'Sky');
+      expect(index.folders.first.visible, [n.id]);
+      expect(index.folders.first.cover!.text, 'Sky');
+      expect(index.folders.first.byType, isTrue);
+      expect(index.folders.last.byType, isFalse);
+      await s.changeFolder(
+        FolderChange(
+          FolderAction.update,
+          index.folders.first.edit(clearCover: true),
+        ),
+      );
+      expect(s.homeFolders.find('a')!.cover, isNull);
+    },
+  );
+
+  test(
+    'the worker transfers folder metadata, notes and undo receipts',
+    () async {
+      final worker = await NexDbWorker.spawn(
+        dbPath: '${h.root.path}/other.sqlite',
+        deviceId: 'test',
+        mediaDir: s.mediaDir,
+      );
+      addTearDown(worker.close);
+      final n = (await worker.captureText('Worker'))!;
+      expect((await worker.folderIndex()).folders, isEmpty);
+      await worker.changeFolder(
+        FolderChange(
+          FolderAction.create,
+          const HomeFolder('a', 'Worker'),
+          selection: {n.id: null},
+        ),
+      );
+      final a = (await worker.folderIndex()).folders.single;
+      expect((await worker.folderContents(a.id)).single.id, n.id);
+      final undo = await worker.changeFolder(
+        FolderChange(FolderAction.trash, a),
+      );
+      await worker.changeFolder(undo!);
+      expect((await worker.folderIndex()).owner[n.id], a.id);
+    },
+  );
+
+  test(
+    'multiple full pages inside a folder do not strand older notes',
+    () async {
+      final outside = (await h.db.captureText('old note'))!;
+      final ids = [
+        for (var i = 0; i < 320; i++) (await h.db.captureText('group $i'))!.id,
+      ];
+      await create('a', ids);
+      final model = TimelineModel(services: s, preferences: h.preferences);
+      addTearDown(model.dispose);
+      model.listen((_) {});
+      await model.load();
+      for (var i = 0; i < 16 && model.homeNotes.isEmpty; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(model.homeNotes.single.id, outside.id);
+      model.trimWindow();
+      await Future<void>.delayed(Duration.zero);
+      expect(model.homeNotes.single.id, outside.id);
+    },
+  );
+
+  testWidgets('narrow folder cards and panels in both directions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final n = (await s.captureText('A long note with some text'))!;
+    final f = await create('a', [n.id]);
+    await s.changeFolder(
+      FolderChange(
+        FolderAction.update,
+        f.edit(name: 'مستندات و یادداشت‌های پروژه آزمایشی'),
+      ),
+    );
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const ValueKey('folder-a'));
+    for (final locale in ['fa', 'en']) {
+      await h.preferences.setLocale(locale);
+      for (final grid in [true, false]) {
+        await h.preferences.setTimelineGrid(grid);
+        for (final density in NexCardDensity.values) {
+          await h.preferences.setAppearanceMode(
+            NexAppearanceMode.values[density.index],
+          );
+          await h.preferences.setCardDensity(density);
+          await tester.pumpAndSettle();
+          expect(tile, findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('folder-panel')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+    }
+  });
+  testWidgets('a reminder reveals the grouped card without answering it', (
+    tester,
+  ) async {
+    final n = (await s.captureText('Find me'))!;
+    final ids = [
+      n.id,
+      for (var i = 0; i < 16; i++) (await h.db.captureText('Later $i'))!.id,
+    ];
+    await create('a', ids);
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+    h.services.reminders.onOpenNote!(n.id);
+    final target = find.byWidgetPredicate(
+      (w) => w is NoteSpotlight && w.active,
+    );
+    for (var i = 0; i < 60 && target.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(
+      find.descendant(of: target, matching: find.text('Find me')),
+      findsOneWidget,
+    );
+    expect(s.ringing.value, contains(n.id));
+    s.ringing.value = const {};
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('search can move a note and marks its current folder in More', (
+    tester,
+  ) async {
+    final n = (await s.captureText('a rare word: platypus'))!;
+    await create('a', [n.id]);
+    await create('b', []);
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await enterNexText(tester, nexInputs(), 'platypus');
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    final result = find.text(n.content!);
+    expect(result, findsOneWidget);
+    await tester.longPress(result);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to folder'));
+    await tester.pumpAndSettle();
+    Finder tile(String id) => find.byKey(ValueKey('pick-folder-$id'));
+    expect(tester.widget<ListTile>(tile('a')).enabled, isFalse);
+    await tester.tap(tile('b'));
+    await tester.pumpAndSettle();
+    expect(s.homeFolders.owner[n.id], 'b');
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to folder'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(tile('b')).enabled, isFalse);
+    expect(tester.widget<ListTile>(tile('a')).enabled, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('folder trash needs explicit confirmation and a single Undo', (
+    tester,
+  ) async {
+    final n = (await s.captureText('preserved'))!;
+    await create('a', [n.id]);
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder what) async {
+      await tester.tap(what);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Project a'));
+    for (final confirm in [false, true]) {
+      await tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('folder-panel')),
+          matching: find.byIcon(Icons.more_horiz),
+        ),
+      );
+      await tap(find.text('Delete'));
+      expect(find.text('Delete folder only'), findsOneWidget);
+      await tap(find.text('Delete folder and items'));
+      expect(await h.db.deletedNotes(), isEmpty);
+      await tap(find.text(confirm ? 'Delete' : 'Cancel'));
+      if (!confirm) expect(s.homeFolders.owner[n.id], 'a');
+    }
+    expect(await h.db.deletedNotes(), hasLength(1));
+    expect(s.homeFolders.folders, isEmpty);
+    await tap(find.text('Undo'));
+    expect(find.text('Project a'), findsOneWidget);
+    expect(s.homeFolders.owner[n.id], 'a');
+    expect(await h.db.deletedNotes(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

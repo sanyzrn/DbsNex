@@ -97,7 +97,11 @@ extension _TimelineLayout on TimelineScreenState {
     // saying nothing, and the filter button moves into the search field.
     final showTagRow = _lastTagRowVisible = _showsTagRow;
     final sponsor = _sponsorCard();
-    final emptyHome = !_searching && _model.all != null && _model.notes.isEmpty;
+    final emptyHome =
+        !_searching &&
+        _model.all != null &&
+        _model.notes.isEmpty &&
+        (_model.filtering || _model.folders.folders.isEmpty);
     final scenic = _scenicHome;
     // Restore the original model-recap gesture only on classic Home;
     // scenic Home has its explicit refresh control on the recap slide.

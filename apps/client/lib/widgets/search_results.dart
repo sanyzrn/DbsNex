@@ -25,7 +25,10 @@ List<Widget> searchResultSlivers({
   ValueChanged<String>? onUseSaved,
   ValueChanged<SavedFilterView>? onSelectView,
   bool holdResults = false,
+  Widget Function(Note, Widget)? wrapCard,
 }) {
+  Widget resultCard(Note note, Widget child) =>
+      wrapCard?.call(note, child) ?? child;
   final l10n = AppLocalizations.of(context);
   final theme = Theme.of(context);
   void selectView(SavedFilterView view) {
@@ -221,10 +224,13 @@ List<Widget> searchResultSlivers({
           sliver: SliverToBoxAdapter(
             child: TapRegion(
               groupId: nexSearchTapGroup,
-              child: NoteCard(
-                note: search.nearest!,
-                strings: nexCardStrings(context),
-                onTap: () => onOpen(search.nearest!),
+              child: resultCard(
+                search.nearest!,
+                NoteCard(
+                  note: search.nearest!,
+                  strings: nexCardStrings(context),
+                  onTap: () => onOpen(search.nearest!),
+                ),
               ),
             ),
           ),
@@ -274,10 +280,13 @@ List<Widget> searchResultSlivers({
         },
         itemBuilder: (context, index) {
           final note = search.results[index];
-          final card = NoteCard(
-            note: note,
-            strings: cardStrings,
-            onTap: () => onOpen(note),
+          final card = resultCard(
+            note,
+            NoteCard(
+              note: note,
+              strings: cardStrings,
+              onTap: () => onOpen(note),
+            ),
           );
           // Small notes above a card that say why it is here when the query
           // alone would not: it matched by meaning (W2.2), or it is a note put
