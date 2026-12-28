@@ -117,7 +117,21 @@ void main() {
             expect(primary, findsOneWidget);
             expect(secondary, findsOneWidget);
             final mainSize = tester.widget<Text>(primary).style!.fontSize!;
-            final subSize = tester.widget<Text>(secondary).style!.fontSize!;
+            final subStyle = tester.widget<Text>(secondary).style!;
+            final subSize = subStyle.fontSize!;
+            expect(subStyle.fontWeight, FontWeight.w300);
+            expect(
+              subStyle.fontVariations,
+              contains(const FontVariation('wght', 300)),
+            );
+            expect(subStyle.color!.a, closeTo(.88, 0.001));
+            final ordinary = find.byKey(
+              ValueKey(
+                'plan-gregorian-${DateTime(2025, 3, 19).toIso8601String()}',
+              ),
+            );
+            final ordinaryStyle = tester.widget<Text>(ordinary).style!;
+            expect(ordinaryStyle.color!.a, closeTo(.70, 0.001));
             expect(mainSize, lessThan(theme.textTheme.titleSmall!.fontSize!));
             expect(subSize, lessThan(mainSize));
             final mainRect = tester.getRect(primary);

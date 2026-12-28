@@ -322,7 +322,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     final style = theme.textTheme.labelSmall!;
     return style.copyWith(
       fontSize: ((style.fontSize ?? 12) * .75).roundToDouble(),
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w300,
+      fontVariations: const [FontVariation('wght', 300)],
     );
   }
 
@@ -525,7 +526,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
                         ),
                         style: _secondaryDayStyle(theme).copyWith(
                           color: fg.withValues(
-                            alpha: isSelected || isToday ? .88 : .82,
+                            alpha: isSelected || isToday ? .88 : .70,
                           ),
                         ),
                       ),
