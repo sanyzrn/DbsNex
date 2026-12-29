@@ -223,6 +223,7 @@ class _Change {
     final trash = edit.action == FolderAction.trash;
     final all = <String, String?>{};
     final delete = <String>{};
+    final alreadyTrashed = <String, FolderStamp>{};
     final targets = <HomeFolder>[];
     for (final f in edit.targets) {
       final cur = index.find(f.id);
@@ -237,10 +238,15 @@ class _Change {
       targets.add(cur);
       // Retain links to already trashed members in the receipt only.
       for (final r in db.select(
-        'SELECT note_id FROM home_members WHERE folder_id=?',
+        '''SELECT m.note_id,n.rev,n.deleted_at FROM home_members m
+           JOIN notes n ON n.id=m.note_id WHERE m.folder_id=?''',
         [f.id],
       )) {
-        all[r['note_id']! as String] = f.id;
+        final key = r['note_id']! as String;
+        all[key] = f.id;
+        if (r['deleted_at'] case final String deletedAt) {
+          alreadyTrashed[key] = (rev: r['rev']! as int, deleted: deletedAt);
+        }
       }
       if (trash) delete.addAll(cur.members);
     }
@@ -288,6 +294,7 @@ class _Change {
       selection: all,
       membershipToken: stamp(all.keys),
       deleted: deleted,
+      alreadyTrashed: alreadyTrashed,
       arrivals: arrivals,
       loose: edit.loose,
     );
@@ -304,23 +311,22 @@ class _Change {
     var skipped = 0;
     for (final e in edit.selection.entries) {
       final key = e.key;
-      final stamp = edit.deleted[key];
+      final stamp = edit.deleted[key] ?? edit.alreadyTrashed[key];
       final rows = db.select(
         '''SELECT n.rev,n.deleted_at,m.folder_id FROM notes n
         LEFT JOIN home_members m ON m.note_id=n.id
         JOIN home_member_edits e ON e.note_id=n.id AND e.token=? WHERE n.id=?''',
         [edit.membershipToken, key],
       );
-      if (rows.isEmpty || rows.single['folder_id'] != null) {
+      if (rows.isEmpty ||
+          rows.single['folder_id'] != null ||
+          (stamp != null &&
+              (rows.single['rev'] != stamp.rev ||
+                  rows.single['deleted_at'] != stamp.deleted))) {
         skipped++;
         continue;
       }
-      if (stamp != null) {
-        if (rows.single['rev'] != stamp.rev ||
-            rows.single['deleted_at'] != stamp.deleted) {
-          skipped++;
-          continue;
-        }
+      if (edit.deleted[key] case final removed?) {
         notes.undelete(key);
         if (edit.arrivals[key] case final due?) {
           db.execute('UPDATE notes SET scheduled_until=? WHERE id=?', [
@@ -330,7 +336,7 @@ class _Change {
           notes.deleteSearchRow(key);
           arrivals[key] = due;
         }
-        restored[key] = stamp;
+        restored[key] = removed;
       }
       db.execute('DELETE FROM home_member_edits WHERE note_id=?', [key]);
       if (e.value != null) {

@@ -134,6 +134,7 @@ class FolderChange {
     this.folder, {
     this.selection = const {},
     this.deleted = const {},
+    this.alreadyTrashed = const {},
     this.arrivals = const {},
     this.skipped = 0,
     this.membershipToken,
@@ -147,6 +148,10 @@ class FolderChange {
   final HomeFolder folder;
   final Map<String, String?> selection;
   final Map<String, FolderStamp> deleted;
+
+  /// These links can be restored while the same Trash entry still exists.
+  /// Undo must never undelete these notes or reschedule their reminders.
+  final Map<String, FolderStamp> alreadyTrashed;
   final Map<String, String> arrivals;
   final int skipped;
 
@@ -213,6 +218,10 @@ class SqliteHomeFolders {
     });
     return true;
   }
+
+  // Home uses six fractional digits. Raw ISO strings place the trailing
+  // Z in .123Z after .123456Z, reversing the actual order within a millisecond.
+  static const _updatedKey = "substr(replace(n.updated_at,'Z','000000'),1,26)";
 
   static const _active = '''n.deleted_at IS NULL AND (n.scheduled_until IS NULL OR n.scheduled_until<=?1)
     AND (n.set_aside_at IS NULL OR n.set_aside_until<=?1)''';
@@ -309,7 +318,7 @@ class SqliteHomeFolders {
         (n.scheduled_until>?1), ($_active)
       FROM home_members m JOIN notes n ON n.id=m.note_id
       JOIN home_folders f ON f.id=m.folder_id
-      WHERE n.deleted_at IS NULL ORDER BY n.updated_at DESC,n.rowid DESC''',
+      WHERE n.deleted_at IS NULL ORDER BY $_updatedKey DESC,n.rowid DESC''',
       [now],
     );
     for (final row in membershipRows.rows) {
@@ -402,7 +411,7 @@ class SqliteHomeFolders {
        AND NOT EXISTS (SELECT 1 FROM home_members m JOIN home_folders f ON f.id=m.folder_id WHERE m.note_id=n.id)
        ORDER BY (n.pinned_at IS NOT NULL) DESC,
        substr(replace(n.pinned_at,'Z','000000'),1,26) DESC,
-       substr(replace(n.updated_at,'Z','000000'),1,26) DESC,n.rowid DESC LIMIT ? OFFSET ?''',
+       $_updatedKey DESC,n.rowid DESC LIMIT ? OFFSET ?''',
       [now, limit, offset],
     );
   }
@@ -435,7 +444,7 @@ class SqliteHomeFolders {
           '''SELECT n.* FROM notes n
           JOIN home_members m ON m.note_id=n.id
           WHERE $_active AND m.folder_id=?2 AND n.id IN ($marks)
-          ORDER BY n.updated_at DESC,n.rowid DESC''',
+          ORDER BY $_updatedKey DESC,n.rowid DESC''',
           [now, folderId, ...page],
         );
       }
@@ -444,12 +453,12 @@ class SqliteHomeFolders {
     final kind = byType ? 'n.type,' : '';
     return _read(
       '''SELECT full_note.* FROM (
-       SELECT n.rowid AS rid, (n.id=?3) AS priority, n.type, n.updated_at
+       SELECT n.rowid AS rid, (n.id=?3) AS priority, n.type, $_updatedKey AS time_key
        FROM home_members m JOIN notes n ON n.id=m.note_id
        WHERE $_active AND m.folder_id=?2 ORDER BY priority DESC, $kind
-       n.updated_at DESC,n.rowid DESC LIMIT ? OFFSET ?
+       time_key DESC,n.rowid DESC LIMIT ? OFFSET ?
      ) page JOIN notes full_note ON full_note.rowid=page.rid
-     ORDER BY page.priority DESC, ${byType ? 'page.type,' : ''} page.updated_at DESC,page.rid DESC''',
+     ORDER BY page.priority DESC, ${byType ? 'page.type,' : ''} page.time_key DESC,page.rid DESC''',
       [now, folderId, first ?? '', limit, offset],
     );
   }
