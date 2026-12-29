@@ -21,6 +21,7 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   required DateTime to,
   DateTime? now,
   VoidCallback? onIncomplete,
+  bool forMonth = false,
 }) async {
   final at = now ?? DateTime.now();
   final modules = [
@@ -37,7 +38,15 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
     final (:dues, :failed) = rawResults[i];
     if (failed) onIncomplete?.call();
     if (dues.isEmpty) continue;
-    out.addAll(_projectModuleDues(modules[i], dues, l10n, persian: persian));
+    out.addAll(
+      _projectModuleDues(
+        modules[i],
+        dues,
+        l10n,
+        persian: persian,
+        forMonth: forMonth,
+      ),
+    );
   }
   return out;
 }
@@ -67,6 +76,7 @@ List<PlanModuleDue> _projectModuleDues(
   List<ModuleDue> dues,
   AppLocalizations l10n, {
   required bool persian,
+  bool forMonth = false,
 }) {
   final moduleTitle = module.title(l10n);
   final moduleSensitive = nexSensitivePlanModuleIds.contains(module.id);
@@ -89,7 +99,11 @@ List<PlanModuleDue> _projectModuleDues(
         title: sensitive ? '' : due.title,
         label: label,
         isSensitive: sensitive,
-        isDateOnly: localAt.hour == 0 && localAt.minute == 0,
+        // A scheduled dose at 00:00 still has a time. An expiry has none.
+        isDateOnly:
+            localAt.hour == 0 &&
+            localAt.minute == 0 &&
+            !(forMonth && module.id == 'medicine' && due.kind == 'dose'),
         done: due.done,
         passes: due.passes,
       ),

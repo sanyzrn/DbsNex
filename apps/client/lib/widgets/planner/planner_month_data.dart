@@ -43,7 +43,10 @@ Future<PlanMonthDays> loadPlannerMonth(
         services,
         l10n,
         from: from,
-        to: to,
+        // Module ranges include both endpoints. A date at midnight
+        // otherwise drops every later timed slot on the last day.
+        to: until.subtract(const Duration(microseconds: 1)),
+        forMonth: true,
         now: now,
         onIncomplete: () => incomplete = true,
       ),

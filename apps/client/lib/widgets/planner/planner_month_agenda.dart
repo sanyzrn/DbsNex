@@ -242,7 +242,7 @@ class _MonthAgenda extends StatelessWidget {
         : nexPlanEntryIcon(entry!, context);
     return InkWell(
       key: ValueKey(
-        'plan-month-event-${entry?.id ?? "${group!.moduleId}-${at.toIso8601String()}"}',
+        'plan-month-event-${entry?.id ?? "${group!.moduleId}-$allDay-${at.toIso8601String()}"}',
       ),
       onTap: loading ? null : () => unawaited(onOpen(row)),
       borderRadius: BorderRadius.circular(NexRadius.md),
