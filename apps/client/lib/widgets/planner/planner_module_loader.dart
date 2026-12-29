@@ -20,6 +20,7 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   required DateTime from,
   required DateTime to,
   DateTime? now,
+  VoidCallback? onIncomplete,
 }) async {
   final at = now ?? DateTime.now();
   final modules = [
@@ -33,7 +34,8 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   final persian = l10n.localeName.startsWith('fa');
   final out = <PlanModuleDue>[];
   for (var i = 0; i < modules.length; i++) {
-    final (:dues, failed: _) = rawResults[i];
+    final (:dues, :failed) = rawResults[i];
+    if (failed) onIncomplete?.call();
     if (dues.isEmpty) continue;
     out.addAll(_projectModuleDues(modules[i], dues, l10n, persian: persian));
   }

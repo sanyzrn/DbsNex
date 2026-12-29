@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- Swipe up on the Plan calendar to see the whole month’s events. Open details without losing your place, or tap a date to go straight to that day.
 - In the time view, folders appear alongside notes. Hold a folder to manage it. Search, filters and grouping by tag or type show individual notes. Undo a move or deletion to restore the previous layout.
 - Undo keeps later moves intact. Folder previews are clearer with large text, short grid rows stay compact, and large folders reopen faster. Copying, sharing or adding a tag ends selection after success.
 - Restoring a note from Trash keeps it on Home even if you later undo a folder deletion. Folder previews and pages now sort closely timed notes correctly, and grid rows inside folders fit their content.

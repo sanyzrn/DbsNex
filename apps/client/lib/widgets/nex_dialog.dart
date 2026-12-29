@@ -257,6 +257,7 @@ Future<T?> nexShowSheet<T>({
   bool dismissible = true,
   bool swipeToClose = false,
   bool swipeFromContent = true,
+  bool contentHandlesDrag = false,
 }) => _nexShowSheet<T>(
   context: context,
   builder: builder,
@@ -264,6 +265,7 @@ Future<T?> nexShowSheet<T>({
   dismissible: dismissible,
   swipeToClose: swipeToClose,
   swipeFromContent: swipeFromContent,
+  contentHandlesDrag: contentHandlesDrag,
 );
 
 Future<T?> _nexShowSheet<T>({
@@ -273,6 +275,7 @@ Future<T?> _nexShowSheet<T>({
   bool dismissible = true,
   bool swipeToClose = false,
   bool swipeFromContent = true,
+  bool contentHandlesDrag = false,
   AnimationStyle? animationStyle,
 }) => NexDesktopScope.isDesktop(context)
     ? nexShowPanel<T>(
@@ -308,7 +311,7 @@ Future<T?> _nexShowSheet<T>({
         // Navigator.maybePop, so the editor's PopScope decides (a clean editor
         // closes, a dirty one asks). Flutter's own drag stays off for it.
         isDismissible: dismissible || swipeToClose,
-        enableDrag: dismissible,
+        enableDrag: dismissible && !contentHandlesDrag,
         showDragHandle: false,
         builder: (context) {
           final guarded = !dismissible && swipeToClose;
@@ -325,7 +328,8 @@ Future<T?> _nexShowSheet<T>({
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (dismissible) const NexSheetHandle(),
+                  if (dismissible && !contentHandlesDrag)
+                    const NexSheetHandle(),
                   if (guarded) const _SwipeHandle(),
                   Flexible(
                     child: SafeArea(
@@ -337,7 +341,7 @@ Future<T?> _nexShowSheet<T>({
                       // new sheet cannot forget it (the Cycle settings did).
                       // A Builder, so the sheet's content reads the context *under*
                       // the keyboard adjustment below, not the one above it.
-                      child: dismissible
+                      child: dismissible && !contentHandlesDrag
                           ? NexDismissOnOverscroll(
                               child: Builder(builder: builder),
                             )
