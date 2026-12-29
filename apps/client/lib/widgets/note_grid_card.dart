@@ -65,6 +65,16 @@ class NexGridMetrics {
     disc: 30,
     showKind: false,
   );
+  // At large system text sizes a third of a narrow phone can fit only a
+  // couple of characters. Keep compact styling but give every tile more room.
+  static const _compactLargeText = NexGridMetrics._(
+    minColumns: 2,
+    tileWidth: 130,
+    height: 148,
+    padding: NexSpacing.sm,
+    disc: 30,
+    showKind: false,
+  );
   static const _standard = NexGridMetrics._(
     minColumns: 2,
     tileWidth: 190,
@@ -84,7 +94,12 @@ class NexGridMetrics {
 
   static NexGridMetrics of(BuildContext context) =>
       switch (NexCardDensity.of(context)) {
-        NexCardDensity.compact => _compact,
+        NexCardDensity.compact =>
+          MediaQuery.textScalerOf(context).scale(14) >= 18 &&
+                  MediaQuery.sizeOf(context).width - 2 * NexSpacing.md <
+                      3 * _compact.tileWidth
+              ? _compactLargeText
+              : _compact,
         NexCardDensity.standard => _standard,
         NexCardDensity.readable => _readable,
       };

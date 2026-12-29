@@ -41,11 +41,12 @@ class _FolderCard extends StatelessWidget {
     );
     final title = Text(
       folder.name,
-      maxLines: grid ? 2 : 1,
+      maxLines: grid ? (size.showKind ? 2 : 3) : 1,
       overflow: TextOverflow.ellipsis,
       textDirection: nexDirectionOf(folder.name),
       style: theme.textTheme.titleSmall?.copyWith(
         fontWeight: FontWeight.w700,
+        height: grid ? 1.25 : null,
         color: colors.onSurface,
       ),
     );
@@ -79,7 +80,9 @@ class _FolderCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Center(child: AspectRatio(aspectRatio: 1, child: face)),
+                child: folder.cover == null && selected == null
+                    ? SizedBox.expand(child: face)
+                    : Center(child: AspectRatio(aspectRatio: 1, child: face)),
               ),
               const SizedBox(height: NexSpacing.sm),
               title,

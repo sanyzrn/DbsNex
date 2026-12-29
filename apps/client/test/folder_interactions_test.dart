@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:nex_client/widgets/nex_dialog.dart' show NexNoteDepthSurface;
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:flutter/material.dart';
@@ -77,6 +78,128 @@ void main() {
     await t.tap(f);
     await t.pumpAndSettle();
   }
+
+  testWidgets('short notes keep their adaptive row beside a folder', (t) async {
+    await start(t, expand: true);
+    await h.preferences.setTimelineGrid(true);
+    await t.pumpAndSettle();
+    final note = find.byType(NexNoteGridCard);
+    expect(t.getSize(note).height, 152);
+    expect(t.getSize(tile).height, 152);
+    t.view.physicalSize = const Size(320, 844);
+    t.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await h.preferences.setCardDensity(NexCardDensity.compact);
+    await t.pumpAndSettle();
+    expect(t.getSize(tile).width, greaterThan(130));
+    expect(t.getSize(tile), t.getSize(note));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  Future<void> selectMember(WidgetTester t) async {
+    await start(t);
+    await h.preferences.setCardDensity(NexCardDensity.standard);
+    await h.preferences.setHoldMenuActions([
+      NexHoldAction.select,
+      NexHoldAction.folder,
+      NexHoldAction.delete,
+    ]);
+    await t.pumpAndSettle();
+    await tap(t, tile);
+    await t.longPress(
+      find.descendant(of: panel, matching: find.byType(NoteCard)),
+    );
+    await t.pumpAndSettle();
+    await tap(t, find.text('Select'));
+    expect(find.text('1 of 1'), findsOneWidget);
+  }
+
+  Future<void> choose(WidgetTester t, String label) async {
+    await tap(
+      t,
+      find.descendant(of: panel, matching: find.byTooltip('More actions')),
+    );
+    await tap(t, find.text(label));
+  }
+
+  testWidgets(
+    'folder copy keeps selection on failure and exits after writing text',
+    (t) async {
+      await selectMember(t);
+      final messenger = t.binding.defaultBinaryMessenger;
+      var fail = true;
+      String? copied;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (fail) throw PlatformException(code: 'clipboard');
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await choose(t, 'Copy');
+      expect(copied, isNull);
+      expect(find.text('1 of 1'), findsOneWidget);
+      fail = false;
+      await choose(t, 'Copy');
+      expect(copied, 'Inside project');
+      expect(find.text('1 of 1'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('folder share distinguishes dismissal from handoff', (t) async {
+    await selectMember(t);
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger = t.binding.defaultBinaryMessenger;
+    var result = '';
+    String? shared;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      shared = (call.arguments as Map)['text'] as String;
+      return result;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    // Linux has no platform share button. Exercise the same selection handler.
+    Future<void> share() async {
+      final menu = find.descendant(
+        of: panel,
+        matching: find.byType(NexPopupMenuButton<String>),
+      );
+      t.widget<NexPopupMenuButton<String>>(menu).onSelected!('share');
+      await t.pumpAndSettle();
+    }
+
+    await share();
+    expect(shared, 'Inside project');
+    expect(find.text('1 of 1'), findsOneWidget);
+    result = 'target';
+    await share();
+    expect(find.text('1 of 1'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('folder tag selection ends only after applying a tag', (t) async {
+    await selectMember(t);
+    final outside = (await services.timeline()).firstWhere(
+      (n) => n.id != member.id,
+    );
+    await services.addTag(noteId: outside.id, name: 'work');
+    await choose(t, 'Add tag');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('1 of 1'), findsOneWidget);
+    await choose(t, 'Add tag');
+    await tap(t, find.text('Work').last);
+    await tap(t, find.text('Add').last);
+    expect(
+      (await h.db.getById(member.id))!.tags.single.name.toLowerCase(),
+      'work',
+    );
+    expect(find.text('1 of 1'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
 
   for (final by in [NexTimelineArrangement.type, NexTimelineArrangement.tag]) {
     testWidgets('Grouping by ${by.name} shows original notes', (t) async {

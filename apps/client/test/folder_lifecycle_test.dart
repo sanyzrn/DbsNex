@@ -85,6 +85,26 @@ void main() {
       );
     }
   }
+  for (final dissolve in [false, true]) {
+    test(
+      'later return to the same owner invalidates only that member, dissolve=$dissolve',
+      () async {
+        await act(FolderAction.create, id: 'b');
+        final undo = dissolve
+            ? await act(FolderAction.dissolve)
+            : await act(FolderAction.assign, id: 'b', ids: keys);
+        await act(FolderAction.create, id: 'c', ids: [keys.first]);
+        if (dissolve) {
+          await act(FolderAction.remove, id: 'c', ids: [keys.first]);
+        } else {
+          await act(FolderAction.assign, id: 'b', ids: [keys.first]);
+        }
+        expect((await s.changeFolder(undo))!.skipped, 1);
+        expect(s.homeFolders.owner[keys.first], dissolve ? null : 'b');
+        expect(f().visible, unorderedEquals(keys.skip(1)));
+      },
+    );
+  }
   test('partial Undo preserves a moved member and undoes the rest', () async {
     final undo = await act(FolderAction.trash);
     await s.undelete(keys.first);
@@ -106,6 +126,7 @@ void main() {
       expect(count('home_members'), 4);
       await h.db.purgeNote(keys.first);
       expect(count('home_members'), 3);
+      expect(count('home_member_edits'), 3);
       await h.db.purgeAllDeleted();
       expect(count('home_members'), 0);
       expect(count('home_folders'), 1);

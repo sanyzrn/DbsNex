@@ -31,6 +31,7 @@ class _Worker {
   final _WorkerBoot boot;
   final NexDatabase db;
   late final SqliteNoteRepository repo;
+  late final folders = SqliteHomeFolders(repo);
   late final CaptureService capture;
   late final TagService tags;
   late final SearchService search;
@@ -88,19 +89,17 @@ class _Worker {
     // SendPort — the previous synchronous handler sent the Future itself and
     // the awaiting side hung or cast-failed.
     return switch (message.command) {
-      _DbCommand.folderIndex => SqliteHomeFolders(
-        repo,
-      ).index(homeLimit: arg('homeLimit')! as int),
-      _DbCommand.folderContents => SqliteHomeFolders(repo).contents(
+      _DbCommand.folderIndex => folders.index(
+        homeLimit: arg('homeLimit')! as int,
+      ),
+      _DbCommand.folderContents => folders.contents(
         arg('id')! as String,
         limit: arg('limit')! as int,
         offset: arg('offset')! as int,
         byType: arg('byType')! as bool,
         first: arg('first') as String?,
       ),
-      _DbCommand.changeFolder => SqliteHomeFolders(
-        repo,
-      ).change(arg('change')! as FolderChange),
+      _DbCommand.changeFolder => folders.change(arg('change')! as FolderChange),
       _DbCommand.editPlan => (arg('edit')! as PlanEdit).apply(
         repo,
         commitments,

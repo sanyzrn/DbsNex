@@ -112,7 +112,10 @@ extension _TimelineSelection on TimelineScreenState {
     _rebuild(_selected.clear);
   }
 
-  Future<void> _tagSelected([List<Note>? members]) async {
+  Future<void> _tagSelected([
+    List<Note>? members,
+    VoidCallback? onSuccess,
+  ]) async {
     final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
     final all = await widget.services.listTags();
@@ -166,7 +169,7 @@ extension _TimelineSelection on TimelineScreenState {
       await _model.loadFilterTags();
     }
     if (!mounted) return;
-    if (taggedNotes > 0) _endSelection();
+    if (taggedNotes > 0) (onSuccess ?? _endSelection)();
     if (taggedNotes > 0 || limitBlocked) {
       nexShowBanner(
         context,
@@ -212,22 +215,31 @@ extension _TimelineSelection on TimelineScreenState {
     if (count > 0 && mounted) _endSelection();
   }
 
-  Future<void> _shareSelected([List<Note>? members]) async {
+  Future<void> _shareSelected([
+    List<Note>? members,
+    VoidCallback? onSuccess,
+  ]) async {
     final notes = members ?? _selectedNotes;
     if (notes.isEmpty) return;
-    if (!await nexShareNotes(notes)) {
-      if (mounted) {
-        nexShowBanner(
-          context,
-          message: AppLocalizations.of(context).nothingToCopy,
-        );
+    final l = AppLocalizations.of(context);
+    try {
+      final result = await nexShareSelection(notes);
+      if (!mounted || result == SelectionShare.dismissed) return;
+      if (result == SelectionShare.empty) {
+        nexShowBanner(context, message: l.nothingToCopy);
+        return;
       }
+    } on PlatformException {
+      if (mounted) nexShowBanner(context, message: l.operationFailed);
       return;
     }
-    if (mounted) _endSelection();
+    (onSuccess ?? _endSelection)();
   }
 
-  Future<void> _copySelected([List<Note>? members]) async {
+  Future<void> _copySelected([
+    List<Note>? members,
+    VoidCallback? onSuccess,
+  ]) async {
     final l10n = AppLocalizations.of(context);
     final notes = members ?? _selectedNotes;
     final words = [for (final note in notes) ?await nexCopyTextOf(note)];
@@ -238,9 +250,13 @@ extension _TimelineSelection on TimelineScreenState {
     }
     // One receipt for the whole act — counted, as a selection's copy has
     // always been — and it is the same helper every other copy takes.
-    await nexCopy(context, words.join('\n\n'), count: words.length);
-    if (!mounted) return;
-    _endSelection();
+    try {
+      await nexCopy(context, words.join('\n\n'), count: words.length);
+    } on PlatformException {
+      if (mounted) nexShowBanner(context, message: l10n.operationFailed);
+      return;
+    }
+    if (mounted) (onSuccess ?? _endSelection)();
   }
 
   /// Deletes them all at once, with one Undo that brings them all back.

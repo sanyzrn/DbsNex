@@ -350,6 +350,36 @@ class FolderMiniatures extends StatelessWidget {
             ),
             child: item == null
                 ? null
+                : item.emoji == null &&
+                      image == null &&
+                      frame == null &&
+                      (item.type == NoteType.text ||
+                          item.type == NoteType.link) &&
+                      item.label.isNotEmpty
+                ? LayoutBuilder(
+                    builder: (context, bounds) {
+                      final style = theme.textTheme.labelSmall;
+                      final em = MediaQuery.textScalerOf(context)
+                          .scale(style?.fontSize ?? 11);
+                      if (bounds.maxWidth < em * 2.5 ||
+                          bounds.maxHeight < em * 1.4) {
+                        return FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Icon(icon, color: scheme.primary),
+                        );
+                      }
+                      return Center(
+                        child: Text(
+                          item.label,
+                          maxLines: bounds.maxHeight >= em * 2.8 ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style,
+                          textAlign: TextAlign.center,
+                          textDirection: nexDirectionOf(item.label),
+                        ),
+                      );
+                    },
+                  )
                 : Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -371,20 +401,6 @@ class FolderMiniatures extends StatelessWidget {
                                 height: 64,
                                 errorBuilder: (_, _, _) =>
                                     Icon(icon, color: scheme.primary),
-                              ),
-                            )
-                          : (item.type == NoteType.text ||
-                                    item.type == NoteType.link) &&
-                                item.label.isNotEmpty
-                          ? SizedBox(
-                              width: 44,
-                              child: Text(
-                                item.label,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall,
-                                textAlign: TextAlign.center,
-                                textDirection: nexDirectionOf(item.label),
                               ),
                             )
                           : Icon(icon, color: scheme.primary),

@@ -453,14 +453,22 @@ class _FolderPanelState extends State<_FolderPanel> {
                               .where((n) => selected.contains(n.id))
                               .toList();
                           if (targets.isEmpty || busy) return;
+                          void finish() {
+                            if (!mounted) return;
+                            setState(
+                              () =>
+                                  selected.removeAll(targets.map((n) => n.id)),
+                            );
+                          }
+
                           setState(() => busy = true);
                           try {
                             await switch (action) {
-                              'tag' => screen._tagSelected(targets),
+                              'tag' => screen._tagSelected(targets, finish),
                               'thread' => screen._threadSelected(targets),
                               'archive' => screen._setAsideSelected(targets),
-                              'share' => screen._shareSelected(targets),
-                              'copy' => screen._copySelected(targets),
+                              'share' => screen._shareSelected(targets, finish),
+                              'copy' => screen._copySelected(targets, finish),
                               'delete' => screen._deleteSelected(targets),
                               _ => Future<void>.value(),
                             };

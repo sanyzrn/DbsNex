@@ -40,7 +40,26 @@ class _Change {
     );
   }
 
+  // A move out of a folder has no home_members row. Keep the last edit
+  // separately so even a return to Home invalidates a prior receipt.
+  String stamp(Iterable<String> ids) {
+    final token = newUuidV7();
+    final keys = ids.toList();
+    for (var i = 0; i < keys.length; i += 400) {
+      final part = keys.skip(i).take(400).toList();
+      final values = List.filled(part.length, '(?1,?)').join(',');
+      // Bind the token once, followed by one note ID per row.
+      db.execute(
+        'INSERT OR REPLACE INTO home_member_edits(token,note_id) VALUES $values',
+        [token, ...part],
+      );
+    }
+    return token;
+  }
+
   FolderChange? apply() {
+    db.execute('''CREATE TABLE IF NOT EXISTS home_member_edits(
+      note_id TEXT PRIMARY KEY, token TEXT NOT NULL) WITHOUT ROWID''');
     if (id.isEmpty || folder.name.trim().isEmpty) return null;
     switch (edit.action) {
       case FolderAction.undo:
@@ -133,6 +152,7 @@ class _Change {
       FolderAction.revert,
       folder,
       selection: changed,
+      membershipToken: stamp(changed.keys),
       revisions: revisions,
       loose: remove ? keys : const [],
       created: create,
@@ -151,8 +171,9 @@ class _Change {
       final key = e.key, previous = e.value;
       final row = db.select(
         '''SELECT m.folder_id FROM notes n LEFT JOIN home_members m ON m.note_id=n.id
+        JOIN home_member_edits e ON e.note_id=n.id AND e.token=?
         WHERE n.id=? AND n.deleted_at IS NULL AND n.scheduled_until IS NULL''',
-        [key],
+        [edit.membershipToken, key],
       );
       if (row.isEmpty ||
           row.single['folder_id'] != (remove ? null : id) ||
@@ -169,6 +190,7 @@ class _Change {
         );
         changed.add(previous);
       }
+      db.execute('DELETE FROM home_member_edits WHERE note_id=?', [key]);
       changed.add(id);
     }
     final dropNew =
@@ -264,6 +286,7 @@ class _Change {
       targets.first,
       others: targets.skip(1).toList(),
       selection: all,
+      membershipToken: stamp(all.keys),
       deleted: deleted,
       arrivals: arrivals,
       loose: edit.loose,
@@ -284,8 +307,9 @@ class _Change {
       final stamp = edit.deleted[key];
       final rows = db.select(
         '''SELECT n.rev,n.deleted_at,m.folder_id FROM notes n
-        LEFT JOIN home_members m ON m.note_id=n.id WHERE n.id=?''',
-        [key],
+        LEFT JOIN home_members m ON m.note_id=n.id
+        JOIN home_member_edits e ON e.note_id=n.id AND e.token=? WHERE n.id=?''',
+        [edit.membershipToken, key],
       );
       if (rows.isEmpty || rows.single['folder_id'] != null) {
         skipped++;
@@ -308,6 +332,7 @@ class _Change {
         }
         restored[key] = stamp;
       }
+      db.execute('DELETE FROM home_member_edits WHERE note_id=?', [key]);
       if (e.value != null) {
         db.execute('INSERT INTO home_members(note_id,folder_id) VALUES(?,?)', [
           key,

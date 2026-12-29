@@ -24,10 +24,15 @@ extension _TimelineGrid on TimelineScreenState {
   }
 
   NexGridRows _adaptiveGridRows(_NoteGroup group, NexGridRowSizing sizing) {
-    final known = _gridMotion.rowLayouts[group.notes];
+    final known = _gridMotion.rowLayouts[group];
     if (known != null && known.matches(sizing)) return known;
-    return _gridMotion.rowLayouts[group.notes] = NexGridRows(
-      group.notes,
+    return _gridMotion.rowLayouts[group] = NexGridRows(
+      group.folders.isEmpty
+          ? group.notes
+          : [
+              for (final row in group.rows)
+                if (row.moreOf == null) row.note,
+            ],
       sizing,
     );
   }
@@ -45,9 +50,7 @@ extension _TimelineGrid on TimelineScreenState {
     // Retain the measured height cache across Compact/Readable toggles.
     if (sizing != null) _gridMotion.rowSizing = sizing;
     NexGridRows? adaptiveRows(_NoteGroup group) =>
-        sizing == null || group.folders.isNotEmpty
-        ? null
-        : _adaptiveGridRows(group, sizing);
+        sizing == null ? null : _adaptiveGridRows(group, sizing);
     const padding = EdgeInsets.fromLTRB(
       NexSpacing.md,
       NexSpacing.xs,

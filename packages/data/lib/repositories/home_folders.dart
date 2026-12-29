@@ -136,6 +136,7 @@ class FolderChange {
     this.deleted = const {},
     this.arrivals = const {},
     this.skipped = 0,
+    this.membershipToken,
     this.revisions = const {},
     this.created = false,
     this.priorTimes = const {},
@@ -148,6 +149,9 @@ class FolderChange {
   final Map<String, FolderStamp> deleted;
   final Map<String, String> arrivals;
   final int skipped;
+
+  /// Identifies this edit even if a member leaves and returns to the same place.
+  final String? membershipToken;
   final Map<String, int> revisions;
   final bool created;
   final Map<String, DateTime> priorTimes;
@@ -159,7 +163,8 @@ class FolderChange {
 /// Local metadata is installed lazily. Sync may replace a note row, so
 /// membership is removed only at actual purge, never by ON DELETE CASCADE.
 class SqliteHomeFolders {
-  SqliteHomeFolders(this.notes);
+  SqliteHomeFolders(this.notes, {this._clock = DateTime.now});
+  final DateTime Function() _clock;
   final SqliteNoteRepository notes;
   Database get db => notes.db;
   bool _ready({bool create = false}) {
@@ -189,7 +194,7 @@ class SqliteHomeFolders {
       ''');
       // Keys issued by the picker are UUIDv7. For imported legacy keys,
       // use one stable migration date, preserving row order as the tie break.
-      final now = DateTime.now().toUtc();
+      final now = _clock().toUtc();
       for (final row in db.select('SELECT id FROM home_folders')) {
         final id = row['id']! as String;
         final millis = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7').hasMatch(id)
@@ -212,13 +217,82 @@ class SqliteHomeFolders {
   static const _active = '''n.deleted_at IS NULL AND (n.scheduled_until IS NULL OR n.scheduled_until<=?1)
     AND (n.set_aside_at IS NULL OR n.set_aside_until<=?1)''';
 
+  // The worker keeps one snapshot. total_changes covers this connection;
+  // data_version covers commits from the share window or another connection.
+  // Never publish a snapshot from inside a write (it might roll back).
+  (int, int) get _version => (
+    db.select('SELECT total_changes()').single.values.first! as int,
+    db.select('PRAGMA data_version').single.values.first! as int,
+  );
+
+  ({
+    FolderIndex index,
+    (int, int) version,
+    int limit,
+    DateTime at,
+    DateTime? expires,
+  })?
+  _snapshot;
+
+  FolderIndex? _current(DateTime now, (int, int) version) {
+    final s = _snapshot;
+    if (s == null ||
+        version != s.version ||
+        now.isBefore(s.at) ||
+        (s.expires != null && !now.isBefore(s.expires!))) {
+      return null;
+    }
+    return s.index;
+  }
+
+  // A scheduled arrival or archive return can change visibility without a
+  // write. Both MIN lookups use the library's partial deadline indexes.
+  DateTime? _nextChange(DateTime at) {
+    const sql = '''
+      SELECT min(deadline) FROM (
+        SELECT min(scheduled_until) AS deadline FROM notes
+          WHERE deleted_at IS NULL AND scheduled_until > ?1
+        UNION ALL
+        SELECT min(set_aside_until) FROM notes
+          WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL AND set_aside_until > ?1
+      )''';
+    final row = db.select(sql, [at.toIso8601String()]).single;
+    final next = row.values.first as String?;
+    return next == null ? null : DateTime.tryParse(next) ?? at;
+  }
+
   FolderIndex index({int homeLimit = 0}) {
+    final at = _clock().toUtc();
+    if (!db.autocommit) return _buildIndex(homeLimit, at);
+    final version = _version;
+    final cached = _current(at, version);
+    if (cached != null && _snapshot!.limit == homeLimit) return cached;
+    final result = cached == null
+        ? _buildIndex(homeLimit, at)
+        : FolderIndex(
+            cached.folders,
+            cached.owner,
+            homeLimit == 0 ? const [] : outside(homeLimit),
+          );
+    _snapshot = result.folders.isEmpty
+        ? null
+        : (
+            index: result,
+            version: version,
+            limit: homeLimit,
+            at: at,
+            expires: cached == null ? _nextChange(at) : _snapshot!.expires,
+          );
+    return result;
+  }
+
+  FolderIndex _buildIndex(int homeLimit, DateTime at) {
     if (!_ready()) return FolderIndex.empty;
     final rows = db.select(
       'SELECT * FROM home_folders ORDER BY pinned DESC,pinned_at DESC,updated_at DESC,rowid DESC',
     );
     if (rows.isEmpty) return FolderIndex.empty;
-    final now = DateTime.now().toUtc().toIso8601String();
+    final now = at.toIso8601String();
     final live = <String, List<String>>{}, visible = <String, List<String>>{};
     final kinds = <String, Set<String>>{},
         waiting = <String, int>{},
@@ -226,36 +300,40 @@ class SqliteHomeFolders {
     final owners = <String, String>{};
     // Keep only identifiers and display state here. Full text and files are
     // never read for the entire folder during a timeline refresh.
-    for (final row in db.select(
+    // Read the fixed projection directly. Avoid a map lookup per column
+    // and a Row wrapper for every member in a large library.
+    final membershipRows = db.select(
       '''
-      SELECT m.folder_id,n.id,n.type,n.rev,n.updated_at,n.pinned_at,n.due_at,n.due_repeat,n.reminder_acked_at,n.emoji,n.card_cover,
-        (n.scheduled_until>?1) AS waiting, ($_active) AS active
+      SELECT m.folder_id,n.id,n.type,n.rev,n.updated_at,n.pinned_at,n.due_at,
+        n.due_repeat,n.reminder_acked_at,n.emoji,n.card_cover,
+        (n.scheduled_until>?1), ($_active)
       FROM home_members m JOIN notes n ON n.id=m.note_id
       JOIN home_folders f ON f.id=m.folder_id
       WHERE n.deleted_at IS NULL ORDER BY n.updated_at DESC,n.rowid DESC''',
       [now],
-    )) {
-      final id = row['id']! as String, f = row['folder_id']! as String;
+    );
+    for (final row in membershipRows.rows) {
+      final f = row[0]! as String, id = row[1]! as String;
       (live[f] ??= []).add(id);
-      if (row['waiting'] == 1) {
+      if (row[11] == 1) {
         waiting[f] = (waiting[f] ?? 0) + 1;
         continue;
       }
       owners[id] = f;
-      if (row['active'] != 1) continue;
+      if (row[12] != 1) continue;
       (visible[f] ??= []).add(id);
-      (kinds[f] ??= {}).add(row['type']! as String);
+      (kinds[f] ??= {}).add(row[2]! as String);
       versions[f] = Object.hash(
         versions[f],
         id,
-        row['rev'],
-        row['updated_at'],
-        row['pinned_at'],
-        row['due_at'],
-        row['due_repeat'],
-        row['reminder_acked_at'],
-        row['emoji'],
-        row['card_cover'],
+        row[3],
+        row[4],
+        row[5],
+        row[6],
+        row[7],
+        row[8],
+        row[9],
+        row[10],
       );
     }
     final sampleIds = [for (final ids in visible.values) ...ids.take(4)];
@@ -318,7 +396,7 @@ class SqliteHomeFolders {
     AND (n.set_aside_at IS NULL OR n.set_aside_until<=?)''';
 
   List<Note> outside(int limit, {int offset = 0}) {
-    final now = DateTime.now().toUtc().toIso8601String();
+    final now = _clock().toUtc().toIso8601String();
     return _read(
       '''SELECT n.* FROM notes n WHERE $_active
        AND NOT EXISTS (SELECT 1 FROM home_members m JOIN home_folders f ON f.id=m.folder_id WHERE m.note_id=n.id)
@@ -336,8 +414,33 @@ class SqliteHomeFolders {
     bool byType = false,
     String? first,
   }) {
+    final at = _clock().toUtc();
+    final now = at.toIso8601String();
+    // Time-ordered pages are slices of the visible IDs already ordered for
+    // Home. Fetch only those rows. Keep the general query for custom sorts,
+    // spotlight, or a stale snapshot.
+    if (!byType &&
+        first == null &&
+        limit >= 0 &&
+        limit <= 400 &&
+        offset >= 0 &&
+        db.autocommit &&
+        _snapshot != null) {
+      final ids = _current(at, _version)?.find(folderId)?.visible;
+      if (ids != null) {
+        final page = ids.skip(offset).take(limit).toList();
+        if (page.isEmpty) return [];
+        final marks = List.filled(page.length, '?').join(',');
+        return _read(
+          '''SELECT n.* FROM notes n
+          JOIN home_members m ON m.note_id=n.id
+          WHERE $_active AND m.folder_id=?2 AND n.id IN ($marks)
+          ORDER BY n.updated_at DESC,n.rowid DESC''',
+          [now, folderId, ...page],
+        );
+      }
+    }
     if (!_ready()) return [];
-    final now = DateTime.now().toUtc().toIso8601String();
     final kind = byType ? 'n.type,' : '';
     return _read(
       '''SELECT full_note.* FROM (
