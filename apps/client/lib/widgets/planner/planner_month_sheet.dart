@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:nex_core/nex_core.dart' show NoteRepeat;
 import 'package:nex_ui/nex_ui.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -93,6 +94,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
   List<_MonthRow>? _agenda;
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Timer? _debounce, _minute;
+  late DateTime _clockDay;
+  bool _background = false;
   bool _incomplete = false, _opening = false;
   final _panel = GlobalKey<_MonthPanelState>();
   DateTime get _now => widget.clock?.call() ?? widget.today;
@@ -117,10 +120,19 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
       ]);
     }
     if (widget.clock != null) {
-      _minute = Timer.periodic(
-        const Duration(minutes: 1),
-        (_) => _invalidate(),
-      );
+      _clockDay = _now;
+      _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (_opening || _background || !mounted) return;
+        final now = _now;
+        if (!DateUtils.isSameDay(now, _clockDay)) {
+          // A new civil day changes which occurrences modules supply.
+          _clockDay = now;
+          _invalidate();
+        } else if (_panel.currentState?._expanded == true) {
+          // Clock labels and deadlines only. Keep the loaded month and rows.
+          setState(() {});
+        }
+      });
     }
     unawaited(_loadCurrent());
   }
@@ -141,11 +153,18 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _invalidate();
+    _background = state != AppLifecycleState.resumed;
+    if (_background) {
+      _debounce?.cancel();
+    } else {
+      _clockDay = _now;
+      _invalidate();
+    }
   }
 
   void _invalidate() {
-    if (!mounted) return;
+    // Returning from details or resuming performs one fresh read.
+    if (!mounted || _opening || _background) return;
     ++_loadGen;
     _debounce?.cancel();
     if (!_loading) setState(() => _loading = true);
@@ -165,7 +184,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
       }
     } finally {
       _opening = false;
-      if (mounted) await _loadCurrent();
+      if (mounted && !_background) await _loadCurrent();
     }
   }
 
@@ -360,37 +379,47 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
       loading: _loading,
       incomplete: _incomplete,
       retry: () => unawaited(_loadCurrent()),
-      calendar: Column(
-        children: [
-          const SizedBox(height: NexSpacing.xs),
-          SizedBox(
-            height: weekHeight,
-            child: Row(
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        narrow[(firstIndex + i) % 7],
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+      calendar: (available) {
+        final week = math.min(weekHeight, math.max(20.0, available * .09));
+        final row = math.min(
+          rowHeight,
+          math.max(40.0, (available - week - NexSpacing.sm) / 6),
+        );
+        return Column(
+          children: [
+            const SizedBox(height: NexSpacing.xs),
+            SizedBox(
+              height: week,
+              child: Row(
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            narrow[(firstIndex + i) % 7],
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: NexSpacing.xs),
-          _monthViewport(
-            context,
-            today: today,
-            persian: persian,
-            rowHeight: rowHeight,
-          ),
-        ],
-      ),
+            const SizedBox(height: NexSpacing.xs),
+            _monthViewport(
+              context,
+              today: today,
+              persian: persian,
+              rowHeight: row,
+            ),
+          ],
+        );
+      },
       agenda: () => _MonthAgenda(
         rows: _agenda ??= _monthRows(_byDay),
         loading: _loading,
@@ -614,30 +643,31 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (secondary == null)
-                number
-              else
-                FittedBox(
+              Flexible(
+                child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       number,
-                      const SizedBox(height: NexSpacing.xs / 2),
-                      Text(
-                        secondary,
-                        key: ValueKey(
-                          'plan-${widget.solar ? 'gregorian' : 'persian'}-${day.toIso8601String()}',
-                        ),
-                        style: _secondaryDayStyle(theme).copyWith(
-                          color: fg.withValues(
-                            alpha: isSelected || isToday ? .88 : .70,
+                      if (secondary != null) ...[
+                        const SizedBox(height: NexSpacing.xs / 2),
+                        Text(
+                          secondary,
+                          key: ValueKey(
+                            'plan-${widget.solar ? 'gregorian' : 'persian'}-${day.toIso8601String()}',
+                          ),
+                          style: _secondaryDayStyle(theme).copyWith(
+                            color: fg.withValues(
+                              alpha: isSelected || isToday ? .88 : .70,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
+              ),
               const SizedBox(height: 2),
               Container(
                 width: 5,

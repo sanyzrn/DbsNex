@@ -28,6 +28,7 @@ Future<void> _openSheet(
   double textScale = 1,
   ThemeData? theme,
   DateTime? today,
+  DateTime Function()? clock,
   ValueChanged<DateTime?>? picked,
   Future<void> Function(PlanAgendaEntry)? openEntry,
   Future<void> Function(PlanPrivateGroup)? openPrivate,
@@ -56,6 +57,7 @@ Future<void> _openSheet(
                 context,
                 selectedDay: initial,
                 today: today ?? initial,
+                clock: clock,
                 openEntry: openEntry,
                 openPrivate: openPrivate,
                 solar: solar,
@@ -612,6 +614,12 @@ void main() {
           };
         },
       );
+      await t.pumpAndSettle();
+      expect(cell(day).hitTestable(), findsOneWidget);
+      expect(
+        t.getRect(cell(day)).bottom,
+        lessThanOrEqualTo(t.getRect(panel).bottom),
+      );
       await expand(t);
       expect(t.getRect(panel).top, 0);
       await t.drag(list, const Offset(0, -800));
@@ -656,5 +664,79 @@ void main() {
     expect(find.text('Stale'), findsNothing);
     expect(find.text('Rescheduled'), findsOneWidget);
     expect(t.widget<Semantics>(cell(jan)).properties.label, endsWith(', 1'));
+  });
+  testWidgets(
+    'minutes update visible deadlines without querying sources or disturbing details',
+    (t) async {
+      var now = DateTime(2026, 1, 7, 10);
+      final day = DateUtils.dateOnly(now);
+      final due = now.add(const Duration(minutes: 4));
+      var reads = 0;
+      final back = Completer<void>();
+      await _openSheet(
+        t,
+        initial: day,
+        clock: () => now,
+        openEntry: (_) => back.future,
+        load: (_, _) async {
+          reads++;
+          return {
+            day: [
+              PlanAgendaEntry(
+                id: 'one',
+                kind: PlanEntryKind.noteReminder,
+                at: due,
+                title: 'Clock test',
+              ),
+            ],
+          };
+        },
+      );
+      Future<void> advance(int minutes) async {
+        now = now.add(Duration(minutes: minutes));
+        await t.pump(Duration(minutes: minutes));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+      }
+
+      await advance(3);
+      await expand(t);
+      expect(find.textContaining('Overdue'), findsNothing);
+      await advance(2);
+      expect(find.textContaining('Overdue'), findsOneWidget);
+      await t.tap(find.text('Clock test'));
+      await t.pump();
+      await advance(3);
+      expect(reads, 1);
+      back.complete();
+      await t.pumpAndSettle();
+      expect(reads, 2);
+      await advance(24 * 60);
+      expect(reads, 3);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('last day in sixth row can be picked before expanding at 2x', (
+    t,
+  ) async {
+    final day = DateTime(2026, 3, 31);
+    DateTime? picked;
+    await _openSheet(
+      t,
+      initial: DateTime(2026, 3, 1),
+      size: const Size(320, 480),
+      textScale: 2,
+      picked: (day) => picked = day,
+    );
+    await t.pumpAndSettle();
+    expect(cell(day).hitTestable(), findsOneWidget);
+    expect(
+      t.getRect(cell(day)).bottom,
+      lessThanOrEqualTo(t.getRect(panel).bottom + .001),
+    );
+    await t.tap(cell(day));
+    await t.pumpAndSettle();
+    expect(picked, day);
   });
 }

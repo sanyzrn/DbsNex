@@ -6,13 +6,30 @@ class _MonthRow {
     this.day, [
     this.entry,
     this.group,
-    this.groupOverdue = false,
+    this.groupDeadline,
     this.groupDone = false,
   ]);
   final DateTime day;
   final PlanAgendaEntry? entry;
   final PlanPrivateGroup? group;
-  final bool groupOverdue, groupDone;
+  final DateTime? groupDeadline;
+  final bool groupDone;
+}
+
+// All-day items become late on the next civil day, not at midnight
+// at the start of their date. Repeating reminders are never a backlog.
+DateTime? _deadline(PlanAgendaEntry entry) {
+  if (entry.isDone || entry.isAdvanceAlert) return null;
+  if (entry.isOverdue) return entry.at;
+  if (entry.isDateOnly) return null;
+  return switch (entry.kind) {
+    PlanEntryKind.moduleDue => entry.moduleDue!.passes ? null : entry.at,
+    PlanEntryKind.recurring => entry.isNextOccurrence ? entry.at : null,
+    PlanEntryKind.scheduledNote => entry.at,
+    PlanEntryKind.noteReminder =>
+      entry.repeat == NoteRepeat.once ? entry.at : null,
+    _ => null,
+  };
 }
 
 List<_MonthRow> _monthRows(PlanMonthDays days) {
@@ -55,7 +72,7 @@ List<_MonthRow> _monthRows(PlanMonthDays days) {
             earliestAt: e.at,
             isDateOnly: e.isDateOnly,
           ),
-          members.any((item) => item.isOverdue && !item.isDone),
+          members.map(_deadline).whereType<DateTime>().firstOrNull,
           members.every((item) => item.isDone),
         ),
       );
@@ -189,7 +206,10 @@ class _MonthAgenda extends StatelessWidget {
     final at = group?.earliestAt ?? entry!.at;
     final allDay = group?.isDateOnly ?? isPlanAllDay(entry!);
     final done = entry?.isDone ?? row.groupDone;
-    final overdue = !done && (entry?.isOverdue ?? row.groupOverdue);
+    final deadline = entry == null ? row.groupDeadline : _deadline(entry);
+    final overdue =
+        !done &&
+        (entry?.isOverdue == true || (deadline?.isBefore(now) ?? false));
     final past =
         !done &&
         !overdue &&

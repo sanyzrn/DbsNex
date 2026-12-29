@@ -14,7 +14,8 @@ class _MonthPanel extends StatefulWidget {
     required this.retry,
   });
   final double gridHeight;
-  final Widget header, calendar;
+  final Widget header;
+  final Widget Function(double) calendar;
   final Widget Function() agenda;
   final bool loading, incomplete;
   final VoidCallback retry;
@@ -110,15 +111,15 @@ class _MonthPanelState extends State<_MonthPanel>
   // A gesture which started in the middle of the list ends at its top.
   // Only a new, deliberate pull at that boundary may collapse the sheet.
   bool _notice(ScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical || !_expanded) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) {
       return false;
     }
     if (n is ScrollStartNotification && n.dragDetails != null) {
       _startedAtTop = n.metrics.extentBefore <= 0;
     } else if (n is OverscrollNotification &&
-        _startedAtTop &&
         n.dragDetails != null &&
-        n.overscroll < 0) {
+        ((_startedAtTop && n.overscroll < 0) ||
+            (!_expanded && n.overscroll > 0))) {
       if (!_pulling) _begin();
       _move(-n.overscroll);
     } else if (n is ScrollUpdateNotification && n.metrics.extentBefore > 0) {
@@ -146,12 +147,16 @@ class _MonthPanelState extends State<_MonthPanel>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final full = constraints.maxHeight;
-          final top = math.min(titleHeight, math.max(48.0, full * .4));
+          final top = math.min(titleHeight, math.max(48.0, full * .12));
           final natural =
               handle + top + NexSpacing.xs + widget.gridHeight + margin;
           final compact = math.min(natural, full * .88);
           _travel = math.max(1.0, full - compact);
           final pinCalendar = compact >= natural && full - natural >= 170;
+          final available = compact - handle - top - NexSpacing.xs;
+          // Preserve usable rows on very short landscape windows. The
+          // compact grid itself can scroll in that case, without the agenda.
+          final calendar = widget.calendar(available);
           final label = _expanded ? l.planMonthCollapse : l.planMonthExpand;
           return AnimatedBuilder(
             animation: _extent,
@@ -213,7 +218,7 @@ class _MonthPanelState extends State<_MonthPanel>
                   if (pinCalendar)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: margin),
-                      child: widget.calendar,
+                      child: calendar,
                     ),
                   Expanded(
                     child: NotificationListener<ScrollNotification>(
@@ -225,7 +230,7 @@ class _MonthPanelState extends State<_MonthPanel>
                             ? const ClampingScrollPhysics(
                                 parent: AlwaysScrollableScrollPhysics(),
                               )
-                            : const NeverScrollableScrollPhysics(),
+                            : const ClampingScrollPhysics(),
                         slivers: [
                           if (!pinCalendar)
                             SliverToBoxAdapter(
@@ -233,7 +238,7 @@ class _MonthPanelState extends State<_MonthPanel>
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: margin,
                                 ),
-                                child: widget.calendar,
+                                child: calendar,
                               ),
                             ),
                           if (_showAgenda) widget.agenda(),

@@ -540,20 +540,22 @@ extension _PlanHubActions on _PlanHubState {
   ) async {
     final l10n = AppLocalizations.of(context);
     // Reuse the two unbounded Plan sources only for the first read.
-    var useInitial = _loadedOnce && !_notesFailed;
+    final openingGen = _coreLoadGen;
+    var useInitial =
+        _loadedOnce && !_notesFailed && _resolvedCoreGen == openingGen;
     final picked = await nexShowPlannerMonthSheet(
       context,
       selectedDay: _selected,
       today: _today,
       solar: _solar,
       showSecondary: _showSecondary,
-      byDay: byDay,
+      byDay: useInitial ? byDay : const {},
       services: widget.services,
       clock: () => _now,
       openEntry: _openEntry,
       openPrivate: _openPrivateGroup,
       loadMonth: (from, to) {
-        final initial = useInitial
+        final initial = useInitial && openingGen == _coreLoadGen
             ? PlanCalendarData(
                 commitments: _commitments,
                 scheduledNotes: _scheduledNotes,
