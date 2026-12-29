@@ -99,8 +99,9 @@ class WordsModule extends NexStoredModule {
             : card.log[i].at;
         if (stamp.compareTo(lower) < 0 || stamp.compareTo(upper) >= 0) continue;
         final date = DateTime.parse(stamp).toLocal();
-        if (date.isBefore(from) || date.isAfter(to) || date.isAfter(now))
+        if (date.isBefore(from) || date.isAfter(to) || date.isAfter(now)) {
           continue;
+        }
         final day = wordsIsoDay(date);
         if (!days.add(day) || (!card.paused && card.due == day)) continue;
         result.add(
