@@ -33,6 +33,10 @@ part 'db_worker_modules.dart';
 /// them. That includes [EnrichmentService]: AI work is exactly what must not
 /// run on the UI thread (09-ai.md).
 enum _DbCommand {
+  editPlan,
+  folderIndex,
+  folderContents,
+  changeFolder,
   timeline,
   loadMore,
   search,

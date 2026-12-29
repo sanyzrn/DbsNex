@@ -7,6 +7,30 @@ part of 'db_worker.dart';
 mixin _DbClient implements NexDb {
   Future<T> _send<T>(_DbCommand command, [Map<String, Object?> args]);
 
+  @override
+  Future<PlanEdit?> editPlan(PlanEdit edit) =>
+      _send<PlanEdit?>(_DbCommand.editPlan, {'edit': edit});
+
+  @override
+  Future<FolderIndex> folderIndex({int homeLimit = 0}) =>
+      _send<FolderIndex>(_DbCommand.folderIndex, {'homeLimit': homeLimit});
+  @override
+  Future<List<Note>> folderContents(
+    String id, {
+    int limit = -1,
+    int offset = 0,
+    bool byType = false,
+    String? first,
+  }) => _send<List<Note>>(_DbCommand.folderContents, {
+    'id': id,
+    'limit': limit,
+    'offset': offset,
+    'byType': byType,
+    'first': first,
+  });
+  @override
+  Future<FolderChange?> changeFolder(FolderChange change) =>
+      _send<FolderChange?>(_DbCommand.changeFolder, {'change': change});
   /* ------------------------------------------------------------- reading */
 
   @override

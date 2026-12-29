@@ -195,3 +195,97 @@ extension NexRingingServices on NexServices {
     await refreshTimeline();
   }
 }
+
+extension NexPlanEdits on NexServices {
+  // Ephemeral UI state belongs to this exact undo receipt only.
+  static final _wasRinging = Expando<bool>();
+  static final _alarmError = Expando<bool>();
+  bool planAlarmFailed(PlanEdit receipt) => _alarmError[receipt] == true;
+
+  /// Only the planner owns this undo. Do not emit reminderCleared, whose
+  /// timeline action intentionally restores a note *without* its reminder.
+  Future<PlanEdit?> applyPlanEdit(PlanEdit edit, {bool refresh = true}) async {
+    final receipt = await _inReminderLane(() async {
+      final active =
+          edit is ReminderEdit &&
+          edit.answered != null &&
+          ringing.value.contains(edit.expected.id);
+      final result = await worker.editPlan(edit);
+      if (result == null) return null;
+      if (active) _wasRinging[result] = true;
+      var scheduled = false;
+      try {
+        switch (result) {
+          case ReminderEdit(:final expected):
+            final id = expected.id;
+            if (edit is ReminderEdit && edit.answered != null) {
+              if (ringing.value.contains(id)) {
+                await _setRinging({...ringing.value}..remove(id));
+              }
+              await reminders.cancel(id);
+            } else if (_wasRinging[edit] == true && !expected.isDeleted) {
+              // Restore the highlight only. Never replay a past one-shot.
+              await _setRinging({...ringing.value, id});
+            }
+            if (!expected.isDeleted &&
+                (expected.dueRepeat != NoteRepeat.once ||
+                    expected.reminderAckedAt == null)) {
+              scheduled = true;
+              final armed = await reminders.schedule(expected);
+              if (NexReminders.supported &&
+                  !armed &&
+                  (expected.dueRepeat != NoteRepeat.once ||
+                      expected.dueAt?.isAfter(DateTime.now()) == true)) {
+                _alarmError[result] = true;
+              }
+            }
+          case RecurringEdit(:final expected):
+            scheduled = true;
+            await reminders.scheduleCommitment(expected);
+          case ArrivalEdit(:final expected):
+            scheduled = true;
+            await _armScheduledTimer();
+            await reminders.scheduleArrival(expected);
+        }
+      } catch (error) {
+        _alarmError[result] = true;
+        // A platform alarm failure must not discard a committed receipt.
+        unawaited(NexCrashLog.handled('plan.alarm', error));
+      }
+      if (scheduled && reminders.lastError?.isNotEmpty == true) {
+        _alarmError[result] = true;
+      }
+      return result;
+    });
+    if (refresh && receipt != null) await finishPlanEdits();
+    return receipt;
+  }
+
+  Future<void> finishPlanEdits() async {
+    if (!_planController.isClosed) _planController.add(null);
+    _queueDailyNudge();
+    try {
+      await refreshTimeline();
+    } catch (error) {
+      unawaited(NexCrashLog.handled('plan.refresh', error));
+    }
+  }
+
+  Future<int> undoPlanEdits(List<PlanEdit> receipts) async {
+    var restored = 0;
+    for (final receipt in receipts.reversed) {
+      try {
+        _alarmError[receipt] = null;
+        final undo = await applyPlanEdit(receipt, refresh: false);
+        if (undo != null) {
+          restored++;
+          if (planAlarmFailed(undo)) _alarmError[receipt] = true;
+        }
+      } catch (error) {
+        unawaited(NexCrashLog.handled('plan.undo', error));
+      }
+    }
+    if (restored > 0) await finishPlanEdits();
+    return restored;
+  }
+}

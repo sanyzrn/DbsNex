@@ -26,11 +26,14 @@ class NexTimelineDateGroups {
   static int civilDayAge(DateTime at, DateTime now) =>
       _civil(now.toLocal()).difference(_civil(at.toLocal())).inDays;
 
-  (String, String) bucketFor(Note note) {
-    if (note.pinnedAt != null) return ('pinned', _l10n.timelineGroupPinned);
+  (String, String) bucketFor(Note note) =>
+      bucketAt(note.updatedAt, pinned: note.pinnedAt != null);
+
+  (String, String) bucketAt(DateTime at, {required bool pinned}) {
+    if (pinned) return ('pinned', _l10n.timelineGroupPinned);
 
     // Use the timestamp that the timeline is already ordered by.
-    final day = _civil(note.updatedAt.toLocal());
+    final day = _civil(at.toLocal());
     final age = _today.difference(day).inDays;
     if (age <= 0) return ('today', _l10n.timelineGroupToday);
     if (age == 1) return ('yesterday', _l10n.timelineGroupYesterday);

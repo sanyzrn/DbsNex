@@ -44,7 +44,11 @@ class _GridMotion extends ChangeNotifier {
   // Consumed once by the next layout, even with animations disabled.
   bool _archiveLayoutPending = false;
 
-  bool reflowFilter(List<_NoteGroup>? before, List<Note> after) {
+  bool reflowFilter(
+    List<_NoteGroup>? before,
+    List<Note> after, {
+    List<HomeFolder> folders = const [],
+  }) {
     if (before == null || NexDesktopScope.isDesktop(screen.context)) {
       return false;
     }
@@ -52,7 +56,10 @@ class _GridMotion extends ChangeNotifier {
     // A collapsed shelf only showed its preview. The rest of the notes
     // are arrivals when "See all" expands it, even if already loaded.
     final oldIds = {for (final group in before) ...group.noteIndices.keys};
-    final newIds = {for (final note in after) note.id};
+    final newIds = {
+      for (final note in after) note.id,
+      for (final f in folders) _TimelineRow.folder(f).key,
+    };
     final changes = {
       for (final id in oldIds.difference(newIds)) id: false,
       for (final id in newIds.difference(oldIds)) id: true,

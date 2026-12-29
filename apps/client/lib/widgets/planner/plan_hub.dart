@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
+import 'package:nex_data/nex_data.dart'
+    show PlanEdit, ArrivalEdit, RecurringEdit, ReminderEdit;
 
 import '../../l10n/app_localizations.dart';
 import '../../modules/module_hero.dart';

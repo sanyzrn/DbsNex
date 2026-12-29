@@ -42,6 +42,7 @@ class _Arrange {
 /// Caches grouping and stable per-group rows against the notes, view and day.
 class _TimelineRowsCache {
   List<Note>? _notes;
+  List<HomeFolder>? _folders;
   String? _locale;
   String? _dayKey;
   bool? _solar;
@@ -62,6 +63,7 @@ class _TimelineRowsCache {
   List<_NoteGroup> assemble(
     BuildContext context, {
     required List<Note> notes,
+    List<HomeFolder> folders = const [],
     required AppLocalizations l10n,
     required bool solar,
     required DateTime now,
@@ -71,6 +73,7 @@ class _TimelineRowsCache {
     final dayKey = nexDayKey(now);
     final calendar = arrange == null && solar;
     if (identical(_notes, notes) &&
+        identical(folders, _folders) &&
         _locale == locale &&
         _dayKey == dayKey &&
         _solar == calendar &&
@@ -83,6 +86,7 @@ class _TimelineRowsCache {
         : null;
     final previousArrange = _arrange;
     _notes = notes;
+    _folders = folders;
     _locale = locale;
     _dayKey = dayKey;
     _solar = calendar;
@@ -90,7 +94,11 @@ class _TimelineRowsCache {
     builds++;
     final groups = arrange != null
         ? _shelveNotes(notes, arrange, l10n)
-        : _groupNotes(notes, NexTimelineDateGroups(now, l10n, solar: solar));
+        : _groupNotes(
+            notes,
+            folders,
+            NexTimelineDateGroups(now, l10n, solar: solar),
+          );
     if (previous != null &&
         ((previousArrange == null && arrange == null) ||
             (previousArrange != null &&
@@ -101,6 +109,8 @@ class _TimelineRowsCache {
         final group = groups[i];
         final old = byKey[group.key];
         if (old == null ||
+            group.folders.isNotEmpty ||
+            old.folders.isNotEmpty ||
             old.notes.length != group.notes.length ||
             old.label != group.label ||
             !_sameShelf(old.shelf, group.shelf) ||
@@ -188,18 +198,42 @@ class _TimelineRowsCache {
   /// interrupting whichever day it belongs to.
   List<_NoteGroup> _groupNotes(
     List<Note> source,
+    List<HomeFolder> folders,
     NexTimelineDateGroups buckets,
   ) {
     final groups = <_NoteGroup>[];
     grows = true;
 
-    for (final note in source) {
-      final (key, label) = buckets.bucketFor(note);
-      if (groups.isEmpty || groups.last.key != key) {
-        groups.add(_NoteGroup(key: key, label: label, notes: [note]));
-      } else {
-        groups.last.notes.add(note);
+    // Merge two ordered streams. Folder cards never enter the note model,
+    // group commands, search results or the note pin quota.
+    _NoteGroup groupFor((String, String) bucket) {
+      if (groups.isEmpty || groups.last.key != bucket.$1) {
+        groups.add(_NoteGroup(key: bucket.$1, label: bucket.$2, notes: []));
       }
+      return groups.last;
+    }
+
+    var cursor = 0;
+    bool before(HomeFolder f, Note n) {
+      if (f.pinned != (n.pinnedAt != null)) return f.pinned;
+      return (f.pinnedAt ?? f.updatedAt!).isAfter(n.pinnedAt ?? n.updatedAt);
+    }
+
+    void addFolder(HomeFolder folder) {
+      final group = groupFor(
+        buckets.bucketAt(folder.updatedAt!, pinned: folder.pinned),
+      );
+      group.folders[group.count] = folder;
+    }
+
+    for (final n in source) {
+      while (cursor < folders.length && before(folders[cursor], n)) {
+        addFolder(folders[cursor++]);
+      }
+      groupFor(buckets.bucketFor(n)).notes.add(n);
+    }
+    while (cursor < folders.length) {
+      addFolder(folders[cursor++]);
     }
     return groups;
   }
@@ -307,7 +341,13 @@ extension _TimelineRows on TimelineScreenState {
   void _onModelChange() {
     if (!mounted) return;
     if (_selected.isNotEmpty && _model.all != null) {
-      _selected.removeWhere((id) => _model.byId(id) == null);
+      _selected.removeWhere(
+        (id) => id.startsWith('folder/')
+            ? !_model.groupedHome ||
+                  _model.folders.find(id.substring(7)) == null
+            : _model.byId(id) == null ||
+                  (_model.groupedHome && _model.folders.owner.containsKey(id)),
+      );
     }
     final kind = _model.lastChange;
     if (kind == TimelineChange.folds) {

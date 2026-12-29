@@ -2,6 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import 'rounded_media.dart';
+
 import 'package:nex_core/nex_core.dart' show nexDigits;
 import 'package:nex_ui/nex_ui.dart';
 
@@ -526,6 +529,7 @@ class _FullScreenPhotoState extends State<_PhotoViewer>
             child: Image(
               image: widget.image,
               fit: BoxFit.contain,
+              frameBuilder: nexRoundedFrame,
               // A photo whose file is gone or truncated — deleted, or never
               // restored cleanly — is reported plainly rather than throwing
               // or showing an unexplained icon.

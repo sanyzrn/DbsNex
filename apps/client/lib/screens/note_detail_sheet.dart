@@ -1,5 +1,7 @@
 import '../platform/crash_reporter.dart';
 import '../widgets/card_audio.dart';
+import '../widgets/rounded_media.dart';
+import '../widgets/home_folder_actions.dart';
 import '../widgets/folded_note.dart';
 import '../widgets/note_emoji_picker.dart';
 
@@ -115,12 +117,14 @@ class NoteDetailSheet extends StatefulWidget {
     this.editOnOpen = false,
     this.runOnOpen,
     this.initialNote,
+    this.folderId,
     this.articleFetcher,
     this.articleBrowserOpener,
   });
 
   final NexServices services;
   final String noteId;
+  final String? folderId;
   final NexArticleFetcher? articleFetcher;
   final NexBrowserOpener? articleBrowserOpener;
 
@@ -552,12 +556,17 @@ class _NoteDetailSheetState extends State<NoteDetailSheet> {
           );
     final hasMedia = media.exists;
     final copyable = _hasCopyableText(note, snippet);
-    // A text-only note exports the same source it copies. Generate the file
-    // name and export content only when Save is actually pressed.
+    // Use the same fenced-block parser as the reader, without materialising
+    // a large source file during the opening transition.
     final canSave = switch (note.type) {
-      NoteType.text ||
-      NoteType.checklist => (note.mediaUri?.isNotEmpty ?? false) || copyable,
-      _ => nexSaveTargetFor(note) != null,
+      NoteType.text =>
+        _heavyReady
+            ? snippet != null && copyable
+            : note.snippetPreview != null &&
+                  (_hasNonWhitespace(note.snippetPreview?.code) ||
+                      _hasNonWhitespace(_snippetFor(note)?.code)),
+      NoteType.checklist || NoteType.link => false,
+      _ => hasMedia,
     };
     final editableImage = hasMedia && isImageCandidate && media.isImage;
     final screenHeight = MediaQuery.sizeOf(context).height;

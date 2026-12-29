@@ -10,6 +10,136 @@ class AppLocalizationsFa extends AppLocalizations {
   AppLocalizationsFa([String locale = 'fa']) : super(locale);
 
   @override
+  String get homeFolderRemove => 'خروج از پوشه';
+
+  @override
+  String get homeFolderCreate => 'ساخت پوشهٔ جدید';
+
+  @override
+  String get homeFolderName => 'نام پوشه';
+
+  @override
+  String get homeFolderFailed =>
+      'پوشه تغییر نکرد. انتخاب را بررسی و دوباره تلاش کنید.';
+
+  @override
+  String get homeFolderExisting => 'افزودن به پوشهٔ موجود';
+
+  @override
+  String get homeFolderAdd => 'افزودن به پوشه';
+
+  @override
+  String get homeFolderMove => 'انتقال به پوشه';
+
+  @override
+  String get homeFolderFind => 'جست‌وجوی پوشه';
+
+  @override
+  String get homeFolderNoMatch => 'پوشه‌ای پیدا نشد';
+
+  @override
+  String get homeFolderDeleted => 'پوشه حذف شد';
+
+  @override
+  String homeFolderChanged(String count) {
+    return '$count مورد به‌دلیل تغییر بعدی برنگشت.';
+  }
+
+  @override
+  String get homeFolderTime => 'مرتب‌سازی بر اساس زمان';
+
+  @override
+  String get homeFolderType => 'مرتب‌سازی بر اساس نوع';
+
+  @override
+  String get homeFolderEmpty => 'پوشه خالی است';
+
+  @override
+  String homeFolderMultiple(String count) {
+    return '$count پوشه';
+  }
+
+  @override
+  String homeFolderTrashSummary(
+    String count,
+    String archived,
+    String scheduled,
+  ) {
+    return '$count به سطل زباله · $archived بایگانی‌شده · $scheduled زمان‌بندی‌شده';
+  }
+
+  @override
+  String get homeFolderKeep => 'حفظ محتویات پوشه‌ها';
+
+  @override
+  String get homeFolderDeleteOnly => 'فقط حذف پوشه';
+
+  @override
+  String get homeFolderDeleteOnlyMany => 'فقط حذف پوشه‌ها';
+
+  @override
+  String get homeFolderKeepPins => 'همهٔ موارد و سنجاق‌هایشان حفظ می‌شوند.';
+
+  @override
+  String homeFolderKeepLoose(String count) {
+    return 'حذف پوشه‌های انتخابی و انتقال $count یادداشت مستقل به سطل زباله.';
+  }
+
+  @override
+  String get homeFolderDeleteAll => 'حذف پوشه و محتویات';
+
+  @override
+  String get homeFolderDeleteAllMany => 'حذف پوشه‌ها و محتویات';
+
+  @override
+  String homeFolderConfirmLoose(String count) {
+    return 'پوشه‌ها حذف و $count یادداشت مستقل به سطل زباله منتقل شوند؟ محتویات پوشه‌ها حفظ می‌شوند.';
+  }
+
+  @override
+  String get homeFolderLabel => 'پوشه';
+
+  @override
+  String homeFolderMoved(String count, String name) {
+    return '$count مورد به «$name» منتقل شد.';
+  }
+
+  @override
+  String homeFolderRemoved(String count, String name) {
+    return '$count مورد از «$name» خارج شد.';
+  }
+
+  @override
+  String homeFolderSkipped(String count) {
+    return '$count مورد برنگشت.';
+  }
+
+  @override
+  String get homeFolderItem => '۱ مورد';
+
+  @override
+  String homeFolderItems(String count) {
+    return '$count مورد';
+  }
+
+  @override
+  String homeFolderSelected(String picked, String total) {
+    return '$picked از $total';
+  }
+
+  @override
+  String get planAlarmUpdateFailed =>
+      'تغییر ذخیره شد، اما تنظیم اعلان ناموفق بود.';
+
+  @override
+  String get planUndoExpired => 'زمان ارسال قبلی گذشته و واگرد ممکن نیست.';
+
+  @override
+  String planUndoSkipped(String count) {
+    return 'واگرد $count مورد به دلیل تغییر یا خطا ممکن نبود.';
+  }
+
+  @override
   String get homeReadBrief => 'ادامهٔ مرور';
 
   @override

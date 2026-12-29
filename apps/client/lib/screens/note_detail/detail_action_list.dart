@@ -297,6 +297,31 @@ extension _DetailActionList on _NoteDetailSheetState {
           label: l10n.remind,
           onPressed: _pickReminder,
         ),
+      if (!archived &&
+          !NexDesktopScope.isDesktop(context) &&
+          (widget.folderId == null ||
+              widget.services.homeFolders.owner[note.id] == widget.folderId))
+        _DetailAction(
+          icon: widget.folderId == null
+              ? Icons.create_new_folder_outlined
+              : Icons.drive_file_move_outline,
+          label: widget.folderId == null
+              ? NexHoldAction.folder.label(context)
+              : folderRemoveLabel(context),
+          onPressed: () {
+            if (widget.folderId case final id?) {
+              unawaited(
+                removeFromHomeFolder(this.context, widget.services, id, [
+                  note.id,
+                ]),
+              );
+            } else {
+              unawaited(
+                chooseHomeFolder(this.context, widget.services, [note.id]),
+              );
+            }
+          },
+        ),
       if (!archived)
         _DetailAction(
           icon: Icons.timeline_outlined,

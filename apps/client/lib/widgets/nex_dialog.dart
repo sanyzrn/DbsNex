@@ -374,6 +374,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
   required WidgetBuilder builder,
   NexNoteDepthSurfaceState? source,
   bool customAccent = false,
+  bool localScrim = false,
   ValueChanged<ModalRoute<dynamic>>? onRoute,
   NexSmoothnessLabConfig? config,
 }) {
@@ -411,7 +412,11 @@ Future<T?> nexShowNoteDepthSheet<T>({
 
   return _nexShowSheet<T>(
     context: context,
-    barrierColor: behind == null && config == null ? null : scrim,
+    barrierColor: localScrim
+        ? Colors.transparent
+        : behind == null && config == null
+        ? null
+        : scrim,
     animationStyle: lab.sheetAnimationStyle,
     builder: (sheetContext) {
       final child = builder(sheetContext);
@@ -428,6 +433,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
             route,
             measureCover: readCover,
             opaqueContent: opaque ? content : null,
+            localScrim: localScrim ? scrim : null,
             blur: lab.effectiveDepthBlur,
             depth: lab.depthEnabled,
             curve: lab.openCurve,

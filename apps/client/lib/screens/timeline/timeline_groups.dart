@@ -26,7 +26,7 @@ class _NoteGroup {
   bool get complete => !(shelf?.more ?? false);
 
   /// The heading's count: everything the shelf holds, not just what it shows.
-  int get count => shelf?.total ?? notes.length;
+  int get count => shelf?.total ?? notes.length + folders.length;
 
   /// Stable across days, unlike the label. "Last week" holds different notes
   /// tomorrow; the key is what a collapsed state is remembered against.
@@ -34,24 +34,46 @@ class _NoteGroup {
   final String label;
   final List<Note> notes;
 
+  final folders = <int, HomeFolder>{};
   late final noteIndices = {
-    for (var i = 0; i < notes.length; i++) notes[i].id: i,
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i].moreOf == null) rows[i].note?.id ?? rows[i].key: i,
   };
 
-  late final rows = [
-    for (final note in notes)
-      _TimelineRow.note(note, primary: !echoes.contains(note.id)),
-    if (!complete) _TimelineRow.more(this),
-  ];
+  late final rows = [..._cards(), if (!complete) _TimelineRow.more(this)];
+  Iterable<_TimelineRow> _cards() sync* {
+    var cursor = 0;
+    for (var i = 0; i < notes.length + folders.length; i++) {
+      final folder = folders[i];
+      if (folder != null) {
+        yield _TimelineRow.folder(folder);
+      } else {
+        final note = notes[cursor++];
+        yield _TimelineRow.note(note, primary: !echoes.contains(note.id));
+      }
+    }
+  }
 }
 
 /// A note or an arranged shelf's "See all", keyed within its group.
 class _TimelineRow {
   _TimelineRow.note(Note note, {required this.primary})
-    : note = note,
+    : folder = null,
+      note = note,
       moreOf = null,
       key = 'note-${note.id}';
-  _TimelineRow.more(this.moreOf) : note = null, primary = false, key = 'more';
+  _TimelineRow.folder(HomeFolder item)
+    : folder = item,
+      note = null,
+      moreOf = null,
+      primary = true,
+      key = 'folder-row-${item.id}';
+  final HomeFolder? folder;
+  _TimelineRow.more(this.moreOf)
+    : folder = null,
+      note = null,
+      primary = false,
+      key = 'more';
 
   final Note? note;
   final _NoteGroup? moreOf;
@@ -215,6 +237,7 @@ class _GroupHeader extends StatelessWidget {
   const _GroupHeader({
     required this.label,
     required this.count,
+    required this.hasFolders,
     required this.collapsed,
     required this.onToggle,
     required this.onAsk,
@@ -244,6 +267,7 @@ class _GroupHeader extends StatelessWidget {
 
   final String label;
   final int count;
+  final bool hasFolders;
   final bool collapsed;
   final bool picking;
   final VoidCallback onToggle;
@@ -258,7 +282,9 @@ class _GroupHeader extends StatelessWidget {
 
   Widget _countLabel(BuildContext context, double maxWidth) {
     final locale = Localizations.localeOf(context);
-    final fullLabel = AppLocalizations.of(context).timelineGroupCount(count);
+    final fullLabel = hasFolders
+        ? _folderCount(context, count)
+        : AppLocalizations.of(context).timelineGroupCount(count);
     final theme = Theme.of(context);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.outline,

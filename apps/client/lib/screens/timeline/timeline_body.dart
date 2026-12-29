@@ -466,6 +466,7 @@ extension _TimelineBody on TimelineScreenState {
         search: _search,
         preferences: widget.preferences,
         holdResults: hold,
+        wrapCard: _searchFolderMenu,
         onUseSaved: (query) {
           _search.query.value = TextEditingValue(
             text: query,
@@ -528,16 +529,18 @@ extension _TimelineBody on TimelineScreenState {
     // the filter row with it — so the filter that caused it could not be
     // cleared without restarting the app.
     // Grouped by date or arranged on type/tag shelves (ADR-043).
+    final desktop = NexDesktopScope.isDesktop(context);
+    final showFolders = !desktop && _model.groupedHome;
     final groups = _rowsCache.assemble(
       context,
-      notes: _model.notes,
+      notes: showFolders ? _model.homeNotes : _model.notes,
+      folders: showFolders ? _model.folders.folders : const [],
       l10n: l10n,
       solar: widget.preferences.solarCalendar,
       now: widget.clock().toLocal(),
       arrange: _arrangeNow(),
     );
 
-    final desktop = NexDesktopScope.isDesktop(context);
     final beforeLayout = _cardMorph._layout;
     final beforeGroups = _cardMorph._previousGroups;
     _cardMorph.prepare(groups, desktop: desktop);
@@ -575,7 +578,7 @@ extension _TimelineBody on TimelineScreenState {
             body: () => _listSliver(group, l10n, cardStrings, archive: archive),
           ),
       ],
-      if (_model.notes.isEmpty)
+      if (_model.notes.isEmpty && !showFolders)
         SliverFillRemaining(
           hasScrollBody: false,
           child: all.isEmpty && !_model.filtering
@@ -622,10 +625,20 @@ extension _TimelineBody on TimelineScreenState {
     },
     removedBuilder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
+      if (row.folder case final f?) {
+        return _FolderCard(folder: f, grid: false, onTap: null);
+      }
       return _listCard(row.note!, cardStrings, interactive: false);
     },
     builder: (context, row) {
       if (row.moreOf case final group?) return _shelfMore(group, l10n);
+      if (row.folder case final f?) {
+        return _listMotion(
+          group.key,
+          row.key,
+          _folderTile(f, group, grid: false),
+        );
+      }
       final note = row.note!;
       final tile = _rowWidget(
         note,

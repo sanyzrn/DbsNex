@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart' show FolderIndex;
 
 import '../../platform/nex_preferences.dart';
 import '../../platform/nex_services.dart';
@@ -60,6 +61,13 @@ class TimelineModel extends ChangeNotifier {
   /// [all], narrowed by the filters.
   List<Note> get notes => _notes;
   List<Note> _notes = const [];
+  FolderIndex folders = FolderIndex.empty;
+  // Search, tools and filtered views always address the original note.
+  bool get groupedHome =>
+      !filtering &&
+      folders.folders.isNotEmpty &&
+      preferences.timelineArrangement == NexTimelineArrangement.time;
+  List<Note> get homeNotes => groupedHome ? folders.outside : _notes;
 
   /// The first timeline read threw and there is nothing to show instead.
   /// Only ever true while [all] is null: once data is on screen, a failed
@@ -219,6 +227,10 @@ class TimelineModel extends ChangeNotifier {
     if (all == null) return null;
     for (final note in all) {
       if (note.id == id) return note;
+    }
+    if (!groupedHome) return null;
+    for (final n in folders.outside) {
+      if (n.id == id) return n;
     }
     return null;
   }
@@ -407,7 +419,15 @@ class TimelineModel extends ChangeNotifier {
   /// other mutation already goes through, so there is nothing to do here
   /// with what comes back beyond remembering whether it was empty.
   void loadMore() {
-    if (_loadingMore || _exhausted) return;
+    if (_loadingMore) return;
+    if (groupedHome) {
+      _loadingMore = true;
+      unawaited(
+        services.loadOutsidePage().whenComplete(() => _loadingMore = false),
+      );
+      return;
+    }
+    if (_exhausted) return;
     _loadingMore = true;
     unawaited(
       services
@@ -417,9 +437,8 @@ class TimelineModel extends ChangeNotifier {
     );
   }
 
-  /// Back near the top of a list that was scrolled deep: lets the service drop
-  /// the depth it kept, so later changes read one page again.
   void trimWindow() {
+    if (groupedHome) services.trimOutsidePage();
     if (services.timelineWindow <= NexServices.timelineBaseWindow + 100) return;
     services.trimTimelineWindow();
     _exhausted = false;
@@ -434,6 +453,12 @@ class TimelineModel extends ChangeNotifier {
     // An exhausted page must not hide rows that were already loaded earlier.
     await services.refreshTimeline();
     if (_disposed) return false;
+    if (groupedHome && !folders.owner.containsKey(noteId)) {
+      while (!_disposed && byId(noteId) == null) {
+        if (!await services.loadOutsidePage()) return byId(noteId) != null;
+      }
+      return !_disposed;
+    }
     while (!_disposed && byId(noteId) == null) {
       final more = await services.loadMoreTimeline();
       if (!more) return byId(noteId) != null;
@@ -463,6 +488,7 @@ class TimelineModel extends ChangeNotifier {
     if (kept.length == all.length) return;
     _all = List.unmodifiable(kept);
     _notes = visible(_all!);
+
     _notifyOf(TimelineChange.notes);
   }
 
@@ -530,6 +556,7 @@ class TimelineModel extends ChangeNotifier {
     if (!_disposed) {
       _filterPasses++;
       _notes = visible(_all ?? const <Note>[]);
+
       _notifyOf(TimelineChange.filters);
     }
     return Future<void>.value();
@@ -552,11 +579,17 @@ class TimelineModel extends ChangeNotifier {
   /// and a reminder tick or a settings save can deliver the same window again
   /// — allocated a new note list for a screen that was not going to rebuild.
   bool _take(List<Note> delivered, {bool windowOnly = false}) {
-    final changed = _all == null || !_sameNotes(_all!, delivered);
+    final next = services.homeFolders;
+    final changed =
+        _all == null ||
+        !identical(folders, next) ||
+        !_sameNotes(_all!, delivered);
+    folders = next;
     _all = delivered;
     if (!changed) return false;
     _filterPasses++;
     _notes = visible(delivered);
+
     _notifyOf(windowOnly ? TimelineChange.window : TimelineChange.notes);
     return true;
   }

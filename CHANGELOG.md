@@ -4,6 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- In the time view, folders appear alongside notes. Hold a folder to manage it. Search, filters and grouping by tag or type show individual notes. Undo a move or deletion to restore the previous layout.
+- Undo keeps later moves intact. Folder previews are clearer with large text, short grid rows stay compact, and large folders reopen faster. Copying, sharing or adding a tag ends selection after success.
+- Undo completed reminders and bulk moves in Plan. Later edits are preserved.
+- Home cards keep the full time label. Photo and video corners are rounded. Save to device appears for available files and code snippets. Both month views can show the second calendar below each day. Home layout previews stay undimmed while you change the layout or theme.
+
 ## v2.14.4
 
 - **Smoother Android refresh rate** — On Android devices with multiple refresh-rate modes (90/120 Hz), Nex now requests the display's highest smooth refresh rate while respecting Battery Saver and your system refresh-rate limit.

@@ -3,6 +3,9 @@ part of '../nex_services.dart';
 class _RefreshTimelineState {
   Future<void>? flight;
   bool queued = false;
+  FolderIndex folders = FolderIndex.empty;
+  int folderGeneration = 0;
+  int homeLimit = NexServices.timelineBaseWindow;
 }
 
 final _refreshTimelineStates = Expando<_RefreshTimelineState>(
@@ -544,7 +547,10 @@ extension NexLibraryServices on NexServices {
   /// loadMore only on a fresh graph. A write or refresh racing this read
   /// owns the canonical window and must never be replaced by this result.
   Future<List<Note>> openTimeline() async {
-    final notes = await worker.timeline(limit: NexServices.timelineBaseWindow);
+    final (notes, _) = await (
+      worker.timeline(limit: NexServices.timelineBaseWindow),
+      _readFolders(),
+    ).wait;
     if (!_closed &&
         _timelineReads == 0 &&
         _lastTimeline == null &&
@@ -582,7 +588,10 @@ extension NexLibraryServices on NexServices {
       // the outbox before spending a round trip, so this scheduling is free
       // for an idle library.
       _scheduleAutoSync();
-      final notes = await worker.timeline(limit: _timelineWindow);
+      final (notes, _) = await (
+        worker.timeline(limit: _timelineWindow),
+        _readFolders(),
+      ).wait;
       // A restore/restart may have closed this graph while the worker's
       // response was in flight. Its old snapshot has no listeners to update.
       if (_closed || _timelineController.isClosed) return;

@@ -98,6 +98,214 @@ abstract class AppLocalizations {
     Locale('fa'),
   ];
 
+  /// No description provided for @homeFolderRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from folder'**
+  String get homeFolderRemove;
+
+  /// No description provided for @homeFolderCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create new folder'**
+  String get homeFolderCreate;
+
+  /// No description provided for @homeFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get homeFolderName;
+
+  /// No description provided for @homeFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the folder. Check the selection and try again.'**
+  String get homeFolderFailed;
+
+  /// No description provided for @homeFolderExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to existing folder'**
+  String get homeFolderExisting;
+
+  /// No description provided for @homeFolderAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to folder'**
+  String get homeFolderAdd;
+
+  /// No description provided for @homeFolderMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to folder'**
+  String get homeFolderMove;
+
+  /// No description provided for @homeFolderFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a folder'**
+  String get homeFolderFind;
+
+  /// No description provided for @homeFolderNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching folders'**
+  String get homeFolderNoMatch;
+
+  /// No description provided for @homeFolderDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder deleted'**
+  String get homeFolderDeleted;
+
+  /// No description provided for @homeFolderChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore {count} changed items.'**
+  String homeFolderChanged(String count);
+
+  /// No description provided for @homeFolderTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by time'**
+  String get homeFolderTime;
+
+  /// No description provided for @homeFolderType.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by type'**
+  String get homeFolderType;
+
+  /// No description provided for @homeFolderEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty'**
+  String get homeFolderEmpty;
+
+  /// No description provided for @homeFolderMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} folders'**
+  String homeFolderMultiple(String count);
+
+  /// No description provided for @homeFolderTrashSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to Trash · {archived} archived · {scheduled} scheduled'**
+  String homeFolderTrashSummary(
+    String count,
+    String archived,
+    String scheduled,
+  );
+
+  /// No description provided for @homeFolderKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep folder contents'**
+  String get homeFolderKeep;
+
+  /// No description provided for @homeFolderDeleteOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder only'**
+  String get homeFolderDeleteOnly;
+
+  /// No description provided for @homeFolderDeleteOnlyMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folders only'**
+  String get homeFolderDeleteOnlyMany;
+
+  /// No description provided for @homeFolderKeepPins.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep all items and their pins.'**
+  String get homeFolderKeepPins;
+
+  /// No description provided for @homeFolderKeepLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the selected folders and move separate notes ({count}) to Trash.'**
+  String homeFolderKeepLoose(String count);
+
+  /// No description provided for @homeFolderDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder and items'**
+  String get homeFolderDeleteAll;
+
+  /// No description provided for @homeFolderDeleteAllMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folders and items'**
+  String get homeFolderDeleteAllMany;
+
+  /// No description provided for @homeFolderConfirmLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the selected folders and move separate notes ({count}) to Trash? Keep folder contents.'**
+  String homeFolderConfirmLoose(String count);
+
+  /// No description provided for @homeFolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get homeFolderLabel;
+
+  /// No description provided for @homeFolderMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count} to “{name}”.'**
+  String homeFolderMoved(String count, String name);
+
+  /// No description provided for @homeFolderRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {count} from “{name}”.'**
+  String homeFolderRemoved(String count, String name);
+
+  /// No description provided for @homeFolderSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore {count} items.'**
+  String homeFolderSkipped(String count);
+
+  /// No description provided for @homeFolderItem.
+  ///
+  /// In en, this message translates to:
+  /// **'1 item'**
+  String get homeFolderItem;
+
+  /// No description provided for @homeFolderItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String homeFolderItems(String count);
+
+  /// No description provided for @homeFolderSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{picked} of {total}'**
+  String homeFolderSelected(String picked, String total);
+
+  /// No description provided for @planAlarmUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but the notification could not be updated.'**
+  String get planAlarmUpdateFailed;
+
+  /// No description provided for @planUndoExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The original delivery time has passed.'**
+  String get planUndoExpired;
+
+  /// No description provided for @planUndoSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not undo {count} items due to changes or errors.'**
+  String planUndoSkipped(String count);
+
   /// No description provided for @homeReadBrief.
   ///
   /// In en, this message translates to:

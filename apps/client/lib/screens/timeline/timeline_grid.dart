@@ -24,10 +24,15 @@ extension _TimelineGrid on TimelineScreenState {
   }
 
   NexGridRows _adaptiveGridRows(_NoteGroup group, NexGridRowSizing sizing) {
-    final known = _gridMotion.rowLayouts[group.notes];
+    final known = _gridMotion.rowLayouts[group];
     if (known != null && known.matches(sizing)) return known;
-    return _gridMotion.rowLayouts[group.notes] = NexGridRows(
-      group.notes,
+    return _gridMotion.rowLayouts[group] = NexGridRows(
+      group.folders.isEmpty
+          ? group.notes
+          : [
+              for (final row in group.rows)
+                if (row.moreOf == null) row.note,
+            ],
       sizing,
     );
   }
@@ -66,7 +71,7 @@ extension _TimelineGrid on TimelineScreenState {
           ),
           body: () => SliverMainAxisGroup(
             slivers: [
-              if (group.notes.isNotEmpty)
+              if (group.notes.isNotEmpty || group.folders.isNotEmpty)
                 SliverPadding(
                   padding: padding,
                   sliver: SliverGrid.builder(
@@ -75,13 +80,21 @@ extension _TimelineGrid on TimelineScreenState {
                       mainAxisExtent: height,
                       rows: adaptiveRows(group),
                     ),
-                    itemCount: group.notes.length,
+                    itemCount: group.notes.length + group.folders.length,
                     findChildIndexCallback: (key) => key is ValueKey<String>
                         ? group.noteIndices[key.value]
                         : null,
                     addRepaintBoundaries: false,
                     itemBuilder: (context, i) {
-                      final note = group.notes[i];
+                      final row = group.rows[i];
+                      if (row.folder case final f?) {
+                        return _GridMotionTile(
+                          motion: _gridMotion,
+                          identity: (group.key, row.key),
+                          tile: _folderTile(f, group, grid: true),
+                        );
+                      }
+                      final note = row.note!;
                       return _GridMotionTile(
                         motion: _gridMotion,
                         identity: (group.key, note.id),

@@ -125,13 +125,22 @@ extension NexNoteReminders on NexReminders {
     // A repeating one is different: its start time being in the past is the
     // normal state after the first firing, and the whole point is that it
     // comes back. It is moved forward to the next occurrence instead.
-    final at = note.dueRepeat == NoteRepeat.once
+    if (note.dueRepeat == NoteRepeat.once && note.reminderAckedAt != null) {
+      await withdraw(note.id);
+      return false;
+    }
+    var at = note.dueRepeat == NoteRepeat.once
         ? when
         : NexReminders.computeNextOccurrence(
             when,
             note.dueRepeat,
             DateTime.now(),
           );
+    // Completion before the alarm skips this turn, not the series.
+    if (note.dueRepeat != NoteRepeat.once &&
+        note.reminderAnsweredOn(at.toLocal())) {
+      at = NexReminders.computeNextOccurrence(at, note.dueRepeat, at);
+    }
     final alarmId = NexReminders._idFor(note.id);
     if (!at.isAfter(DateTime.now().toUtc())) {
       await _withdraw(alarmId);

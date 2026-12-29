@@ -316,7 +316,9 @@ class NexGridRowSizing {
 class NexGridRows {
   NexGridRows(this._notes, this._sizing);
 
-  final List<Note> _notes;
+  // A null slot is a folder. Its preview fits the shortest row and shares
+  // any extra height required by the notes beside it.
+  final List<Note?> _notes;
   final NexGridRowSizing _sizing;
   ({double width, bool reverse, _AdaptiveGridLayout layout})? _cached;
 
@@ -339,14 +341,18 @@ class NexGridRows {
     );
     final labelHeight = labels.firstOrNull ?? 0.0;
     final tall = _scaleHeight(_sizing._metrics.height, _sizing._layout.scaler);
+    final short = _scaleHeight(_shortGridHeight, _sizing._layout.scaler);
     final heights = <double>[];
     final offsets = [0.0];
     for (var first = 0; first < _notes.length; first += columns) {
       var height = 0.0;
       for (var i = first; i < math.min(first + columns, _notes.length); i++) {
+        final note = _notes[i];
         height = math.max(
           height,
-          _sizing._cachedHeightFor(_notes[i], tileWidth, labelHeight),
+          note == null
+              ? short
+              : _sizing._cachedHeightFor(note, tileWidth, labelHeight),
         );
         if (height == tall) break;
       }

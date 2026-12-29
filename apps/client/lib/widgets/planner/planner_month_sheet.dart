@@ -183,11 +183,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     final (from, to) = _monthBounds(_anchor);
     final monthTitle = widget.solar
         ? '${nexCalendarMonthName(nexPersianDate(from).month, solar: true, persian: persian)} '
-              '${nexDigits('${nexPersianDate(from).year}', persian: persian)}'
-        : nexDigits(
-            MaterialLocalizations.of(context).formatMonthYear(from),
-            persian: persian,
-          );
+              '${nexDigits('${nexPersianDate(from).year}', persian: true)}'
+        : '${nexCalendarMonthName(from.month, solar: false, persian: persian)} ${from.year}';
     final secondaryHint = widget.showSecondary
         ? planSecondaryMonthLabel(
             from,
@@ -313,17 +310,40 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     );
   }
 
+  // The monthly grid uses smaller date numerals than the surrounding
+  // headings; the secondary calendar is a quiet second line, not a second
+  // number competing for the width of the same seven-column cell.
+  TextStyle _primaryDayStyle(ThemeData theme) => theme.textTheme.bodySmall!;
+
+  TextStyle _secondaryDayStyle(ThemeData theme) {
+    final style = theme.textTheme.labelSmall!;
+    return style.copyWith(
+      fontSize: ((style.fontSize ?? 12) * .75).roundToDouble(),
+      fontWeight: FontWeight.w300,
+      fontVariations: const [FontVariation('wght', 300)],
+    );
+  }
+
   Widget _monthViewport(
     BuildContext context, {
     required DateTime today,
     required bool persian,
   }) {
     final theme = Theme.of(context);
-    final scaled = MediaQuery.textScalerOf(context)
-        .scale(theme.textTheme.titleSmall?.fontSize ?? 14);
+    final scaler = MediaQuery.textScalerOf(context);
+    final scaled = scaler.scale(theme.textTheme.titleSmall?.fontSize ?? 14);
+    double lineHeight(TextStyle style) =>
+        scaler.scale(style.fontSize ?? 13) * (style.height ?? 1.4);
+    final dateHeight =
+        lineHeight(_primaryDayStyle(theme)) +
+        (widget.showSecondary
+            ? lineHeight(_secondaryDayStyle(theme)) + NexSpacing.xs / 2
+            : 0);
+    // Keep the existing six-row viewport unless larger accessibility text
+    // needs more room for both dates and the agenda indicator.
     final rowHeight = math.max(
       nexMinTapTarget + NexSpacing.xs,
-      scaled * 1.5 + NexSpacing.lg,
+      math.max(scaled * 1.5 + NexSpacing.lg, dateHeight + NexSpacing.md),
     );
     final reduced = MediaQuery.disableAnimationsOf(context);
     final pages = PageView.builder(
@@ -430,7 +450,19 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     if (!inRange) return const SizedBox.expand();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dayNum = widget.solar ? nexPersianDate(day).day : day.day;
+    final solarDay = widget.solar || widget.showSecondary
+        ? nexDigits('${nexPersianDate(day).day}', persian: true)
+        : '';
+    final civilDay = '${day.day}';
+    final primary = widget.solar ? solarDay : civilDay;
+    final secondary = !widget.showSecondary
+        ? null
+        : widget.solar
+        ? civilDay
+        : solarDay;
+    final l = AppLocalizations.of(context);
+    String dateLabel(bool solar) =>
+        '${solar ? l.calendarPersian : l.calendarGregorian} ${nexDisplayDate(day, solar: solar, persian: solar)}';
     final dotColor = isSelected
         ? scheme.onPrimary
         : switch (load.level) {
@@ -451,13 +483,21 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         : isToday
         ? scheme.onPrimaryContainer
         : scheme.onSurface;
+    final number = Text(
+      primary,
+      style: _primaryDayStyle(theme).copyWith(
+        color: fg,
+        fontWeight: isSelected || isToday ? FontWeight.w700 : FontWeight.w600,
+      ),
+    );
     return Semantics(
       key: ValueKey('plan-month-day-${day.toIso8601String()}'),
       button: true,
       excludeSemantics: true,
       selected: isSelected,
       label:
-          '${nexDigits('$dayNum', persian: persian)}, '
+          '${dateLabel(widget.solar)}, '
+          '${secondary == null ? '' : '${dateLabel(!widget.solar)}, '}'
           '${nexDigits('${load.totalCount}', persian: persian)}',
       onTap: () => Navigator.pop(context, day),
       child: InkWell(
@@ -474,13 +514,30 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                nexDigits('$dayNum', persian: persian),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: fg,
-                  fontWeight: isSelected || isToday ? FontWeight.w700 : null,
+              if (secondary == null)
+                number
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      number,
+                      const SizedBox(height: NexSpacing.xs / 2),
+                      Text(
+                        secondary,
+                        key: ValueKey(
+                          'plan-${widget.solar ? 'gregorian' : 'persian'}-${day.toIso8601String()}',
+                        ),
+                        style: _secondaryDayStyle(theme).copyWith(
+                          color: fg.withValues(
+                            alpha: isSelected || isToday ? .88 : .70,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 2),
               Container(
                 width: 5,

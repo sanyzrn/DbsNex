@@ -69,13 +69,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final save = find.byTooltip(l10n.saveToDevice);
+    expect(find.byTooltip(l10n.saveToDevice), findsNothing);
+    final copy = find.byTooltip(l10n.copy);
     final more = find.byTooltip(l10n.moreActions);
-    expect(tester.getSize(save).width, greaterThan(135));
+    expect(tester.getSize(copy).width, greaterThan(135));
     final trigger = tester.getRect(more);
-    expect(trigger.top, greaterThan(tester.getRect(save).top));
+    expect(trigger.top, greaterThan(tester.getRect(copy).top));
     await tester.tap(more);
     await tester.pumpAndSettle();
+    expect(find.text(l10n.saveToDevice), findsNothing);
     final menu = tester.getRect(find.byType(NexMenuPanel));
     expect(trigger.top - menu.bottom, closeTo(NexSpacing.xs, 1));
   });

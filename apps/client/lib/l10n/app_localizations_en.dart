@@ -10,6 +10,136 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get homeFolderRemove => 'Remove from folder';
+
+  @override
+  String get homeFolderCreate => 'Create new folder';
+
+  @override
+  String get homeFolderName => 'Folder name';
+
+  @override
+  String get homeFolderFailed =>
+      'Could not update the folder. Check the selection and try again.';
+
+  @override
+  String get homeFolderExisting => 'Add to existing folder';
+
+  @override
+  String get homeFolderAdd => 'Add to folder';
+
+  @override
+  String get homeFolderMove => 'Move to folder';
+
+  @override
+  String get homeFolderFind => 'Find a folder';
+
+  @override
+  String get homeFolderNoMatch => 'No matching folders';
+
+  @override
+  String get homeFolderDeleted => 'Folder deleted';
+
+  @override
+  String homeFolderChanged(String count) {
+    return 'Could not restore $count changed items.';
+  }
+
+  @override
+  String get homeFolderTime => 'Sort by time';
+
+  @override
+  String get homeFolderType => 'Sort by type';
+
+  @override
+  String get homeFolderEmpty => 'This folder is empty';
+
+  @override
+  String homeFolderMultiple(String count) {
+    return '$count folders';
+  }
+
+  @override
+  String homeFolderTrashSummary(
+    String count,
+    String archived,
+    String scheduled,
+  ) {
+    return '$count to Trash · $archived archived · $scheduled scheduled';
+  }
+
+  @override
+  String get homeFolderKeep => 'Keep folder contents';
+
+  @override
+  String get homeFolderDeleteOnly => 'Delete folder only';
+
+  @override
+  String get homeFolderDeleteOnlyMany => 'Delete folders only';
+
+  @override
+  String get homeFolderKeepPins => 'Keep all items and their pins.';
+
+  @override
+  String homeFolderKeepLoose(String count) {
+    return 'Delete the selected folders and move separate notes ($count) to Trash.';
+  }
+
+  @override
+  String get homeFolderDeleteAll => 'Delete folder and items';
+
+  @override
+  String get homeFolderDeleteAllMany => 'Delete folders and items';
+
+  @override
+  String homeFolderConfirmLoose(String count) {
+    return 'Delete the selected folders and move separate notes ($count) to Trash? Keep folder contents.';
+  }
+
+  @override
+  String get homeFolderLabel => 'Folder';
+
+  @override
+  String homeFolderMoved(String count, String name) {
+    return 'Moved $count to “$name”.';
+  }
+
+  @override
+  String homeFolderRemoved(String count, String name) {
+    return 'Removed $count from “$name”.';
+  }
+
+  @override
+  String homeFolderSkipped(String count) {
+    return 'Could not restore $count items.';
+  }
+
+  @override
+  String get homeFolderItem => '1 item';
+
+  @override
+  String homeFolderItems(String count) {
+    return '$count items';
+  }
+
+  @override
+  String homeFolderSelected(String picked, String total) {
+    return '$picked of $total';
+  }
+
+  @override
+  String get planAlarmUpdateFailed =>
+      'Saved, but the notification could not be updated.';
+
+  @override
+  String get planUndoExpired => 'The original delivery time has passed.';
+
+  @override
+  String planUndoSkipped(String count) {
+    return 'Could not undo $count items due to changes or errors.';
+  }
+
+  @override
   String get homeReadBrief => 'Read full recap';
 
   @override

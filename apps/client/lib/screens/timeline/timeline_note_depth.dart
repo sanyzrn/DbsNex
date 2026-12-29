@@ -1,6 +1,12 @@
 part of '../timeline_screen.dart';
 
 mixin _TimelineNoteDepth on State<TimelineScreen> {
+  final _folderPanel = GlobalKey<_FolderPanelState>();
+  NexNoteDepthSurfaceState? get _folderDepth {
+    final panel = _folderPanel.currentContext;
+    return panel == null ? null : NexNoteDepthSurfaceState.maybeOf(panel);
+  }
+
   final _noteDepth = GlobalKey<NexNoteDepthSurfaceState>();
 
   final _skyEdges = landscape.LandscapeEdges();

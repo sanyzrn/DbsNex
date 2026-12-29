@@ -82,7 +82,12 @@ Future<SendOutcome> nexSendFileOut(
 Future<bool> nexShareNote(
   Note note, {
   List<NoteAttachment> attachments = const [],
-}) async {
+}) async => await _shareNote(note, attachments) != null;
+
+Future<ShareResult?> _shareNote(
+  Note note,
+  List<NoteAttachment> attachments,
+) async {
   final uri = note.mediaUri;
   final extra = [
     for (final a in attachments)
@@ -127,7 +132,7 @@ Future<bool> nexShareNote(
         );
         names.add(name);
       }
-      await SharePlus.instance.share(
+      return await SharePlus.instance.share(
         ShareParams(
           files: files,
           fileNameOverrides: names,
@@ -137,14 +142,12 @@ Future<bool> nexShareNote(
     } finally {
       _cleanUp(staged);
     }
-    return true;
   }
   final text = _noteShareText(note);
   // A fenced snippet's code is shared exactly as written, but a block that
   // is nothing but spaces is still nothing to share.
-  if (text.trim().isEmpty) return false;
-  await SharePlus.instance.share(ShareParams(text: text));
-  return true;
+  if (text.trim().isEmpty) return null;
+  return await SharePlus.instance.share(ShareParams(text: text));
 }
 
 /// Shares the source of a code note under the same name used for saving.
@@ -187,8 +190,21 @@ String _linkShareText(Note note) => [
 /// the notes carry, and the words of the ones that are only words, a blank
 /// line between each, in the order they were picked. Returns false when
 /// none of them had anything to send.
-Future<bool> nexShareNotes(List<Note> notes) async {
-  if (notes.length == 1) return nexShareNote(notes.single);
+Future<bool> nexShareNotes(List<Note> notes) async =>
+    await nexShareSelection(notes) != SelectionShare.empty;
+
+enum SelectionShare { empty, dismissed, sent }
+
+Future<SelectionShare> nexShareSelection(List<Note> notes) async {
+  SelectionShare outcome(ShareResult? result) => switch (result?.status) {
+    null => SelectionShare.empty,
+    ShareResultStatus.dismissed => SelectionShare.dismissed,
+    // Some platforms hand off successfully without reporting a target.
+    _ => SelectionShare.sent,
+  };
+  if (notes.length == 1) {
+    return outcome(await _shareNote(notes.single, const []));
+  }
   final files = <XFile>[];
   final names = <String>[];
   final words = <String>[];
@@ -216,19 +232,19 @@ Future<bool> nexShareNotes(List<Note> notes) async {
     final text = _noteShareText(note);
     if (text.trim().isNotEmpty) words.add(text);
   }
-  if (files.isEmpty && words.isEmpty) return false;
+  if (files.isEmpty && words.isEmpty) return SelectionShare.empty;
   try {
-    await SharePlus.instance.share(
+    final result = await SharePlus.instance.share(
       ShareParams(
         files: files.isEmpty ? null : files,
         fileNameOverrides: files.isEmpty ? null : names,
         text: words.isEmpty ? null : words.join('\n\n'),
       ),
     );
+    return outcome(result);
   } finally {
     _cleanUp(staged);
   }
-  return true;
 }
 
 /// The file to hand to the share sheet for the media at [path].

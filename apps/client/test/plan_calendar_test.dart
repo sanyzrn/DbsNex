@@ -307,7 +307,13 @@ void main() {
       await tester.tap(find.byTooltip('Next'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.bySemanticsLabel('${day.day}, $markerCount').last);
+    final cell = find.byKey(
+      ValueKey('plan-month-day-${DateUtils.dateOnly(day).toIso8601String()}'),
+    );
+    final label = tester.widget<Semantics>(cell).properties.label!;
+    expect(label, contains(nexDisplayDate(day)));
+    expect(label, endsWith(', $markerCount'));
+    await tester.tap(cell);
     await tester.pumpAndSettle();
   }
 

@@ -81,6 +81,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   GlobalKey? _opaqueContent;
   Size _cover = Size.zero;
   bool _blurEnabled = true;
+  Color? _localScrim;
   bool _depthEnabled = true;
   Curve _openCurve = NexMotion.curve;
   Curve? _reverseCurve;
@@ -369,6 +370,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     ModalRoute<dynamic> route, {
     Size? Function()? measureCover,
     GlobalKey? opaqueContent,
+    Color? localScrim,
     bool blur = true,
     bool depth = true,
     Curve curve = NexMotion.curve,
@@ -391,6 +393,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         _lowMemory = false;
         _cover = measureCover?.call() ?? Size.zero;
         _opaqueContent = opaqueContent;
+        _localScrim = localScrim;
         _blurEnabled = blur;
         _depthEnabled = depth;
         _openCurve = curve;
@@ -448,6 +451,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     required Widget child,
     CustomClipper<Rect>? sourceClip,
     Widget? overlay,
+    Color? scrim,
     CustomPainter? edgePainter,
   }) {
     final surface = Transform(
@@ -469,6 +473,15 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
               child: child,
             ),
             ?overlay,
+            if (scrim != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    key: const ValueKey('note-local-scrim'),
+                    color: scrim,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -615,6 +628,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
           radius: corner * retreat,
           sourceClip: clipSource ? exposedClip : null,
           overlay: overlay,
+          scrim: focus > 0 && !highContrast
+              ? _localScrim?.withValues(alpha: (_localScrim?.a ?? 0) * focus)
+              : null,
           edgePainter: edges == null || retreat == 0
               ? null
               : edges(

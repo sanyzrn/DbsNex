@@ -153,6 +153,19 @@ SELECT (SELECT COUNT(*) FROM tags) AS tags,
         '(SELECT n.id FROM notes n WHERE $where)',
         args,
       );
+      // A soft delete (including a sync tombstone) keeps its folder. Only
+      // remove links for rows this exact retention policy will really purge.
+      for (final table in ['home_members', 'home_member_edits']) {
+        if (db.select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+          [table],
+        ).isNotEmpty) {
+          db.execute(
+            'DELETE FROM $table WHERE note_id IN (SELECT n.id FROM notes n WHERE $where)',
+            args,
+          );
+        }
+      }
       db.execute('DELETE FROM notes AS n WHERE $where', args);
       return (db.updatedRows, uris);
     });

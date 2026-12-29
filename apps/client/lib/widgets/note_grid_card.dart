@@ -65,6 +65,16 @@ class NexGridMetrics {
     disc: 30,
     showKind: false,
   );
+  // At large system text sizes a third of a narrow phone can fit only a
+  // couple of characters. Keep compact styling but give every tile more room.
+  static const _compactLargeText = NexGridMetrics._(
+    minColumns: 2,
+    tileWidth: 130,
+    height: 148,
+    padding: NexSpacing.sm,
+    disc: 30,
+    showKind: false,
+  );
   static const _standard = NexGridMetrics._(
     minColumns: 2,
     tileWidth: 190,
@@ -84,7 +94,12 @@ class NexGridMetrics {
 
   static NexGridMetrics of(BuildContext context) =>
       switch (NexCardDensity.of(context)) {
-        NexCardDensity.compact => _compact,
+        NexCardDensity.compact =>
+          MediaQuery.textScalerOf(context).scale(14) >= 18 &&
+                  MediaQuery.sizeOf(context).width - 2 * NexSpacing.md <
+                      3 * _compact.tileWidth
+              ? _compactLargeText
+              : _compact,
         NexCardDensity.standard => _standard,
         NexCardDensity.readable => _readable,
       };
@@ -341,7 +356,6 @@ class NexNoteGridCard extends StatelessWidget {
                   _Foot(
                     note: note,
                     strings: strings,
-                    roomForBoth: metrics.showKind,
                     ground: from,
                     muted: muted,
                     listMarkers: listMarkers,
@@ -501,7 +515,6 @@ class _Foot extends StatelessWidget {
   const _Foot({
     required this.note,
     required this.strings,
-    required this.roomForBoth,
     required this.ground,
     required this.muted,
     required this.listMarkers,
@@ -515,10 +528,6 @@ class _Foot extends StatelessWidget {
 
   final Note note;
   final NexCardStrings strings;
-
-  /// Whether the reminder and the time both fit. A compact tile is a third
-  /// of a phone: there the reminder, with its time, has the foot to itself.
-  final bool roomForBoth;
 
   @override
   Widget build(BuildContext context) {
@@ -610,12 +619,15 @@ class _Foot extends StatelessWidget {
                         painter.dispose();
                         _footFits[key] = fits;
                       }
-                      return Text(
-                        fits || short == null ? full : short,
+                      final text = Text(
+                        fits ? full : short ?? full,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
                         style: style,
                       );
+                      return fits
+                          ? text
+                          : FittedBox(fit: BoxFit.scaleDown, child: text);
                     },
                   ),
                 ),
@@ -643,35 +655,18 @@ class _Foot extends StatelessWidget {
           ),
       ],
     );
-    // The tags' dots stay beside a reminder (2.8.4): a reminder used to
-    // take their place, so a tile with one lost its tags' colours.
-    final start = reminder == null
-        ? tagDots
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (tags.isNotEmpty) ...[tagDots, const SizedBox(width: 2)],
-              Flexible(child: reminder),
-            ],
-          );
-    // Both ends take only what they need, the reminder first; the time
-    // stays at the far edge and gives way only when the row is full.
-    if (reminder != null && !roomForBoth) {
-      return Align(alignment: AlignmentDirectional.centerStart, child: start);
-    }
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // Wrap places whole labels on the next run when they cannot share
+    // one line. Each child can use the whole width, including on list tiles.
+    final age = strings.relativeTime(nexRelativeTimeOf(note.updatedAt));
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: NexSpacing.xs,
+      runSpacing: 2,
       children: [
-        Flexible(flex: 3, child: start),
-        const SizedBox(width: NexSpacing.xs),
-        Flexible(
-          child: Text(
-            strings.relativeTime(nexRelativeTimeOf(note.updatedAt)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: small,
-          ),
-        ),
+        if (tags.isNotEmpty) tagDots,
+        ?reminder,
+        Text(age, style: small, textAlign: TextAlign.end),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/plan_calendar_model.dart';
@@ -20,16 +21,26 @@ Future<void> _openSheet(
   WidgetTester tester, {
   required DateTime initial,
   bool solar = false,
+  bool showSecondary = true,
   Locale locale = const Locale('en'),
+  Size size = const Size(400, 800),
+  double textScale = 1,
+  ThemeData? theme,
   Future<Map<DateTime, List<PlanAgendaEntry>>> Function(DateTime, DateTime)?
   load,
 }) async {
-  tester.view.physicalSize = const Size(400, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
+      theme: theme,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -41,7 +52,7 @@ Future<void> _openSheet(
                 selectedDay: initial,
                 today: initial,
                 solar: solar,
-                showSecondary: true,
+                showSecondary: showSecondary,
                 byDay: const {},
                 loadMonth: load ?? (_, _) async => {},
               ),
@@ -60,6 +71,141 @@ Future<void> _openSheet(
 String _month(WidgetTester tester) => tester.widget<Text>(_heading).data!;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    await (FontLoader(
+      nexLatinFont,
+    )..addFont(rootBundle.load('assets/fonts/Inter-subset.ttf'))).load();
+    await (FontLoader(
+      nexPersianFont,
+    )..addFont(rootBundle.load('assets/fonts/VazirmatnVariable.ttf'))).load();
+  });
+
+  for (final locale in [const Locale('fa'), const Locale('en')]) {
+    final persian = locale.languageCode == 'fa';
+    final family = persian ? nexPersianFont : nexLatinFont;
+    for (final (name, theme) in [
+      ('light', nexLightTheme(fontFamily: family)),
+      ('dark', nexSoftDarkTheme(fontFamily: family)),
+      ('night', nexNightTheme(fontFamily: family)),
+    ]) {
+      for (final (width, scale) in [(390.0, 1.0), (320.0, 1.6), (320.0, 2.0)]) {
+        testWidgets(
+          'month dates are smaller, stacked and separated: ${locale.languageCode} '
+          '$name ${width}dp x$scale',
+          (tester) async {
+            final day = DateTime(2025, 3, 20);
+            await _openSheet(
+              tester,
+              initial: day,
+              solar: true,
+              locale: locale,
+              size: Size(width, 844),
+              textScale: scale,
+              theme: theme,
+            );
+            await tester.pumpAndSettle();
+            final cell = find.byKey(
+              ValueKey('plan-month-day-${day.toIso8601String()}'),
+            );
+            final primary = find.descendant(
+              of: cell,
+              matching: find.text('۳۰'),
+            );
+            final secondary = find.byKey(
+              ValueKey('plan-gregorian-${day.toIso8601String()}'),
+            );
+            expect(primary, findsOneWidget);
+            expect(secondary, findsOneWidget);
+            final mainSize = tester.widget<Text>(primary).style!.fontSize!;
+            final subStyle = tester.widget<Text>(secondary).style!;
+            final subSize = subStyle.fontSize!;
+            expect(subStyle.fontWeight, FontWeight.w300);
+            expect(
+              subStyle.fontVariations,
+              contains(const FontVariation('wght', 300)),
+            );
+            expect(subStyle.color!.a, closeTo(.88, 0.001));
+            final ordinary = find.byKey(
+              ValueKey(
+                'plan-gregorian-${DateTime(2025, 3, 19).toIso8601String()}',
+              ),
+            );
+            final ordinaryStyle = tester.widget<Text>(ordinary).style!;
+            expect(ordinaryStyle.color!.a, closeTo(.70, 0.001));
+            expect(mainSize, lessThan(theme.textTheme.titleSmall!.fontSize!));
+            expect(subSize, lessThan(mainSize));
+            final mainRect = tester.getRect(primary);
+            final subRect = tester.getRect(secondary);
+            final cellRect = tester.getRect(cell);
+            expect(subRect.top, greaterThan(mainRect.bottom));
+            expect(subRect.center.dx, closeTo(mainRect.center.dx, 0.5));
+            expect(mainRect.top, greaterThanOrEqualTo(cellRect.top));
+            expect(subRect.bottom, lessThan(cellRect.bottom - 5));
+            expect(mainRect.left, greaterThanOrEqualTo(cellRect.left));
+            expect(subRect.right, lessThanOrEqualTo(cellRect.right));
+            // The calendar retains its ordinary scrim; only Home layout
+            // is exempt from dimming.
+            expect(
+              ModalRoute.of(tester.element(cell))!.barrierColor,
+              isNot(Colors.transparent),
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+  }
+
+  for (final solar in [true, false]) {
+    testWidgets(
+      'calendar-specific digits and optional secondary date ($solar)',
+      (tester) async {
+        final day = DateTime(2025, 3, 20);
+        await _openSheet(
+          tester,
+          initial: day,
+          solar: solar,
+          locale: const Locale('fa'),
+        );
+        await tester.pumpAndSettle();
+        final secondary = find.byKey(
+          ValueKey('plan-gregorian-${day.toIso8601String()}'),
+        );
+        if (solar) {
+          expect(tester.widget<Text>(secondary).data, '20');
+        } else {
+          expect(secondary, findsNothing);
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(ValueKey('plan-persian-${day.toIso8601String()}')),
+                )
+                .data,
+            '۳۰',
+          );
+          expect(
+            find.descendant(
+              of: find.byKey(
+                ValueKey('plan-month-day-${day.toIso8601String()}'),
+              ),
+              matching: find.text('20'),
+            ),
+            findsOneWidget,
+          );
+        }
+      },
+    );
+  }
+  testWidgets('secondary calendars can be hidden', (t) async {
+    final day = DateTime(2025, 3, 20);
+    await _openSheet(t, initial: day, showSecondary: false);
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('plan-persian-${day.toIso8601String()}')),
+      findsNothing,
+    );
+  });
   testWidgets('six fixed rows and no jump during loading, arrows slide', (
     tester,
   ) async {

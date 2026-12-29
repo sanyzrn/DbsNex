@@ -201,21 +201,19 @@ class _ImageFileBodyState extends State<_ImageFileBody> {
       child: GestureDetector(
         key: const ValueKey('image-file-preview'),
         onTap: _openViewer,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(NexRadius.md),
-          child: Image(
-            image: _previewImage(context, path),
-            semanticLabel: l10n.photo,
-            fit: BoxFit.contain,
-            height: _previewHeight,
-            width: double.infinity,
-            // A file named `.png` that is not one lands here as a decode
-            // failure rather than as a crash.
-            errorBuilder: (_, _, _) {
-              _onDecodeError();
-              return const SizedBox.shrink();
-            },
-          ),
+        child: Image(
+          frameBuilder: nexRoundedFrame,
+          image: _previewImage(context, path),
+          semanticLabel: l10n.photo,
+          fit: BoxFit.contain,
+          height: _previewHeight,
+          width: double.infinity,
+          // A file named `.png` that is not one lands here as a decode
+          // failure rather than as a crash.
+          errorBuilder: (_, _, _) {
+            _onDecodeError();
+            return const SizedBox.shrink();
+          },
         ),
       ),
     );

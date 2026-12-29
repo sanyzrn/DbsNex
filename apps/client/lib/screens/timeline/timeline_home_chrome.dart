@@ -395,6 +395,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
     }
     await nexShowSheet<void>(
       context: context,
+      // Layout and theme changes are live previews of the Home behind this
+      // sheet. Keep that surface un-dimmed for this sheet alone.
+      barrierColor: Colors.transparent,
       builder: (_) => HomeLayoutSheet(preferences: widget.preferences),
     );
   }
