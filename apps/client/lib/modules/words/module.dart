@@ -74,6 +74,52 @@ class WordsModule extends NexStoredModule {
   }
 
   @override
+  Future<List<ModuleDue>> monthDues(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to,
+    DateTime now,
+  ) async {
+    final cards = wordsCardsFromRecords(await store.list('card'));
+    final result = duesBetween(cards, from, to);
+    if (from.isAfter(now)) return result;
+    // Stamps were validated by WordCard. Skip distant logs before parsing
+    // dates, leaving room for offsets on either side of the month.
+    final lower = wordsIsoDay(
+      DateTime.utc(from.year, from.month, from.day - 2),
+    );
+    final upper = wordsIsoDay(DateTime.utc(to.year, to.month, to.day + 3));
+    for (final card in cards) {
+      // The deck records individual answers. Show one completed review
+      // per card and civil day, independent of how often it was retried.
+      final days = <String>{};
+      for (var i = 0; i <= card.log.length; i++) {
+        final stamp = i == card.log.length
+            ? card.lastReviewIso
+            : card.log[i].at;
+        if (stamp.compareTo(lower) < 0 || stamp.compareTo(upper) >= 0) continue;
+        final date = DateTime.parse(stamp).toLocal();
+        if (date.isBefore(from) || date.isAfter(to) || date.isAfter(now))
+          continue;
+        final day = wordsIsoDay(date);
+        if (!days.add(day) || (!card.paused && card.due == day)) continue;
+        result.add(
+          ModuleDue(
+            id: 'reviewed:${card.id}:$day',
+            recordKind: 'card',
+            recordId: card.id,
+            at: DateTime(date.year, date.month, date.day),
+            title: card.headword,
+            kind: 'review',
+            done: true,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
+  @override
   String? dueLabel(AppLocalizations l10n, String kind) {
     if (!kind.startsWith('words-review:')) return null;
     final n = int.tryParse(kind.substring('words-review:'.length)) ?? 0;

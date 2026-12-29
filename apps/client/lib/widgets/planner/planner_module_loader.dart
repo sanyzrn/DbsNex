@@ -30,7 +30,7 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   ];
   final rawResults = await Future.wait([
     for (final module in modules)
-      _safeReadModule(services, module, from, to, at),
+      _safeReadModule(services, module, from, to, at, forMonth: forMonth),
   ]);
   final persian = l10n.localeName.startsWith('fa');
   final out = <PlanModuleDue>[];
@@ -56,15 +56,14 @@ Future<({List<ModuleDue> dues, bool failed})> _safeReadModule(
   NexStoredModule module,
   DateTime from,
   DateTime to,
-  DateTime now,
-) async {
+  DateTime now, {
+  bool forMonth = false,
+}) async {
   try {
-    final list = await module.duesAt(
-      NexModuleStore(services, module.id),
-      from,
-      to,
-      now,
-    );
+    final store = NexModuleStore(services, module.id);
+    final list = forMonth
+        ? await module.monthDues(store, from, to, now)
+        : await module.duesAt(store, from, to, now);
     return (dues: list, failed: false);
   } catch (_) {
     return (dues: const <ModuleDue>[], failed: true);

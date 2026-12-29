@@ -71,6 +71,62 @@ class HabitsShared {
     ];
   }
 
+  /// Calendar history is made of check-ins. A later schedule edit cannot
+  /// manufacture past tasks. A weekly goal has no fixed future dates.
+  List<ModuleDue> monthDues(DateTime from, DateTime to, DateTime now) {
+    final first = DateTime.utc(from.year, from.month, from.day);
+    final last = DateTime.utc(to.year, to.month, to.day);
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final week = HabitMath.weekStartOf(today, firstDay: firstDay);
+    final byHabit = <String, List<HabitCheck>>{};
+    for (final check in checks) {
+      (byHabit[check.habitId] ??= []).add(check);
+    }
+    final result = <ModuleDue>[];
+    for (final habit in habits) {
+      final logs = HabitMath.loggedDays(
+        habit,
+        byHabit[habit.id] ?? const [],
+        today,
+      );
+      final weeklyMet =
+          habit.weekly &&
+          logs.entries
+                  .where((e) => !e.key.isBefore(week) && e.value >= habit.goal)
+                  .length >=
+              habit.target;
+      final created = habit.createdAt;
+      final start = DateTime.utc(created.year, created.month, created.day);
+      for (
+        var day = first;
+        !day.isAfter(last);
+        day = day.add(const Duration(days: 1))
+      ) {
+        final amount = logs[day] ?? 0;
+        if (amount == 0) {
+          if (habit.archived || day.isBefore(today) || day.isBefore(start)) {
+            continue;
+          }
+          if (habit.weekly && (day != today || weeklyMet)) continue;
+          if (!HabitMath.dueOn(habit, day)) continue;
+        }
+        result.add(
+          ModuleDue(
+            id: 'habit:${habit.id}:${dateKeyOf(day)}',
+            recordKind: 'habit',
+            recordId: habit.id,
+            kind: 'habit',
+            at: DateTime(day.year, day.month, day.day),
+            title: habit.name,
+            done: amount >= habit.goal,
+            passes: true,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
   /// One line about [record], in the person's own words; null to keep it out.
   static ModuleSummary? summarize(ModuleRecord record) {
     if (record.kind != 'habit') return null;

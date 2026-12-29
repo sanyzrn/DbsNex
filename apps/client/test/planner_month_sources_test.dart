@@ -1,9 +1,17 @@
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nex_client/platform/backup_policy.dart';
+
+import 'support/in_process_db.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/modules/medicine/medicine_models.dart';
+import 'package:nex_client/widgets/planner/planner_module_loader.dart';
 import 'package:nex_client/widgets/plan_calendar_model.dart';
 import 'package:nex_client/widgets/planner/plan_hub.dart';
 import 'package:nex_client/widgets/planner/planner_month_sheet.dart';
@@ -210,5 +218,235 @@ void main() {
         expect(days.containsKey(DateTime(year, 2)), isFalse);
       },
     );
+  }
+  testWidgets(
+    'monthly habit history uses real check-ins, respects rests and weekly goals, and keeps Home unchanged',
+    (t) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      final s = h.services;
+      await h.preferences.setModuleOn('habits', true);
+      final store = NexModuleStore(s, 'habits');
+      final from = DateTime(2026, 1),
+          to = DateTime(2026, 1, 31),
+          now = DateTime(2026, 1, 12, 10);
+      final l = await AppLocalizations.delegate.load(const Locale('en'));
+      await store.put('habit', 'walk', {
+        'name': 'Walk',
+        'schedule': 'daily',
+        'createdAt': '2026-01-03',
+        'goal': 3,
+        'pauses': [
+          {'from': '2026-01-13', 'to': '2026-01-14'},
+        ],
+      });
+      await store.put('habit', 'week', {
+        'name': 'Practice',
+        'schedule': 'weekly',
+        'target': 1,
+        'createdAt': '2026-01-05',
+      });
+      await store.put('habit', 'archived', {
+        'name': 'Old',
+        'archived': true,
+        'createdAt': '2026-01-01',
+      });
+      Future<void> check(String id, int day, int amount) async {
+        final key = '2026-01-${day.toString().padLeft(2, '0')}';
+        await store.put('check', '$id:$key', {
+          'habit': id,
+          'date': key,
+          'at': '${key}T08:30:00',
+          'amount': amount,
+        });
+      }
+
+      await check('walk', 7, 3);
+      await check('walk', 9, 1);
+      await check('week', 11, 1);
+      await check('archived', 6, 1);
+      final days = await loadPlannerMonth(s, l, from: from, to: to, now: now);
+      List<PlanAgendaEntry> items(String id) => days.values
+          .expand((e) => e)
+          .where((e) => e.moduleDue?.recordId == id)
+          .toList();
+      expect(
+        items('walk').map((e) => e.at.day),
+        unorderedEquals([7, 9, 12, for (var i = 15; i <= 31; i++) i]),
+      );
+      expect(items('walk').singleWhere((e) => e.isDone).at.day, 7);
+      expect(items('walk').any((e) => e.isOverdue), isFalse);
+      expect(items('week').single.at.day, 11);
+      expect(items('archived').single.at.day, 6);
+      final regular = await nexLoadPlanModuleDues(
+        s,
+        l,
+        from: from,
+        to: to,
+        now: now,
+      );
+      expect(regular.single.recordId, 'walk');
+      expect(regular.single.at, DateTime(2026, 1, 12));
+      await h.preferences.setModuleOn('habits', false);
+      expect(
+        await loadPlannerMonth(s, l, from: from, to: to, now: now),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
+    'past medicine uses logged slots, never an edited schedule or a private title',
+    (t) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      await h.preferences.setModuleOn('medicine', true);
+      final store = NexModuleStore(h.services, 'medicine');
+      await store.put('medicine', 'm', {
+        'v': 3,
+        'name': 'Sensitive name',
+        'times': ['10:00', '19:00'],
+      });
+      for (final id in ['a', 'b']) {
+        await store.put(
+          'dose',
+          id,
+          MedicineModels.doseBody(
+            medicineId: 'm',
+            action: MedicineModels.taken,
+            at: DateTime(2026, 1, 4, 0, 10),
+            slot: '00:00',
+          ),
+        );
+      }
+      final l = await AppLocalizations.delegate.load(const Locale('en'));
+      final days = await loadPlannerMonth(
+        h.services,
+        l,
+        from: DateTime(2026),
+        to: DateTime(2026, 1, 31),
+        now: DateTime(2026, 2, 1),
+      );
+      final dose = days.values.single.single;
+      expect(dose.at, DateTime(2026, 1, 4));
+      expect(dose.isDone, isTrue);
+      expect(dose.isDateOnly, isFalse);
+      expect(dose.isPrivateModuleItem, isTrue);
+      expect(dose.title, isEmpty);
+      expect(dose.moduleDue!.title, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'word reviews keep the actual due day and deduplicate existing log entries',
+    (t) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      await h.preferences.setModuleOn('words', true);
+      final store = NexModuleStore(h.services, 'words');
+      await store.put('card', 'w', {
+        'headword': 'Test word',
+        'due': '2026-01-31',
+        'reps': 2,
+        'lastReview': '2026-01-05T13:00:00',
+        'log': [
+          for (final hour in [12, 13])
+            {'at': '2026-01-05T$hour:00:00', 'g': 'good'},
+        ],
+      });
+      final l = await AppLocalizations.delegate.load(const Locale('en'));
+      final days = await loadPlannerMonth(
+        h.services,
+        l,
+        from: DateTime(2026),
+        to: DateTime(2026, 1, 31),
+        now: DateTime(2026, 1, 25),
+      );
+      expect(
+        days.keys,
+        unorderedEquals([DateTime(2026, 1, 5), DateTime(2026, 1, 31)]),
+      );
+      expect(days[DateTime(2026, 1, 5)]!.single.isDone, isTrue);
+      expect(days[DateTime(2026, 1, 31)]!.single.isDone, isFalse);
+    },
+  );
+  testWidgets(
+    'opening during a stalled refresh never seeds stale commitments',
+    (t) async {
+      final h = await NexTestHarness.create(
+        preferences: {'appearance.solar_calendar': false},
+      );
+      addTearDown(h.dispose);
+      final db = _SlowRefreshDb('${h.root.path}/slow.sqlite');
+      final services = NexServices.forTest(
+        worker: db,
+        deviceId: 'test',
+        preferences: h.preferences,
+        backupPolicy: BackupPolicy(await SharedPreferences.getInstance()),
+        dbPath: db.dbPath,
+        mediaDir: h.mediaDir,
+        backupDir: h.backupDir,
+      );
+      addTearDown(services.dispose);
+      final now = DateTime(2028, 1, 1, 8);
+      final item = NexCommitment(
+        id: 'changed',
+        title: 'Original name',
+        cadence: NexCadence.months,
+        every: 1,
+        dueAt: DateTime(2028, 1, 2, 9),
+        lead: Duration.zero,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await db.saveCommitment(item);
+      await t.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PlanHub(services: services, clock: () => now),
+        ),
+      );
+      await t.pumpAndSettle();
+      await db.saveCommitment(item.copyWith(title: 'Changed name'));
+      db.holdNext = true;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump();
+      expect(db.holdNext, isFalse);
+      await t.tap(find.byKey(const ValueKey('plan-month-button')));
+      await t.pumpAndSettle();
+      await t.drag(
+        find.byKey(const ValueKey('plan-month-heading')),
+        const Offset(0, -150),
+      );
+      await t.pumpAndSettle();
+      final list = find.byKey(const ValueKey('plan-month-scroll'));
+      expect(
+        find.descendant(of: list, matching: find.text('Changed name')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: list, matching: find.text('Original name')),
+        findsNothing,
+      );
+      db.finish.complete();
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}
+
+class _SlowRefreshDb extends InProcessDb {
+  _SlowRefreshDb(String path) : super(dbPath: path, deviceId: 'test');
+  bool holdNext = false;
+  final finish = Completer<void>();
+  @override
+  Future<List<NexCommitment>> listCommitments() async {
+    if (holdNext) {
+      holdNext = false;
+      await finish.future;
+    }
+    return super.listCommitments();
   }
 }
