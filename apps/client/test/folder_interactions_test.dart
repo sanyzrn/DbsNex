@@ -96,6 +96,30 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('folder grid follows Home row sizing when density changes', (
+    t,
+  ) async {
+    await start(t);
+    await h.preferences.setCardDensity(NexCardDensity.standard);
+    await h.preferences.setTimelineGrid(true);
+    await t.pumpAndSettle();
+    final homeHeight = t.getSize(find.byType(NexNoteGridCard)).height;
+    expect(homeHeight, 152);
+    await tap(t, tile);
+    final card = find.descendant(
+      of: panel,
+      matching: find.byType(NexNoteGridCard),
+    );
+    expect(t.getSize(card).height, homeHeight);
+    await h.preferences.setCardDensity(NexCardDensity.readable);
+    await t.pumpAndSettle();
+    expect(t.getSize(card).height, 248);
+    await h.preferences.setCardDensity(NexCardDensity.standard);
+    await t.pumpAndSettle();
+    expect(t.getSize(card).height, homeHeight);
+    await t.pumpWidget(const SizedBox());
+  });
+
   Future<void> selectMember(WidgetTester t) async {
     await start(t);
     await h.preferences.setCardDensity(NexCardDensity.standard);

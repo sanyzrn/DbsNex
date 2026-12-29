@@ -117,6 +117,8 @@ class _FolderPanelState extends State<_FolderPanel> {
   }
 
   List<Note>? notes;
+  NexGridRowSizing? _rowSizing;
+  NexGridRows? _rows;
   int generation = 0;
   bool failed = false, busy = false;
   @override
@@ -178,6 +180,7 @@ class _FolderPanelState extends State<_FolderPanel> {
         folder = current;
         selected.retainAll(current.visible);
         notes = append ? [...?notes, ...rows] : rows;
+        _rows = null;
         failed = false;
       });
     } catch (_) {
@@ -269,6 +272,18 @@ class _FolderPanelState extends State<_FolderPanel> {
       context,
       solarCalendar: services.preferences.solarCalendar,
     );
+    final adaptive = grid && metrics.hasAdaptiveRows;
+    if (adaptive && items.isNotEmpty) {
+      final sizing = NexGridRowSizing.of(
+        context,
+        strings,
+        previous: _rowSizing,
+      );
+      if (_rows == null || !_rows!.matches(sizing)) {
+        _rowSizing = sizing;
+        _rows = NexGridRows(items, sizing);
+      }
+    }
     final indices = {for (final (i, n) in items.indexed) n.id: i};
     int? lookup(Key key) => key is ValueKey<String> ? indices[key.value] : null;
     Widget member(BuildContext ctx, int i) {
@@ -556,6 +571,7 @@ class _FolderPanelState extends State<_FolderPanel> {
                         gridDelegate: NexGridColumnsDelegate(
                           metrics: metrics,
                           mainAxisExtent: metrics.heightFor(context),
+                          rows: adaptive ? _rows : null,
                         ),
                         itemCount: items.length,
                         findChildIndexCallback: lookup,

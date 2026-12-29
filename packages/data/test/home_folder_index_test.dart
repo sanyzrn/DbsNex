@@ -33,6 +33,61 @@ void main() {
       ),
     );
   });
+  for (final action in [FolderAction.dissolve, FolderAction.trash]) {
+    for (final again in [false, true]) {
+      test('Undo $action preserves a separate restore, re-trashed=$again', () {
+        final notes = folders.notes;
+        notes.softDelete('a');
+        final undo = folders.change(
+          FolderChange(action, folders.index().find('f')!),
+        )!;
+        notes.undelete('a');
+        if (again) notes.softDelete('a');
+        final outcome = folders.change(undo)!;
+        expect(outcome.skipped, 1);
+        expect(outcome.deleted.containsKey('a'), isFalse);
+        if (again) {
+          expect(notes.getById('a'), isNull);
+          notes.undelete('a');
+        }
+        expect(folders.index().owner, {'b': 'f'});
+      });
+    }
+    test(
+      'Undo $action preserves an untouched Trash link without restoring the note',
+      () {
+        folders.notes.softDelete('a');
+        final undo = folders.change(
+          FolderChange(action, folders.index().find('f')!),
+        )!;
+        expect(folders.change(undo)!.skipped, 0);
+        expect(folders.notes.getById('a'), isNull);
+        folders.notes.undelete('a');
+        expect(folders.index().owner, {'a': 'f', 'b': 'f'});
+      },
+    );
+  }
+
+  test('folder preview, pages and type sort agree at microsecond precision', () {
+    db.db.execute(
+      "UPDATE notes SET updated_at='2026-01-01T00:00:00.123Z' WHERE id='a'",
+    );
+    db.db.execute(
+      "UPDATE notes SET updated_at='2026-01-01T00:00:00.123456Z' WHERE id='b'",
+    );
+    expect(folders.contents('f', limit: 1).single.id, 'b');
+    expect(folders.contents('f', offset: 1, limit: 1).single.id, 'a');
+    final folder = folders.index().find('f')!;
+    expect(folder.visible, ['b', 'a']);
+    expect(folder.preview.map((p) => p.id), folder.visible);
+    expect(folders.contents('f', limit: 2).map((n) => n.id), folder.visible);
+    expect(
+      folders.contents('f', byType: true).map((n) => n.id),
+      folder.visible,
+    );
+    expect(folders.contents('f', first: 'a').map((n) => n.id), ['a', 'b']);
+  });
+
   test('ordered pages and Home window reuse only unchanged data', () {
     final first = folders.index(homeLimit: 1);
     expect(folders.index(homeLimit: 1), same(first));

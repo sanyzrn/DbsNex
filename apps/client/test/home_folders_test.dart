@@ -288,6 +288,10 @@ void main() {
           expect(tile, findsOneWidget);
           expect(tester.takeException(), isNull);
         }
+        // With a tall greeting and large type the card's center can sit
+        // behind the floating dock. Scroll it into reach before tapping.
+        await Scrollable.ensureVisible(tester.element(tile), alignment: 0.3);
+        await tester.pumpAndSettle();
         await tester.tap(tile);
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('folder-panel')), findsOneWidget);
