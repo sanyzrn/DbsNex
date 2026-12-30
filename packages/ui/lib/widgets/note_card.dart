@@ -1101,6 +1101,9 @@ class _LeadingWithPinState extends State<_LeadingWithPin>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Subscribe only once a marker changes (didUpdateWidget). Idle cards
+    // have no pulse to stop when the route above them changes TickerMode.
+    if (_pulse == null) return;
     if (MediaQuery.disableAnimationsOf(context) ||
         !TickerMode.valuesOf(context).enabled) {
       _pulse?.stop();

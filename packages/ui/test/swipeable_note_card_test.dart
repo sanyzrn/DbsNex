@@ -31,10 +31,16 @@ const _tagSpec = NexSwipeActionSpec(
   color: NexColors.swipeAddTag,
 );
 
+class _SwipeProbe extends NexSwipeController {
+  bool get subscribed => hasListeners;
+}
+
 void main() {
   testWidgets('swipe reveals an action and tapping it fires the callback', (
     tester,
   ) async {
+    final controller = _SwipeProbe();
+    addTearDown(controller.dispose);
     var deleted = false;
     var tagged = false;
 
@@ -44,6 +50,7 @@ void main() {
           body: SizedBox(
             width: 400,
             child: SwipeableNoteCard(
+              controller: controller,
               resolveAction: ({required bool isLeading}) =>
                   isLeading ? _tagSpec : _deleteSpec,
               onAction: (action) => action == NexSwipeAction.delete
@@ -66,7 +73,14 @@ void main() {
     // Closed: Delete label must not leak / stay visible.
     expect(find.text('Delete'), findsNothing);
 
+    // Ordinary taps and vertical scrolls must leave the swipe machinery idle.
+    expect(controller.subscribed, isFalse);
+    await tester.tapAt(const Offset(370, 40));
+    await tester.dragFrom(const Offset(370, 40), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(controller.subscribed, isFalse);
     await _dragCard(tester, find.text('Note'), -200);
+    expect(controller.subscribed, isTrue);
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsOneWidget);
     expect(deleted, isFalse);

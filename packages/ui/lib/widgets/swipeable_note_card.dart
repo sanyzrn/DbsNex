@@ -296,18 +296,10 @@ const _commitFraction = 0.62;
 
 class _SwipeableNoteCardState extends State<SwipeableNoteCard>
     with SingleTickerProviderStateMixin {
-  /// Unbounded: the drag is allowed to overshoot the stop so it can
-  /// rubber-band.
-  ///
-  /// Created in [initState] rather than by a lazy `late final` initialiser,
-  /// and that is not a style choice. A card that is disposed without ever
-  /// having been built — which a list does whenever it recycles a row it
-  /// scrolled past before laying it out — would reach `_offset.dispose()`
-  /// having never touched the field, *construct* the controller there, and
-  /// `createTicker` would then look up `TickerMode` on an element that has
-  /// already been deactivated. That is an assertion in debug and a leak in
-  /// release, for a controller nothing ever used.
-  late final AnimationController _offset;
+  // A tap or vertical scroll can cancel the recognizer before its first
+  // drag. Neither needs a ticker or a spring animating from zero to zero.
+  AnimationController? _offset;
+  double get _dx => _offset?.value ?? 0;
 
   double get _width {
     final box = context.findRenderObject();
@@ -322,16 +314,9 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   bool _passedCommit = false;
 
   @override
-  void initState() {
-    super.initState();
-    _offset = AnimationController.unbounded(vsync: this, value: 0);
-    widget.controller?.addListener(_onControllerChanged);
-  }
-
-  @override
   void didUpdateWidget(SwipeableNoteCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
+    if (_offset != null && oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_onControllerChanged);
       widget.controller?.addListener(_onControllerChanged);
     }
@@ -340,13 +325,13 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   @override
   void dispose() {
     final controller = widget.controller;
-    controller?.removeListener(_onControllerChanged);
+    if (_offset != null) controller?.removeListener(_onControllerChanged);
     if (controller != null && identical(controller.openCard, this)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         controller.closed(this);
       });
     }
-    _offset.dispose();
+    _offset?.dispose();
     super.dispose();
   }
 
@@ -354,7 +339,7 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
     final controller = widget.controller;
     if (controller == null) return;
     // Something else opened, or the list asked everyone to close.
-    if (!identical(controller.openCard, this) && _offset.value != 0) _close();
+    if (!identical(controller.openCard, this) && _dx != 0) _close();
   }
 
   bool get _rtl => Directionality.of(context) == TextDirection.rtl;
@@ -387,18 +372,18 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   /// The spring settles *near* zero, not on it, so an exact comparison left a
   /// card that had just closed still claiming a direction — and the wall at
   /// zero then blocked the next swipe the other way entirely.
-  bool get _isClosed => _offset.value.abs() < 0.5;
+  bool get _isClosed => _dx.abs() < 0.5;
 
   void _onDragStart(DragStartDetails details) {
     // An open card may only be dragged back toward zero; a closed one takes
     // whichever way the finger goes first.
-    _allowedSign = _isClosed ? 0 : (_offset.value.isNegative ? -1 : 1);
+    _allowedSign = _isClosed ? 0 : (_dx.isNegative ? -1 : 1);
     _passedCommit = false;
-    _offset.stop();
+    _offset?.stop();
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    var next = _offset.value + details.delta.dx;
+    var next = _dx + details.delta.dx;
 
     if (_allowedSign == 0) {
       // An edge bound to no action simply does not open.
@@ -412,9 +397,18 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
           : next.clamp(double.negativeInfinity, 0.0);
     }
 
-    _offset.value = _rubberBand(next);
+    // With no competing recognizer, even a tap may win the gesture
+    // arena. Wait for actual movement toward an enabled action.
+    if (_offset == null) {
+      if (next == 0) return;
+      widget.controller?.addListener(_onControllerChanged);
+      setState(() {
+        _offset = AnimationController.unbounded(vsync: this);
+      });
+    }
+    _offset!.value = _rubberBand(next);
 
-    final committed = _offset.value.abs() >= _width * _commitFraction;
+    final committed = _dx.abs() >= _width * _commitFraction;
     if (committed != _passedCommit) {
       _passedCommit = committed;
       if (committed) _tick();
@@ -422,8 +416,9 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   }
 
   void _onDragEnd(DragEndDetails details) {
+    if (_offset == null) return;
     final velocity = details.velocity.pixelsPerSecond.dx;
-    final current = _offset.value;
+    final current = _dx;
 
     // Dragged most of the way across: run it, the way Mail does.
     if (current != 0 && current.abs() >= _width * _commitFraction) {
@@ -448,7 +443,7 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
     _passedCommit = false;
     _allowedSign = 0;
     if (!mounted) {
-      _offset.value = target;
+      _offset!.value = target;
       return;
     }
     if (target == 0) {
@@ -457,22 +452,24 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
       widget.controller?.opened(this);
     }
     if (MediaQuery.disableAnimationsOf(context)) {
-      _offset.value = target;
+      _offset!.value = target;
       return;
     }
-    _offset.animateWith(
+    _offset!.animateWith(
       SpringSimulation(
         // Critically damped: it arrives quickly and never wobbles, which is
         // what a list row should do. A bouncier spring reads as a toy.
         const SpringDescription(mass: 1, stiffness: 500, damping: 42),
-        _offset.value,
+        _dx,
         target,
         velocity,
       ),
     );
   }
 
-  void _close() => _settle(0, 0);
+  void _close() {
+    if (_offset != null) _settle(0, 0);
+  }
 
   /// Which action a given offset has uncovered, in either script direction.
   NexSwipeActionSpec? _actionFor(double dx) {
@@ -522,9 +519,9 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
               ),
         },
         child: AnimatedBuilder(
-          animation: _offset,
+          animation: _offset ?? kAlwaysDismissedAnimation,
           builder: (context, child) {
-            final dx = _offset.value;
+            final dx = _dx;
             // The spring settles to within a tolerance of zero rather than
             // exactly zero, so an equality test here would leave a
             // sub-pixel panel — and its label — alive in the tree forever.

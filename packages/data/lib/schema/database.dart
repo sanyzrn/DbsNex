@@ -315,6 +315,14 @@ WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_notes_scheduled ON notes(scheduled_until)
 WHERE deleted_at IS NULL AND scheduled_until IS NOT NULL;
 ''');
+    // The brief reads both a seven-day range and a bounded newest slice.
+    // The timeline index puts pins before time and cannot serve this order.
+    db.execute('''
+CREATE INDEX IF NOT EXISTS idx_notes_recent ON notes(
+  deleted_at, updated_at DESC, (pinned_at IS NOT NULL),
+  substr(replace(pinned_at, 'Z', '000000'), 1, 26)
+);
+''');
     // The timeline's own order (PERF-05): live notes, pinned first, then the
     // most recently changed. Without it every timeline read — after every
     // capture, edit, pin and note close — scanned all live rows and sorted

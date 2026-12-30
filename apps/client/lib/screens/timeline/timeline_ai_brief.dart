@@ -43,7 +43,8 @@ extension _TimelineAiBrief on TimelineScreenState {
         ),
       );
     }
-    final notesSource = _aiRecapSource(notes: briefNotes);
+    final recap = nexRecapRequest(briefNotes, commitments: _model.commitments);
+    final notesSource = recap.text;
     final source = [
       notesSource,
       if (includesHabits) _habitBriefSource,
@@ -74,17 +75,12 @@ extension _TimelineAiBrief on TimelineScreenState {
       commitments: _model.commitments,
       now: DateTime.now(),
       semanticPairs: semanticPairs,
+      includeIdeas: usesModel,
+      groupSubjects: usesModel,
     );
-    final statusLedger = nexAttentionLedger(attention);
     // The next instant these facts change without a row being written. Stored
     // with the answer below and used to wake the card by itself.
     _briefBoundary = nexAttentionNextBoundary(attention);
-    // Which notes the brief is written from, for the log of what left the
-    // phone: it used to name none (1.99.96 reviews, SEC-01).
-    final sourceNotes = nexRecapNoteIds(
-      briefNotes,
-      commitments: _model.commitments,
-    );
     final style = prefs.briefStyle;
     final length = prefs.briefLength;
     final budget = nexBriefLines(
@@ -99,7 +95,7 @@ extension _TimelineAiBrief on TimelineScreenState {
     // progress may use spare room; it never reserves a row ahead of a note.
     final reportLines = style.statesFacts
         ? nexBriefReportLines(
-            nexBriefFacts(briefNotes, commitments: _model.commitments),
+            nexBriefFactsFromAttention(attention),
             AppLocalizations.of(context),
             maxLines: writtenBudget,
             maxWords: length.words,
@@ -195,7 +191,7 @@ extension _TimelineAiBrief on TimelineScreenState {
           );
           try {
             final answer = await NexDisclosureLog.about(
-              notes: sourceNotes,
+              notes: recap.noteIds,
               () => adapter.digest(
                 source,
                 includesHabits: includesHabits,
@@ -204,7 +200,7 @@ extension _TimelineAiBrief on TimelineScreenState {
                 tone: tone,
                 instruction: instruction,
                 written: written ?? '',
-                statusLedger: statusLedger,
+                statusLedger: nexAttentionLedger(attention),
                 words: length.words,
                 timeout: force
                     ? const Duration(minutes: 5)

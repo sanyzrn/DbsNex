@@ -80,6 +80,20 @@ String nexRecapSource(
   recentWindow: recentWindow,
 ).map((line) => line.$1).join('\n');
 
+/// The exact text and disclosure IDs for one request, selected together
+/// so the two cannot disagree when the clock crosses a boundary.
+({String text, List<String> noteIds}) nexRecapRequest(
+  List<Note> notes, {
+  List<NexCommitment> commitments = const [],
+  DateTime? now,
+}) {
+  final lines = _recapLines(notes, commitments: commitments, now: now);
+  return (
+    text: lines.map((line) => line.$1).join('\n'),
+    noteIds: [for (final (_, id) in lines) ?id],
+  );
+}
+
 /// The notes [nexRecapSource] chose its lines from, with the same arguments —
 /// what the disclosure log names for the brief that is written from them.
 List<String> nexRecapNoteIds(
@@ -169,7 +183,6 @@ List<(String, String?)> _recapLines(
       if (note.dueAt == null && !unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
-  final pressing = <(String, String?)>[];
   // Waiting commitments precede ordinary notes.
   // Every one that reaches this point is
   // already past its lead time — that is what put it here — so it is by
@@ -180,19 +193,6 @@ List<(String, String?)> _recapLines(
     for (final commitment in commitments)
       if (commitment.isWaiting(local)) commitment,
   ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
-  for (final commitment in waitingNow) {
-    pressing.add((
-      forFingerprint
-          ? '${commitment.id}|${commitment.dueAt.toUtc().toIso8601String()}|'
-                '${commitment.dueAt.isBefore(local) ? 'overdue' : 'upcoming'}|'
-                '${_dayGap(local, zoned(commitment.dueAt))}|'
-                '${_cadenceLabel(commitment)}|${commitment.timesPerDay}|'
-                '${commitment.metOn(local)}|${nexOneLine(commitment.title, 80)}'
-          : _commitmentLine(commitment, local, zoned(commitment.dueAt)),
-      null,
-    ));
-  }
-
   // The lines kept back for what was just written: never more than there
   // are recent notes to fill them, and never more than a quarter, so a
   // morning with a dozen things overdue still leads with them.
@@ -201,9 +201,16 @@ List<(String, String?)> _recapLines(
   // count stops at the first note outside the window without walking the
   // library behind it. A note with nothing readable in it was never one of
   // the lines this count is for, so it does not count either.
+  // Beyond the line ceiling neither the reserved share nor the text
+  // budget changes. Avoid reading the bodies of the remaining notes.
+  const ceiling = 64;
+  final recentLimit = limit == null ? ceiling : limit ~/ 4;
   var recent = 0;
   for (final note in rest) {
-    if (at.difference(note.updatedAt.toUtc()) >= recentWindow) break;
+    if (recent >= recentLimit ||
+        at.difference(note.updatedAt.toUtc()) >= recentWindow) {
+      break;
+    }
     if (_hasReadableText(note)) recent++;
   }
 
@@ -221,7 +228,7 @@ List<(String, String?)> _recapLines(
     textLimit = maxTextLength ?? 160;
   } else {
     final charBudget = (2400 + 150 * waitingCount).clamp(2400, 12000);
-    lineLimit = (charBudget ~/ 120).clamp(20, 64);
+    lineLimit = (charBudget ~/ 120).clamp(20, ceiling);
     // The share is against the lines actually expected, not the ceiling:
     // one note on a quiet morning is worth more of the budget than one of
     // sixty on a busy one.
@@ -246,18 +253,30 @@ List<(String, String?)> _recapLines(
     return '$when | ${_kind(note)}${_tags(note)} | $text';
   }
 
-  for (final note in [...due, ...open]) {
-    if (line(note) case final text?) pressing.add((text, note.id));
-  }
+  // Reserve recent prose first. Stop formatting as soon as the usable
+  // slots are filled, including when commitments alone fill them. Empty
+  // lines must still let the next candidate through.
   final kept = recent.clamp(0, lineLimit ~/ 4);
-  // Only the lines that can be used are built. The old shape rendered a
-  // line for every note in the set — flattening and trimming a thousand
-  // notes to keep twenty — on a path that runs on every delivery; this
-  // stops asking as soon as the budget is full and leaves the library
-  // behind it unread. The output is the same list either way: pressing
-  // first, then the ordinary notes in their existing order, nothing beyond
-  // [lineLimit].
-  final selected = [...pressing.take((lineLimit - kept).clamp(0, lineLimit))];
+  final pressingLimit = lineLimit - kept;
+  final selected = <(String, String?)>[];
+  for (final commitment in waitingNow) {
+    if (selected.length >= pressingLimit) break;
+    selected.add((
+      forFingerprint
+          ? '${commitment.id}|${commitment.dueAt.toUtc().toIso8601String()}|'
+                '${commitment.dueAt.isBefore(local) ? 'overdue' : 'upcoming'}|'
+                '${_dayGap(local, zoned(commitment.dueAt))}|'
+                '${_cadenceLabel(commitment)}|${commitment.timesPerDay}|'
+                '${commitment.metOn(local)}|${nexOneLine(commitment.title, 80)}'
+          : _commitmentLine(commitment, local, zoned(commitment.dueAt)),
+      null,
+    ));
+  }
+
+  for (final note in due.followedBy(open)) {
+    if (selected.length >= pressingLimit) break;
+    if (line(note) case final text?) selected.add((text, note.id));
+  }
   for (final note in rest) {
     if (selected.length >= lineLimit) break;
     if (line(note) case final text?) selected.add((text, note.id));

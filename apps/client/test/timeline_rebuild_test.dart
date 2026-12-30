@@ -1310,9 +1310,16 @@ void main() {
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.focusNode!.hasFocus, isTrue);
 
-    // The keyboard is up: the touch only puts it away.
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    // The keyboard is up: the touch only puts it away. Intermediate
+    // inset changes must not recreate the results sliver or its cards.
     addTearDown(tester.view.reset);
+    final list = find.byType(CustomScrollView).first;
+    final original = tester.widget(list);
+    for (final height in [100.0, 200.0, 300.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      await tester.pump();
+      expect(tester.widget(list), same(original));
+    }
     await tester.pumpAndSettle();
     await tester.tap(find.text('a rare word: platypus'), warnIfMissed: false);
     await tester.pumpAndSettle();

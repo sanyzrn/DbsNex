@@ -644,11 +644,9 @@ class NexDbWorker
 
     final worker = _Worker(boot, db);
 
-    // One repair pass per open. Cheap when the index is healthy (two set
-    // lookups), and the difference between findable and silently missing
-    // when it is not — a crash between paired FTS statements used to
-    // strand a note out of search until it was next edited.
-    await worker.repo.repairSearchIndexInBatches();
+    // Each batch commits before yielding. Let Home and captures use
+    // those gaps. Only FTS readers and snapshots need the finished index.
+    final repair = worker.repo.repairSearchIndexInBatches();
 
     // One request handled at a time — with one exception, below. The listener
     // is not `async` because several handlers await (import reads a file,
@@ -668,6 +666,7 @@ class NexDbWorker
 
     Future<void> serve(_DbRequest message) async {
       try {
+        if (_requiresIndex.contains(message.command)) await repair;
         final result = await worker.dispatch(message);
         boot.sendPort.send(_DbResponse(message.id, result, null, null));
       } catch (e, stack) {
@@ -684,13 +683,6 @@ class NexDbWorker
 
     requests.listen((message) {
       if (message is! _DbRequest) return;
-      // The exception, and the reason it exists: these wait on a model, and
-      // a model is allowed 90 seconds for text and three minutes for media.
-      // On the chain, every one of those seconds is a second a capture would
-      // spend queued behind it — and a capture is the one thing in this app
-      // that is never allowed to wait. `scheduleEnrichment` already says
-      // "never awaited by capture UI", and that was true of the caller and
-      // false of the queue underneath it.
       if (_background.contains(message.command) && !closed) {
         late final Future<void> work;
         work = serve(message).whenComplete(() => inFlight.remove(work));
@@ -703,6 +695,7 @@ class NexDbWorker
           return;
         }
         closed = true;
+        await repair;
         // Give whatever is mid-request a moment to come back before the
         // handle goes. Bounded, because the thing it is waiting for may be
         // three minutes of provider timeout and shutdown cannot be: past
@@ -732,6 +725,8 @@ class NexDbWorker
         }
       });
     });
+    // Preserve fatal startup error reporting on the worker error port.
+    await repair;
   }
 
   /// The commands that wait on a provider rather than on the database.

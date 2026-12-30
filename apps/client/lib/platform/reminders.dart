@@ -3,6 +3,7 @@ import 'crash_reporter.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,7 @@ part 'reminders/module_reminders.dart';
 part 'reminders/reminder_actions.dart';
 part 'reminders/habit_notification_actions.dart';
 part 'reminders/channel_text.dart';
+part 'reminders/time_zones.dart';
 
 /// Brings a note back up at the time its owner asked for.
 ///
@@ -372,7 +374,7 @@ class NexReminders {
   }
 
   Future<void> _initialise() async {
-    tz_data.initializeTimeZones();
+    await _ensureTimeZones();
     // Loading the database is only half of it. Without this `tz.local` is
     // UTC, and anything scheduled by wall-clock time — the daily nudge, and
     // any repeat matched on the time of day — lands at the wrong hour by

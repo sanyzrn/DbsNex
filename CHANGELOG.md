@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- Home opens sooner during search index updates. Returning from Settings and refreshing the daily summary take less work on busy timelines.
 - The calendar keeps completed notebook deadlines and logged doses after schedule edits, and shows midnight parking expirations at 00:00.
 - Swipe up on the Plan calendar to see the whole month’s events. Open details without losing your place, or tap a date to go straight to that day.
 - In the time view, folders appear alongside notes. Hold a folder to manage it. Search, filters and grouping by tag or type show individual notes. Undo a move or deletion to restore the previous layout.

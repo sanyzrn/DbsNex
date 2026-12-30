@@ -544,7 +544,7 @@ extension _TimelineLayout on TimelineScreenState {
         radius: math.min(cardInset, cardRadius),
         clock: widget.clock,
         locked: widget.locked,
-        child: screen,
+        child: SearchKeyboardScope(focus: _searchFocus, child: screen),
       ),
     );
   }

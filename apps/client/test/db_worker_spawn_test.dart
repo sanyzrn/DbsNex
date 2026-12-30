@@ -4,7 +4,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:nex_core/nex_core.dart' show AttachmentKind, NoteRepeat;
+import 'package:nex_core/nex_core.dart'
+    show AttachmentKind, NoteRepeat, SearchFilters;
 
 import 'package:nex_client/platform/db_worker.dart';
 import 'package:nex_client/platform/db_worker_error.dart';
@@ -33,6 +34,59 @@ void main() {
   tearDown(() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
+
+  test(
+    'Home can read during a rebuild and search sees the complete index',
+    () async {
+      final path = p.join(tmp.path, 'upgrade.sqlite');
+      final db = NexDatabase.open(path);
+      try {
+        db.db.execute('''
+        WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<600)
+        INSERT INTO notes(id, type, content, created_at, updated_at, device_id, rev, sync_state)
+        SELECT printf('n%04d',i), 'text', 'originaltoken' || i,
+          '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'test', 1, 'synced'
+        FROM seq
+      ''');
+      } finally {
+        db.close();
+      }
+      final worker = await NexDbWorker.spawn(
+        dbPath: path,
+        deviceId: 'test',
+        mediaDir: tmp.path,
+      );
+      try {
+        expect(await worker.timeline(limit: 10), hasLength(10));
+        final added = await worker.captureText('newcapture');
+        final last = await worker.search(
+          const SearchFilters(query: 'originaltoken600'),
+        );
+        expect(last.single.id, 'n0600');
+        expect(
+          (await worker.search(const SearchFilters(query: 'newcapture')))
+              .single
+              .id,
+          added!.id,
+        );
+      } finally {
+        await worker.close();
+      }
+      final reopened = NexDatabase.openReadOnly(path);
+      try {
+        expect(
+          reopened.db
+              .select('SELECT count(*) FROM notes_fts')
+              .single
+              .values
+              .first,
+          601,
+        );
+      } finally {
+        reopened.close();
+      }
+    },
+  );
 
   test(
     'Following captures and looks up links and local matches across the worker',

@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 
 import '../schema/write_lock.dart';
 import 'note_repository.dart';
+import 'home_snapshot.dart';
 
 typedef LibraryShelfCounts = ({
   int tags,
@@ -366,13 +367,23 @@ SELECT (SELECT COUNT(*) FROM tags) AS tags,
     return removed;
   }
 
+  final _homeTags = HomeSnapshot<List<TagUsage>>();
+
   // Deleted notes never count, even before the trash is purged. The tag
   // manager needs the counts for *all* live notes, including those set aside,
   // while the Home filter row must count only notes actually visible on Home.
   // Match SqliteNoteRepository.listTimeline's set-aside rule, including notes
   // whose scheduled return time has already passed.
   List<TagUsage> tagUsage({bool timelineOnly = false}) {
-    final homeConstraint = timelineOnly
+    if (!timelineOnly) return _readTags(null);
+    final at = DateTime.now().toUtc();
+    return _homeTags
+        .read(repo.db, at, () => _readTags(at.toIso8601String()))
+        .toList();
+  }
+
+  List<TagUsage> _readTags(String? now) {
+    final homeConstraint = now != null
         ? 'AND (n.set_aside_at IS NULL OR '
               '(n.set_aside_until IS NOT NULL AND n.set_aside_until <= ?)) '
               // Nor a note still waiting for its time: it is not on Home.
@@ -389,10 +400,7 @@ SELECT (SELECT COUNT(*) FROM tags) AS tags,
     GROUP BY t.id ORDER BY usage_count DESC, t.name COLLATE NOCASE
   ''',
           [
-            if (timelineOnly) ...[
-              DateTime.now().toUtc().toIso8601String(),
-              DateTime.now().toUtc().toIso8601String(),
-            ],
+            if (now != null) ...[now, now],
           ],
         )
         .map((row) => TagUsage(Tag.fromRow(row), row['usage_count'] as int))

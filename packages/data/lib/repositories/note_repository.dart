@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../schema/backup_archive.dart';
 import '../schema/database.dart';
 import 'attachment_repository.dart';
+import 'home_snapshot.dart';
 import '../schema/write_lock.dart';
 import '../search/vector_index.dart';
 import '../schema/zip_file_writer.dart';
@@ -117,6 +118,7 @@ class SqliteNoteRepository implements NoteRepository {
   final DateTime Function() _now;
 
   final NexDatabase _db;
+  final _shelves = HomeSnapshot<Map<String, int>>();
 
   /// When set, local mutations stamp this as `device_id` (sync concurrency).
   final String? localDeviceId;
@@ -621,7 +623,13 @@ WHERE id = ? AND deleted_at IS NULL
   /// Set-aside notes are left out, as the timeline leaves them out — and so
   /// are notes still waiting for their time, which have not arrived yet.
   Map<String, int> timelineShelfCounts() {
-    final now = DateTime.now().toUtc().toIso8601String();
+    final at = _now().toUtc();
+    return Map.of(
+      _shelves.read(db, at, () => _readShelfCounts(at.toIso8601String())),
+    );
+  }
+
+  Map<String, int> _readShelfCounts(String now) {
     const live =
         'n.deleted_at IS NULL AND n.pinned_at IS NULL AND '
         '(n.set_aside_at IS NULL OR '
@@ -717,10 +725,12 @@ WHERE id = ? AND deleted_at IS NULL
     );
   }
 
+  // Match both leading keys of idx_notes_timeline. The bare IS NOT NULL
+  // predicate used only the deleted_at prefix and scanned every live row.
   int pinnedNoteCount() =>
       db
               .select(
-                'SELECT COUNT(*) AS count FROM notes WHERE pinned_at IS NOT NULL AND deleted_at IS NULL',
+                'SELECT COUNT(*) AS count FROM notes WHERE deleted_at IS NULL AND (pinned_at IS NOT NULL) = 1',
               )
               .first['count']
           as int;
@@ -2272,16 +2282,12 @@ WHERE id = ?5 AND deleted_at IS NULL
   }
 
   Iterable<int> _repairSearchIndexSteps() sync* {
-    // FTS rows for notes that are gone — purged, or deleted from under a
-    // crash between the paired statements. Asked on docids and answered
-    // with a probe of the notes' own B-tree per search row, where the
-    // note_id join read each surviving note in full; the `deleted_at IS
-    // NULL` arm keeps the old meaning, that a soft-deleted note's search row
-    // goes with it.
+    // Compare docids against the compact, live rowid range. Probing the
+    // notes table once per FTS row paged in long bodies even on a healthy
+    // open. Both rowids are non-null, including after a legacy migration.
     db.execute('''
-DELETE FROM notes_fts WHERE rowid IN (
- SELECT f.rowid FROM notes_fts f LEFT JOIN notes n
- ON n.rowid = f.rowid AND n.deleted_at IS NULL WHERE n.rowid IS NULL
+DELETE FROM notes_fts WHERE rowid NOT IN (
+ SELECT rowid FROM notes INDEXED BY idx_notes_deleted_at WHERE deleted_at IS NULL
 )
 ''');
     final version = db.select(
@@ -2290,29 +2296,28 @@ DELETE FROM notes_fts WHERE rowid IN (
     final rebuild =
         version.isEmpty ||
         (int.tryParse('${version.first['value']}') ?? 0) < searchTextVersion;
-    var cursor = '';
+    int? cursor;
     while (true) {
-      // Membership in docids: after `_alignFtsRowids` a search row's rowid
-      // *is* its note's, so this subquery reads the docid B-tree alone —
-      // where `note_id IN (SELECT note_id ...)` read every indexed word to
-      // re-derive each row's label, once per batch, on every open.
-      final ids = db
-          .select(
-            'SELECT id FROM notes WHERE deleted_at IS NULL AND id > ? '
-            "${rebuild ? '' : 'AND rowid NOT IN (SELECT rowid FROM notes_fts) '}"
-            'ORDER BY id LIMIT 200',
-            [cursor],
-          )
-          .map((row) => row['id']! as String)
-          .toList();
-      if (ids.isEmpty) break;
+      // The deleted_at index orders live rows by rowid, the same key used
+      // by FTS. Seek past each committed batch without sorting the rest.
+      // Healthy opens read note IDs only for missing docids. During an
+      // upgrade keep transactions short so Home gets frequent turns.
+      final batch = db.select(
+        'SELECT rowid, id FROM notes INDEXED BY idx_notes_deleted_at '
+        'WHERE deleted_at IS NULL '
+        "${cursor == null ? '' : 'AND rowid > ? '}"
+        "${rebuild ? '' : 'AND rowid NOT IN (SELECT rowid FROM notes_fts) '}"
+        "ORDER BY rowid LIMIT ${rebuild ? 48 : 200}",
+        [?cursor],
+      );
+      if (batch.isEmpty) break;
       db.together(() {
-        for (final id in ids) {
-          _reindex(id);
+        for (final row in batch) {
+          _reindex(row['id']! as String);
         }
       });
-      cursor = ids.last;
-      yield ids.length;
+      cursor = batch.last['rowid']! as int;
+      yield batch.length;
     }
     if (rebuild) {
       db.execute(
@@ -2789,28 +2794,39 @@ SELECT n.* FROM plan_ids JOIN notes n USING (id)
         .toUtc()
         .subtract(const Duration(days: 7))
         .toIso8601String();
+    // Deduplicate narrow keys, not entire notes (including long bodies).
+    // The recent range and the newest 200 share the same index. Preserve
+    // the timeline scan order for equal timestamps at the pool boundary.
+    const live = 'deleted_at IS NULL AND $_notSetAside AND $_notWaiting';
     final rows = db.select(
       '''
-SELECT * FROM (
-  SELECT * FROM notes
-  WHERE deleted_at IS NULL
-    AND $_notSetAside
-    AND $_notWaiting
-    AND (due_at IS NOT NULL OR type = 'checklist'
-         OR updated_at >= ?)
-  UNION
+SELECT * FROM notes WHERE rowid IN (
+  SELECT rowid FROM notes INDEXED BY idx_notes_due_at WHERE due_at IS NOT NULL AND $live
+  UNION ALL
+  SELECT rowid FROM notes WHERE type = 'checklist' AND $live
+  UNION ALL
+  SELECT rowid FROM notes WHERE updated_at >= ? AND $live
+  UNION ALL
   SELECT * FROM (
-    SELECT * FROM notes
-    WHERE deleted_at IS NULL
-      AND $_notSetAside
-      AND $_notWaiting
-    ORDER BY updated_at DESC
+    SELECT rowid FROM notes WHERE $live
+    ORDER BY updated_at DESC, (pinned_at IS NOT NULL),
+      substr(replace(pinned_at, 'Z', '000000'), 1, 26), rowid
     LIMIT 200
   )
 )
-ORDER BY (due_at IS NULL), due_at ASC, updated_at DESC
+ORDER BY (due_at IS NULL), due_at ASC, updated_at DESC, id
 ''',
-      [nowIso, nowIso, recentIso, nowIso, nowIso],
+      [
+        nowIso,
+        nowIso,
+        nowIso,
+        nowIso,
+        recentIso,
+        nowIso,
+        nowIso,
+        nowIso,
+        nowIso,
+      ],
     );
     return _withTags(rows);
   }

@@ -1,5 +1,16 @@
 part of 'db_worker.dart';
 
+// A search must never see a partially rebuilt index. A backup may be
+// opened independently, and an import can replace library contents.
+const _requiresIndex = {
+  _DbCommand.search,
+  _DbCommand.fusedSearch,
+  _DbCommand.relatedArchiveNotes,
+  _DbCommand.backup,
+  _DbCommand.importArchive,
+  _DbCommand.exportArchive,
+};
+
 /// The worker side of [NexDbWorker]: the library's repositories, opened in
 /// the worker isolate, and what each command does with them. Split out of
 /// `db_worker.dart` to keep it readable (REL-10).
