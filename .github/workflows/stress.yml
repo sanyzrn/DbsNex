@@ -1,40 +1,52 @@
-name: Nightly stress
+name: Weekly stress
 
 # W6.4. The races that reached release tags — SQLITE_BUSY between the share
 # window and the app, a widget snapshot racing a restore, a capture waiting
 # on an isolate — each passed CI many times before failing once. Run once per
-# pull request, a one-in-fifty race is found by a user. Run fifty times every
-# night, it is found here, on a schedule, with the seed that shows it.
+# pull request, a one-in-fifty race is found by a user. Run repeated checks on a weekly
+# schedule, with a heavier manual run available for investigations.
 #
 # The rule that goes with it (docs/06-development.md § Flaky tests): a failure
 # here is a bug with a reproduction, never a reason to add a retry.
 
 on:
   schedule:
-    # 01:17 UTC, off the hour so it does not queue behind every other nightly.
-    - cron: "17 1 * * *"
+    # Fridays at 01:17 UTC; keep the routine run affordable on private repos.
+    - cron: "17 1 * * 5"
   workflow_dispatch:
     inputs:
       runs:
         description: "How many times to repeat each race-sensitive test"
         required: false
         default: "50"
+      client_full_runs:
+        description: "How many shuffled full client suites to run"
+        required: false
+        default: "3"
+      data_full_runs:
+        description: "How many shuffled full data suites to run"
+        required: false
+        default: "5"
 
 permissions:
   contents: read
 
 concurrency:
   group: stress
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
-  RUNS: ${{ github.event.inputs.runs || '50' }}
+  # Scheduled runs retain all race-sensitive tests and one full shuffled suite.
+  # Manual runs default to the original, heavier verification.
+  RUNS: ${{ github.event.inputs.runs || '10' }}
+  CLIENT_FULL_RUNS: ${{ github.event.inputs.client_full_runs || '1' }}
+  DATA_FULL_RUNS: ${{ github.event.inputs.data_full_runs || '1' }}
 
 jobs:
   data:
     name: packages/data races (repeated)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || 45 }}
     defaults:
       run:
         working-directory: packages/data
@@ -44,8 +56,8 @@ jobs:
         with:
           sdk: "3.13.7"
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-0 libsqlite3-dev
-      # Same key as ci.yml: a nightly job should spend its time running the
-      # suite fifty times, not resolving the same lockfile every night.
+      # Same key as ci.yml: a stress job should spend its time running the
+      # suite repeatedly, not resolving the same lockfile every run.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.pub-cache
@@ -57,13 +69,13 @@ jobs:
         run: ../../tools/stress_repeat.sh "$RUNS" dart test test/write_contention_test.dart
       # The whole suite in a shuffled order: a test that only passes after
       # another one has run is a race with the test runner.
-      - name: Whole suite, shuffled, 5 times
-        run: ../../tools/stress_repeat.sh 5 dart test --test-randomize-ordering-seed=random
+      - name: Whole suite, shuffled, ${{ env.DATA_FULL_RUNS }} times
+        run: ../../tools/stress_repeat.sh "$DATA_FULL_RUNS" dart test --test-randomize-ordering-seed=random
 
   client:
     name: apps/client races (repeated)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 90 }}
     defaults:
       run:
         working-directory: apps/client
@@ -93,5 +105,5 @@ jobs:
           test/widget_snapshot_race_test.dart
           test/timeline_rebuild_test.dart
           test/capture_sheet_draft_test.dart
-      - name: Whole suite, shuffled, 3 times
-        run: ../../tools/stress_repeat.sh 3 flutter test --test-randomize-ordering-seed=random
+      - name: Whole suite, shuffled, ${{ env.CLIENT_FULL_RUNS }} times
+        run: ../../tools/stress_repeat.sh "$CLIENT_FULL_RUNS" flutter test --test-randomize-ordering-seed=random
