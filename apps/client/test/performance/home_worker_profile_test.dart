@@ -20,7 +20,27 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       final path = p.join(root.path, 'library.sqlite');
       _seed(path, size);
-      for (final phase in ['upgrade', ...List.filled(7, 'healthy')]) {
+      // Include a genuinely stale tail row and a missing row. A search
+      // answered from the old FTS contents would miss both matches.
+      final seed = NexDatabase.open(path);
+      final db = seed.db;
+      db.execute(
+        "UPDATE notes SET title='tailneedle' WHERE rowid IN (SELECT rowid FROM notes ORDER BY rowid DESC LIMIT 2)",
+      );
+      db.execute(
+        'DELETE FROM notes_fts WHERE rowid = (SELECT max(rowid) FROM notes)',
+      );
+      seed.close();
+      for (final phase in [
+        'upgrade',
+        ...List.filled(3, 'healthy'),
+        'empty-index',
+      ]) {
+        if (phase == 'empty-index') {
+          final damaged = NexDatabase.open(path);
+          damaged.db.execute('DELETE FROM notes_fts');
+          damaged.close();
+        }
         final watch = Stopwatch()..start();
         final worker = await NexDbWorker.spawn(
           dbPath: path,
@@ -41,16 +61,24 @@ void main() {
           await worker.hasUntaggedTimelineNotes();
           await worker.listCommitments();
           final home = watch.elapsedMicroseconds;
-          // A separate barrier makes it visible if repair is still running.
-          await worker.search(const SearchFilters(query: 'nomatch'));
-          final search = watch.elapsedMicroseconds;
+          final lookup = worker.search(
+            const SearchFilters(query: 'tailneedle'),
+          );
+          final capture = worker.captureText('concurrent capture');
+          final found = lookup.then((hits) {
+            expect(hits, hasLength(2));
+            return watch.elapsedMicroseconds;
+          });
+          expect(await capture, isNotNull);
+          final saved = watch.elapsedMicroseconds;
+          final search = await found;
           expect(page, hasLength(200));
           String ms(int us) => (us / 1000).toStringAsFixed(2);
           // ignore: avoid_print
           print(
             'Home $size $phase (ms) ready=${ms(ready)} '
             'page+folders=${ms(first - ready)} '
-            'allHome=${ms(home - ready)} search=${ms(search - home)}',
+            'allHome=${ms(home - ready)} search=${ms(search - home)} capture=${ms(saved - home)}',
           );
         } finally {
           await worker.close();

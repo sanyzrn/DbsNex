@@ -58,10 +58,18 @@ void main() {
       );
       try {
         expect(await worker.timeline(limit: 10), hasLength(10));
+        final order = <String>[];
+        final lookup = worker
+            .search(const SearchFilters(query: 'originaltoken600'))
+            .whenComplete(() => order.add('typed'));
+        final filtered = worker
+            .search(const SearchFilters(pageSize: 5))
+            .whenComplete(() => order.add('filters'));
         final added = await worker.captureText('newcapture');
-        final last = await worker.search(
-          const SearchFilters(query: 'originaltoken600'),
-        );
+        order.add('capture');
+        expect(await filtered, hasLength(5));
+        final last = await lookup;
+        expect(order, ['filters', 'capture', 'typed']);
         expect(last.single.id, 'n0600');
         expect(
           (await worker.search(const SearchFilters(query: 'newcapture')))

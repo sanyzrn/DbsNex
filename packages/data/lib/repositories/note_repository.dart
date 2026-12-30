@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
@@ -17,6 +18,7 @@ import '../search/vector_index.dart';
 import '../schema/zip_file_writer.dart';
 
 part 'note_discovery.dart';
+part 'search_snapshot.dart';
 
 /// Suggested starter tags (FR-3.3) — offered, never enforced.
 const List<String> suggestedStarterTags = [
@@ -2214,17 +2216,21 @@ WHERE id = ?5 AND deleted_at IS NULL
   /// Re-derives this note's search row from whatever it now holds.
   void _reindex(String noteId) {
     final note = getById(noteId);
-    // A word in the third photo finds the note: each attachment's caption,
-    // OCR and transcript ride on the note's own row (docs/14-attachments.md).
-    final searchable = [
-      note?.searchableDerivedText,
-      if (note != null) _attachmentSearchText(noteId),
-    ].whereType<String>().where((s) => s.isNotEmpty).join('\n');
-    if (note != null && searchable.isNotEmpty) {
+    final searchable = note == null ? '' : _postingText(note);
+    if (searchable.isNotEmpty) {
       _upsertFts(noteId, searchable);
     } else {
       deleteSearchRow(noteId);
     }
+  }
+
+  String _postingText(Note note, {bool attached = true}) {
+    // A word in the third photo finds the note: each attachment's caption,
+    // OCR and transcript ride on the note's own row (docs/14-attachments.md).
+    return [
+      note.searchableDerivedText,
+      if (attached) _attachmentSearchText(note.id),
+    ].whereType<String>().where((s) => s.isNotEmpty).join('\n');
   }
 
   String _attachmentSearchText(String noteId) => [
@@ -2275,8 +2281,16 @@ WHERE id = ?5 AND deleted_at IS NULL
 
   /// Startup repair yields between transactions so large libraries don't
   /// monopolize the database isolate. The version is committed only at the end.
-  Future<void> repairSearchIndexInBatches() async {
-    for (final _ in _repairSearchIndexSteps()) {
+  Future<void> repairSearchIndexInBatches({
+    void Function()? onBulkRepair,
+  }) async {
+    var writes = 0;
+    for (final count in _repairSearchIndexSteps()) {
+      writes += count;
+      if (writes >= 48 && onBulkRepair != null) {
+        onBulkRepair();
+        onBulkRepair = null;
+      }
       await Future<void>.delayed(Duration.zero);
     }
   }
@@ -2298,26 +2312,65 @@ DELETE FROM notes_fts WHERE rowid NOT IN (
         (int.tryParse('${version.first['value']}') ?? 0) < searchTextVersion;
     int? cursor;
     while (true) {
-      // The deleted_at index orders live rows by rowid, the same key used
-      // by FTS. Seek past each committed batch without sorting the rest.
-      // Healthy opens read note IDs only for missing docids. During an
-      // upgrade keep transactions short so Home gets frequent turns.
-      final batch = db.select(
-        'SELECT rowid, id FROM notes INDEXED BY idx_notes_deleted_at '
-        'WHERE deleted_at IS NULL '
-        "${cursor == null ? '' : 'AND rowid > ? '}"
-        "${rebuild ? '' : 'AND rowid NOT IN (SELECT rowid FROM notes_fts) '}"
-        "ORDER BY rowid LIMIT ${rebuild ? 48 : 200}",
+      // A missing version does not mean every posting is stale. Compare
+      // the canonical text before rewriting potentially huge FTS segments.
+      // Keep ordinary opens on the docid-only membership check.
+      final external = db.select('PRAGMA data_version').single.values.first;
+      final batch = _db.selectCached(
+        """
+SELECT $_searchColumns,
+       ${rebuild ? 'f.note_id, f.content' : 'NULL AS note_id, NULL'} AS indexed_text
+FROM notes n INDEXED BY idx_notes_deleted_at
+${rebuild ? 'LEFT JOIN notes_fts f ON f.rowid=n.rowid' : ''}
+WHERE n.deleted_at IS NULL ${cursor == null ? '' : 'AND n.rowid > ?'}
+${rebuild
+            ? ''
+            : cursor == null
+            ? 'AND n.rowid NOT IN (SELECT rowid FROM notes_fts)'
+            : 'AND NOT EXISTS (SELECT 1 FROM notes_fts f WHERE f.rowid = n.rowid)'}
+ORDER BY n.rowid LIMIT 48
+""",
         [?cursor],
       );
       if (batch.isEmpty) break;
-      db.together(() {
-        for (final row in batch) {
-          _reindex(row['id']! as String);
+      final stale = <(Row, String)>[];
+      for (final row in batch) {
+        final folded = _foldedPosting(row);
+        if (folded.isEmpty
+            ? row['note_id'] != null
+            : row['id'] != row['note_id'] || folded != row['indexed_text']) {
+          stale.add((row, folded));
         }
-      });
+      }
+      if (stale.isNotEmpty) {
+        db.together(() {
+          // No await since the SELECT. A concurrent share connection can
+          // still write, so rederive under the lock if its version moved.
+          final changed =
+              external != db.select('PRAGMA data_version').single.values.first;
+          for (final (row, folded) in stale) {
+            final id = row['id']! as String;
+            if (changed) {
+              _reindex(id);
+              continue;
+            }
+            final rowid = row['rowid']! as int;
+            if (row['note_id'] != null) {
+              _db.executeCached('DELETE FROM notes_fts WHERE rowid = ?', [
+                rowid,
+              ]);
+            }
+            if (folded.isNotEmpty) {
+              _db.executeCached(
+                'INSERT INTO notes_fts (rowid, note_id, content) VALUES (?, ?, ?)',
+                [rowid, id, folded],
+              );
+            }
+          }
+        });
+      }
       cursor = batch.last['rowid']! as int;
-      yield batch.length;
+      yield stale.length;
     }
     if (rebuild) {
       db.execute(
@@ -2325,6 +2378,29 @@ DELETE FROM notes_fts WHERE rowid NOT IN (
         ['$searchTextVersion'],
       );
     }
+  }
+
+  // Just the fields needed by Note.fromRow and searchableDerivedText.
+  // Never fetch tags, media blobs or summaries to repair the text index.
+  static const _searchColumns = """
+n.rowid, n.id, n.type, n.title, n.content, n.caption, n.ocr_text,
+n.transcript_text, n.link_excerpt, n.created_at, n.updated_at,
+n.device_id, n.rev, n.sync_state,
+EXISTS(SELECT 1 FROM note_attachments a
+       WHERE a.note_id=n.id AND a.deleted_at IS NULL) AS attached
+""";
+
+  String _foldedPosting(Row row) {
+    final attached = row['attached'] != 0;
+    if (!attached &&
+        row['type'] == 'text' &&
+        row['title'] == null &&
+        row['caption'] == null) {
+      return nexSearchIndexText((row['content'] as String?)?.trim() ?? '');
+    }
+    return nexSearchIndexText(
+      _postingText(Note.fromRow(row), attached: attached),
+    );
   }
 
   @override
@@ -2997,12 +3073,8 @@ n.id IN (
   /// this connection has inserted, updated or deleted, so any write at all,
   /// whichever table, makes the remembered answer stale.
   List<String> keywordRanked(SearchFilters filters, {int limit = rankedLimit}) {
-    final key =
-        '${filters.query}\u0000${filters.tagIds.join(',')}\u0000'
-        '${filters.types.map((t) => t.name).join(',')}\u0000'
-        '${filters.createdFrom?.toIso8601String()}\u0000'
-        '${filters.createdTo?.toIso8601String()}\u0000$limit';
-    final changes = db.select('SELECT total_changes() AS n').first['n']! as int;
+    final key = _keywordKey(filters, limit);
+    final changes = db.homeVersion;
     final last = _lastKeyword;
     if (last != null && last.key == key && last.changes == changes) {
       return last.ids;
@@ -3012,9 +3084,19 @@ n.id IN (
     return ids;
   }
 
-  ({String key, int changes, List<String> ids})? _lastKeyword;
+  String _keywordKey(SearchFilters filters, int limit) =>
+      '${filters.query}\u0000${filters.tagIds.join(',')}\u0000'
+      '${filters.types.map((t) => t.name).join(',')}\u0000'
+      '${filters.createdFrom?.toIso8601String()}\u0000'
+      '${filters.createdTo?.toIso8601String()}\u0000$limit';
 
-  List<String> _keywordRanked(SearchFilters filters, int limit) {
+  ({String key, (int, int) changes, List<String> ids})? _lastKeyword;
+
+  List<String> _keywordRanked(
+    SearchFilters filters,
+    int limit, {
+    bool temporary = false,
+  }) {
     final q = filters.query.trim();
     if (q.isEmpty) return const [];
     final tokens = nexSearchTokens(q);
@@ -3037,7 +3119,7 @@ n.id IN (
       for (final row in db.select(
         unfiltered
             ? '''
-SELECT note_id AS id FROM notes_fts
+SELECT ${temporary ? '(SELECT id FROM notes WHERE rowid = notes_fts.rowid)' : 'note_id'} AS id FROM notes_fts
 WHERE notes_fts MATCH ?
 ORDER BY bm25(notes_fts), rowid DESC
 LIMIT ?
@@ -3069,17 +3151,19 @@ LIMIT ?
       // allocation is a third of the pass's cost for a Persian needle.)
       final needleIsCased = _asciiCased.hasMatch(needle);
       final substringColumn = needleIsCased ? 'lower(f.content)' : 'f.content';
-      final fromClause = unfiltered
+      final fromClause = temporary
+          ? 'FROM fragments f JOIN notes n ON n.rowid = f.rowid'
+          : unfiltered
           ? 'FROM notes n INDEXED BY idx_notes_created_at JOIN notes_fts f ON f.rowid = n.rowid'
           : 'FROM notes_fts f JOIN notes n ON n.rowid = f.rowid';
       for (final row in db.select(
         '''
 SELECT n.id AS id $fromClause
-WHERE instr($substringColumn, ?) > 0 AND $filter
+WHERE ${temporary ? '' : 'instr($substringColumn, ?) > 0 AND '}$filter
 ORDER BY n.created_at DESC, n.rowid DESC
 LIMIT ?
 ''',
-        [needle, ...args, limit],
+        [if (!temporary) needle, ...args, limit],
       )) {
         final id = row['id']! as String;
         if (seen.add(id)) ids.add(id);

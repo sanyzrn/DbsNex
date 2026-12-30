@@ -3,8 +3,6 @@ part of 'db_worker.dart';
 // A search must never see a partially rebuilt index. A backup may be
 // opened independently, and an import can replace library contents.
 const _requiresIndex = {
-  _DbCommand.search,
-  _DbCommand.fusedSearch,
   _DbCommand.relatedArchiveNotes,
   _DbCommand.backup,
   _DbCommand.importArchive,
@@ -39,6 +37,9 @@ class _Worker {
     if (boot.adapter case final CloudAIAdapter initial) _cloudAdapter = initial;
   }
 
+  final bulk = Completer<void>();
+  late final Future<void> repair;
+  bool repaired = false;
   final _WorkerBoot boot;
   final NexDatabase db;
   late final SqliteNoteRepository repo;
@@ -121,7 +122,7 @@ class _Worker {
         offset: arg('offset')! as int,
         tagId: arg('tagId') as String?,
       ),
-      _DbCommand.search => search.search(arg('filters')! as SearchFilters),
+      _DbCommand.search => await readNotes(arg('filters')! as SearchFilters),
       _DbCommand.getById => repo.getById(arg('id')! as String),
       _DbCommand.savedLinkIds => repo.savedLinkIds(
         (arg('urls')! as List).cast<String>(),
@@ -550,9 +551,7 @@ class _Worker {
       _DbCommand.cancelSemanticSearch => NexDbWorker._voided(
         enrichment.cancelSemanticSearch,
       ),
-      _DbCommand.fusedSearch => await NexDbWorker._fusedSearch(
-        repo,
-        enrichment,
+      _DbCommand.fusedSearch => await fusedSearch(
         arg('filters')! as SearchFilters,
       ),
       _DbCommand.setAiCapabilities => NexDbWorker._voided(
