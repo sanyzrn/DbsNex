@@ -1,5 +1,7 @@
 # Home latency and frame pacing
 
+See the [follow-up comparison and phone procedure](timeline-profile-comparison.md) for the next round of search, scrolling and transition work.
+
 The baseline is `510d13b2` on main. The three supplied audits used `ffe8ff8b`.
 I repeated the measurements on the newer revision with Flutter 3.47.9 and
 Dart 3.13.7 on Linux x64, two CPUs, debug JIT. The timings below are host
