@@ -16,22 +16,28 @@ extension _HomeFolders on TimelineScreenState {
   }
 
   Future<void> _openFolder(HomeFolder folder, {String? spotlight}) async {
-    if (_folderPanel.currentState != null) return;
-    final prefs = widget.preferences;
-    final undo = await nexShowNoteDepthSheet<FolderChange>(
-      context: context,
-      source: _noteDepth.currentState,
-      customAccent:
-          prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
-      builder: (_) => _FolderPanel(
-        key: _folderPanel,
-        screen: this,
-        initial: folder,
-        spotlight: spotlight,
-      ),
-    );
-    if (!mounted || undo == null) return;
-    _folderUndo(undo);
+    // A second tap can arrive before the first route builds its GlobalKey.
+    if (_openingFolder || _folderPanel.currentState != null) return;
+    _openingFolder = true;
+    try {
+      final prefs = widget.preferences;
+      final undo = await nexShowNoteDepthSheet<FolderChange>(
+        context: context,
+        source: _noteDepth.currentState,
+        customAccent:
+            prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
+        builder: (_) => _FolderPanel(
+          key: _folderPanel,
+          screen: this,
+          initial: folder,
+          spotlight: spotlight,
+        ),
+      );
+      if (!mounted || undo == null) return;
+      _folderUndo(undo);
+    } finally {
+      _openingFolder = false;
+    }
   }
 
   void _folderUndo(FolderChange undo) {

@@ -1,6 +1,7 @@
 part of '../timeline_screen.dart';
 
 mixin _TimelineNoteDepth on State<TimelineScreen> {
+  bool _openingFolder = false;
   final _folderPanel = GlobalKey<_FolderPanelState>();
   NexNoteDepthSurfaceState? get _folderDepth {
     final panel = _folderPanel.currentContext;

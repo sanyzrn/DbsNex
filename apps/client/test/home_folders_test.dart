@@ -414,7 +414,7 @@ void main() {
       'folder picks keep previews and restrict mixed actions grid=$grid',
       (t) async {
         final inside = (await s.captureText('inside'))!;
-        await s.captureText('loose');
+        final loose = (await s.captureText('loose'))!;
         await create('a', [inside.id]);
         final other = await create('b', []);
         await s.changeFolder(
@@ -447,7 +447,7 @@ void main() {
         await tap(t, find.byKey(const ValueKey('folder-pick-b')));
         expect(find.text('Sky'), findsOneWidget);
         await tap(t, find.byKey(const ValueKey('folder-b')));
-        await tap(t, find.text('loose'));
+        await tap(t, find.byKey(ValueKey('pick-shield-${loose.id}')));
         expect(find.byTooltip('Copy'), findsNothing);
         await tap(t, find.byTooltip('Delete'));
         expect(find.text('Keep folder contents'), findsOneWidget);
@@ -471,7 +471,11 @@ void main() {
     await t.pumpAndSettle();
     final home = find.byKey(const ValueKey('home-note-depth'));
     double scale(Finder f) => t.widget<Transform>(f).transform.entry(0, 0);
-    await tap(t, tile);
+    final point = t.getCenter(tile);
+    await t.tapAt(point);
+    await t.tapAt(point);
+    await t.pumpAndSettle();
+    expect(panel, findsOneWidget);
     final recessed = scale(home);
     expect(recessed, lessThan(1));
     final layer = find
@@ -520,52 +524,79 @@ void main() {
     );
   }
 
-  testWidgets(
-    'revealed folder actions take taps, outside closes and undo restores',
-    (t) async {
-      final n = (await s.captureText('inside'))!;
-      await create('a', [n.id]);
-      await h.preferences.setTimelineGrid(false);
-      await h.preferences.setSwipeAction(
-        isLeading: true,
-        action: SwipeAction.pin,
-      );
-      await t.pumpWidget(h.app());
-      await t.pumpAndSettle();
-      Future<void> reveal(double dx) async {
-        final r = t.getRect(tile);
-        await t.dragFrom(
-          Offset(dx > 0 ? r.left + 30 : r.right - 30, r.center.dy),
-          Offset(dx.sign * r.width * .42, 0),
+  for (final rtl in [false, true]) {
+    testWidgets(
+      'revealed folder actions take taps, outside closes and undo restores rtl=$rtl',
+      (t) async {
+        final n = (await s.captureText('inside'))!;
+        await create('a', [n.id]);
+        await h.preferences.setLocale(rtl ? 'fa' : 'en');
+        await h.preferences.setTimelineGrid(false);
+        await h.preferences.setSwipeAction(
+          isLeading: true,
+          action: SwipeAction.pin,
+        );
+        await t.pumpWidget(h.app());
+        await t.pumpAndSettle();
+        Future<void> reveal({required bool leading}) async {
+          final dx = leading != rtl ? 1.0 : -1.0;
+          final r = t.getRect(tile);
+          await t.dragFrom(
+            Offset(dx > 0 ? r.left + 30 : r.right - 30, r.center.dy),
+            Offset(dx * r.width * .42, 0),
+          );
+          await t.pumpAndSettle();
+        }
+
+        await reveal(leading: true);
+        await tap(t, find.text(rtl ? 'پین کردن' : 'Pin'));
+        expect(s.homeFolders.find('a')!.pinned, isTrue);
+        expect(
+          find.descendant(
+            of: tile,
+            matching: find.byIcon(Icons.push_pin_rounded),
+          ),
+          findsNothing,
+        );
+        await reveal(leading: true);
+        await tap(t, find.text(rtl ? 'برداشتن پین' : 'Unpin'));
+        await reveal(leading: false);
+        // An open swipe absorbs taps on the face to close the action.
+        await t.tapAt(t.getCenter(tile));
+        await t.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(find.text(rtl ? 'حذف' : 'Delete'), findsNothing);
+        await reveal(leading: false);
+        await tap(t, find.text(rtl ? 'حذف' : 'Delete'));
+        expect(
+          find.text(rtl ? 'حذف پوشه و محتویات' : 'Delete folder and items'),
+          findsOneWidget,
+        );
+        await tap(t, find.text(rtl ? 'فقط حذف پوشه' : 'Delete folder only'));
+        expect(s.homeFolders.folders, isEmpty);
+        expect(await h.db.deletedNotes(), isEmpty);
+        await tap(t, find.text(rtl ? 'برگرداندن' : 'Undo'));
+        expect(s.homeFolders.owner[n.id], 'a');
+        await h.preferences.setSwipeAction(
+          isLeading: true,
+          action: SwipeAction.addTag,
         );
         await t.pumpAndSettle();
-      }
-
-      await reveal(120);
-      await tap(t, find.text('Pin'));
-      expect(s.homeFolders.find('a')!.pinned, isTrue);
-      expect(
-        find.descendant(
-          of: tile,
-          matching: find.byIcon(Icons.push_pin_rounded),
-        ),
-        findsNothing,
-      );
-      await reveal(120);
-      await tap(t, find.text('Unpin'));
-      await reveal(-120);
-      await tap(t, tile);
-      expect(panel, findsNothing);
-      expect(find.text('Delete'), findsNothing);
-      await reveal(-120);
-      await tap(t, find.text('Delete'));
-      expect(find.text('Delete folder and items'), findsOneWidget);
-      await tap(t, find.text('Delete folder only'));
-      expect(s.homeFolders.folders, isEmpty);
-      expect(await h.db.deletedNotes(), isEmpty);
-      await tap(t, find.text('Undo'));
-      expect(s.homeFolders.owner[n.id], 'a');
-      await t.pumpWidget(const SizedBox());
-    },
-  );
+        await reveal(leading: true);
+        expect(
+          t
+              .widget<SwipeableNoteCard>(
+                find.ancestor(
+                  of: tile,
+                  matching: find.byType(SwipeableNoteCard),
+                ),
+              )
+              .controller!
+              .openCard,
+          isNull,
+        );
+        await t.pumpWidget(const SizedBox());
+      },
+    );
+  }
 }
