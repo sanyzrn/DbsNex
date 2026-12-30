@@ -158,7 +158,12 @@ void main() {
     _expectSelected(tester, DateTime(2027, 1, 1));
     await tester.tap(find.byKey(const ValueKey('plan-month-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next week'));
+    expect(find.text('Next week'), findsNothing);
+    await tester.tap(
+      find.byKey(
+        ValueKey('plan-month-day-${DateTime(2027, 1, 7).toIso8601String()}'),
+      ),
+    );
     await tester.pumpAndSettle();
     _expectSelected(tester, DateTime(2027, 1, 7));
     await tester.tap(_today);

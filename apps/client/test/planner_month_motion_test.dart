@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/widgets/plan_calendar_model.dart';
 import 'package:nex_client/widgets/planner/planner_month_sheet.dart';
+import 'package:nex_client/widgets/planner/planner_logic.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 final _viewport = find.byKey(const ValueKey('plan-month-viewport'));
@@ -26,6 +27,11 @@ Future<void> _openSheet(
   Size size = const Size(400, 800),
   double textScale = 1,
   ThemeData? theme,
+  DateTime? today,
+  DateTime Function()? clock,
+  ValueChanged<DateTime?>? picked,
+  Future<void> Function(PlanAgendaEntry)? openEntry,
+  Future<void> Function(PlanPrivateGroup)? openPrivate,
   Future<Map<DateTime, List<PlanAgendaEntry>>> Function(DateTime, DateTime)?
   load,
 }) async {
@@ -50,12 +56,17 @@ Future<void> _openSheet(
               nexShowPlannerMonthSheet(
                 context,
                 selectedDay: initial,
-                today: initial,
+                today: today ?? initial,
+                clock: clock,
+                openEntry: openEntry,
+                openPrivate: openPrivate,
                 solar: solar,
                 showSecondary: showSecondary,
                 byDay: const {},
                 loadMonth: load ?? (_, _) async => {},
-              ),
+              ).then((day) {
+                picked?.call(day);
+              }),
             ),
             child: const Text('Open calendar'),
           ),
@@ -302,4 +313,430 @@ void main() {
       expect(tester.getRect(_grid(DateTime(2026, 3))), bounds);
     },
   );
+  final panel = find.byKey(const ValueKey('plan-month-panel'));
+  final list = find.byKey(const ValueKey('plan-month-scroll'));
+  Finder cell(DateTime day) =>
+      find.byKey(ValueKey('plan-month-day-${day.toIso8601String()}'));
+  Future<void> expand(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.drag(_heading, const Offset(0, -190));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'empty month expands to the safe area and closes one stop per swipe',
+    (t) async {
+      t.view.padding = const FakeViewPadding(top: 30, bottom: 18);
+      final feb = DateTime(2024, 2, 29);
+      await _openSheet(
+        t,
+        initial: feb,
+        load: (from, to) async => {
+          feb: [
+            PlanAgendaEntry(
+              id: 'daily',
+              title: 'Nudge',
+              at: feb,
+              kind: PlanEntryKind.dailyNudge,
+              isOptional: true,
+            ),
+          ],
+        },
+      );
+      await t.pumpAndSettle();
+      final compact = t.getRect(panel);
+      expect(find.text('Month events'), findsNothing);
+      expect(find.text('Tomorrow'), findsNothing);
+      await t.fling(_viewport, const Offset(0, -180), 950);
+      await t.pumpAndSettle();
+      expect(t.getRect(panel).top, 30);
+      expect(t.getRect(panel).bottom, 782);
+      expect(find.text('No events this month'), findsOneWidget);
+      expect(find.text('Nudge'), findsNothing);
+      await t.fling(_viewport, const Offset(-230, 0), 1000);
+      await t.pumpAndSettle();
+      expect(_month(t), 'March 2024');
+      expect(t.getRect(panel).top, 30);
+      await t.drag(list, const Offset(0, 130));
+      await t.pumpAndSettle();
+      expect(t.getRect(panel), compact);
+      expect(find.text('Month events'), findsNothing);
+      await t.drag(_viewport, const Offset(0, 160));
+      await t.pumpAndSettle();
+      expect(panel, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'jump to current month never selects a day, expanded date tap still returns it',
+    (t) async {
+      final picks = <DateTime?>[];
+      final target = DateTime(2024, 2, 29);
+      await _openSheet(
+        t,
+        initial: DateTime(2023, 12, 12),
+        today: target,
+        picked: picks.add,
+      );
+      await expand(t);
+      await t.tap(find.byTooltip('This month'));
+      await t.pumpAndSettle();
+      expect(_month(t), 'February 2024');
+      expect(picks, isEmpty);
+      expect(find.text('Month events'), findsOneWidget);
+      await t.tap(cell(target));
+      await t.pumpAndSettle();
+      expect(picks, [target]);
+      expect(panel, findsNothing);
+    },
+  );
+
+  testWidgets('partial results, retry and errors never claim an empty month', (
+    t,
+  ) async {
+    final day = DateTime(2026, 1, 20);
+    var reads = 0;
+    await _openSheet(
+      t,
+      initial: day,
+      load: (_, _) async {
+        reads++;
+        if (reads == 1) {
+          throw PlanMonthIncomplete({
+            day: [
+              PlanAgendaEntry(
+                id: '1',
+                title: 'Still available',
+                kind: PlanEntryKind.noteReminder,
+                at: day,
+              ),
+            ],
+          });
+        }
+        if (reads == 2) throw StateError('read failed');
+        return {};
+      },
+    );
+    await expand(t);
+    expect(find.text('Still available'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      expect(find.text('No events this month'), findsNothing);
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('No events this month'), findsOneWidget);
+    expect(reads, 3);
+  });
+
+  testWidgets(
+    'sorted days, boundaries, privacy, statuses and alert markers share a snapshot',
+    (t) async {
+      final day = DateTime(2026, 3, 1);
+      PlanAgendaEntry secret(String id) => PlanAgendaEntry(
+        id: id,
+        title: 'Secret amount',
+        at: day,
+        kind: PlanEntryKind.moduleDue,
+        moduleDue: PlanModuleDue(
+          id: id,
+          moduleId: 'medicine',
+          moduleTitle: 'Medicine',
+          recordKind: 'dose',
+          recordId: id,
+          at: day,
+          kind: 'dose',
+          isSensitive: true,
+          title: 'Secret dose',
+        ),
+      );
+      final due = DateTime(2026, 3, 2, 10);
+      final event = PlanAgendaEntry(
+        id: 'due',
+        title: 'Renew',
+        kind: PlanEntryKind.recurring,
+        at: due,
+      );
+      PlanPrivateGroup? tapped;
+      await _openSheet(
+        t,
+        initial: DateTime(2026, 3, 2),
+        size: const Size(420, 1300),
+        openPrivate: (g) async {
+          tapped = g;
+        },
+        load: (_, _) async => {
+          day: [
+            event,
+            event,
+            PlanAgendaEntry(
+              id: 'other',
+              title: 'Outside',
+              kind: PlanEntryKind.noteReminder,
+              at: DateTime(2026, 4),
+            ),
+            PlanAgendaEntry(
+              id: 'past',
+              title: 'Overdue task',
+              kind: PlanEntryKind.noteReminder,
+              at: DateTime(2026, 3, 1, 13),
+              isOverdue: true,
+            ),
+            PlanAgendaEntry(
+              id: 'alert',
+              title: 'Heads up',
+              kind: PlanEntryKind.recurring,
+              at: DateTime(2026, 3, 1, 10),
+              isAdvanceAlert: true,
+              actualDueAt: due,
+            ),
+            secret('a'),
+            secret('b'),
+            PlanAgendaEntry(
+              id: 'completed',
+              title: 'Checked off',
+              kind: PlanEntryKind.noteReminder,
+              at: DateTime(2026, 3, 1, 11),
+              isDone: true,
+            ),
+          ],
+        },
+      );
+      await expand(t);
+      expect(find.textContaining('Secret'), findsNothing);
+      expect(find.text('Outside'), findsNothing);
+      expect(find.text('Renew'), findsOneWidget);
+      expect(find.text('All day'), findsOneWidget);
+      expect(find.textContaining('Advance alert'), findsOneWidget);
+      expect(find.textContaining('Overdue'), findsNWidgets(2));
+      expect(find.textContaining('Done'), findsOneWidget);
+      expect(t.widget<Semantics>(cell(day)).properties.label, endsWith(', 4'));
+      final titles = [
+        'Medicine',
+        'Heads up',
+        'Checked off',
+        'Overdue task',
+        'Renew',
+      ];
+      final y = titles
+          .map((title) => t.getCenter(find.text(title)).dy)
+          .toList();
+      expect(y, orderedEquals(y.toList()..sort()));
+      await t.tap(find.text('Medicine'));
+      await t.pumpAndSettle();
+      expect(tapped?.count, 2);
+    },
+  );
+
+  testWidgets(
+    'dense agenda is lazy, scroll wins, returning from details reloads without a jump',
+    (t) async {
+      final day = DateTime(2026, 12, 15);
+      var reads = 0;
+      String? opened;
+      final back = Completer<void>();
+      await _openSheet(
+        t,
+        initial: day,
+        load: (_, _) async {
+          reads++;
+          return {
+            day: List.generate(
+              2000,
+              (i) => PlanAgendaEntry(
+                id: '$i',
+                kind: PlanEntryKind.noteReminder,
+                at: day.add(Duration(seconds: i)),
+                title: 'Event $i v$reads',
+              ),
+            ),
+          };
+        },
+        openEntry: (entry) async {
+          opened = entry.id;
+          await back.future;
+        },
+      );
+      await expand(t);
+      final events = find.textContaining('Event ');
+      expect(events.evaluate().length, inInclusiveRange(1, 30));
+      await t.drag(list, const Offset(0, -480));
+      await t.pumpAndSettle();
+      final controller = t.widget<CustomScrollView>(list).controller!;
+      final offset = controller.offset;
+      expect(offset, greaterThan(200));
+      await t.tap(events.hitTestable().first);
+      await t.pump();
+      expect(opened, isNotNull);
+      back.complete();
+      await t.pumpAndSettle();
+      expect(reads, 2);
+      expect(find.text('Event $opened v2'), findsOneWidget);
+      expect(controller.offset, offset);
+      expect(_month(t), 'December 2026');
+      await t.drag(list, const Offset(0, 900));
+      await t.pumpAndSettle();
+      expect(controller.offset, 0);
+      expect(t.getRect(panel).top, 0);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(t.getRect(panel).top, greaterThan(0));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(panel, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'small RTL screen with large text scrolls through the calendar to the agenda without motion',
+    (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final day = DateTime(2025, 3, 20);
+      await _openSheet(
+        t,
+        initial: day,
+        solar: true,
+        locale: const Locale('fa'),
+        size: const Size(320, 480),
+        textScale: 2,
+        load: (from, to) async {
+          expect(to, day);
+          return {
+            day: [
+              PlanAgendaEntry(
+                id: 'last',
+                title: 'آخرین روز اسفند',
+                at: day,
+                kind: PlanEntryKind.archiveReturn,
+              ),
+            ],
+          };
+        },
+      );
+      await t.pumpAndSettle();
+      expect(cell(day).hitTestable(), findsOneWidget);
+      expect(
+        t.getRect(cell(day)).bottom,
+        lessThanOrEqualTo(t.getRect(panel).bottom),
+      );
+      await expand(t);
+      expect(t.getRect(panel).top, 0);
+      await t.drag(list, const Offset(0, -800));
+      await t.pumpAndSettle();
+      expect(find.text('آخرین روز اسفند').hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets('expanded agenda ignores an older reply after a year change', (
+    t,
+  ) async {
+    final dec = DateTime(2026, 12);
+    final jan = DateTime(2027);
+    final pending = Completer<PlanMonthDays>();
+    PlanMonthDays event(DateTime at, String title) => {
+      at: [
+        PlanAgendaEntry(
+          id: 'moved',
+          title: title,
+          kind: PlanEntryKind.noteReminder,
+          at: at,
+        ),
+      ],
+    };
+    await _openSheet(
+      t,
+      initial: dec,
+      load: (from, _) async =>
+          from == dec ? pending.future : event(jan, 'Rescheduled'),
+    );
+    await t.drag(_viewport, const Offset(0, -180));
+    await t.pump();
+    await t.pump(NexMotion.enter);
+    expect(find.text('Loading events…'), findsOneWidget);
+    expect(find.text('No events this month'), findsNothing);
+    await t.tap(find.byTooltip('Next'));
+    await t.pumpAndSettle();
+    expect(find.text('Rescheduled'), findsOneWidget);
+    pending.complete(event(dec, 'Stale'));
+    await t.pumpAndSettle();
+    expect(_month(t), 'January 2027');
+    expect(find.text('Stale'), findsNothing);
+    expect(find.text('Rescheduled'), findsOneWidget);
+    expect(t.widget<Semantics>(cell(jan)).properties.label, endsWith(', 1'));
+  });
+  testWidgets(
+    'minutes update visible deadlines without querying sources or disturbing details',
+    (t) async {
+      var now = DateTime(2026, 1, 7, 10);
+      final day = DateUtils.dateOnly(now);
+      final due = now.add(const Duration(minutes: 4));
+      var reads = 0;
+      final back = Completer<void>();
+      await _openSheet(
+        t,
+        initial: day,
+        clock: () => now,
+        openEntry: (_) => back.future,
+        load: (_, _) async {
+          reads++;
+          return {
+            day: [
+              PlanAgendaEntry(
+                id: 'one',
+                kind: PlanEntryKind.noteReminder,
+                at: due,
+                title: 'Clock test',
+              ),
+            ],
+          };
+        },
+      );
+      Future<void> advance(int minutes) async {
+        now = now.add(Duration(minutes: minutes));
+        await t.pump(Duration(minutes: minutes));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+      }
+
+      await advance(3);
+      await expand(t);
+      expect(find.textContaining('Overdue'), findsNothing);
+      await advance(2);
+      expect(find.textContaining('Overdue'), findsOneWidget);
+      await t.tap(find.text('Clock test'));
+      await t.pump();
+      await advance(3);
+      expect(reads, 1);
+      back.complete();
+      await t.pumpAndSettle();
+      expect(reads, 2);
+      await advance(24 * 60);
+      expect(reads, 3);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('last day in sixth row can be picked before expanding at 2x', (
+    t,
+  ) async {
+    final day = DateTime(2026, 3, 31);
+    DateTime? picked;
+    await _openSheet(
+      t,
+      initial: DateTime(2026, 3, 1),
+      size: const Size(320, 480),
+      textScale: 2,
+      picked: (day) => picked = day,
+    );
+    await t.pumpAndSettle();
+    expect(cell(day).hitTestable(), findsOneWidget);
+    expect(
+      t.getRect(cell(day)).bottom,
+      lessThanOrEqualTo(t.getRect(panel).bottom + .001),
+    );
+    await t.tap(cell(day));
+    await t.pumpAndSettle();
+    expect(picked, day);
+  });
 }

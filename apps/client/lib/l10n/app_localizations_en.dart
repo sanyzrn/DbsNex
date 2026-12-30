@@ -685,6 +685,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planWeek => 'Week';
 
   @override
+  String get planMonthCurrent => 'This month';
+
+  @override
+  String get planMonthEvents => 'Month events';
+
+  @override
+  String get planMonthExpand => 'Show month events';
+
+  @override
+  String get planMonthCollapse => 'Collapse month events';
+
+  @override
+  String get planMonthEmpty => 'No events this month';
+
+  @override
+  String get planMonthIncomplete => 'Some events could not be loaded.';
+
+  @override
+  String get planMonthAllDay => 'All day';
+
+  @override
+  String get planMonthPast => 'Past';
+
+  @override
+  String get planMonthLoading => 'Loading events…';
+
+  @override
   String get planMonth => 'Month';
 
   @override

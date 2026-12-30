@@ -20,6 +20,8 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   required DateTime from,
   required DateTime to,
   DateTime? now,
+  VoidCallback? onIncomplete,
+  bool forMonth = false,
 }) async {
   final at = now ?? DateTime.now();
   final modules = [
@@ -28,14 +30,23 @@ Future<List<PlanModuleDue>> nexLoadPlanModuleDues(
   ];
   final rawResults = await Future.wait([
     for (final module in modules)
-      _safeReadModule(services, module, from, to, at),
+      _safeReadModule(services, module, from, to, at, forMonth: forMonth),
   ]);
   final persian = l10n.localeName.startsWith('fa');
   final out = <PlanModuleDue>[];
   for (var i = 0; i < modules.length; i++) {
-    final (:dues, failed: _) = rawResults[i];
+    final (:dues, :failed) = rawResults[i];
+    if (failed) onIncomplete?.call();
     if (dues.isEmpty) continue;
-    out.addAll(_projectModuleDues(modules[i], dues, l10n, persian: persian));
+    out.addAll(
+      _projectModuleDues(
+        modules[i],
+        dues,
+        l10n,
+        persian: persian,
+        forMonth: forMonth,
+      ),
+    );
   }
   return out;
 }
@@ -45,15 +56,14 @@ Future<({List<ModuleDue> dues, bool failed})> _safeReadModule(
   NexStoredModule module,
   DateTime from,
   DateTime to,
-  DateTime now,
-) async {
+  DateTime now, {
+  bool forMonth = false,
+}) async {
   try {
-    final list = await module.duesAt(
-      NexModuleStore(services, module.id),
-      from,
-      to,
-      now,
-    );
+    final store = NexModuleStore(services, module.id);
+    final list = forMonth
+        ? await module.monthDues(store, from, to, now)
+        : await module.duesAt(store, from, to, now);
     return (dues: list, failed: false);
   } catch (_) {
     return (dues: const <ModuleDue>[], failed: true);
@@ -65,6 +75,7 @@ List<PlanModuleDue> _projectModuleDues(
   List<ModuleDue> dues,
   AppLocalizations l10n, {
   required bool persian,
+  bool forMonth = false,
 }) {
   final moduleTitle = module.title(l10n);
   final moduleSensitive = nexSensitivePlanModuleIds.contains(module.id);
@@ -74,6 +85,11 @@ List<PlanModuleDue> _projectModuleDues(
     final label =
         module.dueLabel(l10n, due.kind) ?? due.labelFor(persian: persian);
     final sensitive = moduleSensitive || due.private;
+    // These sources store a clock time even when it falls at midnight.
+    final timed =
+        forMonth &&
+        ((module.id == 'medicine' && due.kind == 'dose') ||
+            (module.id == 'parking' && due.kind == 'paid-until'));
     out.add(
       PlanModuleDue(
         id: due.id,
@@ -87,7 +103,7 @@ List<PlanModuleDue> _projectModuleDues(
         title: sensitive ? '' : due.title,
         label: label,
         isSensitive: sensitive,
-        isDateOnly: localAt.hour == 0 && localAt.minute == 0,
+        isDateOnly: !timed && localAt.hour == 0 && localAt.minute == 0,
         done: due.done,
         passes: due.passes,
       ),

@@ -91,4 +91,12 @@ class HabitsModule extends NexStoredModule {
     DateTime to,
     DateTime now,
   ) => habitsHomeDues(store, from, to, now: now);
+
+  @override
+  Future<List<ModuleDue>> monthDues(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to,
+    DateTime now,
+  ) async => (await HabitsShared.load(store)).monthDues(from, to, now);
 }

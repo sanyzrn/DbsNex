@@ -677,6 +677,33 @@ class AppLocalizationsFa extends AppLocalizations {
   String get planWeek => 'هفته';
 
   @override
+  String get planMonthCurrent => 'ماه جاری';
+
+  @override
+  String get planMonthEvents => 'رویدادهای ماه';
+
+  @override
+  String get planMonthExpand => 'نمایش رویدادهای ماه';
+
+  @override
+  String get planMonthCollapse => 'جمع کردن رویدادهای ماه';
+
+  @override
+  String get planMonthEmpty => 'این ماه رویدادی ندارد';
+
+  @override
+  String get planMonthIncomplete => 'بعضی رویدادها بارگذاری نشدند.';
+
+  @override
+  String get planMonthAllDay => 'تمام‌روز';
+
+  @override
+  String get planMonthPast => 'گذشته';
+
+  @override
+  String get planMonthLoading => 'در حال دریافت رویدادها…';
+
+  @override
   String get planMonth => 'ماه';
 
   @override

@@ -2,34 +2,47 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
-
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:nex_core/nex_core.dart' show NoteRepeat;
 import 'package:nex_ui/nex_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../platform/display_date.dart';
+import '../../platform/nex_services.dart';
+import '../due_label.dart';
 import '../nex_dialog.dart';
-import '../nex_shelf.dart';
+import '../nex_shelf.dart' show NexHue;
 import '../plan_calendar_model.dart';
+import 'planner_entry_style.dart';
 import 'planner_logic.dart';
+import 'planner_module_loader.dart';
 
-/// Expandable month calendar sheet used as a navigation compass rather than a
-/// dominant top block.
+part 'planner_month_data.dart';
+part 'planner_month_agenda.dart';
+part 'planner_month_panel.dart';
+
+/// Only choosing a day returns a date to Plan.
 Future<DateTime?> nexShowPlannerMonthSheet(
   BuildContext context, {
+  NexServices? services,
+  DateTime Function()? clock,
+  Future<void> Function(PlanAgendaEntry)? openEntry,
+  Future<void> Function(PlanPrivateGroup)? openPrivate,
   required DateTime selectedDay,
   required DateTime today,
   required bool solar,
   required bool showSecondary,
-  required Map<DateTime, List<PlanAgendaEntry>> byDay,
-  required Future<Map<DateTime, List<PlanAgendaEntry>>> Function(
-    DateTime from,
-    DateTime to,
-  )
-  loadMonth,
+  required PlanMonthDays byDay,
+  required Future<PlanMonthDays> Function(DateTime from, DateTime to) loadMonth,
 }) => nexShowSheet<DateTime>(
   context: context,
+  contentHandlesDrag: true,
   builder: (_) => _PlannerMonthSheet(
+    services: services,
+    clock: clock,
+    openEntry: openEntry,
+    openPrivate: openPrivate,
     initialSelected: selectedDay,
     today: today,
     solar: solar,
@@ -41,6 +54,10 @@ Future<DateTime?> nexShowPlannerMonthSheet(
 
 class _PlannerMonthSheet extends StatefulWidget {
   const _PlannerMonthSheet({
+    required this.services,
+    required this.clock,
+    required this.openEntry,
+    required this.openPrivate,
     required this.initialSelected,
     required this.today,
     required this.solar,
@@ -49,22 +66,23 @@ class _PlannerMonthSheet extends StatefulWidget {
     required this.loadMonth,
   });
 
+  final NexServices? services;
+  final DateTime Function()? clock;
+  final Future<void> Function(PlanAgendaEntry)? openEntry;
+  final Future<void> Function(PlanPrivateGroup)? openPrivate;
   final DateTime initialSelected;
   final DateTime today;
   final bool solar;
   final bool showSecondary;
-  final Map<DateTime, List<PlanAgendaEntry>> initialByDay;
-  final Future<Map<DateTime, List<PlanAgendaEntry>>> Function(
-    DateTime from,
-    DateTime to,
-  )
-  loadMonth;
+  final PlanMonthDays initialByDay;
+  final Future<PlanMonthDays> Function(DateTime from, DateTime to) loadMonth;
 
   @override
   State<_PlannerMonthSheet> createState() => _PlannerMonthSheetState();
 }
 
-class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
+class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
+    with WidgetsBindingObserver {
   // One virtual page per month. PageView's native drag and page snapping
   // keep both months at the same height while the next one enters naturally.
   static const _startPage = 12000;
@@ -72,7 +90,15 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
   final PageController _pages = PageController(initialPage: _startPage);
   int _page = _startPage;
   DateTime get _anchor => _monthAt(_page);
-  late Map<DateTime, List<PlanAgendaEntry>> _byDay = widget.initialByDay;
+  PlanMonthDays _byDay = const {};
+  List<_MonthRow>? _agenda;
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  Timer? _debounce, _minute;
+  late DateTime _clockDay;
+  bool _background = false;
+  bool _incomplete = false, _opening = false;
+  final _panel = GlobalKey<_MonthPanelState>();
+  DateTime get _now => widget.clock?.call() ?? widget.today;
   bool _loading = false;
   int _loadGen = 0;
   double _reducedDrag = 0;
@@ -80,15 +106,104 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
   @override
   void initState() {
     super.initState();
-    // The agenda's range may only contain part of the selected month.
+    final (from, to) = _monthBounds(_anchor);
+    _byDay = _monthDays(widget.initialByDay, from, to);
+    WidgetsBinding.instance.addObserver(this);
+    final services = widget.services;
+    if (services != null) {
+      services.preferences.addListener(_invalidate);
+      _subscriptions.addAll([
+        services.planChanges.listen((_) => _invalidate()),
+        services.moduleChanges.listen((_) => _invalidate()),
+        services.libraryRefreshes.listen((_) => _invalidate()),
+        services.cycleChanges.listen((_) => _invalidate()),
+      ]);
+    }
+    if (widget.clock != null) {
+      _clockDay = _now;
+      _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (_opening || _background || !mounted) return;
+        final now = _now;
+        if (!DateUtils.isSameDay(now, _clockDay)) {
+          // A new civil day changes which occurrences modules supply.
+          _clockDay = now;
+          _invalidate();
+        } else if (_panel.currentState?._expanded == true) {
+          // Clock labels and deadlines only. Keep the loaded month and rows.
+          setState(() {});
+        }
+      });
+    }
     unawaited(_loadCurrent());
   }
 
   @override
   void dispose() {
     _loadGen++;
+    WidgetsBinding.instance.removeObserver(this);
+    widget.services?.preferences.removeListener(_invalidate);
+    _minute?.cancel();
+    _debounce?.cancel();
+    for (final sub in _subscriptions) {
+      unawaited(sub.cancel());
+    }
     _pages.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _background = state != AppLifecycleState.resumed;
+    if (_background) {
+      _debounce?.cancel();
+    } else {
+      _clockDay = _now;
+      _invalidate();
+    }
+  }
+
+  void _invalidate() {
+    // Returning from details or resuming performs one fresh read.
+    if (!mounted || _opening || _background) return;
+    ++_loadGen;
+    _debounce?.cancel();
+    if (!_loading) setState(() => _loading = true);
+    _debounce = Timer(NexMotion.fast, () {
+      if (mounted) unawaited(_loadCurrent());
+    });
+  }
+
+  Future<void> _open(_MonthRow row) async {
+    if (_opening || _loading) return;
+    _opening = true;
+    try {
+      if (row.group case final group?) {
+        await widget.openPrivate?.call(group);
+      } else {
+        await widget.openEntry?.call(row.entry!);
+      }
+    } finally {
+      _opening = false;
+      if (mounted && !_background) await _loadCurrent();
+    }
+  }
+
+  void _currentMonth() {
+    if (!_pages.hasClients) return;
+    int number(DateTime d) {
+      if (!widget.solar) return d.year * 12 + d.month;
+      final p = nexPersianDate(d);
+      return p.year * 12 + p.month;
+    }
+
+    final delta = number(_now) - number(widget.initialSelected);
+    final target = (_startPage + delta).clamp(0, _pageCount - 1);
+    if ((target - _page).abs() == 1) {
+      _step(target - _page);
+    } else {
+      _pages.jumpToPage(target);
+    }
+    _panel.currentState?.resetScroll();
   }
 
   DateTime _monthAt(int page) {
@@ -146,32 +261,39 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
 
   void _onPageChanged(int page) {
     if (page == _page) return;
-    setState(() => _page = page);
+    _panel.currentState?.resetScroll();
+    setState(() {
+      _page = page;
+      _byDay = const {};
+      _agenda = null;
+      _incomplete = false;
+    });
     unawaited(_loadCurrent());
   }
 
   Future<void> _loadCurrent() async {
+    _debounce?.cancel();
     final gen = ++_loadGen;
     final (from, to) = _monthBounds(_anchor);
-    setState(() => _loading = true);
+    if (!_loading) setState(() => _loading = true);
+    var failed = false;
+    PlanMonthDays loaded;
     try {
-      final loaded = await widget.loadMonth(from, to);
-      if (!mounted || gen != _loadGen) return;
-      setState(() {
-        // Replace the loaded range, including dates whose entries were
-        // removed since the original agenda snapshot. Older async reads may
-        // never overwrite the newly selected page or its loading state.
-        _byDay = {
-          for (final entry in _byDay.entries)
-            if (entry.key.isBefore(from) || entry.key.isAfter(to))
-              entry.key: entry.value,
-          ...loaded,
-        };
-        _loading = false;
-      });
+      loaded = await widget.loadMonth(from, to);
+    } on PlanMonthIncomplete catch (partial) {
+      failed = true;
+      loaded = partial.days;
     } catch (_) {
-      if (mounted && gen == _loadGen) setState(() => _loading = false);
+      failed = true;
+      loaded = const {};
     }
+    if (!mounted || gen != _loadGen) return;
+    setState(() {
+      _byDay = _monthDays(loaded, from, to);
+      _agenda = null;
+      _loading = false;
+      _incomplete = failed;
+    });
   }
 
   @override
@@ -195,117 +317,117 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
         : null;
     final narrow = MaterialLocalizations.of(context).narrowWeekdays;
     final firstIndex = widget.solar ? 6 : 1;
-    final today = DateUtils.dateOnly(widget.today);
+    final today = DateUtils.dateOnly(_now);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        NexSpacing.md,
-        NexSpacing.xs,
-        NexSpacing.md,
-        NexSpacing.lg,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final scaler = MediaQuery.textScalerOf(context);
+    final rowHeight = _rowHeight(theme, scaler);
+    final weekHeight = math.max(
+      20.0,
+      scaler.scale(theme.textTheme.labelSmall?.fontSize ?? 12) * 1.6,
+    );
+    return _MonthPanel(
+      key: _panel,
+      gridHeight: rowHeight * 6 + weekHeight + NexSpacing.sm,
+      header: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    monthTitle,
+                    key: const ValueKey('plan-month-heading'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  if (secondaryHint != null)
                     Text(
-                      monthTitle,
-                      key: const ValueKey('plan-month-heading'),
+                      secondaryHint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    if (secondaryHint != null)
-                      Text(
-                        secondaryHint,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-              IconButton(
-                tooltip: l10n.planPreviousPeriod,
-                icon: const Icon(Icons.navigate_before),
-                onPressed: () => _step(-1),
-              ),
-              IconButton(
-                tooltip: l10n.planNextPeriod,
-                icon: const Icon(Icons.navigate_next),
-                onPressed: () => _step(1),
-              ),
-            ],
-          ),
-          const SizedBox(height: NexSpacing.sm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ActionChip(
-                  label: Text(l10n.plannerJumpToToday),
-                  onPressed: () => Navigator.pop(context, today),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                ActionChip(
-                  label: Text(l10n.remindDayTomorrow),
-                  onPressed: () => Navigator.pop(
-                    context,
-                    DateTime(today.year, today.month, today.day + 1),
-                  ),
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                ActionChip(
-                  label: Text(l10n.plannerNextWeekJump),
-                  onPressed: () => Navigator.pop(
-                    context,
-                    DateTime(today.year, today.month, today.day + 7),
-                  ),
-                ),
-              ],
             ),
           ),
-          const SizedBox(height: NexSpacing.xs),
-          // Reserved whether loading or idle; async completion cannot resize
-          // the sheet or move the weekday and date rows by a pixel.
-          SizedBox(
-            key: const ValueKey('plan-month-loading-slot'),
-            height: NexSpacing.xs,
-            child: _loading
-                ? LinearProgressIndicator(
-                    minHeight: NexSpacing.xs,
-                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
-                  )
-                : null,
+          IconButton(
+            key: const ValueKey('plan-month-current'),
+            tooltip: l10n.planMonthCurrent,
+            icon: const Icon(Icons.today_outlined, size: 20),
+            onPressed: _currentMonth,
           ),
-          const SizedBox(height: NexSpacing.sm),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      narrow[(firstIndex + i) % 7],
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
+          IconButton(
+            tooltip: l10n.planPreviousPeriod,
+            icon: const Icon(Icons.navigate_before),
+            onPressed: () => _step(-1),
+          ),
+          IconButton(
+            tooltip: l10n.planNextPeriod,
+            icon: const Icon(Icons.navigate_next),
+            onPressed: () => _step(1),
+          ),
+        ],
+      ),
+      loading: _loading,
+      incomplete: _incomplete,
+      retry: () => unawaited(_loadCurrent()),
+      calendar: (available) {
+        final week = math.min(weekHeight, math.max(20.0, available * .09));
+        final row = math.min(
+          rowHeight,
+          math.max(40.0, (available - week - NexSpacing.sm) / 6),
+        );
+        return Column(
+          children: [
+            const SizedBox(height: NexSpacing.xs),
+            SizedBox(
+              height: week,
+              child: Row(
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            narrow[(firstIndex + i) % 7],
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: NexSpacing.xs),
-          _monthViewport(context, today: today, persian: persian),
-        ],
+                ],
+              ),
+            ),
+            const SizedBox(height: NexSpacing.xs),
+            _monthViewport(
+              context,
+              today: today,
+              persian: persian,
+              rowHeight: row,
+            ),
+          ],
+        );
+      },
+      agenda: () => _MonthAgenda(
+        rows: _agenda ??= _monthRows(_byDay),
+        loading: _loading,
+        incomplete: _incomplete,
+        now: _now,
+        solar: widget.solar,
+        onOpen: _open,
+        retry: () => unawaited(_loadCurrent()),
       ),
     );
   }
@@ -324,13 +446,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     );
   }
 
-  Widget _monthViewport(
-    BuildContext context, {
-    required DateTime today,
-    required bool persian,
-  }) {
-    final theme = Theme.of(context);
-    final scaler = MediaQuery.textScalerOf(context);
+  double _rowHeight(ThemeData theme, TextScaler scaler) {
     final scaled = scaler.scale(theme.textTheme.titleSmall?.fontSize ?? 14);
     double lineHeight(TextStyle style) =>
         scaler.scale(style.fontSize ?? 13) * (style.height ?? 1.4);
@@ -341,10 +457,18 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
             : 0);
     // Keep the existing six-row viewport unless larger accessibility text
     // needs more room for both dates and the agenda indicator.
-    final rowHeight = math.max(
+    return math.max(
       nexMinTapTarget + NexSpacing.xs,
       math.max(scaled * 1.5 + NexSpacing.lg, dateHeight + NexSpacing.md),
     );
+  }
+
+  Widget _monthViewport(
+    BuildContext context, {
+    required DateTime today,
+    required bool persian,
+    required double rowHeight,
+  }) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final pages = PageView.builder(
       controller: _pages,
@@ -427,6 +551,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
                         ),
                         isToday: DateUtils.isSameDay(day, today),
                         load: planDayLoad(_byDay[day] ?? const []),
+                        hasAlert:
+                            _byDay[day]?.any((e) => e.isAdvanceAlert) ?? false,
                         persian: persian,
                       ),
                     );
@@ -445,6 +571,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
     required bool isSelected,
     required bool isToday,
     required PlanDayLoad load,
+    required bool hasAlert,
     required bool persian,
   }) {
     if (!inRange) return const SizedBox.expand();
@@ -469,7 +596,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
             PlanLoadLevel.busy => NexHue.amber.on(context),
             PlanLoadLevel.balanced => scheme.primary,
             PlanLoadLevel.light => NexHue.teal.on(context),
-            PlanLoadLevel.free => Colors.transparent,
+            PlanLoadLevel.free =>
+              hasAlert ? scheme.outline : Colors.transparent,
           };
     final bg = isSelected
         ? scheme.primary
@@ -496,6 +624,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
       excludeSemantics: true,
       selected: isSelected,
       label:
+          '${hasAlert ? '${l.planAdvanceAlert}, ' : ''}'
           '${dateLabel(widget.solar)}, '
           '${secondary == null ? '' : '${dateLabel(!widget.solar)}, '}'
           '${nexDigits('${load.totalCount}', persian: persian)}',
@@ -514,30 +643,31 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (secondary == null)
-                number
-              else
-                FittedBox(
+              Flexible(
+                child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       number,
-                      const SizedBox(height: NexSpacing.xs / 2),
-                      Text(
-                        secondary,
-                        key: ValueKey(
-                          'plan-${widget.solar ? 'gregorian' : 'persian'}-${day.toIso8601String()}',
-                        ),
-                        style: _secondaryDayStyle(theme).copyWith(
-                          color: fg.withValues(
-                            alpha: isSelected || isToday ? .88 : .70,
+                      if (secondary != null) ...[
+                        const SizedBox(height: NexSpacing.xs / 2),
+                        Text(
+                          secondary,
+                          key: ValueKey(
+                            'plan-${widget.solar ? 'gregorian' : 'persian'}-${day.toIso8601String()}',
+                          ),
+                          style: _secondaryDayStyle(theme).copyWith(
+                            color: fg.withValues(
+                              alpha: isSelected || isToday ? .88 : .70,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
+              ),
               const SizedBox(height: 2),
               Container(
                 width: 5,
@@ -545,6 +675,9 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: load.totalCount > 0 ? dotColor : Colors.transparent,
+                  border: hasAlert && load.totalCount == 0
+                      ? Border.all(color: dotColor)
+                      : null,
                 ),
               ),
             ],

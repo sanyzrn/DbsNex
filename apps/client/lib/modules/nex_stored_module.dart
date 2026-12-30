@@ -57,6 +57,15 @@ abstract class NexStoredModule extends NexModule {
     DateTime now,
   ) => dues(store, from, to);
 
+  /// Read-only Plan month. A module that summarizes only today's tasks
+  /// for Home can supply recorded history and dated occurrences here.
+  Future<List<ModuleDue>> monthDues(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to,
+    DateTime now,
+  ) => duesAt(store, from, to, now);
+
   /// Two lines for its pinned tile and the facts of its quick view (2.8.5);
   /// null for the tile's plain «open to view». Read on the home screen, so
   /// it is quick and reads only this module's own records.

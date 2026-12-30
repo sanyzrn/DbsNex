@@ -692,6 +692,7 @@ List<ModuleDue> notebookDues(
   DateTime from,
   DateTime to, {
   String kind = 'page',
+  bool includeDone = false,
 }) {
   final first = DateTime(from.year, from.month, from.day);
   final last = DateTime(to.year, to.month, to.day);
@@ -703,7 +704,7 @@ List<ModuleDue> notebookDues(
         // appointment was called off with it.
         if (notebookVisitNoService(record.body) == null)
           if (byKey[record.body['template']] case final template?)
-            if (!template.complete(record.body))
+            if (includeDone || !template.complete(record.body))
               for (final field in template.fields)
                 if (field.due && !field.hidden)
                   if (notebookDay(record.body[field.key]) case final day?)
@@ -715,6 +716,13 @@ List<ModuleDue> notebookDues(
                         at: day,
                         title: template.title(record.body),
                         kind: '${template.key}.${field.key}',
+                        done:
+                            includeDone &&
+                            notebookDueFieldDone(
+                              template,
+                              field.key,
+                              record.body,
+                            ),
                         labelEn: field.en,
                         labelFa: field.fa,
                         private: true,

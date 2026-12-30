@@ -163,6 +163,8 @@ A reminder brings one note back at the time you choose, once or repeating. A one
 
 ## Plan
 
+Swipe up on the month calendar to see events grouped by day. Tap an event for details or a day to return to Plan. The calendar icon returns to the current month without selecting a date. At the top of the list, swipe down to collapse the calendar and again to close it.
+
 Use Undo after marking a reminder done or moving overdue items. A reminder set to remove its note is restored with the note. Items changed since the move are skipped. In either month view, turn on the secondary calendar to see the other date below each day. Solar Hijri dates use Persian digits and Gregorian dates use Western digits.
 
 Each active card shows the time remaining and its exact next date and time, including hourly repeats that also show today's progress. Amounts and snooze status appear when set. Countdowns refresh once a minute while Nex is in the foreground; paused items have no running countdown.

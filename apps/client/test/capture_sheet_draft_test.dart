@@ -196,7 +196,10 @@ void main() {
     WidgetTester tester,
     bool Function() finished,
   ) async {
-    for (var i = 0; i < 80 && !finished(); i++) {
+    // A real fsync can outlast 80 short polls on a busy runner. Bound the
+    // wait by elapsed wall time and exit as soon as the route settles.
+    final elapsed = Stopwatch()..start();
+    while (!finished() && elapsed.elapsed < const Duration(seconds: 5)) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );

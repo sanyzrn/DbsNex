@@ -90,6 +90,8 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
   (DateTime, DateTime, int)? _requestedNotesRange;
   int _dataRevision = 0;
   int _coreLoadGen = 0;
+  // Only a completed read of the latest generation can seed the month.
+  int _resolvedCoreGen = -1;
   int _rangeLoadGen = 0;
   Object? _byDayCacheKey;
   Map<DateTime, List<PlanAgendaEntry>>? _byDayCache;
@@ -220,6 +222,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       ).wait;
       if (!mounted || gen != _coreLoadGen) return;
       setState(() {
+        _resolvedCoreGen = gen;
         _commitments = commitments;
         _scheduledNotes = scheduled;
         _notes = notes;

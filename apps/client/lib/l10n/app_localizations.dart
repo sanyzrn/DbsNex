@@ -1134,6 +1134,60 @@ abstract class AppLocalizations {
   /// **'Week'**
   String get planWeek;
 
+  /// No description provided for @planMonthCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get planMonthCurrent;
+
+  /// No description provided for @planMonthEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Month events'**
+  String get planMonthEvents;
+
+  /// No description provided for @planMonthExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show month events'**
+  String get planMonthExpand;
+
+  /// No description provided for @planMonthCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse month events'**
+  String get planMonthCollapse;
+
+  /// No description provided for @planMonthEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No events this month'**
+  String get planMonthEmpty;
+
+  /// No description provided for @planMonthIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some events could not be loaded.'**
+  String get planMonthIncomplete;
+
+  /// No description provided for @planMonthAllDay.
+  ///
+  /// In en, this message translates to:
+  /// **'All day'**
+  String get planMonthAllDay;
+
+  /// No description provided for @planMonthPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Past'**
+  String get planMonthPast;
+
+  /// No description provided for @planMonthLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading events…'**
+  String get planMonthLoading;
+
   /// No description provided for @planMonth.
   ///
   /// In en, this message translates to:

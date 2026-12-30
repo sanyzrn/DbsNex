@@ -539,40 +539,36 @@ extension _PlanHubActions on _PlanHubState {
     Map<DateTime, List<PlanAgendaEntry>> byDay,
   ) async {
     final l10n = AppLocalizations.of(context);
+    // Reuse the two unbounded Plan sources only for the first read.
+    final openingGen = _coreLoadGen;
+    var useInitial =
+        _loadedOnce && !_notesFailed && _resolvedCoreGen == openingGen;
     final picked = await nexShowPlannerMonthSheet(
       context,
       selectedDay: _selected,
       today: _today,
       solar: _solar,
       showSecondary: _showSecondary,
-      byDay: byDay,
-      loadMonth: (from, to) async {
-        final (notes, monthModuleDues) = await (
-          widget.services.planNotes(
-            from,
-            DateTime(to.year, to.month, to.day + 1),
-          ),
-          nexLoadPlanModuleDues(
-            widget.services,
-            l10n,
-            from: from,
-            to: to,
-            now: _now,
-          ),
-        ).wait;
-        return buildPlanCalendarEntries(
-          PlanCalendarData(
-            commitments: _commitments,
-            moduleDues: monthModuleDues,
-            scheduledNotes: _scheduledNotes,
-            reminderNotes: notes,
-            archiveReturns: notes,
-            dailyNudgeEnabled: widget.services.preferences.dailyNudge,
-            dailyNudgeMinutes: widget.services.preferences.dailyNudgeMinutes,
-          ),
+      byDay: useInitial ? byDay : const {},
+      services: widget.services,
+      clock: () => _now,
+      openEntry: _openEntry,
+      openPrivate: _openPrivateGroup,
+      loadMonth: (from, to) {
+        final initial = useInitial && openingGen == _coreLoadGen
+            ? PlanCalendarData(
+                commitments: _commitments,
+                scheduledNotes: _scheduledNotes,
+              )
+            : null;
+        useInitial = false;
+        return loadPlannerMonth(
+          widget.services,
+          l10n,
           from: from,
           to: to,
           now: _now,
+          initial: initial,
         );
       },
     );
