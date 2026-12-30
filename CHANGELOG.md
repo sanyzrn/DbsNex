@@ -4,15 +4,18 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- Keep saving notes while search updates its index. Long timelines load older notes with fewer interruptions.
-- Home opens sooner during search index updates. Returning from Settings and refreshing the daily summary take less work on busy timelines.
-- The calendar keeps completed notebook deadlines and logged doses after schedule edits, and shows midnight parking expirations at 00:00.
-- Swipe up on the Plan calendar to see the whole month’s events. Open details without losing your place, or tap a date to go straight to that day.
-- In the time view, folders appear alongside notes. Hold a folder to manage it. Search, filters and grouping by tag or type show individual notes. Undo a move or deletion to restore the previous layout.
-- Undo keeps later moves intact. Folder previews are clearer with large text, short grid rows stay compact, and large folders reopen faster. Copying, sharing or adding a tag ends selection after success.
-- Restoring a note from Trash keeps it on Home even if you later undo a folder deletion. Folder previews and pages now sort closely timed notes correctly, and grid rows inside folders fit their content.
-- Undo completed reminders and bulk moves in Plan. Later edits are preserved.
-- Home cards keep the full time label. Photo and video corners are rounded. Save to device appears for available files and code snippets. Both month views can show the second calendar below each day. Home layout previews stay undimmed while you change the layout or theme.
+## v2.15.0
+
+- **Search and note capture** — Keep saving notes while search updates its index. Long timelines load older notes with fewer interruptions.
+- **Faster Home** — Home opens sooner during search index updates. Returning from Settings and refreshing the daily summary take less work on busy timelines.
+- **Calendar history** — The calendar keeps completed notebook deadlines and logged doses after schedule edits, and shows midnight parking expirations at 00:00.
+- **Monthly agenda** — Swipe up on the Plan calendar to see the whole month’s events. Open details without losing your place, or tap a date to go straight to that day.
+- **Home folders** — In the time view, folders appear alongside notes. Hold a folder to manage it. Search, filters and grouping by tag or type show individual notes. Undo a move or deletion to restore the previous layout.
+- **Folder actions and previews** — Undo keeps later moves intact. Folder previews are clearer with large text, short grid rows stay compact, and large folders reopen faster. Copying, sharing or adding a tag ends selection after success.
+- **Folder restore and layout** — Restoring a note from Trash keeps it on Home even if you later undo a folder deletion. Folder previews and pages now sort closely timed notes correctly, and grid rows inside folders fit their content.
+- **Plan Undo** — Undo completed reminders and bulk moves in Plan. Later edits are preserved.
+- **Home and media polish** — Home cards keep the full time label. Photo and video corners are rounded. Save to device appears for available files and code snippets. Both month views can show the second calendar below each day. Home layout previews stay undimmed while you change the layout or theme.
+- **Performance** — Opening the app, loading older notes, switching pages and opening note details take less work, including when Landscape and blur effects are enabled.
 
 ## v2.14.4
 
