@@ -4,6 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Home folders** — Tap the round folder icon to select it without losing the preview. Swipe to pin or delete. A date group with folders lets you choose whether to keep their contents.
+- **Plan calendar** — Larger day numbers and saved filters make a busy month easier to read. Recurring payments show their titles while amounts stay hidden.
+
 ## v2.15.0
 
 - **Search and note capture** — Keep saving notes while search updates its index. Long timelines load older notes with fewer interruptions.

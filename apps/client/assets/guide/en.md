@@ -87,7 +87,7 @@ All collapsed cards share the selected density’s height at the current text si
 
 **Home folders.** Hold a card or open More actions and choose **Add to folder**. To move several notes together, select them and tap **Folder**. A note belongs to one folder at a time. Folders appear alongside notes in the time view. Search, filters and grouping by tag or type show the original notes. For a long destination list, search by folder name. Tap Undo to reverse a move. Tags, threads and individual pins stay with it.
 
-Hold a folder or open its menu to rename or pin it, set or clear its cover, or sort by time or type. Sorting by type becomes available when the folder contains different kinds of notes. Choose **Remove from folder** to return selected items to Home. An empty folder stays until you delete it.
+Hold a folder or open its menu to rename or pin it, set or clear its cover, or sort by time or type. Sorting by type becomes available when the folder contains different kinds of notes. Choose **Remove from folder** to return selected items to Home. An empty folder stays until you delete it. Tap the round folder icon to select it, or tap the rest of the card to open it. When deleting a group, you can keep the contents of its folders. Separate notes in that group go to Trash after confirmation.
 
 **Delete folder only** keeps each note in its current state. **Delete folder and items** moves all remaining members to Trash after confirmation, including archived and scheduled notes. Only Undo can bring back the deleted folder. Restoring a note from Trash returns it to its original folder if that folder still exists. Folder layout is local to this device and included in database backups. It does not sync across devices.
 
@@ -163,7 +163,7 @@ A reminder brings one note back at the time you choose, once or repeating. A one
 
 ## Plan
 
-Swipe up on the month calendar to see events grouped by day. Tap an event for details or a day to return to Plan. The calendar icon returns to the current month without selecting a date. At the top of the list, swipe down to collapse the calendar and again to close it.
+Swipe up on the month calendar to see events grouped by day. Tap an event for details or a day to return to Plan. The calendar icon returns to the current month without selecting a date. At the top of the list, swipe down to collapse the calendar and again to close it. Open **Filters** in the calendar and check the sources you want to see. Tap **Save** to update both the day dots and the monthly list. Hiding a source leaves its reminders and schedules active.
 
 Use Undo after marking a reminder done or moving overdue items. A reminder set to remove its note is restored with the note. Items changed since the move are skipped. In either month view, turn on the secondary calendar to see the other date below each day. Solar Hijri dates use Persian digits and Gregorian dates use Western digits.
 
