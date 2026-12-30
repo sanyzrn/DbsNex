@@ -223,7 +223,13 @@ class _MonthAgenda extends StatelessWidget {
         : nexPlanEntryColor(context, entry!);
     final title =
         group?.moduleTitle ??
-        (isPlanEntrySensitive(entry!)
+        // The in-app calendar may show the saved recurring title. Amounts
+        // and protected tool records never enter the displayed text.
+        (isPlanEntrySensitive(entry!) &&
+                !(entry.kind == PlanEntryKind.recurring &&
+                    entry.moduleDue == null &&
+                    entry.commitment != null &&
+                    entry.title.isNotEmpty)
             ? l.plannerPrivateItem
             : nexPlanEntryTitle(l, entry));
     final meta = [

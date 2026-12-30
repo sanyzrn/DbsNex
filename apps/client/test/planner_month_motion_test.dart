@@ -102,7 +102,7 @@ void main() {
     ]) {
       for (final (width, scale) in [(390.0, 1.0), (320.0, 1.6), (320.0, 2.0)]) {
         testWidgets(
-          'month dates are smaller, stacked and separated: ${locale.languageCode} '
+          'month dates have a larger primary and separated secondary: ${locale.languageCode} '
           '$name ${width}dp x$scale',
           (tester) async {
             final day = DateTime(2025, 3, 20);
@@ -144,7 +144,8 @@ void main() {
             );
             final ordinaryStyle = tester.widget<Text>(ordinary).style!;
             expect(ordinaryStyle.color!.a, closeTo(.70, 0.001));
-            expect(mainSize, lessThan(theme.textTheme.titleSmall!.fontSize!));
+            expect(mainSize, theme.textTheme.titleSmall!.fontSize);
+            expect(mainSize, greaterThan(theme.textTheme.bodySmall!.fontSize!));
             expect(subSize, lessThan(mainSize));
             final mainRect = tester.getRect(primary);
             final subRect = tester.getRect(secondary);

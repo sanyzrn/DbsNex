@@ -8,6 +8,8 @@ import 'package:nex_core/nex_core.dart' show NoteRepeat;
 import 'package:nex_ui/nex_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../modules/module_registry.dart';
+import '../../modules/nex_stored_module.dart';
 import '../../platform/display_date.dart';
 import '../../platform/nex_services.dart';
 import '../due_label.dart';
@@ -21,6 +23,7 @@ import 'planner_module_loader.dart';
 part 'planner_month_data.dart';
 part 'planner_month_agenda.dart';
 part 'planner_month_panel.dart';
+part 'planner_month_filters.dart';
 
 /// Only choosing a day returns a date to Plan.
 Future<DateTime?> nexShowPlannerMonthSheet(
@@ -90,7 +93,53 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
   final PageController _pages = PageController(initialPage: _startPage);
   int _page = _startPage;
   DateTime get _anchor => _monthAt(_page);
+  late Set<String> _hidden;
+  PlanMonthDays _loaded = const {};
   PlanMonthDays _byDay = const {};
+
+  void _project(PlanMonthDays days) {
+    _loaded = days;
+    _byDay = _visibleMonth(days, _hidden);
+    _agenda = null;
+  }
+
+  bool _savingFilters = false;
+
+  Future<void> _filters() async {
+    await nexShowSheet<void>(
+      context: context,
+      builder: (_) => _MonthFilters(
+        services: widget.services!,
+        hidden: _hidden,
+        onSave: _saveFilters,
+      ),
+    );
+  }
+
+  // The editor can be dismissed before the write completes. Project the
+  // latest loaded month here, independently of the editor's route result.
+  Future<bool> _saveFilters(Set<String> choices) async {
+    if (!mounted || _savingFilters) return false;
+    final hidden = Set<String>.unmodifiable(choices);
+    setState(() => _savingFilters = true);
+    var saved = false;
+    try {
+      saved = await widget.services!.preferences.setHiddenMonthSources(hidden);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingFilters = false;
+          if (saved) {
+            _hidden = hidden;
+            _project(_loaded);
+          }
+        });
+        if (saved) _panel.currentState?.resetScroll();
+      }
+    }
+    return saved;
+  }
+
   List<_MonthRow>? _agenda;
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Timer? _debounce, _minute;
@@ -107,7 +156,8 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
   void initState() {
     super.initState();
     final (from, to) = _monthBounds(_anchor);
-    _byDay = _monthDays(widget.initialByDay, from, to);
+    _hidden = widget.services?.preferences.hiddenMonthSources ?? const {};
+    _project(_monthDays(widget.initialByDay, from, to));
     WidgetsBinding.instance.addObserver(this);
     final services = widget.services;
     if (services != null) {
@@ -264,8 +314,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
     _panel.currentState?.resetScroll();
     setState(() {
       _page = page;
-      _byDay = const {};
-      _agenda = null;
+      _project(const {});
       _incomplete = false;
     });
     unawaited(_loadCurrent());
@@ -289,8 +338,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
     }
     if (!mounted || gen != _loadGen) return;
     setState(() {
-      _byDay = _monthDays(loaded, from, to);
-      _agenda = null;
+      _project(_monthDays(loaded, from, to));
       _loading = false;
       _incomplete = failed;
     });
@@ -358,6 +406,17 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
               ),
             ),
           ),
+          if (widget.services != null)
+            IconButton(
+              key: const ValueKey('plan-month-filters'),
+              tooltip: l10n.filters,
+              icon: Badge(
+                isLabelVisible: _hidden.isNotEmpty,
+                backgroundColor: scheme.primary,
+                child: const Icon(Icons.tune_rounded, size: 20),
+              ),
+              onPressed: _savingFilters ? null : _filters,
+            ),
           IconButton(
             key: const ValueKey('plan-month-current'),
             tooltip: l10n.planMonthCurrent,
@@ -432,10 +491,9 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
     );
   }
 
-  // The monthly grid uses smaller date numerals than the surrounding
-  // headings; the secondary calendar is a quiet second line, not a second
-  // number competing for the width of the same seven-column cell.
-  TextStyle _primaryDayStyle(ThemeData theme) => theme.textTheme.bodySmall!;
+  // Keep the main numeral prominent within the existing six-row grid.
+  TextStyle _primaryDayStyle(ThemeData theme) =>
+      theme.textTheme.titleSmall!.copyWith(height: 18 / 16);
 
   TextStyle _secondaryDayStyle(ThemeData theme) {
     final style = theme.textTheme.labelSmall!;

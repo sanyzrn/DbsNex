@@ -282,6 +282,14 @@ mixin _AppearancePreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  // Private to the month sheet. Changing visibility must not invalidate
+  // the Plan loader, Home or any notification schedules.
+  Set<String> get hiddenMonthSources =>
+      _prefs.getStringList('plan.month.hiddenSources')?.toSet() ?? {};
+
+  Future<bool> setHiddenMonthSources(Set<String> hidden) =>
+      _prefs.setStringList('plan.month.hiddenSources', hidden.toList()..sort());
+
   /// Subtle secondary calendar hint (e.g. Gregorian beside Jalali in Plan).
   /// Enabled by default so people switching between both calendars see both.
   bool get showSecondaryCalendar =>

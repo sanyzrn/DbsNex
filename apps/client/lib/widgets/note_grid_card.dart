@@ -465,7 +465,7 @@ class _Top extends StatelessWidget {
       children: [
         NexCardPart.mark.wrap(
           context,
-          _Mark(
+          NexCardPickMark(
             note: note,
             tint: tint,
             size: disc,
@@ -673,9 +673,10 @@ class _Foot extends StatelessWidget {
 }
 
 /// The round mark: the kind's icon on a light disc, a tick while picked.
-class _Mark extends StatelessWidget {
-  const _Mark({
-    required this.note,
+class NexCardPickMark extends StatelessWidget {
+  const NexCardPickMark({
+    super.key,
+    required Note this.note,
     required this.tint,
     required this.size,
     required this.selected,
@@ -684,21 +685,36 @@ class _Mark extends StatelessWidget {
     required this.onTap,
     required this.orbitStrings,
     required this.orbitGround,
-  });
+  }) : folderId = null;
 
-  final Note note;
+  const NexCardPickMark.folder({
+    super.key,
+    required String this.folderId,
+    required this.tint,
+    required this.size,
+    required this.selected,
+    required this.ringing,
+    required this.label,
+    required this.onTap,
+  }) : note = null,
+       orbitStrings = null,
+       orbitGround = null;
+
+  final String? folderId;
+  final Note? note;
   final Color tint;
   final double size;
   final bool? selected;
   final bool ringing;
   final String label;
   final VoidCallback? onTap;
-  final NexCardStrings orbitStrings;
+  final NexCardStrings? orbitStrings;
   final Color? orbitGround;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final note = this.note;
     final picked = selected ?? false;
     final icon = picked
         ? Icons.check_rounded
@@ -706,6 +722,8 @@ class _Mark extends StatelessWidget {
         ? Icons.notifications_active_rounded
         // The site has its own mark by its name below. This is the link
         // selection control, so it keeps the link glyph.
+        : note == null
+        ? Icons.folder_rounded
         : note.type == NoteType.link
         ? nexNoteTypeIcon(note.type.wireName)
         : null;
@@ -721,7 +739,7 @@ class _Mark extends StatelessWidget {
           : null,
     );
     final glyph = icon == null
-        ? NexNoteCardGlyph(note, size: glyphSize, color: ink)
+        ? NexNoteCardGlyph(note!, size: glyphSize, color: ink)
         : Icon(icon, size: glyphSize, color: ink);
     // Avoid allocating an AnimationController + Ticker for every grid card
     // scrolled into view when selection mode is inactive.
@@ -741,8 +759,8 @@ class _Mark extends StatelessWidget {
           );
     final markedDisc = switch (orbitGround) {
       final ground? => NexNoteMarkerOrbit(
-        note: note,
-        strings: orbitStrings,
+        note: note!,
+        strings: orbitStrings!,
         backgroundColor: ground,
         side: size,
         child: disc,
@@ -758,7 +776,9 @@ class _Mark extends StatelessWidget {
       selected: picked,
       label: label,
       child: InkResponse(
-        key: ValueKey('note-pick-${note.id}'),
+        key: ValueKey(
+          note == null ? 'folder-pick-$folderId' : 'note-pick-${note.id}',
+        ),
         onTap: tap,
         customBorder: const CircleBorder(),
         radius: target / 2 + 2,
