@@ -21,10 +21,15 @@ PlanMonthDays _visibleMonth(PlanMonthDays loaded, Set<String> hidden) {
 }
 
 class _MonthFilters extends StatefulWidget {
-  const _MonthFilters({required this.services, required this.hidden});
+  const _MonthFilters({
+    required this.services,
+    required this.hidden,
+    required this.onSave,
+  });
 
   final NexServices services;
   final Set<String> hidden;
+  final Future<bool> Function(Set<String>) onSave;
 
   @override
   State<_MonthFilters> createState() => _MonthFiltersState();
@@ -38,9 +43,9 @@ class _MonthFiltersState extends State<_MonthFilters> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      if (await widget.services.preferences.setHiddenMonthSources(_hidden)) {
+      if (await widget.onSave(_hidden)) {
         if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.pop(context, _hidden);
+          Navigator.pop(context);
         }
         return;
       }

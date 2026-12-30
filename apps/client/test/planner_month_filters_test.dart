@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
@@ -6,8 +8,19 @@ import 'package:nex_client/widgets/plan_calendar_model.dart';
 import 'package:nex_client/widgets/planner/planner_logic.dart';
 import 'package:nex_client/widgets/planner/planner_month_sheet.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/nex_harness.dart';
+
+class _SlowMonthStore extends InMemorySharedPreferencesStore {
+  _SlowMonthStore() : super.withData({});
+  final finish = Completer<void>();
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key.endsWith('plan.month.hiddenSources')) await finish.future;
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   testWidgets(
@@ -136,7 +149,18 @@ void main() {
       expect(key('month-source-parking'), findsNothing);
       await tap(key('month-source-habits'));
       await tap(key('month-source-recurring'));
+      // Dismiss only the filter sheet while the preference write is pending.
+      final previous = SharedPreferencesStorePlatform.instance;
+      final slow = _SlowMonthStore();
+      addTearDown(() => SharedPreferencesStorePlatform.instance = previous);
+      SharedPreferencesStorePlatform.instance = slow;
       await tap(save);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(save, findsNothing);
+      expect(label(), endsWith('4'));
+      slow.finish.complete();
+      await t.pumpAndSettle();
       expect(label(), endsWith('2'));
       expect(find.text('Studio rent'), findsNothing);
       expect(find.text('Water'), findsNothing);

@@ -56,16 +56,17 @@ class _FolderCard extends StatelessWidget {
           ? FolderMiniatures(folder.preview)
           : NexCardCoverFace(cover: folder.cover!, radius: NexRadius.sm),
     );
-    final title = Text(
+    final titleStyle = theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      height: 1.25,
+      color: wash.primaryInk,
+    );
+    Widget title(int lines) => Text(
       folder.name,
-      maxLines: grid ? 2 : 1,
+      maxLines: lines,
       overflow: TextOverflow.ellipsis,
       textDirection: nexDirectionOf(folder.name),
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        height: 1.25,
-        color: wash.primaryInk,
-      ),
+      style: titleStyle,
     );
     Widget caption(String text) => FittedBox(
       fit: BoxFit.scaleDown,
@@ -75,25 +76,58 @@ class _FolderCard extends StatelessWidget {
         style: theme.textTheme.labelSmall?.copyWith(color: wash.muted),
       ),
     );
+
     final content = grid
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        ? LayoutBuilder(
+            builder: (context, bounds) {
+              // Share the mark's row with metadata. Leave two 20 dp rows
+              // plus gutters for thumbnails, even in a short adaptive row.
+              const header = 40.0;
+              const preview = 56.0;
+              final room =
+                  bounds.maxHeight - header - 2 * NexSpacing.xs - preview;
+              final line =
+                  MediaQuery.textScalerOf(context)
+                      .scale(titleStyle?.fontSize ?? 16) *
+                  (titleStyle?.height ?? 1.25);
+              final count = bounds.maxWidth < header + 48
+                  ? nexDigits(
+                      '${folder.visible.length}',
+                      persian:
+                          Localizations.localeOf(context).languageCode == 'fa',
+                    )
+                  : label;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  mark,
-                  if (metrics.showKind) ...[
-                    const SizedBox(width: NexSpacing.sm),
-                    Expanded(child: caption(label)),
-                  ],
+                  SizedBox(
+                    height: header,
+                    child: Row(
+                      children: [
+                        mark,
+                        const SizedBox(width: NexSpacing.xs),
+                        Expanded(
+                          child: metrics.showKind
+                              ? Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Flexible(child: caption(count)),
+                                    Flexible(child: caption(age)),
+                                  ],
+                                )
+                              : caption(count),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: NexSpacing.xs),
+                  Expanded(child: SizedBox.expand(child: art)),
+                  const SizedBox(height: NexSpacing.xs),
+                  title(room >= 2 * line.ceil() ? 2 : 1),
                 ],
-              ),
-              const SizedBox(height: NexSpacing.xs),
-              Expanded(child: SizedBox.expand(child: art)),
-              const SizedBox(height: NexSpacing.xs),
-              title,
-              caption(metrics.showKind ? age : label),
-            ],
+              );
+            },
           )
         : Row(
             children: [
@@ -104,7 +138,7 @@ class _FolderCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(child: title),
+                    Flexible(child: title(1)),
                     Flexible(child: caption(label)),
                     if (density == NexCardDensity.readable)
                       Flexible(child: caption(age)),

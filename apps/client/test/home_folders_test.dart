@@ -302,6 +302,54 @@ void main() {
       }
     }
   });
+
+  for (final scale in [1.0, 2.0, 2.5]) {
+    testWidgets('small folder grid keeps four previews at scale $scale', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 800);
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final ids = [
+        for (var i = 0; i < 4; i++) (await s.captureText('Member $i'))!.id,
+      ];
+      final f = await create('a', ids);
+      await s.changeFolder(
+        FolderChange(
+          FolderAction.update,
+          f.edit(name: 'مستندات و یادداشت‌های پروژه آزمایشی'),
+        ),
+      );
+      await h.preferences.setLocale('fa');
+      await h.preferences.setTimelineGrid(true);
+      await h.preferences.setShowDaySummary(false);
+      await t.pumpWidget(h.app());
+      final tile = find.byKey(const ValueKey('folder-a'));
+      final art = find.descendant(
+        of: tile,
+        matching: find.byType(FolderMiniatures),
+      );
+      for (final density in [NexCardDensity.compact, NexCardDensity.standard]) {
+        await h.preferences.setCardDensity(density);
+        await t.pumpAndSettle();
+        expect(
+          MediaQuery.textScalerOf(t.element(art)).scale(16),
+          closeTo(16 * scale, .1),
+        );
+        expect(t.widget<FolderMiniatures>(art).samples, hasLength(4));
+        // Two 20 dp rows plus the miniature frame and gutters.
+        expect(
+          t.getSize(art).height,
+          greaterThanOrEqualTo(56),
+          reason: '$density',
+        );
+        expect(t.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('a reminder reveals the grouped card without answering it', (
     tester,
   ) async {

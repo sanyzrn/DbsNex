@@ -103,18 +103,41 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
     _agenda = null;
   }
 
+  bool _savingFilters = false;
+
   Future<void> _filters() async {
-    final services = widget.services!;
-    final result = await nexShowSheet<Set<String>>(
+    await nexShowSheet<void>(
       context: context,
-      builder: (_) => _MonthFilters(services: services, hidden: _hidden),
+      builder: (_) => _MonthFilters(
+        services: widget.services!,
+        hidden: _hidden,
+        onSave: _saveFilters,
+      ),
     );
-    if (!mounted || result == null) return;
-    setState(() {
-      _hidden = result;
-      _project(_loaded);
-    });
-    _panel.currentState?.resetScroll();
+  }
+
+  // The editor can be dismissed before the write completes. Project the
+  // latest loaded month here, independently of the editor's route result.
+  Future<bool> _saveFilters(Set<String> choices) async {
+    if (!mounted || _savingFilters) return false;
+    final hidden = Set<String>.unmodifiable(choices);
+    setState(() => _savingFilters = true);
+    var saved = false;
+    try {
+      saved = await widget.services!.preferences.setHiddenMonthSources(hidden);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingFilters = false;
+          if (saved) {
+            _hidden = hidden;
+            _project(_loaded);
+          }
+        });
+        if (saved) _panel.currentState?.resetScroll();
+      }
+    }
+    return saved;
   }
 
   List<_MonthRow>? _agenda;
@@ -392,7 +415,7 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
                 backgroundColor: scheme.primary,
                 child: const Icon(Icons.tune_rounded, size: 20),
               ),
-              onPressed: _filters,
+              onPressed: _savingFilters ? null : _filters,
             ),
           IconButton(
             key: const ValueKey('plan-month-current'),
