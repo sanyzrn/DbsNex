@@ -18,108 +18,101 @@ class _FolderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), colors = theme.colorScheme;
-    final radius = NexCardAppearance.of(context)
-        .radiusFor(grid ? NexRadius.xl : NexRadius.lg);
-    final size = NexGridMetrics.of(context);
+    final appearance = NexCardAppearance.of(context);
+    final radius = appearance.radiusFor(grid ? NexRadius.xl : NexRadius.lg);
+    final metrics = NexGridMetrics.of(context);
+    final density = NexCardDensity.of(context);
+    final strings = nexCardStrings(context, solarCalendar: false);
     final label = _folderCount(context, folder.visible.length);
-    final age = nexCardStrings(
-      context,
-      solarCalendar: false,
-    ).relativeTime(nexRelativeTimeOf(folder.updatedAt ?? DateTime.now()));
-    final art = folder.cover == null
-        ? FolderMiniatures(folder.preview)
-        : NexCardCoverFace(cover: folder.cover!, radius: NexRadius.md);
-    final face = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final age = strings.relativeTime(
+      nexRelativeTimeOf(folder.updatedAt ?? DateTime.now()),
+    );
+    final picked = selected == true;
+    final wash = nexNoteWash(
+      'folder',
+      colors,
+      picked: picked,
+      appearance: appearance,
+    );
+    final edge = nexNoteCardEdge(
+      colors,
+      wash.tint,
+      appearance,
+      picked: picked,
+      highContrast: MediaQuery.highContrastOf(context),
+      ground: wash.from,
+    );
+    final mark = NexCardPickMark.folder(
+      folderId: folder.id,
+      size: grid ? metrics.disc : density.leading,
+      selected: selected,
+      ringing: ringing && selected == null,
+      tint: wash.tint,
+      label: strings.selectLabel,
       onTap: onPick,
-      child: selected == null
-          ? art
-          : Icon(
-              selected! ? Icons.check_circle : Icons.circle_outlined,
-              color: colors.primary,
-            ),
+    );
+    final art = IgnorePointer(
+      child: folder.cover == null
+          ? FolderMiniatures(folder.preview)
+          : NexCardCoverFace(cover: folder.cover!, radius: NexRadius.sm),
     );
     final title = Text(
       folder.name,
-      maxLines: grid ? (size.showKind ? 2 : 3) : 1,
+      maxLines: grid ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       textDirection: nexDirectionOf(folder.name),
       style: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-        height: grid ? 1.25 : null,
-        color: colors.onSurface,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        color: wash.primaryInk,
       ),
     );
-    final caption = Row(
-      children: [
-        Icon(
-          ringing
-              ? Icons.notifications_active_outlined
-              : folder.pinned
-              ? Icons.push_pin_rounded
-              : Icons.folder_rounded,
-          size: 16,
-          color: colors.primary,
-        ),
-        const SizedBox(width: NexSpacing.xs),
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      ],
+    Widget caption(String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(color: wash.muted),
+      ),
     );
     final content = grid
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: folder.cover == null && selected == null
-                    ? SizedBox.expand(child: face)
-                    : Center(child: AspectRatio(aspectRatio: 1, child: face)),
+              Row(
+                children: [
+                  mark,
+                  if (metrics.showKind) ...[
+                    const SizedBox(width: NexSpacing.sm),
+                    Expanded(child: caption(label)),
+                  ],
+                ],
               ),
-              const SizedBox(height: NexSpacing.sm),
+              const SizedBox(height: NexSpacing.xs),
+              Expanded(child: SizedBox.expand(child: art)),
+              const SizedBox(height: NexSpacing.xs),
               title,
-              caption,
-              if (size.showKind)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(age, style: theme.textTheme.labelSmall),
-                ),
+              caption(metrics.showKind ? age : label),
             ],
           )
         : Row(
             children: [
-              SizedBox.square(
-                dimension: NexCardDensity.of(context).leading,
-                child: face,
-              ),
-              const SizedBox(width: NexSpacing.md),
+              mark,
+              const SizedBox(width: NexSpacing.contentGap),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Flexible(child: title),
-                    Flexible(child: caption),
+                    Flexible(child: caption(label)),
+                    if (density == NexCardDensity.readable)
+                      Flexible(child: caption(age)),
                   ],
                 ),
               ),
-              if (NexCardDensity.of(context) == NexCardDensity.readable)
-                Flexible(
-                  child: Text(
-                    age,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ),
-              const Icon(Icons.chevron_right_rounded),
+              const SizedBox(width: NexSpacing.sm),
+              SizedBox.square(dimension: density.leading, child: art),
             ],
           );
     return Padding(
@@ -128,23 +121,34 @@ class _FolderCard extends StatelessWidget {
         height: grid ? null : nexCardHeightFor(context, timelinePreview: true),
         child: Semantics(
           button: true,
-          label: '${folder.name}, $label, $age',
           selected: selected,
-          onTap: onTap,
-          excludeSemantics: true,
+          container: true,
+          label: '${folder.name}, $label, $age',
           child: Material(
-            color: selected == true
-                ? colors.primaryContainer
-                : colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(radius),
-            child: InkWell(
-              onTap: onTap,
+            color: wash.from,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),
-              child: Padding(
-                padding: grid
-                    ? EdgeInsets.all(size.padding)
-                    : const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-                child: content,
+              side: edge,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: appearance.gradient
+                    ? LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [wash.from, wash.to],
+                      )
+                    : null,
+              ),
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: EdgeInsets.all(
+                    grid ? metrics.padding : density.inset,
+                  ),
+                  child: content,
+                ),
               ),
             ),
           ),
@@ -181,6 +185,7 @@ extension _FolderTileActions on TimelineScreenState {
     final l = AppLocalizations.of(context);
     final prefs = widget.preferences;
     void pick() {
+      if (prefs.haptics) HapticFeedback.selectionClick();
       _swipe.closeAll();
       _setDockAway(false);
       _rebuild(() {
@@ -214,13 +219,14 @@ extension _FolderTileActions on TimelineScreenState {
       folder: folder,
       grid: grid,
       onTap: open,
-      onPick: _selecting ? pick : null,
+      onPick: pick,
       selected: _selecting ? _selected.contains(id) : null,
       ringing: ringing.isNotEmpty && folder.visible.any(ringing.contains),
     );
     final menu = NoteContextMenu(
       cardInsets: grid ? EdgeInsets.zero : nexCardInsetsFor(context),
-      cardRadius: grid ? NexRadius.xl : NexRadius.lg,
+      cardRadius: NexCardAppearance.of(context)
+          .radiusFor(grid ? NexRadius.xl : NexRadius.lg),
       onHold: _selecting ? pick : null,
       entries: [
         NoteMenuEntry(NexHoldAction.select, pick),
@@ -248,8 +254,10 @@ extension _FolderTileActions on TimelineScreenState {
           ? _PickedCardBounds(selected: _selected.contains(id), child: card)
           : card,
     );
+    // Guard taps on the face, leaving the exposed swipe action interactive.
+    final face = NexTapGuarded(controller: _guard, child: menu);
     final tile = grid
-        ? menu
+        ? face
         : SwipeableNoteCard(
             haptics: prefs.haptics,
             controller: _swipe,
@@ -270,13 +278,9 @@ extension _FolderTileActions on TimelineScreenState {
                     : _FolderOption.delete,
               ),
             ),
-            child: menu,
+            child: face,
           );
-    return _DayMark(
-      label: group.label,
-      marks: _dayMarks,
-      child: NexTapGuarded(controller: _guard, child: tile),
-    );
+    return _DayMark(label: group.label, marks: _dayMarks, child: tile);
   }
 }
 

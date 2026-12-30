@@ -17,8 +17,12 @@ extension _HomeFolders on TimelineScreenState {
 
   Future<void> _openFolder(HomeFolder folder, {String? spotlight}) async {
     if (_folderPanel.currentState != null) return;
-    final undo = await nexShowSheet<FolderChange>(
+    final prefs = widget.preferences;
+    final undo = await nexShowNoteDepthSheet<FolderChange>(
       context: context,
+      source: _noteDepth.currentState,
+      customAccent:
+          prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
       builder: (_) => _FolderPanel(
         key: _folderPanel,
         screen: this,
@@ -190,9 +194,17 @@ class _FolderPanelState extends State<_FolderPanel> {
     }
   }
 
-  void _select(Note note) => setState(() {
-    if (!selected.add(note.id)) selected.remove(note.id);
-  });
+  void _select(Note note) {
+    if (swipe.openCard != null) {
+      swipe.closeAll();
+      return;
+    }
+    if (services.preferences.haptics) HapticFeedback.selectionClick();
+    setState(() {
+      if (!selected.add(note.id)) selected.remove(note.id);
+    });
+  }
+
   Future<void> _remove() async {
     if (busy) return;
     setState(() => busy = true);

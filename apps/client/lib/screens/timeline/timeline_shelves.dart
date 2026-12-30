@@ -106,7 +106,7 @@ extension _TimelineShelves on TimelineScreenState {
                   AiChatSheet.availableFor(widget.preferences)
               ? () => unawaited(_askAboutGroup(group))
               : null,
-          onDelete: group.complete && group.notes.isNotEmpty
+          onDelete: group.complete && group.count > 0
               ? () => unawaited(_deleteGroup(group, l10n))
               : null,
           onMoveUp: at > 0 ? () => _moveShelf(group, movable, -1) : null,

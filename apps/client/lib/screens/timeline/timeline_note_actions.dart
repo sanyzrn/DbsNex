@@ -142,7 +142,20 @@ extension _TimelineNoteActions on TimelineScreenState {
   /// a safety net for that much. The notes go to Trash either way, which the
   /// dialog says so nobody has to hope.
   Future<void> _deleteGroup(_NoteGroup group, AppLocalizations l10n) async {
+    if (!group.complete || group.count == 0) return;
     final notes = List.of(group.notes);
+    if (group.folders.isNotEmpty) {
+      // One snapshot, confirmation and undo for the visible cards. Never
+      // expand a folder into loose notes behind the user's back.
+      final receipt = await _deleteFolders(
+        context,
+        widget.services,
+        group.folders.values.toList(),
+        loose: [for (final note in notes) note.id],
+      );
+      if (mounted && receipt != null) _folderUndo(receipt);
+      return;
+    }
     final confirmed = await nexShowDialog<bool>(
       context: context,
       builder: (ctx) => NexAlertDialog(
