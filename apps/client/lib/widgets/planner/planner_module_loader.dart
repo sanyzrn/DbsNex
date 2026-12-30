@@ -85,6 +85,11 @@ List<PlanModuleDue> _projectModuleDues(
     final label =
         module.dueLabel(l10n, due.kind) ?? due.labelFor(persian: persian);
     final sensitive = moduleSensitive || due.private;
+    // These sources store a clock time even when it falls at midnight.
+    final timed =
+        forMonth &&
+        ((module.id == 'medicine' && due.kind == 'dose') ||
+            (module.id == 'parking' && due.kind == 'paid-until'));
     out.add(
       PlanModuleDue(
         id: due.id,
@@ -98,11 +103,7 @@ List<PlanModuleDue> _projectModuleDues(
         title: sensitive ? '' : due.title,
         label: label,
         isSensitive: sensitive,
-        // A scheduled dose at 00:00 still has a time. An expiry has none.
-        isDateOnly:
-            localAt.hour == 0 &&
-            localAt.minute == 0 &&
-            !(forMonth && module.id == 'medicine' && due.kind == 'dose'),
+        isDateOnly: !timed && localAt.hour == 0 && localAt.minute == 0,
         done: due.done,
         passes: due.passes,
       ),

@@ -150,7 +150,22 @@ class NotebooksModule extends NexStoredModule {
     NexModuleStore store,
     DateTime from,
     DateTime to,
-  ) async {
+  ) => _bookDues(store, from, to, includeDone: false);
+
+  @override
+  Future<List<ModuleDue>> monthDues(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to,
+    DateTime now,
+  ) => _bookDues(store, from, to, includeDone: true);
+
+  Future<List<ModuleDue>> _bookDues(
+    NexModuleStore store,
+    DateTime from,
+    DateTime to, {
+    required bool includeDone,
+  }) async {
     final books = await listNotebookBooks(store);
     final collected = <ModuleDue>[];
     for (final book in books) {
@@ -166,7 +181,11 @@ class NotebooksModule extends NexStoredModule {
       final effective = await notebookEffectiveTemplates([
         entry.template,
       ], bookStore);
-      collected.addAll(duesBetween(pages, effective, from, to));
+      collected.addAll(
+        includeDone
+            ? notebookDues(pages, effective, from, to, includeDone: true)
+            : duesBetween(pages, effective, from, to),
+      );
     }
     return collected;
   }
