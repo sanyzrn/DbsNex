@@ -1,0 +1,212 @@
+@Tags(['budget'])
+library;
+
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/timeline/timeline_model.dart';
+import 'package:nex_client/screens/timeline_screen.dart';
+import 'package:nex_data/nex_data.dart';
+import 'package:nex_ui/nex_ui.dart';
+
+import '../support/nex_harness.dart';
+
+// A long continuous drag across mixed content, including the page boundaries.
+// Measure already mounted elements separately from constructing new rows.
+void main() {
+  const notes = 5000;
+  late NexTestHarness harness;
+
+  setUp(() async {
+    harness = await NexTestHarness.create(name: 'nex_timeline_budget_');
+    final rnd = Random(20261001);
+    final db = NexDatabase.open(harness.dbPath);
+    final start = DateTime.utc(2024);
+    db.db.execute('BEGIN IMMEDIATE');
+    for (var t = 0; t < 12; t++) {
+      db.db.execute(
+        'INSERT INTO tags (id, name, created_at) VALUES (?, ?, ?)',
+        ['tag-$t', 'tag $t', start.toIso8601String()],
+      );
+    }
+    // One note every five minutes, a seventh of them checklists and a
+    // third tagged: enough date groups, card shapes and tag rows to be a
+    // library rather than 5,000 copies of one card.
+    for (var i = 0; i < notes; i++) {
+      final at = start.add(Duration(minutes: i * 5)).toIso8601String();
+      final checklist = i % 7 == 0;
+      final content = i % 23 == 1
+          ? '# Journal $i\n\n${"lorem ipsum *emphasis* یادداشت " * 2048}'
+          : checklist
+          ? '- [x] bread\n- [ ] milk $i\n- [ ] eggs'
+          : List.generate(6 + rnd.nextInt(40), (w) => 'word$w').join(' ');
+      db.db.execute(
+        'INSERT INTO notes (id, type, content, created_at, updated_at, '
+        "device_id, rev, sync_state) VALUES (?, ?, ?, ?, ?, 'budget', 1, "
+        "'synced')",
+        ['note-$i', checklist ? 'checklist' : 'text', content, at, at],
+      );
+      if (i % 3 == 0) {
+        db.db.execute('INSERT INTO note_tags (note_id, tag_id) VALUES (?, ?)', [
+          'note-$i',
+          'tag-${i % 12}',
+        ]);
+      }
+    }
+    db.db.execute('COMMIT');
+    db.close();
+    await harness.services.refreshTimeline();
+  });
+
+  tearDown(() => harness.dispose());
+
+  void phone(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+  }
+
+  /// Pumps the app until the first card is on screen, and says how long it
+  /// took in CPU time.
+  Future<int> open(WidgetTester tester) async {
+    final watch = Stopwatch()..start();
+    await tester.pumpWidget(harness.app());
+    for (var i = 0; i < 200 && find.byType(NoteCard).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    watch.stop();
+    expect(find.byType(NoteCard), findsWidgets);
+    return watch.elapsedMilliseconds;
+  }
+
+  TimelineModel model(WidgetTester tester) =>
+      tester.state<TimelineScreenState>(find.byType(TimelineScreen)).model;
+
+  int percentile(List<int> sorted, double p) =>
+      sorted[min(sorted.length - 1, (sorted.length * p).floor())];
+
+  testWidgets('the timeline opens on 5,000 notes with one window', (
+    tester,
+  ) async {
+    phone(tester);
+    // The first open in a test VM compiles the app; the second is the one
+    // that says anything about the app.
+    await open(tester);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    final ms = await open(tester);
+    debugPrint('W6.3 open: $ms ms');
+
+    expect(model(tester).notes, hasLength(200), reason: 'one window read');
+    expect(
+      find.byType(NoteCard).evaluate().length,
+      lessThanOrEqualTo(12),
+      reason: 'only what is on screen is built',
+    );
+    expect(ms, lessThan(1000), reason: 'first card on screen, in CPU time');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('scrolling builds only what arrives and rebuilds nothing', (
+    tester,
+  ) async {
+    phone(tester);
+    // Every element that builds is remembered from the first frame on, so
+    // one that builds again later is a rebuild. (The hook's own `builtOnce`
+    // flag is only kept while rebuild printing is switched on.)
+    final built = Expando<bool>();
+    var counting = false;
+    var rebuilds = 0;
+    var pagingRebuilds = 0;
+    var frameRebuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (built[element] == null) {
+        built[element] = true;
+      } else if (counting && !_inStickyDay(element)) {
+        frameRebuilds++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await open(tester);
+    await tester.pumpAndSettle();
+    final timeline = model(tester);
+    counting = true;
+
+    // 1,500 frames of a steady drag: past the first window,
+    // so the frames that load the next one are measured too — separately,
+    // because in a test the database read happens on this thread, and
+    // because those are the frames where the cards on screen rightly
+    // rebuild with the new list.
+    const frames = 1500;
+    final scroll = <int>[];
+    final loads = <int>[];
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(CustomScrollView)),
+    );
+    final watch = Stopwatch();
+    for (var i = 0; i < frames; i++) {
+      final before = timeline.notes.length;
+      frameRebuilds = 0;
+      watch
+        ..reset()
+        ..start();
+      await gesture.moveBy(const Offset(0, -80));
+      await tester.pump(const Duration(milliseconds: 16));
+      watch.stop();
+      if (timeline.notes.length == before) {
+        scroll.add(watch.elapsedMicroseconds);
+        // The first scroll folds the recap card away on purpose, which
+        // rebuilds the screen once; a steady drag after that should
+        // rebuild nothing at all.
+        if (i >= 10) rebuilds += frameRebuilds;
+      } else {
+        // New notes arrived: the visible cards rebuild with them, which is
+        // what a new window should do.
+        loads.add(watch.elapsedMicroseconds);
+        pagingRebuilds += frameRebuilds;
+      }
+    }
+    await gesture.up();
+    debugOnRebuildDirtyWidget = null;
+    await tester.pumpAndSettle();
+
+    expect(loads.length, greaterThan(15));
+    scroll.sort();
+    loads.sort();
+    debugPrint(
+      'Page median ${loads[loads.length ~/ 2]}us, ${loads.length} loads, $pagingRebuilds rebuilds, ${timeline.notes.length} rows',
+    );
+    final p90 = percentile(scroll, .9) ~/ 1000;
+    final p99 = percentile(scroll, .99) ~/ 1000;
+    final load = loads.isEmpty ? 0 : loads.reduce(max) ~/ 1000;
+    debugPrint(
+      'W6.3 scroll: p90 $p90 ms, p99 $p99 ms, ${loads.length} window loads, '
+      'slowest $load ms, $rebuilds rebuilds',
+    );
+
+    expect(loads, isNotEmpty, reason: 'the drag went past the first window');
+    expect(
+      rebuilds,
+      0,
+      reason:
+          'a widget already built, other than the sticky day, rebuilt '
+          'while scrolling',
+    );
+    expect(
+      find.byType(NoteCard).evaluate().length,
+      lessThanOrEqualTo(20),
+      reason: 'cards scrolled past are let go',
+    );
+    expect(pagingRebuilds, lessThan(350 * loads.length));
+    expect(p90, lessThan(50));
+    expect(p99, lessThan(120));
+    expect(load, lessThan(500), reason: 'a frame that loads the next window');
+  });
+}
+
+bool _inStickyDay(Element element) =>
+    element.widget is TimelineStickyDay ||
+    element.findAncestorWidgetOfExactType<TimelineStickyDay>() != null;

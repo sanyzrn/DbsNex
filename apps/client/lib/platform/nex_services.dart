@@ -321,9 +321,11 @@ class NexServices {
     modelsRoot = p.join(support.path, 'models');
 
     // Async filesystem APIs — createSync blocked the UI isolate.
-    await Directory(mediaDir).create(recursive: true);
-    await Directory(backupDir).create(recursive: true);
-    final interrupted = await preferences.pendingRestoreRecovery();
+    final (_, _, interrupted) = await (
+      Directory(mediaDir).create(recursive: true),
+      Directory(backupDir).create(recursive: true),
+      preferences.pendingRestoreRecovery(),
+    ).wait;
     if (interrupted != null) {
       final library = interrupted['library'] as String;
       if (!p.isWithin(backupDir, library)) {

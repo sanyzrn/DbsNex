@@ -48,6 +48,8 @@ void main() {
       model.listen((_) => deliveredChanges++);
       await model.load();
       expect(model.notes, hasLength(200));
+      var filterUpdates = 0;
+      model.filterChanges.addListener(() => filterUpdates++);
       for (final count in [250, 300, 350]) {
         expect(await services.loadMoreTimeline(), isTrue);
         await Future<void>.delayed(Duration.zero);
@@ -67,6 +69,17 @@ void main() {
       await services.refreshTimeline();
       await Future<void>.delayed(Duration.zero);
       expect(refreshed, [200]);
+      expect(
+        filterUpdates,
+        0,
+        reason: 'paging and trimming keep the same filters',
+      );
+      await model.selectType(NoteType.checklist);
+      expect(model.notes, isEmpty);
+      expect(filterUpdates, 1);
+      await model.clearFilters();
+      expect(model.notes, hasLength(200));
+      expect(filterUpdates, 2);
     },
   );
 

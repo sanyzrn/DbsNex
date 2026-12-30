@@ -405,7 +405,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
   /// The tag row listens to the model so a tags-only change can repaint
   /// the pills without rebuilding the timeline cards.
   Widget _notesToolbar(AppLocalizations l10n) => ListenableBuilder(
-    listenable: _model,
+    listenable: _model.filterChanges,
     builder: (context, _) => TagFilterRow(
       padding: _tagRowPadding,
       tags: _model.filterTags,

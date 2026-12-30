@@ -2,6 +2,62 @@ part of '../timeline_screen.dart';
 
 /// The screen's frame: app bar, list and bottom bar.
 extension _TimelineLayout on TimelineScreenState {
+  // A page arrival changes the rows and the tip's input. Keep the same
+  // header widgets so Flutter can skip their entire subtrees on that frame.
+  Widget _windowedScroll(
+    AppLocalizations l10n, {
+    required List<Widget> headers,
+    required List<Widget> footer,
+  }) {
+    Widget scroll() => CustomScrollView(
+      // Warm a little less than one screen in either
+      // direction, instead of building 900 logical px
+      // even on a short phone. The lazy slivers still
+      // prepare rows before they enter the viewport.
+      scrollCacheExtent: const ScrollCacheExtent.viewport(0.75),
+      controller: _scroll,
+      // Always scrollable, so a short list still bounces rather
+      // than feeling locked.
+      physics: _PinchHoldPhysics(
+        holding: () => _multiTouch,
+        parent: _pullRefresh.physics(
+          parent: const AlwaysScrollableScrollPhysics(),
+        ),
+      ),
+      slivers: [
+        ...headers,
+        for (final sliver in _bodySlivers(l10n))
+          SliverFadeTransition(
+            // The first pin inserts a shelf before the
+            // source; retain that shelf's live list.
+            key: sliver.key,
+            opacity: _searchFadeIn,
+            sliver: _PinchNoteRegion(
+              onDown: (event) => _pinchNotePointers.add(event.pointer),
+              child: sliver,
+            ),
+          ),
+        ...footer,
+      ],
+    );
+
+    // Preparing a pin can start an animation in the surrounding dissolve
+    // layer. Do that while the screen is building, before the layer builds.
+    // Only paging can replace these slivers from inside the layer.
+    var window = _windowPulse.value;
+    var view = scroll();
+    return ValueListenableBuilder<int>(
+      valueListenable: _windowPulse,
+      builder: (_, current, _) {
+        if (window != current) {
+          window = current;
+          view = scroll();
+        }
+        return view;
+      },
+    );
+  }
+
   void _onScrollFrameReclip() {
     if (!_scroll.hasClients) return;
     final offset = _scroll.offset;
@@ -226,24 +282,9 @@ extension _TimelineLayout on TimelineScreenState {
                           enabled: pullToRefresh,
                           cardInset: cardInset,
                           cardRadius: cardRadius,
-                          child: CustomScrollView(
-                            // Warm a little less than one screen in either
-                            // direction, instead of building 900 logical px
-                            // even on a short phone. The lazy slivers still
-                            // prepare rows before they enter the viewport.
-                            scrollCacheExtent: const ScrollCacheExtent.viewport(
-                              0.75,
-                            ),
-                            controller: _scroll,
-                            // Always scrollable, so a short list still bounces rather
-                            // than feeling locked.
-                            physics: _PinchHoldPhysics(
-                              holding: () => _multiTouch,
-                              parent: _pullRefresh.physics(
-                                parent: const AlwaysScrollableScrollPhysics(),
-                              ),
-                            ),
-                            slivers: [
+                          child: _windowedScroll(
+                            l10n,
+                            headers: [
                               // The day's header: the date and the greeting.
                               // It collapses to nothing rather than leaving the
                               // list, the same reason the headers below do.
@@ -372,11 +413,14 @@ extension _TimelineLayout on TimelineScreenState {
                                 SliverToBoxAdapter(
                                   key: const ValueKey('home-tip'),
                                   child: _quietWhilePicking(
-                                    NexHomeTip(
-                                      preferences: widget.preferences,
-                                      notes: _model.all ?? const <Note>[],
-                                      hidden: _searching || widget.locked,
-                                      onOpen: _openTipTarget,
+                                    ListenableBuilder(
+                                      listenable: _windowPulse,
+                                      builder: (_, _) => NexHomeTip(
+                                        preferences: widget.preferences,
+                                        notes: _model.all ?? const <Note>[],
+                                        hidden: _searching || widget.locked,
+                                        onOpen: _openTipTarget,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -420,18 +464,8 @@ extension _TimelineLayout on TimelineScreenState {
                                       : const SizedBox.shrink(),
                                 ),
                               ),
-                              for (final sliver in _bodySlivers(l10n))
-                                SliverFadeTransition(
-                                  // The first pin inserts a shelf before the
-                                  // source; retain that shelf's live list.
-                                  key: sliver.key,
-                                  opacity: _searchFadeIn,
-                                  sliver: _PinchNoteRegion(
-                                    onDown: (event) =>
-                                        _pinchNotePointers.add(event.pointer),
-                                    child: sliver,
-                                  ),
-                                ),
+                            ],
+                            footer: [
                               // And the sponsor goes last, under the notes.
                               // Nothing about a card that pays for itself earns
                               // the top of somebody's own page.
