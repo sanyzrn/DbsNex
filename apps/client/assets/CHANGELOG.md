@@ -4,6 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- Keep saving notes while search updates its index. Long timelines load older notes with fewer interruptions.
 - Home opens sooner during search index updates. Returning from Settings and refreshing the daily summary take less work on busy timelines.
 - The calendar keeps completed notebook deadlines and logged doses after schedule edits, and shows midnight parking expirations at 00:00.
 - Swipe up on the Plan calendar to see the whole month’s events. Open details without losing your place, or tap a date to go straight to that day.

@@ -6,6 +6,7 @@ import 'nex_bottom_gesture_shield.dart';
 import 'nex_desktop_scope.dart';
 import 'nex_note_depth.dart';
 import 'nex_route_background.dart';
+import 'nex_transition_content.dart';
 
 /// A page route that keeps the route below paintable during a full-width
 /// back-swipe. An opaque route lets the Navigator skip painting everything
@@ -98,6 +99,12 @@ class NexPageRoute<T> extends PageRoute<T> {
         : NexDesktopPage(width: desktop.contentWidth, child: page);
   }
 
+  // ModalRoute calls buildTransitions on each tick. The transition already
+  // listens to both animations. Keep its gesture and shield widgets intact
+  // until the page, the animation handles or the desktop mode changes.
+  (Animation<double>, Animation<double>, bool)? _inputs;
+  Widget? _transition;
+
   @override
   Widget buildTransitions(
     BuildContext context,
@@ -106,6 +113,25 @@ class NexPageRoute<T> extends PageRoute<T> {
     Widget child,
   ) {
     final desktop = NexDesktopScope.isDesktop(context);
+    final inputs = (animation, secondaryAnimation, desktop);
+    if (_inputs != inputs) {
+      _inputs = inputs;
+      _transition = _wrapTransition(
+        animation,
+        secondaryAnimation,
+        NexTransitionContent.slot,
+        desktop,
+      );
+    }
+    return NexTransitionContent(content: child, child: _transition!);
+  }
+
+  Widget _wrapTransition(
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+    bool desktop,
+  ) {
     // Appears in place (F-02): no slide, no fade — but the full-width
     // back-swipe recogniser stays on the page, for the same reason the
     // swipeable card's gesture survives reduce-motion.
@@ -139,6 +165,8 @@ class NexPageRoute<T> extends PageRoute<T> {
 
   @override
   void dispose() {
+    _transition = null;
+    _inputs = null;
     controller?.removeStatusListener(_handleAnimationStatus);
     super.dispose();
   }
