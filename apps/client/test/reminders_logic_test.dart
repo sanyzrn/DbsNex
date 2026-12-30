@@ -11,6 +11,26 @@ import 'package:timezone/timezone.dart' as tz;
 /// itself, and a note id hashing to 0/1/2 fought the daily nudge for its
 /// alarm slot forever.
 void main() {
+  test(
+    'startup prepares the full timezone database off the UI isolate',
+    () async {
+      tz.timeZoneDatabase.clear();
+      await Future.wait([
+        prepareReminderTimeZones(),
+        prepareReminderTimeZones(),
+      ]);
+      final zones = tz.timeZoneDatabase.locations.keys.toSet();
+      final tehran = tz.getLocation('Asia/Tehran');
+      final summer = DateTime.utc(2018, 7);
+      expect(
+        tz.TZDateTime.from(summer, tehran).timeZoneOffset,
+        const Duration(hours: 4, minutes: 30),
+      );
+      tz_data.initializeTimeZones();
+      expect(zones, tz.timeZoneDatabase.locations.keys.toSet());
+    },
+  );
+
   group('computeNextOccurrence', () {
     test('a future one-off is returned as-is', () {
       final now = DateTime(2026, 1, 10, 12);

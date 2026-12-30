@@ -94,6 +94,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   double _lastProgress = 0.0;
 
   ui.Image? _blurredImage;
+  // Only the exposed bounds change layout during the transition. Let the
+  // painter follow focus directly, keeping the texture subtree mounted.
+  Widget? _blurLayer;
   ui.ImageShader? _blurredEdgeShader;
   int _capturedPad = 0;
   Size? _capturedSize;
@@ -140,6 +143,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     _blurredEdgeShader?.dispose();
     _blurredEdgeShader = null;
     _capturedPad = 0;
+    _blurLayer = null;
     _blurredImage = null;
     _capturedSize = null;
     _capturedThemeKey = null;
@@ -331,6 +335,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       _blurredEdgeShader?.dispose();
       _blurredEdgeShader = edgeShader;
       _capturedPad = pad;
+      _blurLayer = null;
       _blurredImage = blurred;
       blurred = null;
       _capturedSize = boundary.size;
@@ -586,7 +591,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
               ? _contentBounds
               : null,
         );
-        final clipSource = retreat > 0 && _opaqueContent != null;
+        final clipSource = (retreat > 0 || blur) && _opaqueContent != null;
         final cached = _blurredImage;
         final capturedSize = _capturedSize;
         final overlay = !blur
@@ -596,7 +601,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                   child: ClipRect(
                     clipper: exposedClip,
                     child: cached != null && capturedSize != null
-                        ? RepaintBoundary(
+                        ? (_blurLayer ??= RepaintBoundary(
                             child: CustomPaint(
                               key: const ValueKey('note-depth-blur'),
                               painter: _BlurredBackdropPainter(
@@ -604,11 +609,11 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                                 logicalSize: capturedSize,
                                 pixelRatio: _capturedPixelRatio,
                                 pad: _capturedPad,
-                                opacity: focus,
+                                animation: _driver,
                               ),
                               child: const SizedBox.expand(),
                             ),
-                          )
+                          ))
                         : BackdropFilter(
                             key: const ValueKey('note-depth-blur'),
                             filter: ui.ImageFilter.blur(

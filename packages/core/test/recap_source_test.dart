@@ -43,6 +43,35 @@ void main() {
     limit: limit,
   ).split('\n').where((line) => line.isNotEmpty).toList();
 
+  test('a full request skips empty lines and reserves the recent slots', () {
+    final notes = [
+      note(id: 'empty', content: '   ', due: Duration.zero),
+      for (var i = 1; i <= 100; i++)
+        note(
+          id: 'due$i',
+          content: 'task $i',
+          due: Duration(minutes: i),
+        ),
+      for (var i = 0; i < 20; i++)
+        note(
+          id: 'recent$i',
+          content: 'idea $i',
+          age: Duration(minutes: i),
+        ),
+    ];
+    final request = nexRecapRequest(notes, now: now);
+    expect(request.noteIds, [
+      for (var i = 1; i <= 48; i++) 'due$i',
+      for (var i = 0; i < 16; i++) 'recent$i',
+    ]);
+    expect(request.text, nexRecapSource(notes, now: now));
+    expect(request.noteIds, nexRecapNoteIds(notes, now: now));
+    expect(
+      nexRecapSource(notes, now: now, forFingerprint: true).split('\n'),
+      hasLength(64),
+    );
+  });
+
   test(
     'cache input ignores relative ages but tracks content, tags and due status',
     () {

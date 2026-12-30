@@ -24,7 +24,7 @@ List<Widget> searchResultSlivers({
   NexPreferences? preferences,
   ValueChanged<String>? onUseSaved,
   ValueChanged<SavedFilterView>? onSelectView,
-  bool holdResults = false,
+  bool holdWhileKeyboardOpen = false,
   Widget Function(Note, Widget)? wrapCard,
 }) {
   Widget resultCard(Note note, Widget child) =>
@@ -219,8 +219,8 @@ List<Widget> searchResultSlivers({
         ),
       ),
       if (search.nearest != null)
-        SliverIgnorePointer(
-          ignoring: holdResults,
+        _SearchTapGate(
+          hold: holdWhileKeyboardOpen,
           sliver: SliverToBoxAdapter(
             child: TapRegion(
               groupId: nexSearchTapGroup,
@@ -268,8 +268,8 @@ List<Widget> searchResultSlivers({
           ),
         ),
       ),
-    SliverIgnorePointer(
-      ignoring: holdResults,
+    _SearchTapGate(
+      hold: holdWhileKeyboardOpen,
       sliver: SliverList.builder(
         itemCount: search.results.length,
         // A result that stays in the list as the query grows keeps its place
@@ -448,4 +448,55 @@ class _ArriveState extends State<_Arrive> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
   }
+}
+
+/// Read the inset above Scaffold, which consumes it when resizing its body.
+/// Only the result gate depends on the open/closed state. Neither it nor the
+/// list needs a new build for intermediate keyboard heights.
+class SearchKeyboardScope extends StatelessWidget {
+  const SearchKeyboardScope({
+    super.key,
+    required this.child,
+    required this.focus,
+  });
+  final Widget child;
+  final FocusNode focus;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: focus,
+      child: child,
+      builder: (context, child) => _KeyboardVisibility(
+        open: focus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0,
+        child: child!,
+      ),
+    );
+  }
+}
+
+class _KeyboardVisibility extends InheritedWidget {
+  const _KeyboardVisibility({required this.open, required super.child});
+  final bool open;
+
+  @override
+  bool updateShouldNotify(_KeyboardVisibility oldWidget) =>
+      oldWidget.open != open;
+}
+
+class _SearchTapGate extends StatelessWidget {
+  const _SearchTapGate({required this.hold, required this.sliver});
+  final bool hold;
+  final Widget sliver;
+
+  @override
+  Widget build(BuildContext context) => SliverIgnorePointer(
+    ignoring:
+        hold &&
+        (context
+                .dependOnInheritedWidgetOfExactType<_KeyboardVisibility>()
+                ?.open ??
+            false),
+    sliver: sliver,
+  );
 }

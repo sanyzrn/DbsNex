@@ -203,6 +203,11 @@ class TimelineModel extends ChangeNotifier {
   bool _loadingMore = false;
   bool _exhausted = false;
 
+  // The pinned tag controls can update independently of Home. Paging,
+  // commitments and folds never change their inputs.
+  final _filterPulse = ValueNotifier<int>(0);
+  Listenable get filterChanges => _filterPulse;
+
   /// What the last notification was about — set by [_notifyOf] immediately
   /// before notifying, read by listeners that run inside that notification.
   TimelineChange get lastChange => _lastChange;
@@ -213,6 +218,9 @@ class TimelineModel extends ChangeNotifier {
   /// listener that arrives between notifications sees the most recent kind,
   /// which is the only one it can still react to.
   void _notifyOf(TimelineChange change) {
+    if (change == TimelineChange.tags || change == TimelineChange.filters) {
+      _filterPulse.value++;
+    }
     _lastChange = change;
     notifyListeners();
   }
@@ -598,6 +606,7 @@ class TimelineModel extends ChangeNotifier {
   /// not a separate mode, so both selections resolve into one view.
   @visibleForTesting
   List<Note> visible(List<Note> source) {
+    if (!filtering) return source;
     final tagIds = _selectedTagIds;
     final type = _selectedType;
     return source.where((note) {
@@ -619,6 +628,7 @@ class TimelineModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _filterPulse.dispose();
     unawaited(_subscription?.cancel());
     super.dispose();
   }

@@ -315,6 +315,14 @@ WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_notes_scheduled ON notes(scheduled_until)
 WHERE deleted_at IS NULL AND scheduled_until IS NOT NULL;
 ''');
+    // The brief reads both a seven-day range and a bounded newest slice.
+    // The timeline index puts pins before time and cannot serve this order.
+    db.execute('''
+CREATE INDEX IF NOT EXISTS idx_notes_recent ON notes(
+  deleted_at, updated_at DESC, (pinned_at IS NOT NULL),
+  substr(replace(pinned_at, 'Z', '000000'), 1, 26)
+);
+''');
     // The timeline's own order (PERF-05): live notes, pinned first, then the
     // most recently changed. Without it every timeline read — after every
     // capture, edit, pin and note close — scanned all live rows and sorted
@@ -801,16 +809,21 @@ CREATE TABLE IF NOT EXISTS memory_records (
     }
   }
 
+  /// For a single search during a bulk rebuild. Same tokenization and
+  /// BM25 statistics, with no stored bodies or auxiliary prefix indexes.
+  static String get queryIndexSql =>
+      _ftsTable('temp.notes_fts', '\u200C', temporary: true);
+
   /// The FTS5 shape every `notes_fts` in this app takes — same options for
   /// the original table and for the rebuilt copies the migrations below
   /// swap in under it.
-  static String _ftsTable(String name, String zwnj) =>
+  static String _ftsTable(String name, String zwnj, {bool temporary = false}) =>
       '''
 CREATE VIRTUAL TABLE IF NOT EXISTS $name USING fts5(
   note_id UNINDEXED,
   content,
   tokenize = "unicode61 remove_diacritics 2 separators ' $zwnj'",
-  prefix = '1 2 3'
+  ${temporary ? "content = ''" : "prefix = '1 2 3'"}
 );
 ''';
 

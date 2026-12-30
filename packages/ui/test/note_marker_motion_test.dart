@@ -40,6 +40,52 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
   });
 
+  testWidgets(
+    'covering Home leaves idle markers alone and stops active pulses',
+    (tester) async {
+      final enabled = ValueNotifier(true);
+      addTearDown(enabled.dispose);
+      final value = ValueNotifier(note());
+      addTearDown(value.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nexLightTheme(),
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: enabled,
+              builder: (_, on, child) => TickerMode(enabled: on, child: child!),
+              child: ValueListenableBuilder(
+                valueListenable: value,
+                builder: (_, current, _) => NoteCard(note: current),
+              ),
+            ),
+          ),
+        ),
+      );
+      final orbit = find.byType(NexNoteMarkerOrbit);
+      final original = tester.widget(orbit);
+      enabled.value = false;
+      await tester.pump();
+      enabled.value = true;
+      await tester.pump();
+      expect(tester.widget(orbit), same(original));
+
+      value.value = note(pinned: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(
+        tester.widget<Transform>(pulse).transform.entry(0, 0),
+        greaterThan(1),
+      );
+      enabled.value = false;
+      await tester.pump();
+      expect(tester.widget<Transform>(pulse).transform.entry(0, 0), 1);
+      enabled.value = true;
+      await tester.pumpAndSettle();
+      expect(tester.widget<Transform>(pulse).transform.entry(0, 0), 1);
+    },
+  );
+
   for (final pin in [false, true]) {
     testWidgets(
       '${pin ? 'pin' : 'tag'} change has a bounded pulse, then rests',

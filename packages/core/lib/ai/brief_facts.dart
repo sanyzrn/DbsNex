@@ -112,8 +112,14 @@ NexBriefFacts nexBriefFacts(
     now: now,
     horizon: horizon,
     includeIdeas: false,
+    groupSubjects: false,
   );
+  return nexBriefFactsFromAttention(attention);
+}
 
+/// Reuse an existing reading for the report. Ideas do not enter any of
+/// the three groups and subject labels do not affect their order.
+NexBriefFacts nexBriefFactsFromAttention(NexAttention attention) {
   NexBriefEntry entry(NexAttentionItem item) => NexBriefEntry(
     title: item.title,
     dueAt: item.dueAt,

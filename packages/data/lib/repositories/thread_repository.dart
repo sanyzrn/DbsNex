@@ -174,24 +174,32 @@ ORDER BY substr(replace(n.created_at, 'Z', '000000'), 1, 26) ASC, n.rowid ASC
     final note = _notes.getById(noteId);
     if (note == null) return null;
     final words = ThreadAffinity.wordsOf(note);
+    // Walk newest first, retaining the previous timeline-index scan
+    // order for ties (including the boundary at lookbackLimit).
     final since = note.createdAt.toUtc().subtract(lookback).toIso8601String();
     final now = _now();
     final rows = db.select(
       '''
-SELECT * FROM notes
+SELECT * FROM notes INDEXED BY idx_notes_created_at
 WHERE deleted_at IS NULL AND id != ? AND created_at >= ?
   AND (scheduled_until IS NULL OR scheduled_until <= ?)
-ORDER BY created_at DESC
+ORDER BY created_at DESC, (pinned_at IS NOT NULL),
+  substr(replace(pinned_at, 'Z', '000000'), 1, 26),
+  substr(replace(updated_at, 'Z', '000000'), 1, 26), rowid
 LIMIT ?
 ''',
       [noteId, since, now, lookbackLimit],
     );
     if (rows.isEmpty) return null;
 
+    final candidates = [noteId, for (final row in rows) row['id']! as String];
     final memberships = <String, Set<String>>{};
     for (final row in db.select(
       'SELECT nt.note_id, nt.thread_id FROM note_threads nt '
-      'JOIN threads t ON t.id = nt.thread_id WHERE t.deleted_at IS NULL',
+      'JOIN threads t ON t.id = nt.thread_id WHERE t.deleted_at IS NULL '
+      "AND nt.note_id IN (${List.filled(candidates.length, '?').join(',')}) "
+      'ORDER BY nt.rowid',
+      candidates,
     )) {
       memberships
           .putIfAbsent(row['note_id'] as String, () => {})

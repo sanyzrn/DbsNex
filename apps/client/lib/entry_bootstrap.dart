@@ -18,7 +18,12 @@ Future<void> bootstrapEntry() async {
   // on (W3.4).
   NexMetrics.markLaunched();
   WidgetsFlutterBinding.ensureInitialized();
-  await lockNexPhoneOrientation();
+  // Independent platform calls. Both still finish before the first frame,
+  // including the silent-share check that guards the orientation lock.
+  final (_, crashLog) = await (
+    lockNexPhoneOrientation(),
+    NexCrashLog.open(),
+  ).wait;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'jalaali-js',
@@ -63,7 +68,7 @@ https://github.com/google-ai-edge/LiteRT-LM''',
   // As early as this can happen: an error during bootstrap is exactly the
   // kind this exists to catch. Local file only — see NexCrashLog's own doc
   // comment for why nothing here is a telemetry SDK in disguise.
-  (await NexCrashLog.open()).install();
+  crashLog.install();
 
   // The app targets SDK 35, where Android draws edge to edge whether or not the
   // app asked. Declaring it is what makes the platform report the real inset

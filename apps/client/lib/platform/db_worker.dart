@@ -19,6 +19,7 @@ import 'crash_reporter.dart';
 part 'db_worker_client.dart';
 part 'db_worker_attachments.dart';
 part 'db_worker_dispatch.dart';
+part 'db_search_reader.dart';
 part 'db_worker_modules.dart';
 
 /// Commands the worker isolate understands.
@@ -583,29 +584,6 @@ class NexDbWorker
         .length;
   }
 
-  /// Keyword matches and meaning matches, fused (W2.2). The meaning half
-  /// waits on the provider, which is why this runs off the queue; the ranking
-  /// itself is a few hundred rows and happens after the wait.
-  ///
-  /// The keyword half is not run twice for one keystroke: the instant round
-  /// just ranked the same filters, and the repository keeps that answer
-  /// until the library next changes (`keywordRanked`). A query with no words
-  /// to rank by falls back to the plain filtered list — [rankedSearch] has
-  /// nothing to rank and used to answer nothing for a search of filters only.
-  static Future<List<Note>?> _fusedSearch(
-    SqliteNoteRepository repo,
-    EnrichmentService enrichment,
-    SearchFilters filters,
-  ) async {
-    if (filters.query.trim().isEmpty) return repo.search(filters);
-    final hits = await enrichment.semanticSearch(filters.query, limit: 100);
-    if (hits.isEmpty) return null;
-    return repo.rankedSearch(
-      filters,
-      semantic: [for (final hit in hits) hit.noteId],
-    );
-  }
-
   static void _entryPoint(_WorkerBoot boot) async {
     final requests = ReceivePort();
     if (boot.rootToken case final token?) {
@@ -644,11 +622,14 @@ class NexDbWorker
 
     final worker = _Worker(boot, db);
 
-    // One repair pass per open. Cheap when the index is healthy (two set
-    // lookups), and the difference between findable and silently missing
-    // when it is not — a crash between paired FTS statements used to
-    // strand a note out of search until it was next edited.
-    await worker.repo.repairSearchIndexInBatches();
+    // Each batch commits before yielding. Let Home and captures use
+    // those gaps. Bulk repair lets typed searches read canonical rows.
+    final repair = worker.repair = worker.repo
+        .repairSearchIndexInBatches(onBulkRepair: () => worker.bulk.complete())
+        .then((_) {
+          worker.repaired = true;
+          if (!worker.bulk.isCompleted) worker.bulk.complete();
+        });
 
     // One request handled at a time — with one exception, below. The listener
     // is not `async` because several handlers await (import reads a file,
@@ -668,6 +649,11 @@ class NexDbWorker
 
     Future<void> serve(_DbRequest message) async {
       try {
+        if (_requiresIndex.contains(message.command) ||
+            (message.command == _DbCommand.fusedSearch &&
+                _usesWords(message))) {
+          await repair;
+        }
         final result = await worker.dispatch(message);
         boot.sendPort.send(_DbResponse(message.id, result, null, null));
       } catch (e, stack) {
@@ -682,27 +668,38 @@ class NexDbWorker
       }
     }
 
+    // Take the position of a typed search in the queue, then release the
+    // writer. The read-only snapshot and repair can take as long as needed
+    // without delaying a later capture. Drain readers before import/close.
+    var searches = Future<void>.value();
     requests.listen((message) {
       if (message is! _DbRequest) return;
-      // The exception, and the reason it exists: these wait on a model, and
-      // a model is allowed 90 seconds for text and three minutes for media.
-      // On the chain, every one of those seconds is a second a capture would
-      // spend queued behind it — and a capture is the one thing in this app
-      // that is never allowed to wait. `scheduleEnrichment` already says
-      // "never awaited by capture UI", and that was true of the caller and
-      // false of the queue underneath it.
+      if (message.command == _DbCommand.search && _usesWords(message)) {
+        final prior = tail;
+        searches = searches.then((_) async {
+          await prior;
+          await serve(message);
+        });
+        return;
+      }
       if (_background.contains(message.command) && !closed) {
         late final Future<void> work;
         work = serve(message).whenComplete(() => inFlight.remove(work));
         inFlight.add(work);
         return;
       }
+      final readers = searches;
       tail = tail.then((_) async {
+        if (message.command == _DbCommand.close ||
+            message.command == _DbCommand.importArchive) {
+          await readers;
+        }
         if (message.command != _DbCommand.close) {
           await serve(message);
           return;
         }
         closed = true;
+        await repair;
         // Give whatever is mid-request a moment to come back before the
         // handle goes. Bounded, because the thing it is waiting for may be
         // three minutes of provider timeout and shutdown cannot be: past
@@ -732,6 +729,8 @@ class NexDbWorker
         }
       });
     });
+    // Preserve fatal startup error reporting on the worker error port.
+    await repair;
   }
 
   /// The commands that wait on a provider rather than on the database.

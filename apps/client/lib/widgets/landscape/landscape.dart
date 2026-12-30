@@ -93,6 +93,45 @@ Future<List<ui.Image>> loadRelief({int? width}) async {
   }
 }
 
+// Home and its settings preview use identical relief assets. Each frame
+// owns its handles independently, while clones share the decoded pixels.
+// Hold the originals only for the lifetime of the mounted scenes.
+class _HomeRelief {
+  static _HomeRelief? _current;
+  final _images = loadRelief(width: 1024);
+  int _users = 0;
+
+  static _HomeRelief acquire() {
+    final shared = _current ??= _HomeRelief();
+    shared._users++;
+    return shared;
+  }
+
+  Future<List<ui.Image>> clone() async {
+    try {
+      return [for (final image in await _images) image.clone()];
+    } catch (_) {
+      if (identical(this, _current)) _current = null;
+      rethrow;
+    }
+  }
+
+  Future<void> release() async {
+    if (--_users != 0) return;
+    if (identical(this, _current)) _current = null;
+    final List<ui.Image> images;
+    try {
+      images = await _images;
+    } catch (_) {
+      // The decoder released partial results and the caller logged it.
+      return;
+    }
+    for (final image in images) {
+      image.dispose();
+    }
+  }
+}
+
 class _DamavandState extends State<Damavand>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final frame = LandscapeFrame(
@@ -127,6 +166,7 @@ class _DamavandState extends State<Damavand>
   @override
   void didHaveMemoryPressure() {
     widget.edges?._clear();
+    paints.release();
     _lowMemory = true;
     _still.allowSnapshotting = false;
   }
@@ -155,11 +195,14 @@ class _DamavandState extends State<Damavand>
     load();
   }
 
+  _HomeRelief? _relief;
+
   Future<void> load() async {
     final home = widget.home;
     final List<ui.Image> plates;
     try {
-      plates = await loadRelief(width: home ? 1024 : null);
+      if (home) _relief = _HomeRelief.acquire();
+      plates = await (_relief?.clone() ?? loadRelief());
     } catch (error) {
       // A damaged plate must not prevent the rest of Home from rendering.
       if (!home) rethrow;
@@ -308,6 +351,7 @@ class _DamavandState extends State<Damavand>
     _native.dispose();
     paints.release();
     frame.dispose();
+    unawaited(_relief?.release());
     super.dispose();
   }
 

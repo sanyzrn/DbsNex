@@ -264,6 +264,7 @@ class TimelineScreenState extends _TimelineStateBase
   final _groupFolds = <String, AnimationController>{};
 
   /// Lets group slivers react to folds without rebuilding the timeline.
+  final _windowPulse = ValueNotifier<int>(0);
   final _groupFoldPulse = ValueNotifier<int>(0);
   String? landedId;
   bool _capturing = false;
@@ -780,6 +781,7 @@ class TimelineScreenState extends _TimelineStateBase
     for (final fold in _groupFolds.values) {
       fold.dispose();
     }
+    _windowPulse.dispose();
     _groupFoldPulse.dispose();
     _searchFocus.dispose();
     _scroll.removeListener(_onScrollFrameReclip);
