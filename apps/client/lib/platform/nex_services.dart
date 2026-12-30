@@ -469,8 +469,7 @@ class NexServices {
       // Wired here because this is the one place every app start passes
       // through, and it is a no-op the second time (SEC-02).
       VaultFiles.followSession(VaultSession.instance);
-      // Home reads the first window when it mounts. Broadcasting it here
-      // as well queued a second 200-note decode and another widget write.
+      // Home reads on mount; broadcasting here doubled decode and widget writes.
       services._scheduleAutoSync();
       services._queueDailyNudge();
       unawaited(services._maybeBackupInBackground());
