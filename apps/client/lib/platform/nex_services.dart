@@ -321,9 +321,11 @@ class NexServices {
     modelsRoot = p.join(support.path, 'models');
 
     // Async filesystem APIs — createSync blocked the UI isolate.
-    await Directory(mediaDir).create(recursive: true);
-    await Directory(backupDir).create(recursive: true);
-    final interrupted = await preferences.pendingRestoreRecovery();
+    final (_, _, interrupted) = await (
+      Directory(mediaDir).create(recursive: true),
+      Directory(backupDir).create(recursive: true),
+      preferences.pendingRestoreRecovery(),
+    ).wait;
     if (interrupted != null) {
       final library = interrupted['library'] as String;
       if (!p.isWithin(backupDir, library)) {
@@ -467,8 +469,7 @@ class NexServices {
       // Wired here because this is the one place every app start passes
       // through, and it is a no-op the second time (SEC-02).
       VaultFiles.followSession(VaultSession.instance);
-      // Home reads the first window when it mounts. Broadcasting it here
-      // as well queued a second 200-note decode and another widget write.
+      // Home reads on mount; broadcasting here doubled decode and widget writes.
       services._scheduleAutoSync();
       services._queueDailyNudge();
       unawaited(services._maybeBackupInBackground());

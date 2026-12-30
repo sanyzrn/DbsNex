@@ -2,6 +2,7 @@ import 'package:nex_core/nex_core.dart';
 
 import '../schema/write_lock.dart';
 import 'note_repository.dart';
+import 'home_snapshot.dart';
 
 import 'package:sqlite3/sqlite3.dart' show Database;
 
@@ -226,14 +227,6 @@ class SqliteHomeFolders {
   static const _active = '''n.deleted_at IS NULL AND (n.scheduled_until IS NULL OR n.scheduled_until<=?1)
     AND (n.set_aside_at IS NULL OR n.set_aside_until<=?1)''';
 
-  // The worker keeps one snapshot. total_changes covers this connection;
-  // data_version covers commits from the share window or another connection.
-  // Never publish a snapshot from inside a write (it might roll back).
-  (int, int) get _version => (
-    db.select('SELECT total_changes()').single.values.first! as int,
-    db.select('PRAGMA data_version').single.values.first! as int,
-  );
-
   ({
     FolderIndex index,
     (int, int) version,
@@ -254,26 +247,10 @@ class SqliteHomeFolders {
     return s.index;
   }
 
-  // A scheduled arrival or archive return can change visibility without a
-  // write. Both MIN lookups use the library's partial deadline indexes.
-  DateTime? _nextChange(DateTime at) {
-    const sql = '''
-      SELECT min(deadline) FROM (
-        SELECT min(scheduled_until) AS deadline FROM notes
-          WHERE deleted_at IS NULL AND scheduled_until > ?1
-        UNION ALL
-        SELECT min(set_aside_until) FROM notes
-          WHERE deleted_at IS NULL AND set_aside_at IS NOT NULL AND set_aside_until > ?1
-      )''';
-    final row = db.select(sql, [at.toIso8601String()]).single;
-    final next = row.values.first as String?;
-    return next == null ? null : DateTime.tryParse(next) ?? at;
-  }
-
   FolderIndex index({int homeLimit = 0}) {
     final at = _clock().toUtc();
     if (!db.autocommit) return _buildIndex(homeLimit, at);
-    final version = _version;
+    final version = db.homeVersion;
     final cached = _current(at, version);
     if (cached != null && _snapshot!.limit == homeLimit) return cached;
     final result = cached == null
@@ -290,7 +267,9 @@ class SqliteHomeFolders {
             version: version,
             limit: homeLimit,
             at: at,
-            expires: cached == null ? _nextChange(at) : _snapshot!.expires,
+            expires: cached == null
+                ? db.nextHomeChange(at)
+                : _snapshot!.expires,
           );
     return result;
   }
@@ -435,7 +414,7 @@ class SqliteHomeFolders {
         offset >= 0 &&
         db.autocommit &&
         _snapshot != null) {
-      final ids = _current(at, _version)?.find(folderId)?.visible;
+      final ids = _current(at, db.homeVersion)?.find(folderId)?.visible;
       if (ids != null) {
         final page = ids.skip(offset).take(limit).toList();
         if (page.isEmpty) return [];

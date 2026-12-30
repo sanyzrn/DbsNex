@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:nex_ui/nex_ui.dart';
 import 'package:nex_ui/widgets/nex_note_depth.dart';
+import 'package:nex_ui/widgets/nex_transition_content.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/smoothness_lab.dart';
@@ -93,6 +94,7 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
   final bool compactMotion;
   final bool reduceMotion;
   CurvedAnimation? _eased;
+  Widget? _transition;
 
   @override
   Duration get transitionDuration => compactMotion
@@ -121,8 +123,12 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
         curve: NexMotion.curve,
         reverseCurve: NexMotion.exitCurve,
       );
+      _transition = _wrapTransition(_eased!, NexTransitionContent.slot);
     }
-    final eased = _eased!;
+    return NexTransitionContent(content: child, child: _transition!);
+  }
+
+  Widget _wrapTransition(Animation<double> eased, Widget child) {
     if (compactMotion) {
       // A quick question over a capture sheet should not travel again while
       // the keyboard is changing the available height beneath it.
@@ -151,6 +157,7 @@ class _NexDialogRoute<T> extends DialogRoute<T> {
 
   @override
   void dispose() {
+    _transition = null;
     _eased?.dispose();
     super.dispose();
   }

@@ -214,7 +214,7 @@ extension TimelineCommands on TimelineScreenState {
 
   /// What the desktop rail reads and drives: the tags the list is narrowed to.
   Set<String> get activeTagIds => _model.selectedTagIds;
-  Listenable get filterChanges => _model;
+  Listenable get filterChanges => _model.filterChanges;
 
   /// Shows only the notes with [tagId], or all of them if that is already the
   /// one on show.

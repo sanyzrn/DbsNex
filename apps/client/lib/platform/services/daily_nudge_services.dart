@@ -83,46 +83,13 @@ extension NexDailyNudgeServices on NexServices {
               result.complete(null);
               return;
             }
-            final key = sha256
-                .convert(
-                  utf8.encode(
-                    jsonEncode({
-                      'revision': source.revision,
-                      'hasData': source.hasData,
-                      'notes': [
-                        for (final n in source.notes)
-                          [
-                            n.id,
-                            n.content,
-                            n.caption,
-                            n.updatedAt.toIso8601String(),
-                            n.dueAt?.toIso8601String(),
-                            n.dueRepeat.name,
-                            n.reminderAckedAt?.toIso8601String(),
-                            n.setAsideUntil?.toIso8601String(),
-                          ],
-                      ],
-                      'memories': [
-                        for (final n in source.memories)
-                          [n.id, n.updatedAt.toIso8601String()],
-                      ],
-                      'commitments': [
-                        for (final c in source.commitments)
-                          [
-                            c.id,
-                            c.title,
-                            c.dueAt.toIso8601String(),
-                            c.cadence.name,
-                            c.every,
-                            c.paused,
-                            c.timesPerDay,
-                            c.details,
-                          ],
-                      ],
-                    }),
-                  ),
-                )
-                .toString();
+            // Keep the persisted key byte-for-byte compatible. The input
+            // can include every reminder body, even on an unchanged plan.
+            final key = await compute(_nudgeSourceKey, source);
+            if (_closed || epoch != _nudgeEpoch) {
+              result.complete(null);
+              return;
+            }
             final store = await SharedPreferences.getInstance();
             final summaryAt = _preferences.aiDaySummaryAt;
             if (freshlyGeneratedSummary &&
@@ -255,3 +222,44 @@ extension NexDailyNudgeServices on NexServices {
     return result.future;
   }
 }
+
+String _nudgeSourceKey(NexNudgeSnapshot source) => sha256
+    .convert(
+      utf8.encode(
+        jsonEncode({
+          'revision': source.revision,
+          'hasData': source.hasData,
+          'notes': [
+            for (final n in source.notes)
+              [
+                n.id,
+                n.content,
+                n.caption,
+                n.updatedAt.toIso8601String(),
+                n.dueAt?.toIso8601String(),
+                n.dueRepeat.name,
+                n.reminderAckedAt?.toIso8601String(),
+                n.setAsideUntil?.toIso8601String(),
+              ],
+          ],
+          'memories': [
+            for (final n in source.memories)
+              [n.id, n.updatedAt.toIso8601String()],
+          ],
+          'commitments': [
+            for (final c in source.commitments)
+              [
+                c.id,
+                c.title,
+                c.dueAt.toIso8601String(),
+                c.cadence.name,
+                c.every,
+                c.paused,
+                c.timesPerDay,
+                c.details,
+              ],
+          ],
+        }),
+      ),
+    )
+    .toString();

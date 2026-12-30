@@ -42,6 +42,51 @@ void main() {
     );
   }
 
+  test('shelf and filter snapshots follow rollbacks and external changes', () {
+    final maintenance = LibraryMaintenance(repo);
+    final tag = repo.upsertTag(name: 'local');
+    final note = insert(NoteType.text);
+    repo.attachTag(noteId: note.id, tagId: tag.id);
+    List<TagUsage> tags() => maintenance.tagUsage(timelineOnly: true);
+    int usage() => tags().singleWhere((entry) => entry.tag.id == tag.id).count;
+    repo.timelineShelfCounts().clear();
+    tags().clear();
+    expect(repo.timelineShelfCounts()['type:text'], 1);
+    expect(usage(), 1);
+    db.db.execute('BEGIN');
+    repo.softDelete(note.id);
+    expect(repo.timelineShelfCounts()['type:text'], isNull);
+    expect(usage(), 0);
+    db.db.execute('ROLLBACK');
+    expect(repo.timelineShelfCounts()['type:text'], 1);
+    expect(usage(), 1);
+
+    final other = NexDatabase.open(db.path);
+    try {
+      SqliteNoteRepository(other).softDelete(note.id);
+    } finally {
+      other.close();
+    }
+    expect(repo.timelineShelfCounts()['type:text'], isNull);
+    expect(usage(), 0);
+  });
+
+  test('shelf counts expire on an arrival and after a clock reset', () {
+    final note = insert(NoteType.text);
+    final due = DateTime.utc(2035);
+    var now = due.subtract(const Duration(minutes: 1));
+    db.db.execute('UPDATE notes SET scheduled_until = ? WHERE id = ?', [
+      due.toIso8601String(),
+      note.id,
+    ]);
+    final clocked = SqliteNoteRepository(db, now: () => now);
+    expect(clocked.timelineShelfCounts()['type:text'], isNull);
+    now = due;
+    expect(clocked.timelineShelfCounts()['type:text'], 1);
+    now = due.subtract(const Duration(seconds: 1));
+    expect(clocked.timelineShelfCounts()['type:text'], isNull);
+  });
+
   test('kinds, tags and untagged, over the home timeline only', () {
     final work = repo.upsertTag(name: 'work');
     final home = repo.upsertTag(name: 'home');

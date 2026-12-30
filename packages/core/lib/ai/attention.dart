@@ -269,6 +269,9 @@ NexAttention nexAttention(
   DateTime? now,
   Duration horizon = const Duration(days: 7),
   bool includeIdeas = true,
+  // Factual reports use dates and status only. Tokenising and clustering
+  // every title adds no information to those fields.
+  bool groupSubjects = true,
   Duration ideaWindow = const Duration(days: 7),
   List<({String a, String b})> semanticPairs = const [],
 }) {
@@ -284,8 +287,7 @@ NexAttention nexAttention(
 
   final items = <NexAttentionItem>[];
 
-  NexAttentionItem noteItem(Note note) {
-    final title = _titleOf(note);
+  NexAttentionItem noteItem(Note note, String title) {
     final due = note.dueAt;
     final items = note.checklistItems;
     final left = items.where((item) => !item.done).length;
@@ -358,8 +360,14 @@ NexAttention nexAttention(
   }
 
   for (final note in live) {
-    if (_titleOf(note).isEmpty) continue;
-    final item = noteItem(note);
+    if (!includeIdeas &&
+        note.dueAt == null &&
+        note.type != NoteType.checklist) {
+      continue;
+    }
+    final title = _titleOf(note);
+    if (title.isEmpty) continue;
+    final item = noteItem(note, title);
     if (!includeIdeas && item.kind == NexAttentionKind.idea) continue;
     items.add(item);
   }
@@ -419,12 +427,12 @@ NexAttention nexAttention(
     return a.id.compareTo(b.id);
   });
 
-  final clusters = _clusters(items, semanticPairs);
+  final clusters = groupSubjects ? _clusters(items, semanticPairs) : null;
 
   return NexAttention(
     at: local,
-    items: clusters.items,
-    clusters: clusters.groups,
+    items: clusters?.items ?? items,
+    clusters: clusters?.groups ?? const [],
     // The library's size, not the waiting count: a note set aside for later
     // is still in the library. This is the number the brief reports, so it
     // counts exactly what the brief used to count.

@@ -115,6 +115,19 @@ class _TimelineListState extends State<_TimelineList> {
     super.dispose();
   }
 
+  bool _appending() {
+    if (_rows.isEmpty ||
+        widget.rows.length <= _rows.length ||
+        _departing.isNotEmpty ||
+        _arriving.isNotEmpty) {
+      return false;
+    }
+    for (var i = 0; i < _rows.length; i++) {
+      if (_rows[i].key != widget.rows[i].key) return false;
+    }
+    return true;
+  }
+
   @override
   void didUpdateWidget(_TimelineList old) {
     super.didUpdateWidget(old);
@@ -130,6 +143,17 @@ class _TimelineListState extends State<_TimelineList> {
     // rebuild that changed no note, so the diff — the key map, the stable
     // subsequence, the splices — is skipped for all of those.
     if (identical(widget.rows, old.rows)) return;
+    // Paging preserves every existing key and has no entrance animation.
+    // Avoid building a second index and computing a common subsequence.
+    if (_appending()) {
+      final start = _rows.length;
+      for (var i = start; i < widget.rows.length; i++) {
+        _indices[widget.rows[i].key] = i;
+        list.insertItem(i, duration: Duration.zero);
+      }
+      _rows = widget.rows;
+      return;
+    }
     // Put the new pinned row in place before anchor correction. Below
     // that anchor, the source row can shrink just like an ordinary delete.
     final motion = !MediaQuery.disableAnimationsOf(context);

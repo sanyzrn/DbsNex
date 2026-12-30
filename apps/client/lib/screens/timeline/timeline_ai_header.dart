@@ -187,9 +187,6 @@ extension _TimelineAiHeader on TimelineScreenState {
     // lines as the readable one, so its emptiness is the same emptiness.
     final source = _briefFingerprintSource();
     if (source.trim().isEmpty) return;
-    final fingerprint = TimelineScreenState.recapFingerprint(
-      _briefSignatureBody(source),
-    );
     final now = DateTime.now();
     DateTime? wakeAt;
     // Two reasons to wake, and they are different questions. The first is
@@ -197,6 +194,9 @@ extension _TimelineAiHeader on TimelineScreenState {
     // tick, a setting. Only a style that asks anybody can act on it, and the
     // retry is bounded by the cooldown, so a failure cannot spin here.
     if (_aiHeaderAvailable && prefs.briefStyle.usesModel) {
+      final fingerprint = TimelineScreenState.recapFingerprint(
+        _briefSignatureBody(source),
+      );
       final refresh = widget.services.briefRefresh;
       if (prefs.aiDaySummarySource != fingerprint || refresh.expired) {
         final next = refresh.nextAllowedAt();

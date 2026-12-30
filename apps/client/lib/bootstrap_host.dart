@@ -23,6 +23,7 @@ import 'platform/nex_services.dart';
 import 'platform/db_worker_error.dart';
 import 'platform/nex_widget.dart';
 import 'platform/os_capture_bridge.dart';
+import 'platform/reminders.dart';
 import 'platform/share_window.dart';
 import 'restart_scope.dart';
 import 'widgets/nex_banner.dart';
@@ -110,6 +111,9 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
     final delay = fullIntro && remaining > Duration.zero
         ? Future<void>.delayed(remaining)
         : Future<void>.value();
+    if (!silent && NexReminders.supported) {
+      unawaited(prepareReminderTimeZones());
+    }
     final services = await NexServices.bootstrap(
       preferences: preferences,
       recoverDrafts: !silent,
@@ -143,6 +147,11 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
     required bool fullIntro,
   }) async {
     services.applyAiPreferences(preferences);
+    // Launch details must be ready before Home mounts. The plugin does
+    // not depend on metrics, share capture or the widget snapshot.
+    final notifications = silent
+        ? Future<void>.value()
+        : services.reminders.initialise().catchError((Object _) {});
     // A share's invisible window is not a launch anyone waited through, so it
     // is neither timed nor counted as a session.
     if (!silent) {
@@ -232,24 +241,14 @@ class _NexBootstrapHostState extends State<NexBootstrapHost> {
         await _closeSilently(bridge, preferences);
       }
 
-      // The notification plugin is otherwise brought up lazily, by the first
-      // reminder set. On a cold launch from a tapped reminder nothing had set
-      // one yet, so the tap's note was never read and the timeline opened with
-      // no idea where to point: no scroll, no blink, after the splash. Asked
-      // here, during the splash, so the answer is waiting when the timeline
-      // asks for it. It shows no prompt; failures are its own to record.
-      if (!silent) {
-        try {
-          await services.reminders.initialise();
-        } catch (_) {}
-      }
-
+      await notifications;
       await delay;
       if (fullIntro) unawaited(preferences.setIntroSeen(nexAppVersion));
       return NexBootstrapSession(preferences, services, bridge, widgets);
     } on Object {
       widgets?.dispose();
       bridge.dispose();
+      await notifications;
       rethrow;
     }
   }

@@ -113,6 +113,20 @@ void main() {
     },
   );
 
+  test('timestamp ties keep the same 200 rows and final ID order', () {
+    // All old enough that only the newest pool can contain them. Insert in
+    // reverse ID order to distinguish selection order from delivery order.
+    final at = DateTime.utc(2020);
+    for (var i = 205; i >= 1; i--) {
+      capture('note$i', 'same date', at: at);
+    }
+    db.db.execute(
+      "UPDATE notes SET pinned_at = updated_at WHERE id = 'note205'",
+    );
+    final expected = [for (var i = 204; i >= 5; i--) 'note$i']..sort();
+    expect(repo.listBriefCandidates().map((n) => n.id), expected);
+  });
+
   test('dated soonest first, then newest regardless of mark', () {
     final later = capture('later', 'due next week');
     final sooner = capture('sooner', 'due tomorrow');

@@ -3,19 +3,19 @@ part of 'nex_note_depth.dart';
 /// Paints the pre-blurred backdrop image clipped to the exposed strip, fading
 /// its alpha with the transition's focus curve in a single textured draw call.
 class _BlurredBackdropPainter extends CustomPainter {
-  const _BlurredBackdropPainter({
+  _BlurredBackdropPainter({
     required this.image,
     required this.logicalSize,
     required this.pixelRatio,
     required this.pad,
-    required this.opacity,
-  });
+    required this.animation,
+  }) : super(repaint: animation);
 
   final ui.Image image;
   final Size logicalSize;
   final double pixelRatio;
   final int pad;
-  final double opacity;
+  final Animation<double> animation;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -31,6 +31,7 @@ class _BlurredBackdropPainter extends CustomPainter {
     // The 1.0x blurred texture is always upscaled on HiDPI displays; bilinear
     // filtering avoids generating an unused GPU mipmap pyramid on Frame 2.
     final paint = Paint()..filterQuality = FilterQuality.low;
+    final opacity = NexMotion.moveCurve.transform(animation.value);
     if (opacity < 1.0) {
       paint.color = Color.fromRGBO(255, 255, 255, opacity.clamp(0.0, 1.0));
     }
@@ -48,7 +49,7 @@ class _BlurredBackdropPainter extends CustomPainter {
       old.logicalSize != logicalSize ||
       old.pixelRatio != pixelRatio ||
       old.pad != pad ||
-      old.opacity != opacity;
+      old.animation != animation;
 }
 
 /// Nested boundaries (e.g. a card or app bar) can repaint independently.

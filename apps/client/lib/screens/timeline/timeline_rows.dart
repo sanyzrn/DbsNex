@@ -85,6 +85,18 @@ class _TimelineRowsCache {
         ? _groups
         : null;
     final previousArrange = _arrange;
+    // A window can also shrink or be replaced. Only extend a run when
+    // every prior note is the same immutable object, in the same position.
+    final prior = _notes;
+    final append =
+        previous != null &&
+        previousArrange == null &&
+        arrange == null &&
+        folders.isEmpty &&
+        _folders!.isEmpty &&
+        prior != null &&
+        notes.length > prior.length &&
+        _hasPrefix(notes, prior);
     _notes = notes;
     _folders = folders;
     _locale = locale;
@@ -95,10 +107,12 @@ class _TimelineRowsCache {
     final groups = arrange != null
         ? _shelveNotes(notes, arrange, l10n)
         : _groupNotes(
-            notes,
+            append ? notes.skip(prior.length) : notes,
             folders,
             NexTimelineDateGroups(now, l10n, solar: solar),
+            prefix: append ? previous : const [],
           );
+    if (append) return _groups = groups;
     if (previous != null &&
         ((previousArrange == null && arrange == null) ||
             (previousArrange != null &&
@@ -131,6 +145,13 @@ class _TimelineRowsCache {
       }
     }
     return _groups = groups;
+  }
+
+  bool _hasPrefix(List<Note> notes, List<Note> prior) {
+    for (var i = 0; i < prior.length; i++) {
+      if (!identical(notes[i], prior[i])) return false;
+    }
+    return true;
   }
 
   bool _sameShelf(NexShelf? a, NexShelf? b) {
@@ -197,11 +218,12 @@ class _TimelineRowsCache {
   /// arrives ordered, and which is why the pin gets its own group instead of
   /// interrupting whichever day it belongs to.
   List<_NoteGroup> _groupNotes(
-    List<Note> source,
+    Iterable<Note> source,
     List<HomeFolder> folders,
-    NexTimelineDateGroups buckets,
-  ) {
-    final groups = <_NoteGroup>[];
+    NexTimelineDateGroups buckets, {
+    required List<_NoteGroup> prefix,
+  }) {
+    final groups = [...prefix];
     grows = true;
 
     // Merge two ordered streams. Folder cards never enter the note model,
@@ -209,6 +231,15 @@ class _TimelineRowsCache {
     _NoteGroup groupFor((String, String) bucket) {
       if (groups.isEmpty || groups.last.key != bucket.$1) {
         groups.add(_NoteGroup(key: bucket.$1, label: bucket.$2, notes: []));
+      } else if (groups.length == prefix.length &&
+          identical(groups.last, prefix.last)) {
+        // Only the final run can straddle pages. Never mutate the list
+        // still used by the outgoing sliver or its animation.
+        groups.last = _NoteGroup(
+          key: bucket.$1,
+          label: bucket.$2,
+          notes: [...groups.last.notes],
+        );
       }
       return groups.last;
     }
@@ -383,7 +414,18 @@ extension _TimelineRows on TimelineScreenState {
         _lastTagRowVisible != null && _lastTagRowVisible != _showsTagRow;
     if ((kind != TimelineChange.tags || tagShelves || tagRowChanged) &&
         kind != TimelineChange.commitments) {
-      _rebuild(() {});
+      if (kind == TimelineChange.window &&
+          !tagRowChanged &&
+          !_model.filtering &&
+          !_model.groupedHome &&
+          !_searching &&
+          !_selecting &&
+          _model.notes.isNotEmpty &&
+          (_rowsCache._notes?.isNotEmpty ?? false)) {
+        _windowPulse.value++;
+      } else {
+        _rebuild(() {});
+      }
       if (rowsChanged || tagRowChanged) {
         // Rows replaced under a list that is already scrolled: the sticky day
         // names whichever card is passing under the filter row, and it is
