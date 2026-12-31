@@ -299,12 +299,15 @@ void main() {
   Future<void> selectPlanDay(
     WidgetTester tester,
     DateTime day,
-    int markerCount,
-  ) async {
+    int markerCount, {
+    required DateTime from,
+  }) async {
     await tester.tap(find.byKey(const ValueKey('plan-month-button')));
     await tester.pumpAndSettle();
-    if (day.month != DateTime.now().month) {
-      await tester.tap(find.byTooltip('Next'));
+    // The sheet opens on Plan's selected day, not necessarily today's month.
+    final monthOffset = (day.year - from.year) * 12 + day.month - from.month;
+    for (var i = 0; i < monthOffset.abs(); i++) {
+      await tester.tap(find.byTooltip(monthOffset > 0 ? 'Next' : 'Previous'));
       await tester.pumpAndSettle();
     }
     final cell = find.byKey(
@@ -370,7 +373,7 @@ void main() {
       expect(find.text('Older daily reminder'), findsWidgets);
       expect(find.text('Next month reminder'), findsNothing);
 
-      await selectPlanDay(tester, nextMonth, 2);
+      await selectPlanDay(tester, nextMonth, 2, from: today);
       expect(find.text('Next month reminder'), findsWidgets);
       expect(find.text('Older daily reminder'), findsWidgets);
       expect(find.text('Recent reminder'), findsNothing);
@@ -445,7 +448,7 @@ void main() {
           await tester.tap(find.byTooltip('Plan'));
           await tester.pumpAndSettle();
 
-          await selectPlanDay(tester, agendaTime, 4);
+          await selectPlanDay(tester, agendaTime, 4, from: today);
 
           // Concrete items appear together on the selected day's agenda (Daily Nudge is optional in menu).
           expect(find.text('Evening stretch'), findsWidgets);
@@ -578,7 +581,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await selectPlanDay(tester, dayA, 3);
+        await selectPlanDay(tester, dayA, 3, from: today);
         expect(find.text('Moveable note'), findsWidgets);
         expect(find.text('Cancellable reminder'), findsWidgets);
         expect(find.text('Archive return note'), findsWidgets);
@@ -599,7 +602,7 @@ void main() {
         expect(find.text('Archive return note'), findsNothing);
 
         // Selecting the following day shows the moved note.
-        await selectPlanDay(tester, dayB, 1);
+        await selectPlanDay(tester, dayB, 1, from: dayA);
         expect(find.text('Moveable note'), findsWidgets);
       } finally {
         await harness.dispose();
