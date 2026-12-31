@@ -121,4 +121,225 @@ void main() {
       expect(shortRes.system, contains('repeats, answered, files'));
     },
   );
+
+  test('saidNothing is false for malformed 200, provider errors, blocked, incomplete, and unclosed reasoning', () async {
+    Future<({CloudAIAdapter adapter, String? reply})> ask(
+      AiProvider provider,
+      http.Response response,
+    ) async {
+      final adapter = CloudAIAdapter(
+        config: AiProviderConfig(provider: provider, apiKey: 'test'),
+        client: MockClient((_) async => response),
+      );
+      addTearDown(adapter.close);
+      final reply = await adapter.digest(
+        'today | text | a quiet note',
+        style: NexBriefStyle.blended,
+        length: NexBriefLength.medium,
+        lines: 4,
+        words: 16,
+      );
+      return (adapter: adapter, reply: reply);
+    }
+
+    final malformedCases = <(AiProvider, String)>[
+      (AiProvider.openai, 'not json at all'),
+      (AiProvider.openai, '<html>502 Bad Gateway</html>'),
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'error': {'message': 'overloaded'},
+        }),
+      ),
+      (AiProvider.openai, jsonEncode({'choices': <Object>[]})),
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'choices': [
+            {
+              'message': {'content': null},
+              'finish_reason': 'stop',
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'choices': [
+            {
+              'message': {'content': '', 'refusal': 'cannot comply'},
+              'finish_reason': 'stop',
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'choices': [
+            {
+              'message': {
+                'content': '',
+                'tool_calls': [
+                  {'id': 'call_1'},
+                ],
+              },
+              'finish_reason': 'tool_calls',
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'choices': [
+            {
+              'message': {'content': 'partial line'},
+              'finish_reason': 'length',
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'choices': [
+            {
+              'message': {'content': '<think>unfinished reasoning'},
+              'finish_reason': 'stop',
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.anthropic,
+        jsonEncode({
+          'stop_reason': 'pause_turn',
+          'content': [
+            {'type': 'text', 'text': ''},
+          ],
+        }),
+      ),
+      (
+        AiProvider.anthropic,
+        jsonEncode({
+          'stop_reason': 'tool_use',
+          'content': [
+            {'type': 'tool_use', 'name': 'lookup'},
+          ],
+        }),
+      ),
+      (
+        AiProvider.anthropic,
+        jsonEncode({
+          'stop_reason': 'max_tokens',
+          'content': [
+            {'type': 'text', 'text': 'cut off'},
+          ],
+        }),
+      ),
+      (
+        AiProvider.gemini,
+        jsonEncode({
+          'promptFeedback': {'blockReason': 'SAFETY'},
+        }),
+      ),
+      (
+        AiProvider.gemini,
+        jsonEncode({
+          'candidates': [
+            {
+              'finishReason': 'OTHER',
+              'content': {
+                'parts': [
+                  {'text': ''},
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.gemini,
+        jsonEncode({
+          'candidates': [
+            {
+              'finishReason': 'SAFETY',
+              'content': {
+                'parts': [
+                  {'text': ''},
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.gemini,
+        jsonEncode({
+          'candidates': [
+            {
+              'finishReason': 'MAX_TOKENS',
+              'content': {
+                'parts': [
+                  {'text': 'cut'},
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    ];
+
+    for (final (provider, body) in malformedCases) {
+      final res = await ask(provider, http.Response(body, 200));
+      expect(res.reply, isNull, reason: '$provider body=$body');
+      expect(res.adapter.saidNothing, isFalse, reason: '$provider body=$body');
+    }
+
+    // Clean empty completions across all 3 wire formats still count as silence.
+    final validSilences = <(AiProvider, String)>[
+      (
+        AiProvider.openai,
+        jsonEncode({
+          'choices': [
+            {
+              'message': {'content': '<think>nothing to add</think>'},
+              'finish_reason': 'stop',
+            },
+          ],
+        }),
+      ),
+      (
+        AiProvider.anthropic,
+        jsonEncode({
+          'stop_reason': 'end_turn',
+          'content': [
+            {'type': 'text', 'text': ''},
+          ],
+        }),
+      ),
+      (
+        AiProvider.gemini,
+        jsonEncode({
+          'candidates': [
+            {
+              'finishReason': 'STOP',
+              'content': {
+                'parts': [
+                  {'text': ''},
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    ];
+    for (final (provider, body) in validSilences) {
+      final res = await ask(provider, http.Response(body, 200));
+      expect(res.reply, isNull, reason: '$provider body=$body');
+      expect(res.adapter.saidNothing, isTrue, reason: '$provider body=$body');
+    }
+  });
 }

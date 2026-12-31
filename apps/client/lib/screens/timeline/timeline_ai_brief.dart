@@ -45,9 +45,11 @@ extension _TimelineAiBrief on TimelineScreenState {
     }
     final length = prefs.briefLength;
     final depth = nexRecapDepthFor(length);
+    final passNow = DateTime.now();
     final recap = nexRecapRequest(
       briefNotes,
       commitments: _model.commitments,
+      now: passNow,
       depth: depth,
     );
     final notesSource = recap.text;
@@ -76,10 +78,11 @@ extension _TimelineAiBrief on TimelineScreenState {
           ])
         : const <({String a, String b})>[];
     if (!mounted) return;
+    _briefSemanticPairs = semanticPairs;
     final attention = nexAttention(
       briefNotes,
       commitments: _model.commitments,
-      now: DateTime.now(),
+      now: passNow,
       horizon: depth.horizon,
       semanticPairs: semanticPairs,
       includeIdeas: usesModel,
@@ -106,6 +109,8 @@ extension _TimelineAiBrief on TimelineScreenState {
             maxLines: writtenBudget,
             maxWords: length.words,
             notes: briefNotes,
+            now: passNow,
+            depth: depth,
             clock: (local) => nexDueClock(context, local),
           )
         : const <NexBriefLine>[];
@@ -136,7 +141,21 @@ extension _TimelineAiBrief on TimelineScreenState {
       _rebuild(() => _showBrief(written, includesHabits: includesHabits));
     }
     if (!force && !_briefForeground) return;
-    final fingerprint = _briefFingerprint();
+    final ledger = nexAttentionLedgerWithNotes(
+      attention,
+      budget: depth.ledgerBudget,
+      includeSubjects: depth == NexRecapDepth.long,
+    );
+    final disclosedNotes = <String>{
+      ...recap.noteIds,
+      ...ledger.noteIds,
+      for (final line in reportLines) ?line.noteId,
+    }.toList();
+    final fingerprint = _briefFingerprint(
+      attention: attention,
+      statusLedger: ledger.text,
+      now: passNow,
+    );
     final refresh = widget.services.briefRefresh;
     if (!force && !refresh.needs(fingerprint)) return;
     final config = prefs.aiProvider;
@@ -151,14 +170,30 @@ extension _TimelineAiBrief on TimelineScreenState {
     final instruction = prefs.briefInstruction;
     final settings = _briefSettingsSignature();
     String noteDriftKey(Note note) =>
-        '${note.rev}|${note.dueAt?.millisecondsSinceEpoch}|'
+        '${note.rev}|${note.updatedAt.millisecondsSinceEpoch}|'
+        '${note.title ?? ''}\u0001${note.content ?? ''}\u0001'
+        '${note.caption ?? ''}\u0001${note.ocrText ?? ''}\u0001'
+        '${note.transcriptText ?? ''}\u0001${note.summaryText ?? ''}\u0001'
+        '${note.linkExcerpt ?? ''}\u0001${note.attachmentCount}|'
+        '${note.pinnedAt?.millisecondsSinceEpoch}|'
+        '${note.tags.map((t) => t.name).join('\u0000')}|'
+        '${note.dueAt?.millisecondsSinceEpoch}|'
         '${note.dueRepeat.index}|${note.reminderAckedAt?.millisecondsSinceEpoch}|'
         '${note.setAsideAt?.millisecondsSinceEpoch}|'
-        '${note.setAsideUntil?.millisecondsSinceEpoch}';
+        '${note.setAsideUntil?.millisecondsSinceEpoch}|'
+        '${note.deletedAt?.millisecondsSinceEpoch}';
     String commitmentDriftKey(NexCommitment item) =>
-        '${item.rev}|${item.dueAt.millisecondsSinceEpoch}|'
+        '${item.rev}|${item.updatedAt.millisecondsSinceEpoch}|'
+        '${item.title}|${item.dueAt.millisecondsSinceEpoch}|'
         '${item.paused}|${item.lastMetAt?.millisecondsSinceEpoch}|'
         '${item.metToday}';
+    Set<String> pairKeys(List<({String a, String b})> pairs) => {
+      for (final pair in pairs)
+        pair.a.compareTo(pair.b) <= 0
+            ? '${pair.a}\u0000${pair.b}'
+            : '${pair.b}\u0000${pair.a}',
+    };
+    final semanticSnapshot = pairKeys(semanticPairs);
     final commitmentSnapshot = {
       for (final item in _model.commitments) item.id: commitmentDriftKey(item),
     };
@@ -178,8 +213,8 @@ extension _TimelineAiBrief on TimelineScreenState {
           if (!mounted || settings != _briefSettingsSignature()) return false;
           final current = await widget.services.briefCandidates();
           if (!mounted || settings != _briefSettingsSignature()) return false;
-          // Compare rev plus local-only reminder/set-aside fields that do not
-          // bump rev, and commitments as well.
+          // Compare rev plus every disclosed note, reminder, set-aside,
+          // commitment, and semantic cluster field.
           final noteStates = {
             for (final note in _briefCandidates) note.id: noteDriftKey(note),
           };
@@ -195,6 +230,16 @@ extension _TimelineAiBrief on TimelineScreenState {
                 (item) =>
                     commitmentSnapshot[item.id] != commitmentDriftKey(item),
               )) {
+            return false;
+          }
+          final latestPairs = await widget.services.briefSemanticPairs([
+            for (final note in current) note.id,
+          ]);
+          if (!mounted) return false;
+          final latestPairKeys = pairKeys(latestPairs);
+          if (latestPairKeys.length != semanticSnapshot.length ||
+              !latestPairKeys.containsAll(semanticSnapshot)) {
+            _briefSemanticPairs = latestPairs;
             return false;
           }
           if (includesHabits) {
@@ -217,7 +262,7 @@ extension _TimelineAiBrief on TimelineScreenState {
           );
           try {
             final answer = await NexDisclosureLog.about(
-              notes: recap.noteIds,
+              notes: disclosedNotes,
               () => adapter.digest(
                 source,
                 includesHabits: includesHabits,
@@ -226,12 +271,9 @@ extension _TimelineAiBrief on TimelineScreenState {
                 length: length,
                 instruction: instruction,
                 written: written ?? '',
-                statusLedger: nexAttentionLedger(
-                  attention,
-                  budget: depth.ledgerBudget,
-                  includeSubjects: depth == NexRecapDepth.long,
-                ),
+                statusLedger: ledger.text,
                 words: length.words,
+                now: passNow,
                 timeout: force
                     ? const Duration(minutes: 5)
                     : unlimited

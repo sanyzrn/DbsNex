@@ -281,6 +281,7 @@ NexAttention nexAttention(
   // every title adds no information to those fields.
   bool groupSubjects = true,
   bool includeMissedToday = true,
+  DateTime? missedBefore,
   Duration ideaWindow = const Duration(days: 7),
   List<({String a, String b})> semanticPairs = const [],
 }) {
@@ -300,6 +301,7 @@ NexAttention nexAttention(
     final due = note.reminderDueAt(
       local,
       includeMissedToday: includeMissedToday,
+      missedBefore: missedBefore,
     );
     final items = note.checklistItems;
     final left = items.where((item) => !item.done).length;
@@ -868,6 +870,19 @@ String nexAttentionLedger(
   NexAttention attention, {
   int budget = 3200,
   bool includeSubjects = false,
+}) => nexAttentionLedgerWithNotes(
+  attention,
+  budget: budget,
+  includeSubjects: includeSubjects,
+).text;
+
+/// Builds the status ledger together with every note ID whose content is
+/// included in waiting lines, `RELATED:` cluster lines, or topic cluster
+/// headers so disclosure logging matches what leaves the device.
+({String text, List<String> noteIds}) nexAttentionLedgerWithNotes(
+  NexAttention attention, {
+  int budget = 3200,
+  bool includeSubjects = false,
 }) {
   final counts = [
     '${attention.overdue.length} overdue',
@@ -880,6 +895,7 @@ String nexAttentionLedger(
     'FACTS COMPUTED BY THE APP (authoritative; never contradict them):',
     '- ${counts.join(', ')}.',
   ];
+  final noteIds = <String>{};
   var used = lines.first.length + lines.last.length + 2;
   var hidden = 0;
   for (final item in attention.items) {
@@ -904,6 +920,7 @@ String nexAttentionLedger(
       continue;
     }
     lines.add(line);
+    if (item.noteId case final id?) noteIds.add(id);
     used += line.length + 1;
   }
   if (hidden > 0) {
@@ -918,6 +935,9 @@ String nexAttentionLedger(
         '${group.items.map((item) => '"${item.title}"').join(', ')}';
     if (used + line.length + 1 > budget) break;
     lines.add(line);
+    for (final item in group.items) {
+      if (item.noteId case final id?) noteIds.add(id);
+    }
     used += line.length + 1;
   }
   if (includeSubjects && attention.clusters.isNotEmpty) {
@@ -934,12 +954,15 @@ String nexAttentionLedger(
           final line = '- ${group.label} (${group.items.length} items)';
           if (used + line.length + 1 > budget) break;
           lines.add(line);
+          for (final item in group.items) {
+            if (item.noteId case final id?) noteIds.add(id);
+          }
           used += line.length + 1;
         }
       }
     }
   }
-  return lines.join('\n');
+  return (text: lines.join('\n'), noteIds: noteIds.toList());
 }
 
 /// The next instant at which what [attention] says stops being true.

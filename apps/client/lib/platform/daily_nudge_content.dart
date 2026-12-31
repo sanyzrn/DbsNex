@@ -61,6 +61,7 @@ abstract final class NexDailyNudgeContent {
     DateTime at, {
     required bool persian,
     bool includeMissedToday = true,
+    DateTime? missedBefore,
     Map<String, List<ChecklistItem>>? itemsById,
   }) {
     final facts = <_Fact>[];
@@ -73,6 +74,7 @@ abstract final class NexDailyNudgeContent {
       horizon: const Duration(days: 2),
       groupSubjects: false,
       includeMissedToday: includeMissedToday,
+      missedBefore: missedBefore,
     );
     final notesById = {for (final note in source.notes) note.id: note};
     final commitmentsById = {
@@ -112,11 +114,11 @@ abstract final class NexDailyNudgeContent {
         final local = at.isUtc
             ? commitment.dueAt.toUtc()
             : commitment.dueAt.toLocal();
-        final day = DateTime(
+        final day = DateTime.utc(
           local.year,
           local.month,
           local.day,
-        ).difference(DateTime(at.year, at.month, at.day)).inDays;
+        ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
         final sameDay = day == 0;
         final clock = nexDigits(
           '${local.hour.toString().padLeft(2, '0')}:'
@@ -207,11 +209,11 @@ abstract final class NexDailyNudgeContent {
         } else if (kind == NexAttentionKind.today ||
             (kind == NexAttentionKind.soon && gap <= const Duration(days: 2))) {
           final local = at.isUtc ? due.toUtc() : due.toLocal();
-          final day = DateTime(
+          final day = DateTime.utc(
             local.year,
             local.month,
             local.day,
-          ).difference(DateTime(at.year, at.month, at.day)).inDays;
+          ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
           final word = persian
               ? ['امروز', 'فردا', 'پس‌فردا'][day.clamp(0, 2)]
               : ['Today', 'Tomorrow', 'Day after tomorrow'][day.clamp(0, 2)];
@@ -583,7 +585,8 @@ abstract final class NexDailyNudgeContent {
         source,
         at,
         persian: persian,
-        includeMissedToday: !at.isAfter(now),
+        includeMissedToday: true,
+        missedBefore: now,
         itemsById: parsed,
       );
       final alternatives = _localFromFacts(

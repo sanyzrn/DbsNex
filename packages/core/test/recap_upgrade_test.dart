@@ -355,5 +355,366 @@ void main() {
         expect(nexJoinBrief(written, answer, maxLines: 2), written);
       },
     );
+
+    test('nexBriefSaysNothing rejects actionable lines opening with all-clear phrases', () {
+      expect(nexBriefSaysNothing('All clear today!'), isTrue);
+      expect(nexBriefSaysNothing('Nothing to add for now.'), isTrue);
+      expect(
+        nexBriefSaysNothing('All clear today — call the dentist at 3.'),
+        isFalse,
+      );
+      expect(nexBriefSaysNothing('Nothing urgent today, buy milk.'), isFalse);
+      expect(nexBriefSaysNothing('Everything is done, pay rent.'), isFalse);
+      expect(
+        nexBriefSaysNothing('امروز کاری نداری اما قبض برق را چک کن'),
+        isFalse,
+      );
+      expect(
+        nexBriefSaysNothing('همه چیز آرام است، فقط تماس بانک را فراموش نکن'),
+        isFalse,
+      );
+    });
+  });
+
+  group('balanced coverage, disclosure ledger, and DST recurrence', () {
+    final now = DateTime(2026, 11, 3, 9);
+
+    test('many pinned notes and stale overdue items never starve today or diverse recent notes', () {
+      final pinned = [
+        for (var i = 0; i < 15; i++)
+          makeNote(
+            'pin$i',
+            content: 'old pinned strategy $i',
+            pinnedAt: now.subtract(Duration(days: 5 + i)),
+            updatedAt: now.subtract(Duration(days: 5 + i)),
+          ),
+      ];
+      final stale = [
+        for (var i = 0; i < 15; i++)
+          makeNote(
+            'stale$i',
+            content: 'stale bill $i ${'x' * 180}',
+            dueAt: now.subtract(Duration(days: 12 + i)),
+            updatedAt: now.subtract(Duration(days: 12 + i)),
+          ),
+      ];
+      final todayCommit = NexCommitment(
+        id: 'today-commit',
+        title: 'Evening pharmacy pickup',
+        cadence: NexCadence.days,
+        every: 1,
+        dueAt: DateTime(2026, 11, 3, 14),
+        createdAt: now.subtract(const Duration(days: 5)),
+        updatedAt: now.subtract(const Duration(days: 1)),
+      );
+      final todayNote = makeNote(
+        'today-note',
+        content: 'Dentist appointment at 15:00',
+        dueAt: DateTime(2026, 11, 3, 15),
+      );
+      final recent = [
+        makeNote(
+          'r-health',
+          content: 'blood lab summary ready',
+          tags: [Tag(id: 'th', name: 'health', createdAt: now)],
+          updatedAt: now.subtract(const Duration(minutes: 20)),
+        ),
+        makeNote(
+          'r-work',
+          content: 'quarterly release checklist review',
+          tags: [Tag(id: 'tw', name: 'work', createdAt: now)],
+          updatedAt: now.subtract(const Duration(minutes: 30)),
+        ),
+        makeNote(
+          'r-home',
+          content: 'call plumber for kitchen sink',
+          tags: [Tag(id: 'thm', name: 'home', createdAt: now)],
+          updatedAt: now.subtract(const Duration(minutes: 40)),
+        ),
+      ];
+
+      final allNotes = [...pinned, ...stale, todayNote, ...recent];
+      final req = nexRecapRequest(
+        allNotes,
+        commitments: [todayCommit],
+        now: now,
+        depth: NexRecapDepth.short,
+      );
+      expect(req.text, contains('Dentist appointment at 15:00'));
+      expect(req.text, contains('Evening pharmacy pickup'));
+      expect(req.text, contains('blood lab summary ready'));
+      expect(req.text, contains('quarterly release checklist review'));
+      expect(req.text, contains('call plumber for kitchen sink'));
+      expect(
+        req.text.indexOf('Dentist appointment at 15:00'),
+        lessThan(req.text.indexOf('stale bill')),
+      );
+    });
+
+    test('saturated short char budget reserves space for today and matches fingerprint selection', () {
+      final recentOverdue = [
+        for (var i = 0; i < 15; i++)
+          makeNote(
+            'ov$i',
+            content: 'recent overdue task $i ${'longdetail ' * 20}',
+            dueAt: now.subtract(Duration(hours: 6 + i * 4)),
+          ),
+      ];
+      final todayCommit = NexCommitment(
+        id: 'c-today',
+        title: 'Submit payroll today',
+        cadence: NexCadence.months,
+        every: 1,
+        dueAt: DateTime(2026, 11, 3, 17),
+        createdAt: now.subtract(const Duration(days: 30)),
+        updatedAt: now.subtract(const Duration(days: 1)),
+      );
+      final recent = [
+        makeNote(
+          'rec1',
+          content: 'fresh travel itinerary note',
+          tags: [Tag(id: 't1', name: 'travel', createdAt: now)],
+          updatedAt: now.subtract(const Duration(minutes: 15)),
+        ),
+        makeNote(
+          'rec2',
+          content: 'new recipe ideas for dinner',
+          tags: [Tag(id: 't2', name: 'food', createdAt: now)],
+          updatedAt: now.subtract(const Duration(minutes: 25)),
+        ),
+      ];
+      final notes = [...recentOverdue, ...recent];
+      final req = nexRecapRequest(
+        notes,
+        commitments: [todayCommit],
+        now: now,
+        depth: NexRecapDepth.short,
+      );
+      expect(req.text.length, lessThanOrEqualTo(NexRecapDepth.short.maxChars));
+      expect(req.text, contains('Submit payroll today'));
+      expect(req.text, contains('fresh travel itinerary note'));
+      expect(req.text, contains('new recipe ideas for dinner'));
+
+      final fp = nexRecapSource(
+        notes,
+        commitments: [todayCommit],
+        now: now,
+        forFingerprint: true,
+        depth: NexRecapDepth.short,
+      );
+      final fpLines = fp.split('\n').where((l) => l.isNotEmpty).toList();
+      expect(fpLines, hasLength(req.text.split('\n').length));
+      for (final id in req.noteIds) {
+        expect(fpLines.any((l) => l.startsWith('$id|')), isTrue);
+      }
+      expect(fpLines.any((l) => l.startsWith('c-today|')), isTrue);
+    });
+
+    test('large library with 2500 discarded candidates completes quickly and stays bounded', () {
+      final notes = [
+        for (var i = 0; i < 20; i++)
+          makeNote(
+            'wait$i',
+            content: 'waiting reminder $i ${'w' * 80}',
+            dueAt: now.add(Duration(hours: i + 1)),
+          ),
+        for (var i = 0; i < 2500; i++)
+          makeNote(
+            'bulk$i',
+            content: 'ordinary note $i ${'z' * 400}',
+            updatedAt: now.subtract(Duration(hours: i + 2)),
+          ),
+      ];
+      final sw = Stopwatch()..start();
+      final req = nexRecapRequest(notes, now: now, depth: NexRecapDepth.short);
+      sw.stop();
+      expect(
+        req.noteIds.length,
+        lessThanOrEqualTo(NexRecapDepth.short.maxLines),
+      );
+      expect(req.text.length, lessThanOrEqualTo(NexRecapDepth.short.maxChars));
+      expect(sw.elapsedMilliseconds, lessThan(2000));
+    });
+
+    test('nexAttentionLedgerWithNotes captures waiting and cluster IDs and excludes omitted ones', () {
+      final notes = [
+        makeNote(
+          'n1',
+          title: 'Tax invoice alpha',
+          dueAt: now.add(const Duration(hours: 2)),
+          tags: [Tag(id: 'tf', name: 'finance', createdAt: now)],
+        ),
+        makeNote(
+          'n2',
+          title: 'Tax invoice beta',
+          dueAt: now.add(const Duration(hours: 4)),
+          tags: [Tag(id: 'tf', name: 'finance', createdAt: now)],
+        ),
+        makeNote(
+          'n3',
+          title: 'Very long omitted checklist ${'a' * 200}',
+          dueAt: now.add(const Duration(hours: 8)),
+        ),
+      ];
+      final attention = nexAttention(notes, now: now);
+      final full = nexAttentionLedgerWithNotes(
+        attention,
+        budget: 4000,
+        includeSubjects: true,
+      );
+      expect(full.noteIds, containsAll(['n1', 'n2', 'n3']));
+
+      final tight = nexAttentionLedgerWithNotes(
+        attention,
+        budget: 210,
+        includeSubjects: false,
+      );
+      expect(tight.noteIds, contains('n1'));
+      expect(tight.noteIds, isNot(contains('n3')));
+      expect(tight.text, contains('more waiting and not listed here'));
+    });
+
+    test('calendar-date DST recurrence never skips a day or week across fall-back or spring-forward', () {
+      // Simulate America/New_York: EDT (UTC-4) before 2026-11-01 06:00Z,
+      // EST (UTC-5) from 2026-11-01 06:00Z onward.
+      final fallBackUtc = DateTime.utc(2026, 11, 1, 6);
+      DateTime toNyWall(DateTime utc) {
+        final u = utc.toUtc();
+        final offset = u.isBefore(fallBackUtc) ? -4 : -5;
+        final shifted = u.add(Duration(hours: offset));
+        return DateTime.utc(
+          shifted.year,
+          shifted.month,
+          shifted.day,
+          shifted.hour,
+          shifted.minute,
+          shifted.second,
+        );
+      }
+
+      DateTime nyWallToUtc(int y, int m, int d, int h, int min) {
+        final asEst = DateTime.utc(y, m, d, h + 5, min);
+        final asEdt = DateTime.utc(y, m, d, h + 4, min);
+        return asEdt.isBefore(fallBackUtc) ? asEdt : asEst;
+      }
+
+      // 25-hour fall-back day: Nov 1 00:30 EDT -> Nov 1 23:45 EST (24h15m elapsed).
+      final dailyStart = DateTime.utc(2026, 11, 1, 4, 30);
+      final dailyNow = DateTime.utc(2026, 11, 2, 4, 45);
+      final nextDaily = nexNextOccurrenceInZone(
+        dailyStart,
+        NoteRepeat.daily,
+        dailyNow,
+        toWallClock: toNyWall,
+        wallToUtc: nyWallToUtc,
+      );
+      expect(toNyWall(nextDaily), DateTime.utc(2026, 11, 2, 0, 30));
+
+      // Weekly across fall-back: Oct 25 23:50 EDT -> Nov 1 23:10 EST (7d0h20m elapsed).
+      final weeklyStart = DateTime.utc(2026, 10, 26, 3, 50);
+      final weeklyNow = DateTime.utc(2026, 11, 2, 4, 10);
+      final nextWeekly = nexNextOccurrenceInZone(
+        weeklyStart,
+        NoteRepeat.weekly,
+        weeklyNow,
+        toWallClock: toNyWall,
+        wallToUtc: nyWallToUtc,
+      );
+      expect(toNyWall(nextWeekly), DateTime.utc(2026, 11, 1, 23, 50));
+
+      // Simulate spring-forward: EST (UTC-5) before 2026-03-08 07:00Z, EDT (UTC-4) after.
+      final springUtc = DateTime.utc(2026, 3, 8, 7);
+      DateTime toSpringWall(DateTime utc) {
+        final u = utc.toUtc();
+        final offset = u.isBefore(springUtc) ? -5 : -4;
+        final shifted = u.add(Duration(hours: offset));
+        return DateTime.utc(
+          shifted.year,
+          shifted.month,
+          shifted.day,
+          shifted.hour,
+          shifted.minute,
+          shifted.second,
+        );
+      }
+
+      DateTime springWallToUtc(int y, int m, int d, int h, int min) {
+        final asEdt = DateTime.utc(y, m, d, h + 4, min);
+        final asEst = DateTime.utc(y, m, d, h + 5, min);
+        return asEst.isBefore(springUtc) ? asEst : asEdt;
+      }
+
+      final springStart = DateTime.utc(2026, 3, 8, 5, 30); // Mar 8 00:30 EST
+      final springNow = DateTime.utc(
+        2026,
+        3,
+        9,
+        4,
+        15,
+      ); // Mar 9 00:15 EDT (22h45m elapsed)
+      final nextSpring = nexNextOccurrenceInZone(
+        springStart,
+        NoteRepeat.daily,
+        springNow,
+        toWallClock: toSpringWall,
+        wallToUtc: springWallToUtc,
+      );
+      expect(toSpringWall(nextSpring), DateTime.utc(2026, 3, 9, 0, 30));
+    });
+
+    test('reminderDueAt respects missedBefore cutoff without predicting future misses', () {
+      final earlyPill = makeNote(
+        'early',
+        content: 'morning pill',
+        dueAt: DateTime(2026, 10, 20, 7),
+        repeat: NoteRepeat.daily,
+      );
+      final laterPill = makeNote(
+        'later',
+        content: '830 pill',
+        dueAt: DateTime(2026, 10, 20, 8, 30),
+        repeat: NoteRepeat.daily,
+      );
+      final answeredPill = makeNote(
+        'done',
+        content: 'answered pill',
+        dueAt: DateTime(2026, 10, 20, 7),
+        repeat: NoteRepeat.daily,
+        ackedAt: DateTime(2026, 11, 3, 7, 10),
+      );
+      final planningNow = DateTime(2026, 11, 3, 8);
+      final deliveryAt = DateTime(2026, 11, 3, 9);
+
+      expect(
+        earlyPill
+            .reminderDueAt(
+              deliveryAt,
+              includeMissedToday: true,
+              missedBefore: planningNow,
+            )
+            ?.toLocal(),
+        DateTime(2026, 11, 3, 7),
+      );
+      expect(
+        laterPill
+            .reminderDueAt(
+              deliveryAt,
+              includeMissedToday: true,
+              missedBefore: planningNow,
+            )
+            ?.toLocal(),
+        DateTime(2026, 11, 4, 8, 30),
+      );
+      expect(
+        answeredPill
+            .reminderDueAt(
+              deliveryAt,
+              includeMissedToday: true,
+              missedBefore: planningNow,
+            )
+            ?.toLocal(),
+        DateTime(2026, 11, 4, 7),
+      );
+    });
   });
 }

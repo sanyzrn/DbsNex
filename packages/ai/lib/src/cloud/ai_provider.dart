@@ -947,13 +947,20 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     if (pending == null) return null;
     try {
       final reply = await pending.timeout(_localBudget);
+      final stripped = _stripReasoning(
+        reply.content,
+        preserveMarkup: preserveMarkup,
+      );
+      if (stripped.unclosed) {
+        _lastCallAnswered = false;
+        _lastFailure = (
+          status: 0,
+          message: 'Incomplete AI response: unclosed reasoning block.',
+        );
+        return null;
+      }
       _lastCallAnswered = true;
-      final text =
-          (preserveMarkup
-              ? reply.content.trim()
-              : _answerOnly(reply.content)) ??
-          '';
-      return text.isEmpty ? null : text;
+      return stripped.text;
     } catch (error) {
       // A model that fails to load, or a backend that dies mid-answer. Treated
       // exactly like a provider returning 500: null, and the caller shows what
@@ -1365,7 +1372,6 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
         return null;
       }
       _lastFailure = null;
-      _lastCallAnswered = true;
       return _extractText(
         _bodyText(response),
         requireComplete: requireComplete,
@@ -1422,27 +1428,141 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     bool preserveMarkup = false,
   }) {
     lastReplyTruncated = false;
+    _lastCallAnswered = false;
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
     } catch (_) {
+      _lastFailure = (
+        status: 200,
+        message: _extractError(body) ?? 'Malformed AI response.',
+      );
       return null;
     }
-    if (decoded is! Map<String, dynamic>) return null;
+    if (decoded is! Map<String, dynamic>) {
+      _lastFailure = (
+        status: 200,
+        message: _extractError(body) ?? 'Malformed AI response.',
+      );
+      return null;
+    }
+    if (decoded['error'] != null) {
+      _lastFailure = (
+        status: 200,
+        message: _extractError(body) ?? 'Provider returned an error.',
+      );
+      return null;
+    }
 
-    final choices = decoded['choices'];
-    final candidates = decoded['candidates'];
-    final reason = switch (config.provider.format) {
-      AiWireFormat.anthropic => decoded['stop_reason'],
-      AiWireFormat.openai =>
-        choices is List && choices.isNotEmpty && choices.first is Map
-            ? (choices.first as Map)['finish_reason']
-            : null,
-      AiWireFormat.gemini =>
-        candidates is List && candidates.isNotEmpty && candidates.first is Map
-            ? (candidates.first as Map)['finishReason']
-            : null,
-    };
+    final Object? reason;
+    final String rawText;
+    var hasNonTextAction = false;
+    switch (config.provider.format) {
+      case AiWireFormat.anthropic:
+        final content = decoded['content'];
+        if (content is! List) {
+          _lastFailure = (status: 200, message: 'Malformed AI response.');
+          return null;
+        }
+        final buffer = StringBuffer();
+        for (final part in content) {
+          if (part is! Map) {
+            _lastFailure = (status: 200, message: 'Malformed AI response.');
+            return null;
+          }
+          final type = part['type'];
+          if (type == 'tool_use' || type == 'server_tool_use') {
+            hasNonTextAction = true;
+          } else if (type == 'text' && part['text'] is String) {
+            buffer.write(part['text']);
+          }
+        }
+        reason = decoded['stop_reason'];
+        rawText = buffer.toString();
+      case AiWireFormat.gemini:
+        final feedback = decoded['promptFeedback'];
+        if (feedback is Map) {
+          final blockReason = feedback['blockReason'];
+          if (blockReason != null && '$blockReason'.trim().isNotEmpty) {
+            _lastFailure = (
+              status: 200,
+              message: 'AI response blocked ($blockReason).',
+            );
+            return null;
+          }
+        }
+        final candidates = decoded['candidates'];
+        if (candidates is! List || candidates.firstOrNull is! Map) {
+          _lastFailure = (
+            status: 200,
+            message: candidates is List && candidates.isEmpty
+                ? 'The provider answered, but with no text.'
+                : 'Malformed AI response.',
+          );
+          return null;
+        }
+        final first = candidates.first as Map;
+        reason = first['finishReason'];
+        final content = first['content'];
+        if (content is! Map) {
+          _lastFailure = (status: 200, message: 'Malformed AI response.');
+          return null;
+        }
+        final parts = content['parts'];
+        if (parts is! List) {
+          _lastFailure = (status: 200, message: 'Malformed AI response.');
+          return null;
+        }
+        // Concatenate: Gemini splits a long answer across parts, and taking
+        // only the first would silently truncate it.
+        final buffer = StringBuffer();
+        for (final part in parts) {
+          if (part is! Map) {
+            _lastFailure = (status: 200, message: 'Malformed AI response.');
+            return null;
+          }
+          if (part.containsKey('functionCall')) {
+            hasNonTextAction = true;
+          } else if (part['thought'] != true && part['text'] is String) {
+            buffer.write(part['text']);
+          }
+        }
+        rawText = buffer.toString();
+      case AiWireFormat.openai:
+        final choices = decoded['choices'];
+        if (choices is! List || choices.firstOrNull is! Map) {
+          _lastFailure = (
+            status: 200,
+            message: choices is List && choices.isEmpty
+                ? 'The provider answered, but with no text.'
+                : 'Malformed AI response.',
+          );
+          return null;
+        }
+        final first = choices.first as Map;
+        reason = first['finish_reason'];
+        final message = first['message'];
+        if (message is! Map) {
+          _lastFailure = (status: 200, message: 'Malformed AI response.');
+          return null;
+        }
+        final refusal = message['refusal'];
+        if (refusal is String && refusal.trim().isNotEmpty) {
+          _lastFailure = (status: 200, message: 'AI refused the request.');
+          return null;
+        }
+        final toolCalls = message['tool_calls'];
+        if (toolCalls is List && toolCalls.isNotEmpty) {
+          hasNonTextAction = true;
+        }
+        final content = message['content'];
+        if (content is! String) {
+          _lastFailure = (status: 200, message: 'Malformed AI response.');
+          return null;
+        }
+        rawText = content;
+    }
+
     _lastFinishReason = reason;
     final completed = switch (config.provider.format) {
       AiWireFormat.openai => const {'stop'},
@@ -1464,16 +1584,13 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'BLOCKLIST',
       'SPII',
     };
-    // Even when requireComplete is false (such as ambient Recap), a truncated
-    // or safety-blocked response must never be mistaken for intentional silence.
+    final normalFinish =
+        (reason == null || completed.contains(reason)) && !hasNonTextAction;
     if (reason != null && !completed.contains(reason)) {
       if (truncatedReasons.contains(reason)) {
         lastReplyTruncated = true;
-        _lastCallAnswered = false;
-      } else if (blockedReasons.contains(reason)) {
-        _lastCallAnswered = false;
       }
-      if (requireComplete) {
+      if (requireComplete || blockedReasons.contains(reason)) {
         _lastFailure = (
           status: 0,
           message:
@@ -1482,46 +1599,16 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
         return null;
       }
     }
-    String? answer(String text) => preserveMarkup
-        ? (text.trim().isEmpty ? null : text.trim())
-        : _answerOnly(text);
-    switch (config.provider.format) {
-      case AiWireFormat.anthropic:
-        final content = decoded['content'];
-        if (content is! List) return null;
-        final text = [
-          for (final part in content)
-            if (part is Map && part['type'] == 'text' && part['text'] is String)
-              part['text'] as String,
-        ].join('');
-        return answer(text);
-      case AiWireFormat.gemini:
-        final candidates = decoded['candidates'];
-        if (candidates is! List || candidates.isEmpty) return null;
-        final content = (candidates.first as Map)['content'];
-        if (content is! Map) return null;
-        final parts = content['parts'];
-        if (parts is! List) return null;
-        // Concatenate: Gemini splits a long answer across parts, and taking
-        // only the first would silently truncate it.
-        final buffer = StringBuffer();
-        for (final part in parts) {
-          if (part is Map &&
-              part['thought'] != true &&
-              part['text'] is String) {
-            buffer.write(part['text']);
-          }
-        }
-        final text = buffer.toString();
-        return answer(text);
-      case AiWireFormat.openai:
-        final choices = decoded['choices'];
-        if (choices is! List || choices.isEmpty) return null;
-        final message = (choices.first as Map)['message'];
-        return message is Map && message['content'] is String
-            ? answer(message['content'] as String)
-            : null;
+    final stripped = _stripReasoning(rawText, preserveMarkup: preserveMarkup);
+    if (stripped.unclosed) {
+      _lastFailure = (
+        status: 200,
+        message: 'Incomplete AI response: unclosed reasoning block.',
+      );
+      return null;
     }
+    _lastCallAnswered = normalFinish;
+    return stripped.text;
   }
 
   Future<http.Response> _postChat(
@@ -1554,8 +1641,14 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
   }
 
   /// Explicit reasoning envelopes are not user-facing answer content.
-  static String? _answerOnly(String raw) {
+  static ({String? text, bool unclosed}) _stripReasoning(
+    String raw, {
+    required bool preserveMarkup,
+  }) {
     var text = raw.trim();
+    if (preserveMarkup) {
+      return (text: text.isEmpty ? null : text, unclosed: false);
+    }
     final envelope = RegExp(
       r'^<(think|thinking|analysis)>[\s\S]*?</\1>\s*',
       caseSensitive: false,
@@ -1567,10 +1660,13 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       r'^<(?:think|thinking|analysis)>',
       caseSensitive: false,
     ).hasMatch(text)) {
-      return null;
+      return (text: null, unclosed: true);
     }
-    return text.isEmpty ? null : text;
+    return (text: text.isEmpty ? null : text, unclosed: false);
   }
+
+  static String? _answerOnly(String raw) =>
+      _stripReasoning(raw, preserveMarkup: false).text;
 
   static String? cleanDecorativeReply(String? raw) {
     if (raw == null) return null;
@@ -1638,6 +1734,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       404 =>
         'Not found (404). The model name is probably wrong or retired.$detail',
       429 => 'Rate limited (429). Wait a moment and try again.$detail',
+      200 => message ?? 'The provider answered, but with no text.',
       >= 500 => 'The provider had a server error ($status).$detail',
       _ => 'The provider returned $status.$detail',
     };
@@ -2158,6 +2255,10 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       maxTokens: unlimitedSummary ? null : _briefTokens(lines, words, 200),
       timeout: timeout,
     );
+    if (!_lastCallAnswered || lastReplyTruncated) {
+      _noteReply(null);
+      return null;
+    }
     _noteReply(reply);
     return _plausible(
       nexTidyBrief(
@@ -2313,6 +2414,10 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       maxTokens: unlimitedSummary ? null : _briefTokens(budget, words, 120),
       timeout: timeout,
     );
+    if (!_lastCallAnswered || lastReplyTruncated) {
+      _noteReply(null);
+      return null;
+    }
     _noteReply(reply);
     return _plausible(
       nexTidyBrief(

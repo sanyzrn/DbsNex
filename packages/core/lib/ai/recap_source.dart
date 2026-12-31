@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/commitment.dart';
 import '../models/note.dart';
 import '../models/note_repeat.dart';
@@ -210,7 +212,8 @@ List<(String, String?)> _recapLines(
       if (note.deletedAt == null && !note.isSetAside(local)) note,
   ];
   final dueOf = <String, DateTime?>{
-    for (final note in live) note.id: note.reminderDueAt(local),
+    for (final note in live)
+      if (note.dueAt != null) note.id: note.reminderDueAt(local),
   };
 
   bool waiting(Note note) {
@@ -222,28 +225,66 @@ List<(String, String?)> _recapLines(
       note.type == NoteType.checklist &&
       note.checklistItems.any((item) => !item.done);
 
-  final dueWaiting = [
-    for (final note in live)
-      if (dueOf[note.id] != null && waiting(note)) note,
-  ]..sort((a, b) => dueOf[a.id]!.compareTo(dueOf[b.id]!));
-  final open = [
-    for (final note in live)
-      if (!waiting(note) && unfinished(note)) note,
-  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final dueLater = [
-    for (final note in live)
-      if (dueOf[note.id] != null && !waiting(note) && !unfinished(note)) note,
-  ]..sort((a, b) => dueOf[a.id]!.compareTo(dueOf[b.id]!));
-  final rawRest = [
-    for (final note in live)
-      if (dueOf[note.id] == null && !unfinished(note)) note,
-  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final rest = _diversifyRest(rawRest);
+  final recentOverdue = <_WaitingRef>[];
+  final dueToday = <_WaitingRef>[];
+  final staleOverdue = <_WaitingRef>[];
+  final upcoming = <_WaitingRef>[];
+  final open = <Note>[];
+  final dueLater = <Note>[];
+  final rawRest = <Note>[];
 
-  final waitingNow = [
-    for (final commitment in commitments)
-      if (commitment.isWaiting(local)) commitment,
-  ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+  void addWaiting(_WaitingRef entry) {
+    if (entry.dueUtc.isBefore(at)) {
+      if (at.difference(entry.dueUtc) > const Duration(days: 7)) {
+        staleOverdue.add(entry);
+      } else {
+        recentOverdue.add(entry);
+      }
+    } else if (_dayGap(local, zoned(entry.dueUtc)) == 0) {
+      dueToday.add(entry);
+    } else {
+      upcoming.add(entry);
+    }
+  }
+
+  for (final note in live) {
+    final due = dueOf[note.id];
+    if (due != null && waiting(note)) {
+      addWaiting((note: note, commitment: null, dueUtc: due.toUtc()));
+    } else if (unfinished(note)) {
+      open.add(note);
+    } else if (due != null) {
+      dueLater.add(note);
+    } else {
+      rawRest.add(note);
+    }
+  }
+  for (final commitment in commitments) {
+    if (commitment.isWaiting(local)) {
+      addWaiting((
+        note: null,
+        commitment: commitment,
+        dueUtc: commitment.dueAt.toUtc(),
+      ));
+    }
+  }
+
+  int compareWaiting(_WaitingRef a, _WaitingRef b) {
+    final byTime = a.dueUtc.compareTo(b.dueUtc);
+    if (byTime != 0) return byTime;
+    final aCommitment = a.commitment != null;
+    final bCommitment = b.commitment != null;
+    if (aCommitment != bCommitment) return aCommitment ? -1 : 1;
+    return 0;
+  }
+
+  recentOverdue.sort(compareWaiting);
+  dueToday.sort(compareWaiting);
+  staleOverdue.sort(compareWaiting);
+  upcoming.sort(compareWaiting);
+  open.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  dueLater.sort((a, b) => dueOf[a.id]!.compareTo(dueOf[b.id]!));
+  rawRest.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
   final ceiling = depth?.maxLines ?? 64;
   final recentLimit = limit == null ? ceiling : limit ~/ recentShare;
@@ -258,7 +299,12 @@ List<(String, String?)> _recapLines(
 
   // `waitingCount` excludes far-future reminders (`dueLater`) so they neither
   // inflate the budget nor disguise an otherwise quiet day.
-  final waitingCount = dueWaiting.length + open.length + waitingNow.length;
+  final waitingCount =
+      recentOverdue.length +
+      dueToday.length +
+      staleOverdue.length +
+      upcoming.length +
+      open.length;
   final int lineLimit;
   final int textLimit;
   final int? charLimit;
@@ -278,116 +324,274 @@ List<(String, String?)> _recapLines(
     charLimit = null;
   }
 
-  String? line(Note note) {
+  final kept = recent.clamp(0, lineLimit ~/ recentShare);
+  final pressingLimit = lineLimit - kept;
+  final int? pressingCharCap;
+  if (charLimit == null) {
+    pressingCharCap = null;
+  } else if (kept == 0) {
+    pressingCharCap = charLimit;
+  } else {
+    final maxReserve = charLimit ~/ 2;
+    final rawReserve = math.max(
+      (charLimit * kept) ~/ lineLimit,
+      kept * (textLimit + 45),
+    );
+    final reserve = maxReserve < 160
+        ? math.min(maxReserve, rawReserve)
+        : rawReserve.clamp(160, maxReserve);
+    pressingCharCap = (charLimit - reserve).clamp(0, charLimit);
+  }
+
+  final todayReserve = dueToday.isNotEmpty && pressingLimit >= 2
+      ? math.min(dueToday.length, math.max(1, pressingLimit ~/ 3))
+      : 0;
+  final int? recentOverdueCharCap;
+  if (pressingCharCap == null || todayReserve == 0) {
+    recentOverdueCharCap = pressingCharCap;
+  } else {
+    final maxTodayReserve = pressingCharCap ~/ 2;
+    final rawTodayReserve = math.max(
+      todayReserve * 80,
+      math.min(
+        (pressingCharCap * todayReserve) ~/ pressingLimit,
+        todayReserve * (textLimit + 45),
+      ),
+    );
+    recentOverdueCharCap =
+        (pressingCharCap - math.min(maxTodayReserve, rawTodayReserve))
+            .clamp(0, pressingCharCap)
+            .toInt();
+  }
+
+  String? readableNoteLine(Note note) {
     final text = nexOneLine(_sourceText(note), textLimit);
     if (text.isEmpty) return null;
     final due = dueOf[note.id];
-    final when = forFingerprint
-        ? '${note.id}|${due?.toUtc().toIso8601String() ?? ''}|'
-              '${note.dueRepeat.wireName}|'
-              '${note.reminderAckedAt?.toUtc().toIso8601String() ?? ''}|'
-              '${due != null && waiting(note) ? '${due.toUtc().isBefore(at) ? 'overdue' : 'upcoming'}|${_dayGap(local, zoned(due))}' : ''}'
-        : _when(note, local, zoned, due: waiting(note), dueMoment: due);
+    final when = _when(note, local, zoned, due: waiting(note), dueMoment: due);
     return '$when | ${_kind(note)}${_tags(note)} | $text';
   }
 
-  final kept = recent.clamp(0, lineLimit ~/ recentShare);
-  final pressingLimit = lineLimit - kept;
+  String? fingerprintNoteLine(Note note) {
+    final text = nexOneLine(_sourceText(note), textLimit);
+    if (text.isEmpty) return null;
+    final due = dueOf[note.id];
+    final when =
+        '${note.id}|${due?.toUtc().toIso8601String() ?? ''}|'
+        '${note.dueRepeat.wireName}|'
+        '${note.reminderAckedAt?.toUtc().toIso8601String() ?? ''}|'
+        '${due != null && waiting(note) ? '${due.toUtc().isBefore(at) ? 'overdue' : 'upcoming'}|${_dayGap(local, zoned(due))}' : ''}';
+    return '$when | ${_kind(note)}${_tags(note)} | $text';
+  }
+
+  String readableCommitmentLine(NexCommitment commitment) =>
+      _commitmentLine(commitment, local, zoned(commitment.dueAt));
+
+  String fingerprintCommitmentLine(NexCommitment commitment) =>
+      '${commitment.id}|${commitment.dueAt.toUtc().toIso8601String()}|'
+      '${commitment.dueAt.isBefore(local) ? 'overdue' : 'upcoming'}|'
+      '${_dayGap(local, zoned(commitment.dueAt))}|'
+      '${_cadenceLabel(commitment)}|${commitment.timesPerDay}|'
+      '${commitment.metOn(local)}|${nexOneLine(commitment.title, 80)}';
+
   final selected = <(String, String?)>[];
   var usedChars = 0;
 
-  bool tryAdd(String text, String? noteId, {required bool isPressing}) {
-    final cap = isPressing ? pressingLimit : lineLimit;
-    if (selected.length >= cap) return false;
-    final nextChars = usedChars + text.length + (selected.isEmpty ? 0 : 1);
-    if (!forFingerprint &&
-        charLimit != null &&
-        selected.isNotEmpty &&
-        nextChars > charLimit) {
+  // Measure every candidate against the readable line length in both modes so
+  // readable output, disclosure IDs, and fingerprints select the exact same
+  // entries even when `charLimit` saturates.
+  bool tryAddMeasured(
+    int readableLength,
+    String Function() buildOut,
+    String? noteId, {
+    required int lineCap,
+    required int? charCap,
+  }) {
+    if (selected.length >= lineCap) return false;
+    final nextChars = usedChars + readableLength + (selected.isEmpty ? 0 : 1);
+    if (charCap != null && selected.isNotEmpty && nextChars > charCap) {
       return false;
     }
-    selected.add((text, noteId));
+    selected.add((buildOut(), noteId));
     usedChars = nextChars;
     return true;
   }
 
-  String commitmentText(NexCommitment commitment) => forFingerprint
-      ? '${commitment.id}|${commitment.dueAt.toUtc().toIso8601String()}|'
-            '${commitment.dueAt.isBefore(local) ? 'overdue' : 'upcoming'}|'
-            '${_dayGap(local, zoned(commitment.dueAt))}|'
-            '${_cadenceLabel(commitment)}|${commitment.timesPerDay}|'
-            '${commitment.metOn(local)}|${nexOneLine(commitment.title, 80)}'
-      : _commitmentLine(commitment, local, zoned(commitment.dueAt));
+  bool tryAddNote(Note note, {required int lineCap, required int? charCap}) {
+    final readable = readableNoteLine(note);
+    if (readable == null) return true;
+    return tryAddMeasured(
+      readable.length,
+      () => forFingerprint ? (fingerprintNoteLine(note) ?? readable) : readable,
+      note.id,
+      lineCap: lineCap,
+      charCap: charCap,
+    );
+  }
 
-  // Merge waiting commitments and waiting due notes on one earliest-first
-  // timeline, then unfinished checklists, then far-future reminders.
-  var ci = 0;
-  var di = 0;
-  final deferredPressing = <(String, String?)>[];
-  while (selected.length < pressingLimit &&
-      (ci < waitingNow.length || di < dueWaiting.length)) {
-    final takeCommitment =
-        di >= dueWaiting.length ||
-        (ci < waitingNow.length &&
-            waitingNow[ci].dueAt.toUtc().compareTo(
-                  dueOf[dueWaiting[di].id]!.toUtc(),
-                ) <=
-                0);
-    if (takeCommitment) {
-      final commitment = waitingNow[ci++];
-      if (!tryAdd(commitmentText(commitment), null, isPressing: true)) break;
-    } else {
-      final note = dueWaiting[di++];
-      if (line(note) case final text?) {
-        if (!tryAdd(text, note.id, isPressing: true)) {
-          deferredPressing.add((text, note.id));
-        }
-      }
+  bool tryAddWaiting(
+    _WaitingRef entry, {
+    required int lineCap,
+    required int? charCap,
+  }) {
+    if (entry.commitment case final commitment?) {
+      final readable = readableCommitmentLine(commitment);
+      return tryAddMeasured(
+        readable.length,
+        () => forFingerprint ? fingerprintCommitmentLine(commitment) : readable,
+        null,
+        lineCap: lineCap,
+        charCap: charCap,
+      );
     }
-  }
-  while (ci < waitingNow.length) {
-    deferredPressing.add((commitmentText(waitingNow[ci++]), null));
-  }
-  while (di < dueWaiting.length) {
-    final note = dueWaiting[di++];
-    if (line(note) case final text?) deferredPressing.add((text, note.id));
+    return tryAddNote(entry.note!, lineCap: lineCap, charCap: charCap);
   }
 
-  for (final note in open.followedBy(dueLater)) {
-    if (line(note) case final text?) {
-      if (selected.length < pressingLimit) {
-        if (!tryAdd(text, note.id, isPressing: true)) {
-          deferredPressing.add((text, note.id));
-        }
-      } else {
-        deferredPressing.add((text, note.id));
-      }
+  // Pass 1a: recent overdue (<= 7d), leaving reserved lines and chars for today.
+  final deferredRecentOverdue = <_WaitingRef>[];
+  final overdueLineCap = pressingLimit - todayReserve;
+  for (final entry in recentOverdue) {
+    if (selected.length >= overdueLineCap ||
+        (recentOverdueCharCap != null &&
+            selected.isNotEmpty &&
+            recentOverdueCharCap - usedChars < 40)) {
+      deferredRecentOverdue.add(entry);
+      continue;
+    }
+    if (!tryAddWaiting(
+      entry,
+      lineCap: overdueLineCap,
+      charCap: recentOverdueCharCap,
+    )) {
+      deferredRecentOverdue.add(entry);
     }
   }
 
-  final recentPool = [
-    for (final note in rest)
-      if (note.pinnedAt != null ||
-          at.difference(note.updatedAt.toUtc()) < effectiveRecentWindow)
-        note,
-  ];
-  final olderRest = [
-    for (final note in rest)
-      if (note.pinnedAt == null &&
-          at.difference(note.updatedAt.toUtc()) >= effectiveRecentWindow)
-        note,
-  ];
-  for (final note in recentPool.followedBy(olderRest)) {
-    if (selected.length >= lineLimit) break;
-    if (line(note) case final text?) tryAdd(text, note.id, isPressing: false);
+  // Pass 1b: today's due reminders and commitments in reserved space.
+  final deferredDueToday = <_WaitingRef>[];
+  for (final entry in dueToday) {
+    if (selected.length >= pressingLimit ||
+        (pressingCharCap != null &&
+            selected.isNotEmpty &&
+            pressingCharCap - usedChars < 40)) {
+      deferredDueToday.add(entry);
+      continue;
+    }
+    if (!tryAddWaiting(
+      entry,
+      lineCap: pressingLimit,
+      charCap: pressingCharCap,
+    )) {
+      deferredDueToday.add(entry);
+    }
   }
-  for (final (text, id) in deferredPressing) {
+
+  // Pass 1c: leftover recent overdue, stale overdue (> 7d), upcoming, open
+  // checklists, and far-future reminders — kept strictly as raw references so
+  // thousands of discarded candidates are never eagerly formatted.
+  final deferredWaiting = <_WaitingRef>[];
+  final deferredNotes = <Note>[];
+
+  void fillWaiting(Iterable<_WaitingRef> entries) {
+    for (final entry in entries) {
+      if (selected.length >= pressingLimit ||
+          (pressingCharCap != null &&
+              selected.isNotEmpty &&
+              pressingCharCap - usedChars < 40)) {
+        deferredWaiting.add(entry);
+        continue;
+      }
+      if (!tryAddWaiting(
+        entry,
+        lineCap: pressingLimit,
+        charCap: pressingCharCap,
+      )) {
+        deferredWaiting.add(entry);
+      }
+    }
+  }
+
+  void fillNotes(Iterable<Note> entries) {
+    for (final note in entries) {
+      if (selected.length >= pressingLimit ||
+          (pressingCharCap != null &&
+              selected.isNotEmpty &&
+              pressingCharCap - usedChars < 40)) {
+        deferredNotes.add(note);
+        continue;
+      }
+      if (!tryAddNote(note, lineCap: pressingLimit, charCap: pressingCharCap)) {
+        deferredNotes.add(note);
+      }
+    }
+  }
+
+  fillWaiting(deferredDueToday);
+  fillWaiting(deferredRecentOverdue);
+  fillWaiting(staleOverdue);
+  fillWaiting(upcoming);
+  fillNotes(open);
+  fillNotes(dueLater);
+
+  // Pass 2: topic-diverse recent notes with capped pinned front-priority so
+  // neither a single-tag burst nor many old pinned notes starve active notes.
+  final maxScan = math.max(lineLimit * 8, 64);
+  final pinnedFrontCap = kept >= 4 ? 2 : 1;
+  final diversified = _diversifyRest(
+    rawRest,
+    nowUtc: at,
+    recentWindow: effectiveRecentWindow,
+    maxScan: maxScan,
+    pinnedFrontCap: pinnedFrontCap,
+    remainingSlots: (lineLimit - selected.length).clamp(0, lineLimit),
+  );
+  for (final note in diversified.recentPool) {
     if (selected.length >= lineLimit) break;
-    tryAdd(text, id, isPressing: false);
+    if (charLimit != null &&
+        selected.isNotEmpty &&
+        charLimit - usedChars < 40) {
+      break;
+    }
+    tryAddNote(note, lineCap: lineLimit, charCap: charLimit);
+  }
+
+  // Pass 3: spare space returns to deferred pressing items, then older notes.
+  for (final entry in deferredWaiting) {
+    if (selected.length >= lineLimit) break;
+    if (charLimit != null &&
+        selected.isNotEmpty &&
+        charLimit - usedChars < 40) {
+      break;
+    }
+    tryAddWaiting(entry, lineCap: lineLimit, charCap: charLimit);
+  }
+  for (final note in deferredNotes) {
+    if (selected.length >= lineLimit) break;
+    if (charLimit != null &&
+        selected.isNotEmpty &&
+        charLimit - usedChars < 40) {
+      break;
+    }
+    tryAddNote(note, lineCap: lineLimit, charCap: charLimit);
+  }
+  for (final note in diversified.olderRest) {
+    if (selected.length >= lineLimit) break;
+    if (charLimit != null &&
+        selected.isNotEmpty &&
+        charLimit - usedChars < 40) {
+      break;
+    }
+    tryAddNote(note, lineCap: lineLimit, charCap: charLimit);
   }
   if (forFingerprint) selected.sort((a, b) => a.$1.compareTo(b.$1));
   return selected;
 }
+
+typedef _WaitingRef = ({
+  Note? note,
+  NexCommitment? commitment,
+  DateTime dueUtc,
+});
 
 final _topicToken = RegExp(r'\p{L}{4,}', unicode: true);
 
@@ -395,44 +599,134 @@ String _topicKey(Note note) {
   if (note.tags.isNotEmpty) {
     return 'tag:${note.tags.first.name.trim().toLowerCase()}';
   }
-  final source = _sourceText(note).toLowerCase();
-  final match = _topicToken.firstMatch(source);
+  final String raw;
+  if (note.title?.trim().isNotEmpty == true) {
+    raw = note.title!;
+  } else if (note.caption?.trim().isNotEmpty == true) {
+    raw = note.caption!;
+  } else if (note.type == NoteType.text && note.content?.isNotEmpty == true) {
+    raw = note.content!;
+  } else {
+    raw = note.displayText ?? '';
+  }
+  final slice = raw.length > 80 ? nexCutCodeUnits(raw, 80) : raw;
+  final match = _topicToken.firstMatch(slice.toLowerCase());
   if (match != null) return 'word:${match.group(0)}';
   return 'id:${note.id}';
 }
 
-/// Orders ordinary notes round-robin across topics so a burst on one subject
-/// does not crowd out other active areas, while giving pinned notes a front
-/// slot in round 1.
-List<Note> _diversifyRest(List<Note> notes) {
-  if (notes.length <= 1) return notes;
-  final pinned = <Note>[
-    for (final note in notes)
-      if (note.pinnedAt != null) note,
-  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final unpinned = [
-    for (final note in notes)
-      if (note.pinnedAt == null) note,
-  ];
-  final buckets = <String, List<Note>>{};
-  for (final note in unpinned) {
-    buckets.putIfAbsent(_topicKey(note), () => []).add(note);
+/// Orders ordinary notes round-robin across topics within a bounded scan so
+/// neither a single-tag burst nor many old pinned notes starve active notes.
+///
+/// Round 0 of recent notes leads, followed by a capped slice of older pinned
+/// notes (only when enough slots remain), then remaining recent rounds. Any
+/// leftover pinned notes are interleaved round-robin with older unpinned
+/// topic buckets.
+({List<Note> recentPool, List<Note> olderRest}) _diversifyRest(
+  List<Note> notes, {
+  required DateTime nowUtc,
+  required Duration recentWindow,
+  required int maxScan,
+  required int pinnedFrontCap,
+  required int remainingSlots,
+}) {
+  if (notes.isEmpty) {
+    return (recentPool: const [], olderRest: const []);
   }
-  final result = <Note>[...pinned];
-  final queues = buckets.values.toList();
-  var round = 0;
+  final maxPinnedScan = math.max(pinnedFrontCap + maxScan ~/ 4, 24);
+  final recentPinned = <Note>[];
+  final recentUnpinned = <Note>[];
+  final olderPinned = <Note>[];
+  final olderUnpinned = <Note>[];
+
+  for (final note in notes) {
+    final isRecent = nowUtc.difference(note.updatedAt.toUtc()) < recentWindow;
+    if (note.pinnedAt != null) {
+      if (isRecent) {
+        if (recentPinned.length < maxPinnedScan) recentPinned.add(note);
+      } else {
+        if (olderPinned.length < maxPinnedScan) olderPinned.add(note);
+      }
+    } else if (isRecent) {
+      if (recentUnpinned.length < maxScan) recentUnpinned.add(note);
+    } else if (olderUnpinned.length < maxScan) {
+      olderUnpinned.add(note);
+    }
+    if (recentUnpinned.length >= maxScan &&
+        olderUnpinned.length >= maxScan &&
+        recentPinned.length >= maxPinnedScan &&
+        olderPinned.length >= maxPinnedScan) {
+      break;
+    }
+  }
+
+  List<List<Note>> bucketize(List<Note> list) {
+    final buckets = <String, List<Note>>{};
+    for (final note in list) {
+      buckets.putIfAbsent(_topicKey(note), () => []).add(note);
+    }
+    return buckets.values.toList();
+  }
+
+  final recentBuckets = bucketize(recentUnpinned);
+  final recentPool = <Note>[];
+  // Put at most `pinnedFrontCap` recently-updated pinned notes up front, then
+  // round 0 of distinct recent unpinned topics, then at most one capped slice
+  // of older pinned notes when there is room beyond the active topic sweep.
+  final frontRecentPinned = recentPinned.take(pinnedFrontCap).toList();
+  final restRecentPinned = recentPinned.skip(frontRecentPinned.length).toList();
+  recentPool.addAll(frontRecentPinned);
+  for (final queue in recentBuckets) {
+    recentPool.add(queue.first);
+  }
+  final olderFrontBudget = remainingSlots >= 6
+      ? math.min(pinnedFrontCap, olderPinned.length)
+      : (remainingSlots >= 3 &&
+            olderPinned.isNotEmpty &&
+            recentBuckets.length < remainingSlots)
+      ? 1
+      : 0;
+  final frontOlderPinned = olderPinned.take(olderFrontBudget).toList();
+  final restOlderPinned = olderPinned.skip(frontOlderPinned.length).toList();
+  recentPool.addAll(frontOlderPinned);
+
+  final laterRecentQueues = [
+    ...recentBuckets,
+    if (restRecentPinned.isNotEmpty) restRecentPinned,
+  ];
+  var round = 1;
   while (true) {
     var added = false;
-    for (final queue in queues) {
-      if (round < queue.length) {
-        result.add(queue[round]);
+    for (final queue in laterRecentQueues) {
+      final index = identical(queue, restRecentPinned) ? round - 1 : round;
+      if (index < queue.length) {
+        recentPool.add(queue[index]);
         added = true;
       }
     }
     if (!added) break;
     round++;
   }
-  return result;
+
+  final olderBuckets = [
+    ...bucketize(olderUnpinned),
+    if (restOlderPinned.isNotEmpty) restOlderPinned,
+  ];
+  final olderRest = <Note>[];
+  round = 0;
+  while (true) {
+    var added = false;
+    for (final queue in olderBuckets) {
+      if (round < queue.length) {
+        olderRest.add(queue[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+
+  return (recentPool: recentPool, olderRest: olderRest);
 }
 
 String _sourceText(Note note) {

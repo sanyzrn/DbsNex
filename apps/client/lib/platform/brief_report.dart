@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:nex_core/nex_core.dart';
 
@@ -36,6 +38,7 @@ String? nexBriefReport(
   List<Note> notes = const [],
   int maxWords = 28,
   DateTime? now,
+  NexRecapDepth? depth,
   String Function(DateTime local)? clock,
 }) {
   final lines = nexBriefReportLines(
@@ -45,6 +48,7 @@ String? nexBriefReport(
     notes: notes,
     maxWords: maxWords,
     now: now,
+    depth: depth,
     clock: clock,
   );
   return lines.isEmpty ? null : lines.map((line) => line.text).join('\n');
@@ -72,6 +76,7 @@ List<NexBriefLine> nexBriefReportLines(
   List<Note> notes = const [],
   int maxWords = 28,
   DateTime? now,
+  NexRecapDepth? depth,
   String Function(DateTime local)? clock,
 }) {
   if (maxLines <= 0) return const [];
@@ -172,11 +177,21 @@ List<NexBriefLine> nexBriefReportLines(
     }
   }
 
-  for (final entry in recentOverdue) {
+  final todayReserve = dueToday.isNotEmpty && maxLines >= 2
+      ? math.min(dueToday.length, math.max(1, maxLines ~/ 3))
+      : 0;
+  final overdueFrontLimit = (maxLines - todayReserve).clamp(
+    0,
+    recentOverdue.length,
+  );
+  for (final entry in recentOverdue.take(overdueFrontLimit)) {
     groups[0].add(formatOverdue(entry));
   }
   for (final entry in dueToday) {
     groups[0].add(formatDueSoon(entry));
+  }
+  for (final entry in recentOverdue.skip(overdueFrontLimit)) {
+    groups[0].add(formatOverdue(entry));
   }
   for (final entry in staleOverdue) {
     groups[0].add(formatOverdue(entry));
@@ -201,12 +216,19 @@ List<NexBriefLine> nexBriefReportLines(
     ])
       entry.title.trim(),
   };
-  final selected = nexRecapNoteIds(notes, now: at).toSet();
-  final recent = _diversifyReportNotes([
-    for (final note in notes)
-      if (selected.contains(note.id) && !note.isDeleted && !note.isSetAside(at))
-        note,
-  ]);
+  final selected = nexRecapNoteIds(notes, now: at, depth: depth).toSet();
+  final recent = _diversifyReportNotes(
+    [
+      for (final note in notes)
+        if (selected.contains(note.id) &&
+            !note.isDeleted &&
+            !note.isSetAside(at))
+          note,
+    ],
+    maxLines: maxLines,
+    now: at,
+    recentWindow: depth?.recentWindow ?? const Duration(hours: 48),
+  );
   for (final note in recent) {
     final text = _reportNoteText(note);
     if (text.isEmpty || !covered.add(text)) continue;
@@ -230,33 +252,112 @@ String _reportNoteText(Note note) {
       : '$title — $display';
 }
 
-List<Note> _diversifyReportNotes(List<Note> notes) {
+String _reportTopicKey(Note note) {
+  if (note.tags.isNotEmpty) {
+    return 'tag:${note.tags.first.name.trim().toLowerCase()}';
+  }
+  final String raw;
+  if (note.title?.trim().isNotEmpty == true) {
+    raw = note.title!;
+  } else if (note.caption?.trim().isNotEmpty == true) {
+    raw = note.caption!;
+  } else if (note.type == NoteType.text && note.content?.isNotEmpty == true) {
+    raw = note.content!;
+  } else {
+    raw = note.displayText ?? '';
+  }
+  final slice = raw.length > 80 ? nexCutCodeUnits(raw, 80) : raw;
+  return _reportTopicWord.firstMatch(slice.toLowerCase())?.group(0) ?? note.id;
+}
+
+List<Note> _diversifyReportNotes(
+  List<Note> notes, {
+  required int maxLines,
+  required DateTime now,
+  required Duration recentWindow,
+}) {
   if (notes.length <= 1) return notes;
   final sorted = [...notes]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final pinned = [
-    for (final note in sorted)
-      if (note.pinnedAt != null) note,
-  ];
-  final unpinned = [
-    for (final note in sorted)
-      if (note.pinnedAt == null) note,
-  ];
-  final buckets = <String, List<Note>>{};
-  for (final note in unpinned) {
-    final key = note.tags.isNotEmpty
-        ? 'tag:${note.tags.first.name.trim().toLowerCase()}'
-        : (_reportTopicWord
-                  .firstMatch(_reportNoteText(note).toLowerCase())
-                  ?.group(0) ??
-              note.id);
-    buckets.putIfAbsent(key, () => []).add(note);
+  final maxUnpinnedScan = math.max(maxLines * 8, 48);
+  final maxPinnedScan = math.max(maxLines * 2, 16);
+  final pinnedFrontCap = maxLines <= 4 ? 1 : 2;
+  final nowUtc = now.toUtc();
+  final recentPinned = <Note>[];
+  final recentUnpinned = <Note>[];
+  final olderPinned = <Note>[];
+  final olderUnpinned = <Note>[];
+  for (final note in sorted) {
+    final isRecent = nowUtc.difference(note.updatedAt.toUtc()) < recentWindow;
+    if (note.pinnedAt != null) {
+      if (isRecent) {
+        if (recentPinned.length < maxPinnedScan) recentPinned.add(note);
+      } else if (olderPinned.length < maxPinnedScan) {
+        olderPinned.add(note);
+      }
+    } else if (isRecent) {
+      if (recentUnpinned.length < maxUnpinnedScan) recentUnpinned.add(note);
+    } else if (olderUnpinned.length < maxUnpinnedScan) {
+      olderUnpinned.add(note);
+    }
+    if (recentUnpinned.length >= maxUnpinnedScan &&
+        olderUnpinned.length >= maxUnpinnedScan &&
+        recentPinned.length >= maxPinnedScan &&
+        olderPinned.length >= maxPinnedScan) {
+      break;
+    }
   }
-  final result = <Note>[...pinned];
-  final queues = buckets.values.toList();
-  var round = 0;
+
+  List<List<Note>> bucketize(List<Note> list) {
+    final buckets = <String, List<Note>>{};
+    for (final note in list) {
+      buckets.putIfAbsent(_reportTopicKey(note), () => []).add(note);
+    }
+    return buckets.values.toList();
+  }
+
+  final recentBuckets = bucketize(recentUnpinned);
+  final frontRecentPinned = recentPinned.take(pinnedFrontCap).toList();
+  final restRecentPinned = recentPinned.skip(frontRecentPinned.length).toList();
+  final olderFrontBudget = maxLines >= 6
+      ? math.min(pinnedFrontCap, olderPinned.length)
+      : (maxLines >= 3 &&
+            olderPinned.isNotEmpty &&
+            recentBuckets.length < maxLines)
+      ? 1
+      : 0;
+  final frontOlderPinned = olderPinned.take(olderFrontBudget).toList();
+  final restOlderPinned = olderPinned.skip(frontOlderPinned.length).toList();
+
+  final result = <Note>[
+    ...frontRecentPinned,
+    for (final queue in recentBuckets) queue.first,
+    ...frontOlderPinned,
+  ];
+  final laterQueues = [
+    ...recentBuckets,
+    if (restRecentPinned.isNotEmpty) restRecentPinned,
+  ];
+  var round = 1;
   while (true) {
     var added = false;
-    for (final queue in queues) {
+    for (final queue in laterQueues) {
+      final index = identical(queue, restRecentPinned) ? round - 1 : round;
+      if (index < queue.length) {
+        result.add(queue[index]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+  final olderQueues = [
+    ...bucketize(olderUnpinned),
+    if (restOlderPinned.isNotEmpty) restOlderPinned,
+  ];
+  round = 0;
+  while (true) {
+    var added = false;
+    for (final queue in olderQueues) {
       if (round < queue.length) {
         result.add(queue[round]);
         added = true;
@@ -286,6 +387,109 @@ String nexBriefFactsSignature(NexBriefFacts facts, {required int maxLines}) => [
     '${entry.$1}|${entry.$2.title}|${entry.$2.dueAt?.toUtc().toIso8601String()}|'
         '${entry.$2.remaining}|${entry.$2.total}',
 ].join('\n');
+
+/// Stable signature of every locally written line (tiered dated facts,
+/// unfinished checklists, and depth-selected recent notes), without relative
+/// ages or localized phrasing.
+String nexBriefReportSignature(
+  NexBriefFacts facts, {
+  required List<Note> notes,
+  required int maxLines,
+  NexRecapDepth? depth,
+  DateTime? now,
+}) {
+  if (maxLines <= 0) return '';
+  final at = now ?? DateTime.now();
+  final localAt = at.toLocal();
+  final recentOverdue = <NexBriefEntry>[];
+  final staleOverdue = <NexBriefEntry>[];
+  for (final entry in facts.overdue) {
+    final days = _calendarDays(entry.dueAt!.toLocal(), localAt);
+    if (days > 7) {
+      staleOverdue.add(entry);
+    } else {
+      recentOverdue.add(entry);
+    }
+  }
+  final dueToday = <NexBriefEntry>[];
+  final dueUpcoming = <NexBriefEntry>[];
+  for (final entry in facts.dueSoon) {
+    final days = _calendarDays(localAt, entry.dueAt!.toLocal());
+    if (days <= 0) {
+      dueToday.add(entry);
+    } else {
+      dueUpcoming.add(entry);
+    }
+  }
+  final reminderTitles = {
+    for (final entry in [...facts.overdue, ...facts.dueSoon])
+      entry.title.trim(),
+  };
+  final groups = [<String>[], <String>[]];
+  void addFact(String kind, NexBriefEntry entry) {
+    final priority = reminderTitles.contains(entry.title.trim()) ? 0 : 1;
+    groups[priority].add(
+      '$kind|${entry.noteId ?? ''}|${entry.title}|'
+      '${entry.dueAt?.toUtc().toIso8601String() ?? ''}|'
+      '${entry.remaining ?? ''}|${entry.total ?? ''}',
+    );
+  }
+
+  final todayReserve = dueToday.isNotEmpty && maxLines >= 2
+      ? math.min(dueToday.length, math.max(1, maxLines ~/ 3))
+      : 0;
+  final overdueFrontLimit = (maxLines - todayReserve).clamp(
+    0,
+    recentOverdue.length,
+  );
+  for (final entry in recentOverdue.take(overdueFrontLimit)) {
+    addFact('overdue', entry);
+  }
+  for (final entry in dueToday) {
+    addFact('today', entry);
+  }
+  for (final entry in recentOverdue.skip(overdueFrontLimit)) {
+    addFact('overdue', entry);
+  }
+  for (final entry in staleOverdue) {
+    addFact('overdue', entry);
+  }
+  for (final entry in dueUpcoming) {
+    addFact('soon', entry);
+  }
+  for (final entry in facts.unfinished) {
+    addFact('unfinished', entry);
+  }
+
+  final covered = {
+    for (final entry in [
+      ...facts.overdue,
+      ...facts.dueSoon,
+      ...facts.unfinished,
+    ])
+      entry.title.trim(),
+  };
+  final selected = nexRecapNoteIds(notes, now: at, depth: depth).toSet();
+  final recent = _diversifyReportNotes(
+    [
+      for (final note in notes)
+        if (selected.contains(note.id) &&
+            !note.isDeleted &&
+            !note.isSetAside(at))
+          note,
+    ],
+    maxLines: maxLines,
+    now: at,
+    recentWindow: depth?.recentWindow ?? const Duration(hours: 48),
+  );
+  for (final note in recent) {
+    final text = _reportNoteText(note);
+    if (text.isEmpty || !covered.add(text)) continue;
+    final priority = reminderTitles.contains(text.trim()) ? 0 : 1;
+    groups[priority].add('recent|${note.id}|$text');
+  }
+  return groups.expand((group) => group).take(maxLines).join('\n');
+}
 
 /// Everything a brief was made from, as one string to fingerprint.
 ///

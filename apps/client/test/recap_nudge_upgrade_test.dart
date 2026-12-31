@@ -35,6 +35,7 @@ void main() {
     NoteRepeat repeat = NoteRepeat.once,
     DateTime? acked,
     DateTime? updated,
+    DateTime? pinnedAt,
     List<ChecklistItem>? items,
     List<Tag> tags = const [],
   }) => Note(
@@ -46,6 +47,7 @@ void main() {
         : items.map((i) => '- [${i.done ? 'x' : ' '}] ${i.text}').join('\n'),
     createdAt: DateTime(2026, 10, 1, 9),
     updatedAt: updated ?? now.subtract(const Duration(hours: 1)),
+    pinnedAt: pinnedAt,
     dueAt: due,
     dueRepeat: repeat,
     reminderAckedAt: acked,
@@ -94,6 +96,25 @@ void main() {
         );
         expect(failed.failed, isTrue);
         expect(failed.silent, isFalse);
+
+        // A valid cached recap must never be cleared on failure (e.g. malformed 200).
+        clock = clock.add(const Duration(hours: 1));
+        await refresh.refresh(
+          fingerprint: 'fp4',
+          dateKey: '2026-11-03',
+          request: () async => 'Keep me safe',
+        );
+        expect(prefs.lastRecap, 'Keep me safe');
+
+        clock = clock.add(const Duration(hours: 1));
+        final malformed = await refresh.refresh(
+          fingerprint: 'fp5',
+          dateKey: '2026-11-03',
+          request: () async => null,
+        );
+        expect(malformed.failed, isTrue);
+        expect(malformed.silent, isFalse);
+        expect(prefs.lastRecap, 'Keep me safe');
       },
     );
   });
@@ -162,15 +183,135 @@ void main() {
       expect(verbalSilence, isNotNull);
       expect(verbalSilence!.text, contains('dentist visit'));
     });
+
+    test('local report respects depth, caps old pinned notes, and widget draft logs full disclosure union', () async {
+      final pinned = [
+        for (var i = 0; i < 15; i++)
+          note(
+            'pin$i',
+            body: 'old pinned strategy $i',
+            pinnedAt: now.subtract(Duration(days: 10 + i)),
+            updated: now.subtract(Duration(days: 10 + i)),
+          ),
+      ];
+      final recent = [
+        note(
+          'r1',
+          body: 'fresh travel plans',
+          tags: [Tag(id: 't1', name: 'travel', createdAt: now)],
+          updated: now.subtract(const Duration(minutes: 20)),
+        ),
+        note(
+          'r2',
+          body: 'clinic test follow up',
+          tags: [Tag(id: 't2', name: 'health', createdAt: now)],
+          updated: now.subtract(const Duration(minutes: 30)),
+        ),
+      ];
+      final shortLines = nexBriefReportLines(
+        nexBriefFacts([...pinned, ...recent], now: now),
+        en,
+        notes: [...pinned, ...recent],
+        now: now,
+        depth: NexRecapDepth.short,
+        maxLines: 3,
+      );
+      expect(shortLines.map((l) => l.noteId), containsAll(['r1', 'r2']));
+
+      final sigA = nexBriefReportSignature(
+        nexBriefFacts([...pinned, ...recent], now: now),
+        notes: [...pinned, ...recent],
+        maxLines: 3,
+        depth: NexRecapDepth.short,
+        now: now,
+      );
+      final edited = [
+        ...pinned,
+        note(
+          'r1',
+          body: 'updated flight plans',
+          tags: [Tag(id: 't1', name: 'travel', createdAt: now)],
+          updated: now.subtract(const Duration(minutes: 20)),
+        ),
+        recent[1],
+      ];
+      final sigB = nexBriefReportSignature(
+        nexBriefFacts(edited, now: now),
+        notes: edited,
+        maxLines: 3,
+        depth: NexRecapDepth.short,
+        now: now,
+      );
+      expect(sigA, isNot(sigB));
+
+      // A note beyond Short recap's 3-day horizon that still enters the
+      // ledger or cluster must appear in draft.noteIds.
+      final overdue = [
+        for (var i = 0; i < 16; i++)
+          note(
+            'ov$i',
+            title: 'urgent invoice $i',
+            due: now.subtract(Duration(hours: 2 + i)),
+          ),
+      ];
+      final clusterExtra = note(
+        'extra-cluster',
+        title: 'urgent invoice final',
+        due: now.add(const Duration(days: 2)),
+        tags: [Tag(id: 'inv', name: 'invoice', createdAt: now)],
+      );
+      final overdueTagged = overdue.first.copyWith(
+        tags: [Tag(id: 'inv', name: 'invoice', createdAt: now)],
+      );
+      final all = [overdueTagged, ...overdue.skip(1), clusterExtra];
+      final sourceIds = nexRecapNoteIds(
+        all,
+        now: now,
+        depth: NexRecapDepth.short,
+      ).toSet();
+      NexWidgetRecapDraft? captured;
+      await nexBuildWidgetRecap(
+        notes: all,
+        commitments: const [],
+        habits: HabitsBrief.empty,
+        semanticPairs: const [],
+        now: now,
+        l10n: en,
+        style: NexBriefStyle.blended,
+        length: NexBriefLength.short,
+        request: (draft) async {
+          captured = draft;
+          return '📝 Check the invoice group.';
+        },
+      );
+      expect(captured, isNotNull);
+      expect(sourceIds.contains('extra-cluster'), isFalse);
+      expect(captured!.statusLedger, contains('urgent invoice final'));
+      expect(captured!.noteIds, contains('extra-cluster'));
+      expect(captured!.noteIds.toSet(), containsAll(sourceIds));
+    });
   });
 
   group('NexDailyNudgeContent upgrades', () {
-    test('32-day plan never pre-bakes daily repeats or answered one-offs as overdue', () {
-      final pill = note(
+    test('32-day plan flags already missed unanswered recurrence today without predicting future misses', () {
+      final earlyPill = note(
         'pill',
         body: 'take vitamin',
         due: DateTime(2026, 10, 20, 7),
         repeat: NoteRepeat.daily,
+      );
+      final upcomingPill = note(
+        'later',
+        body: 'stretch session',
+        due: DateTime(2026, 10, 20, 8, 30),
+        repeat: NoteRepeat.daily,
+      );
+      final answeredPill = note(
+        'answered',
+        body: 'drink tea',
+        due: DateTime(2026, 10, 20, 7),
+        repeat: NoteRepeat.daily,
+        acked: DateTime(2026, 11, 3, 7, 5),
       );
       final done = note(
         'bank',
@@ -180,7 +321,7 @@ void main() {
       );
       final plan = NexDailyNudgeContent.plan(
         source: NexNudgeSnapshot(
-          notes: [pill, done],
+          notes: [earlyPill, upcomingPill, answeredPill, done],
           commitments: const [],
           hasData: true,
         ),
@@ -197,10 +338,24 @@ void main() {
       );
       final days = plan['days'] as Map;
       expect(days, isNotEmpty);
-      for (final day in days.values) {
-        final body = ((day as Map)['localBodies'] as List).join(' ');
-        expect(body, isNot(contains('Overdue')));
-        expect(body, isNot(contains('call bank')));
+      final todayBody = ((days['2026-11-03'] as Map)['localBodies'] as List)
+          .join(' ');
+      expect(todayBody, contains('Overdue: “\u2068take vitamin\u2069”'));
+      expect(
+        todayBody,
+        isNot(contains('Overdue: “\u2068stretch session\u2069”')),
+      );
+      expect(
+        todayBody,
+        contains('Tomorrow at 08:30 · “\u2068stretch session\u2069”'),
+      );
+      expect(todayBody, isNot(contains('drink tea')));
+      expect(todayBody, isNot(contains('call bank')));
+      for (final entry in days.entries) {
+        if (entry.key == '2026-11-03') continue;
+        final body = ((entry.value as Map)['localBodies'] as List).join(' ');
+        expect(body, isNot(contains('Overdue')), reason: '${entry.key}');
+        expect(body, isNot(contains('call bank')), reason: '${entry.key}');
       }
     });
 

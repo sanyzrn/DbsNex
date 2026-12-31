@@ -520,13 +520,17 @@ extension _TimelineAiHeader on TimelineScreenState {
   /// put a query on a path that mostly concludes "nothing has changed". They
   /// are refreshed when the screen loads and whenever the commitments screen
   /// closes, which is every moment they can have changed.
-  String _aiRecapSource({bool forFingerprint = false, List<Note>? notes}) =>
-      nexRecapSource(
-        notes ?? _model.all ?? _model.notes,
-        commitments: _model.commitments,
-        forFingerprint: forFingerprint,
-        depth: nexRecapDepthFor(widget.preferences.briefLength),
-      );
+  String _aiRecapSource({
+    bool forFingerprint = false,
+    List<Note>? notes,
+    DateTime? now,
+  }) => nexRecapSource(
+    notes ?? _model.all ?? _model.notes,
+    commitments: _model.commitments,
+    now: now,
+    forFingerprint: forFingerprint,
+    depth: nexRecapDepthFor(widget.preferences.briefLength),
+  );
 
   /// The screen used to seed `notes` synchronously from the repository. The
   /// stream alone is not a replacement: it is a broadcast stream, so anything
@@ -571,16 +575,19 @@ extension _TimelineAiHeader on TimelineScreenState {
   }
 
   String _notesOnlyBrief() {
+    final depth = nexRecapDepthFor(widget.preferences.briefLength);
+    final library = _briefLibrary();
     final lines = nexBriefReportLines(
       nexBriefFacts(
-        _briefLibrary(),
+        library,
         commitments: _model.commitments,
-        horizon: nexRecapDepthFor(widget.preferences.briefLength).horizon,
+        horizon: depth.horizon,
       ),
       AppLocalizations.of(context),
       maxLines: widget.preferences.briefLength.lines,
       maxWords: widget.preferences.briefLength.words,
-      notes: _briefLibrary(),
+      notes: library,
+      depth: depth,
       clock: (local) => nexDueClock(context, local),
     );
     _rememberBriefLines(lines);

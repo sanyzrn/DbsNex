@@ -13,33 +13,78 @@ import 'note.dart';
 /// The first time a reminder starting at [start], repeating every [repeat],
 /// is still ahead of [now].
 ///
-/// Moves the start forward by whole periods on the local wall clock, then
-/// returns UTC. Closed by arithmetic so multi-year series do not hit a loop
-/// guard and silently retire themselves.
-DateTime nexNextOccurrence(DateTime start, NoteRepeat repeat, DateTime now) {
-  var at = start.toLocal();
+/// Moves the start forward by whole calendar days/weeks on the local wall
+/// clock, then returns UTC. Closed by arithmetic so multi-year series do not
+/// hit a loop guard and silently retire themselves.
+DateTime nexNextOccurrence(DateTime start, NoteRepeat repeat, DateTime now) =>
+    nexNextOccurrenceInZone(
+      start,
+      repeat,
+      now,
+      toWallClock: (value) => value.toLocal(),
+      wallToUtc: (year, month, day, hour, minute) =>
+          DateTime(year, month, day, hour, minute).toUtc(),
+    );
+
+/// Calendar-date implementation of [nexNextOccurrence] parameterized by zone
+/// conversion so DST transitions can be verified deterministically.
+DateTime nexNextOccurrenceInZone(
+  DateTime start,
+  NoteRepeat repeat,
+  DateTime now, {
+  required DateTime Function(DateTime) toWallClock,
+  required DateTime Function(int year, int month, int day, int hour, int minute)
+  wallToUtc,
+}) {
   final step = switch (repeat) {
     NoteRepeat.once => 0,
     NoteRepeat.daily => 1,
     NoteRepeat.weekly => 7,
   };
   if (step == 0) return start;
-  final localNow = now.toLocal();
-  if (!at.isAfter(localNow)) {
-    final daysBehind = localNow.difference(at).inDays;
-    final periodsBehind = daysBehind ~/ step;
-    at = DateTime(
-      at.year,
-      at.month,
-      at.day + step * (periodsBehind + 1),
-      at.hour,
-      at.minute,
+  final startWall = toWallClock(start);
+  final nowWall = toWallClock(now);
+  final nowUtc = now.toUtc();
+  final calendarDaysBehind =
+      DateTime.utc(nowWall.year, nowWall.month, nowWall.day)
+          .difference(
+            DateTime.utc(startWall.year, startWall.month, startWall.day),
+          )
+          .inDays;
+  final periodsBehind = calendarDaysBehind <= 0
+      ? 0
+      : calendarDaysBehind ~/ step;
+  var rolled = DateTime.utc(
+    startWall.year,
+    startWall.month,
+    startWall.day + step * periodsBehind,
+    startWall.hour,
+    startWall.minute,
+  );
+  var candidateUtc = wallToUtc(
+    rolled.year,
+    rolled.month,
+    rolled.day,
+    rolled.hour,
+    rolled.minute,
+  );
+  for (var guard = 0; guard < 800 && !candidateUtc.isAfter(nowUtc); guard++) {
+    rolled = DateTime.utc(
+      rolled.year,
+      rolled.month,
+      rolled.day + step,
+      rolled.hour,
+      rolled.minute,
+    );
+    candidateUtc = wallToUtc(
+      rolled.year,
+      rolled.month,
+      rolled.day,
+      rolled.hour,
+      rolled.minute,
     );
   }
-  for (var guard = 0; guard < 800 && !at.isAfter(localNow); guard++) {
-    at = DateTime(at.year, at.month, at.day + step, at.hour, at.minute);
-  }
-  return at.toUtc();
+  return candidateUtc;
 }
 
 /// [Note.dueAt] read consistently across reminders, Recap, and Daily Nudge.
@@ -55,10 +100,15 @@ extension NoteReminderDue on Note {
   /// - A repeating reminder advances to its next occurrence. If answered today
   ///   (`reminderAnsweredOn(localNow)`), it advances past the end of the
   ///   local day. Otherwise, when [includeMissedToday] is true and today's ring
-  ///   already passed unanswered (and is not before the series start), that
-  ///   ring is returned so the live Recap/Nudge can flag today's slip without
+  ///   already passed unanswered (and is not before the series start and not
+  ///   after [missedBefore] when supplied), that ring is returned so the live
+  ///   Recap/Nudge can flag today's slip without predicting future misses or
   ///   blaming the age of the series.
-  DateTime? reminderDueAt(DateTime now, {bool includeMissedToday = true}) {
+  DateTime? reminderDueAt(
+    DateTime now, {
+    bool includeMissedToday = true,
+    DateTime? missedBefore,
+  }) {
     final due = dueAt;
     if (due == null) return null;
     if (dueRepeat == NoteRepeat.once) {
@@ -81,21 +131,28 @@ extension NoteReminderDue on Note {
     if (includeMissedToday) {
       final step = dueRepeat == NoteRepeat.daily ? 1 : 7;
       final nextLocal = next.toLocal();
-      final prevLocal = DateTime(
+      final prevCal = DateTime.utc(
         nextLocal.year,
         nextLocal.month,
         nextLocal.day - step,
+      );
+      final prevLocal = DateTime(
+        prevCal.year,
+        prevCal.month,
+        prevCal.day,
         nextLocal.hour,
         nextLocal.minute,
       );
       final startLocal = due.toLocal();
+      final cutoffLocal = (missedBefore ?? now).toLocal();
       final sameDay =
           prevLocal.year == localNow.year &&
           prevLocal.month == localNow.month &&
           prevLocal.day == localNow.day;
       if (sameDay &&
           !prevLocal.isBefore(startLocal) &&
-          !prevLocal.isAfter(localNow)) {
+          !prevLocal.isAfter(localNow) &&
+          !prevLocal.isAfter(cutoffLocal)) {
         return prevLocal.toUtc();
       }
     }

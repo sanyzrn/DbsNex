@@ -92,14 +92,8 @@ Future<void> runWidgetRecapJob({
         );
         try {
           NexDisclosureLog.configure(dir);
-          final depth = nexRecapDepthFor(prefs.briefLength);
           final reply = await NexDisclosureLog.about(
-            notes: nexRecapNoteIds(
-              inputs.notes,
-              commitments: inputs.commitments,
-              now: now,
-              depth: depth,
-            ),
+            notes: draft.noteIds,
             () => adapter.digest(
               draft.source,
               includesHabits: inputs.habits.source.isNotEmpty,
@@ -147,6 +141,7 @@ typedef NexWidgetRecapDraft = ({
   String written,
   String statusLedger,
   int lines,
+  List<String> noteIds,
 });
 
 /// Shared Nex source/facts/attention rules, with no widget, DB or model setup
@@ -165,12 +160,13 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
   bool Function()? saidNothing,
 }) async {
   final depth = nexRecapDepthFor(length);
-  final notesSource = nexRecapSource(
+  final recap = nexRecapRequest(
     notes,
     commitments: commitments,
     now: now,
     depth: depth,
   );
+  final notesSource = recap.text;
   final source = [
     notesSource,
     habits.source,
@@ -191,22 +187,19 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
     ceiling: length.lines,
   );
   final writtenBudget = style.usesModel ? (lines - 1).clamp(1, lines) : lines;
-  final noteLines = style.statesFacts
+  final reportLines = style.statesFacts
       ? nexBriefReportLines(
-          nexBriefFacts(
-            notes,
-            commitments: commitments,
-            now: now,
-            horizon: depth.horizon,
-          ),
+          nexBriefFactsFromAttention(attention),
           l10n,
           maxLines: writtenBudget,
           maxWords: length.words,
           notes: notes,
           now: now,
+          depth: depth,
           clock: clock,
-        ).map((line) => line.text).toList()
-      : const <String>[];
+        )
+      : const <NexBriefLine>[];
+  final noteLines = [for (final line in reportLines) line.text];
   final habitText = habits.localText(
     l10n,
     includeCompleted: !style.usesModel,
@@ -220,17 +213,24 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
           .take((writtenBudget - noteLines.length).clamp(0, writtenBudget)),
   ].join('\n');
   if (!style.usesModel) return (text: written, validUntil: validUntil);
+  final ledger = nexAttentionLedgerWithNotes(
+    attention,
+    budget: depth.ledgerBudget,
+    includeSubjects: depth == NexRecapDepth.long,
+  );
+  final disclosedNotes = <String>{
+    ...recap.noteIds,
+    ...ledger.noteIds,
+    for (final line in reportLines) ?line.noteId,
+  }.toList();
   final answer = CloudAIAdapter.cleanDecorativeReply(
     await request((
       source: source,
       notesSource: notesSource,
       written: written,
-      statusLedger: nexAttentionLedger(
-        attention,
-        budget: depth.ledgerBudget,
-        includeSubjects: depth == NexRecapDepth.long,
-      ),
+      statusLedger: ledger.text,
       lines: lines,
+      noteIds: disclosedNotes,
     )),
   );
   if (answer == null || answer.trim().isEmpty) {
@@ -260,28 +260,50 @@ class _RecapInputs {
     Object noteKey(Note note) => (
       note.rev,
       note.updatedAt,
+      note.title,
+      note.content,
+      note.caption,
+      note.ocrText,
+      note.transcriptText,
+      note.summaryText,
+      note.linkExcerpt,
+      note.attachmentCount,
+      note.pinnedAt,
+      note.tags.map((t) => t.name).join('\u0000'),
       note.dueAt,
       note.dueRepeat,
       note.reminderAckedAt,
       note.setAsideAt,
       note.setAsideUntil,
+      note.deletedAt,
     );
     Object commitmentKey(NexCommitment item) => (
       item.rev,
       item.updatedAt,
+      item.title,
       item.dueAt,
       item.paused,
       item.lastMetAt,
       item.metToday,
     );
+    Set<String> pairKeys(List<({String a, String b})> pairs) => {
+      for (final pair in pairs)
+        pair.a.compareTo(pair.b) <= 0
+            ? '${pair.a}\u0000${pair.b}'
+            : '${pair.b}\u0000${pair.a}',
+    };
     final revisions = {for (final note in notes) note.id: noteKey(note)};
     final recurring = {
       for (final item in commitments) item.id: commitmentKey(item),
     };
+    final pairs = pairKeys(semanticPairs);
+    final otherPairs = pairKeys(other.semanticPairs);
     return other.notes.length == revisions.length &&
         other.notes.every((n) => revisions[n.id] == noteKey(n)) &&
         other.commitments.length == recurring.length &&
         other.commitments.every((c) => recurring[c.id] == commitmentKey(c)) &&
+        otherPairs.length == pairs.length &&
+        otherPairs.containsAll(pairs) &&
         other.habits.source == habits.source;
   }
 }
